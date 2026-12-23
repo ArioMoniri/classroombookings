@@ -1,0 +1,547 @@
+{
+  "round": "R03",
+  "variant": "December 2026 finish loop (GitHub issues instead of roadmap lines); dark-theme variant of the core cases",
+  "date": "2026-12-23",
+  "snapshot": {
+    "frontend": "c72e9281",
+    "backend": "c72e9281",
+    "note": "the stack holds the round-1 fix PRs #27-#31 but not the round-2 fix PRs #50-#53 (merged after the snapshot): issues #32-#49 keep fixed-pending-retest untouched and are re-tested in R04"
+  },
+  "checked_at": "fe381f2c",
+  "reports": [
+    "docs/testing/flows/rounds/r03-naive.md",
+    "docs/testing/flows/rounds/r03-academician.md",
+    "docs/testing/flows/rounds/r03-admin.md"
+  ],
+  "summary": {
+    "rows": {
+      "naive": "9 PASS · 2 FAIL · 0 BLOCKED · 2 SKIP (+ THEME PASS, 11 re-test rows: 9 PASS, 2 NOT RUN)",
+      "academician": "8 PASS · 0 FAIL · 6 BLOCKED (+ 6 re-test rows: 5 PASS, 1 FAIL)",
+      "admin": "14 PASS · 4 FAIL · 0 BLOCKED · 2 INCONCLUSIVE · 2 NOT RUN (+ 8 re-test rows: 6 PASS, 1 FAIL, 1 INCONCLUSIVE)"
+    },
+    "findings": 28,
+    "findings_note": "5 naive + 5 academician + 18 admin; 20 distinct root causes after clustering (FL-R3-ADM-011/016 share the broken banner, ADM-002/003 the Kurallar counters, ADM-007/015 the backend English strings; ADM-014 is an owner decision, ADM-008 and ACA-003 are open roadmap items, ADM-003/004/017 and the two locator drifts are trivial)",
+    "tickets": 20,
+    "severity": { "blocker": 0, "major": 6, "minor": 14 },
+    "enhancements": 8,
+    "enhancement_issues": 3,
+    "verified": 15,
+    "reopened": 2,
+    "reseen_comments": 1,
+    "regressions": 0,
+    "inconclusive_kept": 2,
+    "owner_decisions_no_ticket": 1
+  },
+  "tickets": [
+    {
+      "issue": 54,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/54",
+      "title": "FLT R3 · backend · /auth/profile has no theme field, so the appearance choice cannot follow the account",
+      "severity": "minor",
+      "area": "backend",
+      "stream": null,
+      "files": [
+        "smartsched/backend/app/models/system.py",
+        "smartsched/backend/app/schemas/auth.py",
+        "smartsched/backend/app/api/v1/auth.py",
+        "smartsched/backend/alembic/versions/0050_user_theme.py",
+        "smartsched/backend/tests/test_flt_r3_lane_be.py"
+      ],
+      "cases": ["R03-THEME desktop → phone"],
+      "findings": ["FL-R3-NAI-002 (backend half)"],
+      "linked": [58]
+    },
+    {
+      "issue": 55,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/55",
+      "title": "FLT R3 · backend · GET /moderation/me names only the active term, so an academician whose published classes are in another term reads \"Talep yok\"",
+      "severity": "major",
+      "area": "backend",
+      "stream": null,
+      "files": [
+        "smartsched/backend/app/api/v1/moderation.py",
+        "smartsched/backend/app/services/moderation.py",
+        "smartsched/backend/tests/test_flt_r3_lane_be.py"
+      ],
+      "cases": ["R03-ACA-4 desktop", "R03-ACA-4 phone", "R03-ACA-5 desktop", "R03-ACA-5 phone"],
+      "findings": ["FL-R3-ACA-001 (backend half)"],
+      "linked": [63]
+    },
+    {
+      "issue": 56,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/56",
+      "title": "FLT R3 · backend · The forced-move audit reason and the capacity `override` hint are English only",
+      "severity": "minor",
+      "area": "backend",
+      "stream": null,
+      "files": [
+        "smartsched/backend/app/api/v1/calendar.py",
+        "smartsched/backend/app/services/planning_audit.py",
+        "smartsched/backend/app/api/v1/constraints.py",
+        "smartsched/backend/tests/test_flt_r3_lane_be.py"
+      ],
+      "cases": ["R03-ADM-7 desktop", "R03-ADM-2 desktop"],
+      "findings": ["FL-R3-ADM-015", "FL-R3-ADM-007 (API half)"],
+      "linked": [76]
+    },
+    {
+      "issue": 57,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/57",
+      "title": "FLT R3 · shell-bookings · Derslikler is refused for a staff user with room.view: the nav gate still wants planning.view while the API already lets them read",
+      "severity": "major",
+      "area": "shell-bookings",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/shell/nav-config.ts",
+        "smartsched/frontend/src/components/rooms/rooms-view.tsx",
+        "smartsched/frontend/src/components/rooms/room-detail.tsx",
+        "smartsched/frontend/src/components/shell/teacher-shell.test.tsx",
+        "smartsched/frontend/src/components/shell/nav-tree.test.tsx",
+        "smartsched/frontend/src/components/rooms/rooms.test.ts"
+      ],
+      "cases": ["R03-USR-3 desktop", "R03-USR-3 phone", "R03-M-all@/rooms phone (SKIP → measurable)"],
+      "findings": ["FL-R3-NAI-001"],
+      "linked": [34],
+      "note": "backend half already at HEAD (PR #53, RoomsPublicReader); #34 got the round-3 evidence as a comment"
+    },
+    {
+      "issue": 58,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/58",
+      "title": "FLT R3 · shell-bookings · Tercihler › Görünüm \"Koyu\" is a browser setting: the choice is not saved on the account and a second device opens light",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/settings/settings-view.tsx",
+        "smartsched/frontend/src/components/settings/settings-view.test.tsx",
+        "smartsched/frontend/src/components/providers.tsx",
+        "smartsched/frontend/src/lib/api/crbs.ts"
+      ],
+      "cases": ["R03-THEME desktop → phone", "ACA SETUP desktop+phone"],
+      "findings": ["FL-R3-NAI-002"],
+      "linked": [54]
+    },
+    {
+      "issue": 59,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/59",
+      "title": "FLT R3 · shell-bookings · \"Bu hafta için yayımlanmış ders programı yok\" is said three times on one screen and re-announced on every cell tap",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/bookings/bookings-view.tsx",
+        "smartsched/frontend/src/components/bookings/book-sheet.tsx",
+        "smartsched/frontend/src/components/ui/alert.tsx",
+        "smartsched/frontend/messages/tr.json",
+        "smartsched/frontend/messages/en.json"
+      ],
+      "cases": ["R03-USR-4 desktop", "R03-USR-4 phone", "R03-RT #8"],
+      "findings": ["FL-R3-NAI-003", "FL-R2-ADM-007 (r02 trivial note, same re-announcement)"]
+    },
+    {
+      "issue": 60,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/60",
+      "title": "FLT R3 · shell-bookings · The Bölüm select on /bookings lists 147 departments (with near-duplicates) to a user who has no department",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/bookings/department-lens.tsx",
+        "smartsched/frontend/src/components/bookings/department-lens.test.tsx",
+        "smartsched/frontend/src/components/bookings/bookings-view.tsx",
+        "smartsched/frontend/src/lib/api/crbs.ts"
+      ],
+      "cases": ["R03-USR-4 desktop", "R03-USR-4 phone", "R03-RT #24 phone"],
+      "findings": ["FL-R3-NAI-004"],
+      "note": "the duplicate catalogue rows themselves are importer data (PER-F05), out of scope"
+    },
+    {
+      "issue": 61,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/61",
+      "title": "FLT R3 · shell-bookings · Phone: the back button after \"Göster\" in the filters sheet leaves /bookings for /reserve and the filtered list is gone",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "mobile",
+      "files": [
+        "smartsched/frontend/src/components/bookings/bookings-view.tsx",
+        "smartsched/frontend/src/components/bookings/*.test.tsx"
+      ],
+      "cases": ["R03-RT #24 phone"],
+      "findings": ["FL-R3-NAI-005"]
+    },
+    {
+      "issue": 63,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/63",
+      "title": "FLT R3 · p19-ui · Taleplerim is pinned to the active term: the academician's published Güz classes and her pending wish are invisible to her",
+      "severity": "major",
+      "area": "p19-ui",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/moderation/moderation-console.tsx",
+        "smartsched/frontend/src/components/moderation/my-wishes.tsx",
+        "smartsched/frontend/src/components/moderation/taleplerim.test.tsx",
+        "smartsched/frontend/src/components/moderation/my-requests-empty.test.tsx",
+        "smartsched/frontend/src/lib/api/moderation.ts",
+        "smartsched/frontend/src/lib/api/teacher-preferences.ts"
+      ],
+      "cases": ["R03-ACA-4 desktop", "R03-ACA-4 phone", "R03-ACA-5 desktop", "R03-ACA-5 phone"],
+      "findings": ["FL-R3-ACA-001"],
+      "linked": [55]
+    },
+    {
+      "issue": 64,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/64",
+      "title": "FLT R3 · shell-bookings · Derslerim has no today marker and past days look like today; the phone header actions wrap to two rows",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/my-classes/my-classes-view.tsx",
+        "smartsched/frontend/src/components/my-classes/my-classes-view.test.tsx"
+      ],
+      "cases": ["R03-ACA-3 desktop", "R03-ACA-3 phone"],
+      "findings": ["FL-R3-ACA-002", "FL-R3-ACA-005 (toolbar part, folded: same file)"]
+    },
+    {
+      "issue": 65,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/65",
+      "title": "FLT R3 · design-system · Phone withdraw confirm is a 376-px centred card, not a full-width bottom sheet (M-04 width)",
+      "severity": "minor",
+      "area": "design-system",
+      "stream": "mobile",
+      "files": [
+        "smartsched/frontend/src/components/approvals/responsive-dialog.tsx",
+        "smartsched/frontend/src/components/ui/sheet.tsx",
+        "smartsched/frontend/src/components/approvals/my-requests.test.tsx"
+      ],
+      "cases": ["RT-15 phone", "RT-14 phone"],
+      "findings": ["FL-R3-ACA-004"]
+    },
+    {
+      "issue": 67,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/67",
+      "title": "FLT R3 · studio-calendar · The move dialog hides \"Hangi haftalar\" on a board-import run and \"Taşı\" moves every week of the series",
+      "severity": "major",
+      "area": "studio-calendar",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/timetable/move-dialog.tsx",
+        "smartsched/frontend/src/components/timetable/model/index-model.ts",
+        "smartsched/frontend/src/components/timetable/move-scope-series.test.tsx",
+        "smartsched/frontend/src/components/timetable/move-force.test.tsx"
+      ],
+      "cases": ["R03-ADM-5 desktop", "R03-ADM-7 desktop"],
+      "findings": ["FL-R3-ADM-013"],
+      "note": "backend weekly_series (services/calendar_views.py:1097) and bulk_move scope already behave; reference only"
+    },
+    {
+      "issue": 68,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/68",
+      "title": "FLT R3 · studio-calendar · Calendar search \"PHAR 240\" finds nothing on the Bahar board although the class is on it that week",
+      "severity": "major",
+      "area": "studio-calendar",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/timetable/calendar-view.tsx",
+        "smartsched/frontend/src/components/timetable/calendar-sidebar.tsx",
+        "smartsched/frontend/src/components/timetable/model/filters.ts",
+        "smartsched/frontend/src/components/timetable/model/filters.test.ts",
+        "smartsched/frontend/src/components/timetable/use-calendar-data.test.tsx"
+      ],
+      "cases": ["R03-ADM-5 desktop (F-10 S01 probe)"],
+      "findings": ["FL-R3-ADM-012"]
+    },
+    {
+      "issue": 69,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/69",
+      "title": "FLT R3 · studio-calendar · Phone timetable of a broken run opens on a 200-bullet alert banner; one line per room × week, with English \"in\"",
+      "severity": "major",
+      "area": "studio-calendar",
+      "stream": "mobile",
+      "files": [
+        "smartsched/frontend/src/components/runs/broken-banner.tsx",
+        "smartsched/frontend/src/components/runs/broken-banner.test.tsx",
+        "smartsched/frontend/src/components/runs/run-truth.ts",
+        "smartsched/frontend/src/components/timetable/calendar-view.tsx"
+      ],
+      "cases": ["R03-ADM-8 phone (M-all@/timetable run 1)", "R03-ADM-7 desktop"],
+      "findings": ["FL-R3-ADM-011", "FL-R3-ADM-016", "T-R2-28 (reopened: open-filters not in view)"]
+    },
+    {
+      "issue": 70,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/70",
+      "title": "FLT R3 · studio-calendar · The run verdict says \"403 kabul edilmiş istisna\" while the exception lines it lists add up to 479",
+      "severity": "minor",
+      "area": "studio-calendar",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/runs/run-truth.ts",
+        "smartsched/frontend/src/components/runs/run-view.tsx",
+        "smartsched/frontend/src/components/runs/run-truth.test.ts",
+        "smartsched/frontend/src/components/runs/run-truth-r1.test.tsx"
+      ],
+      "cases": ["R03-ADM-3 desktop"],
+      "findings": ["FL-R3-ADM-009"]
+    },
+    {
+      "issue": 71,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/71",
+      "title": "FLT R3 · studio-calendar · The week-run publish confirm does not say the run covers only these weeks when nothing is replaced",
+      "severity": "minor",
+      "area": "studio-calendar",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/runs/publish-run.tsx",
+        "smartsched/frontend/src/components/runs/publish-run.test.tsx"
+      ],
+      "cases": ["R03-ADM-4 desktop", "R03-ADM-4 phone (ack placement)"],
+      "findings": ["FL-R3-ADM-010"]
+    },
+    {
+      "issue": 72,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/72",
+      "title": "FLT R3 · studio · Without an AI key the rule composer points to \"Ayarlar → YZ\" (old IA) and \"Kurala çevir\" / Enter do nothing without saying why",
+      "severity": "minor",
+      "area": "studio-calendar",
+      "stream": "ai",
+      "files": [
+        "smartsched/frontend/src/components/studio/write-it.tsx",
+        "smartsched/frontend/src/components/studio/write-it-ai.test.tsx"
+      ],
+      "cases": ["R03-ADM-1 desktop"],
+      "findings": ["FL-R3-ADM-001"],
+      "note": "string studio.noKey (TR+EN) reworded by lane FE-1 on this lane's ask"
+    },
+    {
+      "issue": 73,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/73",
+      "title": "FLT R3 · studio · Kurallar step counts disagree: \"23 derse uygulanıyor\" vs \"1 derse uygulanıyor\" in one dialog, \"0 kesin\" right after a hard rule is added",
+      "severity": "minor",
+      "area": "studio-calendar",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/studio/rule-card.tsx",
+        "smartsched/frontend/src/components/studio/template-gallery.tsx",
+        "smartsched/frontend/src/components/studio/rules-step.tsx",
+        "smartsched/frontend/src/components/studio/studio-store.ts",
+        "smartsched/frontend/src/components/studio/rule-card.test.tsx",
+        "smartsched/frontend/src/components/studio/rule-sentence.test.ts"
+      ],
+      "cases": ["R03-ADM-1 desktop", "R03-ADM-3 desktop"],
+      "findings": ["FL-R3-ADM-002", "FL-R3-ADM-003", "FL-R3-ADM-004 (duplicate run-status-title id, trivial, same lane)"]
+    },
+    {
+      "issue": 74,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/74",
+      "title": "FLT R3 · studio · Focus falls to <body> after the inline enrolment edit in the Dersler step",
+      "severity": "minor",
+      "area": "studio-calendar",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/studio/class-cells.tsx",
+        "smartsched/frontend/src/components/studio/use-class-edit.ts",
+        "smartsched/frontend/src/components/studio/focus-after.ts",
+        "smartsched/frontend/src/components/studio/focus-after.test.ts"
+      ],
+      "cases": ["R03-ADM-2 desktop"],
+      "findings": ["FL-R3-ADM-006"]
+    },
+    {
+      "issue": 75,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/75",
+      "title": "FLT R3 · studio · The studio bottom bar is position: fixed (F-09 mobile says sticky inside <main>, never over the sidebar at 1024)",
+      "severity": "minor",
+      "area": "studio-calendar",
+      "stream": "mobile",
+      "files": [
+        "smartsched/frontend/src/components/studio/studio-view.tsx",
+        "smartsched/frontend/src/components/studio/studio-view.test.tsx"
+      ],
+      "cases": ["R03-ADM-1 phone"],
+      "findings": ["FL-R3-ADM-005"]
+    }
+  ],
+  "builder_lanes": [
+    {
+      "lane": "BE",
+      "name": "backend · profile theme column, /moderation/me terms with classes + default term, Turkish forced-move audit suffix and override hint",
+      "owner_area": "backend",
+      "issues": [55, 54, 56],
+      "files": [
+        "smartsched/backend/app/models/system.py",
+        "smartsched/backend/app/schemas/auth.py",
+        "smartsched/backend/app/api/v1/auth.py",
+        "smartsched/backend/alembic/versions/0050_user_theme.py",
+        "smartsched/backend/app/api/v1/moderation.py",
+        "smartsched/backend/app/services/moderation.py",
+        "smartsched/backend/app/api/v1/calendar.py",
+        "smartsched/backend/app/services/planning_audit.py",
+        "smartsched/backend/app/api/v1/constraints.py",
+        "smartsched/backend/tests/test_flt_r3_lane_be.py"
+      ],
+      "note": "#55 first (major; unblocks #63). Additive migration only for #54. One PR, one commit per issue; every new error/hint text carries message_tr + message_en."
+    },
+    {
+      "lane": "FE-1",
+      "name": "shell-bookings (naive) · /rooms nav gate + read-only Derslikler, theme on the account, one 'unpublished week' notice, department lens for no-department users, filters-sheet history, booker toolbar diet — owner of messages/{tr,en}.json this round",
+      "owner_area": "shell-bookings",
+      "issues": [57, 58, 59, 60, 61, 62],
+      "files": [
+        "smartsched/frontend/src/components/shell/nav-config.ts",
+        "smartsched/frontend/src/components/shell/*.test.tsx",
+        "smartsched/frontend/src/components/rooms/rooms-view.tsx",
+        "smartsched/frontend/src/components/rooms/room-detail.tsx",
+        "smartsched/frontend/src/components/rooms/rooms.test.ts",
+        "smartsched/frontend/src/components/settings/settings-view.tsx",
+        "smartsched/frontend/src/components/settings/settings-view.test.tsx",
+        "smartsched/frontend/src/components/providers.tsx",
+        "smartsched/frontend/src/lib/api/crbs.ts",
+        "smartsched/frontend/src/components/bookings/bookings-view.tsx",
+        "smartsched/frontend/src/components/bookings/book-sheet.tsx",
+        "smartsched/frontend/src/components/bookings/department-lens.tsx",
+        "smartsched/frontend/src/components/bookings/*.test.tsx",
+        "smartsched/frontend/src/components/ui/alert.tsx",
+        "smartsched/frontend/messages/tr.json",
+        "smartsched/frontend/messages/en.json"
+      ],
+      "note": "#57 first (major). #58 consumes the #54 field when BE has merged; until then render from the existing payload behind a presence check. Every new TR/EN string of the round lands here (precedent r01/r02): FE-2/FE-3/FE-4 post string asks in their PR bodies (#63 term switcher + empty state, #66 'Takvime ekle', #72 studio.noKey rewording, #76 pin explanation)."
+    },
+    {
+      "lane": "FE-2",
+      "name": "academician · Taleplerim term switcher, Derslerim today marker + phone header, phone confirm width, group withdraw endpoint (#16), approve gate while loading (#25), 'Takvime ekle'",
+      "owner_area": "p19-ui / shell-bookings / design-system",
+      "issues": [63, 16, 25, 64, 65, 66],
+      "files": [
+        "smartsched/frontend/src/components/moderation/moderation-console.tsx",
+        "smartsched/frontend/src/components/moderation/my-wishes.tsx",
+        "smartsched/frontend/src/components/moderation/*.test.tsx",
+        "smartsched/frontend/src/lib/api/moderation.ts",
+        "smartsched/frontend/src/lib/api/teacher-preferences.ts",
+        "smartsched/frontend/src/lib/api/wave1.ts",
+        "smartsched/frontend/src/components/approvals/my-requests.tsx",
+        "smartsched/frontend/src/components/approvals/approvals-view.tsx",
+        "smartsched/frontend/src/components/approvals/responsive-dialog.tsx",
+        "smartsched/frontend/src/components/approvals/*.test.tsx",
+        "smartsched/frontend/src/components/ui/sheet.tsx",
+        "smartsched/frontend/src/components/my-classes/my-classes-view.tsx",
+        "smartsched/frontend/src/components/my-classes/*.test.tsx"
+      ],
+      "note": "#63 first (major; works with the two-call fallback until #55 merges). #16: my-requests.tsx:146-150 calls POST /approvals/groups/{group_id}/withdraw once (endpoint since PR #28) via a new wave1.approvals.withdrawGroup; #25: gate approval-group-approve / approval-approve on the drawer's own loading, not only the inbox list. No edits to messages/*.json (FE-1 owns them): post the asks."
+    },
+    {
+      "lane": "FE-3",
+      "name": "studio-calendar (timetable + runs) · move scope on board-import series, calendar search miss, broken banner collapse/grouping/TR, verdict counts, week-run publish scope sentence",
+      "owner_area": "studio-calendar",
+      "issues": [67, 68, 69, 70, 71],
+      "files": [
+        "smartsched/frontend/src/components/timetable/move-dialog.tsx",
+        "smartsched/frontend/src/components/timetable/calendar-view.tsx",
+        "smartsched/frontend/src/components/timetable/calendar-sidebar.tsx",
+        "smartsched/frontend/src/components/timetable/model/index-model.ts",
+        "smartsched/frontend/src/components/timetable/model/filters.ts",
+        "smartsched/frontend/src/components/timetable/*.test.tsx",
+        "smartsched/frontend/src/components/timetable/model/*.test.ts",
+        "smartsched/frontend/src/components/runs/broken-banner.tsx",
+        "smartsched/frontend/src/components/runs/run-truth.ts",
+        "smartsched/frontend/src/components/runs/run-view.tsx",
+        "smartsched/frontend/src/components/runs/publish-run.tsx",
+        "smartsched/frontend/src/components/runs/*.test.ts",
+        "smartsched/frontend/src/components/runs/*.test.tsx"
+      ],
+      "note": "#67 and #68 first (majors, same screen). #69's phone layout touches calendar-view.tsx too: one PR for 67/68/69, commits per issue. No new strings expected except the collapsed banner line (ask FE-1 or reuse)."
+    },
+    {
+      "lane": "FE-4",
+      "name": "studio · no-key notice + Enter on an example, Kurallar counters (and the duplicate run-status-title id), focus after the inline edit, sticky bottom bar, pin-dialog explanation",
+      "owner_area": "studio-calendar",
+      "issues": [72, 73, 74, 75, 76],
+      "files": [
+        "smartsched/frontend/src/components/studio/write-it.tsx",
+        "smartsched/frontend/src/components/studio/rule-card.tsx",
+        "smartsched/frontend/src/components/studio/template-gallery.tsx",
+        "smartsched/frontend/src/components/studio/rules-step.tsx",
+        "smartsched/frontend/src/components/studio/studio-store.ts",
+        "smartsched/frontend/src/components/studio/run-cards.tsx",
+        "smartsched/frontend/src/components/studio/use-generate.tsx",
+        "smartsched/frontend/src/components/studio/class-cells.tsx",
+        "smartsched/frontend/src/components/studio/use-class-edit.ts",
+        "smartsched/frontend/src/components/studio/focus-after.ts",
+        "smartsched/frontend/src/components/studio/studio-view.tsx",
+        "smartsched/frontend/src/components/studio/check-step.tsx",
+        "smartsched/frontend/src/components/studio/*.test.ts",
+        "smartsched/frontend/src/components/studio/*.test.tsx"
+      ],
+      "note": "All minors; #72 first (the notice sends admins to a page that no longer exists). Strings (#72 studio.noKey rewording, #76 one sentence) are asks to FE-1."
+    }
+  ],
+  "enhancements": [
+    { "rank": 1, "issue": 62, "score": 6, "formula": "reach 6 (staff + academician, daily) × pain 2 × fit 1 ÷ effort 2", "personas": ["staff", "academician"], "what": "/bookings toolbar for bookers: date nav + Boş saatler/Çizelge; Salona göre, Yazdır, Takvim eşitleme, Çoklu seçim and Bölüm behind one 'Diğer' menu (planners keep the full toolbar)", "maps_to": "new (r03-naive friction list)", "cases": ["R03-USR-4"] },
+    { "rank": 2, "issue": 66, "score": 4.5, "formula": "reach 1 (academician, termly) × pain 3 (manual calendar entry outside SmartSched) × fit 1.5 (CAL-02/04 built, P19-T1 open) ÷ effort 1", "personas": ["academician"], "what": "'Takvime ekle' on Derslerim opens the existing derslerim .ics / subscription sheet", "maps_to": "ROADMAP CAL-04 (done), P19-T1 (open); FL-R3-ACA-003", "cases": ["R03-ACA-1"] },
+    { "rank": 3, "issue": 76, "score": 4, "formula": "reach 2 (admin, weekly in planning) × pain 2 × fit 1 ÷ effort 1", "personas": ["admin", "planner"], "what": "Pin dialog explains why rooms smaller than the headcount are missing; admins get a 'Yine de göster' toggle (written reason, _pin_guard override)", "maps_to": "FL-R3-ADM-007 (UI half); #56 is the API text", "cases": ["R03-ADM-2"] },
+    { "rank": 4, "issue": null, "score": 3, "formula": "reach 3 (staff + academician + admin, termly) × pain 2 × fit 0.5 (bends the recorded decision: nav-tree.test.tsx asserts /settings is not in the sidebar for any role) ÷ effort 1", "personas": ["staff", "academician", "admin"], "what": "Tercihler (Görünüm) reachable from the sidebar footer / tab 'Diğer', not only the avatar menu", "maps_to": "FL-R3-ACA-005 (nav half); needs the owner's yes", "cases": ["ACA SETUP"] },
+    { "rank": 5, "issue": null, "score": 2, "formula": "reach 2 (admin, weekly in planning) × pain 2 × fit 1 ÷ effort 2", "personas": ["admin"], "what": "Kurallar step: the 39 file rules collapsed to one line each (hardness, importance, explanation behind 'Düzenle'); page is ~10 000 px today", "maps_to": "new (r03-admin enhancement list)", "cases": ["R03-ADM-1"] },
+    { "rank": 6, "issue": null, "score": 2, "formula": "reach 1 (admin, termly) × pain 2 × fit 1 ÷ effort 1", "personas": ["admin"], "what": "Publish sheet on the phone: the partial-list ack above the 32 unplaced codes or pinned with 'Yayınla'", "maps_to": "folded into #71's acceptance (phone ack placement)", "cases": ["R03-ADM-4 phone"] },
+    { "rank": 7, "issue": null, "score": 2, "formula": "reach 2 (admin, weekly) × pain 1 × fit 1 ÷ effort 1", "personas": ["admin"], "what": "Pre-check: the five fix buttons that repeat '… bu planın dışında kalsın' for ING 402 variants grouped into one", "maps_to": "new (r03-admin enhancement list)", "cases": ["R03-ADM-2"] },
+    { "rank": 8, "issue": null, "score": 1, "formula": "reach 2 × pain 1 × fit 1 ÷ effort 2 (shell + calendar toolbar)", "personas": ["admin", "planner"], "what": "Global 'Ara veya sor…' capsule no longer overlaps the right end of the calendar toolbar at 1440; 'Sığmaz' rows stop repeating the seat count twice", "maps_to": "new (r03-admin enhancement list); re-measure before a ticket", "cases": ["R03-ADM-5"] }
+  ],
+  "enhancements_note": "r01/r02 enhancement ranks without issues stay open there; none was done or declined in R03.",
+  "verified": [
+    { "issue": 8, "by": "staff R03-RT #8 desktop+phone; admin R03-RT #8 desktop", "note": "one press → one POST /bookings, aria-busy gerund" },
+    { "issue": 9, "by": "academician RT-9 desktop+phone", "note": "0/5 #418 hits per viewport" },
+    { "issue": 10, "by": "staff R03-RT #10 curl+both; admin RT #10 api", "note": "dates?term_id=4 → 200; zero ≥ 400 on /bookings loads" },
+    { "issue": 11, "by": "admin lane as staff RT #11 desktop", "note": "visible restriction text ×3" },
+    { "issue": 12, "by": "staff R03-RT #12 desktop", "note": "order only trivially shown (all 30 seats); one undo; R04 note" },
+    { "issue": 13, "by": "staff RT #13 desktop; academician RT-13 desktop+phone", "note": "focus on profile-save and my-classes-prev" },
+    { "issue": 14, "by": "staff RT #14 phone (book sheet, bell); academician RT-14 phone (bell, withdraw confirm)", "note": "all three surfaces bottom = 844; width → #65" },
+    { "issue": 15, "by": "academician RT-15 desktop+phone", "note": "group button first; per-period API calls stay #16" },
+    { "issue": 17, "by": "staff RT #17 desktop", "note": "Geçmiş gün wording, no room-alternatives" },
+    { "issue": 18, "by": "admin RT #18 desktop+phone", "note": "equal period sets grid vs phone list" },
+    { "issue": 19, "by": "admin RT #19 desktop", "note": "approve toast room · date · period; group reject toast INCONCLUSIVE → R04" },
+    { "issue": 21, "by": "admin RT #21 api", "note": "CSV diff + booking filter" },
+    { "issue": 23, "by": "staff RT #23 desktop+phone", "note": "focus on the sheet H2, note in view" },
+    { "issue": 24, "by": "staff RT #24 desktop+phone", "note": "group remembered, phone room search; back button → #61" },
+    { "issue": 26, "by": "academician RT-26 desktop+phone", "note": "Derslerim and Bugün strip populated" }
+  ],
+  "reopened": [
+    { "issue": 16, "status": "FAIL at c72e9281 (academician RT-16 phone+curl): 2 withdraw POSTs, 2+2 mails, 2 bell items. Backend endpoint exists since PR #28; remaining work is frontend (lane FE-2: my-requests.tsx + wave1.ts). Label removed, issue open." },
+    { "issue": 25, "status": "FAIL at c72e9281 (admin RT #25 desktop, 2.5 s route delay): Onayla enabled during 'Yükleniyor…', a click sent the decide POST (FL-R3-ADM-018). gate() reads only ready=!list.isLoading. Label removed, issue open, lane FE-2." }
+  ],
+  "inconclusive_kept": [
+    { "issue": 20, "what": "inbox never empty on the shared stack; approvals-empty-mode + /admin/booking-rules link exist in the code", "next": "R04 admin on a stack with an empty inbox" },
+    { "issue": 22, "what": "Kurulum › Organizasyon save gerund not in any R03 case", "next": "R04 admin with a 2 s route delay on the PUT" }
+  ],
+  "reseen": [
+    { "issue": 34, "status": "re-seen at c72e9281 (staff USR-3): GET /rooms list 403 for room.view; fixed at HEAD by PR #53 (RoomsPublicReader, merged after the snapshot; already labelled fixed-pending-retest). Frontend gate → #57. Comment posted." }
+  ],
+  "reseen_roadmap": [
+    { "finding": "FL-R3-ADM-008", "item": "ROADMAP M-31 (open): 'term switcher following the opened run'", "evidence": "/generate Kapsam select 'Güz 2026-27' while the shell switcher shows 'Bahar 2026'; /timetable?run=1 shell 'Güz 2026-27' vs calendar sidebar 'Bahar 2026' (r03-admin, logs/results.jsonl termOnOpen)", "action": "no new issue; the M-31 builder gets this as fresh evidence; the Taleplerim term choice (#55/#63) is the academician's own and separate" },
+    { "finding": "FL-R3-ACA-003", "item": "ROADMAP P19-T1 (open): the academician's own read-only timetable; CAL-04 (done): derslerim .ics", "evidence": "/timetable?subject=instructor:157 refused page-level (F-10 S10 accepts); no .ics entry on Derslerim", "action": "no ticket for the grid (P19-T1); the .ics entry is ENH #66" }
+  ],
+  "owner_decisions": [
+    { "finding": "FL-R3-ADM-014", "what": "a capacity breach in the move dialog still offers 'Yine de taşı' with a reason for administrators", "decision": "already decided: F-10 S07 'refused as a hard violation … unless forced with a reason as in S06' and F-10 principle 3 'Admins can force them only with a reason'; the case bank row R03-ADM-6 ('force not offered for capacity') contradicts the flow script and is corrected in tests_notes. No ticket." }
+  ],
+  "trivial_no_issue": [
+    { "finding": "FL-R3-ADM-003", "what": "rules counter lags one render after 'Kural eklendi'", "suggest": "folded into #73" },
+    { "finding": "FL-R3-ADM-004", "what": "step nav testids absent (locator drift); generate button is studio-generate; run-card rendered twice with the same aria-labelledby run-status-title", "suggest": "drift → tests note; the duplicate id is fixed in lane FE-4 while touching run-cards.tsx / use-generate.tsx (noted in #73)" },
+    { "finding": "FL-R3-ADM-017", "what": "Esc in an inspector opened by ?sel= moves focus to the page title (no origin chip)", "suggest": "acceptable; lane FE-3 may prefer the chip when it is on screen (inspector-focus.ts), no issue" },
+    { "finding": "R03-USR-1 / R03-ACA-1 drift", "what": "/timetable for a TEACHER renders the shell's generic no-permission page, not timetable-no-access (that component covers the 403-on-runs case only)", "suggest": "tests note: F-10 S10 and the case bank accept the generic page" },
+    { "finding": "R03-USR-5 phone", "what": "not-found-home 163×44 at y 175 (short page, top-anchored; reachable without scrolling)", "suggest": "no change" },
+    { "finding": "R03-USR-6", "what": "'Ara' and fr-search 32 px tall on a fine pointer at 200 %", "suggest": "no change (fine pointer); phone is 44 px" }
+  ],
+  "blocked_rows_no_ticket": [
+    { "case": "R03-ACA-7", "what": "bell after the admin publish: no hand-over row within the hour (the admin lane's publish ran before the reboot)", "next": "R04 sequencing: the admin publishes first, writes handover.jsonl, then ACA reads the bell" },
+    { "case": "R03-ADM-2 phone, ADM-5/6/7 phone moves", "what": "NOT RUN (host reboot mid-round); sheet readings only", "next": "R04 admin phone block" }
+  ],
+  "tests_notes": [
+    "CASE-BANK R03-ADM-6 / M-09: the expected 'force not offered for capacity' contradicts F-10 S07 and principle 3 (admins force with a reason). Change the row to: planners see 'Sığmaz' refused with no force; admins see the force panel with a mandatory reason; the forced capacity breach is visible on the board and blocks publishing.",
+    "CASE-BANK R03-USR-3 / MOBILE.md route matrix: /rooms is read-only for room.view holders (decision of #34/#57); add persona 'staff (read-only)' to the matrix row.",
+    "F-10 S10 / R03-USR-1 / R03-ACA-1: a TEACHER at /timetable gets the shell's generic 'Bu sayfaya erişiminiz yok' page; timetable-no-access exists only for the 403-on-runs case — accept either.",
+    "R04 re-test rows: #19 group reject toast (admin: Reddet → reason code → 'Reddet ve bildir' → toast names room · date · periods); #12 with a headcount that yields rooms of different sizes; #20 on an empty inbox; #22 with a 2 s PUT delay; #14's third surface (withdraw confirm) now covered.",
+    "Tester toast collectors: exclude the inline [role=status] Alerts inside main (grid-no-timetable) from the toast list until #59 lands, and the run-broken-banner [role=alert] until #69 lands.",
+    "R03 setup fact for the case bank: 2026-BAHAR has no published run on the snapshot; the 'B0' preconditions of F-09 S08 / F-10 need a published Bahar run (or the studio case publishes week 3 first).",
+    "Shared stack: the academician's two-period request and the admin's A 207 request lived on one database; R04 keeps one stack per persona (SF-4) or sequences the blocks."
+  ],
+  "owner_flags": [
+    "Enhancement rank 4 (Tercihler in the sidebar / 'Diğer' tab) bends the recorded nav decision (nav-tree.test.tsx: /settings never in the nav); no issue opened — the owner says yes or no. Everything else picked the recommended option and says so in the issue (/rooms read-only for room.view as in #34; capacity force stays allowed with a reason per F-10 S07)."
+  ]
+}
