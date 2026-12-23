@@ -5470,7 +5470,9 @@
       "goal": "You are lane PERF. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules; slug perf-1). Owner ask: \"go over the performance tester parts and solve the issues\". Context: open performance items with their earlier measurements are in docs/ROADMAP.md sections \"### FIX…",
       "ledger": "Perf lane: measure and fix",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-23 12:03",
+      "left_off": "PR #7 https://github.com/ArioMoniri/classroombookings/pull/7 (branch claude/perf-1 → claude/gracious-cerf-w1598m, label stream/perf). Report: docs/testing/perf/2026-12-23-perf-round-1.md (+ probes in docs/testing/perf/round-1-scripts/). Measured on the running stack (Playwright lib + chromium_headless_shell-1243, touch contexts, nice -n 10, load avg per row; stack restarted after the host reboot b…"
     },
     {
       "id": "aca43a542f622e2df",
@@ -5496,7 +5498,9 @@
       "goal": "You are the round-1 ACADEMICIAN tester (persona ACA in the case bank: an instructor linked to instructor id 157 (PSY 278 / PSY 277) who cares about their own classes and wishes and expects everything to work on a phone). Read /tmp/claude-0/s/763982244560/scratchpad/round-1/TESTER-academician.md full…",
       "ledger": "R01 tester: academician",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-23 12:00",
+      "left_off": "Round-1 ACADEMICIAN tester report delivered. - Branch `claude/round-1-academician` (pushed, commit 3e7a3257 on base 6920600e; the base has since moved to 2ac22206, rebase is clean: one added file). Report: `/tmp/claude-0/s/763982244560/scratchpad/wt-round-1-academician/docs/testing/flows/rounds/r01-academician.md` (156 lines; the October `round-1-academician.md` was never touched). Worktree left i…"
     },
     {
       "id": "a58e31b41f03b4b23",
@@ -5574,6 +5578,34 @@
       "status": "finished",
       "finished_at": "2026-12-23 11:58",
       "left_off": "No response requested."
+    },
+    {
+      "id": "ad992150764342225",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 12:00",
+      "left_off": "continue with round 2 when the testers finish"
+    },
+    {
+      "id": "ababeb0d883625e65",
+      "description": "R01 suggester: tickets + issues",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-23 12:01",
+      "scope": "",
+      "goal": "You are the round-1 SUGGESTER. Read /tmp/claude-0/s/763982244560/scratchpad/round-1/SUGGESTER.md fully and follow it. The three reports are merged on origin/claude/gracious-cerf-w1598m (commit 6e2e45ff): docs/testing/flows/rounds/r01-naive.md, r01-academician.md, r01-admin.md. Context you must use f…",
+      "ledger": "R01 suggester: tickets + issues",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a31549ddfdba38b9d",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 12:01",
+      "left_off": "continue"
     }
   ]
 }
