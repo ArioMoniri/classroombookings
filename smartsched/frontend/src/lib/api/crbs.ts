@@ -100,6 +100,10 @@ export const BookingOut = z.object({
   notes: z.string().nullish(),
   notes_hidden: z.boolean().default(false),
   is_owner: z.boolean().default(false),
+  /** FLT R2 #38: who made the booking; `on_behalf` when the creator is not the owner (an admin booked in your name) */
+  created_by_id: z.number().nullish(),
+  created_by_name: z.string().nullish(),
+  on_behalf: z.boolean().nullish(),
   /** grid slots only: the viewer may cancel it (multi-select bulk cancel, CRBS slot/booked.php) */
   can_cancel: z.boolean().optional(),
   cancel_reason: z.string().nullish(),
@@ -372,7 +376,18 @@ export const Dashboard = z.object({
   owned_room_ids: z.array(z.number()),
   // T-R2-13: all / session / active count sessions (one submission on one day and room = one); `active_periods`
   // is the row count the `max_active_bookings` limit uses; `cancelled` is apart
-  totals: z.object({ all: z.number(), session: z.number(), active: z.number(), active_periods: z.number().optional(), cancelled: z.number().optional() }),
+  // FLT R2 #40: `upcoming` (BOOKED from today, any creator) and `session_term` (the term `session` counts) are optional
+  // until every server sends them
+  totals: z.object({
+    all: z.number(),
+    session: z.number(),
+    active: z.number(),
+    active_periods: z.number().optional(),
+    cancelled: z.number().optional(),
+    upcoming: z.number().nullish(),
+    upcoming_on_behalf: z.number().nullish(),
+    session_term: z.object({ id: z.number(), code: z.string() }).nullish(),
+  }),
   limits: Limits,
 });
 export type Dashboard = z.infer<typeof Dashboard>;

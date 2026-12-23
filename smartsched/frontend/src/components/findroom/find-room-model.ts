@@ -4,7 +4,7 @@
  */
 import type { Grid, GridSlot } from "@/lib/api/crbs";
 import type { EffectiveQuery } from "@/lib/api/booking-policies";
-import type { ApprovalRequest, FeatureFilter, FindAlternative, FindQuery, FindRow } from "@/lib/api/wave1";
+import { errorText, type ApprovalRequest, type Feature, type FeatureFilter, type FindAlternative, type FindQuery, type FindRow, type Wave1Error } from "@/lib/api/wave1";
 import { isSelectable } from "@/components/bookings/grid-model";
 import { periodVisible, slotLabel, type LabelFormat, type SlotDisplay } from "@/components/bookings/slot-display";
 import { PERIODS } from "@/lib/time";
@@ -134,9 +134,15 @@ export function normaliseClock(text: string): string | null {
 
 export type FormError = "date" | "weeks" | "range" | "start" | "end" | "order" | "window";
 
-/** The request body, or the first field that is wrong (the form shows it next to the field). */
+/**
+ * The request body, or the first field that is wrong (the form shows it next to the field).
+ *
+ * FLT R2 #33: a dated search (one date, a range) carries no `term_id`: the API resolves the term from the date
+ * (and the result names it), so a spring date searched in autumn is not refused as "outside the current term".
+ * Only the weekday mode names the term, because its weeks are that term's weeks.
+ */
 export function buildQuery(f: FindForm, termId?: number, kinds: Readonly<Record<string, string>> = {}): { query: FindQuery } | { error: FormError } {
-  const q: FindQuery = { start: "", term_id: termId };
+  const q: FindQuery = { start: "" };
   if (f.when === "date") {
     const date = isoDate(f.date);
     if (!date) return { error: "date" };
@@ -144,6 +150,7 @@ export function buildQuery(f: FindForm, termId?: number, kinds: Readonly<Record<
   } else if (f.when === "weekday") {
     const weeks = parseWeeks(f.weeks);
     if (weeks === null) return { error: "weeks" };
+    if (termId != null) q.term_id = termId;
     q.weekday = f.weekday;
     q.weeks = weeks;
   } else {
@@ -239,8 +246,15 @@ export function compactWeeks(weeks: number[]): string {
   return out.join(", ");
 }
 
-/** Parts of a short label for a recent search ("18.02.2026 · 10:10–12:30 · 90+"); the view formats dates. */
-export function recentParts(body: Record<string, unknown>): { date?: string; weekday?: number; range?: [string, string]; time?: string; headcount?: number; text?: string } {
+/** ENH R2 #49: a text filter longer than this is cut in the chip ("yüzme havuzu kenarınd…"); the full sentence is the accessible name */
+const RECENT_TEXT_MAX = 20;
+
+/**
+ * Parts of a short label for a recent search ("18.02.2026 · 10:10–12:30 · 90+"); the view formats dates.
+ * ENH R2 #49: with the facets, the feature filters read by name ("Bilgisayar laboratuvarı", "Projeksiyon ≥ 2"),
+ * the buildings are listed and a long text is shortened, so the chip tells what it will replay.
+ */
+export function recentParts(body: Record<string, unknown>, facets: readonly Pick<Feature, "id" | "name">[] = []): { date?: string; weekday?: number; range?: [string, string]; time?: string; headcount?: number; text?: string; features?: string[]; buildings?: string[] } {
   const out: ReturnType<typeof recentParts> = {};
   if (typeof body.date === "string") out.date = body.date;
   else if (Array.isArray(body.dates) && body.dates.length) out.date = String(body.dates[0]);
@@ -250,8 +264,47 @@ export function recentParts(body: Record<string, unknown>): { date?: string; wee
   const e = body.end ?? body.window_end;
   if (s !== undefined) out.time = typeof s === "number" ? `P${s}${typeof e === "number" ? `–P${e}` : ""}` : `${String(s)}${e !== undefined ? `–${String(e)}` : ""}`;
   if (typeof body.headcount === "number" && body.headcount > 0) out.headcount = body.headcount;
-  if (typeof body.text === "string" && body.text) out.text = body.text;
+  if (typeof body.text === "string" && body.text) out.text = body.text.length > RECENT_TEXT_MAX ? `${body.text.slice(0, RECENT_TEXT_MAX)}…` : body.text;
+  if (Array.isArray(body.features) && facets.length) {
+    const names = body.features.flatMap((x) => {
+      const ff = x && typeof x === "object" ? (x as { field?: unknown; op?: unknown; value?: unknown }) : null;
+      const name = facets.find((f) => f.id === ff?.field)?.name;
+      if (!name) return [];
+      return [ff?.op === "gte" && ff.value != null ? `${name} ≥ ${String(ff.value)}` : name];
+    });
+    if (names.length) out.features = names;
+  }
+  if (Array.isArray(body.buildings) && body.buildings.length) out.buildings = body.buildings.map(String);
   return out;
+}
+
+/**
+ * FLT R2 #33: the API's 409 `calendar` ("this date is in no open term") is a problem of the date field, not a toast:
+ * the server's sentence in the user's language, sentence case (its Turkish text starts lowercase). `null` for every
+ * other error (they stay in the results column).
+ */
+export function calendarRefusal(err: Pick<Wave1Error, "status" | "code" | "message" | "messageTr">, locale: string): string | null {
+  if (err.status !== 409 || err.code !== "calendar") return null;
+  const text = errorText(err as Wave1Error, locale).trim();
+  if (!text) return null;
+  const first = locale === "tr" ? text.charAt(0).toLocaleUpperCase("tr") : text.charAt(0).toUpperCase();
+  return first + text.slice(1);
+}
+
+/** FLT R2 #35: the room page on the searched date (the week grid opens on that week). */
+export function roomHref(roomId: number, date: string | null | undefined): string {
+  return date ? `/rooms/${roomId}?date=${date}` : `/rooms/${roomId}`;
+}
+
+/**
+ * FLT R2 #37 (F-03 S08): nothing fits the head count: the `n` largest `too_small` rows, largest first, so the person
+ * learns the campus maximum instead of guessing (rows without a capacity cannot be ranked and are left out).
+ */
+export function largestTooSmall<R extends Pick<FindRow, "status" | "capacity">>(rows: readonly R[], n = 3): R[] {
+  return rows
+    .filter((r) => r.status === "too_small" && typeof r.capacity === "number" && r.capacity > 0)
+    .sort((a, b) => (b.capacity ?? 0) - (a.capacity ?? 0))
+    .slice(0, n);
 }
 
 /* --------------------------------------------------------------------------------- reserve target */

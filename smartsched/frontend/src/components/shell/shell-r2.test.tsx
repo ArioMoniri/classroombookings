@@ -66,8 +66,8 @@ describe("T-R2-04: tab-bar labels fit their column", () => {
     wrap(<TabBar />);
     await waitFor(() => expect(tabs().length).toBeGreaterThanOrEqual(3));
     const names = tabs().map((a) => a.getAttribute("aria-label"));
-    // ia-simplify §3.2: Rezerve et · Taleplerim · Derslerim · Oda bul; a ten-letter word wraps to two centred lines
-    expect(names).toEqual(["Rezerve et", "Talepler", "Dersler", "Oda bul"]);
+    // ia-simplify §3.2: Rezerve et · Taleplerim · Derslerim · Derslik (FLT R2 #46: the product word, ≤ 8 letters); a ten-letter word wraps to two centred lines
+    expect(names).toEqual(["Rezerve et", "Talepler", "Dersler", "Derslik"]);
     expect(tabs()[0]).toHaveAttribute("href", "/reserve");
     for (const a of tabs()) {
       const label = a.querySelector("[data-slot=tab-label]")!;

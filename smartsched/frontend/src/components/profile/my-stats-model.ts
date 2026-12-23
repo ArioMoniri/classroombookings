@@ -6,17 +6,34 @@ import { intlLocale, type Locale } from "@/lib/i18n";
 import type { MyLoad } from "@/lib/api/stats";
 
 export interface DashLike {
-  totals: { active: number; session: number; all: number; active_periods?: number };
+  /** FLT R2 #39 / #40: `upcoming` (BOOKED, from today, any creator) and `session_term` (the term `session` counts) are
+   *  read when the server sends them; an older server leaves them out and the tiles fall back to `active` */
+  totals: { active: number; session: number; all: number; active_periods?: number; upcoming?: number | null; session_term?: { id: number; code: string } | null };
   limits?: { max_active_bookings?: number | null };
 }
 
 export type TileKey = "active" | "term" | "open";
+export type TileLabel = "charts.mine.active" | "charts.mine.upcoming" | "charts.mine.term" | "charts.mine.open";
 
-export function myTiles(dash: Pick<DashLike, "totals">, openRequests: number): { key: TileKey; value: number }[] {
+export interface Tile {
+  key: TileKey;
+  value: number;
+  label: TileLabel;
+  /** the term code the "this term" tile counts ("2026-GUZ"), when the server names it */
+  term?: string;
+}
+
+/**
+ * FLT R2 #39: the first tile agrees with the "Yaklaşan" list: `upcoming` counts every BOOKED booking from today, also
+ * one made in the person's name by an admin; without it (older server) the quota counter `active` stays.
+ */
+export function myTiles(dash: Pick<DashLike, "totals">, openRequests: number): Tile[] {
+  const upcoming = dash.totals.upcoming;
+  const term = dash.totals.session_term?.code;
   return [
-    { key: "active", value: dash.totals.active },
-    { key: "term", value: dash.totals.session },
-    { key: "open", value: openRequests },
+    upcoming == null ? { key: "active", value: dash.totals.active, label: "charts.mine.active" } : { key: "active", value: upcoming, label: "charts.mine.upcoming" },
+    { key: "term", value: dash.totals.session, label: "charts.mine.term", ...(term ? { term } : {}) },
+    { key: "open", value: openRequests, label: "charts.mine.open" },
   ];
 }
 

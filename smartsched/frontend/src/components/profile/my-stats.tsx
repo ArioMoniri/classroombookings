@@ -11,9 +11,14 @@ import { useBookingDashboard } from "@/lib/api/crbs";
 import { useMyRequests } from "@/lib/api/wave1";
 import { useI18n } from "@/lib/i18n/provider";
 import { openRequestCount } from "@/components/bookings/my-bookings-model";
-import { myTiles, quotaSentence, type TileKey } from "./my-stats-model";
+import { myTiles, quotaSentence, type Tile } from "./my-stats-model";
 
-const TILE_LABEL = { active: "charts.mine.active", term: "charts.mine.term", open: "charts.mine.open" } as const satisfies Record<TileKey, string>;
+/** the skeleton tiles before the dashboard answers */
+const PENDING: Tile[] = [
+  { key: "active", value: 0, label: "charts.mine.active" },
+  { key: "term", value: 0, label: "charts.mine.term" },
+  { key: "open", value: 0, label: "charts.mine.open" },
+];
 
 /** `showTitle`: a visible "Özetim" heading (/profile); /my-bookings has its own page title, so it stays for screen readers */
 export function MyStats({ headingLevel = 2, showTitle = false }: { headingLevel?: 2 | 3; showTitle?: boolean }) {
@@ -33,10 +38,11 @@ export function MyStats({ headingLevel = 2, showTitle = false }: { headingLevel?
       </Heading>
       {/* F-MA-1: three tiles at 390, fewer columns when the text is large (200 % root: one column), never a sideways page */}
       <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6.5rem),1fr))] gap-2 sm:gap-3" aria-busy={dash.isLoading || undefined}>
-        {(tiles ?? (["active", "term", "open"] as const).map((key) => ({ key, value: null }))).map((tile) => (
+        {/* FLT R2 #39: "Yaklaşan" counts what the list below shows (any creator); "Bu dönem" names the term it counts */}
+        {(tiles ?? PENDING).map((tile) => (
           <Card key={tile.key} className="gap-1 px-3 py-3 sm:px-4" data-testid={`my-stat-${tile.key}`}>
-            <dt className="type-footnote text-label-2 [overflow-wrap:anywhere] hyphens-auto">{t(TILE_LABEL[tile.key])}</dt>
-            <dd className="type-title-2 font-semibold text-label-1 tabular-nums">{tile.value == null ? <Skeleton className="h-[1lh] w-10" /> : n(tile.value)}</dd>
+            <dt className="type-footnote text-label-2 [overflow-wrap:anywhere] hyphens-auto">{tile.key === "term" && tile.term ? t("charts.mine.termNamed", { code: tile.term }) : t(tile.label)}</dt>
+            <dd className="type-title-2 font-semibold text-label-1 tabular-nums">{tiles == null ? <Skeleton className="h-[1lh] w-10" /> : n(tile.value)}</dd>
           </Card>
         ))}
       </dl>

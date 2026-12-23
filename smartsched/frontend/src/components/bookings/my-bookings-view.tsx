@@ -44,6 +44,16 @@ import { BareButton } from "@/components/shell/bare-button";
 
 type Tab = "upcoming" | "past" | "cancelled";
 
+/**
+ * FLT R2 #39: the masked name of who booked in the viewer's name (an admin from the "Kimin adına" picker), else `null`.
+ * Reads the #38 fields defensively: `on_behalf` when the server sends it, else creator ≠ owner; a booking the viewer made
+ * (or whose creator is unknown) carries no line.
+ */
+export function bookedOnBehalfBy(b: Pick<BookingOut, "user_id" | "created_by_id" | "created_by_name" | "on_behalf">): string | null {
+  const onBehalf = b.on_behalf ?? (b.created_by_id != null && b.user_id != null && b.created_by_id !== b.user_id);
+  return onBehalf && b.created_by_name ? b.created_by_name : null;
+}
+
 /** MOBILE.md M-02 (loop-r1-laneB2, lane-A2 ask): a row stacks a 16 px checkbox, the room chip and the date line; on
  *  coarse pointers the row keeps 20 px between the checkbox (its 44 px zone reaches 14 px past the box) and the
  *  text, and each text control is at least 44 × 44, so no tap zone is cut by its neighbour. */
@@ -260,6 +270,7 @@ function BookingList({
       {groups.map((g) => {
         const b = g.first;
         const note = g.ids.map((id) => approverNote?.(id) ?? null).find((n) => n) ?? null;
+        const onBehalfBy = showUser ? null : bookedOnBehalfBy(b);
         const time = b.time_start ? (g.bookings.length > 1 && g.last.time_end ? `${fmt.time(b.time_start)}–${fmt.time(g.last.time_end)}` : fmt.time(b.time_start)) : null;
         const allSelected = g.ids.every((id) => selected?.has(id));
         return (
@@ -305,6 +316,12 @@ function BookingList({
               {b.status !== "CANCELLED" && note ? (
                 <span className="block type-footnote text-label-2" data-testid={`mine-approver-note-${b.id}`}>
                   {t("crbs.mine.approverNote", { note })}
+                </span>
+              ) : null}
+              {/* FLT R2 #39: a booking an admin made in your name says so (the same quiet slot as the approver note) */}
+              {onBehalfBy ? (
+                <span className="block type-footnote text-label-2" data-testid={`mine-on-behalf-${b.id}`}>
+                  {t("crbs.mine.onBehalf", { name: onBehalfBy })}
                 </span>
               ) : null}
             </span>
