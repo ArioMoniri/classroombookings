@@ -12,7 +12,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { BusyLabel } from "@/components/ui/busy-label";
+import { BusyLabel, busyProps } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
 import { Input, useShake } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -173,6 +173,7 @@ function ProfileForm({ data, phone }: { data: Profile; phone: boolean }) {
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
+            if (save.isPending) return;
             setError(null);
             save.mutate(undefined, {
               onSuccess: (p) => {
@@ -220,7 +221,9 @@ function ProfileForm({ data, phone }: { data: Profile; phone: boolean }) {
           {error ? <Alert tone="error">{error}</Alert> : null}
           {phone ? null : (
             <div>
-              <Button type="submit" disabled={save.isPending} data-testid="profile-save" aria-busy={save.isPending || undefined}>
+              {/* #13 (T-R1-12 regression): never `disabled` while saving: a focused button that becomes disabled is blurred by
+                  desktop browsers and the focus falls to <body>; aria-disabled keeps it focusable, the click is ignored */}
+              <Button type="submit" {...busyProps(save.isPending)} data-testid="profile-save">
                 <BusyLabel busy={save.isPending} label={t("busy.saving")}>
                 {t("crbs.common.save")}</BusyLabel>
               </Button>
