@@ -134,7 +134,7 @@ async def test_booking_created_and_cancelled_keep_recipients_and_text(env, monke
     bid = r.json()["id"]
     await worker.wait_idle()
     (row,) = await _rows("booking_created")
-    (bell,) = await _bell(tid, "booking.created")
+    (bell,) = await _bell(tid, "booking.created_for_you")  # #38: the bell's kind; the mail keeps booking_created
     assert row.to_email == "hatice.ozturk@uni.edu.tr" and row.body == bell.body
     (msg,) = _sent_to("hatice.ozturk@uni.edu.tr")
     plain, html = _parts(msg)

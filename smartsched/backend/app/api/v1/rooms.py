@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import delete, select
 
-from app.api.deps import DB, Planner, Viewer, require_permission
+from app.api.deps import DB, Planner, require_permission
 from app.core.config import get_settings
 from app.core.images import check_image
 from app.core.safe_files import UnsafeFileError, read_upload
@@ -20,12 +20,15 @@ router = APIRouter(tags=["rooms"])
 #: CRBS ``setup/rooms/Rooms::add`` / ``delete``: a room administrator (``setup.rooms``) creates and deletes rooms
 #: from Admin -> Rooms; the planning office keeps ``planning.edit`` (UI gap audit 2026-10-08 #4)
 RoomsEditor = Annotated[User, Depends(require_permission("planning.edit", "setup.rooms"))]
-#: HB-23d UX-03: a room administrator (setup.rooms) reads the list too: the room-master import diffs against it
-RoomsReader = Annotated[User, Depends(require_permission("planning.view", "setup.rooms"))]
+#: HB-23d UX-03: a room administrator (setup.rooms) reads the list too: the room-master import diffs against it.
+#: #34 (flow-loop round 2): so does a booking-side user with ``room.view`` ("Salonları ve rezervasyonlarını görme",
+#: the Teacher role): a room's public details, the room list and the buildings (the room page, the find-room result
+#: cards); the writes keep ``RoomsEditor``. ``RoomOut`` carries no ACL or account data, so nothing is dropped.
+RoomsPublicReader = Annotated[User, Depends(require_permission("planning.view", "setup.rooms", "room.view"))]
 
 
 @router.get("/buildings", response_model=list[BuildingOut])
-async def list_buildings(db: DB, _: Viewer) -> list[Building]:
+async def list_buildings(db: DB, _: RoomsPublicReader) -> list[Building]:
     return list((await db.execute(select(Building).order_by(Building.code))).scalars())
 
 
@@ -40,7 +43,11 @@ async def create_building(body: BuildingIn, db: DB, _: Planner) -> Building:
 
 @router.get("/rooms", response_model=list[RoomOut])
 async def list_rooms(
-    db: DB, _: RoomsReader, building: str | None = None, bookable: bool | None = None, search: str | None = None
+    db: DB,
+    _: RoomsPublicReader,
+    building: str | None = None,
+    bookable: bool | None = None,
+    search: str | None = None,
 ) -> list[Room]:
     q = select(Room).order_by(Room.code)
     if building:
@@ -85,7 +92,7 @@ async def _room(db: DB, room_id: int) -> Room:
 
 
 @router.get("/rooms/{room_id}", response_model=RoomOut)
-async def get_room(room_id: int, db: DB, _: Viewer) -> Room:
+async def get_room(room_id: int, db: DB, _: RoomsPublicReader) -> Room:
     return await _room(db, room_id)
 
 

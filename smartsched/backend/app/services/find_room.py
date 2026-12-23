@@ -56,12 +56,24 @@ DAY_EN = {1: "Monday", 2: "Tuesday", 3: "Wednesday", 4: "Thursday", 5: "Friday",
 
 
 class FindError(Exception):
-    def __init__(self, status: int, code: str, message: str, message_tr: str, **data: Any) -> None:
+    """A refused search. ``message_tr`` is what a person reads; ``message_en`` (#32, like the booking refusals)
+    defaults to the plain English ``message``."""
+
+    def __init__(
+        self, status: int, code: str, message: str, message_tr: str, *, message_en: str | None = None, **data: Any
+    ) -> None:
         super().__init__(message)
         self.status, self.code, self.message, self.message_tr, self.data = status, code, message, message_tr, data
+        self.message_en = message_en or message
 
     def as_detail(self) -> dict[str, Any]:
-        return {"code": self.code, "message": self.message, "message_tr": self.message_tr, **self.data}
+        return {
+            "code": self.code,
+            "message": self.message,
+            "message_tr": self.message_tr,
+            "message_en": self.message_en,
+            **self.data,
+        }
 
 
 @dataclass
@@ -376,6 +388,38 @@ async def slot_period_ids(session: AsyncSession, info: TermInfo, room: Room, d: 
     return await _SlotPeriods(session, info).ids(room, d, s0, s0 + dur - 1)
 
 
+def _calendar_refusal(exc: CalendarError) -> FindError:
+    """409 ``calendar`` with the refusal's own Turkish and English words (#32; the old fixed sentence "bu tarih için
+    açık bir dönem yok" stays the fallback for a refusal without them)."""
+    return FindError(
+        409,
+        "calendar",
+        str(exc),
+        exc.message_tr or "bu tarih için açık bir dönem yok",
+        message_en=exc.message_en or "no open term covers this date",
+    )
+
+
+async def term_for_date(session: AsyncSession, d: date, term_id: int | None, *, view_all: bool) -> TermInfo:
+    """The term a search on ``d`` runs in (#32). The given ``term_id`` when it covers ``d``; else the open term that
+    does (the booking page pins the current term next to a date in the next one, as ``GET /bookings/dates`` since
+    #10): the search follows the **date**, and the answer names the term it used. Refused only when no selectable
+    term covers ``d``; then the message names the date and the open terms."""
+    from app.services.bookings_calendar import no_open_term_error
+
+    if term_id is not None:
+        try:
+            return await resolve_term(session, d, term_id, view_all=view_all)
+        except CalendarError:
+            pass  # the given term does not cover the date (or is not open): follow the date
+    try:
+        return await resolve_term(session, d, None, view_all=view_all)
+    except CalendarError as exc:
+        if exc.message_tr and "hiçbir dönemin içinde değil" not in exc.message_tr:
+            raise  # a term covers the date but is closed: that refusal has its own words
+        raise await no_open_term_error(session, d) from exc
+
+
 async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, ledger: bool = False) -> dict[str, Any]:
     """``ledger``: append one aggregate row to the demand ledger (AS-05, ``app.services.demand``; the search screen
     only: internal re-finds of conflicts and alternatives are not demand)."""
@@ -387,7 +431,7 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
     info: TermInfo | None = None
     try:
         if first is not None:
-            info = await resolve_term(session, first, q.term_id, view_all=view_all)
+            info = await term_for_date(session, first, q.term_id, view_all=view_all)
         elif q.term_id is not None:
             from app.models import Term
             from app.services.bookings_calendar import term_info
@@ -395,15 +439,19 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
             term = await session.get(Term, q.term_id)
             info = await term_info(session, term) if term else None
             if info is not None and not (view_all or info.is_selectable):
-                raise CalendarError(f"term {info.term.code} is not open for bookings")
+                raise CalendarError(
+                    f"term {info.term.code} is not open for bookings",
+                    message_tr=f"{info.term.name or info.term.code} dönemi rezervasyona açık değil.",
+                    message_en=f"The term {info.term.name or info.term.code} is not open for bookings.",
+                )
     except CalendarError as exc:
-        raise FindError(409, "calendar", str(exc), "bu tarih için açık bir dönem yok") from exc
+        raise _calendar_refusal(exc) from exc
     dates = resolve_dates(q, info)
     if info is None:
         try:
-            info = await resolve_term(session, dates[0], None, view_all=view_all)
+            info = await term_for_date(session, dates[0], None, view_all=view_all)
         except CalendarError as exc:
-            raise FindError(409, "calendar", str(exc), "bu tarih için açık bir dönem yok") from exc
+            raise _calendar_refusal(exc) from exc
     s0, s1, dur = resolve_periods(q)
     dinfos = await date_infos(session, info, dates)
 
