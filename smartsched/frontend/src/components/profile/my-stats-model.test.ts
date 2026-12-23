@@ -8,9 +8,9 @@ describe("CH-11 my statistics (tiles + quota)", () => {
   it("three tiles: active, this term, open requests", () => {
     const tiles = myTiles({ totals: { active: 3, session: 12, all: 40 } }, 2);
     expect(tiles).toEqual([
-      { key: "active", value: 3 },
-      { key: "term", value: 12 },
-      { key: "open", value: 2 },
+      { key: "active", value: 3, label: "charts.mine.active" },
+      { key: "term", value: 12, label: "charts.mine.term" },
+      { key: "open", value: 2, label: "charts.mine.open" },
     ]);
   });
 
@@ -32,5 +32,18 @@ describe("CH-11 weekly teaching load (academician)", () => {
   it("each row links to that day of the timetable for the linked instructor", () => {
     expect(timetableDayHref(3, 41, 12)).toBe("/timetable?lens=day&day=3&subject=instructor%3A41&run=12");
     expect(timetableDayHref(1, 41, null)).toBe("/timetable?lens=day&day=1&subject=instructor%3A41");
+  });
+});
+
+describe("FLT R2 #39: the tiles agree with the list", () => {
+  it("upcoming (any creator) is the first number when the server sends it; active stays the fallback", () => {
+    const tiles = myTiles({ totals: { active: 0, session: 0, all: 1, upcoming: 1 } }, 0);
+    expect(tiles[0]).toMatchObject({ key: "active", value: 1, label: "charts.mine.upcoming" });
+    expect(myTiles({ totals: { active: 3, session: 12, all: 40 } }, 2)[0]).toMatchObject({ key: "active", value: 3, label: "charts.mine.active" });
+  });
+  it("the term tile names the term it counts", () => {
+    const tiles = myTiles({ totals: { active: 0, session: 0, all: 1, upcoming: 1, session_term: { id: 2, code: "2026-GUZ" } } }, 0);
+    expect(tiles[1]).toMatchObject({ key: "term", value: 0, term: "2026-GUZ" });
+    expect(myTiles({ totals: { active: 0, session: 0, all: 0, session_term: null } }, 0)[1]!.term).toBeUndefined();
   });
 });
