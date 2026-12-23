@@ -5360,7 +5360,9 @@
       "goal": "You are IA lane D (academician home). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules), then the spec docs/design/v3/ia-simplify-2026-12.md on origin/claude/gracious-cerf-w1598m (commit 28b49aee or later): §3 target IA, §4 redlines for the academician home /…",
       "ledger": "IA lane D: academician home",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-23 07:36",
+      "left_off": "IA lane D done: PR #1 https://github.com/ArioMoniri/classroombookings/pull/1 (branch claude/ia-d-academician → claude/gracious-cerf-w1598m, label stream/design, commit 9dd45b02; worktree removed, branch kept). Built (files only from §5 lane D): new components/quick-reserve/today-strip.tsx (\"Bugün · Çar 23 Ara\", 44 px rows per own class from GET /me/classes/week and live booking from the already-fe…"
     },
     {
       "id": "ac4a3eb6875656284",
