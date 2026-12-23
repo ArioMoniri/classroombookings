@@ -29,11 +29,11 @@ from typing import Annotated, Any
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from sqlalchemy import or_, select
+from sqlalchemy import String, cast, or_, select
 
 from app.api.deps import DB, CurrentAccess, require_permission
 from app.core.security import decode_access_token
-from app.models import AuditEvent, Booking, User
+from app.models import ApprovalRequest, AuditEvent, Booking, User
 from app.schemas.audit import AuditEventOut, AuditPage, UndoOut
 from app.services import audit as audit_svc
 from app.services import audit_refs, bookings_undo
@@ -123,6 +123,38 @@ async def _own_scope(db: DB, access: Access) -> Any:
     return cond
 
 
+def _entity_filter(entity_type: str, entity_id: str | None) -> Any:
+    """``entity_type`` (and ``entity_id``) as a WHERE clause. #21: the decisions on a booking (``approval.approve`` /
+    ``approval.reject`` / ``approval.withdraw``) live on ``approval_request`` rows, so the ``booking`` filter lists
+    the approval rows of its bookings too (of one booking when ``entity_id`` is given, series included)."""
+    cond = AuditEvent.entity_type == entity_type
+    if entity_id:
+        cond = cond & (AuditEvent.entity_id == entity_id)
+    if entity_type != "booking" or (entity_id and not entity_id.isdigit()):
+        return cond
+    reqs = select(cast(ApprovalRequest.id, String))
+    if entity_id:
+        bid = int(entity_id)
+        series = select(Booking.series_id).where(Booking.id == bid).scalar_subquery()
+        reqs = reqs.where(
+            or_(
+                ApprovalRequest.booking_id == bid,
+                ApprovalRequest.series_id.isnot(None) & (ApprovalRequest.series_id == series),
+            )
+        )
+    return or_(cond, (AuditEvent.entity_type == "approval_request") & AuditEvent.entity_id.in_(reqs))
+
+
+def _csv_diff(ev: AuditEvent) -> dict[str, Any] | None:
+    """What the screen shows (#21): the stored diff, else ``{field: [None, new]}`` of a create row's ``after`` /
+    ``{field: [old, None]}`` of a delete row's ``before``."""
+    if ev.diff:
+        return ev.diff
+    if ev.before or ev.after:
+        return audit_svc.diff(ev.before, ev.after) or None
+    return None
+
+
 @router.get("", response_model=AuditPage)
 async def list_events(
     db: DB,
@@ -141,8 +173,8 @@ async def list_events(
     if not full:
         q = q.where(await _own_scope(db, access))
     if entity_type:
-        q = q.where(AuditEvent.entity_type == entity_type)
-    if entity_id:
+        q = q.where(_entity_filter(entity_type, entity_id))
+    elif entity_id:
         q = q.where(AuditEvent.entity_id == entity_id)
     if actor_id is not None:
         q = q.where(AuditEvent.actor_id == actor_id)
@@ -179,7 +211,7 @@ async def export_csv(
 ) -> Response:
     q = select(AuditEvent).order_by(AuditEvent.id)
     if entity_type:
-        q = q.where(AuditEvent.entity_type == entity_type)
+        q = q.where(_entity_filter(entity_type, None))
     if from_ is not None:
         q = q.where(AuditEvent.ts >= day_start_utc(from_))
     if to is not None:
@@ -203,7 +235,7 @@ async def export_csv(
                 ev.action,
                 ev.entity_type,
                 safe(ev.entity_id),
-                safe(json.dumps(ev.diff, ensure_ascii=False) if ev.diff else ""),
+                safe(json.dumps(d, ensure_ascii=False) if (d := _csv_diff(ev)) else ""),
                 safe(ev.reason),
                 ev.undo_of or "",
                 ev.parent_id or "",

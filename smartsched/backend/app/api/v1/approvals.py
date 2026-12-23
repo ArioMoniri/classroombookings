@@ -78,6 +78,17 @@ async def decide_group(group_id: int, body: DecideIn, db: DB, access: CurrentAcc
         raise _err(exc) from exc
 
 
+@router.post("/groups/{group_id}/withdraw")
+async def withdraw_group(group_id: int, db: DB, access: CurrentAccess) -> dict[str, Any]:
+    """#16: withdraw every open request of one submission (its periods) at once: one notice to the requester and
+    one to the approvers. Per-request withdrawal stays at ``POST /approvals/{id}/withdraw``."""
+    try:
+        return await svc.withdraw_group(db, access, group_id)
+    except bsvc.BookingError as exc:
+        await db.rollback()
+        raise _err(exc) from exc
+
+
 @router.get("/mine")
 async def mine(db: DB, access: CurrentAccess) -> list[dict[str, Any]]:
     """The caller's own requests with their decisions (timeline)."""

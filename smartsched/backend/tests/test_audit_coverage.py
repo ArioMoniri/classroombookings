@@ -35,6 +35,7 @@ E, T, J, N, G = "event", "tracked", "job", "none", "gap"
 DECISIONS: dict[str, tuple[str, str]] = {
     # approvals (P1)
     "POST /api/v1/approvals/groups/{group_id}/decide": (E, "app.services.approvals"),
+    "POST /api/v1/approvals/groups/{group_id}/withdraw": (E, "app.services.approvals"),
     "POST /api/v1/approvals/sweep": (E, "app.services.approvals"),
     "PUT /api/v1/approvals/approvers/{user_id}": (E, "app.services.approvals"),
     "POST /api/v1/approvals/{request_id}/decide": (E, "app.services.approvals"),
