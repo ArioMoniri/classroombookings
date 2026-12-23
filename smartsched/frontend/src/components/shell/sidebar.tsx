@@ -23,7 +23,7 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui";
 import { TINT_ONLY_OVER_SCENE, useTintOnlyChrome } from "./blur-budget";
-import { homeHref, visibleNavGroups, type NavGroup, type NavItem } from "./nav-config";
+import { homeHref, visibleNavGroups, type NavGroup, type NavHub, type NavItem } from "./nav-config";
 import { TermSwitcher, useActiveTerm } from "./term-switcher";
 import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./user-menu";
@@ -96,6 +96,33 @@ export function currentHref(pathname: string, search: string, hrefs: readonly st
 export const navTestId = (href: string) => `nav-${href.replace(/[/?=]/g, "-").replace(/^-/, "")}`;
 const childSlug = (href: string) => href.replace(/[/?=]/g, "-").replace(/^-/, "");
 
+/** localStorage: the hubs the person opened or closed by hand (`{ bookings: false }`), kept across visits. */
+export const NAV_OPENED_KEY = "smartsched.nav.opened";
+function readOpened(): Record<string, boolean> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(NAV_OPENED_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== "object") return {};
+    return Object.fromEntries(Object.entries(parsed).filter(([, v]) => typeof v === "boolean")) as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+}
+function writeOpened(next: Record<string, boolean>) {
+  try {
+    window.localStorage.setItem(NAV_OPENED_KEY, JSON.stringify(next));
+  } catch {
+    // private mode or a full store: the session keeps the state in memory
+  }
+}
+/**
+ * ENH R2 #47: for people whose home is /reserve (staff, academicians: the Rezervasyon hub is the quick reservation)
+ * the hub starts open, so Rezervasyonlarım is one click from every page; planners' hub (/bookings) keeps the
+ * current-page rule. A manual collapse wins (readOpened).
+ */
+const openByDefault = (hub: NavHub) => hub.id === "bookings" && hub.href === "/reserve";
+
 /** one row (hub or child): the item grammar of SidebarGlassItem, with the hub's chevron as a sibling control */
 const ROW = "group/nav-row relative flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2.5 type-callout text-label-1 transition-colors duration-(--dur-fast) hover:bg-fill-3 pointer-coarse:min-h-11 aria-[current=page]:font-semibold aria-[current=page]:text-tint-text aria-[current=page]:hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.75]";
 
@@ -108,7 +135,8 @@ function ActivePill() {
 /**
  * The hub tree (ia-simplify §3.1, §4.1): at most seven hubs, 16 px between them, children indented under the open
  * hub with no icon. A hub opens when it or a child is the current page, or by its chevron (Right opens, Left closes,
- * Enter follows the hub link). The icon rail shows the hubs only; the tooltip names the hub and its children.
+ * Enter follows the hub link); the bookers' Rezervasyon hub starts open (#47) and a hand-made open or close is
+ * remembered in localStorage. The icon rail shows the hubs only; the tooltip names the hub and its children.
  */
 export function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -119,7 +147,13 @@ export function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavig
   const badges = hydrated ? liveBadges : { needsReview: 0, running: 0, approvals: 0 };
   const groups = useNavTree();
   const reduce = useReduce();
-  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const [opened, setOpenedState] = useState<Record<string, boolean>>(readOpened);
+  const setOpened = (update: (o: Record<string, boolean>) => Record<string, boolean>) =>
+    setOpenedState((o) => {
+      const next = update(o);
+      writeOpened(next);
+      return next;
+    });
   const current = currentHref(pathname, search, groups.flatMap((g) => g.items.map((i) => i.href)));
   const badgeName = (item: NavItem, count: number) => (item.badge && count > 0 ? `, ${t(item.badge === "needsReview" ? "nav.needsReview" : item.badge === "approvals" ? "wave1.nav.approvalsOpen" : "nav.running", { count })}` : "");
 
@@ -144,7 +178,7 @@ export function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavig
         const childCurrent = !hubCurrent && children.some((c) => c.href === current);
         const inside = hubCurrent || childCurrent;
         const hasChildren = !collapsed && children.length > 0;
-        const open = hasChildren && (inside || opened[hub.id] === true) && opened[hub.id] !== false;
+        const open = hasChildren && (inside || opened[hub.id] === true || (opened[hub.id] === undefined && openByDefault(hub))) && opened[hub.id] !== false;
         const count = hub.badge ? badges[hub.badge] : 0;
         const label = t(hub.labelKey);
         const aria = `${label}${badgeName(hub, count)}`;
