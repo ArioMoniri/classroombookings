@@ -132,6 +132,8 @@ test("1. admin desktop 1440: navigation, areas, keyboard tabs, guided Zapier set
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   await page.goto("/dashboard");
+  // ia-simplify §3.1: Entegrasyonlar is a child of the Kurulum hub; the chevron opens it without leaving the page
+  await page.getByTestId("nav-toggle-setup").click();
   await page.getByRole("link", { name: "Entegrasyonlar" }).first().click();
   await expect(page).toHaveURL(/\/admin\/integrations$/);
   await expect(page.getByRole("heading", { name: "Entegrasyonlar", level: 1 })).toBeVisible();

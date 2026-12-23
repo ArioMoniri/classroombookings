@@ -44,7 +44,8 @@ test.describe("SmartSched smoke (real backend)", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/Özet|Dashboard/);
 
     // Import wizard: the Bahar planning list again (the import is idempotent: unchanged rows are not rewritten)
-    await page.getByTestId("nav-import").click();
+    // ia-simplify §3.1: the Veri hub opens /import (its children: Dosyalardan kur, İçe aktar, Yeni program, Katalog, Derslikler)
+    await page.getByTestId("nav-hub-data").click();
     await expect(page.getByTestId("import")).toBeVisible();
     await page.getByTestId("import-kind-planning-list").click();
     await page.getByTestId("file-input").setInputFiles(PLANNING_LIST);
@@ -59,7 +60,7 @@ test.describe("SmartSched smoke (real backend)", () => {
     expect(total, "the real workbook has parse warnings").toBeGreaterThan(0);
 
     // Requests → the classes review view; a row opens the inspector
-    await page.getByTestId("nav-requests").click();
+    await page.getByTestId("nav-hub-requests").click();
     await expect(page).toHaveURL(/\/classes/);
     const rows = page.getByTestId("classes-row");
     await expect(rows.first()).toBeVisible({ timeout: 30_000 });
@@ -94,7 +95,9 @@ test.describe("SmartSched smoke (real backend)", () => {
     await expect(page.getByTestId("chat-panel")).toBeVisible();
 
     // Settings: AI tab without a key says so (no fake masked key), solver tab, users tab
-    await page.getByTestId("nav-settings").click();
+    // ia-simplify §3.1: Ayarlar left the sidebar; the user menu's "Tercihler" row opens /settings
+    await page.locator('aside [data-testid="user-menu"]').click();
+    await page.getByTestId("user-menu-prefs").click();
     await expect(page.getByTestId("settings")).toBeVisible();
     await page.getByTestId("tab-ai").click();
     await expect(page.getByTestId("api-key-masked")).toHaveCount(0);

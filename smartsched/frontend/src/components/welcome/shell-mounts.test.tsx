@@ -80,7 +80,10 @@ describe("welcome guide in the shell", () => {
     expect(aside.querySelector('[data-tour="user-menu"]')).not.toBeNull();
     expect(await within(aside).findByTestId("checklist-pill", {}, { timeout: 15_000 })).toHaveTextContent("1 / 3");
     expect(await screen.findByTestId("checklist-home-card")).toBeInTheDocument();
-    expect(within(aside).getByTestId("new-badge-quick_reserve")).toHaveTextContent("Yeni");
+    // ia-simplify §2 / §4.1: /reserve is the academician's Rezervasyon hub, and a hub row never carries the "Yeni" badge
+    // (a planner sees it on the "Hızlı rezervasyon" child); the hint itself stays eligible
+    expect(aside.querySelector('[data-testid="nav-hub-bookings"]')).toHaveAttribute("href", "/reserve");
+    expect(within(aside).queryByTestId("new-badge-quick_reserve")).toBeNull();
   }, 30_000);
 
   it("the user menu's Yardım group restarts the guide and opens the checklist", async () => {

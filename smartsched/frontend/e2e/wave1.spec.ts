@@ -355,7 +355,8 @@ test("wave1 4. approvals: approves-for in the user form, a rule, the request (20
   const approver = await browser.newPage();
   await login(approver, APPROVER.username, APPROVER.password);
   await approver.goto("/approvals");
-  await expect(approver.getByTestId("nav-approvals")).toHaveAccessibleName(/açık talep|open request/);
+  // ia-simplify §3.1: Onaylar is a row of its own for an approver without planning rights, a Rezervasyon child for a planner
+  await expect(approver.locator('[data-testid="nav-hub-approvals"], [data-testid="nav-child-approvals"]').filter({ visible: true }).first()).toHaveAccessibleName(/açık talep|open request/);
   const mine = await api<{ id: number; status: string; booking_id: number }[]>("GET", "/approvals/mine", undefined, ctx.teacherToken);
   const req1 = mine.find((r) => r.status === "PENDING")!;
   await approver.getByTestId(`approval-${req1.id}`).click();
