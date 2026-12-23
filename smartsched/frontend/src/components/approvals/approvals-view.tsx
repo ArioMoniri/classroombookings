@@ -31,18 +31,19 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, Loading, NoAccess, PageTitle } from "@/components/admin/kit";
 import { useBookingFormat, useProfileLanguage } from "@/components/bookings/use-booking-format";
+import { formatPattern } from "@/components/bookings/date-format";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
 import { roomDay } from "@/components/bookings/reserve-model";
 import { reasonKey } from "@/components/bookings/booking-grid";
 import { focusAfter } from "@/components/bookings/focus-after";
-import { crbs, crbsKeys, type GridQuery } from "@/lib/api/crbs";
+import { crbs, crbsKeys, useOrgSettings, type GridQuery } from "@/lib/api/crbs";
 import { APPROVAL_KEYS, errorText, pickLang, useApprovalInbox, useApprovalRequest, wave1, wave1Error, type ApprovalRequest, type DecideIn } from "@/lib/api/wave1";
 import { usePermissions } from "@/lib/permissions";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useReduce } from "@/lib/motion";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
-import { conflictAlternatives, groupInbox, isOpen, openDates, pickAsked, requestSlots, type DecideAlternative } from "./approvals-model";
+import { conflictAlternatives, groupInbox, groupSpan, isOpen, openDates, pickAsked, requestSlots, type DecideAlternative } from "./approvals-model";
 import { RejectDialog, type RejectReason } from "./reject-dialog";
 import { GroupSlotLine, RequestReason, RequestTimeline, SlotLine, StatusPill } from "./request-parts";
 
@@ -64,6 +65,10 @@ export function ApprovalsView() {
   const decider = can("approvals.decide");
   const [box, setBox] = useState<Box>("open");
   const list = useApprovalInbox(box, decider);
+  // R1 #20: the empty inbox explains where requests come from; the mode is an organisation setting
+  const canSetup = can("setup.settings");
+  const org = useOrgSettings(canSetup);
+  const approvalMode = org.data?.approval_mode ?? "rules";
   const askedRequest = Number(params.get("request")) || null;
   const askedGroup = Number(params.get("group")) || null;
   const rows = list.data ?? [];
@@ -130,10 +135,24 @@ export function ApprovalsView() {
         {list.isLoading ? (
           <Loading className="px-4" />
         ) : rows.length === 0 ? (
-          <p className="flex items-center gap-2 px-4 py-6 type-callout text-label-2" data-testid="approvals-empty">
-            <Inbox className="size-4 text-label-3" aria-hidden />
-            {box === "open" ? t("wave1.approvals.emptyOpen") : t("wave1.approvals.emptyDecided")}
-          </p>
+          <div className="flex flex-col gap-2 px-4 py-6" data-testid="approvals-empty">
+            <p className="flex items-center gap-2 type-callout text-label-2">
+              <Inbox className="size-4 text-label-3" aria-hidden />
+              {box === "open" ? t("wave1.approvals.emptyOpen") : t("wave1.approvals.emptyDecided")}
+            </p>
+            {box === "open" ? (
+              <>
+                <p className="type-footnote text-label-3" data-testid="approvals-empty-mode">
+                  {t(approvalMode === "all" ? "wave1.approvals.emptyModeAll" : "wave1.approvals.emptyModeRules")}
+                </p>
+                {canSetup ? (
+                  <Link href="/admin/booking-rules" className="inline-flex items-center self-start type-callout font-medium text-tint-text underline-offset-4 hover:underline pointer-coarse:min-h-11" data-testid="approvals-empty-rules">
+                    {t("wave1.approvals.emptyRulesLink")}
+                  </Link>
+                ) : null}
+              </>
+            ) : null}
+          </div>
         ) : (
           <ul data-testid="approvals-list" data-tour="approvals-row-actions" onKeyDown={moveInList}>
             {entries.map(({ key, requests }) => {
@@ -187,6 +206,7 @@ export function ApprovalsView() {
       </Card>
       <RequestDrawer
         id={openId}
+        ready={!list.isLoading}
         onClose={close}
         onSwitch={(next) => (setPendingKey(null), setOpenId(next))}
         group={groupOf(openId)}
@@ -236,7 +256,7 @@ function nextRowSelector(entries: { requests: ApprovalRequest[] }[], id: number)
 
 /* --------------------------------------------------------------------------------------- drawer */
 
-function RequestDrawer({ id, onClose, onSwitch, onDone, group, pendingKey }: { id: number | null; onClose: () => void; onSwitch: (id: number) => void; onDone: (id: number) => void; group: ApprovalRequest[]; pendingKey: "a" | "d" | "r" | null }) {
+function RequestDrawer({ id, ready, onClose, onSwitch, onDone, group, pendingKey }: { id: number | null; /** R1 #25: the inbox (and so the submission's group) is known; decisions wait for it */ ready: boolean; onClose: () => void; onSwitch: (id: number) => void; onDone: (id: number) => void; group: ApprovalRequest[]; pendingKey: "a" | "d" | "r" | null }) {
   const phone = useIsPhone();
   // the app's reduced-motion switch or the OS setting: the drawer appears and leaves at once (no slide)
   const reduce = useReduce();
@@ -255,14 +275,21 @@ function RequestDrawer({ id, onClose, onSwitch, onDone, group, pendingKey }: { i
         data-testid="approval-drawer"
         data-reduced-motion={reduce || undefined}
       >
-        {id !== null ? <RequestDetail key={`${id}|${pendingKey ?? ""}`} id={id} onSwitch={onSwitch} onDone={onDone} group={group} pendingKey={pendingKey} /> : null}
+        {id !== null ? <RequestDetail key={`${id}|${pendingKey ?? ""}`} id={id} ready={ready} onSwitch={onSwitch} onDone={onDone} group={group} pendingKey={pendingKey} /> : null}
       </SheetContent>
     </Sheet>
   );
 }
 
-function RequestDetail({ id, onSwitch, onDone, group, pendingKey }: { id: number; onSwitch: (id: number) => void; onDone: (id: number) => void; group: ApprovalRequest[]; pendingKey: "a" | "d" | "r" | null }) {
+function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id: number; ready: boolean; onSwitch: (id: number) => void; onDone: (id: number) => void; group: ApprovalRequest[]; pendingKey: "a" | "d" | "r" | null }) {
   const { t, locale } = useI18n();
+  // R1 #19: every decision toast names room and date · period(s) ("A 207 · 4 Şub P3–P4")
+  const whenOf = (reqs: readonly ApprovalRequest[]): string => {
+    const span = groupSpan(reqs);
+    return span ? `${formatPattern(span.date, "d MMM", locale)} ${span.periods}` : "";
+  };
+  // R1 #25: while the inbox still loads the submission's siblings are unknown; a decision then would be blind
+  const gate = (busyNow: boolean, disabled: boolean) => ({ ...busyProps(busyNow, disabled || !ready), focusableWhenDisabled: busyNow || !ready || undefined });
   const fmt = useBookingFormat();
   const qc = useQueryClient();
   const phone = useIsPhone();
@@ -289,14 +316,14 @@ function RequestDetail({ id, onSwitch, onDone, group, pendingKey }: { id: number
   };
   const decideAll = async (decision: "approve" | "reject", reason?: RejectReason) => {
     const gid = r?.group_id;
-    if (!gid || groupBusy) return;
+    if (!gid || groupBusy || !ready) return;
     setGroupBusy(decision);
     setError(null);
     try {
       const body = decision === "reject" ? { decision, reason: reason?.reason ?? null, reason_code: reason?.reason_code ?? null } : { decision, note: note.trim() || null };
       await wave1.approvals.decideGroup(gid, body);
       await Promise.all(APPROVAL_KEYS.map((k) => qc.invalidateQueries({ queryKey: k })));
-      toast.success(t(decision === "approve" ? "wave1.approvals.groupApproved" : "wave1.approvals.groupRejected", { n: openSiblings.length, room: r?.room_name ?? "" }));
+      toast.success(t(decision === "approve" ? "wave1.approvals.groupApproved" : "wave1.approvals.groupRejected", { n: openSiblings.length, room: r?.room_name ?? "", when: whenOf(openSiblings) }));
       setRejecting(null);
       onDone(r!.id);
     } catch (e) {
@@ -308,7 +335,7 @@ function RequestDetail({ id, onSwitch, onDone, group, pendingKey }: { id: number
   };
 
   const decide = async (decision: "approve" | "reject", alternative?: DecideIn["alternative"], reason?: RejectReason) => {
-    if (!r || busy) return;
+    if (!r || busy || !ready) return;
     if (decision === "approve" && pending.length > 1 && chosen.size === 0) {
       setError({ text: t("wave1.approvals.pickDates"), alternatives: [] });
       return;
@@ -321,7 +348,7 @@ function RequestDetail({ id, onSwitch, onDone, group, pendingKey }: { id: number
       const out = await wave1.approvals.decide(r.id, body);
       await Promise.all(APPROVAL_KEYS.map((k) => qc.invalidateQueries({ queryKey: k })));
       if (out.status === "PENDING") toast.success(t("wave1.approvals.stepDone", { n: out.step, of: out.steps }));
-      else toast.success(t(decision === "approve" ? "wave1.approvals.approved" : "wave1.approvals.rejected", { room: alternative?.room_id ? (out.bookings[0]?.room_name ?? r.room_name ?? "") : (r.room_name ?? "") }));
+      else toast.success(t(decision === "approve" ? "wave1.approvals.approved" : "wave1.approvals.rejected", { room: alternative?.room_id ? (out.bookings[0]?.room_name ?? r.room_name ?? "") : (r.room_name ?? ""), when: whenOf([r]) }));
       setRejecting(null);
       onDone(r.id);
     } catch (e) {
@@ -381,10 +408,10 @@ function RequestDetail({ id, onSwitch, onDone, group, pendingKey }: { id: number
   // the primary "N saatin hepsini onayla" sat at y 318 inside the scrolling body, outside MOBILE.md M-05's bottom 40 %)
   const groupActions = (
     <div className={cn("flex flex-wrap gap-2", phone && "w-full [&>button]:flex-1")}>
-      <Button size={phone ? "md" : "sm"} variant="outline" className="text-status-infeasible-fg" onClick={() => askReject("group")} {...busyProps(groupBusy === "reject", groupBusy !== null || busy !== null)} data-testid="approval-group-reject">
+      <Button size={phone ? "md" : "sm"} variant="outline" className="text-status-infeasible-fg" onClick={() => askReject("group")} {...gate(groupBusy === "reject", groupBusy !== null || busy !== null)} data-testid="approval-group-reject">
         <BusyLabel busy={groupBusy === "reject"} label={t("busy.rejecting")}>{t("wave1.approvals.rejectAll", { n: openSiblings.length })}</BusyLabel>
       </Button>
-      <Button size={phone ? "md" : "sm"} onClick={() => void decideAll("approve")} {...busyProps(groupBusy === "approve", groupBusy !== null || busy !== null)} data-testid="approval-group-approve">
+      <Button size={phone ? "md" : "sm"} onClick={() => void decideAll("approve")} {...gate(groupBusy === "approve", groupBusy !== null || busy !== null)} data-testid="approval-group-approve">
         <BusyLabel busy={groupBusy === "approve"} label={t("busy.approving")}>{t("wave1.approvals.approveAll", { n: openSiblings.length })}</BusyLabel>
       </Button>
     </div>
@@ -548,11 +575,11 @@ function RequestDetail({ id, onSwitch, onDone, group, pendingKey }: { id: number
             <DoorOpen aria-hidden />
             {t("wave1.approvals.otherRoom")}
           </Button>
-          <Button variant="outline" className="text-status-infeasible-fg" disabled={!!busy} onClick={() => askReject("one")} aria-keyshortcuts="D" data-testid="approval-reject" aria-busy={busy === "reject" || undefined}>
+          <Button variant="outline" className="text-status-infeasible-fg" {...gate(busy === "reject", !!busy)} onClick={() => askReject("one")} aria-keyshortcuts="D" data-testid="approval-reject">
             <BusyLabel busy={busy === "reject"} label={t("busy.rejecting")} icon={<XCircle aria-hidden />}>
             {t("wave1.approvals.reject")}</BusyLabel>
           </Button>
-          <Button disabled={!!busy} onClick={() => void decide("approve")} aria-keyshortcuts="A" data-testid="approval-approve" aria-busy={busy === "approve" || undefined}>
+          <Button {...gate(busy === "approve", !!busy)} onClick={() => void decide("approve")} aria-keyshortcuts="A" data-testid="approval-approve">
             <BusyLabel busy={busy === "approve"} label={t("busy.approving")} icon={<CheckCircle2 aria-hidden />}>
             {pending.length > 1 && chosen.size < pending.length ? t("wave1.approvals.approveN", { n: chosen.size }) : t("wave1.approvals.approve")}</BusyLabel>
           </Button>
