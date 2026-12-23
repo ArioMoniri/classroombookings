@@ -5312,7 +5312,9 @@
       "goal": "every AI entry point either works end to end or tells the person in TR/EN exactly which one switch is missing and who flips it, with a one-click path for the admin. Entry points to audit: (1) the run chat `POST /runs/{id}/chat` + `/chat/stream` and its frontend components/chat/chat-panel.tsx (where is it mounted? runs/[id] page, studio?), (2) the helper sheet (components/helper, app/ai/helper/*, `…",
       "ledger": "AI chat/option diagnosis and fix",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-23 07:38",
+      "left_off": "PR #2 https://github.com/ArioMoniri/classroombookings/pull/2 (claude/ai-diag → claude/gracious-cerf-w1598m, label stream/ai; worktree removed, branch kept). Body has the 9-gate table and the repro of each bug. Bugs found and fixed: 1. Helper ignored the institution's default route: key saved for a non-Anthropic provider + default route set → `GET /helper/status` still `not_routed` (app/ai/helper/s…"
     },
     {
       "id": "af219f81ee8ea6bc0",
@@ -5407,6 +5409,14 @@
       "status": "finished",
       "finished_at": "2026-12-23 07:27",
       "left_off": "continue with the test rounds when the lanes land"
+    },
+    {
+      "id": "acd2e01061d0e41f2",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 07:37",
+      "left_off": "continue"
     }
   ]
 }
