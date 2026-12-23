@@ -148,7 +148,10 @@ describe("F-MB-1 · Ayarlar › Entegrasyonlar and /exams/invigilation", () => {
   it("the board-run notice appears with the panel, not above the loading placeholder", () => {
     const src = read("components/invigilation/invigilation-view.tsx");
     expect(src).toMatch(/const panelLoading = /);
-    expect(src).toMatch(/!panelLoading && run && tab === "plans" && isBoardRun\(run\)/);
+    // perf round 1 (2026-12-23): the notice is the panel's first row (see perf-round-1-2026-12-23.test.tsx)
+    const panel = src.indexOf('id="invig-panel-plans"');
+    expect(panel).toBeGreaterThan(0);
+    expect(src.indexOf("<BoardRunNotice")).toBeGreaterThan(panel);
   });
   it("a fixed page-actions capsule arriving with the data adds no gap to the header column on a phone", () => {
     expect(read("components/common/page-header.tsx")).toContain("max-lg:has-[>[data-slot=page-actions]]:contents");
