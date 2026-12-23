@@ -569,7 +569,7 @@ export function MyRequests() {
       ) : forbidden && hasRoomRequests ? (
         <p className="type-footnote text-label-2" data-testid="mine-unlinked-note">{t("moderation.mine.unlinkedNote")}</p>
       ) : forbidden && linked === false ? (
-        <EmptyState data-testid="mine-unlinked" title={t("moderation.mine.noneTitle")} description={`${t("moderation.mine.none")} ${t("moderation.mine.unlinkedNote")}`} />
+        <EmptyState data-testid="mine-unlinked" title={t("moderation.mine.noneTitle")} description={`${t("moderation.mine.none")} ${t("moderation.mine.unlinkedNote")}`} actions={<Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href="/reserve" />} nativeButton={false} data-testid="mine-empty-reserve">{t("moderation.mine.emptyReserve")}</Button>} />
       ) : forbidden ? (
         <EmptyState data-testid="mine-unlinked" title={t("moderation.mine.unlinkedTitle")} description={t("moderation.mine.unlinked")} />
       ) : q.isError ? (
@@ -579,7 +579,7 @@ export function MyRequests() {
       ) : !q.data ? (
         <ConsoleSkeleton />
       ) : items.length === 0 ? (
-        <EmptyState title={t("moderation.mine.emptyTitle")} description={t("moderation.mine.empty", { term: termName })} />
+        <EmptyState title={t("moderation.mine.emptyTitle")} description={t("moderation.mine.empty", { term: termName })} actions={<Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href="/reserve" />} nativeButton={false} data-testid="mine-empty-reserve">{t("moderation.mine.emptyReserve")}</Button>} />
       ) : (
         <>
           {canWish ? <p className="type-footnote text-label-2">{t("moderation.wish.mine.rowHint")}</p> : null}
