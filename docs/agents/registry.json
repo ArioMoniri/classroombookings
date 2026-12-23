@@ -5456,7 +5456,9 @@
       "goal": "You are the round-1 NAIVE USER tester (persona USR in the case bank: a confused, non-technical staff member who clicks whatever looks right, never reads tooltips, uses the back button and reload). Read /tmp/claude-0/s/763982244560/scratchpad/round-1/TESTER-naive.md fully and follow it; your cases ar…",
       "ledger": "R01 tester: naive user",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-23 11:55",
+      "left_off": "Round-1 naive-user (USR) report delivered. - Branch `claude/round-1-naive` (commit aeb95148, pushed; only `docs/testing/flows/rounds/round-1-naive.md`, 145 lines). Worktree: /tmp/claude-0/s/763982244560/scratchpad/wt-round-1-naive (left in place). Evidence (scratch): /tmp/claude-0/s/763982244560/scratchpad/round-1/naive/ (shots, curl, logs, scripts). - Counts (7 cases × desktop + phone): PASS 6 · …"
     },
     {
       "id": "afad8299a7bf2fa10",
@@ -5480,7 +5482,9 @@
       "goal": "You are the round-1 ADMIN tester (persona ADM in the case bank: the planning officer and system administrator, the designated approver for every room; wants to finish setup tasks in the fewest clicks and notices every inconsistency and English leak). Read /tmp/claude-0/s/763982244560/scratchpad/roun…",
       "ledger": "R01 tester: admin",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-23 11:58",
+      "left_off": "Branch `claude/round-1-admin` (commit 7e839c29, pushed; worktree removed) · report docs/testing/flows/rounds/r01-admin.md (159 lines; October round-1-admin.md untouched). Evidence (not committed): /tmp/claude-0/s/763982244560/scratchpad/round-1/admin/ (shots, curl, mail, logs/results.jsonl, scripts). Counts (8 cases × 2 viewports): 13 PASS · 1 FAIL · 0 BLOCKED · 1 SKIP (ADM-8 phone, budget) · 1 IN…"
     },
     {
       "id": "a94d55387d065f192",
@@ -5520,7 +5524,56 @@
       "goal": "You are lane IA-INTEGRATE. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (rules). The four IA lanes of docs/design/v3/ia-simplify-2026-12.md landed as PRs: #1 (lane D reserve), #3 (lane B Kurulum), #4 (lane A shell) are squash-merged into origin/claude/gracious-cerf-w1598m; #5 (lane C settin…",
       "ledger": "IA integrate: resolve PR 5 conflicts + cross-lane asks",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-23 11:59",
+      "left_off": "IA-INTEGRATE done: PR #5 (claude/ia-c-settings) now at 289f78a4, `mergeable: true`, state `clean`; worktree removed. - Conflicts: permissions.ts — union type keeps `planning` + `integrations`, lane B's AdminGroupId/AdminCardAnchor block kept, /admin/planning row placed before catalog under group \"planning\" with keywords + cardAnchors (solver, relaxation, slot-display, learning, import), ai row got…"
+    },
+    {
+      "id": "a07b07eeb80ab6337",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 11:43",
+      "left_off": "keep going, dont stop until all 20 rounds are done"
+    },
+    {
+      "id": "ab982bfaa435ac12a",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 11:43",
+      "left_off": "continue"
+    },
+    {
+      "id": "a7771f72b943aac8d",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 11:45",
+      "left_off": "continue"
+    },
+    {
+      "id": "a38b1b6eb98bdad52",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 11:55",
+      "left_off": "continue"
+    },
+    {
+      "id": "af049113c02829852",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 11:55"
+    },
+    {
+      "id": "a7f5a5e0fa6d4cb0b",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 11:58",
+      "left_off": "No response requested."
     }
   ]
 }
