@@ -30,6 +30,19 @@ import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui";
 import { pairLang } from "@/lib/i18n";
 
+type NotConfigured = { tr: string; en: string; href: string };
+
+/** The coded 409 of `POST /runs/{id}/chat` (`ai_not_configured`), from an HttpError's body (`{detail: {...}}`) or
+ * the detail itself: both texts and where an admin fixes it. `null` for any other error. */
+export function notConfiguredOf(body: unknown): NotConfigured | null {
+  const outer = body && typeof body === "object" ? (body as Record<string, unknown>) : null;
+  const d = outer && outer.detail && typeof outer.detail === "object" ? (outer.detail as Record<string, unknown>) : outer;
+  if (!d || d.code !== "ai_not_configured") return null;
+  const en = typeof d.message_en === "string" ? d.message_en : "";
+  const tr = typeof d.message_tr === "string" ? d.message_tr : en;
+  return { tr, en, href: typeof d.fix_href === "string" ? d.fix_href : "/admin/ai" };
+}
+
 const STARTERS = { tr: ["BME 419'u A 204'e taşı", "MAT 112'yi salı öğleden sonraya al", "İkinci öğretim B blokta kalsın"], en: ["Move BME 419 to A 204", "Move MAT 112 to Tuesday afternoon", "Keep evening classes in building B"] };
 
 type Slot = ChatProposal["moves"][number]["from"];
@@ -238,6 +251,10 @@ export function ChatPanel({ runId, className, prefill = null }: { runId: number;
   const [live, setLive] = useState<{ user: string; s: StreamState } | null>(null);
   const streaming = live !== null;
   const noKey = settings.data ? !settings.data.anthropic_api_key_masked : false;
+  // a 409 `ai_not_configured` (app/api/v1/chat.not_configured): which provider / switch is missing, in the user's
+  // language, kept as a banner above the composer; an admin gets the link to the readiness list on /admin/ai
+  const [notConfigured, setNotConfigured] = useState<NotConfigured | null>(null);
+  const isAdmin = can(["planning.admin", "setup.settings"]);
   useEffect(() => {
     const el = listRef.current;
     if (!el) return;
@@ -294,7 +311,9 @@ export function ChatPanel({ runId, className, prefill = null }: { runId: number;
       const refusal = !started && err instanceof HttpError && err.status >= 400 && err.status < 500 && err.status !== 404 && err.status !== 405;
       if (refusal) {
         const e = streamReducer(INITIAL_STREAM, { event: "error", data: { status: err.status, detail: (err.detail as { detail?: unknown } | undefined)?.detail ?? err.message } }).error!;
-        toast.error(t("glass.chat.sendFailed"), { description: (lang === "tr" ? e.messageTr : e.messageEn) ?? e.detail });
+        const nc = notConfiguredOf(err.detail);
+        if (nc) setNotConfigured(nc);
+        toast.error(nc ? t("glass.chat.notConfigured") : t("glass.chat.sendFailed"), { description: (lang === "tr" ? e.messageTr : e.messageEn) ?? e.detail });
         keepText(msg);
         return;
       }
@@ -303,8 +322,10 @@ export function ChatPanel({ runId, className, prefill = null }: { runId: number;
         setLive(null);
         try {
           await send.mutateAsync(msg);
-        } catch {
-          toast.error(noKey ? t("glass.chat.noKeyToast") : t("glass.chat.sendFailed"));
+        } catch (e2) {
+          const nc = e2 instanceof HttpError ? notConfiguredOf(e2.detail) : null;
+          if (nc) setNotConfigured(nc);
+          toast.error(nc ? t("glass.chat.notConfigured") : noKey ? t("glass.chat.noKeyToast") : t("glass.chat.sendFailed"), nc ? { description: lang === "tr" ? nc.tr : nc.en } : undefined);
           keepText(msg);
         }
         return;
@@ -334,12 +355,23 @@ export function ChatPanel({ runId, className, prefill = null }: { runId: number;
       </div>
       <div ref={composerRef} className="p-3 hairline-t">
         <AiUsageBanner />
-        {noKey ? (
-          <p className="mb-2 type-footnote text-status-warning-fg">
+        {notConfigured ? (
+          <p className="mb-2 type-footnote text-status-warning-fg" role="status" data-testid="chat-not-configured">
+            {lang === "tr" ? notConfigured.tr : notConfigured.en}{" "}
+            {isAdmin ? (
+              <Link href={notConfigured.href} className="font-medium text-tint-text hover:underline">
+                {t("glass.chat.openAdmin")}
+              </Link>
+            ) : (
+              t("glass.chat.askAdmin")
+            )}
+          </p>
+        ) : noKey ? (
+          <p className="mb-2 type-footnote text-status-warning-fg" data-testid="chat-no-key">
             {t("glass.chat.noKey")}{" "}
-            {can(["planning.admin", "setup.settings"]) ? (
-              <Link href="/settings?tab=ai" className="font-medium text-tint-text hover:underline">
-                {t("glass.chat.openSettings")}
+            {isAdmin ? (
+              <Link href="/admin/ai" className="font-medium text-tint-text hover:underline">
+                {t("glass.chat.openAdmin")}
               </Link>
             ) : (
               t("glass.chat.askAdmin")

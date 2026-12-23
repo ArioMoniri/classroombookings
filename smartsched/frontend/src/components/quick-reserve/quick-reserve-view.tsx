@@ -45,10 +45,12 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { NoBookingTerm } from "@/components/bookings/no-booking-term";
 import { ChipRadioGroup } from "./chip-radio-group";
+import { TodayStrip } from "./today-strip";
 import { addDay, dayChips, nextWeekday, schoolWeekdays, defaultSlot, findQuery, lengthChoices, rankRooms, roomAction, slotOptions, spanFor, type SlotOption } from "./quick-reserve-model";
 
 const PEOPLE = [0, 10, 20, 40, 80] as const;
-const SHOW_FIRST = 8;
+/** ia-simplify §4.4: the short list is five rooms; "Tümünü göster" opens the rest */
+const SHOW_FIRST = 5;
 /** one receipt toast at a time; "Geri al" on the receipt dismisses it */
 const TOAST_ID = "quick-reserve-receipt";
 
@@ -106,6 +108,9 @@ export function QuickReserveView() {
   const [pickedLength, setPickedLength] = useState<number | null>(null);
   const length = pickedLength && lengths.includes(pickedLength) ? pickedLength : (lengths[0] ?? null);
   const span = useMemo(() => (slot && length ? spanFor(visible, slot, length, sd) : null), [visible, slot, length, sd]);
+  // the "Bugün" strip (ia-simplify §4.4) reads today's grid (the same query as `grid` while today is the chosen day)
+  const todayGrid = useBookingGrid({ display: "day", date: today ?? undefined, term_id: termId }, !!today && termId != null);
+  const todayOptions = useMemo(() => (todayGrid.data && todayGrid.data.date === today ? slotOptions(todayGrid.data, sd, now, allRooms) : []), [todayGrid.data, today, sd, now, allRooms]);
 
   // ---- step 2: where
   const [people, setPeople] = useState(0);
@@ -143,6 +148,15 @@ export function QuickReserveView() {
   const liveText = live || (find.data && !find.isFetching && query ? t("quickReserve.rooms.count", { n: rooms.length }) : "");
 
   const labelFormat = useMemo(() => ({ time: fmt.time, ordinal: (n: number) => t("slotDisplay.ordinal", { n }) }), [fmt, t]);
+  const todaySlotName = useCallback(
+    (o: SlotOption) => {
+      const p = todayGrid.data?.periods.find((x) => x.id === o.periodId);
+      if (!p) return fmt.time(o.time);
+      const text = slotLabel(p, sd, labelFormat);
+      return sd.unit === "blocks" ? `${fmt.time(o.time)}, ${text.a11y}` : text.a11y;
+    },
+    [todayGrid.data, sd, labelFormat, fmt],
+  );
   const dayWord = useCallback((iso: string) => (iso === today ? t("quickReserve.day.today") : today && iso === addDay(today, 1) ? t("quickReserve.day.tomorrow") : formatPattern(iso, "EEE d MMM", locale)), [today, t, locale]);
   const spanText = useCallback(
     (ps: readonly GridPeriod[], display: SlotDisplay = sd) => {
@@ -293,6 +307,24 @@ export function QuickReserveView() {
 
       {timetableMissing(g) ? <Alert tone="warning" testId="qr-unpublished">{t("quickReserve.unpublished")}</Alert> : null}
 
+      {/* Bugün: today's own classes and bookings, the next free slot; one tap prefills step 1 and moves to the rooms */}
+      {today && !receipt ? (
+        <TodayStrip
+          today={today}
+          bookings={mine.data}
+          options={todayOptions}
+          slotName={todaySlotName}
+          formatTime={fmt.time}
+          className="lg:max-w-[720px]"
+          onPick={(o) => {
+            setPickedDay(today);
+            setPickedSlot(o.key);
+            resetAfterChange();
+            focusAfter(["[data-testid=qr-rooms] [role=radio][tabindex='0']", "[data-testid=qr-slots] [role=radio][tabindex='0']"], 50, 3000);
+          }}
+        />
+      ) : null}
+
       <div className="grid min-w-0 gap-6 lg:grid-cols-[320px_minmax(0,1fr)_340px] lg:items-start">
         {/* 1 · Ne zaman? */}
         <section aria-labelledby="qr-when" data-tour="reserve-when" className="flex min-w-0 flex-col gap-3">
@@ -419,7 +451,7 @@ export function QuickReserveView() {
             items={PEOPLE.map((n) => ({ value: String(n), label: n ? t("quickReserve.people.n", { n }) : t("quickReserve.people.any"), name: `${t("quickReserve.people.label")} ${n ? t("quickReserve.people.n", { n }) : t("quickReserve.people.any")}`, testId: `qr-people-${n}` }))}
           />
           {booleanFacets.length ? (
-            <div role="group" aria-label={t("quickReserve.features.label")} className="-mx-1 flex gap-2 overflow-x-auto px-1 scrollbar-thin sm:flex-wrap sm:overflow-visible" data-testid="qr-features">
+            <div role="group" aria-label={t("quickReserve.features.label")} className="-mx-1 flex gap-2 overflow-x-auto overscroll-x-contain px-1 py-1 scrollbar-thin sm:flex-wrap sm:overflow-visible" data-testid="qr-features">
               {booleanFacets.map((f) => (
                 <Chip key={f.id} className="pointer-coarse:min-h-11" selected={features.includes(f.id)} onSelectedChange={(on) => (setFeatures((prev) => (on ? [...prev, f.id] : prev.filter((x) => x !== f.id))), resetAfterChange())} data-testid={`qr-feature-${f.id}`}>
                   {f.name}

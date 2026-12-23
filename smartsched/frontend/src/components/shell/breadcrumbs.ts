@@ -1,14 +1,15 @@
 import { ADMIN_NAV_ITEMS, ADMIN_SECTION_NAV_ITEMS } from "@/components/admin/nav-items";
 import type { MessageKey } from "@/lib/i18n";
-import { ALL_NAV_ITEMS } from "./nav-config";
+import { ALL_NAV_ITEMS, NAV_HUBS } from "./nav-config";
 
 /**
  * Breadcrumb labels by full path, taken from the navigation entries so a crumb reads like the sidebar and ⌘K
  * (`/admin` → "Kurulum", `/admin/conflicts` → "Rezervasyon çakışmaları"). A path match wins over the segment
- * name: `/rooms` is the planning rooms page, `/admin/rooms` the CRBS room setup.
+ * name: `/rooms` is the planning rooms page, `/admin/rooms` the CRBS room setup. A hub's one-word label (Veri,
+ * Rezervasyon) yields to the page's own row (İçe aktar, Rezervasyonlar): later entries win in the map.
  */
 const PATH_LABELS: ReadonlyMap<string, MessageKey> = new Map(
-  [...ALL_NAV_ITEMS, ...ADMIN_NAV_ITEMS, ...ADMIN_SECTION_NAV_ITEMS]
+  [...NAV_HUBS, ...ALL_NAV_ITEMS.filter((i) => !NAV_HUBS.includes(i as (typeof NAV_HUBS)[number])), ...ADMIN_NAV_ITEMS, ...ADMIN_SECTION_NAV_ITEMS]
     .filter((item) => !item.href.includes("?"))
     .map((item) => [item.href, item.labelKey] as const),
 );

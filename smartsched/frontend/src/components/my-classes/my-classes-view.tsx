@@ -4,6 +4,8 @@
  * `GET /me/classes/week` (backend app/api/v1/my_classes.py, the same snapshot the "Derslerim" calendar feed serves).
  * One plain list per day, three quiet week buttons, a sentence when the account is not linked or a class has no room
  * yet (from Taleplerim's own counts, `GET /moderation/me/matchings`). No numbers without words.
+ * ia-simplify §4.4 (lane D): `useMyClassesWeek` feeds the "Bugün" strip on /reserve; the page links back to /reserve
+ * ("Boş derslik ayırt", the day preselected) from the header and from an empty week.
  */
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -79,6 +81,7 @@ export function MyClassesView() {
         actions={
           w ? (
             <div className="flex flex-wrap gap-2" role="group" aria-label={t("myClasses.title")}>
+              <Button variant="ghost" className="pointer-coarse:min-h-11" render={<Link href={isThisWeek ? "/reserve" : `/reserve?date=${w.week_start}`} />} nativeButton={false} data-testid="my-classes-reserve">{t("myClasses.openReserve")}</Button>
               <Button variant="outline" className="pointer-coarse:min-h-11" onClick={() => go(w.prev)} data-testid="my-classes-prev">{t("myClasses.prev")}</Button>
               {!isThisWeek ? <Button variant="outline" className="pointer-coarse:min-h-11" onClick={() => go(null)} data-testid="my-classes-today">{t("myClasses.thisWeek")}</Button> : null}
               <Button variant="outline" className="pointer-coarse:min-h-11" onClick={() => go(w.next)} data-testid="my-classes-next">{t("myClasses.next")}</Button>
@@ -101,20 +104,23 @@ export function MyClassesView() {
       ) : null}
       {w?.linked && !w.classes.length ? (
         <Card>
-          <CardContent className="type-callout text-label-2" data-testid="my-classes-empty">{t("myClasses.empty")}</CardContent>
+          <CardContent className="flex flex-col items-start gap-3 type-callout text-label-2" data-testid="my-classes-empty">
+            <span>{t("myClasses.empty")}</span>
+            <Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href={isThisWeek ? "/reserve" : `/reserve?date=${w.week_start}`} />} nativeButton={false} data-testid="my-classes-empty-reserve">{t("myClasses.openReserve")}</Button>
+          </CardContent>
         </Card>
       ) : null}
       {w?.linked && w.classes.length ? (
         <div className="flex flex-col gap-4">
           {byDay(w.classes).map(([day, rows]) => (
             <section key={day} aria-labelledby={`mc-${day}`} data-testid={`my-classes-day-${day}`}>
-              <h2 id={`mc-${day}`} className="mb-1.5 type-headline text-label-1">
+              <h2 id={`mc-${day}`} className="mb-2 type-headline text-label-1">
                 {dayFmt.format(asDate(day))}
               </h2>
               <Card className="gap-0 py-0">
                 <ul>
                   {rows.map((c) => (
-                    <li key={c.uid} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-3 [&:not(:last-child)]:hairline-b" data-testid="my-class">
+                    <li key={c.uid} className="flex min-h-11 flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 [&:not(:last-child)]:hairline-b" data-testid="my-class">
                       <span className="w-28 shrink-0 type-callout font-medium text-label-1 tabular-nums">{c.start}–{c.end}</span>
                       <span className="min-w-0 flex-1 type-callout text-label-1">
                         {c.codes.join(" / ")}

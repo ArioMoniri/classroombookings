@@ -1,7 +1,8 @@
 "use client";
 /**
  * Yapay zekâ › Genel bakış: "is anything wrong?" in one screen — this month's KPIs, the org budget meter, each
- * provider's status, the top users and the latest refusals, each with a way to the tab that explains it.
+ * provider's status, the top users and the latest refusals, each with a way to the tab that explains it. First the
+ * readiness checklist (owner report 2026-12): why AI is off, with the repair for each gate inline.
  */
 import { Alert, Loading } from "@/components/admin/kit";
 import { BarList } from "@/components/ui/bar-list";
@@ -12,6 +13,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { Meter, StatTile, StatusWord, Tokens, useAiLabels } from "./ai-kit";
 import { compactTokens, errorMessage, meterState, providerLabel, providerStatus, resetDate, usd } from "./ai-model";
+import { ReadinessCard } from "./readiness-card";
 
 export function OverviewTab({ go }: { go: (tab: string) => void }) {
   const { t, locale } = useI18n();
@@ -33,6 +35,7 @@ export function OverviewTab({ go }: { go: (tab: string) => void }) {
   const fmt = new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-GB");
   return (
     <div className="flex flex-col gap-4" data-testid="ai-overview">
+      <ReadinessCard go={go} />
       {org.state === "hard" || org.state === "soft" ? (
         <Alert tone={org.state === "hard" ? "error" : "warning"} testId="ai-org-banner">
           {t(org.state === "hard" ? "aiAdmin.banner.orgHard" : "aiAdmin.banner.orgSoft", { pct: String(Math.round(org.pct ?? 0)) })}

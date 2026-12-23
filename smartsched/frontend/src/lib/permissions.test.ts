@@ -73,12 +73,16 @@ describe("role-level capabilities, without assuming three roles", () => {
     const PLANNER = ["room.view", "book_single.create", "planning.view", "planning.edit"];
     // RF-05: Katalog (imported instructors, courses, programmes, sections) is planning data: planning.view
     // AS20-F09 (FIX-G): /admin/weeks for the season profile drafts (the week editors stay behind setup.timetable_weeks)
-    expect(adminSectionsFor(PLANNER).map((s) => s.id)).toEqual(["weeks", "conflicts", "catalog"]);
+    // IA lane B (ia-simplify §3.3): the list is in section order (Salonlar ve kurallar, Takvim, Planlama)
+    expect(adminSectionsFor(PLANNER).map((s) => s.id)).toEqual(["conflicts", "weeks", "catalog"]);
     expect(canAccessRoute(["planning.view"], "/admin/weeks")).toBe(false);
     expect(canAccessRoute(PLANNER, "/admin/catalog/instructors")).toBe(true);
     expect(canAccessRoute(TEACHER, "/admin/catalog")).toBe(false);
     expect(canAccessRoute(PLANNER, "/admin/conflicts")).toBe(true);
-    expect(canAccessRoute(PLANNER, "/admin")).toBe(false);
+    // the /admin index opens for anyone with at least one setup page and lists only theirs (ia-simplify §3.3)
+    expect(canAccessRoute(PLANNER, "/admin")).toBe(true);
+    expect(canAccessRoute(TEACHER, "/admin")).toBe(false);
+    expect(canAccessRoute(SECRETARY, "/admin")).toBe(true);
     expect(canAccessRoute(TEACHER, "/admin/conflicts")).toBe(false);
     expect(canAccessRoute(SECRETARY, "/admin/conflicts")).toBe(false);
   });
@@ -92,9 +96,9 @@ describe("role-level capabilities, without assuming three roles", () => {
       expect(canAccessRoute(SECRETARY, href)).toBe(false);
       expect(canAccessRoute(TEACHER, href)).toBe(false);
     }
-    // IA lane C: Planlama ayarları (/admin/planning) follows the same guard
-    expect(adminSectionsFor(AI_ADMIN).map((s) => s.id)).toEqual(["conflicts", "ai", "ops", "catalog", "welcome", "planning"]);
-    expect(adminSectionsFor(["setup.settings"]).map((s) => s.id)).toEqual(["settings", "email", "ai", "ops", "welcome", "planning"]);
+    // IA lane C: Planlama ayarları (/admin/planning) follows the same guard; lane B's section order (Planlama before Kurum)
+    expect(adminSectionsFor(AI_ADMIN).map((s) => s.id)).toEqual(["conflicts", "planning", "catalog", "welcome", "ai", "integrations", "ops"]);
+    expect(adminSectionsFor(["setup.settings"]).map((s) => s.id)).toEqual(["planning", "settings", "email", "welcome", "ai", "integrations", "ops"]);
   });
   it("unknown admin sub-routes still need some setup permission", () => {
     expect(routeRequirement("/admin/whatever")).not.toBeNull();

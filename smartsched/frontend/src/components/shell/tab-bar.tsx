@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Inbox, LayoutDashboard, MoreHorizontal, PlayCircle, Search } from "lucide-react";
+import { BookMarked, CalendarDays, CalendarRange, CalendarSearch, ClipboardList, Inbox, LayoutDashboard, MoreHorizontal, Search, Settings2, Stamp, UserRound, Zap } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -13,21 +13,60 @@ import { cn } from "@/lib/utils";
 import { BareButton } from "./bare-button";
 import { TINT_ONLY_OVER_CONTENT, useTintOnlyChrome } from "./blur-budget";
 import { useUiStore } from "@/stores/ui";
-import { ADMIN_NAV_ITEMS } from "@/components/admin/nav-items";
-import { QUICK_RESERVE_ITEM } from "./nav-config";
 import { usePermissions } from "@/lib/api/shell-extra";
-import { isActive, navTestId, useNavBadges } from "./sidebar";
+import { currentHref, navTestId, useInstructorLinked, useNavBadges } from "./sidebar";
+import { SETUP_PERMISSIONS } from "@/lib/permissions";
 import { tourAnchorFor } from "@/components/welcome";
 
-type Tab = { href: string; labelKey: MessageKey; icon: typeof LayoutDashboard; badge?: "needsReview"; permission?: string | string[] };
+type Tab = { href: string; labelKey: MessageKey; icon: typeof LayoutDashboard; badge?: "needsReview" | "approvals"; permission?: string | string[] };
+type Can = (perm: string | readonly string[] | undefined) => boolean;
 
-const TABS: Tab[] = [
-  { href: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard, permission: "planning.view" },
-  { href: "/requests", labelKey: "nav.requests", icon: Inbox, badge: "needsReview", permission: "planning.view" },
-  { href: "/generate", labelKey: "nav.generate", icon: PlayCircle, permission: "planning.edit" },
-  // the timetable reads GET /terms and /runs (planning.view): room.view alone answers 403 there (wave1 crawler)
-  { href: "/timetable", labelKey: "nav.timetable", icon: CalendarDays, permission: "planning.view" },
-];
+/**
+ * ia-simplify §3.2: five items per role (four tabs + Diğer). Tab-only labels (nav.tab.*): a 390 px phone gives each
+ * column 59–74 px, so the words are short or wrap to two centred lines (never an ellipsis, MOBILE.md M-09).
+ */
+const T = {
+  dashboard: { href: "/dashboard", labelKey: "nav.tab.dashboard", icon: LayoutDashboard, permission: "planning.view" },
+  bookingsHub: { href: "/bookings", labelKey: "nav.hub.bookings", icon: CalendarRange },
+  requests: { href: "/requests", labelKey: "nav.tab.requests", icon: Inbox, badge: "needsReview", permission: "planning.view" },
+  timetable: { href: "/timetable", labelKey: "nav.tab.timetable", icon: CalendarDays, permission: "planning.view" },
+  reserve: { href: "/reserve", labelKey: "nav.tab.reserve", icon: Zap, permission: "book_single.create" },
+  approvals: { href: "/approvals", labelKey: "nav.tab.approvals", icon: Stamp, badge: "approvals", permission: "approvals.decide" },
+  myRequests: { href: "/moderation/me", labelKey: "nav.tab.myRequests", icon: ClipboardList, permission: ["book_single.create", "book_recur.create"] },
+  myClasses: { href: "/my-classes", labelKey: "nav.tab.myClasses", icon: CalendarDays, permission: ["book_single.create", "book_recur.create"] },
+  // a staff account without an instructor link: the bookings grid where Derslerim would be
+  calendar: { href: "/bookings", labelKey: "nav.child.calendar", icon: CalendarRange },
+  findRoom: { href: "/find-room", labelKey: "nav.tab.findRoom", icon: CalendarSearch },
+  bookings: { href: "/bookings", labelKey: "nav.tab.bookings", icon: CalendarRange },
+  myBookings: { href: "/my-bookings", labelKey: "nav.tab.myBookings", icon: BookMarked },
+  setup: { href: "/admin", labelKey: "crbs.nav.admin", icon: Settings2, permission: [...SETUP_PERMISSIONS] },
+  profile: { href: "/profile", labelKey: "crbs.nav.profile", icon: UserRound },
+} satisfies Record<string, Tab>;
+
+/**
+ * The four tabs for a user (§3.2): planners Özet · Rezervasyon · Talepler · Çizelge; academicians Rezerve et ·
+ * Taleplerim · Derslerim (Takvim when not linked) · Oda bul; approvers without planning rights Rezerve et · Onaylar ·
+ * Taleplerim · Oda bul. Anyone else (a users-only admin) fills from the bookings grid, Rezervasyonlarım, Oda bul,
+ * Kurulum and Profil. Each tab needs its page's permission; one href appears once.
+ */
+export function tabsFor(can: Can, opts: { linked?: boolean } = {}): Tab[] {
+  const planner = can("planning.view");
+  const classes = opts.linked === false ? T.calendar : T.myClasses;
+  const wanted: Tab[] = planner
+    ? [T.dashboard, T.bookingsHub, T.requests, T.timetable]
+    : can("approvals.decide")
+      ? [T.reserve, T.approvals, T.myRequests, T.findRoom]
+      : can("book_single.create")
+        ? [T.reserve, T.myRequests, classes, T.findRoom]
+        : [];
+  const fill: Tab[] = [T.bookings, T.myBookings, T.findRoom, T.setup, T.profile];
+  const out: Tab[] = [];
+  for (const tab of [...wanted, ...fill]) {
+    if (out.length === 4) break;
+    if (can(tab.permission) && !out.some((x) => x.href === tab.href)) out.push(tab);
+  }
+  return out;
+}
 
 /** the one active style of the shell (sidebar row, admin tab, tab): the tint-soft pill with tint text */
 const PILL = "pointer-events-none absolute inset-0 -z-10 rounded-full bg-tint-soft";
@@ -44,22 +83,6 @@ const ITEM = "relative isolate flex min-h-12 w-full min-w-[min(2.75rem,44px)] fl
 const LABEL = "type-caption min-w-0 max-w-full text-center line-clamp-2 [overflow-wrap:anywhere] hyphens-auto";
 /** the glyph box: 20 px icons (tokens §A3) on one line for every tab, the detached search included */
 const ICON = "relative flex [&_svg]:size-5 [&_svg]:stroke-[1.75]";
-/**
- * Tab-bar-only labels (nav.tab.*): a 390 px phone gives each of four or five columns 59–74 px, so the sidebar words
- * ("Rezervasyonlar", "Rezervasyonlarım") overlapped (T-R2-04). The sidebar, ⌘K and the crumbs keep the full words.
- */
-const TAB_LABELS: Readonly<Record<string, MessageKey>> = {
-  "/bookings": "nav.tab.bookings",
-  "/my-bookings": "nav.tab.myBookings",
-  "/find-room": "nav.tab.findRoom",
-  "/approvals": "nav.tab.approvals",
-  "/moderation/me": "nav.tab.myRequests",
-  "/reserve": "nav.tab.reserve",
-  // F-MA-2: the planner's bar; Turkish keeps "Özet" / "Çizelge", English gets 8-letter words for 58 px columns
-  "/dashboard": "nav.tab.dashboard",
-  "/timetable": "nav.tab.timetable",
-};
-
 /** routes whose screen carries its own bottom bar (studio-bottom-bar, the wizard's step capsule) */
 const OWN_BOTTOM_BAR = ["/generate", "/programs/new"] as const;
 export const hasOwnBottomBar = (pathname: string | null) => !!pathname && OWN_BOTTOM_BAR.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -76,20 +99,14 @@ export function TabBar() {
   // FIX-K: with the helper sheet open (or a glass-heavy route) the bar keeps its tint but drops its blur pass
   const tintOnly = useTintOnlyChrome();
   const morph = reduce ? { duration: 0 } : springs.glassMorph;
-  const { can } = usePermissions();
-  // a teacher has no planning tabs: the bookings entries (admin/nav-items) take their place; a linked academician
-  // (Taleplerim, /moderation/me: hidden from planners) gets it as a tab too (T-R1-06, R1-A-31)
-  const planning = TABS.filter((tab) => can(tab.permission)).map((tab) => ({ ...tab, labelKey: TAB_LABELS[tab.href] ?? tab.labelKey }));
-  // W3-SLOT: "Rezerve et" (/reserve, the quick reservation) is the first bookings tab for anyone who may book
-  const bookings: Tab[] = [QUICK_RESERVE_ITEM, ...ADMIN_NAV_ITEMS.filter((i) => i.href.startsWith("/bookings") || i.href.startsWith("/my-bookings") || i.bookings)]
-    .filter((i) => can(i.permission) && !("hideWith" in i && i.hideWith && can(i.hideWith)))
-    .map((i) => ({ href: i.href, labelKey: TAB_LABELS[i.href] ?? i.labelKey, icon: i.icon }));
-  const tabs = (planning.length >= 3 ? planning : [...bookings, ...planning]).slice(0, 4);
-  const activeHref = tabs.find((tab) => isActive(pathname, search, tab.href))?.href;
+  const { can, perms } = usePermissions();
+  const linked = useInstructorLinked();
+  const tabs = tabsFor(can, { linked });
+  const activeHref = currentHref(pathname, search, tabs.map((tab) => tab.href));
   // on a page that is not a tab (Profil, Boş derslik bul, Kurulum…) "Diğer" is the current item (MOBILE.md M-09)
   const moreActive = !activeHref;
 
-  const item = (key: string, label: string, icon: ReactNode, active: boolean, extra: { href?: string; onClick?: () => void; count?: number; testId?: string }) => {
+  const item = (key: string, label: string, icon: ReactNode, active: boolean, extra: { href?: string; onClick?: () => void; count?: number; badge?: Tab["badge"]; testId?: string }) => {
     // the badge comes after the label in the DOM (MOBILE.md M-09: innerText starts with the label, T-R1-06);
     // it is drawn on the icon's top-right corner, anchored to the item's end so it never leaves the item's box
     // (T-R2-04, R2-M-13: "99+" ran past a 59 px column when it hung off the icon's centre)
@@ -115,7 +132,7 @@ export function TabBar() {
     const cls = cn(ITEM, "outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-(--focus)");
     // the same box as the links (BareButton: no control height), so the More label sits on the other labels' baseline
     const buttonCls = cn(cls, "font-normal");
-    const aria = extra.count ? `${label}, ${t("nav.needsReview", { count: extra.count })}` : label;
+    const aria = extra.count ? `${label}, ${t(extra.badge === "approvals" ? "wave1.nav.approvalsOpen" : "nav.needsReview", { count: extra.count })}` : label;
     return (
       <li key={key} className="flex min-w-0 list-none">
         {extra.href ? (
@@ -131,8 +148,9 @@ export function TabBar() {
     );
   };
 
-  // tabs depend on permissions and counts from queries: render after hydration only (no #418 mismatch)
-  if (!hydrated) return null;
+  // tabs depend on permissions and counts from queries: render after hydration only (no #418 mismatch) and once the
+  // user is known (the permission-free rows alone are not anyone's bar)
+  if (!hydrated || !perms) return null;
   // mobile audit B (2026-10-17): the Studio and the programme wizard have their own bottom step bar; with the tab bar
   // too, the two bars took about 200 px of a phone. The top bar carries the menu (drawer) and search there.
   if (hasOwnBottomBar(pathname)) return null;
@@ -142,7 +160,7 @@ export function TabBar() {
       <LayoutGroup id="tab-bar">
         <nav aria-label={t("glass.shell.tabs")} data-glass="chrome" className={cn("glass-chrome [--mat-chrome:var(--mat-thick)] pointer-events-auto min-w-0 flex-1 rounded-full p-1 sm:max-w-md sm:flex-none [@media(max-height:500px)]:p-0", tintOnly && TINT_ONLY_OVER_CONTENT)}>
           <ul className="grid grid-flow-col auto-cols-[minmax(0,1fr)] items-center gap-0.5">
-            {tabs.map((tab) => item(tab.href, t(tab.labelKey), <tab.icon />, tab.href === activeHref, { href: tab.href, count: tab.badge ? badges[tab.badge] : undefined, testId: `tab-${navTestId(tab.href)}` }))}
+            {tabs.map((tab) => item(tab.href, t(tab.labelKey), <tab.icon />, tab.href === activeHref, { href: tab.href, count: tab.badge ? badges[tab.badge] : undefined, badge: tab.badge, testId: `tab-${navTestId(tab.href)}` }))}
             {item("more", t("glass.shell.more"), <MoreHorizontal />, moreActive, { onClick: () => setDrawerOpen(true), testId: "open-drawer" })}
           </ul>
         </nav>

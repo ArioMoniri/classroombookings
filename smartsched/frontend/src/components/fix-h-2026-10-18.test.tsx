@@ -91,14 +91,15 @@ describe("PER-F07: one place per setting", () => {
     expect(read("settings/settings-redirects.ts")).toContain('users: "/admin/users"');
     expect(read("admin/wave1-sections.ts")).toContain('href: "/admin/booking-rules"');
   });
-  it("the sidebar: four headings, rare entries under 'Daha fazla'", async () => {
-    const { NAV_GROUPS } = await import("./shell/nav-config");
-    expect(NAV_GROUPS.map((g) => g.labelKey)).toEqual(["nav.plan", "nav.results", "nav.admin"]);
-    const rare = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.more).map((i) => i.href);
-    expect(rare).toEqual(["/programs/new", "/runs/compare", "/analytics/forecast", "/exams/invigilation", "/exams/advisor", "/admin/ops", "/admin/ai", "/admin/catalog"]);
-    // tour and helper anchors stay visible
-    for (const href of ["/onboarding", "/analytics/heatmap", "/admin/integrations", "/timetable", "/runs"]) expect(rare).not.toContain(href);
-    expect(read("shell/sidebar.tsx")).toContain("aria-expanded={showRare}");
+  it("the sidebar: the former 'Daha fazla' rows are children of a hub (ia-simplify §3.1 replaced the fold)", async () => {
+    const { NAV_HUBS } = await import("./shell/nav-config");
+    const children = NAV_HUBS.flatMap((h) => h.children ?? []).map((i) => i.href);
+    for (const href of ["/programs/new", "/runs/compare", "/analytics/forecast", "/exams/invigilation", "/exams/advisor", "/admin/ops", "/admin/ai", "/admin/catalog"]) expect(children).toContain(href);
+    // tour and helper anchors stay in the tree
+    const all = [...NAV_HUBS.map((h) => h.href), ...children];
+    for (const href of ["/onboarding", "/analytics/heatmap", "/admin/integrations", "/timetable", "/runs"]) expect(all).toContain(href);
+    expect(read("shell/sidebar.tsx")).not.toContain("showRare");
+    expect(read("shell/sidebar.tsx")).toContain("aria-expanded={open}");
   });
 });
 

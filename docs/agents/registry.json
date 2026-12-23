@@ -5312,7 +5312,9 @@
       "goal": "every AI entry point either works end to end or tells the person in TR/EN exactly which one switch is missing and who flips it, with a one-click path for the admin. Entry points to audit: (1) the run chat `POST /runs/{id}/chat` + `/chat/stream` and its frontend components/chat/chat-panel.tsx (where is it mounted? runs/[id] page, studio?), (2) the helper sheet (components/helper, app/ai/helper/*, `…",
       "ledger": "AI chat/option diagnosis and fix",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-23 07:38",
+      "left_off": "PR #2 https://github.com/ArioMoniri/classroombookings/pull/2 (claude/ai-diag → claude/gracious-cerf-w1598m, label stream/ai; worktree removed, branch kept). Body has the 9-gate table and the repro of each bug. Bugs found and fixed: 1. Helper ignored the institution's default route: key saved for a non-Anthropic provider + default route set → `GET /helper/status` still `not_routed` (app/ai/helper/s…"
     },
     {
       "id": "af219f81ee8ea6bc0",
@@ -5324,7 +5326,9 @@
       "goal": "a case bank so that 20 test rounds, each with three persona testers (naive user = a confused non-technical staff member who clicks whatever looks right, academician = instructor with their own classes, admin = planning officer and system administrator), test DIFFERENT cases every round and still cover the whole product by round 20. Write docs/testing/flows/rounds/CASE-BANK-2026-12.md. Sources (rea…",
       "ledger": "Write the 20-round persona case bank",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-23 07:34",
+      "left_off": "CASE-BANK lane done. Branch `claude/case-bank` pushed (commit 12effd13, docs only, no PR as asked); worktree removed. File: /home/user/classroombookings/docs/testing/flows/rounds/CASE-BANK-2026-12.md (1 029 lines). Counts: 440 cases = USR (naive staff) 140 · ACA 140 · ADM 160 → 7 / 7 / 8 per round, ids unique, every table row validated. R01–R04 core (reserve, approve, find room, my bookings, timet…"
     },
     {
       "id": "ab333e8bca3c0d923",
@@ -5347,6 +5351,86 @@
       "status": "finished",
       "finished_at": "2026-12-23 07:18",
       "left_off": "continue, dont stop until all 20 rounds done"
+    },
+    {
+      "id": "ac797f976cf44a5c6",
+      "description": "IA lane D: academician home",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 07:26",
+      "scope": "",
+      "goal": "You are IA lane D (academician home). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules), then the spec docs/design/v3/ia-simplify-2026-12.md on origin/claude/gracious-cerf-w1598m (commit 28b49aee or later): §3 target IA, §4 redlines for the academician home /…",
+      "ledger": "IA lane D: academician home",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-23 07:36",
+      "left_off": "IA lane D done: PR #1 https://github.com/ArioMoniri/classroombookings/pull/1 (branch claude/ia-d-academician → claude/gracious-cerf-w1598m, label stream/design, commit 9dd45b02; worktree removed, branch kept). Built (files only from §5 lane D): new components/quick-reserve/today-strip.tsx (\"Bugün · Çar 23 Ara\", 44 px rows per own class from GET /me/classes/week and live booking from the already-fe…"
+    },
+    {
+      "id": "ac4a3eb6875656284",
+      "description": "IA lane A: shell hub navigation",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 07:26",
+      "scope": "",
+      "goal": "You are IA lane A (shell). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules), then the spec docs/design/v3/ia-simplify-2026-12.md on origin/claude/gracious-cerf-w1598m (commit 28b49aee or later): §3 target IA, §4 redlines for the sidebar/tab bar, §5 lane A (y…",
+      "ledger": "IA lane A: shell hub navigation",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a24092a4b2dc82761",
+      "description": "IA lane C: settings into Kurulum",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 07:26",
+      "scope": "",
+      "goal": "You are IA lane C (settings). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules), then the spec docs/design/v3/ia-simplify-2026-12.md on origin/claude/gracious-cerf-w1598m (commit 28b49aee or later): §3 target IA, §4 redlines for settings, §5 lane C (your exac…",
+      "ledger": "IA lane C: settings into Kurulum",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a345cbf86a2ad7d75",
+      "description": "IA lane B: Kurulum admin home",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 07:26",
+      "scope": "",
+      "goal": "You are IA lane B (Kurulum / admin home). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules), then the spec docs/design/v3/ia-simplify-2026-12.md on origin/claude/gracious-cerf-w1598m (commit 28b49aee or later): §3 target IA, §4 redlines for the admin overview…",
+      "ledger": "IA lane B: Kurulum admin home",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-23 07:43",
+      "left_off": "IA lane B (Kurulum) done: PR #3 https://github.com/ArioMoniri/classroombookings/pull/3 (branch claude/ia-b-kurulum → claude/gracious-cerf-w1598m, label stream/design, worktree removed). What landed: /admin index = \"Ayarlarda ara\" (TR-folded ı/i + diacritics, matches title/description/keywords, filters in place), readiness checklist, six sections (Kişiler ve erişim · Salonlar ve kurallar · Takvim ·…"
+    },
+    {
+      "id": "ad929f8824db7fa7c",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 07:27",
+      "left_off": "continue with the test rounds when the lanes land"
+    },
+    {
+      "id": "acd2e01061d0e41f2",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 07:37",
+      "left_off": "continue"
+    },
+    {
+      "id": "a27776fc6cea90061",
+      "description": "Next.js security upgrade PR",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 07:38",
+      "scope": "",
+      "goal": "You are lane NEXT-SEC. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules). Slug: next-security. Problem: `next build` on smartsched/frontend (next 16.4.0 pinned in package.json) stops with `SecurityFatalError: Your version of Next.js is affected by a known sec…",
+      "ledger": "Next.js security upgrade PR",
+      "resumed": false,
+      "status": "running"
     }
   ]
 }

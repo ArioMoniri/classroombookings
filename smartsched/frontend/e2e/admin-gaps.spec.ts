@@ -94,6 +94,8 @@ test("admin gaps 1. the user menu and ⌘K open the profile; the menu names the 
   await expect(page.getByTestId("admin-version")).toHaveCount(0);
 
   await page.goto("/admin");
+  // IA lane B: the version line sits under the closed "Advanced" fold
+  await page.getByTestId("admin-advanced").locator("summary").click();
   await expect(page.getByTestId("admin-version")).toHaveText(`Version ${health.version}`);
   await openPalette(page);
   await page.getByRole("dialog").getByRole("combobox").fill("Profile");
@@ -110,7 +112,9 @@ test("admin gaps 2. the sidebar Users entry and the old settings tab open /admin
   await call(page, "POST", "/users", { username: SB, email: `${SB}@uni.edu.tr`, displayname: "E2E B", role_id: teacher.id, department_id: deps[0]?.id ?? null, password: "Parola-2026!" });
 
   await page.goto("/bookings");
-  await page.getByTestId("nav-admin-users").filter({ visible: true }).first().click();
+  // ia-simplify §3.1: Kullanıcılar is a child of the Kurulum hub (open once the hub or a child is the page)
+  await page.getByTestId("nav-hub-setup").filter({ visible: true }).first().click();
+  await page.getByTestId("nav-child-admin-users").filter({ visible: true }).first().click();
   await page.waitForURL("**/admin/users");
   await page.goto("/settings?tab=users");
   await page.waitForURL("**/admin/users");
@@ -354,6 +358,7 @@ test("admin gaps 10. maintenance mode shows a banner on every page; Admin links 
   }
   await page.goto("/admin");
   await expect(page.getByTestId("shell-maintenance")).toHaveCount(0);
+  await page.getByTestId("admin-advanced").locator("summary").click();
   await page.getByTestId("admin-export").click();
   await page.waitForURL("**/my-bookings#export-title");
   await expect(page.locator("#export-title")).toBeVisible();

@@ -17,7 +17,7 @@ import { MobileDrawer } from "./mobile-drawer";
 import { Sidebar } from "./sidebar";
 import { TabBar } from "./tab-bar";
 import { MobileTopBar, TopBar } from "./top-bar";
-import { planningRequirement, queryDependentRoute } from "./nav-config";
+import { homeHref, planningRequirement, queryDependentRoute } from "./nav-config";
 import { useGlobalShortcuts } from "./use-global-shortcuts";
 import { useWorkspaceStore, useWorkspaceUser } from "./workspace";
 import { useProfileLanguage } from "@/components/bookings/use-booking-format";
@@ -138,7 +138,8 @@ function UserSync() {
 
 /**
  * Planning routes reached by URL, a bookmark or an old link: without the permission show the no-access page
- * (the page is not mounted, so it calls nothing); /dashboard goes to /bookings. Nothing renders until the user
+ * (the page is not mounted, so it calls nothing); /dashboard goes home (/reserve for anyone who may book, else the
+ * bookings grid, ia-simplify §3.1). Nothing renders until the user
  * is known after hydration (no #418 mismatch, no flash of planner chrome).
  */
 function RouteGuard({ children }: { children: ReactNode }) {
@@ -167,9 +168,10 @@ function PathGuard({ pathname, need, children }: { pathname: string; need: strin
   const known = hydrated && !me.isLoading;
   const denied = !!need && known && !me.isError && !hasPermission(me.data?.permissions, need);
   const home = denied && pathname === "/dashboard";
+  const target = homeHref((p) => hasPermission(me.data?.permissions, p));
   useEffect(() => {
-    if (home) router.replace("/bookings");
-  }, [home, router]);
+    if (home) router.replace(target);
+  }, [home, router, target]);
   if (!need) return <>{children}</>;
   if (!known || home) return null;
   if (denied) return <NoAccess title={t("crbs.admin.noAccessTitle")} body={t("crbs.admin.noAccessBody")} />;

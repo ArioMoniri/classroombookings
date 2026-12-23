@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generate, FEATURES_PATH, OUT_PATH, parseFeatures } from "../../../scripts/gen-helper-features.mjs";
 import { ADMIN_NAV_ITEMS, ADMIN_SECTION_NAV_ITEMS } from "@/components/admin/nav-items";
-import { NAV_GROUPS } from "@/components/shell/nav-config";
+import { ALL_NAV_ITEMS } from "@/components/shell/nav-config";
 import { FEATURE_INDEX } from "./feature-index.gen";
 import { canOpenFeature, dataHitHref, featureById, featureHref, featureTitle, pathLine } from "./feature-links";
 
@@ -42,7 +42,7 @@ describe("feature links", () => {
   });
 
   it("every nav-config and admin nav href has an index entry with the same permission (nav-index test)", () => {
-    const items = [...NAV_GROUPS.flatMap((g) => g.items), ...ADMIN_NAV_ITEMS, ...ADMIN_SECTION_NAV_ITEMS];
+    const items = [...ALL_NAV_ITEMS, ...ADMIN_NAV_ITEMS, ...ADMIN_SECTION_NAV_ITEMS];
     const problems: string[] = [];
     for (const item of items) {
       const path = item.href.split(/[?#]/)[0];

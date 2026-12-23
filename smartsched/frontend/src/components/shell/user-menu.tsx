@@ -2,7 +2,7 @@
 
 import { clearHelperFileSession } from "@/components/helper/file-session";
 import { useQueryClient } from "@tanstack/react-query";
-import { Keyboard, LogOut, UserRound } from "lucide-react";
+import { Keyboard, LogOut, SlidersHorizontal, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -95,11 +95,15 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          {/* ia-simplify §3.1: Ayarlar left the sidebar; the person's own settings (Genel, Görünüm) are "Tercihler" here */}
+          <DropdownMenuItem onClick={() => router.push("/settings")} data-testid="user-menu-prefs">
+            <SlidersHorizontal /> {t("nav.prefs")}
+          </DropdownMenuItem>
           {/* CRBS header "Display name" -> profile/edit: names, e-mail, language, password (UI gap audit #1) */}
           <DropdownMenuItem onClick={() => router.push("/profile")} data-testid="user-menu-profile">
             <UserRound /> {t("crbs.nav.profile")}
           </DropdownMenuItem>
-          {/* Ayarlar is a sidebar entry ("g s"); the menu keeps what is about the person only */}
+          {/* the menu keeps what is about the person only; "g s" opens Kurulum */}
           {touch ? null : (
             <DropdownMenuItem onClick={() => setShortcutsOpen(true)} data-testid="user-menu-shortcuts">
               <Keyboard /> {t("shortcuts.title")}
