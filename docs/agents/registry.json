@@ -5293,6 +5293,60 @@
       "status": "finished",
       "finished_at": "2026-12-14 08:09",
       "left_off": "continue"
+    },
+    {
+      "id": "a5354c6d00326c482",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 07:08",
+      "left_off": "continue"
+    },
+    {
+      "id": "a099640c6f122dbf6",
+      "description": "AI chat/option diagnosis and fix",
+      "subagent_type": "ai-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 07:16",
+      "scope": "",
+      "goal": "every AI entry point either works end to end or tells the person in TR/EN exactly which one switch is missing and who flips it, with a one-click path for the admin. Entry points to audit: (1) the run chat `POST /runs/{id}/chat` + `/chat/stream` and its frontend components/chat/chat-panel.tsx (where is it mounted? runs/[id] page, studio?), (2) the helper sheet (components/helper, app/ai/helper/*, `…",
+      "ledger": "AI chat/option diagnosis and fix",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "af219f81ee8ea6bc0",
+      "description": "Write the 20-round persona case bank",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-23 07:16",
+      "scope": "",
+      "goal": "a case bank so that 20 test rounds, each with three persona testers (naive user = a confused non-technical staff member who clicks whatever looks right, academician = instructor with their own classes, admin = planning officer and system administrator), test DIFFERENT cases every round and still cover the whole product by round 20. Write docs/testing/flows/rounds/CASE-BANK-2026-12.md. Sources (rea…",
+      "ledger": "Write the 20-round persona case bank",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "ab333e8bca3c0d923",
+      "description": "IA simplification spec (unslop + Mobbin)",
+      "subagent_type": "design-pro",
+      "isolation": null,
+      "started_at": "2026-12-23 07:16",
+      "scope": "",
+      "goal": "You are lane IA-SPEC (design research + spec, no app code). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (rules; you do not open a PR, you write a spec file in a worktree and push a branch, see end). Owner report: \"in admin and academician there are so many parts and options and the UI is t…",
+      "ledger": "IA simplification spec (unslop + Mobbin)",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-23 07:25",
+      "left_off": "Lane IA-SPEC done. Branch `claude/ia-spec` (commit 552d17e1, pushed, worktree removed, no PR per brief). Spec: `docs/design/v3/ia-simplify-2026-12.md` (330 lines) + one index row in `docs/design/v3/README.md`. Inventory counted from code: 27 sidebar rows for an admin (19 open + 8 folded), 20 Kurulum tabs, 11 Ayarlar tabs; 12 Mobbin references cited by app + screen; unslop credited CC BY 4.0. Four …"
+    },
+    {
+      "id": "ad40f5358d6e48e03",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 07:18",
+      "left_off": "continue, dont stop until all 20 rounds done"
     }
   ]
 }
