@@ -12,17 +12,30 @@ import { Loading } from "@/components/admin/kit";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { BookTarget } from "./book-sheet";
 import type { DateFormatter } from "./date-format";
-import { slotKey } from "./grid-model";
+import { roomMatches, slotKey } from "./grid-model";
 import { isOwnPending, type FreeRoom } from "./reserve-model";
 import Link from "next/link";
 import { BareButton } from "@/components/shell/bare-button";
 import { DEFAULT_SLOT_DISPLAY, slotLabel, type SlotDisplay } from "./slot-display";
 
-export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve, onRoomInfo, approvalFirst = false, requestFor, slotDisplay = DEFAULT_SLOT_DISPLAY }: { rooms: FreeRoom[]; loading: boolean; week: boolean; fmt: DateFormatter; deptFirst: boolean; onReserve: (target: BookTarget) => void; onRoomInfo: (roomId: number, date: string) => void; approvalFirst?: boolean; requestFor?: (bookingId: number) => number | null; slotDisplay?: SlotDisplay }) {
+export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve, onRoomInfo, approvalFirst = false, requestFor, slotDisplay = DEFAULT_SLOT_DISPLAY, restricted = [], filter = "" }: { rooms: FreeRoom[]; loading: boolean; week: boolean; fmt: DateFormatter; deptFirst: boolean; onReserve: (target: BookTarget) => void; onRoomInfo: (roomId: number, date: string) => void; approvalFirst?: boolean; requestFor?: (bookingId: number) => number | null; slotDisplay?: SlotDisplay; /** R1 #11: rooms the viewer may not book at all (left out of the list; the summary says so) */ restricted?: readonly { name: string }[]; /** R1 #24: a room search ("606" finds C 606) */ filter?: string }) {
   const { t } = useI18n();
   if (loading && !rooms.length) return <Loading label={t("reserve.free.loading")} />;
   const total = rooms.reduce((n, r) => n + r.count, 0);
-  if (!rooms.length) return <EmptyState title={week ? t("reserve.free.emptyWeek") : t("reserve.free.empty")} size="sm" />;
+  // R1 #11 (M-11): the rooms another faculty owns are not silently missing; one line says how many and why
+  const restrictedNote = restricted.length ? (
+    <p className="type-footnote text-label-2" data-testid="free-slots-restricted">
+      {t("reserve.free.hiddenRestricted", { n: restricted.length, rooms: restricted.map((r) => r.name).join(", ") })}
+    </p>
+  ) : null;
+  if (!rooms.length)
+    return (
+      <div className="flex flex-col gap-3">
+        <EmptyState title={week ? t("reserve.free.emptyWeek") : t("reserve.free.empty")} size="sm" />
+        {restrictedNote}
+      </div>
+    );
+  const shown = filter.trim() ? rooms.filter((r) => roomMatches(r.room, filter)) : rooms;
   return (
     <section aria-labelledby="free-title" className="flex flex-col gap-3" data-testid="free-slots">
       {/* T-R1-12: where focus returns after a booking from this list when the slot left it */}
@@ -31,8 +44,10 @@ export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve,
         {deptFirst ? ` · ${t("reserve.free.deptFirst")}` : ""}
         {approvalFirst ? ` · ${t("reserve.free.approvalFirst")}` : ""}
       </p>
+      {restrictedNote}
+      {shown.length === 0 ? <EmptyState title={t("reserve.free.noMatch", { q: filter.trim() })} size="sm" data-testid="free-slots-no-match" /> : null}
       <ul className="flex flex-col overflow-hidden rounded-xl bg-(--mat-thick-solid) edge-hairline">
-        {rooms.map((r) => (
+        {shown.map((r) => (
           <li key={r.room.id} className="flex flex-col gap-2 px-3 py-3 not-last:edge-hairline-b [contain-intrinsic-size:auto_320px] [content-visibility:auto] sm:flex-row sm:items-start sm:gap-4" data-testid={`free-room-${r.room.code}`}>
             <BareButton
               onClick={() => onRoomInfo(r.room.id, r.days[0]?.date ?? r.grid.date)}
@@ -78,17 +93,22 @@ function SlotButton({ slot, room, fmt, onReserve, request, sd }: { slot: GridSlo
   const time = p ? `${fmt.time(p.time_start)}–${fmt.time(p.time_end)}` : "";
   // the list shows the start time under the period (its rows are narrow); "time" labels keep the chosen format
   const label = p ? slotLabel(p, sd.label === "both" ? { ...sd, time_format: "start" } : sd, { time: fmt.time, ordinal: (n) => t("slotDisplay.ordinal", { n }) }) : null;
+  const name = t(request ? "reserve.free.requestAt" : "reserve.free.reserveAt", { room: room.room.name, date: fmt.weekday(slot.date), time: label ? (sd.label === "time" ? label.a11y : label.a11y.replace(", ", " ")) : time });
   return (
     <BareButton
       onClick={() => onReserve({ slot, grid: room.grid })}
-      aria-label={t(request ? "reserve.free.requestAt" : "reserve.free.reserveAt", { room: room.room.name, date: fmt.weekday(slot.date), time: label ? (sd.label === "time" ? label.a11y : label.a11y.replace(", ", " ")) : time })}
+      // R1 #18: a started period the viewer may still record says so here too, as the grid cell does
+      aria-label={slot.past ? `${name}, ${t("reserve.cell.startedAdmin")}` : name}
       data-slot-key={slotKey(slot)}
       data-testid="free-slot"
-      className="flex min-h-11 min-w-16 flex-col items-start justify-center rounded-md bg-[color-mix(in_oklab,var(--mat-thick-solid),var(--accent)_7%)] px-2.5 py-1 text-left inset-ring inset-ring-[color-mix(in_oklab,var(--accent)_22%,transparent)] hover:bg-[color-mix(in_oklab,var(--mat-thick-solid),var(--accent)_13%)]"
+      data-started={slot.past ? "true" : undefined}
+      className={`flex min-h-11 min-w-16 flex-col items-start justify-center rounded-md bg-[color-mix(in_oklab,var(--mat-thick-solid),var(--accent)_7%)] px-2.5 py-1 text-left inset-ring inset-ring-[color-mix(in_oklab,var(--accent)_22%,transparent)] hover:bg-[color-mix(in_oklab,var(--mat-thick-solid),var(--accent)_13%)]${slot.past ? " opacity-60" : ""}`}
     >
       {/* W3-SLOT: one label rule (slot-display.md §5): primary over secondary, the accessible name stays complete */}
       <span className="type-caption font-semibold text-tint-text tabular-nums">{label?.primary}</span>
-      {label?.secondary ? <span className="type-caption text-label-2 tabular-nums">{label.secondary}</span> : null}
+      {label?.secondary || slot.past ? (
+        <span className="type-caption text-label-2 tabular-nums">{[label?.secondary, slot.past ? t("reserve.free.startedTag") : null].filter(Boolean).join(" · ")}</span>
+      ) : null}
     </BareButton>
   );
 }

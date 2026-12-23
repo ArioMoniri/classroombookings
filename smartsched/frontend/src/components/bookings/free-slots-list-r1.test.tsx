@@ -1,0 +1,70 @@
+/** Flow-loop round 1, free-slot list: #11 (hidden restricted rooms are named), #18 (started periods say so), #24 (room search). */
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { Grid, GridSlot } from "@/lib/api/crbs";
+import { I18nProvider } from "@/lib/i18n/provider";
+import { dateFormatter } from "./date-format";
+import { FreeSlotsList } from "./free-slots-list";
+import type { FreeRoom } from "./reserve-model";
+
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), usePathname: () => "/bookings", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+
+const D = "2027-02-04";
+const periods = [1, 2, 3].map((n) => ({ id: n, name: `P${n}`, time_start: `0${7 + n}:30`, time_end: `0${8 + n}:10`, start_period: n, end_period: n, days: [1, 2, 3, 4, 5] }));
+const grid: Grid = {
+  display: "day",
+  term: { id: 4, code: "2027-BAHAR", name: "Bahar 2027", start: "2027-02-01", end: "2027-06-11" },
+  date: D,
+  dates: [{ date: D, weekday: 4, open: true }],
+  periods,
+  rooms: [
+    { id: 1, name: "A 101", code: "A101" },
+    { id: 2, name: "C 606", code: "C606" },
+  ],
+  slots: [],
+  nav: {},
+  limits: {},
+  problems: [],
+};
+const slot = (room_id: number, p: number, extra: Partial<GridSlot> = {}): GridSlot => ({ date: D, period_id: p, room_id, status: "available", allow_single: true, ...extra });
+const rooms: FreeRoom[] = [
+  { room: grid.rooms[0]!, grid, count: 2, days: [{ date: D, runs: [[slot(1, 1, { past: true }), slot(1, 2)]] }] },
+  { room: grid.rooms[1]!, grid, count: 1, days: [{ date: D, runs: [[slot(2, 3)]] }] },
+];
+
+function renderList(props: Partial<Parameters<typeof FreeSlotsList>[0]> = {}) {
+  render(
+    <I18nProvider initialLocale="tr">
+      <FreeSlotsList rooms={rooms} loading={false} week={false} fmt={dateFormatter(null, "tr")} deptFirst={false} onReserve={() => undefined} onRoomInfo={() => undefined} {...props} />
+    </I18nProvider>,
+  );
+}
+
+describe("free-slot list · flow-loop round 1", () => {
+  it("#11: the rooms the viewer may not book are named with the reason instead of vanishing", () => {
+    renderList({ restricted: [{ name: "A 201" }, { name: "A 202" }, { name: "A 203" }] });
+    expect(screen.getByTestId("free-slots-restricted")).toHaveTextContent("3 derslik size kapalı (A 201, A 202, A 203): bu derslikleri rezerve etme izniniz yok.");
+  });
+
+  it("#18: a started period the viewer may still record is listed with the note, like the grid cell", () => {
+    renderList();
+    const started = screen.getAllByTestId("free-slot").find((b) => b.dataset.slotKey === `${D}|1|1`)!;
+    expect(started.getAttribute("aria-label")).toMatch(/başladı · yönetici olarak yine de kaydedebilirsiniz/);
+    expect(started).toHaveTextContent("başladı");
+    const later = screen.getAllByTestId("free-slot").find((b) => b.dataset.slotKey === `${D}|2|1`)!;
+    expect(later.getAttribute("aria-label")).not.toMatch(/başladı/);
+  });
+
+  it("#24: typing 606 leaves only C 606; an unmatched query says so", () => {
+    const { unmount } = render(
+      <I18nProvider initialLocale="tr">
+        <FreeSlotsList rooms={rooms} loading={false} week={false} fmt={dateFormatter(null, "tr")} deptFirst={false} onReserve={() => undefined} onRoomInfo={() => undefined} filter="606" />
+      </I18nProvider>,
+    );
+    expect(screen.queryByTestId("free-room-A101")).toBeNull();
+    expect(screen.getByTestId("free-room-C606")).toBeInTheDocument();
+    unmount();
+    renderList({ filter: "Z 9" });
+    expect(screen.getByTestId("free-slots-no-match")).toHaveTextContent("“Z 9” ile eşleşen derslik yok.");
+  });
+});

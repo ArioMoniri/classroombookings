@@ -158,13 +158,14 @@ describe("video lane: the publish dialog's scope reduction reads in the UI's lan
   });
 });
 
-describe("video lane: booking a week without a published timetable is one clear second step", () => {
-  it("Turkish wording names what to press; the second step is announced and the one primary keeps focus", () => {
+describe("video lane → flow-loop R1 #8: booking a week without a published timetable is one press", () => {
+  it("the warning is information shown before the press; no second step, no 'Yine de rezerve et'", () => {
     expect(translate("tr", "wave1.grid.noTimetable")).toBe("Bu hafta için yayımlanmış ders programı yok: derslik boş görünse de o saatte ders olabilir.");
-    expect(translate("tr", "wave1.grid.noTimetableConfirm")).toBe("Yine de rezerve etmek istiyorsanız “Yine de rezerve et” düğmesine bir kez daha basın.");
     expect(translate("tr", "wave1.grid.noTimetableTitle")).toBe("Bu hafta ders programı yayımlanmamış");
+    expect(translate("tr", "wave1.grid.noTimetableRequest")).toContain("Talep yine de onaycıya gider.");
     const src = read("bookings/book-sheet.tsx");
-    expect(src).toMatch(/testId="book-no-timetable"[^>]*live=\{ackTimetable \? "assertive" : "polite"\}/);
-    expect(src).toContain("submitRef.current?.focus()");
+    expect(src).not.toContain("ackTimetable");
+    expect(src).not.toContain("bookAnyway");
+    expect(src).toContain('data-testid="book-no-timetable-note"');
   });
 });

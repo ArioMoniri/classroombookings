@@ -1,0 +1,115 @@
+/**
+ * Flow-loop round 1, approvals: #19 (toasts name room and date · period), #20 (the empty inbox says where requests
+ * come from, with a link to the rules), #25 (no decision until the inbox is known).
+ */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { I18nProvider } from "@/lib/i18n/provider";
+
+const state = vi.hoisted(() => ({
+  rows: [] as unknown[],
+  inboxGate: null as null | Promise<unknown>,
+  decided: [] as { path: string; body: unknown }[],
+  approvalMode: "all" as "all" | "rules",
+}));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("request=5"), usePathname: () => "/approvals", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("@/lib/permissions", async (orig) => ({ ...(await orig<typeof import("@/lib/permissions")>()), usePermissions: () => ({ loading: false, can: () => true }) }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), message: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/api/client", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/client")>()),
+  request: async (path: string, opts: { method?: string; body?: unknown } = {}) => {
+    if (path === "/approvals/inbox") {
+      if (state.inboxGate) await state.inboxGate;
+      return state.rows;
+    }
+    if (path === "/approvals/5") return request5;
+    if (path === "/org/settings") return { name: "Üniversite", approval_mode: state.approvalMode };
+    if (/^\/approvals\/\d+\/decide$/.test(path) && opts.method === "POST") {
+      state.decided.push({ path, body: opts.body });
+      return { ...request5, status: "APPROVED", bookings: request5.bookings.map((b) => ({ ...b, status: "BOOKED" })) };
+    }
+    throw new Error(`unexpected ${opts.method ?? "GET"} ${path}`);
+  },
+}));
+
+import { toast } from "sonner";
+import { ApprovalsView } from "./approvals-view";
+
+const request5 = {
+  id: 5,
+  status: "PENDING",
+  step: 1,
+  steps: 1,
+  room_id: 11,
+  room_name: "A 207",
+  requester_name: "P. T.",
+  requested_at: "2027-02-01T08:00:00",
+  bookings: [
+    { id: 51, date: "2027-02-04", start_period: 3, end_period: 3, period_name: "P3", time_start: "10:30", time_end: "11:10", status: "PENDING", room_id: 11, room_name: "A 207" },
+    { id: 52, date: "2027-02-04", start_period: 4, end_period: 4, period_name: "P4", time_start: "11:20", time_end: "12:00", status: "PENDING", room_id: 11, room_name: "A 207" },
+  ],
+  decisions: [],
+  approvers: [{ id: 1, name: "O. Y." }],
+  competing: [],
+};
+
+function renderView() {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+      <I18nProvider initialLocale="tr">
+        <ApprovalsView />
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe("approvals · flow-loop round 1", () => {
+  beforeEach(() => {
+    state.rows = [];
+    state.inboxGate = null;
+    state.decided = [];
+    state.approvalMode = "all";
+    vi.mocked(toast.success).mockReset();
+  });
+
+  it("#20: the empty inbox names the mode and links to the rules (44 px on touch)", async () => {
+    renderView();
+    const empty = await screen.findByTestId("approvals-empty");
+    expect(empty).toHaveTextContent("Sizi bekleyen talep yok.");
+    await waitFor(() => expect(screen.getByTestId("approvals-empty-mode")).toHaveTextContent("Her talep önce onaya modunda tüm boş saat talepleri buraya düşer."));
+    const link = screen.getByTestId("approvals-empty-rules");
+    expect(link).toHaveAttribute("href", "/admin/booking-rules");
+    expect(link.className).toContain("pointer-coarse:min-h-11");
+  });
+
+  it("#19: the approve toast names room and date · periods", async () => {
+    state.rows = [request5];
+    const user = userEvent.setup();
+    renderView();
+    const approve = await screen.findByTestId("approval-approve");
+    await waitFor(() => expect(approve).not.toHaveAttribute("aria-disabled", "true"));
+    await user.click(approve);
+    await waitFor(() => expect(state.decided).toHaveLength(1));
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith(expect.stringMatching(/^Onaylandı: A 207 · 4 Şub P3–P4\.$/u));
+    expect(vi.mocked(toast.success).mock.calls[0]![0]).toMatch(/A \d{3} · \d{1,2} \p{L}+ P\d/u);
+  });
+
+  it("#25: while the inbox still loads the decision buttons are aria-disabled and a click sends nothing", async () => {
+    let release!: () => void;
+    state.inboxGate = new Promise<void>((res) => (release = res));
+    state.rows = [request5];
+    const user = userEvent.setup();
+    renderView();
+    const approve = await screen.findByTestId("approval-approve");
+    expect(approve).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("approval-reject")).toHaveAttribute("aria-disabled", "true");
+    await user.click(approve);
+    expect(state.decided).toHaveLength(0);
+    release();
+    await waitFor(() => expect(screen.getByTestId("approval-approve")).not.toHaveAttribute("aria-disabled", "true"));
+    await user.click(screen.getByTestId("approval-approve"));
+    await waitFor(() => expect(state.decided).toHaveLength(1));
+  });
+});
