@@ -161,7 +161,21 @@ export type AdminSectionId =
   | "ai"
   | "ops"
   | "catalog"
-  | "welcome";
+  | "welcome"
+  | "integrations";
+
+/**
+ * The six Kurulum sections (docs/design/v3/ia-simplify-2026-12.md §3.3): the /admin index lists the pages under
+ * them, the section rail on every /admin page lists its siblings. Order = the order on the index.
+ */
+export type AdminGroupId = "people" | "rooms" | "calendar" | "planning" | "organisation" | "system";
+export const ADMIN_GROUPS: readonly AdminGroupId[] = ["people", "rooms", "calendar", "planning", "organisation", "system"];
+
+/** A card on a setup page reachable as `href#id` (the setup search and ⌘K list them; lane C fills them). */
+export interface AdminCardAnchor {
+  id: string;
+  labelKey: MessageKey;
+}
 
 export interface AdminSection {
   id: AdminSectionId;
@@ -169,37 +183,45 @@ export interface AdminSection {
   labelKey: MessageKey;
   descriptionKey: MessageKey;
   permission: readonly PermissionName[];
-  /** CRBS setup menu group, for the /admin index */
-  group: "people" | "rooms" | "calendar" | "organisation";
+  /** the Kurulum section on the /admin index and in the section rail */
+  group: AdminGroupId;
+  /** search words beyond the title and the description (TR and EN, matched diacritics-insensitively) */
+  keywords?: readonly string[];
+  cardAnchors?: readonly AdminCardAnchor[];
 }
 
 /** The CRBS setup menu (`Menu_model::setup_menu`), one entry per screen, with the permission that guards it. */
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
-  { id: "users", href: "/admin/users", labelKey: "crbs.admin.users.title", descriptionKey: "crbs.admin.users.lead", permission: ["setup.users"], group: "people" },
-  { id: "roles", href: "/admin/roles", labelKey: "crbs.admin.roles.title", descriptionKey: "crbs.admin.roles.lead", permission: ["setup.roles"], group: "people" },
-  { id: "departments", href: "/admin/departments", labelKey: "crbs.admin.departments.title", descriptionKey: "crbs.admin.departments.lead", permission: ["setup.departments"], group: "people" },
-  { id: "rooms", href: "/admin/rooms", labelKey: "crbs.admin.rooms.title", descriptionKey: "crbs.admin.rooms.lead", permission: ["setup.rooms", "setup.rooms_acl"], group: "rooms" },
-  { id: "access", href: "/admin/access", labelKey: "crbs.admin.access.title", descriptionKey: "crbs.admin.access.lead", permission: ["setup.rooms_acl", "setup.users"], group: "rooms" },
-  { id: "sessions", href: "/admin/sessions", labelKey: "crbs.admin.sessions.title", descriptionKey: "crbs.admin.sessions.lead", permission: ["setup.sessions"], group: "calendar" },
-  { id: "holidays", href: "/admin/holidays", labelKey: "crbs.admin.holidays.title", descriptionKey: "crbs.admin.holidays.lead", permission: ["setup.sessions"], group: "calendar" },
-  { id: "schedules", href: "/admin/schedules", labelKey: "crbs.admin.schedules.title", descriptionKey: "crbs.admin.schedules.lead", permission: ["setup.schedules"], group: "calendar" },
-  // AS20-F09: planners reach the page for the season profile drafts; the week editors stay behind setup.timetable_weeks
-  { id: "weeks", href: "/admin/weeks", labelKey: "crbs.admin.weeks.title", descriptionKey: "crbs.admin.weeks.lead", permission: ["setup.timetable_weeks", "planning.edit"], group: "calendar" },
+  { id: "users", href: "/admin/users", labelKey: "crbs.admin.users.title", descriptionKey: "crbs.admin.users.lead", permission: ["setup.users"], group: "people", keywords: ["kullanıcı", "hesap", "davet", "şifre", "parola", "user", "account", "invite", "password", "2fa"] },
+  { id: "roles", href: "/admin/roles", labelKey: "crbs.admin.roles.title", descriptionKey: "crbs.admin.roles.lead", permission: ["setup.roles"], group: "people", keywords: ["rol", "izin", "yetki", "role", "permission"] },
+  { id: "departments", href: "/admin/departments", labelKey: "crbs.admin.departments.title", descriptionKey: "crbs.admin.departments.lead", permission: ["setup.departments"], group: "people", keywords: ["bölüm", "fakülte", "birim", "department", "faculty"] },
+  { id: "access", href: "/admin/access", labelKey: "crbs.admin.access.title", descriptionKey: "crbs.admin.access.lead", permission: ["setup.rooms_acl", "setup.users"], group: "people", keywords: ["erişim", "acl", "kim rezerve edebilir", "access", "who can book"] },
+  { id: "authentication", href: "/admin/authentication", labelKey: "crbs.admin.ldap.title", descriptionKey: "crbs.admin.ldap.lead", permission: ["setup.authentication"], group: "people", keywords: ["ldap", "oturum", "giriş", "microsoft", "sso", "entra", "2fa", "passkey", "sign-in", "login"] },
+  { id: "rooms", href: "/admin/rooms", labelKey: "crbs.admin.rooms.title", descriptionKey: "crbs.admin.rooms.lead", permission: ["setup.rooms", "setup.rooms_acl"], group: "rooms", keywords: ["salon", "derslik", "oda", "grup", "bina", "room", "building", "group"] },
   // planners: bookings the newly published timetable overlaps (GET /bookings/conflicts, planning.view)
-  { id: "conflicts", href: "/admin/conflicts", labelKey: "crbs.admin.conflicts.title", descriptionKey: "crbs.admin.conflicts.lead", permission: ["planning.view"], group: "calendar" },
-  { id: "settings", href: "/admin/settings", labelKey: "crbs.admin.settings.title", descriptionKey: "crbs.admin.settings.lead", permission: ["setup.settings"], group: "organisation" },
-  { id: "authentication", href: "/admin/authentication", labelKey: "crbs.admin.ldap.title", descriptionKey: "crbs.admin.ldap.lead", permission: ["setup.authentication"], group: "organisation" },
-  { id: "email", href: "/admin/email", labelKey: "crbs.admin.email.title", descriptionKey: "crbs.admin.email.lead", permission: ["setup.settings"], group: "organisation" },
-  // wave 3: the backend guards (ai_admin.AIAdmin, ops.OpsAdmin) take planning.admin or setup.settings, so a planning
-  // administrator without setup rights reaches these two screens and no other setup section
-  { id: "ai", href: "/admin/ai", labelKey: "aiAdmin.title", descriptionKey: "aiAdmin.lead", permission: ["planning.admin", "setup.settings"], group: "organisation" },
-  { id: "ops", href: "/admin/ops", labelKey: "ops.title", descriptionKey: "ops.lead", permission: ["planning.admin", "setup.settings"], group: "organisation" },
+  { id: "conflicts", href: "/admin/conflicts", labelKey: "crbs.admin.conflicts.title", descriptionKey: "crbs.admin.conflicts.lead", permission: ["planning.view"], group: "rooms", keywords: ["çakışma", "çatışma", "conflict", "overlap"] },
+  { id: "sessions", href: "/admin/sessions", labelKey: "crbs.admin.sessions.title", descriptionKey: "crbs.admin.sessions.lead", permission: ["setup.sessions"], group: "calendar", keywords: ["dönem", "yarıyıl", "akademik yıl", "session", "term", "semester"] },
+  { id: "holidays", href: "/admin/holidays", labelKey: "crbs.admin.holidays.title", descriptionKey: "crbs.admin.holidays.lead", permission: ["setup.sessions"], group: "calendar", keywords: ["tatil", "bayram", "resmi", "kapalı", "holiday", "closure"] },
+  { id: "schedules", href: "/admin/schedules", labelKey: "crbs.admin.schedules.title", descriptionKey: "crbs.admin.schedules.lead", permission: ["setup.schedules"], group: "calendar", keywords: ["ders saati", "periyot", "zil", "gösterim", "period", "slot", "bell", "schedule"] },
+  // AS20-F09: planners reach the page for the season profile drafts; the week editors stay behind setup.timetable_weeks
+  { id: "weeks", href: "/admin/weeks", labelKey: "crbs.admin.weeks.title", descriptionKey: "crbs.admin.weeks.lead", permission: ["setup.timetable_weeks", "planning.edit"], group: "calendar", keywords: ["hafta", "sezon", "week", "season"] },
   // RF-05: Katalog (instructors, courses, programmes, faculties, sections of the imported workbooks); planning.view
   // reads, planning.edit writes (backend catalog_admin.py)
-  { id: "catalog", href: "/admin/catalog", labelKey: "catalog.title", descriptionKey: "catalog.lead", permission: ["planning.view"], group: "organisation" },
+  { id: "catalog", href: "/admin/catalog", labelKey: "catalog.title", descriptionKey: "catalog.lead", permission: ["planning.view"], group: "planning", keywords: ["katalog", "ders", "öğretim üyesi", "program", "catalogue", "course", "instructor", "programme"] },
+  { id: "settings", href: "/admin/settings", labelKey: "crbs.admin.settings.title", descriptionKey: "crbs.admin.settings.lead", permission: ["setup.settings"], group: "organisation", keywords: ["kurum", "ad", "logo", "bakım", "dil", "saat dilimi", "organisation", "name", "maintenance", "language", "timezone"] },
+  { id: "email", href: "/admin/email", labelKey: "crbs.admin.email.title", descriptionKey: "crbs.admin.email.lead", permission: ["setup.settings"], group: "organisation", keywords: ["e-posta", "eposta", "smtp", "bildirim", "kanal", "hatırlatma", "mail", "notification", "channel", "reminder"] },
   // WG-08: Yönetim › Karşılama rehberi (the welcome guide's switches, texts and completion rates)
-  { id: "welcome", href: "/admin/welcome", labelKey: "welcome.admin.nav", descriptionKey: "welcome.admin.lead", permission: ["setup.settings", "planning.admin"], group: "organisation" },
+  { id: "welcome", href: "/admin/welcome", labelKey: "welcome.admin.nav", descriptionKey: "welcome.admin.lead", permission: ["setup.settings", "planning.admin"], group: "organisation", keywords: ["karşılama", "rehber", "tur", "welcome", "guide", "tour"] },
+  // wave 3: the backend guards (ai_admin.AIAdmin, ops.OpsAdmin) take planning.admin or setup.settings, so a planning
+  // administrator without setup rights reaches these two screens and no other setup section
+  { id: "ai", href: "/admin/ai", labelKey: "aiAdmin.title", descriptionKey: "aiAdmin.lead", permission: ["planning.admin", "setup.settings"], group: "system", keywords: ["yapay zekâ", "yapay zeka", "ai", "anahtar", "model", "limit", "sohbet", "key", "chat", "policy"] },
+  // wave 3b W3-HUB: the integrations gallery (identity, e-mail, calendar, channels, webhooks, AI); same guard as the sidebar row
+  { id: "integrations", href: "/admin/integrations", labelKey: "integrations.nav", descriptionKey: "integrations.lead", permission: ["setup.settings", "planning.admin"], group: "system", keywords: ["entegrasyon", "takvim", "webhook", "ics", "google", "outlook", "integration", "calendar sync"] },
+  { id: "ops", href: "/admin/ops", labelKey: "ops.title", descriptionKey: "ops.lead", permission: ["planning.admin", "setup.settings"], group: "system", keywords: ["operasyon", "kuyruk", "iş", "yedek", "sağlık", "operations", "queue", "job", "backup", "health"] },
 ];
+
+/** Who may open the /admin index: anyone with at least one setup page (the index shows only theirs). */
+export const ADMIN_INDEX_PERMISSIONS: readonly PermissionName[] = [...new Set<PermissionName>([...SETUP_PERMISSIONS, ...ADMIN_SECTIONS.flatMap((s) => s.permission), "audit.view"])];
 
 export function adminSectionsFor(perms: readonly string[] | undefined | null): AdminSection[] {
   return ADMIN_SECTIONS.filter((s) => hasPermission(perms, s.permission));
@@ -208,7 +230,7 @@ export function adminSectionsFor(perms: readonly string[] | undefined | null): A
 /** Route → requirement for the pages this module owns (`null` = any signed-in user). */
 export function routeRequirement(pathname: string): PermissionRequirement {
   if (pathname === "/bookings" || pathname.startsWith("/bookings/") || pathname === "/my-bookings") return null;
-  if (pathname === "/admin") return SETUP_PERMISSIONS;
+  if (pathname === "/admin") return ADMIN_INDEX_PERMISSIONS;
   const section = ADMIN_SECTIONS.find((s) => pathname === s.href || pathname.startsWith(`${s.href}/`));
   if (section) return section.permission;
   if (pathname.startsWith("/admin/")) return SETUP_PERMISSIONS;
