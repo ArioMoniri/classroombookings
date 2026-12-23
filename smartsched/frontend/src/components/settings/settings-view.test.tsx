@@ -36,8 +36,8 @@ describe("Tercihler", () => {
     mount();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tercihler");
     expect(screen.getAllByTestId(/^tab-/)).toHaveLength(2);
-    expect(screen.getByTestId("tab-general")).toHaveTextContent("Genel");
-    expect(screen.getByTestId("tab-appearance")).toHaveTextContent("Görünüm");
+    expect(screen.getByTestId("tab-kisisel")).toHaveTextContent("Genel");
+    expect(screen.getByTestId("tab-gorunum")).toHaveTextContent("Görünüm");
     for (const old of ["ai", "solver", "import", "integrations", "slots", "sso", "channels", "signin-security", "learning"]) expect(screen.queryByTestId(`tab-${old}`), old).toBeNull();
     expect(screen.queryByTestId("settings-section-select")).toBeNull();
     // Genel: the language and one link to the profile (no organisation card)
@@ -47,23 +47,23 @@ describe("Tercihler", () => {
     expect(screen.queryByTestId("settings-mail-notices")).toBeNull();
   });
 
-  it("?tab=appearance opens Görünüm; an unknown tab falls back to Genel", () => {
+  it("?tab=gorunum opens Görünüm; an unknown tab falls back to Genel", () => {
     state.perms = ACADEMICIAN;
-    state.search = "tab=appearance";
+    state.search = "tab=gorunum";
     const { unmount } = mount();
-    expect(screen.getByTestId("tab-appearance")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("tab-gorunum")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("appearance")).toBeInTheDocument();
     unmount();
     state.search = "tab=nonsense";
     mount();
-    expect(screen.getByTestId("tab-general")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("tab-kisisel")).toHaveAttribute("aria-selected", "true");
   });
 
   it("the tabs are 44 px on touch and each card has an anchor id with scroll margin (M-02, spec §4.3)", () => {
     state.perms = ACADEMICIAN;
     state.search = "";
     mount();
-    expect(screen.getByTestId("tab-general")).toHaveClass("pointer-coarse:min-h-11");
+    expect(screen.getByTestId("tab-kisisel")).toHaveClass("pointer-coarse:min-h-11");
     const general = document.getElementById("general");
     expect(general).not.toBeNull();
     expect(general).toHaveClass("scroll-mt-16");

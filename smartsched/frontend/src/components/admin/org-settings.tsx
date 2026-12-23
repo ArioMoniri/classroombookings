@@ -80,7 +80,8 @@ function OrgForm({ data }: { data: OrgSettings & { grid_highlight?: boolean } })
       {/* T-R1-12 (lane B2 ask): the save capsule unmounts after a save, so focus is moved here first, never to <body> */}
       <section aria-labelledby="org-org" id="org-form-top" tabIndex={-1} className="outline-hidden" data-focus-fallback>
         <SectionTitle id="org-org">{t("crbs.org.organisation")}</SectionTitle>
-        <Card className="gap-0 px-4 py-1">
+        {/* FLT R2 #42: the old /settings?tab=general redirects to #general (settings-redirects.ts) */}
+        <Card id="general" className="gap-0 px-4 py-1 scroll-mt-16">
           <FieldRow label={t("crbs.org.name")} htmlFor="org-name">
             <Input id="org-name" className="w-72" maxLength={255} value={v.name ?? ""} onChange={(e) => set("name", e.target.value)} data-testid="org-name" />
           </FieldRow>

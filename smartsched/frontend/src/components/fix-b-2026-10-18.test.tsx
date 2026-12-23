@@ -210,7 +210,7 @@ describe("F-RF2-1 · Ayarlar › Genel: a changed card's save floats in the phon
   });
   it("the security-contact card uses the same capsule, and MOBILE.md names the per-card pattern for the tab", () => {
     expect(read("components/settings/security-contact.tsx")).toContain("useDirtyCapsule(");
-    expect(readFileSync(join(process.cwd(), "../../docs/testing/flows/MOBILE.md"), "utf8")).toContain("`?tab=general`");
+    expect(readFileSync(join(process.cwd(), "../../docs/testing/flows/MOBILE.md"), "utf8")).toContain("`?tab=kisisel`");
   });
 });
 
