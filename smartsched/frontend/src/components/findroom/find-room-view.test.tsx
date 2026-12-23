@@ -101,7 +101,8 @@ describe("#33 the term of a dated search", () => {
     expect(err).toHaveTextContent("Bu tarih için açık bir dönem yok");
     expect(err).toHaveAttribute("role", "alert");
     expect(screen.getByTestId("fr-date")).toHaveAttribute("aria-describedby", "fr-date-error");
-    expect(screen.getByTestId("fr-date").closest("[data-invalid]")).toHaveAttribute("data-invalid", "true");
+    // the input itself carries the state (DateField `invalid` prop), not a wrapper
+    expect(screen.getByTestId("fr-date")).toHaveAttribute("aria-invalid", "true");
     // not a results-column error any more (the old "toast")
     expect(screen.queryByTestId("fr-results-error")).toBeNull();
     // the period selects are reachable by test id (R02-ACA-7)
