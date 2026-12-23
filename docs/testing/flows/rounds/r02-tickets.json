@@ -1,0 +1,382 @@
+{
+  "round": "R02",
+  "variant": "December 2026 finish loop (GitHub issues instead of roadmap lines)",
+  "date": "2026-12-23",
+  "snapshot": {
+    "frontend": "465f94de",
+    "backend": "465f94de",
+    "note": "the stack predates the round-1 fix PRs #27-#31 (merged after the snapshot); round-1 items re-seen at 465f94de are not regressions"
+  },
+  "checked_at": "f7684d12",
+  "reports": [
+    "docs/testing/flows/rounds/r02-naive.md",
+    "docs/testing/flows/rounds/r02-academician.md",
+    "docs/testing/flows/rounds/r02-admin.md"
+  ],
+  "summary": {
+    "rows": {
+      "naive": "1 PASS · 5 FAIL · 4 BLOCKED · 1 SKIP · 2 INCONCLUSIVE · 1 NOT RUN (+ NAV PASS ×2)",
+      "academician": "5 PASS · 7 FAIL · 0 BLOCKED · 2 INCONCLUSIVE (+ 2 DV PASS)",
+      "admin": "11 PASS · 0 FAIL · 0 BLOCKED · 1 SKIP · 1 INCONCLUSIVE · 1 NOT RUN"
+    },
+    "findings": 27,
+    "findings_note": "5 naive + 9 academician + 13 admin; 15 distinct root causes after clustering (the find-room term mismatch alone carries 12 FAIL/BLOCKED rows across two personas)",
+    "tickets": 15,
+    "severity": { "blocker": 2, "major": 4, "minor": 9 },
+    "enhancements": 8,
+    "enhancement_issues": 3,
+    "reseen_round1_comments": 6,
+    "verified": 0,
+    "reopened": 0,
+    "verification_note": "no round-1 issue could be closed or have its fixed-pending-retest label removed: the round ran on 465f94de, before PRs #27-#31 merged, so every re-seen round-1 finding is the pre-fix state; all keep the label with a 're-check on R03' comment",
+    "regressions": 0,
+    "trivial_no_issue": 4,
+    "inconclusive_no_ticket": 3,
+    "stack_fixes": 4
+  },
+  "tickets": [
+    {
+      "issue": 32,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/32",
+      "title": "FLT R2 · backend · POST /rooms/find answers 409 \"bu tarih için açık bir dönem yok\" when the given term_id does not cover a date that another open term covers",
+      "severity": "blocker",
+      "area": "backend",
+      "stream": null,
+      "files": [
+        "smartsched/backend/app/services/find_room.py",
+        "smartsched/backend/app/services/bookings_calendar.py",
+        "smartsched/backend/app/api/v1/find_room.py",
+        "smartsched/backend/tests/test_wave1_find_room.py",
+        "smartsched/backend/tests/test_flt_r2_find_term.py"
+      ],
+      "cases": ["R02-USR-1 desktop", "R02-USR-1 phone", "R02-USR-2 desktop", "R02-USR-3 desktop", "R02-ACA-1 desktop", "R02-ACA-1 phone", "R02-ACA-3 desktop", "R02-ACA-4 desktop", "R02-ACA-4 phone", "R02-ACA-5 desktop", "R02-ACA-5 phone", "R02-§4.7 both"],
+      "findings": ["FL-R2-NAI-001", "FL-R2-ACA-001"],
+      "linked": [33]
+    },
+    {
+      "issue": 33,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/33",
+      "title": "FLT R2 · shell-bookings · \"Boş derslik bul\" pins the current term on every search, so no Bahar date can be searched; the error is a lowercase toast that names no field",
+      "severity": "blocker",
+      "area": "shell-bookings",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/findroom/find-room-view.tsx",
+        "smartsched/frontend/src/components/findroom/find-room-model.ts",
+        "smartsched/frontend/src/components/findroom/find-room-model.test.ts",
+        "smartsched/frontend/messages/tr.json",
+        "smartsched/frontend/messages/en.json"
+      ],
+      "cases": ["R02-USR-1 desktop", "R02-USR-1 phone", "R02-USR-2 desktop", "R02-USR-3 desktop", "R02-USR-4 desktop", "R02-USR-4 phone", "R02-USR-5 desktop", "R02-ACA-1 desktop", "R02-ACA-1 phone", "R02-ACA-3 desktop", "R02-ACA-4 desktop", "R02-ACA-4 phone"],
+      "findings": ["FL-R2-NAI-001", "FL-R2-ACA-001", "FL-R2-ACA-008 (fr-p1/fr-p2 testids, folded in)"],
+      "linked": [32]
+    },
+    {
+      "issue": 34,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/34",
+      "title": "FLT R2 · backend · GET /rooms/{id} refuses TEACHER accounts (room.view) with 403, so the room page says \"Bu sayfaya erişiminiz yok\"",
+      "severity": "major",
+      "area": "backend",
+      "stream": null,
+      "files": [
+        "smartsched/backend/app/api/v1/rooms.py",
+        "smartsched/backend/tests/test_flt_r2_rooms_reader.py"
+      ],
+      "cases": ["R02-ACA-5 desktop", "R02-ACA-5 phone"],
+      "findings": ["FL-R2-ACA-002"],
+      "linked": [35]
+    },
+    {
+      "issue": 35,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/35",
+      "title": "FLT R2 · shell-bookings · Find-room result cards have no link to the room page",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": null,
+      "files": ["smartsched/frontend/src/components/findroom/find-room-view.tsx", "smartsched/frontend/messages/tr.json", "smartsched/frontend/messages/en.json"],
+      "cases": ["R02-ACA-5 desktop", "R02-ACA-5 phone"],
+      "findings": ["FL-R2-ACA-002 (frontend part)"],
+      "linked": [34]
+    },
+    {
+      "issue": 36,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/36",
+      "title": "FLT R2 · shell-bookings · Phone filters sheet of Boş derslik bul resets the \"Ders saati\" pick, hides \"Arama metni\" and its apply button is a second \"Ara\"",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "mobile",
+      "files": ["smartsched/frontend/src/components/findroom/find-room-view.tsx", "smartsched/frontend/messages/tr.json", "smartsched/frontend/messages/en.json"],
+      "cases": ["R02-USR-1 phone", "R02-USR-2 phone", "R02-ACA-1 phone"],
+      "findings": ["FL-R2-NAI-002 (phone part)", "FL-R2-ACA-006"],
+      "note": "the desktop 'Gelişmiş' fold stays as decided (HX12B-F02 / PER-F08); reopening it is enhancement rank 4 and needs the owner"
+    },
+    {
+      "issue": 37,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/37",
+      "title": "FLT R2 · shell-bookings · A headcount above every room's capacity shows only \"Bu arama için boş derslik yok.\" — the largest rooms are not offered",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": ["smartsched/frontend/src/components/findroom/find-room-view.tsx", "smartsched/frontend/src/components/findroom/find-room-model.ts", "smartsched/frontend/src/components/findroom/find-room-model.test.ts", "smartsched/frontend/messages/tr.json", "smartsched/frontend/messages/en.json"],
+      "cases": ["R02-ACA-4 desktop (DV)", "R02-USR-3 desktop"],
+      "findings": ["FL-R2-ACA-004"]
+    },
+    {
+      "issue": 38,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/38",
+      "title": "FLT R2 · backend · A booking made on someone's behalf carries no creator fields and the owner is never notified",
+      "severity": "major",
+      "area": "backend",
+      "stream": null,
+      "files": ["smartsched/backend/app/services/bookings.py", "smartsched/backend/app/api/v1/bookings.py", "smartsched/backend/tests/test_flt_r2_on_behalf.py"],
+      "cases": ["R02-ADM-1 desktop"],
+      "findings": ["FL-R2-ADM-001"],
+      "linked": [39, 40]
+    },
+    {
+      "issue": 39,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/39",
+      "title": "FLT R2 · shell-bookings · Rezervasyonlarım shows a booking made in your name like your own and its tiles read 0 · 0 · 0 above an upcoming booking",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/bookings/my-bookings-view.tsx",
+        "smartsched/frontend/src/components/profile/my-stats.tsx",
+        "smartsched/frontend/src/components/profile/my-stats-model.ts",
+        "smartsched/frontend/src/components/profile/my-stats-model.test.ts",
+        "smartsched/frontend/src/lib/api/crbs.ts",
+        "smartsched/frontend/messages/tr.json",
+        "smartsched/frontend/messages/en.json"
+      ],
+      "cases": ["R02-USR-6 phone", "R02-ADM-1 desktop (USR half)"],
+      "findings": ["FL-R2-NAI-003", "FL-R2-ADM-001 (frontend part)"],
+      "linked": [38, 40]
+    },
+    {
+      "issue": 40,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/40",
+      "title": "FLT R2 · backend · /bookings/dashboard totals count only self-made bookings of the term that contains today, so an upcoming Bahar booking reads 0",
+      "severity": "minor",
+      "area": "backend",
+      "stream": null,
+      "files": ["smartsched/backend/app/services/bookings.py", "smartsched/backend/tests/test_crbs_bookings.py", "smartsched/backend/tests/test_flt_r2_dashboard_totals.py"],
+      "cases": ["R02-USR-6 phone"],
+      "findings": ["FL-R2-NAI-003 (tiles)"],
+      "linked": [39]
+    },
+    {
+      "issue": 41,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/41",
+      "title": "FLT R2 · shell-bookings · Kurulum search cannot find the approval mode (\"onay modu\" → 0 sonuç) or the room feature catalogue (\"özellik\" → Karşılama rehberi)",
+      "severity": "major",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": ["smartsched/frontend/src/components/admin/setup-search.tsx", "smartsched/frontend/src/components/admin/setup-search.test.tsx", "smartsched/frontend/src/components/admin/nav-items.ts", "smartsched/frontend/src/components/admin/wave1-sections.ts"],
+      "cases": ["R02-ADM-IA desktop (tasks A, B)"],
+      "findings": ["FL-R2-ADM-002", "FL-R2-ADM-013"],
+      "linked": [42]
+    },
+    {
+      "issue": 42,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/42",
+      "title": "FLT R2 · shell-bookings · Old /settings?tab=general and ?tab=email land on Tercihler instead of their Kurulum page",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": null,
+      "files": ["smartsched/frontend/src/components/settings/settings-redirects.ts", "smartsched/frontend/src/components/settings/settings-redirects.test.ts"],
+      "cases": ["R02-ADM-IA desktop (redirects)"],
+      "findings": ["FL-R2-ADM-011"],
+      "linked": [41]
+    },
+    {
+      "issue": 43,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/43",
+      "title": "FLT R2 · shell-bookings · Focus falls to <body> after a one-date series cancel and after an audit \"Geri al\"; the undo shows no toast",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": null,
+      "files": ["smartsched/frontend/src/components/bookings/booking-detail-sheet.tsx", "smartsched/frontend/src/components/bookings/focus-after.ts", "smartsched/frontend/src/components/bookings/focus-after.test.ts", "smartsched/frontend/src/components/audit/audit-view.tsx"],
+      "cases": ["R02-ADM-4 desktop", "R02-ADM-5 desktop"],
+      "findings": ["FL-R2-ADM-004", "FL-R2-ADM-008 (phone M-02 re-check)"],
+      "linked": [44]
+    },
+    {
+      "issue": 44,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/44",
+      "title": "FLT R2 · shell-bookings · The one-date cancel toast glues \"Gerekçe\" to the sentence; cancel scope options show no date counts",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": ["smartsched/frontend/src/components/bookings/booking-detail-sheet.tsx", "smartsched/frontend/src/components/bookings/cancel-toast.ts", "smartsched/frontend/src/components/bookings/cancel-toast.test.ts"],
+      "cases": ["R02-ADM-4 desktop"],
+      "findings": ["FL-R2-ADM-005"],
+      "linked": [43],
+      "note": "scope-count strings: reuse an existing '{n} tarih' key; a new key is an ask to lane FE-1 (owner of messages/*.json this round)"
+    },
+    {
+      "issue": 45,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/45",
+      "title": "FLT R2 · mobile · Phone book sheet: \"Kimin adına\" sits below the notes and under the keyboard line (M-12)",
+      "severity": "minor",
+      "area": "mobile",
+      "stream": "mobile",
+      "files": ["smartsched/frontend/src/components/bookings/book-sheet.tsx", "smartsched/frontend/src/components/bookings/book-sheet-r1.test.tsx"],
+      "cases": ["R02-ADM-1 phone"],
+      "findings": ["FL-R2-ADM-006"]
+    },
+    {
+      "issue": 46,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/46",
+      "title": "FLT R2 · i18n · One page, three words: \"Oda bul\" (tab bar) vs \"Boş derslik bul\" (sidebar); Kurulum says \"Salonlar\" where the booking UI says \"derslik\"",
+      "severity": "minor",
+      "area": "i18n",
+      "stream": "design",
+      "files": ["smartsched/frontend/messages/tr.json", "smartsched/frontend/messages/en.json"],
+      "cases": ["R02-NAV phone", "R02-ADM-IA desktop"],
+      "findings": ["FL-R2-NAI-004 (naming part)", "FL-R2-ADM-012 (terminology part)"],
+      "note": "strings only; if tab-bar.tsx needs an aria-label change it is an ask to lane FE-4"
+    }
+  ],
+  "builder_lanes": [
+    {
+      "lane": "BE",
+      "name": "backend · find-room term resolution (blocker, own PR first), rooms reader for room.view, on-behalf creator fields + notice, dashboard upcoming totals",
+      "owner_area": "backend",
+      "issues": [32, 34, 38, 40],
+      "files": [
+        "smartsched/backend/app/services/find_room.py",
+        "smartsched/backend/app/services/bookings_calendar.py",
+        "smartsched/backend/app/api/v1/find_room.py",
+        "smartsched/backend/app/api/v1/rooms.py",
+        "smartsched/backend/app/services/bookings.py",
+        "smartsched/backend/app/api/v1/bookings.py",
+        "smartsched/backend/app/services/notifications*.py",
+        "smartsched/backend/tests/test_wave1_find_room.py",
+        "smartsched/backend/tests/test_crbs_bookings.py",
+        "smartsched/backend/tests/test_flt_r2_*.py"
+      ],
+      "note": "#32 first and as its own PR (blocker; unblocks R03 find-room cases together with #33). #34 may touch the calendar/heat read endpoints the room page calls — list them in the PR. #38 and #40 share services/bookings.py: one PR, two commits."
+    },
+    {
+      "lane": "FE-1",
+      "name": "frontend · find-room (term, card link, phone filters sheet, too-small hint, recent chips), my-bookings tiles + on-behalf line, i18n room words — owner of messages/{tr,en}.json this round",
+      "owner_area": "shell-bookings",
+      "issues": [33, 35, 36, 37, 39, 46, 49],
+      "files": [
+        "smartsched/frontend/src/components/findroom/find-room-view.tsx",
+        "smartsched/frontend/src/components/findroom/find-room-model.ts",
+        "smartsched/frontend/src/components/findroom/find-room-model.test.ts",
+        "smartsched/frontend/src/components/findroom/*.test.tsx",
+        "smartsched/frontend/src/components/bookings/my-bookings-view.tsx",
+        "smartsched/frontend/src/components/bookings/my-bookings*.test.tsx",
+        "smartsched/frontend/src/components/profile/my-stats.tsx",
+        "smartsched/frontend/src/components/profile/my-stats-model.ts",
+        "smartsched/frontend/src/components/profile/my-stats-model.test.ts",
+        "smartsched/frontend/src/components/profile/my-stats.test.tsx",
+        "smartsched/frontend/src/lib/api/crbs.ts",
+        "smartsched/frontend/messages/tr.json",
+        "smartsched/frontend/messages/en.json"
+      ],
+      "note": "#33 first (blocker). Every new TR/EN string of the round lands here (precedent: r01 FE-1); FE-2/FE-3/FE-4 post string asks in their PR bodies and this lane adds the keys. #39 consumes #38/#40 fields when the BE lane has merged, else renders from the existing payload and leaves the on-behalf line behind a presence check."
+    },
+    {
+      "lane": "FE-2",
+      "name": "frontend · booking detail sheet (focus after cancel, toast wording, scope counts), audit undo focus/toast, phone book sheet field order (no new strings)",
+      "owner_area": "shell-bookings",
+      "issues": [43, 44, 45],
+      "files": [
+        "smartsched/frontend/src/components/bookings/booking-detail-sheet.tsx",
+        "smartsched/frontend/src/components/bookings/booking-detail*.test.tsx",
+        "smartsched/frontend/src/components/bookings/cancel-toast.ts",
+        "smartsched/frontend/src/components/bookings/cancel-toast.test.ts",
+        "smartsched/frontend/src/components/bookings/focus-after.ts",
+        "smartsched/frontend/src/components/bookings/focus-after.test.ts",
+        "smartsched/frontend/src/components/bookings/book-sheet.tsx",
+        "smartsched/frontend/src/components/bookings/book-sheet-r1.test.tsx",
+        "smartsched/frontend/src/components/audit/audit-view.tsx",
+        "smartsched/frontend/src/components/audit/*.test.tsx"
+      ],
+      "note": "No edits to messages/*.json (FE-1 owns them): reuse existing keys; list any new key as an ask. #45: re-measure M-12 on the fix branch first (PR #31 folded the period chips) and close with the measurement if the picker is already above 508 px."
+    },
+    {
+      "lane": "FE-3",
+      "name": "frontend · Kurulum search index (card anchors, synonyms) and old /settings?tab= redirects",
+      "owner_area": "shell-bookings",
+      "issues": [41, 42],
+      "files": [
+        "smartsched/frontend/src/components/admin/setup-search.tsx",
+        "smartsched/frontend/src/components/admin/setup-search.test.tsx",
+        "smartsched/frontend/src/components/admin/nav-items.ts",
+        "smartsched/frontend/src/components/admin/wave1-sections.ts",
+        "smartsched/frontend/src/components/admin/wave1-sections*.test.ts",
+        "smartsched/frontend/src/components/settings/settings-redirects.ts",
+        "smartsched/frontend/src/components/settings/settings-redirects.test.ts"
+      ],
+      "note": "Synonyms live in the keywords arrays (no strings). If a blurb must be reworded, post the TR/EN text as an ask to FE-1."
+    },
+    {
+      "lane": "FE-4",
+      "name": "shell · Rezervasyon hub expanded by default for bookers; phone 'Diğer' drawer trimmed to what the tab bar lacks",
+      "owner_area": "shell-bookings",
+      "issues": [47, 48],
+      "files": [
+        "smartsched/frontend/src/components/shell/nav-config.ts",
+        "smartsched/frontend/src/components/shell/sidebar.tsx",
+        "smartsched/frontend/src/components/shell/mobile-drawer.tsx",
+        "smartsched/frontend/src/components/shell/tab-bar.tsx",
+        "smartsched/frontend/src/components/shell/*.test.tsx"
+      ],
+      "note": "Enhancements, lowest priority; no new strings expected. tab-bar.tsx aria-label for #46 (if needed) is done here on FE-1's ask."
+    }
+  ],
+  "enhancements": [
+    { "rank": 1, "issue": 47, "score": 12, "formula": "reach 6 (staff + academician, daily) × pain 2 × fit 1 ÷ effort 1", "personas": ["staff", "academician"], "what": "Rezervasyonlarım one click on the desktop: the Rezervasyon hub opens expanded by default for bookers (no 6th tab on the phone)", "maps_to": "new (FL-R2-ACA-007, R02-NAV)", "cases": ["R02-ACA-6", "R02-NAV"] },
+    { "rank": 2, "issue": 48, "score": 6, "formula": "reach 6 × pain 1 × fit 1 ÷ effort 1", "personas": ["staff", "academician"], "what": "Phone 'Diğer' drawer lists only what the tab bar lacks (13 rows → ≤ 8), help rows grouped", "maps_to": "new (FL-R2-NAI-004 drawer part)", "cases": ["R02-NAV phone"] },
+    { "rank": 3, "issue": 49, "score": 6, "formula": "reach 6 × pain 1 × fit 1 ÷ effort 1", "personas": ["staff", "academician"], "what": "'Son aramalar' chips name the feature, building and text filters they replay", "maps_to": "new (FL-R2-ACA-008 part)", "cases": ["R02-ACA-3"] },
+    { "rank": 4, "issue": null, "score": 6, "formula": "reach 6 × pain 2 × fit 0.5 (bends HX12B-F02 / PER-F08: 'date, time and head count stay; the rest waits behind Gelişmiş') ÷ effort 1", "personas": ["staff", "academician"], "what": "Find-room: 'Ders saati' as the default time mode and the feature chips on the form (12 → 10 taps for a two-period request); needs the owner's yes because it reverses a recorded decision", "maps_to": "HX12B-F02 / PER-F08 (decided the other way); FL-R2-NAI-002 desktop part, r02-academician enhancement rows", "cases": ["R02-USR-1", "R02-ACA-1"] },
+    { "rank": 5, "issue": null, "score": 3, "formula": "reach 2 (academician, weekly) × pain 2 × fit 1.5 (persona-academician Enh. #2 open) ÷ effort 2", "personas": ["academician"], "what": "Make-up shortcut per class row on Derslerim / Taleplerim: /find-room prefilled with headcount, length, date and the class's features", "maps_to": "persona-academician Enh. #2 (FL-R2-ACA-005)", "cases": ["R02-ACA-2"] },
+    { "rank": 6, "issue": null, "score": 3, "formula": "reach 3 (academician, daily) × pain 1 × fit 1 ÷ effort 1", "personas": ["academician"], "what": "'Bugün' strip says why classes are missing (no instructor data on the board / week not covered, from linked_by and the board's week range) and links to Derslerim when there are rows", "maps_to": "new (r02-academician enhancement rows; #26 follow-up)", "cases": ["R02-ACA-nav"] },
+    { "rank": 7, "issue": null, "score": 2, "formula": "reach 2 (admin, weekly) × pain 2 × fit 1 ÷ effort 2", "personas": ["admin"], "what": "Kurulum: a 'Son kullandıklarım' row (last 3 pages) under the search; drop the duplicate rows ('Rezervasyon çakışmaları' = Çizelge › Çakışmalar, 'Denetim kaydı' = audit hub)", "maps_to": "PER-F07 (part), FL-R2-ADM-012", "cases": ["R02-ADM-IA"] },
+    { "rank": 8, "issue": null, "score": 2, "formula": "reach 1 (admin, termly) × pain 2 × fit 1 ÷ effort 1", "personas": ["admin"], "what": "Series from a taken cell: 'Bu dersliğin P5'i için seri' entry in the booked cell's sheet (saves 3 clicks: today the start select must be set to 'Tarih seçin…' from a free cell)", "maps_to": "new (r02-admin enhancement note ADM-2)", "cases": ["R02-ADM-2"] }
+  ],
+  "enhancements_note": "r01-tickets.json ranks 4-8 (phone filters sheet live picks, audit quick chips, Taleplerim 'Geçmiş' fold, one guidance layer, Kurulum save capsule text) stay open there; none was done or declined in R02.",
+  "reseen": [
+    { "issue": 8, "status": "re-seen at 465f94de (pre-#31): two-press booking on every admin booking (FL-R1-ADM-005) + planner series request labelled 'Yine de rezerve et' (FL-R2-ADM-010); FL-R1-ACA-001 not reproduced on a published-week date; label kept, comment posted, re-check R03 incl. R02-ADM-7", "cases": ["R02-ADM-1", "R02-ADM-2", "R02-ADM-7", "R02-ACA-1 DV"] },
+    { "issue": 9, "status": "re-seen at 465f94de (pre-#30): React #418 on /moderation/me desktop + phone (FL-R1-ACA-003); label kept, re-check R03 ×5 both viewports", "cases": ["R02-ACA-2"] },
+    { "issue": 10, "status": "re-seen at 465f94de (pre-#28): console 409 /bookings/dates?term_id=4 per grid load (FL-R1-ADM-006, FL-R1-NAI-003); the /rooms/find sibling is new → #32/#33; label kept", "cases": ["R02-ADM-1…7", "R02-§4.7 naive"] },
+    { "issue": 14, "status": "re-seen at 465f94de (pre-#30): filters sheet bottom 870 (FL-R1-ACA-005), book sheet 0,88→884 on first open (FL-R1-ADM-010), both measured right after open = #30's root cause; label kept", "cases": ["R02-ACA-1 phone", "R02-ADM-1 phone"] },
+    { "issue": 15, "status": "re-seen at 465f94de (pre-#27): per-period withdraw first (FL-R1-ACA-006); label kept", "cases": ["R02-ACA-6"] },
+    { "issue": 26, "status": "re-seen at 465f94de (pre-#29): Derslerim/Bugün empty, run-3 rows instructors [] (FL-R2-ACA-003); #29 relinks cells and documents that the Güz grid board covers only 21.09–04.10.2026, so the R03 re-check must use a date in that window (or the published Güz TERM solver run); label kept", "cases": ["R02-ACA-nav", "R02-ACA-2"] }
+  ],
+  "trivial_no_issue": [
+    { "finding": "FL-R2-NAI-005", "what": "sidebar link textContent is 'RezervasyonGsonraB' (KbdHint spans are aria-hidden; aria-label is clean)", "suggest": "tests read the accessible name (getByRole name), not textContent; no product change" },
+    { "finding": "FL-R2-ADM-007", "what": "'Bu hafta için yayımlanmış ders programı yok…' captured as a toast on every load/save: it is the inline Alert `grid-no-timetable` (role=status, aria-live) re-announcing after each refetch, not a sonner toast", "suggest": "FE lane may set aria-live only on first mount (ui/alert.tsx `live` prop) when touching bookings-view.tsx; tester scripts should exclude [role=status] inside main from the toast collector" },
+    { "finding": "FL-R2-ADM-003", "what": "per-date series action is a radiogroup ('Yerine geç / Atla'), not the select F-02 S04 names (locator drift)", "suggest": "tests note below (F-02 S04)" },
+    { "finding": "FL-R2-ADM-008", "what": "'Geri al' 79×28 on desktop (fine pointer: ok); phone size not measured, `pointer-coarse:h-11` present", "suggest": "R03 admin phone M-02 on audit-undo-*; folded into #43's acceptance" }
+  ],
+  "inconclusive_no_ticket": [
+    { "finding": "FL-R2-ADM-009", "what": "'Tüm seri' cancel confirm not pressable by the harness (two tries); API scope=all → 200 cancelled [4,5,6]; audit rows `booking.cancel booking_series#1` + one per booking (no `series.cancel` action name)", "next": "R03 by hand / with `getByRole('button', {name: 'İptal et'})` exact; if a nested dialog is found, ticket it. Case bank R02-ADM-6 should accept `booking.cancel` on the series entity (tests note)" },
+    { "finding": "R02-USR-7 phone", "what": "real cancel not pressed (tester locator could not match the Turkish capital İ of 'İptal et'); dialog and 'Vazgeç' fine", "next": "R03 with `{ name: /iptal et/i }` and `hasText`; toast + undo half" },
+    { "finding": "R02-ACA-7 period mode (FL-R2-ACA-008)", "what": "P8-before-P7 in 'Ders saati' mode not reached (`fr-p1`/`fr-p2` without testids; clock-mode validation fine, no request sent)", "next": "testids folded into #33; re-run R03" }
+  ],
+  "stack_fixes": [
+    { "id": "SF-2 (again)", "what": "admin and planner profile language were `en` on 465f94de (FL-R1-ADM-003 'reopened')", "fix": "round-setup exports REC_LANG=tr (r01 SF-2 not applied yet); not a product issue" },
+    { "id": "SF-6", "what": "shared stack kept approval_mode=all the whole hour although the USR/ACA blocks ask for `rules`; USR-4 'Onaylandı/Rezerve' cannot occur under `all`", "fix": "one stack per persona (SF-4) or sequence the blocks; the case bank rows R02-USR-4 / R02-ACA-1 should state the mode they assume" },
+    { "id": "SF-7", "what": "no round-1 data on the snapshot (the admin re-seeded the 'D3 taken' precondition); no R02-ADM-2 series in handover.jsonl by the time USR-6 ran", "fix": "seed the cross-persona preconditions in round-setup (series A 202 or A 105 · D1–D6 · P5 as admin) instead of relying on the live hand-over" },
+    { "id": "SF-1 (open)", "what": "personel.test still has department_id NULL; A 201–A 203 faculty-restricted, series room A 202 replaced by A 105 in the naive block", "fix": "r01 SF-1 (seed a department under faculty 14 or change CASE-BANK §0.4 series room)" }
+  ],
+  "tests_notes": [
+    "F-02 S04 / R02-ADM-2: the per-date action is `role=radiogroup` aria-label '<date> için işlem' with 'Yerine geç / Atla' — replace `selectOption` with a radio click",
+    "CASE-BANK R02-USR-6 / R18-USR-2: `/my-bookings?series=<id>` is the RF-11 deep link that opens the series' detail sheet, not a list filter; `/bookings/series/1` is not an endpoint (`GET /bookings/{id}/series` is); series 1 did not exist on the snapshot — the row should name the hand-over series id and expect the detail sheet",
+    "CASE-BANK R02-ADM-6: audit emits `booking.cancel` on `booking_series#<id>` plus one `booking.cancel` per booking; accept that (or ask backend for a `series.cancel` alias) before marking FAIL",
+    "CASE-BANK R02-NAV (staff): the 'Bugün' strip is hidden by design for an account not linked to an instructor with nothing booked today (today-strip.tsx:53); the naive NAV row's INCONCLUSIVE is resolved as by-design",
+    "CASE-BANK R02-ACA-1 and the ACA block header disagree on approval_mode (all vs rules): pick one per block",
+    "R02-ACA-7: `fr-start`/`fr-end` exist only in clock mode; after #33 use `fr-p1`/`fr-p2` testids for the period mode",
+    "Tester toast collectors: exclude the inline `[role=status]` Alerts (grid-no-timetable) from the toast list"
+  ],
+  "blocked_by_decisions": [],
+  "owner_flags": [
+    "Enhancement rank 4 (features and 'Ders saati' on the find-room form by default) reverses the recorded HX12B-F02 / PER-F08 decision; no issue opened — the owner says yes or no. Everything else in this round picked the recommended option and says so in the issue."
+  ]
+}
