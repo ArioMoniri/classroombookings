@@ -128,6 +128,32 @@ async def terms_for_date(session: AsyncSession, d: date) -> list[TermInfo]:
     return out
 
 
+async def open_terms(session: AsyncSession) -> list[TermInfo]:
+    """The terms open for bookings (``is_selectable``), in date order."""
+    out = []
+    for term in (await session.execute(select(Term).order_by(Term.id))).scalars():
+        info = await term_info(session, term)
+        if info is not None and info.is_selectable:
+            out.append(info)
+    out.sort(key=lambda i: (i.start, i.term.id))
+    return out
+
+
+async def no_open_term_error(session: AsyncSession, d: date) -> CalendarError:
+    """#32: the refusal for a date no open term covers names the date and the open terms, so the reader sees which
+    dates they may search: ``01.01.2030 hiçbir açık dönemin içinde değil (açık dönemler: 2026-BAHAR 09.02–29.05.2026,
+    2026-GUZ 21.09.2026–08.01.2027)``."""
+    spans = [f"{i.term.code} {i.start:%d.%m.%Y}–{i.end:%d.%m.%Y}" for i in await open_terms(session)]
+    listed = ", ".join(spans)
+    tr_tail = f" (açık dönemler: {listed})" if spans else " (rezervasyona açık dönem yok)"
+    en_tail = f" (open terms: {listed})" if spans else " (no term is open for bookings)"
+    return CalendarError(
+        f"no open term covers {d:%d.%m.%Y}",
+        message_tr=f"{d:%d.%m.%Y} hiçbir açık dönemin içinde değil{tr_tail}.",
+        message_en=f"{d:%d.%m.%Y} is not inside any open term{en_tail}.",
+    )
+
+
 async def current_term_ids(session: AsyncSession, today: date) -> set[int]:
     """The current session. CRBS (``Sessions_model::auto_set_current``): the session whose dates contain
     today, computed, never typed in; when sessions overlap here (Bahar and its Final) the latest-starting one,
