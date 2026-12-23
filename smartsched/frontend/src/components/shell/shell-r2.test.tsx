@@ -104,7 +104,7 @@ describe("T-R2-08: the academician's Taleplerim crumb", () => {
     expect(breadcrumbs("/moderation/people/157", tr, { planner: false, ownPersonId: 157 }).map((c) => c.label)).toEqual(["Taleplerim", "Geçmişim"]);
   });
   it("top-bar passes the planning permission into the crumb context", () => {
-    expect(readFileSync(join(process.cwd(), "src/components/shell/top-bar.tsx"), "utf8")).toMatch(/planner = perms \? can\("planning\.view"\)/);
+    expect(readFileSync(join(process.cwd(), "src/components/shell/top-bar.tsx"), "utf8")).toMatch(/planner = hydrated && perms \? can\("planning\.view"\)/); // R1 #9: the server snapshot through hydration;
   });
 });
 
