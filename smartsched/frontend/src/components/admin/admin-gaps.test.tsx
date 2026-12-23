@@ -11,7 +11,7 @@ vi.mock("@/lib/api/crbs", async (orig) => ({ ...(await orig<typeof import("@/lib
 
 import { weeksBetween } from "@/lib/api/crbs";
 import { MaintenanceBanner } from "@/components/shell/app-shell";
-import { allNavGroups } from "@/components/shell/nav-config";
+import { ALL_NAV_ITEMS } from "@/components/shell/nav-config";
 import { holidayDays } from "./holidays-admin";
 
 describe("holidayDays (CRBS holiday.field.duration: 1 + diff)", () => {
@@ -34,7 +34,7 @@ describe("weeksBetween (TermIn.week_count for a new session)", () => {
 
 describe("sidebar Users entry", () => {
   it("opens the full user screen, not the old settings tab", () => {
-    const items = allNavGroups().flatMap((g) => g.items);
+    const items = ALL_NAV_ITEMS;
     const users = items.find((i) => i.labelKey === "nav.users");
     expect(users?.href).toBe("/admin/users");
     expect(items.some((i) => i.href.includes("tab=users"))).toBe(false);

@@ -110,7 +110,9 @@ test("admin gaps 2. the sidebar Users entry and the old settings tab open /admin
   await call(page, "POST", "/users", { username: SB, email: `${SB}@uni.edu.tr`, displayname: "E2E B", role_id: teacher.id, department_id: deps[0]?.id ?? null, password: "Parola-2026!" });
 
   await page.goto("/bookings");
-  await page.getByTestId("nav-admin-users").filter({ visible: true }).first().click();
+  // ia-simplify §3.1: Kullanıcılar is a child of the Kurulum hub (open once the hub or a child is the page)
+  await page.getByTestId("nav-hub-setup").filter({ visible: true }).first().click();
+  await page.getByTestId("nav-child-admin-users").filter({ visible: true }).first().click();
   await page.waitForURL("**/admin/users");
   await page.goto("/settings?tab=users");
   await page.waitForURL("**/admin/users");

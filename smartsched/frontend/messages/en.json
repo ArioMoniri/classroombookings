@@ -15,15 +15,20 @@
   },
   "nav": {
     "tab": {
-      "bookings": "Calendar",
-      "myBookings": "Mine",
+      "bookings": "Bookings",
+      "myBookings": "My bookings",
       "findRoom": "Find room",
       "approvals": "Approvals",
       "myRequests": "Requests",
+      "myClasses": "Classes",
+      "requests": "Requests",
       "reserve": "Reserve",
       "dashboard": "Overview",
       "timetable": "Schedule"
     },
+    "hub": { "overview": "Overview", "bookings": "Bookings", "requests": "Requests", "timetable": "Timetable", "generate": "Generate", "data": "Data", "setup": "Setup", "aiUsage": "AI usage" },
+    "child": { "calendar": "Calendar", "analysis": "Analysis", "conflicts": "Conflicts" },
+    "prefs": "Preferences", "children": "{hub} pages",
     "plan": "Plan", "results": "Results", "master": "Master data", "admin": "Admin",
     "dashboard": "Dashboard", "import": "Import", "onboarding": "Set up from files", "requests": "Requests", "generate": "Generate",
     "timetable": "Timetable", "runs": "Runs", "rooms": "Rooms", "buildings": "Buildings",
@@ -31,7 +36,7 @@
     "collapse": "Collapse sidebar", "expand": "Expand sidebar", "menu": "Open menu",
     "search": "Search…", "searchHint": "⌘K", "notifications": "Notifications", "account": "Account",
     "logout": "Log out", "theme": "Theme", "language": "Language", "needsReview": "{count} need review",
-    "running": "{count} running", "term": "Term", "switchTerm": "Switch term", "switched": "Switched to {term}", "more": "More ({n})", "less": "Fewer"
+    "running": "{count} running", "term": "Term", "switchTerm": "Switch term", "switched": "Switched to {term}", "more": "More", "less": "Fewer"
   },
   "theme": { "system": "System", "light": "Light", "dark": "Dark" },
   "palette": {

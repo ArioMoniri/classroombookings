@@ -14,15 +14,20 @@
   },
   "nav": {
     "tab": {
-      "bookings": "Takvim",
-      "myBookings": "Benim",
+      "bookings": "Rezervasyonlar",
+      "myBookings": "Rezervasyonlarım",
       "findRoom": "Oda bul",
       "approvals": "Onaylar",
-      "myRequests": "Talepler",
+      "myRequests": "Taleplerim",
+      "myClasses": "Derslerim",
+      "requests": "Talepler",
       "reserve": "Rezerve et",
       "dashboard": "Özet",
       "timetable": "Çizelge"
     },
+    "hub": { "overview": "Özet", "bookings": "Rezervasyon", "requests": "Talepler", "timetable": "Çizelge", "generate": "Oluştur", "data": "Veri", "setup": "Kurulum", "aiUsage": "Yapay zekâ kullanımı" },
+    "child": { "calendar": "Takvim", "analysis": "Analiz", "conflicts": "Çakışmalar" },
+    "prefs": "Tercihler", "children": "{hub} alt sayfaları",
     "plan": "Planlama", "results": "Sonuçlar", "master": "Ana veriler", "admin": "Yönetim",
     "dashboard": "Özet", "import": "İçe aktar", "onboarding": "Dosyalardan kur", "requests": "Talepler", "generate": "Oluştur",
     "timetable": "Çizelge", "runs": "Çalıştırmalar", "rooms": "Derslikler", "buildings": "Binalar",
@@ -30,7 +35,7 @@
     "collapse": "Kenar çubuğunu daralt", "expand": "Kenar çubuğunu genişlet", "menu": "Menüyü aç",
     "search": "Ara…", "searchHint": "⌘K", "notifications": "Bildirimler", "account": "Hesap",
     "logout": "Çıkış yap", "theme": "Tema", "language": "Dil", "needsReview": "{count} inceleme bekliyor",
-    "running": "{count} çalışıyor", "term": "Dönem", "switchTerm": "Dönem değiştir", "switched": "{term} dönemine geçildi", "more": "Daha fazla ({n})", "less": "Daha az"
+    "running": "{count} çalışıyor", "term": "Dönem", "switchTerm": "Dönem değiştir", "switched": "{term} dönemine geçildi", "more": "Daha fazla", "less": "Daha az"
   },
   "theme": { "system": "Sistem", "light": "Açık", "dark": "Koyu" },
   "palette": {
