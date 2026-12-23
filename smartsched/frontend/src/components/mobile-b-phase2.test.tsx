@@ -270,8 +270,8 @@ describe("fix 1 · CLS round 2: every slot the report named holds its final heig
     expect(src).toContain('<Card className="gap-3 px-4 py-4 max-sm:hidden">{filterForm}</Card>');
     expect(lineOf("audit/audit-view.tsx", "audit-loading")).toContain("min-h-[70dvh]");
   });
-  it("/dashboard: the status skeleton is two title-3 lines on a phone (0.11)", () => {
-    expect(lineOf("dashboard/dashboard-view.tsx", "dashboard-plan-loading")).toContain('className="h-[2lh] w-80 max-w-full type-title-3 sm:h-[1lh]"');
+  it("/dashboard: the status skeleton is one title-3 line (perf round 1 2026-12-23 measured the settled sentence at one line at 390)", () => {
+    expect(lineOf("dashboard/dashboard-view.tsx", "dashboard-plan-loading")).toContain('className="h-[1lh] w-80 max-w-full type-title-3"');
   });
   it("/admin/ai overview and providers hold a viewport of height while loading (0.74 / 0.57)", () => {
     expect(lineOf("admin/ai/overview-tab.tsx", "ai-overview-loading")).toContain("min-h-[70dvh]");

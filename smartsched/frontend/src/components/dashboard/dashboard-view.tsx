@@ -206,11 +206,16 @@ export function DashboardView() {
               {d ? (
                 <span className="tnum tabular-nums">{`${pctParts.prefix ?? ""}${new Intl.NumberFormat(locale).format(pct)}${pctParts.suffix ?? ""}`}</span>
               ) : (
-                <Skeleton className="inline-block h-[1lh] w-[3.5ch] align-baseline" data-testid="hero-number-loading" />
+                // perf round 1 (2026-12-23): an empty flex item sits on the baseline with its whole height above it and
+                // made the title line 7–8 px taller than the digits; an invisible digit gives the skeleton a text baseline
+                <Skeleton className="inline-block w-[3.5ch] rounded-md" data-testid="hero-number-loading">
+                  <span className="invisible">0</span>
+                </Skeleton>
               )}
             </h2>
-            {/* mobile-b phase 2 (CLS 0.11): the status sentence is two title-3 lines on a phone; the skeleton is too */}
-            <div className="mt-2">{runs.data ? <HeroStatus plan={plan} /> : <Skeleton className="h-[2lh] w-80 max-w-full type-title-3 sm:h-[1lh]" data-testid="dashboard-plan-loading" />}</div>
+            {/* mobile-b phase 2 (CLS 0.11) reserved two title-3 lines on a phone; perf round 1 (2026-12-23) measured the
+                settled sentence at one line (22 px) at 390, so the two-line skeleton itself shifted the hero by 21 px */}
+            <div className="mt-2">{runs.data ? <HeroStatus plan={plan} /> : <Skeleton className="h-[1lh] w-80 max-w-full type-title-3" data-testid="dashboard-plan-loading" />}</div>
             <QuietNumbers d={d} />
           </div>
           <div className="min-w-0">

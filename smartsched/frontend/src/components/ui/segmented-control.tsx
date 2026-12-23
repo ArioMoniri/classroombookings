@@ -21,6 +21,10 @@
 // segment is a REAL 44 px box (the thumb keeps its 3 px inset); the ::after hit area (ui/hit-area.ts) only widens narrow
 // segments. Round 1 relied on the ::after alone, which the recurring date table and card lists clipped (MOBILE.md M-02).
 // The select fallback is a NativeSelect, so it has 16 px text on phones.
+// Root font (F-MA-1 / F-MB-3, perf round 1 2026-12-23): the natural width is kept in rem, not px. At a 32 px root
+// (200 % text zoom, a large-font OS setting) the labels double but a px threshold measured at 16 px did not, so the
+// track stayed and ran 150–260 px past a phone screen (/generate, /my-bookings, /find-room, /analytics/heatmap).
+// In rem the container query, the CSS var and the intrinsic size follow the root font and the select takes over.
 // Purpose sentence: "When the user picks a segment, the thumb travels to it so they see which view is now on."
 import * as React from "react"
 import { cn } from "cn"
@@ -84,6 +88,18 @@ function textOf(node: React.ReactNode): string {
   return ""
 }
 
+/** The root font size in px (16 when it cannot be read, e.g. before layout or in jsdom). */
+export function rootFontPx(): number {
+  if (typeof document === "undefined") return 16
+  const v = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  return Number.isFinite(v) && v > 0 ? v : 16
+}
+
+/** rem value for a CSS string: 4 decimals, no trailing zeros (18.75 → "18.75", 17 → "17"). */
+export function rem(v: number): string {
+  return String(Math.round(v * 10000) / 10000)
+}
+
 export function SegmentedControl<V extends string>({
   options,
   value,
@@ -108,7 +124,8 @@ export function SegmentedControl<V extends string>({
   const estimate = Math.ceil(
     6 + options.length * (24 + Math.max(...labels.map((l) => l.length), 1) * (size === "sm" ? 7 : 7.6) + (options.some((o) => o.icon) ? 20 : 0)),
   )
-  const [natural, setNatural] = React.useState(estimate)
+  // the natural width in rem (the estimate assumes the 16 px default root)
+  const [natural, setNatural] = React.useState(estimate / 16)
   const labelKey = labels.join("\u0001")
   React.useLayoutEffect(() => {
     const el = trackRef.current
@@ -124,7 +141,7 @@ export function SegmentedControl<V extends string>({
     const w = el.offsetParent === null ? 0 : Math.ceil(el.getBoundingClientRect().width)
     el.style.width = prev
     el.style.display = prevDisplay
-    if (w > 0) setNatural(w)
+    if (w > 0) setNatural(w / rootFontPx())
   }, [labelKey, size])
 
   const select = (v: V) => {
@@ -156,12 +173,12 @@ export function SegmentedControl<V extends string>({
       data-seg={name}
       className={cn("min-w-0 max-w-full shrink", fill && "w-full", className)}
       style={{
-        "--seg-w": `${natural}px`,
+        "--seg-w": `${rem(natural)}rem`,
         containerType: collapse ? "inline-size" : undefined,
         containerName: collapse ? name : undefined,
         // size containment hides the track from intrinsic sizing; this gives content-sized parents the natural width
         // back, while min-width:0 still lets grid / flex parents shrink it (then the select fallback engages)
-        containIntrinsicInlineSize: collapse ? `${natural}px` : undefined,
+        containIntrinsicInlineSize: collapse ? `${rem(natural)}rem` : undefined,
       } as React.CSSProperties}
     >
       <div
@@ -224,7 +241,7 @@ export function SegmentedControl<V extends string>({
               </option>
             ))}
           </NativeSelect>
-          <style>{`@container ${name} (max-width: ${natural - 1}px){[data-seg="${name}"]>[data-part="track"]{display:none}[data-seg="${name}"]>[data-slot="native-select"]{display:inline-flex}}`}</style>
+          <style>{`@container ${name} (max-width: ${rem(natural - 1 / 16)}rem){[data-seg="${name}"]>[data-part="track"]{display:none}[data-seg="${name}"]>[data-slot="native-select"]{display:inline-flex}}`}</style>
         </>
       ) : null}
     </div>
