@@ -1870,8 +1870,15 @@ async def list_bookings(
 
 
 async def dashboard(session: AsyncSession, access: Access) -> dict[str, Any]:
-    """CRBS ``Dashboard::index``: my next 14 days, bookings by others in rooms I own, totals, limits."""
+    """CRBS ``Dashboard::index``: my next 14 days, bookings by others in rooms I own, totals, limits.
+
+    ``totals`` (sessions unless named ``*_periods``): ``all`` every live booking of mine; ``session`` those in the
+    term that contains today (``session_term`` ``{id, code}``, or ``None`` outside every term); ``active`` /
+    ``active_periods`` the quota counters (future single bookings I made myself, as ``max_active_bookings`` counts
+    them); ``upcoming`` (#40) every live booking of mine still to come, whoever made it, series included, with
+    ``upcoming_on_behalf`` the part someone else made for me; ``pending`` open requests; ``cancelled`` rows."""
     t = await today(session)
+    now = await now_local(session)
     end = t + timedelta(days=14)
     owned = [r.id for r in (await session.execute(select(Room).where(Room.owner_user_id == access.user_id))).scalars()]
     mine = await list_bookings(session, access, user_id=access.user_id, d_from=t, d_to=end, single_only=True)
@@ -1889,8 +1896,17 @@ async def dashboard(session: AsyncSession, access: Access) -> dict[str, Any]:
     all_rows = (
         await session.execute(
             select(
-                Booking.id, Booking.multi_booking_id, Booking.date, Booking.room_id, Booking.term_id, Booking.status
-            ).where(Booking.user_id == access.user_id)
+                Booking.id,
+                Booking.multi_booking_id,
+                Booking.date,
+                Booking.room_id,
+                Booking.term_id,
+                Booking.status,
+                Booking.created_by,
+                BookingPeriod.time_start,
+            )
+            .join(BookingPeriod, BookingPeriod.id == Booking.period_id)
+            .where(Booking.user_id == access.user_id)
         )
     ).all()
     # W3-SLOT (round-3 academician): only live bookings count; a rejected / withdrawn / expired request never was one,
@@ -1905,6 +1921,10 @@ async def dashboard(session: AsyncSession, access: Access) -> dict[str, Any]:
     in_session = [r for r in rows if current and r.term_id == current[0]]
     total_all, total_session = sessions(list(rows)), sessions(in_session)
     active = await active_bookings(session, access.user_id)
+    # #40: still to come (later today counts), whoever made it, any term, series included
+    upcoming = [r for r in rows if r.date > t or (r.date == t and r.time_start > now.time())]
+    on_behalf = [r for r in upcoming if r.created_by and r.created_by != access.user_id]
+    session_term = await session.get(Term, current[0]) if current else None
     return {
         "user_bookings": mine,
         "room_bookings": in_my_rooms,
@@ -1919,6 +1939,9 @@ async def dashboard(session: AsyncSession, access: Access) -> dict[str, Any]:
             # sessions, like ``all`` / ``session``; ``active_periods`` is the row count the booking limit uses
             "active": sessions(active),
             "active_periods": len(active),
+            "upcoming": sessions(upcoming),
+            "upcoming_on_behalf": sessions(on_behalf),
+            "session_term": {"id": session_term.id, "code": session_term.code} if session_term else None,
         },
         "limits": await effective_limits(session, access.user),
     }
