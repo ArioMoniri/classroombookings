@@ -341,22 +341,8 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
             <p className="type-footnote text-label-3">{t(asks ? "reserve.book.periodsHintRequest" : "reserve.book.periodsHint")}</p>
           </fieldset>
         ) : null}
-        <Field label={t("crbs.book.notes")} htmlFor="book-notes" hint={t("crbs.book.notesHint", { n: 255 - notes.length })}>
-          <Textarea id="book-notes" maxLength={255} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("crbs.book.notesPlaceholder")} />
-        </Field>
-        {canDept ? (
-          <Field label={t("crbs.book.department")} htmlFor="book-dept">
-            <SelectField id="book-dept" value={dept} onChange={(e) => setDept(e.target.value)}>
-              <option value="">{t("crbs.book.departmentMine")}</option>
-              <option value="none">{t("crbs.book.departmentNone")}</option>
-              {(departments.data ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </SelectField>
-          </Field>
-        ) : null}
+        {/* #45 (MOBILE.md M-12, FL-R2-ADM-006): who the booking is for comes before the note about it, so on a phone the
+            picker sits above the keyboard line; the note is the last field before the footer */}
         {canUser ? (
           <Field label={t("crbs.book.user")} htmlFor="book-user" hint={t("crbs.book.userHint")}>
             <SelectField id="book-user" value={user} onChange={(e) => setUser(e.target.value)} data-testid="book-user">
@@ -370,6 +356,22 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
             </SelectField>
           </Field>
         ) : null}
+        {canDept ? (
+          <Field label={t("crbs.book.department")} htmlFor="book-dept">
+            <SelectField id="book-dept" value={dept} onChange={(e) => setDept(e.target.value)}>
+              <option value="">{t("crbs.book.departmentMine")}</option>
+              <option value="none">{t("crbs.book.departmentNone")}</option>
+              {(departments.data ?? []).map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </SelectField>
+          </Field>
+        ) : null}
+        <Field label={t("crbs.book.notes")} htmlFor="book-notes" hint={t("crbs.book.notesHint", { n: 255 - notes.length })}>
+          <Textarea id="book-notes" maxLength={255} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("crbs.book.notesPlaceholder")} />
+        </Field>
         {kind === "recurring" ? (
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-2 type-headline text-label-1">{t("crbs.recur.range")}</legend>
