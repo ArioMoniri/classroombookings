@@ -5,6 +5,7 @@ import { minutesNow, weekDayOf } from "@/components/timetable/model/dates";
 import { periodAtMinute } from "@/components/timetable/model/geometry";
 import type { CalendarModel } from "@/components/timetable/model/index-model";
 import { weekInRun } from "@/components/timetable/model/view-state";
+import { HttpError } from "@/lib/api/client";
 
 export interface RunNow {
   week: number;
@@ -31,4 +32,14 @@ export function useRunNow(model: CalendarModel | null): RunNow | null {
 export function defaultWeek(model: CalendarModel | null, now: RunNow | null, requested: number | null): number | null {
   if (!model) return requested;
   return weekInRun(model.index.run.weeks ?? [], model.weeks, requested ?? now?.week ?? null);
+}
+
+/**
+ * What the room page shows of the run. A `room.view`-only user gets 403 from `GET /runs/{id}/calendar-index` and
+ * `GET /runs/{id}/heat`: the week grid, the classes list and the term strip are left out quietly (no empty strip, no
+ * "no timetable" line; a GET 403 never toasts, lib/api/client.ts). Any other failure keeps its panel (skeleton, retry).
+ */
+export function roomPanels(cal: { forbidden: boolean; noRun: boolean }, heat: { error: unknown }): { timetable: boolean; heat: boolean; noRun: boolean } {
+  const heatForbidden = heat.error instanceof HttpError && heat.error.status === 403;
+  return { timetable: !cal.forbidden, heat: !cal.forbidden && !heatForbidden, noRun: cal.noRun && !cal.forbidden };
 }

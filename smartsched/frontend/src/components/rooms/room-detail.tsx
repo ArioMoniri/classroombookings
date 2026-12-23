@@ -36,7 +36,7 @@ import { PERIODS, PERIODS_PER_DAY, dayName } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { RoomVisual, floorText, nowLine, tagWords } from "./room-card";
 import { freeRuns, heldAt, roomWeek, rowSegments, weekClasses, weekShare, type FreeRun, type RoomCell } from "./room-occupancy";
-import { defaultWeek, useRunNow } from "./use-room-week";
+import { defaultWeek, roomPanels, useRunNow } from "./use-room-week";
 import { BareButton } from "@/components/shell/bare-button";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
 import { RoomClassesList, RoomDayView, initialDay } from "./room-day-view";
@@ -54,6 +54,7 @@ export function RoomDetail({ id }: { id: number }) {
   const weekList = cal.model?.weeks ?? [];
   const weekIdx = week !== null ? weekList.indexOf(week) : -1;
   const heat = useHeat(cal.runId, { scale: "term", roomId: id });
+  const panels = roomPanels(cal, heat);
   const [minLen, setMinLen] = useState(2);
   const [evening, setEvening] = useState(false);
   const [picked, setPicked] = useState<FreeRun | null>(null);
@@ -121,12 +122,15 @@ export function RoomDetail({ id }: { id: number }) {
         </div>
       </div>
 
-      {cal.noRun ? <p className="type-callout text-label-2">{t("roomsV2.noRun")}</p> : null}
+      {panels.noRun ? <p className="type-callout text-label-2">{t("roomsV2.noRun")}</p> : null}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-4">
           {r.photo_url ? <RoomVisual room={r} variant="hero" className="max-h-[360px]" /> : null}
 
+          {/* a room.view-only user has no run access: the timetable panels stay out quietly (roomPanels) */}
+          {panels.timetable ? (
+            <>
           <Card className="gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="type-headline">{t("roomsV2.weekly")}</h2>
@@ -187,6 +191,8 @@ export function RoomDetail({ id }: { id: number }) {
               </div>
             )}
           </Card>
+            </>
+          ) : null}
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -248,10 +254,12 @@ export function RoomDetail({ id }: { id: number }) {
             ) : null}
           </Card>
 
-          <Card className="gap-3 p-4">
-            <h2 className="type-headline">{t("roomsV2.termHeat")}</h2>
-            <TermStrip cells={heat.data?.cells ?? []} week={week} onWeek={setWeek} />
-          </Card>
+          {panels.heat ? (
+            <Card className="gap-3 p-4">
+              <h2 className="type-headline">{t("roomsV2.termHeat")}</h2>
+              <TermStrip cells={heat.data?.cells ?? []} week={week} onWeek={setWeek} />
+            </Card>
+          ) : null}
 
           <Card variant="plain" className="gap-2 p-4">
             <h2 className="type-headline">{t("roomsV2.facts")}</h2>
