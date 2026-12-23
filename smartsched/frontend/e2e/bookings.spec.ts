@@ -377,8 +377,9 @@ test("13. planners see bookings the published timetable overlaps (conflicts afte
     await expect(page.getByTestId("conflicts-list").locator("li")).toHaveCount(bookings);
   }
   await page.goto("/admin");
-  // listed in the setup tabs and in the overview's calendar group
-  await expect(page.getByRole("navigation", { name: "Kurulum" }).getByRole("link", { name: "Rezervasyon çakışmaları", exact: true })).toBeVisible();
+  // IA lane B: the tab strip is gone; the page is a row of the "Salonlar ve kurallar" section on the index and a
+  // rail entry on its sibling pages
+  await expect(page.getByTestId("setup-section-rooms").getByTestId("setup-row-conflicts")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Rezervasyon çakışmaları Yayımlanan/ })).toHaveAttribute("href", "/admin/conflicts");
 
   const teacher = await page.context().browser()!.newPage();

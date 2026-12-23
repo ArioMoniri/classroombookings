@@ -1313,13 +1313,25 @@
         "lead": "Bookings that the published timetable or a block now overlaps"
       },
       "title": "Setup",
-      "lead": "Everything classroom bookings need, in the order a new term needs it.",
+      "lead": "Organisation settings for bookings and timetables",
       "group": {
-        "people": "People",
-        "rooms": "Rooms",
+        "people": "People and access",
+        "rooms": "Rooms and rules",
         "calendar": "Calendar",
-        "organisation": "Organisation"
+        "planning": "Planning",
+        "organisation": "Organisation",
+        "system": "System"
       },
+      "search": "Search settings",
+      "searchHint": "Page name, contents or a keyword",
+      "searchEmpty": "No matching setting",
+      "searchCount": "{n, plural, one {# result} other {# results}}",
+      "searchClear": "Clear search",
+      "advanced": "Advanced",
+      "advancedHint": "Rarely changes",
+      "crumb": "Setup location",
+      "sectionPages": "Section pages",
+      "page": "Page",
       "noAccessTitle": "You do not have access to this page",
       "noAccessBody": "You do not have permission for this page: your role does not include the permission it needs. Ask an administrator if you think it should.",
       "users": {

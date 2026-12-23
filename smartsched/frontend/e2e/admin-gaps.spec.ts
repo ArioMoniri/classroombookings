@@ -94,6 +94,8 @@ test("admin gaps 1. the user menu and ⌘K open the profile; the menu names the 
   await expect(page.getByTestId("admin-version")).toHaveCount(0);
 
   await page.goto("/admin");
+  // IA lane B: the version line sits under the closed "Advanced" fold
+  await page.getByTestId("admin-advanced").locator("summary").click();
   await expect(page.getByTestId("admin-version")).toHaveText(`Version ${health.version}`);
   await openPalette(page);
   await page.getByRole("dialog").getByRole("combobox").fill("Profile");
@@ -354,6 +356,7 @@ test("admin gaps 10. maintenance mode shows a banner on every page; Admin links 
   }
   await page.goto("/admin");
   await expect(page.getByTestId("shell-maintenance")).toHaveCount(0);
+  await page.getByTestId("admin-advanced").locator("summary").click();
   await page.getByTestId("admin-export").click();
   await page.waitForURL("**/my-bookings#export-title");
   await expect(page.locator("#export-title")).toBeVisible();

@@ -80,3 +80,74 @@ describe("MaintenanceBanner (CRBS layout.php: every page)", () => {
     expect(screen.queryByTestId("shell-maintenance")).toBeNull();
   });
 });
+
+/* ------------------------------------------------------------- IA lane B: six Kurulum sections (ia-simplify §3.3) */
+import { translate, type MessageKey } from "@/lib/i18n";
+import { ADMIN_GROUPS, ADMIN_INDEX_PERMISSIONS, ADMIN_SECTIONS, SETUP_PERMISSIONS, routeRequirement } from "@/lib/permissions";
+import { ALL_SETUP_SECTIONS, groupSetupSections, setupSectionFor, setupSectionsFor } from "./wave1-sections";
+
+/** every tab of the old strip (spec §1.2) plus the two pages that were sidebar-only */
+const FORMER_TABS = [
+  "/admin/users", "/admin/roles", "/admin/departments", "/admin/rooms", "/admin/access", "/admin/approval-rules", "/admin/booking-rules",
+  "/admin/sessions", "/admin/holidays", "/admin/schedules", "/admin/weeks", "/admin/conflicts", "/admin/settings", "/admin/authentication",
+  "/admin/email", "/admin/ai", "/admin/ops", "/admin/catalog", "/admin/welcome", "/admin/audit", "/admin/kvkk", "/admin/integrations",
+];
+const ALL_PERMS = [...SETUP_PERMISSIONS, "planning.view", "planning.edit", "planning.admin", "audit.view", "system.export_bookings"];
+
+describe("Kurulum sections (ia-simplify §3.3)", () => {
+  it("has at most six sections and every former tab sits in exactly one of them", () => {
+    expect(ADMIN_GROUPS.length).toBeLessThanOrEqual(6);
+    const hrefs = ALL_SETUP_SECTIONS.map((s) => s.href);
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+    for (const href of FORMER_TABS) expect(hrefs, href).toContain(href);
+    for (const s of ALL_SETUP_SECTIONS) expect(ADMIN_GROUPS).toContain(s.group);
+  });
+
+  it("orders the pages as the spec table (people first, audit last) and groups them without empties", () => {
+    const groups = groupSetupSections(setupSectionsFor(ALL_PERMS));
+    expect(groups.map((g) => g.id)).toEqual(["people", "rooms", "calendar", "planning", "organisation", "system"]);
+    expect(groups[0]!.items.map((s) => s.id)).toEqual(["users", "roles", "departments", "access", "authentication"]);
+    expect(groups[1]!.items.map((s) => s.id)).toEqual(["rooms", "approval-rules", "booking-rules", "conflicts"]);
+    expect(groups[2]!.items.map((s) => s.id)).toEqual(["sessions", "holidays", "schedules", "weeks"]);
+    expect(groups[5]!.items.map((s) => s.id)).toEqual(["ai", "integrations", "ops", "audit"]);
+  });
+
+  it("a limited admin (setup.users) sees only the sections holding a page they may open", () => {
+    const groups = groupSetupSections(setupSectionsFor(["setup.users"]));
+    expect(groups.map((g) => g.id)).toEqual(["people", "organisation"]);
+    expect(groups.flatMap((g) => g.items.map((s) => s.id))).toEqual(["users", "access", "kvkk"]);
+    // the index opens for them (it lists only theirs); a user with no setup page at all stays out
+    expect(ADMIN_INDEX_PERMISSIONS).toContain("setup.users");
+    expect(ADMIN_INDEX_PERMISSIONS).toContain("audit.view");
+    expect(ADMIN_INDEX_PERMISSIONS).not.toContain("book_single.create");
+    expect(routeRequirement("/admin")).toBe(ADMIN_INDEX_PERMISSIONS);
+  });
+
+  it("finds the section of a page and its sub-paths; the integrations gallery keeps the sidebar's guard", () => {
+    expect(setupSectionFor("/admin/holidays")?.group).toBe("calendar");
+    expect(setupSectionFor("/admin/users/12")?.id).toBe("users");
+    expect(setupSectionFor("/admin")).toBeUndefined();
+    expect(setupSectionFor("/admin/planning")).toBeUndefined();
+    expect(routeRequirement("/admin/integrations")).toEqual(["setup.settings", "planning.admin"]);
+    // CRBS parity: the requirements of the old pages are unchanged
+    expect(ADMIN_SECTIONS.find((s) => s.id === "weeks")?.permission).toEqual(["setup.timetable_weeks", "planning.edit"]);
+  });
+
+  it("names every section, the search and the fold in TR and EN", () => {
+    const keys: MessageKey[] = [
+      ...ADMIN_GROUPS.map((g) => `crbs.admin.group.${g}` as MessageKey),
+      "crbs.admin.lead", "crbs.admin.search", "crbs.admin.searchEmpty", "crbs.admin.searchCount", "crbs.admin.searchClear",
+      "crbs.admin.advanced", "crbs.admin.advancedHint", "crbs.admin.crumb", "crbs.admin.sectionPages", "crbs.admin.page",
+    ];
+    for (const k of keys) {
+      const tr = translate("tr", k, { n: 2 });
+      const en = translate("en", k, { n: 2 });
+      expect(tr, k).not.toBe(k);
+      expect(en, k).not.toBe(k);
+      expect(tr, k).not.toMatch(/\.$/);
+    }
+    expect(translate("tr", "crbs.admin.group.people")).toBe("Kişiler ve erişim");
+    expect(translate("en", "crbs.admin.group.system")).toBe("System");
+    expect(translate("en", "crbs.admin.searchCount", { n: 1 })).toBe("1 result");
+  });
+});

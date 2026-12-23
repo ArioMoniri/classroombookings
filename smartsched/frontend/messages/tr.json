@@ -1311,13 +1311,25 @@
         "lead": "Yayımlanan ders programı veya bir blokla artık çakışan rezervasyonlar"
       },
       "title": "Kurulum",
-      "lead": "Salon rezervasyonu için gereken her şey, yeni bir dönemin ihtiyaç duyduğu sırayla.",
+      "lead": "Rezervasyon ve çizelge için kurum ayarları",
       "group": {
-        "people": "Kişiler",
-        "rooms": "Salonlar",
+        "people": "Kişiler ve erişim",
+        "rooms": "Salonlar ve kurallar",
         "calendar": "Takvim",
-        "organisation": "Kurum"
+        "planning": "Planlama",
+        "organisation": "Kurum",
+        "system": "Sistem"
       },
+      "search": "Ayarlarda ara",
+      "searchHint": "Sayfa adı, içerik veya anahtar kelime",
+      "searchEmpty": "Eşleşen ayar yok",
+      "searchCount": "{n, plural, one {# sonuç} other {# sonuç}}",
+      "searchClear": "Aramayı temizle",
+      "advanced": "Gelişmiş",
+      "advancedHint": "Nadiren değişir",
+      "crumb": "Kurulum konumu",
+      "sectionPages": "Bölüm sayfaları",
+      "page": "Sayfa",
       "noAccessTitle": "Bu sayfaya erişiminiz yok",
       "noAccessBody": "Bu sayfa için izniniz yok: rolünüz bu sayfanın gerektirdiği izni içermiyor. Gerekli olduğunu düşünüyorsanız bir yöneticiye başvurun.",
       "users": {
