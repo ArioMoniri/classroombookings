@@ -88,6 +88,9 @@ type DateFieldProps = {
   name?: string
   disabled?: boolean
   required?: boolean
+  /** the caller's own validity (a server 409 on this field, FLT R2 #33): `aria-invalid` on the input itself; the
+   *  field's unparsable-text state still applies on its own */
+  invalid?: boolean
   size?: FieldSize
   className?: string
   "aria-label"?: string
@@ -106,6 +109,7 @@ export function DateField({
   name,
   disabled,
   required,
+  invalid: invalidProp = false,
   size = "md",
   className,
   locale: localeProp,
@@ -214,7 +218,7 @@ export function DateField({
         required={required}
         aria-label={ariaLabel}
         aria-describedby={describedBy}
-        aria-invalid={invalid || undefined}
+        aria-invalid={invalid || invalidProp || undefined}
         data-testid={testId}
         data-value={value}
         onChange={(e) => setText(e.target.value)}

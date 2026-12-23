@@ -445,8 +445,9 @@ function UndoDialog({ event, onClose }: { event: AuditEvent | null; onClose: () 
         toast.success(t("wave1.audit.programUndone"), parts.length ? { description: t("wave1.audit.archivedLine", { parts: parts.join(", ") }) } : undefined);
       } else {
         const n = out.booking_ids.length || out.undone;
-        // "Rezervasyon geri alındı · 3 rezervasyon geri getirildi": the verb the row and the button use, then the count
-        toast.success(n > 1 ? `${t("quickReserve.toast.undone")} · ${t("wave1.audit.undoneN", { n })}` : t("quickReserve.toast.undone"));
+        // one booking: "Geri alındı: rezervasyon #6" (#43); several: the verb the row and the button use, then the count
+        const one = n === 1 ? (out.booking_ids[0] ?? null) : null;
+        toast.success(one != null ? t("wave1.audit.undoneToast", { id: one }) : n > 1 ? `${t("quickReserve.toast.undone")} · ${t("wave1.audit.undoneN", { n })}` : t("quickReserve.toast.undone"));
       }
       onClose();
       // a programme touches sections, requests, people and rules across screens: refresh everything cached

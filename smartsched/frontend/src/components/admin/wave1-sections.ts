@@ -53,7 +53,7 @@ export function wave1Requirement(pathname: string): PermissionRequirement | unde
 /** A control inside a setup page that "Ayarlarda ara" lists on its own: the row opens `href` and names the card. */
 export interface SetupCard {
   id: string;
-  href: string;
+  href: `/admin/${string}`;
   labelKey: MessageKey;
   /** TR + EN words beyond the card title (synonyms the admin types: "onay modu", "approval mode") */
   keywords?: readonly string[];
@@ -73,7 +73,7 @@ export type SetupSection = Pick<AdminSection, "href" | "labelKey" | "description
  */
 const EXTRA_CARDS: Partial<Record<SetupSection["id"], readonly SetupCard[]>> = {
   settings: [
-    { id: "approval-mode", href: "/admin/settings#approval-mode-label", labelKey: "approvals.mode.title", keywords: ["onay modu", "onay", "rezervasyon onayı", "talep", "approval mode", "approval", "approve first", "request"] },
+    { id: "approval-mode", href: "/admin/settings#approval-mode", labelKey: "approvals.mode.title", keywords: ["onay modu", "onay", "rezervasyon onayı", "talep", "approval mode", "approval", "approve first", "request"] },
     { id: "maintenance", href: "/admin/settings#org-login", labelKey: "crbs.org.loginAndMaintenance", keywords: ["bakım modu", "giriş mesajı", "maintenance mode", "login message"] },
   ],
   rooms: [{ id: "features", href: "/admin/rooms?tab=features", labelKey: "wave1.features.tab", keywords: ["özellik", "derslik özellikleri", "salon özellikleri", "özellik kataloğu", "etiket", "donanım", "kapasite", "room features", "feature", "tag", "equipment", "capacity"] }],

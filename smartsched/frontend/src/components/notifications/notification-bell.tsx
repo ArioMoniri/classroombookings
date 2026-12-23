@@ -94,7 +94,7 @@ export function NotificationBell({ className }: { className?: string }) {
     }
   };
   const openItem = (n: Notification) => {
-    const href = notificationHref(n.link, n.request_id);
+    const href = notificationHref(n.link, n.request_id, { kind: n.kind, bookingId: n.booking_id });
     if (!n.read_at) void markRead({ ids: [n.id] });
     setOpen(false);
     if (href) router.push(href);

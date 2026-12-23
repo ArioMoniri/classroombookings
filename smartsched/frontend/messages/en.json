@@ -1196,7 +1196,8 @@
       "label": "Apply to",
       "one": "This date",
       "future": "This and later",
-      "all": "Whole series"
+      "all": "Whole series",
+      "count": "{n, plural, one {# date} other {# dates}}"
     },
     "cancel": {
       "title": "Cancel this booking?",
@@ -1208,7 +1209,8 @@
       "doneReason": "{n} booking(s) cancelled · Reason: {reason}",
       "replacedBySeries": "Replaced by series #{id}",
       "kept": "{n} left as they were",
-      "reasonHintOwn": "Kept with the cancelled booking and shown on its card."
+      "reasonHintOwn": "Kept with the cancelled booking and shown on its card.",
+      "confirmN": "Cancel {n, plural, one {# booking} other {# bookings}}"
     },
     "status": {
       "booked": "Booked",
@@ -3197,6 +3199,7 @@
       "undoTitle": "Undo {action}?",
       "undoBody": "The booking is put back as it was. Conflicts are checked again.",
       "undoneN": "{n, plural, one {# booking restored} other {# bookings restored}}",
+      "undoneToast": "Undone: booking #{id}",
       "programUndoBody": "Everything this creation wrote (sections and their requests, new courses, new people, the programme, the faculty) is archived and its rules are turned off. Runs and the published plan do not change.",
       "programUndone": "Programme undone",
       "archivedLine": "Archived: {parts}",
@@ -7162,7 +7165,7 @@
     "requests": {"title": "Request outcomes per week", "hint": "Booking requests that need approval, by the week they were sent", "approved": "Approved", "rejected": "Rejected", "pending": "Pending", "summary": "This term {total} requests: {approved} approved, {rejected} rejected, {pending} pending.", "empty": "No requests were sent for approval in this term."},
     "runs": {"title": "Soft score by run", "hint": "This term's finished course runs, in the order they finished", "run": "Run", "score": "Soft score", "finished": "Finished", "activeTick": "{run} active", "active": "Active run {run}: {score}.", "summary": "Latest run {last}: {score}; highest {best} ({bestScore}).", "open": "Tap a point, or pick one with the arrow keys and press Enter, to open that run.", "openTouch": "Tap a point: the first tap shows its value, a second tap opens that run."},
     "audit": {"title": "Events per day", "hint": "Events written to the audit log in the last 30 days", "day": "Day", "events": "Events", "summary": "Last 30 days {total} events; busiest day {peak} ({peakValue}).", "empty": "No events in the last 30 days.", "missing": "Daily counts are not available on the server yet; the chart fills in then.", "pick": "Tap a column, or pick one with the arrow keys and press Enter, to filter the list to that day.", "filtered": "List filtered to {day}.", "show": "Show events per day", "hide": "Hide events per day"},
-    "mine": {"title": "My summary", "active": "Active", "term": "This term", "open": "Open requests", "quota": "{used} / {limit} active booking allowance used", "upcoming": "Upcoming", "termNamed": "This term · {code}"},
+    "mine": {"title": "My summary", "active": "Active", "term": "This term", "open": "Open requests", "quota": "{used} / {limit} active booking allowance used", "upcoming": "Upcoming", "termNamed": "This term · {code}", "upcomingOnBehalf": "{n} booked for you"},
     "load": {"title": "My weekly teaching load", "hint": "Class periods per day in the published timetable", "none": "no classes", "periods": "{n, plural, one {# period} other {# periods}}", "total": "{n} periods a week in total.", "missing": "Teaching load data is not available on the server yet.", "notPublished": "No timetable has been published for this term.", "link": "{day}: {value}. Open that day in the timetable", "list": "Class periods per day"},
     "unit": {"tokens": "tokens"},
     "kb": {"label": "Chart, use the arrow keys to move", "total": "total {value}"},

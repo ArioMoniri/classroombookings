@@ -321,19 +321,18 @@ export function FindRoomView() {
                 />
                 {f.when === "date" ? (
                   <Field label={t("wave1.find.date")} htmlFor="fr-date" error={formError === "date" ? t(ERROR_KEY.date) : null}>
-                    {/* FLT R2 #33: a 409 `calendar` marks this field (the wrapper carries the state until DateField takes an `invalid` prop) */}
-                    <div data-invalid={dateError ? "true" : undefined} className={cn(dateError && "[&_input]:border-status-infeasible-fg")}>
-                      <DateField
-                        id="fr-date"
-                        value={f.date}
-                        onChange={(v) => {
-                          setDateError(null);
-                          set("date", v);
-                        }}
-                        aria-describedby={dateError ? "fr-date-error" : undefined}
-                        data-testid="fr-date"
-                      />
-                    </div>
+                    {/* FLT R2 #33: a 409 `calendar` marks the field itself (aria-invalid on the input, the field surface paints it) */}
+                    <DateField
+                      id="fr-date"
+                      value={f.date}
+                      onChange={(v) => {
+                        setDateError(null);
+                        set("date", v);
+                      }}
+                      invalid={!!dateError}
+                      aria-describedby={dateError ? "fr-date-error" : undefined}
+                      data-testid="fr-date"
+                    />
                     {dateError ? (
                       <p id="fr-date-error" role="alert" className="type-footnote text-status-infeasible-fg" data-testid="fr-date-error">
                         {dateError}

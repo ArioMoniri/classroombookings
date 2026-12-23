@@ -403,9 +403,9 @@ test("approval-first 7. Profile › Bildirimler saves an event × channel switch
   expect(await noSidewaysScroll(p)).toBe(true);
   // Tercihler (IA lane C): two personal tabs fit a phone, each 44 px on touch (no select, no scrolling strip)
   await p.goto("/settings");
-  const general = p.getByTestId("tab-general");
+  const general = p.getByTestId("tab-kisisel");
   await expect(general).toBeVisible({ timeout: 30_000 });
-  await expect(p.getByTestId("tab-appearance")).toBeVisible();
+  await expect(p.getByTestId("tab-gorunum")).toBeVisible();
   await expect(p.locator('[data-testid^="tab-"]')).toHaveCount(2);
   expect((await general.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await p.context().close();

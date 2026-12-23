@@ -32,9 +32,9 @@ const PLANNING = ["planning.admin", "setup.settings"] as const;
 
 export const SETTINGS_INDEX: readonly SettingsCard[] = [
   // Tercihler (personal)
-  { id: "general", legacyTab: null, scope: "personal", route: "/settings", query: "tab=general", anchor: "general", labelKey: "settings.general", pageKey: "settings.prefs.title", permission: null, keywords: "dil language türkçe english genel tercih preferences" },
-  { id: "appearance", legacyTab: null, scope: "personal", route: "/settings", query: "tab=appearance", anchor: "appearance", labelKey: "glass.settings.appearance", pageKey: "settings.prefs.title", permission: null, keywords: "tema theme koyu açık dark light vurgu accent yoğunluk density görünüm" },
-  { id: "accessibility", legacyTab: null, scope: "personal", route: "/settings", query: "tab=appearance", anchor: "accessibility", labelKey: "glass.settings.accessibility", pageKey: "settings.prefs.title", permission: null, keywords: "erişilebilirlik hareket azalt reduce motion saydamlık transparency" },
+  { id: "general", legacyTab: null, scope: "personal", route: "/settings", query: "tab=kisisel", anchor: "general", labelKey: "settings.general", pageKey: "settings.prefs.title", permission: null, keywords: "dil language türkçe english genel tercih preferences" },
+  { id: "appearance", legacyTab: null, scope: "personal", route: "/settings", query: "tab=gorunum", anchor: "appearance", labelKey: "glass.settings.appearance", pageKey: "settings.prefs.title", permission: null, keywords: "tema theme koyu açık dark light vurgu accent yoğunluk density görünüm" },
+  { id: "accessibility", legacyTab: null, scope: "personal", route: "/settings", query: "tab=gorunum", anchor: "accessibility", labelKey: "glass.settings.accessibility", pageKey: "settings.prefs.title", permission: null, keywords: "erişilebilirlik hareket azalt reduce motion saydamlık transparency" },
   // Kurulum › Yapay zekâ › Genel bakış (the AI cards below the readiness checklist)
   { id: "ai-key", legacyTab: "ai", scope: "org", route: "/admin/ai", anchor: "ai-key", labelKey: "settings.apiKey", pageKey: "aiAdmin.title", permission: PLANNING, keywords: "anthropic api key anahtar claude yapay zekâ ai" },
   { id: "ai-model", legacyTab: "ai", scope: "org", route: "/admin/ai", anchor: "ai-model", labelKey: "settings.model", pageKey: "aiAdmin.title", permission: PLANNING, keywords: "model claude opus sonnet haiku yapay zekâ ai" },

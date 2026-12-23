@@ -43,6 +43,12 @@ export function MyStats({ headingLevel = 2, showTitle = false }: { headingLevel?
           <Card key={tile.key} className="gap-1 px-3 py-3 sm:px-4" data-testid={`my-stat-${tile.key}`}>
             <dt className="type-footnote text-label-2 [overflow-wrap:anywhere] hyphens-auto">{tile.key === "term" && tile.term ? t("charts.mine.termNamed", { code: tile.term }) : t(tile.label)}</dt>
             <dd className="type-title-2 font-semibold text-label-1 tabular-nums">{tiles == null ? <Skeleton className="h-[1lh] w-10" /> : n(tile.value)}</dd>
+            {/* #53: "2 tanesi adınıza yapıldı" when an admin booked in the person's name */}
+            {tile.onBehalf ? (
+              <dd className="type-caption text-label-3" data-testid="my-stat-on-behalf">
+                {t("charts.mine.upcomingOnBehalf", { n: tile.onBehalf })}
+              </dd>
+            ) : null}
           </Card>
         ))}
       </dl>

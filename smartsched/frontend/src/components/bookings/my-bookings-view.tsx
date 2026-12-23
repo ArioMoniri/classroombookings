@@ -37,22 +37,13 @@ import { CalendarSyncPanel } from "./calendar-sync";
 import { CancelManyDialog } from "./cancel-many-dialog";
 import { RoomInfoSheet } from "./room-info-sheet";
 import { useBookingFormat, useProfileLanguage } from "./use-booking-format";
-import { focusRowAfterRemoval, groupBookings, rowIndexOf, rowSelectorsAfterRemoval } from "./my-bookings-model";
+import { bookedOnBehalfBy, focusRowAfterRemoval, groupBookings, rowIndexOf, rowSelectorsAfterRemoval } from "./my-bookings-model";
+export { bookedOnBehalfBy } from "./my-bookings-model";
 import { focusAfter } from "./focus-after";
 import { cancelReasonText } from "./cancel-reason";
 import { BareButton } from "@/components/shell/bare-button";
 
 type Tab = "upcoming" | "past" | "cancelled";
-
-/**
- * FLT R2 #39: the masked name of who booked in the viewer's name (an admin from the "Kimin adına" picker), else `null`.
- * Reads the #38 fields defensively: `on_behalf` when the server sends it, else creator ≠ owner; a booking the viewer made
- * (or whose creator is unknown) carries no line.
- */
-export function bookedOnBehalfBy(b: Pick<BookingOut, "user_id" | "created_by_id" | "created_by_name" | "on_behalf">): string | null {
-  const onBehalf = b.on_behalf ?? (b.created_by_id != null && b.user_id != null && b.created_by_id !== b.user_id);
-  return onBehalf && b.created_by_name ? b.created_by_name : null;
-}
 
 /** MOBILE.md M-02 (loop-r1-laneB2, lane-A2 ask): a row stacks a 16 px checkbox, the room chip and the date line; on
  *  coarse pointers the row keeps 20 px between the checkbox (its 44 px zone reaches 14 px past the box) and the

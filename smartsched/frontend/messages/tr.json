@@ -1194,7 +1194,8 @@
       "label": "Uygulanacak",
       "one": "Bu tarih",
       "future": "Bu ve sonrakiler",
-      "all": "Tüm seri"
+      "all": "Tüm seri",
+      "count": "{n} tarih"
     },
     "cancel": {
       "title": "Rezervasyon iptal edilsin mi?",
@@ -1206,7 +1207,8 @@
       "doneReason": "{n} rezervasyon iptal edildi · Gerekçe: {reason}",
       "replacedBySeries": "Seri #{id} ile değiştirildi",
       "kept": "{n} olduğu gibi kaldı",
-      "reasonHintOwn": "Gerekçe iptal edilen rezervasyonla birlikte saklanır ve kartında görünür."
+      "reasonHintOwn": "Gerekçe iptal edilen rezervasyonla birlikte saklanır ve kartında görünür.",
+      "confirmN": "{n} rezervasyonu iptal et"
     },
     "status": {
       "booked": "Rezerve",
@@ -3195,6 +3197,7 @@
       "undoTitle": "{action} geri alınsın mı?",
       "undoBody": "Rezervasyon eski haline getirilir. Çakışmalar yeniden denetlenir.",
       "undoneN": "{n, plural, other {# rezervasyon geri getirildi}}",
+      "undoneToast": "Geri alındı: rezervasyon #{id}",
       "programUndoBody": "Bu oluşturmanın yazdığı her şey (şubeler ve talepleri, yeni dersler, yeni kişiler, program, birim) arşivlenir ve kuralları kapatılır. Çözümler ve yayındaki plan değişmez.",
       "programUndone": "Program geri alındı",
       "archivedLine": "Arşivlendi: {parts}",
@@ -7160,7 +7163,7 @@
     "requests": {"title": "Haftalık talep sonuçları", "hint": "Onay gerektiren rezervasyon talepleri, gönderildikleri haftaya göre", "approved": "Onaylandı", "rejected": "Reddedildi", "pending": "Bekliyor", "summary": "Bu dönem {total} talep: {approved} onaylandı, {rejected} reddedildi, {pending} bekliyor.", "empty": "Bu dönemde onaya gönderilen talep yok."},
     "runs": {"title": "Çalıştırmalara göre yumuşak puan", "hint": "Bu dönemin bitmiş ders programı çalıştırmaları, bitiş sırasına göre", "run": "Çalıştırma", "score": "Yumuşak puan", "finished": "Bitiş", "activeTick": "{run} etkin", "active": "Etkin çalıştırma {run}: {score}.", "summary": "Son çalıştırma {last}: {score}; en yüksek {best} ({bestScore}).", "open": "Bir noktaya dokunun ya da ok tuşlarıyla seçip Enter'a basın: o çalıştırma açılır.", "openTouch": "Bir noktaya dokunun: ilk dokunuş değeri gösterir, ikinci dokunuş o çalıştırmayı açar."},
     "audit": {"title": "Günlük olaylar", "hint": "Son 30 günde denetim kaydına yazılan olaylar", "day": "Gün", "events": "Olay", "summary": "Son 30 günde {total} olay; en yoğun gün {peak} ({peakValue}).", "empty": "Son 30 günde olay yok.", "missing": "Günlük sayımlar sunucuda henüz hazır değil; grafik o zaman dolacak.", "pick": "Bir sütuna dokunun ya da ok tuşlarıyla seçip Enter'a basın: liste o güne süzülür.", "filtered": "Liste {day} gününe süzüldü.", "show": "Günlük olayları göster", "hide": "Günlük olayları gizle"},
-    "mine": {"title": "Özetim", "active": "Etkin", "term": "Bu dönem", "open": "Açık talep", "quota": "{used} / {limit} aktif rezervasyon hakkı kullanıldı", "upcoming": "Yaklaşan", "termNamed": "Bu dönem · {code}"},
+    "mine": {"title": "Özetim", "active": "Etkin", "term": "Bu dönem", "open": "Açık talep", "quota": "{used} / {limit} aktif rezervasyon hakkı kullanıldı", "upcoming": "Yaklaşan", "termNamed": "Bu dönem · {code}", "upcomingOnBehalf": "{n} tanesi adınıza yapıldı"},
     "load": {"title": "Haftalık ders yüküm", "hint": "Yayımlanan programda gün başına ders saati", "none": "ders yok", "periods": "{n, plural, other {# ders saati}}", "total": "Haftada toplam {n} ders saati.", "missing": "Ders yükü verisi sunucuda henüz hazır değil.", "notPublished": "Bu dönem için yayımlanmış program yok.", "link": "{day}: {value}. Takvimde o günü aç", "list": "Gün başına ders saati"},
     "unit": {"tokens": "token"},
     "kb": {"label": "Grafik, ok tuşlarıyla gezinin", "total": "toplam {value}"},
