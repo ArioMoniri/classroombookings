@@ -157,7 +157,7 @@ The test environment enforces the limits only when `LIMITS.enforce_in_tests` is 
 | Check | Result |
 |---|---|
 | `pip-audit -r smartsched/backend/requirements.lock --no-deps` | No known vulnerabilities (94 pins). |
-| `npm audit --omit=dev` (frontend) | 7 high: all from the `shadcn` CLI (`fast-glob` → `micromatch` → `braces` ReDoS, GHSA-vfj7-8cjw-p6xm). The CLI is listed under `dependencies` but is a code generator that the app never imports at runtime. Fix: move `shadcn` to `devDependencies` (frontend ask). `next` 16.4.0: no advisories. |
+| `npm audit --omit=dev` (frontend) | 7 high: all from the `shadcn` CLI (`fast-glob` → `micromatch` → `braces` ReDoS, GHSA-vfj7-8cjw-p6xm). The CLI is listed under `dependencies` but is a code generator that the app never imports at runtime. Fix: move `shadcn` to `devDependencies` (frontend ask). `next` 16.4.0 was later covered by ten advisories (3 critical/high RCE + DoS, GHSA-2464-fhr4-w9xw, GHSA-673q-mjm6-r5xr, GHSA-p3m5-59mp-jv5r; 7 moderate, upper bound 16.4.4); pinned to 16.4.5 (2026-12), the first 16.4.x outside every range. `next build` refuses to run on an affected version (SecurityFatalError), so the pin must stay clear of the npm advisory feed. |
 | LLM gateway libraries | None in the lock or in package.json (`anthropic==1.14.0` only). |
 
 wave3-sec2 (2026-10-17): `shadcn` moved to `devDependencies`, lockfile regenerated with `npm install
