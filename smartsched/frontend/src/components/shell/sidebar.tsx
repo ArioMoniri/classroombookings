@@ -1,23 +1,29 @@
 "use client";
 
-import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { motion } from "motion/react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { z } from "zod";
 import { Logo } from "@/components/brand";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { BareButton, IconButton } from "@/components/ui/button";
 import { KbdHint } from "@/components/ui/kbd-hint";
-import { SidebarGlass, SidebarGlassContent, SidebarGlassFooter, SidebarGlassHeader, SidebarGlassItem, SidebarGlassSection } from "@/components/ui/sidebar-glass";
+import { SPRING_MORPH, useMotionSafe } from "@/components/ui/motion-presets";
+import { SidebarGlass, SidebarGlassContent, SidebarGlassFooter, SidebarGlassHeader } from "@/components/ui/sidebar-glass";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { request } from "@/lib/api/client";
 import { useMeetings, useRuns } from "@/lib/api/hooks";
 import { useApprovalInbox } from "@/lib/api/wave1";
 import { usePermissions } from "@/lib/api/shell-extra";
 import { useI18n } from "@/lib/i18n/provider";
+import { tween, useReduce } from "@/lib/motion";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui";
 import { TINT_ONLY_OVER_SCENE, useTintOnlyChrome } from "./blur-budget";
-import { visibleNavGroups, type NavItem } from "./nav-config";
+import { homeHref, visibleNavGroups, type NavGroup, type NavItem } from "./nav-config";
 import { TermSwitcher, useActiveTerm } from "./term-switcher";
 import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./user-menu";
@@ -40,21 +46,70 @@ export function useNavBadges(): Record<NonNullable<NavItem["badge"]>, number> {
   };
 }
 
+const LinkedOnly = z.object({ linked: z.boolean() });
+
+/**
+ * Whether the signed-in academician is linked to an instructor (GET /me/classes/week `linked`): `false` drops
+ * Derslerim from the tree and the tab bar (spec §3.1, open question 2); `undefined` while unknown keeps it.
+ * Asked only for someone who may book and has no planning rights (the planners' shell never calls it).
+ */
+export function useInstructorLinked(): boolean | undefined {
+  const { can, perms } = usePermissions();
+  const ask = !!perms && can(["book_single.create", "book_recur.create"]) && !can("planning.view");
+  const q = useQuery({
+    queryKey: ["me", "classes", "linked"],
+    queryFn: () => request("/me/classes/week", { schema: LinkedOnly, silent: true }),
+    enabled: ask,
+    staleTime: 5 * 60_000,
+  });
+  return ask ? q.data?.linked : undefined;
+}
+
+/**
+ * The visible hub tree for the signed-in user: empty until hydrated (the server and the client agree) and until
+ * GET /auth/me answered (no flash of the permission-free rows before the user's own tree).
+ */
+export function useNavTree(): NavGroup[] {
+  const hydrated = useHydrated();
+  const { can, perms } = usePermissions();
+  const linked = useInstructorLinked();
+  return hydrated && perms ? visibleNavGroups(can, { linked }) : [];
+}
+
 export function isActive(pathname: string, search: string, href: string): boolean {
   const [path, query] = href.split("?");
   if (query) return pathname === path && search.includes(query);
   if (path === "/settings") return pathname.startsWith(path) && !search.includes("tab=users");
-  // Setup is not also active on the screens with their own sidebar entry (UI/UX review: two active items)
-  if (path === "/admin") return pathname === path || (pathname.startsWith(`${path}/`) && !pathname.startsWith("/admin/users"));
   return pathname === path || pathname.startsWith(`${path}/`);
 }
 
-/** the fewest "rarely used" rows worth a "Daha fazla" disclosure */
-export const RARE_MIN = 3;
+/**
+ * The one current row: among the rows whose href matches the page, the longest (`/runs/compare` beats `/runs`,
+ * a child beats its hub with the same href), so `aria-current="page"` appears once.
+ */
+export function currentHref(pathname: string, search: string, hrefs: readonly string[]): string | undefined {
+  let best: string | undefined;
+  for (const href of hrefs) if (isActive(pathname, search, href) && (!best || href.length > best.length)) best = href;
+  return best;
+}
 
 export const navTestId = (href: string) => `nav-${href.replace(/[/?=]/g, "-").replace(/^-/, "")}`;
+const childSlug = (href: string) => href.replace(/[/?=]/g, "-").replace(/^-/, "");
 
-/** Grouped navigation (SidebarGlass grammar): quiet sentence-case section labels, plain numerals, g-key hints. */
+/** one row (hub or child): the item grammar of SidebarGlassItem, with the hub's chevron as a sibling control */
+const ROW = "group/nav-row relative flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2.5 type-callout text-label-1 transition-colors duration-(--dur-fast) hover:bg-fill-3 pointer-coarse:min-h-11 aria-[current=page]:font-semibold aria-[current=page]:text-tint-text aria-[current=page]:hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.75]";
+
+function ActivePill() {
+  const transition = useMotionSafe(SPRING_MORPH);
+  // one active style across the shell (sidebar, admin tabs, tab bar): the tint-soft pill, tint text, semibold
+  return <motion.span layoutId="sidebar-glass-active" transition={transition} aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-tint-soft" />;
+}
+
+/**
+ * The hub tree (ia-simplify §3.1, §4.1): at most seven hubs, 16 px between them, children indented under the open
+ * hub with no icon. A hub opens when it or a child is the current page, or by its chevron (Right opens, Left closes,
+ * Enter follows the hub link). The icon rail shows the hubs only; the tooltip names the hub and its children.
+ */
 export function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
   const search = useSearchParams().toString();
@@ -62,78 +117,147 @@ export function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavig
   const liveBadges = useNavBadges();
   const hydrated = useHydrated();
   const badges = hydrated ? liveBadges : { needsReview: 0, running: 0, approvals: 0 };
-  const { can } = usePermissions();
-  const groups = hydrated ? visibleNavGroups(can) : [];
-  // PER-F07 (fix-h-2026-10-18): rarely used entries wait under each group's "Daha fazla" (open while one is the current
-  // page); the icon rail keeps every entry, it has no room for a disclosure
+  const groups = useNavTree();
+  const reduce = useReduce();
   const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const current = currentHref(pathname, search, groups.flatMap((g) => g.items.map((i) => i.href)));
+  const badgeName = (item: NavItem, count: number) => (item.badge && count > 0 ? `, ${t(item.badge === "needsReview" ? "nav.needsReview" : item.badge === "approvals" ? "wave1.nav.approvalsOpen" : "nav.running", { count })}` : "");
+
+  const onHubKey = (id: string, hasChildren: boolean) => (e: ReactKeyboardEvent) => {
+    if (!hasChildren) return;
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      setOpened((o) => ({ ...o, [id]: true }));
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      setOpened((o) => ({ ...o, [id]: false }));
+    }
+  };
+
   return (
-    <>
-      {groups.map((group) => {
-        // a disclosure that hides one or two rows saves nothing ("Daha fazla (1)"): only three or more wait under it
-        const tagged = group.items.filter((i) => i.more);
-        const rare = collapsed || tagged.length < RARE_MIN ? [] : tagged;
-        const rareActive = rare.some((i) => isActive(pathname, search, i.href));
-        const showRare = rareActive || !!opened[group.labelKey];
-        const shown = rare.length === 0 ? group.items : group.items.filter((i) => !i.more || showRare);
+    <ul className={cn("flex flex-col", collapsed ? "items-center gap-1" : "gap-4")} data-testid="nav-tree">
+      {groups.map(({ hub, children }) => {
+        const key = `${hub.id}:${hub.href}`;
+        // a child with the hub's own href (Takvim under the planners' Rezervasyon, İçe aktar under Veri) is the
+        // current row on that page; the hub label only opens (one aria-current, one pill)
+        const hubCurrent = current === hub.href && !children.some((c) => c.href === hub.href);
+        const childCurrent = !hubCurrent && children.some((c) => c.href === current);
+        const inside = hubCurrent || childCurrent;
+        const hasChildren = !collapsed && children.length > 0;
+        const open = hasChildren && (inside || opened[hub.id] === true) && opened[hub.id] !== false;
+        const count = hub.badge ? badges[hub.badge] : 0;
+        const label = t(hub.labelKey);
+        const aria = `${label}${badgeName(hub, count)}`;
+        const listId = `nav-children-${hub.id}`;
+        const link = (
+          <Link
+            href={hub.href}
+            aria-current={hubCurrent ? "page" : undefined}
+            aria-label={aria}
+            data-testid={`nav-hub-${hub.id}`}
+            data-tour={tourAnchorFor(hub.href)}
+            data-open={hasChildren ? open : undefined}
+            onClick={onNavigate}
+            onKeyDown={onHubKey(hub.id, hasChildren)}
+            className={cn(ROW, "font-medium", inside && !hubCurrent && "text-label-1", collapsed && "size-10 flex-none justify-center px-0")}
+          >
+            {hubCurrent ? <ActivePill /> : null}
+            <span className={cn("relative flex text-label-2", hubCurrent && "text-tint-text")}>
+              <hub.icon aria-hidden />
+              {collapsed && count > 0 ? <span aria-hidden data-testid="nav-dot" className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-tint ring-2 ring-(--mat-chrome-solid)" /> : null}
+            </span>
+            {collapsed ? (
+              <span className="sr-only">{label}</span>
+            ) : (
+              <>
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                {count > 0 ? <span className="type-footnote font-normal text-label-3 tabular-nums">{count}</span> : null}
+                {hub.key ? (
+                  <span className="hidden text-label-3 group-hover/nav-row:inline-flex group-focus-visible/nav-row:inline-flex pointer-coarse:!hidden">
+                    <KbdHint keys={["G", hub.key.toUpperCase()]} sequence thenLabel={t("glass.shell.then")} />
+                  </span>
+                ) : null}
+              </>
+            )}
+          </Link>
+        );
         return (
-        <SidebarGlassSection key={group.labelKey} title={collapsed ? undefined : t(group.labelKey)} aria-label={collapsed ? t(group.labelKey) : undefined}>
-          {shown.map((item) => {
-            const active = isActive(pathname, search, item.href);
-            const count = item.badge ? badges[item.badge] : 0;
-            const label = t(item.labelKey);
-            const aria = item.badge && count > 0 ? `${label}, ${t(item.badge === "needsReview" ? "nav.needsReview" : item.badge === "approvals" ? "wave1.nav.approvalsOpen" : "nav.running", { count })}` : label;
-            const props = {
-              active,
-              icon: collapsed && count > 0 ? (
-                // the rail has no room for a number: a dot on the icon (the count is in the name and the tooltip)
-                <span className="relative flex">
-                  <item.icon aria-hidden />
-                  <span aria-hidden data-testid="nav-dot" className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-tint ring-2 ring-(--mat-chrome-solid)" />
-                </span>
+          <li key={key} className="relative isolate flex min-w-0 flex-col gap-px">
+            <div className="flex min-w-0 items-center">
+              {collapsed ? (
+                <Tooltip>
+                  <TooltipTrigger render={link} />
+                  <TooltipContent side="right">
+                    <span className="block font-medium">{aria}</span>
+                    {children.filter((c) => c.href !== hub.href).map((c) => (
+                      <span key={c.href} className="block text-label-2">{t(c.labelKey)}</span>
+                    ))}
+                  </TooltipContent>
+                </Tooltip>
               ) : (
-                <item.icon aria-hidden />
-              ),
-              count: !collapsed && count > 0 ? count : undefined,
-              hint: !collapsed && item.key ? <KbdHint keys={["G", item.key.toUpperCase()]} sequence thenLabel={t("glass.shell.then")} /> : undefined,
-              "aria-label": aria,
-              "data-testid": navTestId(item.href),
-              "data-tour": tourAnchorFor(item.href),
-              onClick: onNavigate,
-              className: cn(collapsed && "mx-auto size-10 justify-center px-0"),
-              children: collapsed ? <span className="sr-only">{label}</span> : (
-                <>
-                  {label}
-                  <NewBadge href={item.href} />
-                </>
-              ),
-            };
-            if (!collapsed) return <SidebarGlassItem key={item.href} {...props} render={<Link href={item.href} />} />;
-            // collapsed: the tooltip root has no DOM, so the <li> stays a direct child of the list
-            return (
-              <Tooltip key={item.href}>
-                <SidebarGlassItem {...props} render={<TooltipTrigger render={<Link href={item.href} />} />} />
-                <TooltipContent side="right">{aria}</TooltipContent>
-              </Tooltip>
-            );
-          })}
-          {rare.length && !rareActive ? (
-            <li>
-              <BareButton
-                aria-expanded={showRare}
-                onClick={() => setOpened((o) => ({ ...o, [group.labelKey]: !o[group.labelKey] }))}
-                className="flex h-8 w-full items-center gap-2.5 rounded-[10px] px-2.5 type-footnote font-medium text-label-2 transition-colors duration-(--dur-fast) hover:bg-fill-3 hover:text-label-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) pointer-coarse:min-h-11"
-                data-testid={`nav-more-${group.labelKey.replace(/\./g, "-")}`}
+                link
+              )}
+              {hasChildren ? (
+                <BareButton
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={listId}
+                  aria-label={t("nav.children", { hub: label })}
+                  onClick={() => setOpened((o) => ({ ...o, [hub.id]: !open }))}
+                  data-testid={`nav-toggle-${hub.id}`}
+                  className="flex size-8 shrink-0 items-center justify-center rounded-[10px] text-label-3 transition-colors duration-(--dur-fast) hover:bg-fill-3 hover:text-label-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) pointer-coarse:size-11"
+                >
+                  <ChevronRight aria-hidden className={cn("size-4 transition-transform duration-(--dur-fast) motion-reduce:transition-none", open && "rotate-90")} />
+                </BareButton>
+              ) : null}
+            </div>
+            {open ? (
+              // §4.1 motion: a 120 ms fade says where the rows came from; no height animation, reduced motion: end state
+              <motion.ul
+                id={listId}
+                initial={reduce ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={reduce ? { duration: 0 } : { ...tween.fadeOut, duration: 0.12 }}
+                className="flex flex-col gap-px"
+                data-testid={listId}
               >
-                <ChevronDown aria-hidden className={cn("size-4 shrink-0 transition-transform", showRare && "rotate-180")} />
-                {showRare ? t("nav.less") : t("nav.more", { n: rare.length })}
-              </BareButton>
-            </li>
-          ) : null}
-        </SidebarGlassSection>
+                {children.map((child) => {
+                  const active = child.href === current && !hubCurrent;
+                  const childCount = child.badge ? badges[child.badge] : 0;
+                  const childLabel = t(child.labelKey);
+                  return (
+                    <li key={child.href} className="relative isolate flex min-w-0 flex-col gap-px">
+                      {child.heading ? <span className="px-2.5 pt-2 pb-1 pl-9 type-caption font-semibold tracking-[0.02em] text-label-3">{t(child.heading)}</span> : null}
+                      <Link
+                        href={child.href}
+                        aria-current={active ? "page" : undefined}
+                        aria-label={`${childLabel}${badgeName(child, childCount)}`}
+                        data-testid={`nav-child-${childSlug(child.href)}`}
+                        data-tour={tourAnchorFor(child.href)}
+                        onClick={onNavigate}
+                        className={cn(ROW, "pl-9 font-normal text-label-2")}
+                      >
+                        {active ? <ActivePill /> : null}
+                        <span className="min-w-0 flex-1 truncate">
+                          {childLabel}
+                          <NewBadge href={child.href} />
+                        </span>
+                        {childCount > 0 ? <span className="type-footnote text-label-3 tabular-nums">{childCount}</span> : null}
+                        {child.key ? (
+                          <span className="hidden text-label-3 group-hover/nav-row:inline-flex group-focus-visible/nav-row:inline-flex pointer-coarse:!hidden">
+                            <KbdHint keys={["G", child.key.toUpperCase()]} sequence thenLabel={t("glass.shell.then")} />
+                          </span>
+                        ) : null}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </motion.ul>
+            ) : null}
+          </li>
         );
       })}
-    </>
+    </ul>
   );
 }
 
@@ -158,10 +282,10 @@ export function Sidebar() {
   const { t } = useI18n();
   const toggleLabel = collapsed ? t("nav.expand") : t("nav.collapse");
   const tintOnly = useTintOnlyChrome();
-  // the dashboard is planning data: people without planning.view go home to their bookings (no 403)
+  // the home: planners /dashboard, anyone who may book /reserve, otherwise the bookings grid (§3.1)
   const { can, me } = usePermissions();
   const hydrated = useHydrated();
-  const home = hydrated && me && !can("planning.view") ? "/bookings" : "/dashboard";
+  const home = hydrated && me ? homeHref(can) : "/dashboard";
   // the current page's row is always in view (on /admin at 900 px tall it sat below the fold of the nav list);
   // centred, so the checklist card that mounts in the footer afterwards cannot cover it again
   const content = useRef<HTMLDivElement>(null);
@@ -169,7 +293,7 @@ export function Sidebar() {
   useEffect(() => {
     if (!hydrated) return;
     // the nav list scrolls itself (never the page): the row is brought to the list's middle, again when the list
-    // changes size in the first two seconds (the checklist card and the "Daha fazla" rows mount after the first frame)
+    // changes size in the first two seconds (the checklist card and the open hub's children mount after the first frame)
     const list = content.current;
     if (!list) return;
     const centre = () => {
