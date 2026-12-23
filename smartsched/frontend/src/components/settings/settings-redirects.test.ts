@@ -18,7 +18,7 @@ describe("settings redirects", () => {
     expect(settingsRedirect("sso")).toBe("/admin/authentication#sso");
     expect(settingsRedirect("signin-security")).toBe("/admin/authentication#signin-security");
     expect(settingsRedirect("channels")).toBe("/admin/email#channels");
-    expect(settingsRedirect("ai")).toBe("/admin/integrations?area=ai#ai-key");
+    expect(settingsRedirect("ai")).toBe("/admin/ai#ai-key");
     expect(settingsRedirect("integrations")).toBe("/admin/integrations?area=calendar&setup=calendar.push");
   });
 

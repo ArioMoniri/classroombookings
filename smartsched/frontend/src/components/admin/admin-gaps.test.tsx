@@ -127,7 +127,9 @@ describe("Kurulum sections (ia-simplify §3.3)", () => {
     expect(setupSectionFor("/admin/holidays")?.group).toBe("calendar");
     expect(setupSectionFor("/admin/users/12")?.id).toBe("users");
     expect(setupSectionFor("/admin")).toBeUndefined();
-    expect(setupSectionFor("/admin/planning")).toBeUndefined();
+    // IA lane C: Planlama ayarları is a page of the Planlama section (its cards are ⌘K rows)
+    expect(setupSectionFor("/admin/planning")?.group).toBe("planning");
+    expect(setupSectionFor("/admin/planning")?.cardAnchors?.map((c) => c.id)).toEqual(["solver", "relaxation", "slot-display", "learning", "import"]);
     expect(routeRequirement("/admin/integrations")).toEqual(["setup.settings", "planning.admin"]);
     // CRBS parity: the requirements of the old pages are unchanged
     expect(ADMIN_SECTIONS.find((s) => s.id === "weeks")?.permission).toEqual(["setup.timetable_weeks", "planning.edit"]);

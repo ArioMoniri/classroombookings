@@ -1,4 +1,5 @@
 import { ADMIN_NAV_ITEMS, ADMIN_SECTION_NAV_ITEMS } from "@/components/admin/nav-items";
+import { GROUP_LABEL_KEY, setupSectionFor } from "@/components/admin/wave1-sections";
 import type { MessageKey } from "@/lib/i18n";
 import { ALL_NAV_ITEMS, NAV_HUBS } from "./nav-config";
 
@@ -80,12 +81,19 @@ export function breadcrumbs(pathname: string, t: (key: MessageKey, vars?: Record
     return [{ href: "/moderation/me", label: t("crbs.nav.myRequests"), current: true }];
   }
   const out: Crumb[] = [];
+  // ia-simplify §3.3 (lane B): a setup page sits under one of the six Kurulum sections, so its trail reads
+  // "Kurulum › Takvim › Tatiller"; the section crumb opens the index scrolled to that section (the rail's link)
+  const setupSection = parts[0] === "admin" && parts.length > 1 ? setupSectionFor(pathname) : undefined;
   parts.forEach((seg, i) => {
     const href = `/${parts.slice(0, i + 1).join("/")}`;
     const current = i === parts.length - 1;
     if (SILENT_PARENTS.has(href) && !current) return;
     const key = PAGE_TITLES.get(href) ?? PATH_LABELS.get(href) ?? PARENT_LABELS.get(href) ?? SEGMENT_LABELS[seg];
-    if (key) return out.push({ href, label: t(key), current });
+    if (key) {
+      out.push({ href, label: t(key), current });
+      if (i === 0 && setupSection) out.push({ href: `/admin#grp-${setupSection.group}`, label: t(GROUP_LABEL_KEY[setupSection.group]), current: false });
+      return;
+    }
     const parent = out.at(-1);
     if (isId(seg) && parent) {
       const detail = DETAIL_LABELS[parent.href];

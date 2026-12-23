@@ -316,7 +316,7 @@ async def readiness(session: AsyncSession, *, turn_available: bool = True) -> di
                 "info",
                 "Dosyadan veri aktarımı kapalı: dosyalar yalnızca yerelde okunur (varsayılan).",
                 "File intake is off: files are read locally only (the default).",
-                fix=_link("/settings?tab=ai"),
+                fix=_link("/admin/ai#ai-policy"),
             )  # fmt: skip
         )
 

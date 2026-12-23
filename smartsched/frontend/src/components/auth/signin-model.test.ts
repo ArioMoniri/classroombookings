@@ -84,9 +84,11 @@ describe("doorsFor (§4.3, §6.5, §12)", () => {
 });
 
 describe("small helpers", () => {
-  it("homeFor: planners the dashboard, others bookings", () => {
+  it("homeFor: planners the dashboard, bookers the quick reservation (ia-simplify §3.1), viewers the grid", () => {
     expect(homeFor(["planning.view"])).toBe("/dashboard");
-    expect(homeFor(["book_single.create"])).toBe("/bookings");
+    expect(homeFor(["book_single.create"])).toBe("/reserve");
+    expect(homeFor(["book_recur.create"])).toBe("/reserve");
+    expect(homeFor(["room.view"])).toBe("/bookings");
   });
   it("retryMinutes rounds Retry-After seconds up", () => {
     expect(retryMinutes("61")).toBe(2);

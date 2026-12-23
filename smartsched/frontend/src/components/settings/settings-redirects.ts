@@ -9,8 +9,8 @@ export const SETTINGS_TAB_REDIRECTS = {
   users: "/admin/users",
   // PER-F07 (fix-h-2026-10-18): Rezervasyon kuralları sits next to Onay kuralları
   "booking-rules": "/admin/booking-rules",
-  // interim home of the key, model and AI-policy cards (target: /admin/ai, AI lane); see ai-settings.tsx
-  ai: "/admin/integrations?area=ai#ai-key",
+  // the key, model and AI-policy cards sit on Yapay zekâ › Genel bakış below the readiness checklist (ai-settings.tsx)
+  ai: "/admin/ai#ai-key",
   solver: "/admin/planning#solver",
   import: "/admin/planning#import",
   slots: "/admin/planning#slot-display",

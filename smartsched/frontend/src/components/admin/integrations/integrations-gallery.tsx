@@ -19,7 +19,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Alert, ConfirmDialog, Loading, NoAccess, PageTitle } from "@/components/admin/kit";
-import { AiSettingsCards } from "@/components/settings/ai-settings";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -279,8 +278,6 @@ function AreaSection({
               {t("integrations.ai.open")}
             </Link>
           </p>
-          {/* IA lane C: the former Ayarlar › Yapay zekâ cards (#ai-key, #ai-model, #ai-policy); target home /admin/ai */}
-          <AiSettingsCards />
         </>
       ) : null}
     </section>

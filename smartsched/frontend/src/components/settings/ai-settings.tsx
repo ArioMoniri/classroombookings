@@ -2,8 +2,8 @@
 /**
  * The organisation's Anthropic key, default model and AI policy (KVKK) as one card group. IA lane C
  * (docs/design/v3/ia-simplify-2026-12.md §3.3): formerly Ayarlar › Yapay zekâ (`/settings?tab=ai`, redirected).
- * Interim host: Kurulum › Entegrasyonlar › Yapay zekâ (`/admin/integrations?area=ai#ai-key`); the target home is
- * /admin/ai (components/admin/ai/**, owned by the AI lane) — moving the group there is a one-import follow-up.
+ * Home: Kurulum › Yapay zekâ › Genel bakış (`/admin/ai#ai-key`, components/admin/ai/overview-tab.tsx), below the
+ * readiness checklist; the integrations gallery's AI area links there.
  * Anchors: `ai-key`, `ai-model`, `ai-policy` (scroll-margin 64 px). Test ids unchanged: `save-key`, `save-model`,
  * `test-key`, `test-key-typed`, `api-key-masked`, `model-needs-key`, `ai-policy-confirm`.
  */

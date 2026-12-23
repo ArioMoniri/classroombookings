@@ -623,7 +623,7 @@
   steps:
     tr: ["Kullanıcı menüsünden Tercihler'i açın."]
     en: ["Open Preferences from the user menu."]
-  permission: [planning.admin, setup.settings]
+  permission: []
   actions: []
   since: "2026.10"
 

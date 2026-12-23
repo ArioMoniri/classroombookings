@@ -57,7 +57,7 @@ describe("settings index", () => {
       "/admin/planning": readFileSync(join(process.cwd(), "src/components/admin/planning-settings.tsx"), "utf8"),
       "/admin/authentication": readFileSync(join(process.cwd(), "src/components/admin/ldap-settings.tsx"), "utf8"),
       "/admin/email": readFileSync(join(process.cwd(), "src/components/admin/email-settings.tsx"), "utf8"),
-      "/admin/integrations": readFileSync(join(process.cwd(), "src/components/settings/ai-settings.tsx"), "utf8"),
+      "/admin/ai": readFileSync(join(process.cwd(), "src/components/settings/ai-settings.tsx"), "utf8"),
       "/settings": readFileSync(join(process.cwd(), "src/components/settings/settings-view.tsx"), "utf8"),
     };
     for (const c of SETTINGS_INDEX) {

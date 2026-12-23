@@ -2,11 +2,13 @@
 /**
  * Yapay zekâ › Genel bakış: "is anything wrong?" in one screen — this month's KPIs, the org budget meter, each
  * provider's status, the top users and the latest refusals, each with a way to the tab that explains it. First the
- * readiness checklist (owner report 2026-12): why AI is off, with the repair for each gate inline.
+ * readiness checklist (owner report 2026-12): why AI is off, with the repair for each gate inline, then the
+ * organisation's key, model and AI-policy cards (#ai-key, #ai-model, #ai-policy; IA lane C, formerly Ayarlar › Yapay zekâ).
  */
 import { Alert, Loading } from "@/components/admin/kit";
 import { BarList } from "@/components/ui/bar-list";
 import { Button } from "@/components/ui/button";
+import { AiSettingsCards } from "@/components/settings/ai-settings";
 import { Card } from "@/components/ui/card";
 import { useAiProviders, useAiRefusals, useAiSummary, useAiUsage } from "@/lib/api/ai-admin";
 import type { MessageKey } from "@/lib/i18n";
@@ -36,6 +38,7 @@ export function OverviewTab({ go }: { go: (tab: string) => void }) {
   return (
     <div className="flex flex-col gap-4" data-testid="ai-overview">
       <ReadinessCard go={go} />
+      <AiSettingsCards />
       {org.state === "hard" || org.state === "soft" ? (
         <Alert tone={org.state === "hard" ? "error" : "warning"} testId="ai-org-banner">
           {t(org.state === "hard" ? "aiAdmin.banner.orgHard" : "aiAdmin.banner.orgSoft", { pct: String(Math.round(org.pct ?? 0)) })}
