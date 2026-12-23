@@ -58,20 +58,72 @@ log = logging.getLogger(__name__)
 PRE_STREAM_WAIT_S = 15.0
 
 NO_KEY = "No Anthropic API key is configured. An admin can add one under Settings > AI (Ayarlar > Yapay zekâ)."
+#: where an administrator sees every gate and its repair (``GET /ai/admin/readiness``, the card on /admin/ai)
+READINESS_HREF = "/admin/ai"
+
+
+def not_configured(exc: AIConfigError) -> HTTPException:
+    """409 with a coded, bilingual detail (the shape of ``AIGuardError`` / ``ai_admin._err``): which provider the
+    feature resolves to, why it cannot serve (``no_key`` · ``disabled`` · ``provider``), who fixes it and where.
+    Before, this was one English sentence about an Anthropic key, shown as-is in a Turkish UI even when the route
+    pointed at another provider or the provider was merely switched off."""
+    from app.ai.context import FEATURE_LABELS
+    from app.ai.providers import PROVIDERS
+
+    provider = exc.provider or "anthropic"
+    spec = PROVIDERS.get(provider)
+    label_tr, label_en = (spec.label_tr, spec.label_en) if spec else (provider, provider)
+    feat_tr, feat_en = FEATURE_LABELS.get(exc.feature or "", ("Yapay zekâ", "AI"))
+    texts = {
+        "disabled": (
+            f"{feat_tr} şu an kullanılamıyor: {label_tr} sağlayıcısı kapalı. "
+            "Yöneticiniz Yönetim › Yapay zekâ'dan açar.",
+            f"{feat_en} is not available: the provider {label_en} is switched off. "
+            "Your administrator turns it on under Admin › AI.",
+        ),
+        "provider": (
+            f"{feat_tr} şu an kullanılamıyor: {label_tr} sağlayıcısının ayarı hatalı. "
+            "Yöneticiniz Yönetim › Yapay zekâ'dan düzeltir.",
+            f"{feat_en} is not available: the provider {label_en} is misconfigured. "
+            "Your administrator fixes it under Admin › AI.",
+        ),
+        "no_key": (
+            f"{feat_tr} şu an kullanılamıyor: {label_tr} için kayıtlı anahtar yok. "
+            "Yöneticiniz Yönetim › Yapay zekâ › Sağlayıcılar'dan ekler.",
+            f"{feat_en} is not available: no key is saved for {label_en}. "
+            "Your administrator adds one under Admin › AI › Providers.",
+        ),
+    }
+    tr, en = texts.get(exc.cause, texts["no_key"])
+    return HTTPException(
+        409,
+        {
+            "code": "ai_not_configured",
+            "message": en,
+            "message_en": en,
+            "message_tr": tr,
+            "provider": provider,
+            "feature": exc.feature,
+            "cause": exc.cause,
+            "who": "admin",
+            "fix_href": READINESS_HREF,
+            "detail_en": redact_keys(str(exc))[:200],
+        },
+    )
 
 
 async def _client(db: AsyncSession) -> AIClient:
     try:
         return await get_client(db)
     except AIConfigError as exc:
-        raise HTTPException(409, NO_KEY) from exc
+        raise not_configured(exc) from exc
 
 
 def _ai_error(exc: Exception) -> HTTPException:
     if isinstance(exc, AIRefusal):
         return HTTPException(422, f"The model declined this request ({exc.category or 'unspecified'}).")
     if isinstance(exc, AIConfigError):
-        return HTTPException(409, NO_KEY)
+        return not_configured(exc)
     if isinstance(exc, AIUpstreamError):  # our own short texts (client.py), never the upstream body
         return HTTPException(502, redact_keys(str(exc))[:300])
     return HTTPException(502, "the AI service failed; try again later")

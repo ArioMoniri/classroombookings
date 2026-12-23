@@ -2194,6 +2194,7 @@
       "subtitleUser": "Language, appearance and accessibility."
     },
     "chat": {
+      "notConfigured": "AI is not switched on for this installation yet.", "openAdmin": "Fix it under Admin › AI",
       "toolPending": "{name}…",
       "toolDone": "{name} done",
       "toolFailed": "{name} failed",
@@ -5447,6 +5448,18 @@
     }
   },
   "aiAdmin": {
+    "readiness": {
+      "title": "Readiness",
+      "lead": "Every gate between the saved key and an AI answer; the fix for a missing one sits next to it.",
+      "ready": "AI is ready", "notReady": "{n} missing",
+      "allOk": "Every gate is open: chat, the helper and file intake can answer with AI.",
+      "showAll": "Show all ({n})", "showOpen": "Show only what is missing", "open": "Open", "openKvkk": "Open the KVKK decision",
+      "applied": "Applied; the list is refreshed.", "failed": "Could not be applied.",
+      "state": {"ok": "ok", "fail": "missing", "warn": "warning", "info": "note"},
+      "who": {"admin": "An administrator fixes this.", "kvkk": "The institution's KVKK decision; not changed from this screen.", "server": "Needs a server update.", "person": "The person switches it on."},
+      "gate": {"key": "API key", "provider": "Provider on", "routes": "Features routed to a model", "helper_enabled": "Helper on", "helper_mode": "Helper in AI mode", "turn": "Turn loop", "kvkk_personal": "Personal-data consent (KVKK)", "budget": "Monthly budget", "intake": "File intake"},
+      "action": {"route_helper": "Route the helper", "helper_enable": "Switch the helper on", "helper_ai_mode": "Put it in AI mode", "enable_provider": "Switch the provider on"}
+    },
     "nav": "AI",
     "title": "AI administration",
     "lead": "Choose providers and models, watch usage and limits, set the guardrails.",

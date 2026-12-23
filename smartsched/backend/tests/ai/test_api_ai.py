@@ -35,7 +35,7 @@ async def test_409_without_key_and_planner_role_required(client, fake_sdk):
         (f"/api/v1/terms/{sd.term_id}/elicit", {"text": "TIP derslikleri sadece Tıp için", "lang": "tr"}),
     ):
         r = await client.post(path, json=body, headers=h)
-        assert r.status_code == 409 and "Settings > AI" in r.json()["detail"], (path, r.text)
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "ai_not_configured", (path, r.text)
     r = await client.post(
         f"/api/v1/terms/{sd.term_id}/preferences/upload",
         files={"file": ("a.txt", b"PHAR 240 A 206", "text/plain")},
