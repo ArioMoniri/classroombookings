@@ -1196,7 +1196,8 @@
       "label": "Apply to",
       "one": "This date",
       "future": "This and later",
-      "all": "Whole series"
+      "all": "Whole series",
+      "count": "{n, plural, one {# date} other {# dates}}"
     },
     "cancel": {
       "title": "Cancel this booking?",
@@ -1208,7 +1209,8 @@
       "doneReason": "{n} booking(s) cancelled · Reason: {reason}",
       "replacedBySeries": "Replaced by series #{id}",
       "kept": "{n} left as they were",
-      "reasonHintOwn": "Kept with the cancelled booking and shown on its card."
+      "reasonHintOwn": "Kept with the cancelled booking and shown on its card.",
+      "confirmN": "Cancel {n, plural, one {# booking} other {# bookings}}"
     },
     "status": {
       "booked": "Booked",
@@ -3197,6 +3199,7 @@
       "undoTitle": "Undo {action}?",
       "undoBody": "The booking is put back as it was. Conflicts are checked again.",
       "undoneN": "{n, plural, one {# booking restored} other {# bookings restored}}",
+      "undoneToast": "Undone: booking #{id}",
       "programUndoBody": "Everything this creation wrote (sections and their requests, new courses, new people, the programme, the faculty) is archived and its rules are turned off. Runs and the published plan do not change.",
       "programUndone": "Programme undone",
       "archivedLine": "Archived: {parts}",

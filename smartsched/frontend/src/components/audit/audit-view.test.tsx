@@ -77,7 +77,7 @@ describe("audit undo · flow-loop round 2 (#43)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Geri al" }));
     // the undo answered; the list refetch is still pending (state.gate holds it)
     await waitFor(() => expect(state.toasts).toHaveLength(1));
-    expect(state.toasts[0]).toMatch(/geri al/i);
+    expect(state.toasts[0]).toBe("Geri alındı: rezervasyon #6");
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(state.gate).not.toBeNull();
     state.gate!();

@@ -272,8 +272,8 @@ export function scopeCounts(series: readonly Pick<BookingOut, "date" | "status">
 function ScopePicker({ value, onChange, booking, counts }: { value: Scope; onChange: (s: Scope) => void; booking: BookingDetail; counts?: Record<Scope, number> | null }) {
   const { t } = useI18n();
   if (!booking.series_id) return null;
-  // "Bu ve sonrakiler (2)": the number alone, language-neutral (a "{n} tarih" key is FE-1's to add this round)
-  const label = (key: MessageKey, scope: Scope) => (counts ? `${t(key)} (${counts[scope]})` : t(key));
+  // #44: "Bu tarih (1)", "Bu ve sonrakiler (2 tarih)", "Tüm seri (5 tarih)": the counts the scope takes
+  const label = (key: MessageKey, scope: Scope) => (counts ? `${t(key)} (${scope === "one" ? counts.one : t("crbs.scope.count", { n: counts[scope] })})` : t(key));
   return (
     <Field label={t("crbs.scope.label")}>
       <SegmentedControl<Scope>
@@ -439,7 +439,7 @@ function CancelDialog({ booking: b, series, open, onOpenChange, onCancelled, fmt
       title={t("crbs.cancel.title")}
       description={t("crbs.cancel.body", { room: b.room_name, date: fmt.weekday(b.date), period: b.period_name ?? "" })}
       // #44: the confirm repeats the number of dates the chosen scope takes ("2 rezervasyonu iptal et")
-      confirmLabel={counts ? t("crbs.mine.cancelSelected", { n: counts[scope] }) : t("crbs.cancel.confirm")}
+      confirmLabel={counts ? t("crbs.cancel.confirmN", { n: counts[scope] }) : t("crbs.cancel.confirm")}
       destructive
       busy={cancel.isPending}
       onConfirm={() => {

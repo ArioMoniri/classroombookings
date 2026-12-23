@@ -91,11 +91,11 @@ describe("booking detail sheet · flow-loop round 2", () => {
     await user.click(await screen.findByTestId("booking-cancel"));
     const dialog = await screen.findByRole("alertdialog");
     const group = within(dialog).getByRole("tablist", { name: "Uygulanacak" });
-    await waitFor(() => expect(within(group).getByRole("tab", { name: "Bu ve sonrakiler (2)" })).toBeInTheDocument());
+    await waitFor(() => expect(within(group).getByRole("tab", { name: "Bu ve sonrakiler (2 tarih)" })).toBeInTheDocument());
     expect(within(group).getByRole("tab", { name: "Bu tarih (1)" })).toBeInTheDocument();
-    expect(within(group).getByRole("tab", { name: "Tüm seri (5)" })).toBeInTheDocument();
+    expect(within(group).getByRole("tab", { name: "Tüm seri (5 tarih)" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "1 rezervasyonu iptal et" })).toBeInTheDocument();
-    await user.click(within(group).getByRole("tab", { name: "Bu ve sonrakiler (2)" }));
+    await user.click(within(group).getByRole("tab", { name: "Bu ve sonrakiler (2 tarih)" }));
     expect(within(dialog).getByRole("button", { name: "2 rezervasyonu iptal et" })).toBeInTheDocument();
   });
 
