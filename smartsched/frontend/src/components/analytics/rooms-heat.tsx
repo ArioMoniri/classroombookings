@@ -80,7 +80,9 @@ function Summary({ data, query }: { data: RoomHeatmap; query: RoomHeatQuery }) {
         <p className="type-callout text-label-2 tnum">{t("analytics.overallDetail", { occupied: n(tot.occupied), free: n(tot.capacity - tot.blocked), rooms: n(data.overall.rooms), withBlocks: pctLabel(tot.pct_with_blocks, locale) })}</p>
         <span className="ml-auto"><CsvButton href={csvHref.rooms(query)} label={t("analytics.csv")} testId="heat-csv" /></span>
       </div>
-      <p className="type-footnote text-label-2" data-testid="heat-source-note">
+      {/* run labels carry workbook file names (one unbreakable word): they may break anywhere, or at a 32 px root the
+          line is wider than a phone (perf round 1, 2026-12-23) */}
+      <p className="type-footnote text-label-2 [overflow-wrap:anywhere]" data-testid="heat-source-note">
         {data.source === "board" ? t("analytics.fromBoard", { runs: data.runs.map((r) => `#${r.run_id}${r.label ? ` ${r.label}` : ""}`).join(", ") || t("analytics.noPublished") }) : t("analytics.fromRun", { run: data.runs.map((r) => `#${r.run_id}${r.label ? ` ${r.label}` : ""}`).join(", ") })}
         {" · "}
         {data.scope === "week" ? t("analytics.weeksOne", { n: data.weeks.join(", ") }) : t("analytics.weeksMany", { n: n(data.weeks.length) })}

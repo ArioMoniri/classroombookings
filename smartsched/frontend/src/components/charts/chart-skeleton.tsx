@@ -7,7 +7,7 @@ import "./chart-card.css";
 
 const HEIGHTS = [46, 62, 38, 74, 55, 68, 42];
 
-export function ChartSkeleton({ height = 240, testId = "chart-skeleton" }: { height?: number; testId?: string }) {
+export function ChartSkeleton({ height = 240, testId = "chart-skeleton" }: { height?: number | string; testId?: string }) {
   const reduce = useReduce();
   return (
     <div aria-hidden data-testid={testId} data-pulse={reduce ? "false" : "true"} className="ch-skel flex w-full items-end gap-2 px-2 pb-6" style={{ height }}>

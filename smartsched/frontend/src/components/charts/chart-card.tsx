@@ -228,6 +228,8 @@ export function ChartCard<R>(props: ChartCardProps<R>) {
 
   const Heading = `h${headingLevel}` as "h3";
   const showPlot = ready && !tooFew && !tableMode;
+  // while loading, the menu and the footer keep their room (they come with every ready chart)
+  const reserve = shownState === "loading";
 
   return (
     <figure
@@ -252,11 +254,20 @@ export function ChartCard<R>(props: ChartCardProps<R>) {
             {state === "loading" ? <Skeleton className="inline-block h-[1lh] w-3/4 align-middle" /> : <SwapText text={summary} reduce={reduce} />}
           </p>
         </div>
-        {period || ready ? (
+        {period || ready || reserve ? (
           <div className="flex items-center gap-2 max-md:w-full">
             {period ? (
               <div data-chart-period className="max-md:flex-1">
                 <PeriodPicker id={id} value={period.value} options={period.options} onChange={period.onChange} label={period.label ?? t("charts.period.label")} />
+              </div>
+            ) : null}
+            {reserve ? (
+              // the menu's room while loading (perf round 1, 2026-12-23: on a phone this row and the footer landed with the
+              // data and moved the dashboard hero by 112 px); hidden from everyone until the real menu takes its place
+              <div data-chart-menu-reserved aria-hidden className="invisible">
+                <IconButton size="md" label={t("charts.menu")} disabled tabIndex={-1}>
+                  <Ellipsis aria-hidden />
+                </IconButton>
               </div>
             ) : null}
             {ready ? (
@@ -350,7 +361,8 @@ export function ChartCard<R>(props: ChartCardProps<R>) {
               data-renderer={renderer}
               data-testid={`chart-plot-${id}`}
             >
-              <div aria-hidden="true">{inView ? plot : <ChartSkeleton height={height} />}</div>
+              {/* a box of the plot height: the lazy chunk's skeleton and the engine's canvas fill it, nothing below moves */}
+              <div aria-hidden="true" style={{ height }}>{inView ? plot : <ChartSkeleton height={height} />}</div>
             </div>
           ) : null}
           {showPlot && onSelect && selectHint ? (
@@ -363,6 +375,17 @@ export function ChartCard<R>(props: ChartCardProps<R>) {
 
       {ready ? <ChartTable id={id} caption={caption} model={model} visible={tableMode || tooFew} /> : null}
 
+      {reserve ? (
+        // the footer's room while loading: the same two buttons, invisible and inert, so the row is already there
+        <div data-chart-footer-reserved aria-hidden className="invisible flex flex-wrap items-center gap-2 max-md:[&>[data-slot=button]]:flex-1">
+          <Button variant="secondary" size="md" disabled tabIndex={-1}>
+            {t("charts.showTable")}
+          </Button>
+          <Button variant="secondary" size="md" disabled tabIndex={-1}>
+            {t("charts.download")}
+          </Button>
+        </div>
+      ) : null}
       {ready ? (
         <div data-chart-footer className="flex flex-wrap items-center gap-2 max-md:[&>[data-slot=button]]:flex-1">
           {!tooFew ? (

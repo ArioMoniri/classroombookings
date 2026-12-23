@@ -116,14 +116,14 @@ export function InvigilationView() {
       </section>
 
       {runs.isError ? <Alert tone="error">{errorText(runs.error, lang)}</Alert> : null}
-      {/* F-MB-1 (CLS 0.12 at 390): the board-run notice comes with the panel, so it never lands above the placeholder */}
-      {!panelLoading && run && tab === "plans" && isBoardRun(run) ? (
-        <BoardRunNotice run={run} exams={exams} canEdit={canEdit} termName={term?.id === run.term_id ? term.name : (run.term_code ?? "")} onSwitch={(id) => go({ run: String(id), plan: null, person: null })} />
-      ) : null}
+      {/* The four states below carry keys (perf round 1, 2026-12-23: CLS 0.157 at 390): without them React reused the
+          placeholder's <div> for the panel, so Chrome saw one element move 236 px (the notice's height) and the panel
+          start below the placeholder's top. The board-run notice is the panel's first row (F-MB-1: it comes with the
+          panel), so the panel's top edge is the placeholder's top edge and nothing visible moves when the data lands. */}
       {panelLoading ? (
         // mobile-b phase 2 (CLS 0.39–0.56): one placeholder of the panel's height until the runs and the plans are in,
         // instead of "Plan yok" flashing and the list and the detail pushing each other down
-        <div className="grid min-h-[60dvh] min-w-0 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]" aria-busy="true" data-testid="invig-loading">
+        <div key="loading" className="grid min-h-[60dvh] min-w-0 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]" aria-busy="true" data-testid="invig-loading">
           <div className="flex flex-col gap-2">
             <Skeleton className="h-6 w-32" />
             <Skeleton className="h-24 w-full" />
@@ -131,17 +131,22 @@ export function InvigilationView() {
           <Skeleton className="h-80 w-full rounded-2xl" />
         </div>
       ) : !runs.isLoading && exams.length === 0 ? (
-        <div className="rounded-xl bg-fill-3 px-4 py-5" data-testid="invig-no-runs">
+        <div key="no-runs" className="rounded-xl bg-fill-3 px-4 py-5" data-testid="invig-no-runs">
           <p className="type-headline">{t("invigilation.noExamRunsTitle")}</p>
           <p className="mt-1 type-callout text-label-2">{t("invigilation.noExamRunsBody")}</p>
         </div>
       ) : tab === "pool" ? (
         // E2EB-F13 (CLS 0.12 at 390): the panels keep the placeholder's 60dvh, so nothing below them moves when they land
-        <div id="invig-panel-pool" role="tabpanel" aria-label={t("invigilation.tab.pool")} className="min-h-[60dvh]">
+        <div key="pool" id="invig-panel-pool" role="tabpanel" aria-label={t("invigilation.tab.pool")} className="min-h-[60dvh]">
           <PoolView termId={run?.term_id ?? term?.id ?? null} canEdit={canEdit} />
         </div>
       ) : (
-        <div id="invig-panel-plans" role="tabpanel" aria-label={t("invigilation.tab.plans")} className="grid min-h-[60dvh] min-w-0 content-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <div key="plans" id="invig-panel-plans" role="tabpanel" aria-label={t("invigilation.tab.plans")} className="grid min-h-[60dvh] min-w-0 content-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+          {run && isBoardRun(run) ? (
+            <div className="min-w-0 lg:col-span-2">
+              <BoardRunNotice run={run} exams={exams} canEdit={canEdit} termName={term?.id === run.term_id ? term.name : (run.term_code ?? "")} onSwitch={(id) => go({ run: String(id), plan: null, person: null })} />
+            </div>
+          ) : null}
           <aside aria-label={t("invigilation.planList")} className="flex min-w-0 flex-col gap-2">
             <h2 className="type-headline">{t("invigilation.planList")}</h2>
             {plans.isLoading ? (
