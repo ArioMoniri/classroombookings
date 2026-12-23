@@ -9,7 +9,14 @@
  * timeline there, so requester links go to `/my-bookings?request=<id>`. Anything that is not a same-origin
  * path is dropped (no open redirects from stored text).
  */
-export function notificationHref(link: string | null | undefined, requestId?: number | null): string | null {
+export function notificationHref(
+  link: string | null | undefined,
+  requestId?: number | null,
+  /** #38 / #53: `booking.created_for_you` ("… adınıza rezerve edildi") opens that booking's sheet, `/my-bookings?booking=<id>`,
+   *  also when an older row carries no link (the kind and `booking_id` are enough) */
+  meta?: { kind?: string | null; bookingId?: number | null },
+): string | null {
+  if (!link && meta?.kind === "booking.created_for_you") return meta.bookingId ? `/my-bookings?booking=${meta.bookingId}` : "/my-bookings";
   if (!link) return requestId ? `/my-bookings?request=${requestId}` : null;
   if (!link.startsWith("/") || link.startsWith("//")) return null;
   const [path = "", query = ""] = link.split("?");

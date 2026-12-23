@@ -35,6 +35,14 @@ describe("CH-11 Özetim tiles", { timeout: 20_000 }, () => {
     expect(screen.getByRole("heading", { name: "Özetim" })).toBeInTheDocument();
   });
 
+  it("#53: the Yaklaşan tile says how many an admin booked in the person's name", () => {
+    state.dash = { totals: { active: 3, session: 12, all: 40, upcoming: 4, upcoming_on_behalf: 2 }, limits: { max_active_bookings: 5 } };
+    render(<MyStats />);
+    expect(within(screen.getByTestId("my-stat-active")).getByText("4")).toBeInTheDocument();
+    expect(screen.getByTestId("my-stat-on-behalf")).toHaveTextContent("2 tanesi adınıza yapıldı");
+    state.dash = { totals: { active: 3, session: 12, all: 40 }, limits: { max_active_bookings: 5 } };
+  });
+
   it("the quota sentence and how many are left", () => {
     render(<MyStats />);
     expect(screen.getByTestId("my-stats-quota")).toHaveTextContent("3 / 5 aktif rezervasyon hakkı kullanıldı · 2 rezervasyon daha yapabilirsiniz");

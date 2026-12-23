@@ -45,5 +45,9 @@ describe("FLT R2 #39: the tiles agree with the list", () => {
     const tiles = myTiles({ totals: { active: 0, session: 0, all: 1, upcoming: 1, session_term: { id: 2, code: "2026-GUZ" } } }, 0);
     expect(tiles[1]).toMatchObject({ key: "term", value: 0, term: "2026-GUZ" });
     expect(myTiles({ totals: { active: 0, session: 0, all: 0, session_term: null } }, 0)[1]!.term).toBeUndefined();
+    // #53: the part of "upcoming" someone else made in the person's name rides on the first tile; 0 or absent: nothing
+    expect(myTiles({ totals: { active: 0, session: 0, all: 3, upcoming: 3, upcoming_on_behalf: 2 } }, 0)[0]!.onBehalf).toBe(2);
+    expect(myTiles({ totals: { active: 0, session: 0, all: 3, upcoming: 3, upcoming_on_behalf: 0 } }, 0)[0]!.onBehalf).toBeUndefined();
+    expect(myTiles({ totals: { active: 1, session: 0, all: 3 } }, 0)[0]!.onBehalf).toBeUndefined();
   });
 });

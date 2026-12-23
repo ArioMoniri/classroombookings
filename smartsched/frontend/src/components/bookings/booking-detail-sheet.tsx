@@ -40,6 +40,7 @@ import { bookingErrorMessage } from "./booking-errors";
 import type { DateFormatter } from "./date-format";
 import { useIsPhone } from "./use-is-phone";
 import { cellSelector, focusAfter } from "./focus-after";
+import { bookedOnBehalfBy } from "./my-bookings-model";
 import { DateField } from "@/components/ui/date-field";
 
 export function BookingDetailSheet({ bookingId, onOpenChange, fmt, onRoomInfo, onCancelled }: { bookingId: number | null; onOpenChange: (open: boolean) => void; fmt: DateFormatter; onRoomInfo?: (roomId: number, date: string) => void; /** R3-S-05: the caller places focus after a cancel (else the freed cell / next row) */ onCancelled?: (bookingId: number) => void }) {
@@ -82,6 +83,7 @@ function Detail({ id, fmt, onClose, onRoomInfo, onCancelledFocus }: { id: number
   const seriesWeek = b.series?.timetable_week_id != null ? weeks.get(b.series.timetable_week_id) : undefined;
   const weekday = b.series ? t(`days.${b.series.weekday}` as MessageKey) : "";
   const who = b.is_owner ? t("crbs.slot.mine") : b.user_name || (b.user_hidden ? t("crbs.detail.userHidden") : t("crbs.detail.noUser"));
+  const onBehalfBy = b.is_owner ? bookedOnBehalfBy(b) : null;
 
   return (
     <>
@@ -136,9 +138,17 @@ function Detail({ id, fmt, onClose, onRoomInfo, onCancelledFocus }: { id: number
               </>
             ) : null}
             <dt className="text-label-3">{t("crbs.detail.user")}</dt>
-            <dd className="flex items-center gap-1.5 text-label-1">
-              <User className="size-3.5" aria-hidden />
-              {who}
+            <dd className="flex flex-col gap-0.5 text-label-1">
+              <span className="flex items-center gap-1.5">
+                <User className="size-3.5" aria-hidden />
+                {who}
+              </span>
+              {/* #53: the owner sees who booked in their name (same sentence as the Rezervasyonlarım row) */}
+              {onBehalfBy ? (
+                <span className="type-footnote text-label-2" data-testid="detail-on-behalf">
+                  {t("crbs.mine.onBehalf", { name: onBehalfBy })}
+                </span>
+              ) : null}
             </dd>
             {b.department_name ? (
               <>

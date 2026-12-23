@@ -8,7 +8,16 @@ import type { MyLoad } from "@/lib/api/stats";
 export interface DashLike {
   /** FLT R2 #39 / #40: `upcoming` (BOOKED, from today, any creator) and `session_term` (the term `session` counts) are
    *  read when the server sends them; an older server leaves them out and the tiles fall back to `active` */
-  totals: { active: number; session: number; all: number; active_periods?: number; upcoming?: number | null; session_term?: { id: number; code: string } | null };
+  totals: {
+    active: number;
+    session: number;
+    all: number;
+    active_periods?: number;
+    upcoming?: number | null;
+    /** #53: the part of `upcoming` someone else (an admin) made in the person's name */
+    upcoming_on_behalf?: number | null;
+    session_term?: { id: number; code: string } | null;
+  };
   limits?: { max_active_bookings?: number | null };
 }
 
@@ -21,6 +30,8 @@ export interface Tile {
   label: TileLabel;
   /** the term code the "this term" tile counts ("2026-GUZ"), when the server names it */
   term?: string;
+  /** #53: how many of the upcoming bookings an admin made in the person's name (only when > 0) */
+  onBehalf?: number;
 }
 
 /**
@@ -30,8 +41,11 @@ export interface Tile {
 export function myTiles(dash: Pick<DashLike, "totals">, openRequests: number): Tile[] {
   const upcoming = dash.totals.upcoming;
   const term = dash.totals.session_term?.code;
+  const onBehalf = dash.totals.upcoming_on_behalf ?? 0;
   return [
-    upcoming == null ? { key: "active", value: dash.totals.active, label: "charts.mine.active" } : { key: "active", value: upcoming, label: "charts.mine.upcoming" },
+    upcoming == null
+      ? { key: "active", value: dash.totals.active, label: "charts.mine.active" }
+      : { key: "active", value: upcoming, label: "charts.mine.upcoming", ...(onBehalf > 0 ? { onBehalf } : {}) },
     { key: "term", value: dash.totals.session, label: "charts.mine.term", ...(term ? { term } : {}) },
     { key: "open", value: openRequests, label: "charts.mine.open" },
   ];
