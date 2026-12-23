@@ -5400,7 +5400,9 @@
       "goal": "You are IA lane B (Kurulum / admin home). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules), then the spec docs/design/v3/ia-simplify-2026-12.md on origin/claude/gracious-cerf-w1598m (commit 28b49aee or later): §3 target IA, §4 redlines for the admin overview…",
       "ledger": "IA lane B: Kurulum admin home",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-23 07:43",
+      "left_off": "IA lane B (Kurulum) done: PR #3 https://github.com/ArioMoniri/classroombookings/pull/3 (branch claude/ia-b-kurulum → claude/gracious-cerf-w1598m, label stream/design, worktree removed). What landed: /admin index = \"Ayarlarda ara\" (TR-folded ı/i + diacritics, matches title/description/keywords, filters in place), readiness checklist, six sections (Kişiler ve erişim · Salonlar ve kurallar · Takvim ·…"
     },
     {
       "id": "ad929f8824db7fa7c",
@@ -5417,6 +5419,18 @@
       "status": "finished",
       "finished_at": "2026-12-23 07:37",
       "left_off": "continue"
+    },
+    {
+      "id": "a27776fc6cea90061",
+      "description": "Next.js security upgrade PR",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 07:38",
+      "scope": "",
+      "goal": "You are lane NEXT-SEC. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules). Slug: next-security. Problem: `next build` on smartsched/frontend (next 16.4.0 pinned in package.json) stops with `SecurityFatalError: Your version of Next.js is affected by a known sec…",
+      "ledger": "Next.js security upgrade PR",
+      "resumed": false,
+      "status": "running"
     }
   ]
 }
