@@ -75,7 +75,7 @@ test("a legacy de language cookie renders English", async ({ page, context }) =>
   // /settings does not apply the profile language (the bookings pages do, once per sign-in session)
   await page.goto("/settings?tab=general");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page).toHaveTitle("Settings · SmartSched");
+  await expect(page).toHaveTitle("Preferences · SmartSched");
   await expect(page.getByTestId("locale-toggle").first().getByRole("button", { name: "English", exact: true })).toHaveAttribute("aria-pressed", "true");
   await context.addCookies([{ name: "NEXT_LOCALE", value: "tr", domain: url.hostname, path: "/" }]);
 });

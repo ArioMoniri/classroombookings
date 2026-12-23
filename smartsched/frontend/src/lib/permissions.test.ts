@@ -96,8 +96,9 @@ describe("role-level capabilities, without assuming three roles", () => {
       expect(canAccessRoute(SECRETARY, href)).toBe(false);
       expect(canAccessRoute(TEACHER, href)).toBe(false);
     }
-    expect(adminSectionsFor(AI_ADMIN).map((s) => s.id)).toEqual(["conflicts", "catalog", "welcome", "ai", "integrations", "ops"]);
-    expect(adminSectionsFor(["setup.settings"]).map((s) => s.id)).toEqual(["settings", "email", "welcome", "ai", "integrations", "ops"]);
+    // IA lane C: Planlama ayarları (/admin/planning) follows the same guard; lane B's section order (Planlama before Kurum)
+    expect(adminSectionsFor(AI_ADMIN).map((s) => s.id)).toEqual(["conflicts", "planning", "catalog", "welcome", "ai", "integrations", "ops"]);
+    expect(adminSectionsFor(["setup.settings"]).map((s) => s.id)).toEqual(["planning", "settings", "email", "welcome", "ai", "integrations", "ops"]);
   });
   it("unknown admin sub-routes still need some setup permission", () => {
     expect(routeRequirement("/admin/whatever")).not.toBeNull();

@@ -3,12 +3,12 @@
   "busy": {"creating": "Oluşturuluyor…", "saving": "Kaydediliyor…", "working": "İşleniyor…", "checking": "Kontrol ediliyor…", "deleting": "Siliniyor…", "loading": "Yükleniyor…", "opening": "Açılıyor…", "searching": "Aranıyor…", "approving": "Onaylanıyor…", "rejecting": "Reddediliyor…", "sending": "Gönderiliyor…"},
   "titles": {
     "bookings": "Rezervasyonlar", "myBookings": "Rezervasyonlarım", "findRoom": "Boş derslik bul", "approvals": "Onaylar",
-    "profile": "Profil", "settings": "Ayarlar", "import": "İçe aktar", "dashboard": "Özet", "rooms": "Derslikler",
+    "profile": "Profil", "settings": "Tercihler", "import": "İçe aktar", "dashboard": "Özet", "rooms": "Derslikler",
     "room": "Derslik", "admin": "Kurulum", "adminUsers": "Kullanıcılar", "adminRooms": "Derslikler", "adminAudit": "Denetim kaydı",
     "adminAccess": "Erişim denetimi", "adminSettings": "Kurum ayarları", "adminSessions": "Dönemler", "adminApprovalRules": "Onay kuralları", "adminBookingRules": "Rezervasyon kuralları", "myClasses": "Derslerim",
     "adminHolidays": "Tatiller", "adminCatalog": "Katalog", "adminEmail": "E-posta", "adminDepartments": "Bölümler", "adminRoles": "Roller",
     "adminConflicts": "Rezervasyon çakışmaları", "adminAuthentication": "Kimlik doğrulama", "adminWeeks": "Takvim haftaları",
-    "adminSchedules": "Ders saati planları", "login": "Giriş yap", "changePassword": "Parola değiştir", "resetPassword": "Parola sıfırlama",
+    "adminPlanning": "Planlama ayarları", "adminSchedules": "Ders saati planları", "login": "Giriş yap", "changePassword": "Parola değiştir", "resetPassword": "Parola sıfırlama",
     "setup": "Kurulum", "notFound": "Sayfa bulunamadı", "timetable": "Çizelge", "classes": "Dersler", "generate": "Program oluşturucu",
     "runs": "Çalıştırmalar", "run": "Çalıştırma", "onboarding": "Dosyalardan kur", "requests": "Talepler"
   },
@@ -39,7 +39,7 @@
   },
   "theme": { "system": "Sistem", "light": "Açık", "dark": "Koyu" },
   "palette": {
-    "title": "Komut paleti", "placeholder": "Komut, derslik (A 206) veya ders kodu (MAT 112) yazın…",
+    "settingsGroup": "Ayarlar", "title": "Komut paleti", "placeholder": "Komut, derslik (A 206) veya ders kodu (MAT 112) yazın…",
     "actions": "Eylemler", "goto": "Git", "rooms": "Derslikler", "runs": "Çalıştırmalar", "prefs": "Tema ve dil",
     "empty": "\"{query}\" için sonuç yok — derslik kodu (A 206) veya ders kodu (MAT 112) deneyin",
     "generateWeek": "Çizelge oluştur…", "importFile": "Dosya içe aktar…", "newRoom": "Yeni derslik",
@@ -266,7 +266,14 @@
     "undo": "Geri al", "appliedToast": "Değişiklikler uygulandı", "undoneToast": "Değişiklikler geri alındı", "empty": "Ne değişmesini istediğinizi yazın; planlayıcı uygulayabileceğiniz somut taşımalar önerir.",
     "you": "Siz", "assistant": "Planlayıcı", "streaming": "Yazıyor…", "noKey": "Sohbet için Ayarlar'dan bir Anthropic API anahtarı ekleyin."
   },
+  "admin": {
+    "advanced": "Gelişmiş", "advancedHint": "Nadiren değişir",
+    "planning": {"title": "Planlama ayarları", "lead": "Çözücü, ders saati görünümü, öğrenme belleği ve içe aktarma kaynakları", "relaxation": "Sığmayan dersler"},
+    "authentication": {"title": "Oturum açma", "lead": "LDAP, Microsoft ile giriş, iki aşamalı doğrulama ve güvenlik iletişimi", "ldap": "LDAP"},
+    "email": {"title": "E-posta ve bildirimler", "lead": "SMTP, şablonlar, giden kutusu, bildirim kanalları ve e-posta bildirimleri", "smtp": "SMTP"}
+  },
   "settings": {
+    "prefs": {"title": "Tercihler", "subtitle": "Dil, görünüm ve erişilebilirlik", "profileHint": "Ad, parola ve bildirim tercihleri Profil'de", "profileOpen": "Profili aç"},
     "mailNotices": {"title": "E-posta bildirimleri", "lead": "Rezervasyon hatırlatmaları ve yeni cihazdan giriş uyarısı tüm kurum için.", "hours": "Hatırlatma: başlangıçtan kaç saat önce", "hoursUnit": "saat önce", "hoursHint": "Varsayılan 24 saat (bir gün önce). Herkes kendi hatırlatmalarını Profil › Bildirimler'den kapatabilir.", "hoursOff": "0: hatırlatma gönderilmez.", "hoursInvalid": "0 ile 336 arasında bir saat girin (0: hatırlatma yok).", "newDevice": "Yeni cihazdan giriş e-postası", "newDeviceHint": "Hesaba daha önce görülmemiş bir cihazdan girilince sahibine güvenlik e-postası gider. Kişiler bunu kapatamaz.", "save": "Kaydet", "saved": "E-posta bildirimleri kaydedildi.", "failed": "Kaydedilemedi. Yeniden deneyin."},
     "securityContact": {
       "title": "Güvenlik iletişimi",

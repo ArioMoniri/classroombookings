@@ -1,5 +1,10 @@
 "use client";
-/** /admin/authentication (CRBS `settings/Authentication`): LDAP sign-in with a "test" that binds without saving. */
+/**
+ * /admin/authentication, Kurulum › Oturum açma (IA lane C, docs/design/v3/ia-simplify-2026-12.md §3.3): the CRBS
+ * LDAP sign-in (`settings/Authentication`, a "test" that binds without saving, #ldap), then the cards that were
+ * Ayarlar tabs: Microsoft ile giriş (#sso, planning.admin), Giriş güvenliği (#signin-security, setup.authentication)
+ * and the security.txt contact (#security-contact, administrators). `/settings?tab=sso|ldap|signin-security` redirect here.
+ */
 import { PlugZap } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -14,9 +19,42 @@ import { useI18n } from "@/lib/i18n/provider";
 import { roleLabel } from "@/lib/i18n/roles";
 import type { MessageKey } from "@/lib/i18n";
 import { bookingErrorMessage } from "@/components/bookings/booking-errors";
+import { SsoSettings } from "@/components/identity/sso-settings";
+import { SecurityContactCard } from "@/components/settings/security-contact";
+import { SigninSecuritySettings } from "@/components/settings/signin-security";
 import { Alert, Field, FieldRow, Loading, PageTitle, SectionTitle, SelectField } from "./kit";
 
 export function LdapSettingsView() {
+  const { t } = useI18n();
+  const { can } = usePermissions();
+  return (
+    <div className="flex max-w-[960px] flex-col gap-8" data-testid="authentication-settings">
+      <PageTitle title={t("admin.authentication.title")} subtitle={t("admin.authentication.lead")} className="mb-0" />
+      <section id="ldap" aria-labelledby="ldap-h" className="flex scroll-mt-16 flex-col gap-3">
+        <SectionTitle id="ldap-h">{t("admin.authentication.ldap")}</SectionTitle>
+        <LdapSection />
+      </section>
+      {/* identity frontend: GET/PUT /auth/sso/admin/entra needs planning.admin */}
+      {can("planning.admin") ? (
+        <section id="sso" aria-label={t("sso.admin.tab")} className="scroll-mt-16">
+          <SsoSettings />
+        </section>
+      ) : null}
+      {/* AUX-11 (docs/design/v3/auth.md §9): the 2FA / passkey policy; GET/PUT /admin/auth/mfa-policy needs setup.authentication */}
+      {can("setup.authentication") ? (
+        <section id="signin-security" aria-label={t("auth.policy.title")} className="scroll-mt-16">
+          <SigninSecuritySettings />
+        </section>
+      ) : null}
+      {/* security follow-up wave3-sec2: the institution's security.txt contact; the card shows itself to administrators only */}
+      <section id="security-contact" aria-label={t("settings.securityContact.title")} className="scroll-mt-16 empty:hidden">
+        <SecurityContactCard />
+      </section>
+    </div>
+  );
+}
+
+function LdapSection() {
   const { t } = useI18n();
   const q = useLdapSettings();
   if (q.isLoading) return <Loading />;
@@ -51,7 +89,7 @@ function LdapForm({ data }: { data: LdapSettings }) {
   const test = useCrbsMutation(() => crbs.org.testLdap({ username: user, password: pass, settings: d }));
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle title={t("crbs.admin.ldap.title")} subtitle={t("crbs.ldap.lead")} />
+      <p className="type-callout text-label-2">{t("crbs.ldap.lead")}</p>
       <Card className="gap-0 px-4 py-1" data-tour="admin-sso">
         <FieldRow label={t("crbs.ldap.enabled")} hint={t("crbs.ldap.enabledHint")} htmlFor="ldap-on">
           <Switch id="ldap-on" checked={v.enabled} onCheckedChange={(x) => set("enabled", x)} />

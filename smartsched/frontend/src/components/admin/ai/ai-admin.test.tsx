@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), useSearchParams: () => new URLSearchParams("tab=models") }));
+// the key / model / policy cards have their own tests (components/settings); here only their mount point matters
+vi.mock("@/components/settings/ai-settings", () => ({ AiSettingsCards: () => <div data-testid="ai-settings">ai</div> }));
 vi.mock("@/lib/permissions", async (orig) => {
   const real = await orig<typeof import("@/lib/permissions")>();
   return { ...real, usePermissions: () => ({ loading: false, perms: state.perms, can: (need: string | string[] | null) => real.hasPermission(state.perms, need), canAll: () => true, userId: 1, departmentId: null }) };

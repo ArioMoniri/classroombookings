@@ -299,7 +299,7 @@ export function CrbsUpgrade({ onStep, onBack }: { onStep: (s: FlowStep) => void;
             <Input id="crbs-dsn" placeholder="mysql://user:pass@host:3306/crbs" value={dsn} onChange={(e) => setDsn(e.target.value)} autoComplete="off" spellCheck={false} className="font-mono" data-testid="crbs-upgrade-dsn" />
             <p className="type-footnote text-label-3">
               {t("importFlows.crbs.dsnHint")}{" "}
-              <Link href="/settings?tab=import" className="font-medium text-tint-text underline-offset-4 hover:underline">
+              <Link href="/admin/planning#import" className="font-medium text-tint-text underline-offset-4 hover:underline">
                 {t("importFlows.crbs.dsnSettings")}
               </Link>
             </p>

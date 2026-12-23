@@ -29,6 +29,16 @@ export const WAVE1_SECTIONS: readonly Wave1Section[] = [
   { id: "kvkk", href: "/admin/kvkk", labelKey: "kvkk.title", descriptionKey: "kvkk.lead", permission: ["setup.users", "setup.settings"], group: "organisation", keywords: ["kvkk", "kişisel veri", "gizlilik", "saklama", "aydınlatma", "gdpr", "privacy", "retention", "personal data"] },
 ];
 
+/** The six sections' labels (the /admin index headings, the section rail crumb and the breadcrumbs). */
+export const GROUP_LABEL_KEY = {
+  people: "crbs.admin.group.people",
+  rooms: "crbs.admin.group.rooms",
+  calendar: "crbs.admin.group.calendar",
+  planning: "crbs.admin.group.planning",
+  organisation: "crbs.admin.group.organisation",
+  system: "crbs.admin.group.system",
+} as const satisfies Record<AdminGroupId, MessageKey>;
+
 export function wave1SectionsFor(perms: readonly string[] | undefined | null): Wave1Section[] {
   return WAVE1_SECTIONS.filter((s) => hasPermission(perms, s.permission));
 }

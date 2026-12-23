@@ -49,22 +49,23 @@ describe("HX12B-F13 / PER-F15: chips are 44 px boxes on touch", () => {
     expect(screen.getByRole("button", { name: "Kaldır" })).toHaveClass("pointer-coarse:min-h-11");
   });
   it("the settings model radios and run fix radios: 20 px inputs, 44 px rows", () => {
-    expect(read("settings/settings-view.tsx")).toMatch(/pointer-coarse:min-h-11 \[&:not\(:last-child\)\]:hairline-b[\s\S]{0,200}size-5 shrink-0 accent/);
+    expect(read("settings/ai-settings.tsx")).toMatch(/pointer-coarse:min-h-11 \[&:not\(:last-child\)\]:hairline-b[\s\S]{0,200}size-5 shrink-0 accent/);
   });
 });
 
-describe("HX12B-F14: model names read as names; phones pick the settings group from a select", () => {
+describe("HX12B-F14: model names read as names; the settings page fits a phone", () => {
   it("modelLabel", async () => {
-    const { modelLabel } = await import("./settings/settings-view");
+    const { modelLabel } = await import("./settings/ai-settings");
     expect(modelLabel("claude-opus-5-5")).toBe("Claude Opus 5.5");
     expect(modelLabel("claude-sonnet-4-5-20250929")).toBe("Claude Sonnet 4.5");
     expect(modelLabel("claude-haiku-4")).toBe("Claude Haiku 4");
     expect(modelLabel("gpt-x")).toBe("gpt-x");
   });
-  it("a select below sm, the tab strip from sm up", () => {
+  it("IA lane C: two personal tabs fit every width, so the phone select and the scrolling strip are gone", () => {
     const src = read("settings/settings-view.tsx");
-    expect(src).toContain('data-testid="settings-section-select"');
-    expect(src).toContain('className="mb-5 max-w-full overflow-x-auto max-sm:hidden"');
+    expect(src).not.toContain("settings-section-select");
+    expect(src).not.toContain("overflow-x-auto");
+    expect(src.match(/<TabsTrigger /g)).toHaveLength(2);
   });
 });
 
@@ -84,7 +85,10 @@ describe("PER-F07: one place per setting", () => {
     const src = read("settings/settings-view.tsx");
     expect(src).not.toMatch(/value: "users"/);
     expect(src).not.toMatch(/value: "booking-rules"/);
-    expect(read("../app/(app)/settings/page.tsx")).toContain('redirect("/admin/booking-rules")');
+    // IA lane C: one redirect map for every former tab (settings-redirects.ts), applied by the page
+    expect(read("../app/(app)/settings/page.tsx")).toContain("settingsRedirect(first)");
+    expect(read("settings/settings-redirects.ts")).toContain('"booking-rules": "/admin/booking-rules"');
+    expect(read("settings/settings-redirects.ts")).toContain('users: "/admin/users"');
     expect(read("admin/wave1-sections.ts")).toContain('href: "/admin/booking-rules"');
   });
   it("the sidebar: the former 'Daha fazla' rows are children of a hub (ia-simplify §3.1 replaced the fold)", async () => {

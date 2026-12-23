@@ -224,7 +224,7 @@ function Gallery({ onBack, onCreated, existing }: { onBack: () => void; onCreate
               </div>
               {k.library_required ? <Alert tone="warning">{t("identity.libraryRequired")}</Alert> : null}
               {k.kind === "ldap" ? (
-                <Link href="/settings?tab=ldap" className="inline-flex min-h-11 items-center self-start rounded-lg px-3 type-callout text-(--accent) underline sm:min-h-9">
+                <Link href="/admin/authentication#ldap" className="inline-flex min-h-11 items-center self-start rounded-lg px-3 type-callout text-(--accent) underline sm:min-h-9">
                   {t("identity.gallery.ldap")}
                 </Link>
               ) : single ? (

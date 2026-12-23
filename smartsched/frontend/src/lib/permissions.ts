@@ -162,6 +162,7 @@ export type AdminSectionId =
   | "ops"
   | "catalog"
   | "welcome"
+  | "planning"
   | "integrations";
 
 /**
@@ -205,6 +206,10 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { id: "schedules", href: "/admin/schedules", labelKey: "crbs.admin.schedules.title", descriptionKey: "crbs.admin.schedules.lead", permission: ["setup.schedules"], group: "calendar", keywords: ["ders saati", "periyot", "zil", "gösterim", "period", "slot", "bell", "schedule"] },
   // AS20-F09: planners reach the page for the season profile drafts; the week editors stay behind setup.timetable_weeks
   { id: "weeks", href: "/admin/weeks", labelKey: "crbs.admin.weeks.title", descriptionKey: "crbs.admin.weeks.lead", permission: ["setup.timetable_weeks", "planning.edit"], group: "calendar", keywords: ["hafta", "sezon", "week", "season"] },
+  // IA lane C (docs/design/v3/ia-simplify-2026-12.md §3.3): Planlama ayarları hosts the former Ayarlar › Çözücü, Ders
+  // saatleri (görünüm), Öğrenme belleği and İçe aktarma cards; the backend guards (PUT /settings) take planning.admin
+  // or setup.settings. Lane B's "planning" section; the card anchors are the ids in components/settings/settings-index.ts.
+  { id: "planning", href: "/admin/planning", labelKey: "admin.planning.title", descriptionKey: "admin.planning.lead", permission: ["planning.admin", "setup.settings"], group: "planning", keywords: ["planlama", "çözücü", "ders saati", "öğrenme", "içe aktarma", "sığmayan", "planning", "solver", "slot display", "learning", "import", "relaxation"], cardAnchors: [{ id: "solver", labelKey: "settings.solver" }, { id: "relaxation", labelKey: "admin.planning.relaxation" }, { id: "slot-display", labelKey: "slotDisplay.title" }, { id: "learning", labelKey: "learning.memory.title" }, { id: "import", labelKey: "settings.importHosts.title" }] },
   // RF-05: Katalog (instructors, courses, programmes, faculties, sections of the imported workbooks); planning.view
   // reads, planning.edit writes (backend catalog_admin.py)
   { id: "catalog", href: "/admin/catalog", labelKey: "catalog.title", descriptionKey: "catalog.lead", permission: ["planning.view"], group: "planning", keywords: ["katalog", "ders", "öğretim üyesi", "program", "catalogue", "course", "instructor", "programme"] },
@@ -214,7 +219,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { id: "welcome", href: "/admin/welcome", labelKey: "welcome.admin.nav", descriptionKey: "welcome.admin.lead", permission: ["setup.settings", "planning.admin"], group: "organisation", keywords: ["karşılama", "rehber", "tur", "welcome", "guide", "tour"] },
   // wave 3: the backend guards (ai_admin.AIAdmin, ops.OpsAdmin) take planning.admin or setup.settings, so a planning
   // administrator without setup rights reaches these two screens and no other setup section
-  { id: "ai", href: "/admin/ai", labelKey: "aiAdmin.title", descriptionKey: "aiAdmin.lead", permission: ["planning.admin", "setup.settings"], group: "system", keywords: ["yapay zekâ", "yapay zeka", "ai", "anahtar", "model", "limit", "sohbet", "key", "chat", "policy"] },
+  { id: "ai", href: "/admin/ai", labelKey: "aiAdmin.title", descriptionKey: "aiAdmin.lead", permission: ["planning.admin", "setup.settings"], group: "system", keywords: ["yapay zekâ", "yapay zeka", "ai", "anahtar", "model", "limit", "sohbet", "key", "chat", "policy"], cardAnchors: [{ id: "ai-key", labelKey: "settings.apiKey" }, { id: "ai-model", labelKey: "settings.model" }, { id: "ai-policy", labelKey: "settings.aiPolicy.title" }] },
   // wave 3b W3-HUB: the integrations gallery (identity, e-mail, calendar, channels, webhooks, AI); same guard as the sidebar row
   { id: "integrations", href: "/admin/integrations", labelKey: "integrations.nav", descriptionKey: "integrations.lead", permission: ["setup.settings", "planning.admin"], group: "system", keywords: ["entegrasyon", "takvim", "webhook", "ics", "google", "outlook", "integration", "calendar sync"] },
   { id: "ops", href: "/admin/ops", labelKey: "ops.title", descriptionKey: "ops.lead", permission: ["planning.admin", "setup.settings"], group: "system", keywords: ["operasyon", "kuyruk", "iş", "yedek", "sağlık", "operations", "queue", "job", "backup", "health"] },
