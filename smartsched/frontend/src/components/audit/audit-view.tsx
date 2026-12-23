@@ -437,17 +437,23 @@ function UndoDialog({ event, onClose }: { event: AuditEvent | null; onClose: () 
     setRefusal(null);
     try {
       const out = await wave1.audit.undo(event.id);
+      // #43 (FL-R2-ADM-004): the 200 is the answer: say it and close at once. The refetches come after; waiting for
+      // every booking query (the bell, the grid, the dashboard…) kept the admin on a disabled button with no toast,
+      // and the disabled button had already dropped the focus to <body>.
       if (program) {
-        // a programme touches sections, requests, people and rules across screens: refresh everything cached
-        await qc.invalidateQueries();
         const parts = archivedCounts(out.archived).map(([k, n]) => ((ARCHIVED_KINDS as readonly string[]).includes(k) ? t(`wave1.audit.archived.${k}` as MessageKey, { n }) : `${k}: ${n}`));
         toast.success(t("wave1.audit.programUndone"), parts.length ? { description: t("wave1.audit.archivedLine", { parts: parts.join(", ") }) } : undefined);
       } else {
-        await Promise.all([...BOOKING_KEYS, ["w1", "audit"]].map((k) => qc.invalidateQueries({ queryKey: k })));
-        toast.success(t("wave1.audit.undoneN", { n: out.booking_ids.length || out.undone }));
+        const n = out.booking_ids.length || out.undone;
+        // "Rezervasyon geri alındı · 3 rezervasyon geri getirildi": the verb the row and the button use, then the count
+        toast.success(n > 1 ? `${t("quickReserve.toast.undone")} · ${t("wave1.audit.undoneN", { n })}` : t("quickReserve.toast.undone"));
       }
       onClose();
-      focusAfter([`[data-audit-id="${event.id}"]`]);
+      // a programme touches sections, requests, people and rules across screens: refresh everything cached
+      if (program) await qc.invalidateQueries();
+      else await Promise.all([...BOOKING_KEYS, ["w1", "audit"]].map((k) => qc.invalidateQueries({ queryKey: k })));
+      // the row keeps its id across the re-read; its "Geri al" button (the dialog's return target) is gone now
+      focusAfter([`[data-audit-id="${event.id}"]`], 120, 5000);
     } catch (e) {
       const err = wave1Error(e);
       setRefusal({ text: errorText(err, locale), ...undoReasons(err.data), blockers: undoBlockers(err.data, locale) });

@@ -10,13 +10,14 @@ import type { Grid, GridSlot } from "@/lib/api/crbs";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { dateFormatter } from "./date-format";
 
-const state = vi.hoisted(() => ({ posts: [] as unknown[], action: "request" as "request" | "book" }));
+const state = vi.hoisted(() => ({ posts: [] as unknown[], action: "request" as "request" | "book", perms: ["book_single.create"] as string[] }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), usePathname: () => "/bookings", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), message: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/api/client", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/client")>()),
   request: async (path: string, opts: { method?: string; body?: unknown } = {}) => {
-    if (path === "/auth/me") return { id: 7, permissions: ["book_single.create"] };
+    if (path === "/auth/me") return { id: 7, permissions: state.perms };
+    if (path === "/bookings/users") return [{ id: 9, name: "P. T." }];
     if (path.startsWith("/approvals/rooms/")) return { room_id: 1, action: state.action, summary_tr: "Onaycı: Bölüm sekreteri", summary_en: "Approver: department office" };
     if (path === "/bookings" && opts.method === "POST") {
       state.posts.push(opts.body);
@@ -61,6 +62,7 @@ describe("book sheet · flow-loop round 1", () => {
   beforeEach(() => {
     state.posts = [];
     state.action = "request";
+    state.perms = ["book_single.create"];
   });
 
   it("#8: in an unpublished week one press sends one request with confirm_unpublished; the label says Talep et, never Yine de rezerve et", async () => {
@@ -109,5 +111,15 @@ describe("book sheet · flow-loop round 1", () => {
     g.slots = g.slots.map((s) => (s.period_id === 5 ? { ...s, past: true } : s));
     renderSheet(g);
     expect(await screen.findByTestId("book-started")).toHaveTextContent("Bu ders saati başladı. Yönetici olarak geçmiş kullanımı yine de kaydedebilirsiniz.");
+  });
+
+  it("#45 (round 2): 'Kimin adına' comes before the note, so it sits above the phone keyboard line (MOBILE.md M-12)", async () => {
+    state.perms = ["book_single.create", "book_single.set_user"];
+    renderSheet(grid({ timetable_state: "published" }));
+    const who = await screen.findByTestId("book-user");
+    const notes = screen.getByLabelText(/Not/);
+    // DOM order is the reading order of the sheet: the person first, the note about them after
+    expect(who.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("book-submit")).toBeInTheDocument();
   });
 });
