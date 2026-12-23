@@ -5376,7 +5376,9 @@
       "goal": "You are IA lane A (shell). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules), then the spec docs/design/v3/ia-simplify-2026-12.md on origin/claude/gracious-cerf-w1598m (commit 28b49aee or later): §3 target IA, §4 redlines for the sidebar/tab bar, §5 lane A (y…",
       "ledger": "IA lane A: shell hub navigation",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-23 07:46",
+      "left_off": "Lane A (ia-a-shell) done: PR #4 https://github.com/ArioMoniri/classroombookings/pull/4 (head claude/ia-a-shell → claude/gracious-cerf-w1598m, label stream/design, worktree removed, branch kept). Built: hub tree in nav-config.ts (`NAV_HUBS`, `visibleNavGroups(can, {linked})`, `visibleNavItems`, `homeHref`), sidebar.tsx (hub rows + chevron, children pl-9 with 120 ms fade, one aria-current via longes…"
     },
     {
       "id": "a24092a4b2dc82761",
@@ -5388,7 +5390,9 @@
       "goal": "You are IA lane C (settings). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules), then the spec docs/design/v3/ia-simplify-2026-12.md on origin/claude/gracious-cerf-w1598m (commit 28b49aee or later): §3 target IA, §4 redlines for settings, §5 lane C (your exac…",
       "ledger": "IA lane C: settings into Kurulum",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-23 07:51",
+      "left_off": "Lane C (settings) done: PR #5 https://github.com/ArioMoniri/classroombookings/pull/5 (branch claude/ia-c-settings → claude/gracious-cerf-w1598m, label stream/design, worktree removed). - /settings = \"Tercihler\": two personal tabs (Genel, Görünüm), no permission branches/select/strip; `titles.settings` → Tercihler/Preferences. - 9 org tabs → Kurulum cards with #anchors: new /admin/planning (solver,…"
     },
     {
       "id": "a345cbf86a2ad7d75",
@@ -5431,6 +5435,78 @@
       "ledger": "Next.js security upgrade PR",
       "resumed": false,
       "status": "running"
+    },
+    {
+      "id": "a5ae549db66511d39",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 07:43",
+      "left_off": "continue"
+    },
+    {
+      "id": "a293ee06391dc1f63",
+      "description": "R01 tester: naive user",
+      "subagent_type": "user-tester",
+      "isolation": null,
+      "started_at": "2026-12-23 07:45",
+      "scope": "",
+      "goal": "You are the round-1 NAIVE USER tester (persona USR in the case bank: a confused, non-technical staff member who clicks whatever looks right, never reads tooltips, uses the back button and reload). Read /tmp/claude-0/s/763982244560/scratchpad/round-1/TESTER-naive.md fully and follow it; your cases ar…",
+      "ledger": "R01 tester: naive user",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "afad8299a7bf2fa10",
+      "description": "Perf lane: measure and fix",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-23 07:45",
+      "scope": "",
+      "goal": "You are lane PERF. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules; slug perf-1). Owner ask: \"go over the performance tester parts and solve the issues\". Context: open performance items with their earlier measurements are in docs/ROADMAP.md sections \"### FIX…",
+      "ledger": "Perf lane: measure and fix",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "aca43a542f622e2df",
+      "description": "R01 tester: admin",
+      "subagent_type": "user-tester",
+      "isolation": null,
+      "started_at": "2026-12-23 07:45",
+      "scope": "",
+      "goal": "You are the round-1 ADMIN tester (persona ADM in the case bank: the planning officer and system administrator, the designated approver for every room; wants to finish setup tasks in the fewest clicks and notices every inconsistency and English leak). Read /tmp/claude-0/s/763982244560/scratchpad/roun…",
+      "ledger": "R01 tester: admin",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a94d55387d065f192",
+      "description": "R01 tester: academician",
+      "subagent_type": "user-tester",
+      "isolation": null,
+      "started_at": "2026-12-23 07:45",
+      "scope": "",
+      "goal": "You are the round-1 ACADEMICIAN tester (persona ACA in the case bank: an instructor linked to instructor id 157 (PSY 278 / PSY 277) who cares about their own classes and wishes and expects everything to work on a phone). Read /tmp/claude-0/s/763982244560/scratchpad/round-1/TESTER-academician.md full…",
+      "ledger": "R01 tester: academician",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a58e31b41f03b4b23",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 07:46",
+      "left_off": "keep going with the rounds"
+    },
+    {
+      "id": "a54fafd6e854a6d44",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 07:46",
+      "left_off": "keep going, merge the PRs and start round 2"
     }
   ]
 }
