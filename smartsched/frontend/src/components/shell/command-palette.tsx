@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, CalendarSearch, FileUp, GraduationCap, Languages, ListChecks, Monitor, PlayCircle, UserRound, Warehouse } from "lucide-react";
+import { BookOpen, CalendarSearch, FileUp, GraduationCap, Languages, ListChecks, Monitor, PlayCircle, SlidersHorizontal, UserRound, Warehouse } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -10,6 +10,7 @@ import { runStatusBadge } from "@/components/runs/run-status";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { KbdHint } from "@/components/ui/kbd-hint";
 import { ADMIN_SECTION_NAV_ITEMS } from "@/components/admin/nav-items";
+import { searchSettingsCards, settingsHref } from "@/components/settings/settings-index";
 import { crbs } from "@/lib/api/crbs";
 import { useRooms, useRuns } from "@/lib/api/hooks";
 import { normaliseQuery, usePermissions, useShellSearch } from "@/lib/api/shell-extra";
@@ -113,6 +114,9 @@ export function CommandPalette() {
   // HX-02: pages the helper index already lists under "Sayfalar ve ayarlar" are not repeated in "Git"
   const helperPages = useHelperPaletteSearch(text).pageHrefs;
   const gotos = actionsOnly ? [] : gotoAll.filter((i) => !text || !helperPages.has(i.href)).filter((i, at) => gotoAll.findIndex((x) => x.href === i.href) === at).filter((i) => matches(text, t(i.labelKey), i.href)).slice(0, text ? 12 : 30);
+  // IA lane C: every settings card by its own name ("E-posta ve bildirimler › SMTP"), from the settings index;
+  // only with a query (the "Git" group already names the pages)
+  const settingsCards = actionsOnly ? [] : searchSettingsCards(text, can, t).slice(0, 8);
   const prefs = [
     { value: "pref-theme", icon: Monitor, label: t("palette.toggleTheme"), keys: ["T"], run: () => { cycleTheme(); setOpen(false); }, words: "theme tema dark light koyu açık" },
     { value: "pref-lang", icon: Languages, label: t("palette.toggleLang"), keys: ["L"], run: () => { setLocale(languages[(languages.indexOf(locale) + 1) % languages.length]!); router.refresh(); setOpen(false); }, words: "language dil türkçe english" },
@@ -275,6 +279,23 @@ export function CommandPalette() {
                       <i.icon aria-hidden /> {t(i.labelKey)}
                     </>,
                     i.key ? <KbdHint keys={["G", i.key.toUpperCase()]} sequence thenLabel={t("glass.shell.then")} /> : undefined,
+                  ),
+                )}
+              </CommandGroup>
+            ) : null}
+            {settingsCards.length ? (
+              <CommandGroup heading={t("palette.settingsGroup")}>
+                {settingsCards.map((c) =>
+                  item(
+                    `settings-${c.id}`,
+                    () => go(settingsHref(c)),
+                    <>
+                      <SlidersHorizontal aria-hidden />
+                      <span className="min-w-0 truncate">
+                        <span className="text-label-2">{c.page} › </span>
+                        {c.label}
+                      </span>
+                    </>,
                   ),
                 )}
               </CommandGroup>

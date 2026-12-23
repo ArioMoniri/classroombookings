@@ -123,7 +123,7 @@ export function ExamAdvisorView() {
           {holds && (holds.held_room_periods ?? 0) + (holds.freed_room_periods ?? 0) > 0 ? (
             <Card className="flex flex-row flex-wrap items-center justify-between gap-3 p-4" data-testid="advisor-holds">
               <p className="min-w-0 type-callout text-label-1">{t("adaptive.exams.holds", { held: n(holds.held_room_periods ?? 0), freed: n(holds.freed_room_periods ?? 0), buffer: n(holds.buffer_periods ?? 0) })}</p>
-              <Button size="sm" variant="ghost" nativeButton={false} render={<Link href="/settings?tab=booking-rules" />}>
+              <Button size="sm" variant="ghost" nativeButton={false} render={<Link href="/admin/booking-rules" />}>
                 {t("adaptive.exams.holdsLink")} <ArrowRight aria-hidden />
               </Button>
             </Card>

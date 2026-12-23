@@ -79,7 +79,7 @@ export function useNavTree(): NavGroup[] {
 export function isActive(pathname: string, search: string, href: string): boolean {
   const [path, query] = href.split("?");
   if (query) return pathname === path && search.includes(query);
-  if (path === "/settings") return pathname.startsWith(path) && !search.includes("tab=users");
+  if (path === "/settings") return pathname.startsWith(path);
   return pathname === path || pathname.startsWith(`${path}/`);
 }
 

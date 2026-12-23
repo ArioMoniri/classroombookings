@@ -61,8 +61,8 @@ describe("mobile B fix 12 · /programs/new and /settings?tab=ai primaries in the
     expect(src).toContain("export function draftHref(");
     expect(src).toMatch(/render=\{<Link href=\{draftHref\(d\)\} \/>\}[^\n]*data-testid="draft-open"/);
   });
-  it("/settings?tab=ai: the key 'Kaydet' and the model 'Kaydet' each go to the capsule while they are the task", () => {
-    const view = "components/settings/settings-view.tsx";
+  it("the AI key 'Kaydet' and the model 'Kaydet' each go to the capsule while they are the task (ai-settings.tsx since IA lane C)", () => {
+    const view = "components/settings/ai-settings.tsx";
     expect(inCapsule(view, "save-key", 300)).toBe(true);
     expect(read(view)).toMatch(/typing \? saveModel : <div data-slot="page-actions" className=\{cn\(pageActionsCapsule, "mt-3"\)\}>\{saveModel\}<\/div>/);
   });

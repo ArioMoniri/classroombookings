@@ -271,12 +271,14 @@ function AreaSection({
         ))}
       </ul>
       {key === "ai" ? (
-        <p className="type-footnote text-label-2">
-          {t("integrations.ai.lead")}{" "}
-          <Link href="/admin/ai" className="text-tint-text underline-offset-2 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="integrations-ai-link">
-            {t("integrations.ai.open")}
-          </Link>
-        </p>
+        <>
+          <p className="type-footnote text-label-2">
+            {t("integrations.ai.lead")}{" "}
+            <Link href="/admin/ai" className="text-tint-text underline-offset-2 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="integrations-ai-link">
+              {t("integrations.ai.open")}
+            </Link>
+          </p>
+        </>
       ) : null}
     </section>
   );

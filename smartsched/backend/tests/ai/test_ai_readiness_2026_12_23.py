@@ -66,7 +66,7 @@ async def test_fresh_install_lists_every_missing_gate_with_its_repair(client):  
     assert kv["detail"] == {"default": "excluded", "grants": 0, "people": 1}
     assert _gate(body, "helper_enabled")["state"] == "ok" and _gate(body, "helper_mode")["state"] == "ok"
     assert _gate(body, "turn")["state"] == "ok" and _gate(body, "turn")["who"] == "server"
-    assert _gate(body, "intake")["state"] == "info" and _gate(body, "intake")["fix"]["href"] == "/settings?tab=ai"
+    assert _gate(body, "intake")["state"] == "info" and _gate(body, "intake")["fix"]["href"] == "/admin/ai#ai-policy"
     assert KEY not in json.dumps(body)
 
 

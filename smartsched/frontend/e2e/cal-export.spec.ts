@@ -251,7 +251,7 @@ for (const [label, device] of [
 test("CAL-09 Ayarlar › Entegrasyonlar: the export block, co-instructor names off by default", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
-  await page.goto("/settings?tab=integrations");
+  await page.goto("/admin/integrations?area=calendar&setup=calendar.push");
   const block = page.getByTestId("cal-admin-export");
   await expect(block).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("cal-admin-field-co_instructors")).not.toHaveAttribute("data-checked", /.*/);

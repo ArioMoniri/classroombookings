@@ -50,6 +50,9 @@ vi.mock("@/components/settings/calendar-push-admin", () => ({ CalendarPushAdmin:
 vi.mock("@/components/settings/calendar-sync-admin", () => ({ CalendarSyncAdmin: () => <div data-testid="embed-calendar-sync">sync</div> }));
 vi.mock("@/components/channels/channels-admin", () => ({ ChannelsAdmin: () => <div data-testid="embed-channels">channels</div> }));
 vi.mock("@/components/settings/webhooks-admin", () => ({ WebhooksAdmin: () => <div data-testid="embed-webhooks">webhooks</div> }));
+// IA lane C: the public day view joins the calendar sheet, the AI cards sit under the AI area (own tests each)
+vi.mock("@/components/public-schedule/public-schedule-admin", () => ({ PublicScheduleAdmin: () => <div data-testid="embed-public-schedule">public</div> }));
+vi.mock("@/components/settings/integrations-settle", () => ({ CalendarSettle: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/lib/permissions", async (orig) => {
   const real = await orig<typeof import("@/lib/permissions")>();
   return { ...real, usePermissions: () => ({ loading: false, perms: state.perms, can: (need: string | string[] | null) => real.hasPermission(state.perms, need), canAll: () => true, userId: 1, departmentId: null }) };

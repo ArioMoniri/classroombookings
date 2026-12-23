@@ -3,15 +3,18 @@
   "text-px": {
     "components/notifications/notification-bell.tsx": 4,
     "components/settings/ai-policy.tsx": 5,
-    "components/settings/settings-view.tsx": 11
+    "components/settings/ai-settings.tsx": 6,
+    "components/settings/import-hosts-card.tsx": 2,
+    "components/settings/settings-view.tsx": 2
   },
   "shadow-arbitrary": {
-    "components/settings/settings-view.tsx": 1
+    "components/settings/ai-settings.tsx": 1
   },
   "raw-button": {
     "components/common/data-table.tsx": 1,
     "components/notifications/notification-bell.tsx": 1,
-    "components/settings/settings-view.tsx": 2
+    "components/settings/ai-settings.tsx": 1,
+    "components/settings/settings-view.tsx": 1
   },
   "sparkles": {}
 }

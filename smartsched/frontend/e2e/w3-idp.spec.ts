@@ -66,7 +66,7 @@ async function noSideways(page: Page) {
 test("admin sets up Keycloak with the guided setup and a real test login (1440)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await login(page);
-  await page.goto("/settings?tab=sso");
+  await page.goto("/admin/authentication#sso");
   await page.getByTestId("idp-add").click();
   await page.getByTestId("idp-preset-oidc-keycloak").click();
   const wizard = page.getByTestId("idp-wizard");
@@ -152,7 +152,7 @@ test("phone 390 × 844: buttons ≥ 44 px, inputs ≥ 16 px, no sideways scroll"
   expect((await btn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   await noSideways(page);
   await login(page);
-  await page.goto("/settings?tab=sso");
+  await page.goto("/admin/authentication#sso");
   await expect(page.getByTestId("identity-providers-panel")).toBeVisible();
   await noSideways(page);
   const fonts = await page.locator("[data-testid=identity-providers-panel] input:visible:not([type=file]):not([type=checkbox]):not([type=radio])").evaluateAll((els) => els.map((e) => parseFloat(getComputedStyle(e).fontSize)));

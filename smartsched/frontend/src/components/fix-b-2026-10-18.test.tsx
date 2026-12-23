@@ -137,13 +137,15 @@ describe("F-MB-1 · /dashboard: the hero numbers hold their final height while l
 });
 
 describe("F-MB-1 · Ayarlar › Entegrasyonlar and /exams/invigilation", () => {
-  it("the integrations cards wait for their four settings answers behind one placeholder", () => {
-    const src = read("components/settings/settings-view.tsx");
+  it("the calendar cards wait for their three settings answers behind one placeholder (the hub's calendar sheet since IA lane C)", () => {
+    const src = read("components/settings/integrations-settle.tsx");
     expect(src).toContain('testId="integrations-loading"');
     expect(src).toMatch(/useIntegrationSettings\(\)/);
     expect(src).toMatch(/useExportAdminSettings\(\)/);
     expect(src).toMatch(/usePublicSettings\(\)/);
-    expect(src).toMatch(/useWebhooks\(\)/);
+    const sheet = read("components/admin/integrations/setup-sheet.tsx");
+    expect(sheet).toMatch(/<CalendarSettle>\s*<div className="grid gap-5">\s*<CalendarSyncAdmin \/>\s*<CalendarPushAdmin \/>/);
+    expect(sheet).toContain("<PublicScheduleAdmin />");
   });
   it("the board-run notice appears with the panel, not above the loading placeholder", () => {
     const src = read("components/invigilation/invigilation-view.tsx");

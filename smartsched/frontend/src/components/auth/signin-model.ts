@@ -128,7 +128,8 @@ export function startUrl(opts: { base?: string | null; next?: string | null; inv
 
 /**
  * Where a signed-in person lands without `next` (the login form's rule, T-R1-09 / R1-M-21): the first page their
- * permissions let them use. Planners the dashboard; people who can book, the bookings grid; approvers who cannot
+ * permissions let them use. Planners the dashboard; people who can book, Hızlı rezervasyon (/reserve, ia-simplify
+ * §3.1, the same rule as nav-config `homeHref`); approvers who cannot
  * book, their inbox; a user administrator (setup.users) the user list, any other setup right its own section
  * (lib/permissions ADMIN_SECTIONS order); room.view alone the read-only grid; nobody gets a grid of locks or a
  * 403 toast on arrival. No permission list (an old backend) keeps the dashboard.
@@ -137,9 +138,11 @@ export function homeFor(permissions: readonly string[] | null | undefined): stri
   if (!permissions) return "/dashboard";
   const has = (...p: string[]) => p.some((x) => permissions.includes(x));
   if (has("planning.view")) return "/dashboard";
-  if (has("book_single.create", "book_recur.create")) return "/bookings";
+  if (has("book_single.create", "book_recur.create")) return "/reserve";
   if (has("approvals.decide")) return "/approvals";
-  const section = ADMIN_SECTIONS.find((s) => has(...s.permission));
+  // a setup right's own page first (setup.settings → Kurum ayarları, not Planlama ayarları, whose primary guard is
+  // planning.admin): the section whose first-listed permission the person holds, then any section they may open
+  const section = ADMIN_SECTIONS.find((s) => has(s.permission[0]!)) ?? ADMIN_SECTIONS.find((s) => has(...s.permission));
   if (section) return section.href;
   if (has("room.view")) return "/bookings";
   return "/profile";

@@ -71,7 +71,7 @@ def _page_routes() -> list[re.Pattern[str]]:
 
 
 def _string_list(text: str, name: str) -> list[str]:
-    m = re.search(rf"export const {name}\s*=\s*\[(.*?)\]", text, re.S)
+    m = re.search(rf"(?:export )?const {name}(?::\s*[\w\[\]]+)?\s*=\s*\[(.*?)\]", text, re.S)
     assert m, name
     return re.findall(r'"([^"]+)"', m.group(1))
 
@@ -87,18 +87,41 @@ def _nav_items() -> list[tuple[str, frozenset[str], str | None, str]]:
     ]
     out = []
     for f in files:
-        for line in f.read_text().splitlines():
-            m = re.search(r'\bhref:\s*"(/[^"]*)"', line)
+        text = f.read_text()
+        for obj in _object_literals(text):
+            m = re.search(r'\bhref:\s*"(/[^"]*)"', obj)
             if not m:
                 continue
             perm: list[str] = []
-            pm = re.search(r"\bpermission:\s*(\"[^\"]+\"|\[[^\]]*\])", line)
+            # a quoted name, a list, or a named list of the same file (nav-config's ``BOOK``)
+            pm = re.search(r"\bpermission:\s*(\"[^\"]+\"|\[[^\]]*\]|[A-Z][A-Z0-9_]*)", obj)
             if pm:
                 raw = pm.group(1)
-                perm = list(setup) if "...SETUP_PERMISSIONS" in raw else re.findall(r'"([^"]+)"', raw)
-            hm = re.search(r'\bhideWith:\s*"([^"]+)"', line)
+                if "...SETUP_PERMISSIONS" in raw:
+                    perm = list(setup)
+                elif raw[0] not in '"[':
+                    perm = _string_list(text, raw)
+                else:
+                    perm = re.findall(r'"([^"]+)"', raw)
+            hm = re.search(r'\bhideWith:\s*"([^"]+)"', obj)
             out.append((m.group(1), frozenset(perm), hm.group(1) if hm else None, f.name))
     assert len(out) >= 35, "the nav parser found too few entries"
+    return out
+
+
+def _object_literals(text: str) -> list[str]:
+    """The own text of every ``{ ... }`` in ``text`` (nested objects cut out), so a nav hub written over several
+    lines (ia-simplify lane A: ``href``, ``permission`` and ``children`` each on a line) reads like a one-line entry."""
+    stack: list[list[str]] = []
+    out: list[str] = []
+    for ch in text:
+        if ch == "{":
+            stack.append([])
+        elif ch == "}":
+            if stack:
+                out.append("".join(stack.pop()))
+        elif stack:
+            stack[-1].append(ch)
     return out
 
 
@@ -147,12 +170,20 @@ def test_hb_01_every_nav_href_has_an_entry_with_the_same_permission() -> None:
         if e.kind == "page":
             assert e.route not in pages, f"two page entries for {e.route}"
             pages[e.route] = e
-    for href, perm, hide, src in _nav_items():
+    items = _nav_items()
+    # ia-simplify lane A: one route can be a row in several role variants of a hub (/reserve is the academician's hub
+    # and a child of the planners' Rezervasyon); the page hides only when every variant hides with the same permission
+    hides: dict[str, set[str | None]] = {}
+    for href, _perm, hide, src in items:
+        if src != "permissions.ts":  # ADMIN_SECTIONS has no hideWith
+            hides.setdefault(href, set()).add(hide)
+    for href, perm, _hide, src in items:
         e = pages.get(href)
         assert e is not None, f"{src}: {href} has no page entry in features.yaml"
         assert frozenset(e.permission) == perm, f"{href}: index {sorted(e.permission)} != {src} {sorted(perm)}"
-        if src != "permissions.ts":  # ADMIN_SECTIONS has no hideWith
-            assert e.hide_with == hide, f"{href}: hide_with {e.hide_with} != {hide}"
+        if href in hides:
+            expected = next(iter(hides[href])) if len(hides[href]) == 1 else None
+            assert e.hide_with == expected, f"{href}: hide_with {e.hide_with} != {expected}"
 
 
 def test_hb_01_crbs_vocabulary_is_indexed() -> None:

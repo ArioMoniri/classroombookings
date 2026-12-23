@@ -165,6 +165,7 @@ describe("AdminGate: crumb + section rail instead of the tab strip", () => {
     );
     expect(screen.queryByText("Bu sayfaya erişiminiz yok")).toBeNull();
     const sections = within(screen.getByTestId("setup-sections")).getAllByRole("region");
-    expect(sections.map((s) => s.id)).toEqual(["grp-organisation", "grp-system"]);
+    // Planlama ayarları (lane C) takes planning.admin too, so the Planlama section appears
+    expect(sections.map((s) => s.id)).toEqual(["grp-planning", "grp-organisation", "grp-system"]);
   });
 });

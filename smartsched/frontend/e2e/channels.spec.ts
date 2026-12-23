@@ -33,7 +33,7 @@ test.afterAll(async () => {
 });
 
 async function openChannels(page: Page) {
-  await page.goto("/settings?tab=channels");
+  await page.goto("/admin/email#channels");
   await expect(page.getByTestId("channels-admin")).toBeVisible();
 }
 

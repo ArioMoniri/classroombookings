@@ -287,7 +287,7 @@ test("2. policies: the editor's refusing rule and an API request rule show in a 
 
 test("3. public day view: sign-off to switch on, signed-out pages with a date switcher, the plain 404 when off", async ({ page, browser }) => {
   await signInAs(page);
-  await page.goto("/settings?tab=integrations");
+  await page.goto("/admin/integrations?area=calendar&setup=calendar.push");
   const card = page.getByTestId("public-schedule-admin");
   await expect(card.getByTestId("public-no-signoff").or(card.getByTestId("public-signoff"))).toBeVisible();
   await card.getByTestId("public-schedule-switch").click();

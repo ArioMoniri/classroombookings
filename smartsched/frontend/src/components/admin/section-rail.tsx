@@ -10,19 +10,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId } from "react";
 import { useI18n } from "@/lib/i18n/provider";
-import type { AdminGroupId } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { SelectField } from "./kit";
-import type { SetupSection } from "./wave1-sections";
+import { GROUP_LABEL_KEY, type SetupSection } from "./wave1-sections";
 
-export const GROUP_LABEL_KEY = {
-  people: "crbs.admin.group.people",
-  rooms: "crbs.admin.group.rooms",
-  calendar: "crbs.admin.group.calendar",
-  planning: "crbs.admin.group.planning",
-  organisation: "crbs.admin.group.organisation",
-  system: "crbs.admin.group.system",
-} as const satisfies Record<AdminGroupId, string>;
+export { GROUP_LABEL_KEY };
 
 export function SectionRail({ current, pages, pathname }: { current: SetupSection; pages: readonly SetupSection[]; pathname: string }) {
   const { t } = useI18n();

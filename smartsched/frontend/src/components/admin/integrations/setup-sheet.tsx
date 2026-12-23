@@ -20,8 +20,10 @@ import { useIsPhone } from "@/components/bookings/use-is-phone";
 import { ChannelsAdmin } from "@/components/channels/channels-admin";
 import { EmailSettingsPanel } from "@/components/admin/email-settings";
 import { IdentityProvidersPanel } from "@/components/identity/identity-providers-panel";
+import { PublicScheduleAdmin } from "@/components/public-schedule/public-schedule-admin";
 import { CalendarPushAdmin } from "@/components/settings/calendar-push-admin";
 import { CalendarSyncAdmin } from "@/components/settings/calendar-sync-admin";
+import { CalendarSettle } from "@/components/settings/integrations-settle";
 import { WebhooksAdmin } from "@/components/settings/webhooks-admin";
 import { Alert, Loading } from "@/components/admin/kit";
 import { Button } from "@/components/ui/button";
@@ -149,11 +151,17 @@ function AreaContent({ area, card }: { area: AreaKey; card: ConnectorCard | null
         </div>
       );
     case "calendar":
+      // IA lane C: the former Ayarlar › Takvim ve entegrasyonlar cards (sync with its KVKK sign-off and export block,
+      // the OAuth clients, the public day view) live here; one placeholder until their answers are in (F-MB-1)
       return (
-        <div className="grid gap-5">
-          <CalendarSyncAdmin />
-          <CalendarPushAdmin />
-        </div>
+        <CalendarSettle>
+          <div className="grid gap-5">
+            <CalendarSyncAdmin />
+            <CalendarPushAdmin />
+            {/* V2 public day view: off by default, switching it on records a KVKK sign-off */}
+            <PublicScheduleAdmin />
+          </div>
+        </CalendarSettle>
       );
     case "channels":
       return <ChannelsAdmin />;

@@ -282,7 +282,7 @@ test("approval-first 3. withdraw asks first; the approver sees it under Karara b
 test("approval-first 4. calendar sync needs the KVKK acknowledgement and shows the sign-off (M-40)", async ({ page }) => {
   await call("PUT", "/calendar/admin/settings", { calendar_sync_enabled: false });
   await login(page, ADMIN.username, ADMIN.password);
-  await page.goto("/settings?tab=integrations");
+  await page.goto("/admin/integrations?area=calendar&setup=calendar.push");
   const card = page.getByTestId("calendar-sync-admin");
   await card.getByTestId("calendar-sync-switch").click();
   const notice = page.getByTestId("calendar-notice");
@@ -401,19 +401,19 @@ test("approval-first 7. Profile › Bildirimler saves an event × channel switch
   await expect(prefs.getByTestId("prefs-cards-bookings")).toBeHidden();
   expect((await prefs.boundingBox())!.height).toBeLessThan(1600);
   expect(await noSidewaysScroll(p)).toBe(true);
-  // the settings sections are 44 px on touch: below 640 px one select names the section instead of the tab strip
-  // (HX12B-F14, settings-view.tsx)
+  // Tercihler (IA lane C): two personal tabs fit a phone, each 44 px on touch (no select, no scrolling strip)
   await p.goto("/settings");
-  const section = p.getByTestId("settings-section-select");
-  await expect(section).toBeVisible({ timeout: 30_000 });
-  await expect(p.getByTestId("tab-appearance")).toBeHidden();
-  expect((await section.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const general = p.getByTestId("tab-general");
+  await expect(general).toBeVisible({ timeout: 30_000 });
+  await expect(p.getByTestId("tab-appearance")).toBeVisible();
+  await expect(p.locator('[data-testid^="tab-"]')).toHaveCount(2);
+  expect((await general.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await p.context().close();
 });
 
 test("approval-first 8. webhooks: a loopback URL is refused next to the field; the secret shows once; delete asks first", async ({ page }) => {
   await login(page, ADMIN.username, ADMIN.password);
-  await page.goto("/settings?tab=integrations");
+  await page.goto("/admin/integrations?area=automation&setup=automation.webhooks");
   const card = page.getByTestId("webhooks-admin");
   // the delivery switch heads the card (off by default)
   await call("PUT", "/calendar/admin/settings", { webhooks_enabled: false });

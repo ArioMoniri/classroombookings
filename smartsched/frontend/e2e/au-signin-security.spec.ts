@@ -312,7 +312,7 @@ test("§16.9/12: policy tab round-trip at 390 (chips 44 px, save above the tab b
   const page = await ctx.newPage();
   const r = await page.request.post("/api/v1/auth/login", { data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD } });
   expect(r.ok()).toBe(true);
-  await page.goto("/settings?tab=signin-security");
+  await page.goto("/admin/authentication#signin-security");
   await expect(page.getByTestId("signin-security")).toBeVisible();
   const before = await admin.get<Record<string, unknown>>("/admin/auth/mfa-policy");
   await page.getByTestId("policy-required").click();
