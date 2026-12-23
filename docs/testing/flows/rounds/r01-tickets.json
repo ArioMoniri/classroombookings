@@ -1,0 +1,750 @@
+{
+  "round": "R01",
+  "variant": "December 2026 finish loop (GitHub issues instead of roadmap lines)",
+  "date": "2026-12-23",
+  "snapshot": {
+    "frontend": "83862830",
+    "backend": "6920600e"
+  },
+  "checked_at": "6e2e45ff",
+  "reports": [
+    "docs/testing/flows/rounds/r01-naive.md",
+    "docs/testing/flows/rounds/r01-academician.md",
+    "docs/testing/flows/rounds/r01-admin.md"
+  ],
+  "summary": {
+    "rows": {
+      "naive": "6 PASS · 7 FAIL · 1 SKIP(+1 phone SKIP)",
+      "academician": "8 PASS · 0 FAIL · 5 BLOCKED · 1 INCONCLUSIVE",
+      "admin": "13 PASS · 1 FAIL · 1 SKIP · 1 INCONCLUSIVE"
+    },
+    "findings": 30,
+    "findings_note": "8 naive + 10 academician + 12 admin; 22 distinct root causes after clustering",
+    "tickets": 15,
+    "severity": {
+      "major": 3,
+      "minor": 12
+    },
+    "enhancements": 8,
+    "enhancement_issues": 3,
+    "reseen": 3,
+    "superseded": 2,
+    "stack_fixes": 5,
+    "trivial_no_issue": 3,
+    "inconclusive_no_ticket": 2,
+    "regressions": 1,
+    "reopened_known_items": 4
+  },
+  "tickets": [
+    {
+      "issue": 8,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/8",
+      "title": "FLT R1 · shell-bookings · \"Talep et\" needs two presses in an unpublished week and the second press is labelled \"Yine de rezerve et\"",
+      "severity": "major",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/bookings/book-sheet.tsx",
+        "smartsched/frontend/messages/tr.json",
+        "smartsched/frontend/messages/en.json"
+      ],
+      "cases": [
+        "R01-USR-2 desktop",
+        "R01-USR-2 phone",
+        "R01-ACA-2 desktop",
+        "R01-ACA-2 phone",
+        "R01-ACA-4 desktop",
+        "R01-ADM-4 desktop",
+        "R01-ADM-4 phone"
+      ],
+      "findings": [
+        "FL-R1-NAI-001",
+        "FL-R1-ACA-001",
+        "FL-R1-ADM-005"
+      ]
+    },
+    {
+      "issue": 9,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/9",
+      "title": "FLT R1 · p19-ui · React #418 hydration error on /moderation/me (desktop, 3 of 4 loads) — F-RF2-2 reopened on a second route",
+      "severity": "major",
+      "area": "p19-ui",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/app/(app)/moderation/me/page.tsx",
+        "smartsched/frontend/src/components/common/hydration-gate.tsx",
+        "smartsched/frontend/src/components/moderation/moderation-console.tsx"
+      ],
+      "cases": [
+        "R01-ACA-3 desktop",
+        "R01-ACA-5 desktop"
+      ],
+      "findings": [
+        "FL-R1-ACA-003"
+      ]
+    },
+    {
+      "issue": 10,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/10",
+      "title": "FLT R1 · backend · GET /bookings/dates?term_id=4 answers 409 \"outside term\" on every /bookings load for a Bahar date",
+      "severity": "minor",
+      "area": "backend",
+      "stream": null,
+      "files": [
+        "smartsched/backend/app/services/bookings_calendar.py",
+        "smartsched/backend/app/api/v1/bookings.py",
+        "smartsched/backend/tests/"
+      ],
+      "cases": [
+        "R01-USR-2 desktop",
+        "R01-USR-2 phone",
+        "R01-§4.7 both",
+        "R01-ACA-2 desktop",
+        "R01-ACA-2 phone",
+        "R01-ADM-4 desktop",
+        "R01-ADM-4 phone",
+        "R01-ADM-7 desktop"
+      ],
+      "findings": [
+        "FL-R1-NAI-003",
+        "FL-R1-ACA-002",
+        "FL-R1-ADM-006"
+      ]
+    },
+    {
+      "issue": 11,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/11",
+      "title": "FLT R1 · shell-bookings · Faculty-owned rooms show as lock icons with a hover-only reason on desktop and vanish from the phone slot list",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "mobile",
+      "files": [
+        "smartsched/frontend/src/components/bookings/booking-grid.tsx",
+        "smartsched/frontend/src/components/bookings/free-slots-list.tsx"
+      ],
+      "cases": [
+        "R01-USR-2 desktop",
+        "R01-USR-2 phone"
+      ],
+      "findings": [
+        "FL-R1-NAI-002"
+      ]
+    },
+    {
+      "issue": 12,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/12",
+      "title": "FLT R1 · shell-bookings · Quick reservation lists the roomiest rooms first: rankRooms sorts the fit penalty descending (PER-F13 reopened); two undo controls after the receipt",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/quick-reserve/quick-reserve-model.ts",
+        "smartsched/frontend/src/components/quick-reserve/quick-reserve-model.test.ts",
+        "smartsched/frontend/src/components/quick-reserve/quick-reserve-view.tsx"
+      ],
+      "cases": [
+        "R01-USR-5 desktop",
+        "R01-USR-5 phone"
+      ],
+      "findings": [
+        "FL-R1-NAI-004",
+        "FL-R1-NAI-007 (undo part)"
+      ]
+    },
+    {
+      "issue": 13,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/13",
+      "title": "FLT R1 · shell-bookings · Focus falls to <body> after \"Kaydet\" on /profile (desktop) and after week navigation on /my-classes — regression of T-R1-12",
+      "severity": "major",
+      "area": "shell-bookings",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/admin/profile-view.tsx",
+        "smartsched/frontend/src/components/my-classes/my-classes-view.tsx"
+      ],
+      "cases": [
+        "R01-USR-6 desktop",
+        "R01-USR-6 phone",
+        "R01-ACA-7 desktop",
+        "R01-ACA-1 desktop",
+        "R01-ACA-1 phone"
+      ],
+      "findings": [
+        "FL-R1-NAI-005",
+        "FL-R1-ACA-004"
+      ]
+    },
+    {
+      "issue": 14,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/14",
+      "title": "FLT R1 · design-system · Phone bottom sheets end 40 px below the viewport (M-04): book sheet, bell panel, withdraw confirm",
+      "severity": "minor",
+      "area": "design-system",
+      "stream": "mobile",
+      "files": [
+        "smartsched/frontend/src/components/ui/sheet.tsx",
+        "smartsched/frontend/src/components/ui/keyboard-clearance.tsx",
+        "smartsched/frontend/src/components/ui/dialog.tsx",
+        "smartsched/frontend/src/components/ui/phone-sheets-r1.test.tsx"
+      ],
+      "cases": [
+        "R01-ACA-2 phone",
+        "R01-ACA-4 phone",
+        "R01-ACA-5 phone",
+        "R01-ADM-2 phone",
+        "R01-ADM-4 phone"
+      ],
+      "findings": [
+        "FL-R1-ACA-005",
+        "FL-R1-ADM-010"
+      ]
+    },
+    {
+      "issue": 15,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/15",
+      "title": "FLT R1 · shell-bookings · Taleplerim offers \"Yalnız P3 saatini geri çek\" before \"2 saatin hepsini geri çek\" and withdraws a group one request at a time",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/approvals/my-requests.tsx"
+      ],
+      "cases": [
+        "R01-ACA-5 phone"
+      ],
+      "findings": [
+        "FL-R1-ACA-006",
+        "FL-R1-ADM-012 (frontend part)"
+      ]
+    },
+    {
+      "issue": 16,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/16",
+      "title": "FLT R1 · backend · Withdrawing a two-period request produces two inbox rows, two bell items and two mails (T-R1-13 reopened, notification side)",
+      "severity": "minor",
+      "area": "backend",
+      "stream": null,
+      "files": [
+        "smartsched/backend/app/services/approvals.py",
+        "smartsched/backend/app/api/v1/approvals.py",
+        "smartsched/backend/tests/"
+      ],
+      "cases": [
+        "R01-ADM-2 desktop",
+        "R01-ADM-3 phone"
+      ],
+      "findings": [
+        "FL-R1-ADM-012"
+      ]
+    },
+    {
+      "issue": 17,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/17",
+      "title": "FLT R1 · shell-bookings · Cells of a past day read \"Bu ders saati başladı\" and the slot sheet still offers \"Bu saatte boş derslikler\" (PER-F10 reopened)",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/bookings/room-info-sheet.tsx",
+        "smartsched/frontend/src/components/bookings/grid-model.ts"
+      ],
+      "cases": [
+        "R01-ACA-6 desktop"
+      ],
+      "findings": [
+        "FL-R1-ACA-009"
+      ]
+    },
+    {
+      "issue": 18,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/18",
+      "title": "FLT R1 · shell-bookings · For approvers a period that already started reads \"boş · Rezerve et\" on the desktop grid while the phone slot list hides it",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "mobile",
+      "files": [
+        "smartsched/frontend/src/components/bookings/bookings-view.tsx"
+      ],
+      "cases": [
+        "R01-ADM-7 desktop",
+        "R01-ADM-7 phone"
+      ],
+      "findings": [
+        "FL-R1-ADM-001"
+      ]
+    },
+    {
+      "issue": 19,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/19",
+      "title": "FLT R1 · shell-bookings · Approve toast names the room but not the date; the group reject toast names neither",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/approvals/approvals-view.tsx"
+      ],
+      "cases": [
+        "R01-ADM-2 desktop",
+        "R01-ADM-3 phone"
+      ],
+      "findings": [
+        "FL-R1-ADM-007"
+      ]
+    },
+    {
+      "issue": 20,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/20",
+      "title": "FLT R1 · shell-bookings · The empty approvals inbox says only \"Sizi bekleyen talep yok.\" with no hint where requests come from",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": [],
+      "cases": [
+        "R01-ADM-5 desktop",
+        "R01-ADM-5 phone"
+      ],
+      "findings": [
+        "FL-R1-ADM-009"
+      ]
+    },
+    {
+      "issue": 21,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/21",
+      "title": "FLT R1 · backend · Audit CSV export leaves the diff column blank for the booking row; the \"Rezervasyon\" filter does not show the approval decisions on that booking",
+      "severity": "minor",
+      "area": "backend",
+      "stream": null,
+      "files": [
+        "smartsched/backend/app/services/audit.py",
+        "smartsched/backend/app/api/v1/audit.py",
+        "smartsched/backend/tests/"
+      ],
+      "cases": [
+        "R01-ADM-6 desktop",
+        "R01-ADM-6 phone"
+      ],
+      "findings": [
+        "FL-R1-ADM-008"
+      ]
+    },
+    {
+      "issue": 22,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/22",
+      "title": "FLT R1 · shell-bookings · \"Kaydet\" on Kurulum › Organizasyon shows no gerund while saving (aria-busy only)",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/admin/org-settings.tsx"
+      ],
+      "cases": [
+        "R01-ADM-1 desktop",
+        "R01-ADM-1 phone"
+      ],
+      "findings": [
+        "FL-R1-ADM-005 (org-save part)"
+      ]
+    }
+  ],
+  "builder_lanes": [
+    {
+      "lane": "FE-1",
+      "name": "frontend · bookings grid/sheet, approvals, admin org-settings, i18n strings",
+      "owner_area": "shell-bookings",
+      "issues": [
+        8,
+        11,
+        17,
+        18,
+        19,
+        20,
+        22,
+        23,
+        24,
+        25
+      ],
+      "files": [
+        "smartsched/frontend/src/components/bookings/book-sheet.tsx",
+        "smartsched/frontend/src/components/bookings/booking-grid.tsx",
+        "smartsched/frontend/src/components/bookings/free-slots-list.tsx",
+        "smartsched/frontend/src/components/bookings/room-info-sheet.tsx",
+        "smartsched/frontend/src/components/bookings/grid-model.ts",
+        "smartsched/frontend/src/components/bookings/bookings-view.tsx",
+        "smartsched/frontend/src/components/approvals/approvals-view.tsx",
+        "smartsched/frontend/src/components/admin/org-settings.tsx",
+        "smartsched/frontend/messages/tr.json",
+        "smartsched/frontend/messages/en.json",
+        "smartsched/frontend/src/components/bookings/*.test.tsx",
+        "smartsched/frontend/src/components/approvals/approvals-view*.test.tsx"
+      ],
+      "note": "Every ticket that adds a TR/EN string sits here so messages/{tr,en}.json has one writer. Suggested order: #8 first (major), then #11/#18 (same grid files), #17, #19, #20, #22; enhancements last."
+    },
+    {
+      "lane": "FE-2",
+      "name": "frontend · quick reserve ranking, profile/my-classes focus, Taleplerim withdraw order (no new strings)",
+      "owner_area": "shell-bookings",
+      "issues": [
+        12,
+        13,
+        15
+      ],
+      "files": [
+        "smartsched/frontend/src/components/quick-reserve/quick-reserve-model.ts",
+        "smartsched/frontend/src/components/quick-reserve/quick-reserve-model.test.ts",
+        "smartsched/frontend/src/components/quick-reserve/quick-reserve-view.tsx",
+        "smartsched/frontend/src/components/admin/profile-view.tsx",
+        "smartsched/frontend/src/components/admin/*.test.tsx",
+        "smartsched/frontend/src/components/my-classes/my-classes-view.tsx",
+        "smartsched/frontend/src/components/my-classes/my-classes-view.test.tsx",
+        "smartsched/frontend/src/components/approvals/my-requests.tsx",
+        "smartsched/frontend/src/components/approvals/my-requests*.test.tsx"
+      ],
+      "note": "#13 is a regression (major) — do it first. #15 calls the group endpoint of #16 only if BE lane has merged; otherwise fix the order and leave the loop."
+    },
+    {
+      "lane": "FE-3",
+      "name": "design-system · phone sheet bottom inset (M-04)",
+      "owner_area": "design-system",
+      "issues": [
+        14
+      ],
+      "files": [
+        "smartsched/frontend/src/components/ui/sheet.tsx",
+        "smartsched/frontend/src/components/ui/keyboard-clearance.tsx",
+        "smartsched/frontend/src/components/ui/dialog.tsx",
+        "smartsched/frontend/src/components/ui/phone-sheets-r1.test.tsx",
+        "smartsched/frontend/src/components/ui/touch-primitives.test.tsx"
+      ],
+      "note": "Primitive-level fix; no per-screen edits."
+    },
+    {
+      "lane": "FE-4",
+      "name": "p19-ui · hydration mismatch on /moderation/me",
+      "owner_area": "p19-ui",
+      "issues": [
+        9
+      ],
+      "files": [
+        "smartsched/frontend/src/app/(app)/moderation/me/page.tsx",
+        "smartsched/frontend/src/components/common/hydration-gate.tsx",
+        "smartsched/frontend/src/components/common/*.test.tsx",
+        "smartsched/frontend/src/components/moderation/moderation-console.tsx",
+        "smartsched/frontend/src/components/moderation/*.test.tsx"
+      ],
+      "note": "my-requests.tsx belongs to FE-2 this round; if the mismatch is inside it, report instead of editing."
+    },
+    {
+      "lane": "BE",
+      "name": "backend · dates 409, group withdraw + notices, audit export",
+      "owner_area": "backend",
+      "issues": [
+        10,
+        16,
+        21
+      ],
+      "files": [
+        "smartsched/backend/app/services/bookings_calendar.py",
+        "smartsched/backend/app/api/v1/bookings.py",
+        "smartsched/backend/app/services/approvals.py",
+        "smartsched/backend/app/api/v1/approvals.py",
+        "smartsched/backend/app/services/audit.py",
+        "smartsched/backend/app/api/v1/audit.py",
+        "smartsched/backend/tests/**"
+      ],
+      "note": "Three independent fixes; one PR each or one PR with three commits."
+    }
+  ],
+  "enhancements": [
+    {
+      "rank": 1,
+      "issue": 23,
+      "score": 12,
+      "formula": "reach 6 (staff+academician, daily) × pain 2 × fit 1 ÷ effort 1",
+      "personas": [
+        "staff",
+        "academician"
+      ],
+      "what": "Book sheet opens on the heading/note, the 18 period chips fold behind a summary line, note and approval notice above the fold on 390×844",
+      "maps_to": "new (FL-R1-NAI-007)",
+      "cases": [
+        "R01-USR-2"
+      ]
+    },
+    {
+      "rank": 2,
+      "issue": 24,
+      "score": 9,
+      "formula": "reach 9 (all personas, daily) × pain 2 × fit 1 ÷ effort 2",
+      "personas": [
+        "academician",
+        "staff",
+        "admin"
+      ],
+      "what": "/bookings remembers the last room group; phone filters sheet / free-slot list get a room search",
+      "maps_to": "new (FL-R1-ACA-008)",
+      "cases": [
+        "R01-ACA-4"
+      ]
+    },
+    {
+      "rank": 3,
+      "issue": 25,
+      "score": 6,
+      "formula": "reach 3 (admin, daily) × pain 2 × fit 1 ÷ effort 1",
+      "personas": [
+        "admin"
+      ],
+      "what": "Approvals drawer keeps Onayla/Reddet aria-disabled until the request detail has loaded",
+      "maps_to": "new (r01-admin enhancement note ADM-2)",
+      "cases": [
+        "R01-ADM-2"
+      ]
+    },
+    {
+      "rank": 4,
+      "issue": null,
+      "score": 4,
+      "formula": "reach 4 (staff+academician, weekly) × pain 2 × fit 1 ÷ effort 2",
+      "personas": [
+        "staff",
+        "academician"
+      ],
+      "what": "Phone 'Görünüm ve filtreler' sheet: picks apply live (Göster only closes), fewer controls on the first level",
+      "maps_to": "new (FL-R1-NAI-006); RF-M #5's lens menu is on /timetable, see tests_notes",
+      "cases": [
+        "R01-USR-7"
+      ]
+    },
+    {
+      "rank": 5,
+      "issue": null,
+      "score": 4,
+      "formula": "reach 2 (admin, weekly) × pain 2 × fit 1 ÷ effort 1",
+      "personas": [
+        "admin"
+      ],
+      "what": "Audit quick chips 'Bugün' and 'Rezervasyon kararları'; the five daily entity types first in the 40-entry select",
+      "maps_to": "new (FL-R1-ADM-008 frontend part, ADM-6 note); backend half is #21",
+      "cases": [
+        "R01-ADM-6"
+      ]
+    },
+    {
+      "rank": 6,
+      "issue": null,
+      "score": 4,
+      "formula": "reach 4 (academician+staff, weekly) × pain 2 × fit 1 ÷ effort 2",
+      "personas": [
+        "academician"
+      ],
+      "what": "Taleplerim splits decided rows (rejected, withdrawn) into a 'Geçmiş' fold so the open list stays short",
+      "maps_to": "new (r01-academician enhancement rows)",
+      "cases": [
+        "R01-ACA-3"
+      ]
+    },
+    {
+      "rank": 7,
+      "issue": null,
+      "score": 1.5,
+      "formula": "reach 3 (all, once) × pain 1 × fit 1 ÷ effort 2",
+      "personas": [
+        "staff",
+        "academician",
+        "admin"
+      ],
+      "what": "First desktop screen stacks three guidance layers (welcome dialog, 'Başlarken 0/5', sheet notices): keep one",
+      "maps_to": "see WG-04…08 / F-WG-1 (case bank §0.5, R10 re-check)",
+      "cases": [
+        "R01-USR-1",
+        "R01-USR-2"
+      ]
+    },
+    {
+      "rank": 8,
+      "issue": null,
+      "score": 1,
+      "formula": "reach 1 (admin, termly) × pain 1 × fit 1 ÷ effort 1",
+      "personas": [
+        "admin"
+      ],
+      "what": "Kurulum save capsule says what it will save ('1 ayar değişti')",
+      "maps_to": "new (r01-admin enhancement note ADM-1)",
+      "cases": [
+        "R01-ADM-1"
+      ]
+    }
+  ],
+  "reseen": [
+    {
+      "item": "T-R1-13 / T-R2-13 (ROADMAP:963, open)",
+      "status": "verified for the row count (R01-ACA-3 one row 'A 207 · P3–P4'; R01-ADM-2 one bell item, one drawer group); reopened for the notification side → issue #16 (backend) + #15 (frontend)",
+      "cases": [
+        "R01-ACA-3",
+        "R01-ADM-2",
+        "R01-ADM-3",
+        "R01-ADM-12"
+      ]
+    },
+    {
+      "item": "T-R2-25 (ROADMAP:1550, open)",
+      "status": "re-seen: heading accessible text 'Taleplerim2 bekliyor' (no separator between title and count badge) — same pattern as 'PSY 277Teori'; moderation-console.tsx:266/353 area. No new issue (trivial); FE-4 lane may fold it in while on moderation-console.tsx",
+      "cases": [
+        "R01-ACA-3"
+      ],
+      "finding": "FL-R1-ACA-010"
+    },
+    {
+      "item": "F-RF2-2 (ROADMAP:4153, open, part done)",
+      "status": "reopened on a second route (/moderation/me, already HydrationGate-wrapped at 83862830) → issue #9; add /moderation/me to the R02-USR-6 / R18-USR-2 re-check",
+      "cases": [
+        "R01-ACA-3",
+        "R01-ACA-5"
+      ]
+    },
+    {
+      "item": "PER-F13 (round-4 personas)",
+      "status": "reopened with root cause (rankRooms sorts the fit penalty descending) → issue #12",
+      "cases": [
+        "R01-USR-5"
+      ]
+    },
+    {
+      "item": "PER-F10 (round-4 personas)",
+      "status": "reopened for past days ('Bu ders saati başladı' six weeks back; alternatives link offered) → issue #17",
+      "cases": [
+        "R01-ACA-6"
+      ]
+    },
+    {
+      "item": "T-R1-12 (ROADMAP:952, verified deb38315)",
+      "status": "regression: focus to <body> after the profile save (desktop) and my-classes week nav → issue #13 (severity raised to major per SUGGESTER §2.3)",
+      "cases": [
+        "R01-USR-6",
+        "R01-ACA-7",
+        "R01-ACA-1"
+      ]
+    },
+    {
+      "item": "PER-F09 (/my-classes exists)",
+      "status": "half verified: BT week shows my-classes-empty without error; the Güz week could not be verified (see stack_fixes: the published Güz run is a grid import without instructor links)",
+      "cases": [
+        "R01-ACA-1"
+      ]
+    },
+    {
+      "item": "PER-F15 (feature chips ≥ 44 px)",
+      "status": "verified (qr-feature-1/2 162×44, 152×44)",
+      "cases": [
+        "R01-USR-5"
+      ]
+    },
+    {
+      "item": "F-RF2-1 (/settings M-05)",
+      "status": "verified on /admin/settings (org-save capsule y 710–754, 44 px); the /settings?tab=general page no longer exists after PR #5 — R11-ADM-6 must re-point",
+      "cases": [
+        "R01-ADM-1"
+      ]
+    },
+    {
+      "item": "RF-M #5 (phone lens menu)",
+      "status": "re-check moot on /bookings: the menu it describes lives in mobile-calendar.tsx (/timetable); the case bank pointed the tester at /bookings (see tests_notes)",
+      "cases": [
+        "R01-USR-7"
+      ]
+    }
+  ],
+  "superseded": [
+    {
+      "finding": "FL-R1-ACA-007 (Derslerim two taps away on the phone)",
+      "note": "superseded by PR #4 (tab-bar.tsx:36/54: linked academicians get Rezerve et · Taleplerim · Derslerim · Oda bul) and PR #1 (Derslerim link on /reserve), re-check in R02",
+      "cases": [
+        "R01-ACA-1 phone"
+      ]
+    },
+    {
+      "finding": "FL-R1-ADM-002 (approval mode not under Ayarlar › Genel; two settings homes)",
+      "note": "superseded by PR #5 (/settings is Tercihler with two personal tabs; organisation settings are cards under Kurulum with #card anchors and a redirect map), re-check in R02; the case-bank route cell is wrong (tests_notes)",
+      "cases": [
+        "R01-ADM-1"
+      ]
+    },
+    {
+      "finding": "FL-R1-ACA-010 part (EN tab bar without aria-current on /my-bookings)",
+      "note": "tab bar rewritten by PR #4 (tabsFor/currentHref); re-check in R02 EN pass before ticketing",
+      "cases": [
+        "R01-ACA-7 phone"
+      ]
+    }
+  ],
+  "stack_fixes": [
+    {
+      "id": "SF-1",
+      "what": "personel.test has department_id NULL, so rooms 10–12 (A 201–A 203, owner_faculty_id 14 'Tıp Fakültesi', tag TIP) are blocked with reason 'permissions' — the case-bank series room A 202 cannot be used by USR",
+      "fix": "scripts/record seed (round-setup.sh / flow-seed.sh): give personel.test a department under faculty 14, or change CASE-BANK §0.4 'series room' to a non-faculty room (A 204 or B 201). Product part (visible reason) is issue #11",
+      "source": "FL-R1-NAI-002; snapshot DB users/rooms"
+    },
+    {
+      "id": "SF-2",
+      "what": "admin profile language was `en` on the snapshot: scripts/record/stack.sh:111 passes `--language ${REC_LANG:-en}` to setup_api.py",
+      "fix": "round-setup.sh exports REC_LANG=tr for TR rounds (EN rounds R05/R10/R15/R20 set en explicitly); the English sign-in notice in the bell is a consequence (rendered at creation time in the then-current language), not a product bug",
+      "source": "FL-R1-ADM-003"
+    },
+    {
+      "id": "SF-3",
+      "what": "'published_run_id: null' read by the academician is a misreading, not an API inconsistency: GET /terms carries no published_run_id; the null came from /moderation/me's current_term_brief (moderation.py:160–176), which describes the *active* term 2027-BAHAR (id 4, no run). Run 3 (2026-GUZ, kind COURSE, is_active=1, 'Grid import: guz_derslikler_takvimi_2026') IS the published Güz run (published_run() filters is_active + kind). /my-classes is empty for instructor 157 because the grid import's 3 150 assignments have meeting_request_id NULL (no section → instructor link)",
+      "fix": "G0 for the ACA cases needs a published Güz run built from the planning list (solver run or planning-list import with instructor links) on the round stack; until then R01-ACA-1 / R08-ACA-1 stay BLOCKED by data, not by the product. Optional product idea (not ticketed): match grid-import assignments to sections by course code so Derslerim works on imported boards",
+      "source": "FL/BLOCKED rows R01-ACA-1, R01-ACA-6; snapshot DB schedule_runs/assignments"
+    },
+    {
+      "id": "SF-4",
+      "what": "the three testers shared one stack (web :3610 / API :8610), so slot collisions (C 606 · D2 · P1 approved by another tester) and the mid-round host reboot blocked R01-ACA-4 phone and changed request ids",
+      "fix": "one isolated stack per tester as CASE-BANK §0.1 / README §4.1 demand (ports per persona row)",
+      "source": "r01-academician 'Not run', r01-admin header"
+    },
+    {
+      "id": "SF-5",
+      "what": "README §3 names Chromium headless shell 1194; the host has 1243 only (executablePath set by hand by all three testers)",
+      "fix": "docs/testing/flows/README.md §3: name the installed build or say 'the installed chromium_headless_shell'",
+      "source": "all three report headers"
+    }
+  ],
+  "tests_notes": [
+    "CASE-BANK R01-USR-7 (and R18-USR-5) target the /bookings lens menu; RF-M #5's lens menu is mobile-calendar.tsx on /timetable — re-point the case; the /bookings phone filters sheet is enhancement rank 4",
+    "CASE-BANK R01-ADM-1 route cell '/settings?tab=general shows approval-mode-control' is stale after PR #5: the control is the organisation card under Kurulum (/admin/settings); F-RF2-1 re-check (R11-ADM-6) likewise",
+    "CASE-BANK §0.5: add /moderation/me to the F-RF2-2 re-check rows; add PER-F13 root-cause check (ascending capacity) to R02-USR; R01-ADM-7 expectation must state the U-04 decision (approvers may record a started period) and test consistency, not refusal"
+  ],
+  "trivial_no_issue": [
+    {
+      "finding": "FL-R1-NAI-008",
+      "what": "'Administrator' (seeded admin display name, app/services/seed.py:42) appears in TR timelines and bell items; kvkk_mask.py treats it as a placeholder",
+      "suggest": "seed the default admin display name per org default language ('Yönetici') or show the role label for the system account; fold into any backend seed PR"
+    },
+    {
+      "finding": "FL-R1-ADM-004",
+      "what": "SegmentedControl's NativeSelect fallback (segmented-control.tsx:212) carries no data-testid, so approval-mode-rules/-all are unreachable on phone (locator drift)",
+      "suggest": "pass `data-testid={testId ? `${testId}-select` : undefined}`; FE-3 lane may fold it in"
+    },
+    {
+      "finding": "FL-R1-ACA-010 (badge separator)",
+      "what": "see reseen T-R2-25",
+      "suggest": "FE-4 lane"
+    }
+  ],
+  "inconclusive_no_ticket": [
+    {
+      "finding": "FL-R1-ADM-011",
+      "what": "reject sheet text field (618–682 px) and confirm (732 px) below the M-12 keyboard line; reject-dialog.tsx:155–157 already calls scrollIntoView on focus after 300 ms",
+      "next": "R02 re-check with the M-12 emulation (viewport 390×508) before any ticket"
+    },
+    {
+      "finding": "M-14 / M-16 timings (all personas)",
+      "what": "host load 7–20 on 4 cores the whole round",
+      "next": "take on an idle host (README §8)"
+    }
+  ],
+  "blocked_by_decisions": [],
+  "owner_flags": [
+    "Issue #18 keeps the documented U-04 decision (approvers may record a period that already started) and tickets only the desktop/phone inconsistency and the missing 'başladı' wording; the admin tester expected a refusal. No owner input needed unless the decision should change."
+  ]
+}
