@@ -126,3 +126,32 @@ describe("ranking", () => {
     expect(roomAction(ranked[0]!)).toBe("book");
   });
 });
+
+describe("Bugün strip model (ia-simplify §4.4)", () => {
+  const cls = (start: string, end: string, date = "2026-12-23"): import("./quick-reserve-model").TodayClass => ({ uid: `${date}${start}`, date, start, end, codes: ["PSY 278"], section: "1", rooms: ["A-204"] });
+  const bk = (id: number, status: string, start: string | null, end: string | null, date = "2026-12-23"): import("./quick-reserve-model").TodayBooking => ({ id, date, status, time_start: start, time_end: end, period_name: "3. ders", room_name: "B-101" });
+
+  it("merges today's classes and live bookings by start time; other days and cancelled bookings are left out", async () => {
+    const { todayRows } = await import("./quick-reserve-model");
+    const rows = todayRows("2026-12-23", [cls("13:00", "13:50"), cls("09:00", "09:50"), cls("09:00", "09:50", "2026-12-24")], [bk(1, "BOOKED", "10:00", "10:50"), bk(2, "CANCELLED", "11:00", "11:50"), bk(3, "PENDING", "15:00", "15:50"), bk(4, "BOOKED", "08:00", "08:50", "2026-12-22")]);
+    expect(rows.map((r) => `${r.kind} ${r.start}`)).toEqual(["class 09:00", "booking 10:00", "class 13:00", "booking 15:00"]);
+    expect(rows[0]).toMatchObject({ title: "PSY 278 (1)", room: "A-204", pending: false, end: "09:50" });
+    expect(rows[3]).toMatchObject({ title: "", room: "B-101", pending: true });
+  });
+
+  it("a booking without times keeps its period name; a class without a room says so with null", async () => {
+    const { todayRows } = await import("./quick-reserve-model");
+    const rows = todayRows("2026-12-23", [{ ...cls("09:00", "09:50"), rooms: [] }], [bk(1, "BOOKED", null, null)]);
+    expect(rows[0]!.room).toBeNull();
+    expect(rows[1]).toMatchObject({ start: "3. de", end: "" });
+  });
+
+  it("the next free slot skips full slots and the ones that start inside my own class or booking", async () => {
+    const { nextFreeSlot, todayRows } = await import("./quick-reserve-model");
+    const rows = todayRows("2026-12-23", [cls("09:00", "09:50")], [bk(1, "BOOKED", "10:00", "10:50")]);
+    const o = (time: string, full = false) => ({ key: `b${time}`, periodId: 1, time, full });
+    expect(nextFreeSlot([o("09:00"), o("10:00"), o("11:00", true), o("12:00")], rows)?.time).toBe("12:00");
+    expect(nextFreeSlot([o("09:00"), o("10:00")], rows)).toBeNull();
+    expect(nextFreeSlot([o("09:50")], rows)?.time).toBe("09:50");
+  });
+});

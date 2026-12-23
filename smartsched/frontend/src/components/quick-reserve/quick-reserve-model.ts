@@ -157,3 +157,61 @@ export function nextWeekday(iso: string): string {
   while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 }
+
+// ---- the "Bugün" strip (ia-simplify-2026-12.md §4.4): today's own classes and bookings, and the next slot that is
+// free for this person, so the home screen answers "what is on today, when can I grab a room" with no new endpoint.
+
+/** one class of `GET /me/classes/week` (the fields the strip reads) */
+export interface TodayClass {
+  uid: string;
+  date: string;
+  start: string;
+  end: string;
+  codes: readonly string[];
+  section?: string | null;
+  rooms: readonly string[];
+}
+
+/** one own booking of `GET /bookings/mine` (the fields the strip reads) */
+export interface TodayBooking {
+  id: number;
+  date: string;
+  status: string;
+  time_start?: string | null;
+  time_end?: string | null;
+  period_name?: string | null;
+  room_name: string;
+}
+
+export interface TodayRow {
+  key: string;
+  kind: "class" | "booking";
+  /** HH:MM; a booking without times keeps its period name in `start` and an empty `end` */
+  start: string;
+  end: string;
+  /** course codes ("PSY 278", with the section when there is one), or empty for a booking */
+  title: string;
+  room: string | null;
+  /** a booking that still waits for an approver */
+  pending: boolean;
+}
+
+/** Today's rows, classes and live bookings together, by start time. Cancelled bookings and other days are left out. */
+export function todayRows(today: string, classes: readonly TodayClass[] | undefined, bookings: readonly TodayBooking[] | undefined): TodayRow[] {
+  const out: TodayRow[] = [];
+  for (const c of classes ?? []) {
+    if (c.date !== today) continue;
+    out.push({ key: `c${c.uid}`, kind: "class", start: c.start.slice(0, 5), end: c.end.slice(0, 5), title: `${c.codes.join(" / ")}${c.section ? ` (${c.section})` : ""}`, room: c.rooms.length ? c.rooms.join(", ") : null, pending: false });
+  }
+  for (const b of bookings ?? []) {
+    if (b.date !== today || b.status === "CANCELLED") continue;
+    out.push({ key: `b${b.id}`, kind: "booking", start: (b.time_start ?? b.period_name ?? "").slice(0, 5), end: (b.time_end ?? "").slice(0, 5), title: "", room: b.room_name, pending: b.status === "PENDING" });
+  }
+  return out.sort((a, b) => a.start.localeCompare(b.start) || a.kind.localeCompare(b.kind));
+}
+
+/** The first slot of the day that has a free room and does not start inside one of my own rows. */
+export function nextFreeSlot(options: readonly SlotOption[], rows: readonly TodayRow[]): SlotOption | null {
+  const busy = (time: string) => rows.some((r) => r.end && r.start <= time && time < r.end);
+  return options.find((o) => !o.full && !busy(o.time)) ?? null;
+}
