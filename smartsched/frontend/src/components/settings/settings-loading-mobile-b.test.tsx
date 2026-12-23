@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 
 const state = vi.hoisted(() => ({ perms: undefined as string[] | undefined }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/settings", useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), useSearchParams: () => new URLSearchParams("tab=appearance") }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/settings", useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), useSearchParams: () => new URLSearchParams("tab=gorunum") }));
 vi.mock("@/lib/api/shell-extra", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/shell-extra")>()),
   usePermissions: () => ({ perms: state.perms, me: undefined, can: () => false }),
@@ -32,6 +32,6 @@ describe("/settings while the permissions load", () => {
     expect(screen.queryByTestId("settings-loading")).toBeNull();
     // the page's own tabs (the appearance segmented controls are tabs too, so count by test id)
     expect(screen.getAllByTestId(/^tab-/)).toHaveLength(2);
-    expect(screen.getByTestId("tab-appearance")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("tab-gorunum")).toHaveAttribute("aria-selected", "true");
   });
 });

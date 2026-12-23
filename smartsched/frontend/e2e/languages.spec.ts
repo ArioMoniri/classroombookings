@@ -35,7 +35,7 @@ test.afterAll(async () => {
 
 test("the language picker offers Turkish and English only and switches the interface", async ({ page }) => {
   await login(page);
-  await page.goto("/settings?tab=general");
+  await page.goto("/settings?tab=kisisel");
   const picker = page.getByTestId("locale-toggle").first();
   await expect(picker).toBeVisible();
   await expect(picker.getByRole("button")).toHaveCount(2);
@@ -45,7 +45,7 @@ test("the language picker offers Turkish and English only and switches the inter
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await page.goto("/profile");
   await expect(page).toHaveTitle("Profile · SmartSched");
-  await page.goto("/settings?tab=general");
+  await page.goto("/settings?tab=kisisel");
   await page.getByTestId("locale-toggle").first().getByRole("button", { name: "Türkçe", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "tr");
   await page.goto("/profile");
@@ -73,7 +73,7 @@ test("a legacy de language cookie renders English", async ({ page, context }) =>
   const url = new URL(page.url());
   await context.addCookies([{ name: "NEXT_LOCALE", value: "de", domain: url.hostname, path: "/" }]);
   // /settings does not apply the profile language (the bookings pages do, once per sign-in session)
-  await page.goto("/settings?tab=general");
+  await page.goto("/settings?tab=kisisel");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page).toHaveTitle("Preferences · SmartSched");
   await expect(page.getByTestId("locale-toggle").first().getByRole("button", { name: "English", exact: true })).toHaveAttribute("aria-pressed", "true");

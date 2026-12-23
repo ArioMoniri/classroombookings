@@ -136,7 +136,8 @@ function GroupRow({ reqs, fmt, initiallyOpen, asked }: { reqs: ApprovalRequest[]
   );
 }
 
-/** "Talebi geri çek" with its confirmation; several requests (a submission) are withdrawn one after the other. */
+/** "Talebi geri çek" with its confirmation; a whole submission (several periods under one group_id) goes through the
+ * group endpoint in one call (#16: one toast, one notice), a single request through its own. */
 function WithdrawButton({ reqs, label, focusTo, secondary = false }: { reqs: ApprovalRequest[]; label: string; focusTo: string; /** the per-period variant under the whole-request one: quieter, same 44 px target */ secondary?: boolean }) {
   const { t, locale } = useI18n();
   const qc = useQueryClient();
@@ -146,7 +147,8 @@ function WithdrawButton({ reqs, label, focusTo, secondary = false }: { reqs: App
   const withdraw = async () => {
     setBusy(true);
     try {
-      for (const r of reqs) await wave1.approvals.withdraw(r.id);
+      if (reqs.length > 1 && r0.group_id != null) await wave1.approvals.withdrawGroup(r0.group_id);
+      else for (const r of reqs) await wave1.approvals.withdraw(r.id);
       await Promise.all(APPROVAL_KEYS.map((k) => qc.invalidateQueries({ queryKey: k })));
       toast.success(t("wave1.mine.withdrawn"));
       setConfirm(false);

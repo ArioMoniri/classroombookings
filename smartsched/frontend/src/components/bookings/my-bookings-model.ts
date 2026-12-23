@@ -5,6 +5,16 @@
  */
 import type { BookingOut } from "@/lib/api/crbs";
 
+/**
+ * FLT R2 #39: the masked name of who booked in the viewer's name (an admin from the "Kimin adına" picker), else `null`.
+ * Reads the #38 fields defensively: `on_behalf` when the server sends it, else creator ≠ owner; a booking the viewer made
+ * (or whose creator is unknown) carries no line.
+ */
+export function bookedOnBehalfBy(b: Pick<BookingOut, "user_id" | "created_by_id" | "created_by_name" | "on_behalf">): string | null {
+  const onBehalf = b.on_behalf ?? (b.created_by_id != null && b.user_id != null && b.created_by_id !== b.user_id);
+  return onBehalf && b.created_by_name ? b.created_by_name : null;
+}
+
 export interface BookingRow {
   /** the first period's id: the row's key, detail target and selection anchor */
   id: number;

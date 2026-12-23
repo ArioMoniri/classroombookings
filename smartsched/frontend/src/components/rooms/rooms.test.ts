@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { assignment, fixtureIndex } from "@/test/fixtures/calendar-index";
 import { buildModel } from "@/components/timetable/model/index-model";
 import { dayShare, freeRuns, heldAt, roomWeek, rowSegments, weekClasses, weekShare } from "./room-occupancy";
+import { HttpError } from "@/lib/api/client";
+import { roomPanels } from "./use-room-week";
 
 const model = buildModel(
   fixtureIndex([
@@ -53,5 +55,18 @@ describe("room occupancy", () => {
     expect(segs[1]).toEqual({ kind: "free", p: 3 });
     const covered = segs.reduce((n, s) => n + (s.kind === "free" ? 1 : s.ep - s.sp + 1), 0);
     expect(covered).toBe(18);
+  });
+});
+
+describe("room page panels for a room.view-only user", () => {
+  const ok = { forbidden: false, noRun: false };
+  it("403 on the run's calendar-index hides the timetable and heat panels quietly, no 'no timetable' line", () => {
+    expect(roomPanels({ forbidden: true, noRun: false }, { error: null })).toEqual({ timetable: false, heat: false, noRun: false });
+    expect(roomPanels({ forbidden: true, noRun: true }, { error: null })).toEqual({ timetable: false, heat: false, noRun: false });
+  });
+  it("403 on heat alone hides only the term strip; other failures keep their panels", () => {
+    expect(roomPanels(ok, { error: new HttpError(403, "Forbidden") })).toEqual({ timetable: true, heat: false, noRun: false });
+    expect(roomPanels(ok, { error: new HttpError(500, "boom") })).toEqual({ timetable: true, heat: true, noRun: false });
+    expect(roomPanels({ forbidden: false, noRun: true }, { error: null })).toEqual({ timetable: true, heat: true, noRun: true });
   });
 });

@@ -24,7 +24,8 @@ import { useUiStore } from "@/stores/ui";
 
 export { modelLabel } from "./ai-settings";
 
-export const PERSONAL_TABS = ["general", "appearance"] as const;
+/** FLT R2 #42: Turkish values so the old organisation `?tab=general` can redirect to Kurulum (settings-redirects.ts) */
+export const PERSONAL_TABS = ["kisisel", "gorunum"] as const;
 export type PersonalTab = (typeof PERSONAL_TABS)[number];
 
 function SettingsRow({ label, hint, htmlFor, children }: { label: string; hint?: string; htmlFor?: string; children: React.ReactNode }) {
@@ -121,18 +122,18 @@ export function SettingsView() {
   const router = useRouter();
   const params = useSearchParams();
   const requested = params.get("tab");
-  const tab: PersonalTab = (PERSONAL_TABS as readonly string[]).includes(requested ?? "") ? (requested as PersonalTab) : "general";
+  const tab: PersonalTab = (PERSONAL_TABS as readonly string[]).includes(requested ?? "") ? (requested as PersonalTab) : "kisisel";
   return (
     <div className="max-w-[960px]" data-testid="settings">
       <PageHeader title={t("settings.prefs.title")} subtitle={t("settings.prefs.subtitle")} />
       <Tabs value={tab} onValueChange={(v) => router.replace(`/settings?tab=${String(v)}`)}>
         {/* two tabs fit every width (no phone select since the organisation tabs moved to Kurulum); 44 px on touch */}
         <TabsList className="mb-5 pointer-coarse:h-auto">
-          <TabsTrigger value="general" className="pointer-coarse:min-h-11" data-testid="tab-general">{t("settings.general")}</TabsTrigger>
-          <TabsTrigger value="appearance" className="pointer-coarse:min-h-11" data-testid="tab-appearance">{t("glass.settings.appearance")}</TabsTrigger>
+          <TabsTrigger value="kisisel" className="pointer-coarse:min-h-11" data-testid="tab-kisisel">{t("settings.general")}</TabsTrigger>
+          <TabsTrigger value="gorunum" className="pointer-coarse:min-h-11" data-testid="tab-gorunum">{t("glass.settings.appearance")}</TabsTrigger>
         </TabsList>
-        <TabsContent value="general"><GeneralCard /></TabsContent>
-        <TabsContent value="appearance"><AppearanceCard /></TabsContent>
+        <TabsContent value="kisisel"><GeneralCard /></TabsContent>
+        <TabsContent value="gorunum"><AppearanceCard /></TabsContent>
       </Tabs>
     </div>
   );

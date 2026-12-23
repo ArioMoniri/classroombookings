@@ -440,6 +440,8 @@ export const wave1 = {
     get: (id: number) => get(`/approvals/${id}`, ApprovalRequest),
     decide: (id: number, body: DecideIn) => send("POST", `/approvals/${id}/decide`, body, ApprovalRequest),
     withdraw: (id: number) => send("POST", `/approvals/${id}/withdraw`, undefined, ApprovalRequest),
+    /** #16: withdraw every open request of one submission at once (one notice each to the requester and the approvers) */
+    withdrawGroup: (groupId: number) => send("POST", `/approvals/groups/${groupId}/withdraw`, undefined, z.record(z.string(), z.unknown())),
     /** A-12: approve or reject every open request of one submission (per-period decisions stay possible) */
     decideGroup: (groupId: number, body: { decision: "approve" | "reject"; note?: string | null; reason?: string | null; reason_code?: string | null }) => send("POST", `/approvals/groups/${groupId}/decide`, body, z.record(z.string(), z.unknown())),
     approvers: () => get("/approvals/approvers", z.array(Approver)),

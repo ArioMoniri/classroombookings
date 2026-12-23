@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { dateFormatter } from "./date-format";
 
-const state = vi.hoisted(() => ({ posts: [] as { path: string; body: unknown }[], status: "BOOKED", reason: null as string | null, toasts: [] as string[] }));
+const state = vi.hoisted(() => ({ posts: [] as { path: string; body: unknown }[], status: "BOOKED", reason: null as string | null, toasts: [] as string[], extra: {} as Record<string, unknown> }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), usePathname: () => "/bookings", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: (text: string) => state.toasts.push(text), message: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/api/client", async (orig) => ({
@@ -43,6 +43,7 @@ const detail = () => ({
   cancel_reason: state.reason,
   edit_features: { one: EF, future: EF, all: EF },
   series: { id: 1, weekday: 4, timetable_week_id: null, status: "BOOKED" },
+  ...state.extra,
 });
 
 function renderSheet() {
@@ -61,7 +62,21 @@ describe("booking detail sheet · flow-loop round 2", () => {
     state.toasts = [];
     state.status = "BOOKED";
     state.reason = null;
+    state.extra = {};
     document.body.innerHTML = "";
+  });
+
+  it("#53: a booking an admin made in the viewer's name says who, under the user line", async () => {
+    state.extra = { is_owner: true, user_id: 2, created_by_id: 1, created_by_name: "S. A.", on_behalf: true };
+    renderSheet();
+    expect(await screen.findByTestId("detail-on-behalf")).toHaveTextContent("S. A. adınıza rezerve etti");
+  });
+
+  it("#53: the viewer's own booking has no on-behalf line", async () => {
+    state.extra = { is_owner: true, user_id: 2, created_by_id: 2, created_by_name: "P. T.", on_behalf: false };
+    renderSheet();
+    await screen.findByText("Siz");
+    expect(screen.queryByTestId("detail-on-behalf")).toBeNull();
   });
 
   it("#44: scope counts come from the live series dates on and after this one", () => {
@@ -76,11 +91,11 @@ describe("booking detail sheet · flow-loop round 2", () => {
     await user.click(await screen.findByTestId("booking-cancel"));
     const dialog = await screen.findByRole("alertdialog");
     const group = within(dialog).getByRole("tablist", { name: "Uygulanacak" });
-    await waitFor(() => expect(within(group).getByRole("tab", { name: "Bu ve sonrakiler (2)" })).toBeInTheDocument());
+    await waitFor(() => expect(within(group).getByRole("tab", { name: "Bu ve sonrakiler (2 tarih)" })).toBeInTheDocument());
     expect(within(group).getByRole("tab", { name: "Bu tarih (1)" })).toBeInTheDocument();
-    expect(within(group).getByRole("tab", { name: "Tüm seri (5)" })).toBeInTheDocument();
+    expect(within(group).getByRole("tab", { name: "Tüm seri (5 tarih)" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "1 rezervasyonu iptal et" })).toBeInTheDocument();
-    await user.click(within(group).getByRole("tab", { name: "Bu ve sonrakiler (2)" }));
+    await user.click(within(group).getByRole("tab", { name: "Bu ve sonrakiler (2 tarih)" }));
     expect(within(dialog).getByRole("button", { name: "2 rezervasyonu iptal et" })).toBeInTheDocument();
   });
 
