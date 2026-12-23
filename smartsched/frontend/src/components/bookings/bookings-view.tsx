@@ -14,6 +14,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useReducer, useState, type ReactNode } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useBusyDelay } from "@/components/ui/busy-label";
 import { Chip } from "@/components/ui/chip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -37,7 +38,7 @@ import { useDeepLinkedBooking } from "./deep-link";
 import { BookingGrid, pickKind, reasonKey, TONE_CLASS, TONE_ICON } from "./booking-grid";
 import { bookingErrorMessage } from "./booking-errors";
 import { DatePicker } from "./date-picker";
-import { isSelectable, slotKey, timetableMissing, type SlotTone } from "./grid-model";
+import { groupStorageKey, isPastDay, isSelectable, mayBookStarted, rememberedGroup, restrictedRooms, slotKey, timetableMissing, type SlotTone } from "./grid-model";
 import { MultiBookDialog } from "./multi-book-dialog";
 import { RoomInfoSheet, useNow, type RoomContext } from "./room-info-sheet";
 import { CalendarSyncPanel } from "./calendar-sync";
@@ -86,10 +87,29 @@ export function BookingsView() {
   // moves the sidebar with it), the grid opens that session when the link names none and it is bookable (the page
   // said 2026-BAHAR under a chosen 2026-GUZ). With nothing picked the server's current session stays the default.
   const planner = hasPermission(me.data?.permissions, "planning.view");
+  // R1 #24: the last room group the user opened is remembered per user (like the department lens); a link with
+  // ?group= still wins
+  const uid = me.data?.id;
+  const rememberedGroupId = useMemo(() => {
+    if (!uid || typeof window === "undefined" || !ctx.data?.display.use_room_groups) return undefined;
+    try {
+      return rememberedGroup(window.localStorage.getItem(groupStorageKey(uid)), ctx.data.room_groups ?? []);
+    } catch {
+      return undefined;
+    }
+  }, [uid, ctx.data]);
+  const rememberGroup = (v: string) => {
+    if (!uid || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(groupStorageKey(uid), v);
+    } catch {
+      /* storage blocked: the choice lasts for this page */
+    }
+  };
   const picked = useUiStore((s) => s.termId);
   const shell = useActiveTerm({ enabled: planner && picked !== null });
   const shellSession = planner && picked !== null && shell.term && (ctx.data?.sessions ?? []).some((s) => s.id === shell.term?.id) ? shell.term.id : undefined;
-  const query: GridQuery = { display, date: params.get("date") ?? undefined, term_id: num("term") ?? shellSession, room_group_id: num("group"), room_id: num("room") };
+  const query: GridQuery = { display, date: params.get("date") ?? undefined, term_id: num("term") ?? shellSession, room_group_id: num("group") ?? (display === "day" ? rememberedGroupId : undefined), room_id: num("room") };
   const grid = useBookingGrid(query, ctx.isSuccess && !me.isPending && !(planner && picked !== null && shell.isLoading));
   const g = useShownGrid(grid.data, slotDisplay, revealHidden);
   const hiddenCount = grid.data ? hiddenPeriodCount(grid.data.periods, slotDisplay) : 0;
@@ -114,6 +134,8 @@ export function BookingsView() {
   const phone = useIsPhone();
   const compact = useIsCompact();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // R1 #24: the phone's free-slot list for a 480-row block gets a room search ("606" → C 606)
+  const [roomQuery, setRoomQuery] = useState("");
   const lens: Lens = (params.get("lens") as Lens | null) ?? opening.lens;
   const baseScope: Scope = opening.scope;
   const scope: Scope = params.get("scope") === "week" ? "week" : params.get("scope") === "day" ? "day" : baseScope;
@@ -215,7 +237,8 @@ export function BookingsView() {
   const freeRooms = useMemo(
     () => {
       const grids = scope === "week" && g?.display === "day" ? weekData.filter((x): x is Grid => !!x).filter((x) => revealHidden || !(slotDisplay.hide_weekend && [0, 6].includes(new Date(`${x.date}T12:00:00`).getDay()))).map((x) => applySlotDisplay(x, slotDisplay, revealHidden)) : g ? [g] : [];
-      return freeSlotsByRoom(grids, { now, firstRooms });
+      // R1 #18 (U-04 kept): an approver the grid offers started periods to sees the same periods in this list
+      return freeSlotsByRoom(grids, { now: mayBookStarted(g) ? undefined : now, firstRooms });
     },
     // weekKey stands for the week grids (a new array every render)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -268,10 +291,11 @@ export function BookingsView() {
     fmt,
   });
   // the filters the sheet changes away from the defaults (the compact trigger says "Filters · n")
-  const activeFilters = [display === "room", lens === "free" && display === "day" && scope === "week", display === "day" && groups.length > 1 && params.has("group"), params.has("term"), department !== "all"].filter(Boolean).length;
+  const activeFilters = [display === "room", lens === "free" && display === "day" && scope === "week", display === "day" && groups.length > 1 && params.has("group"), params.has("term"), department !== "all", roomQuery.trim() !== ""].filter(Boolean).length;
   const resetFilters = () => {
     setSelected(new Set());
     setDepartment("all");
+    setRoomQuery("");
     setParams({ display: null, scope: null, group: null, term: null, room: null });
   };
   const navPrev = (
@@ -346,6 +370,7 @@ export function BookingsView() {
       value={String(g?.room_group_id ?? groups[0]?.id ?? "")}
       onValueChange={(v) => {
         setSelected(new Set());
+        rememberGroup(v);
         setParams({ group: v });
       }}
       options={groups.map((gr) => {
@@ -553,6 +578,11 @@ export function BookingsView() {
             </FilterGroup>
             {display === "room" ? <FilterGroup label={t("crbs.toolbar.room")}>{() => <div className="flex items-center gap-2">{roomPicker(true)}</div>}</FilterGroup> : null}
             {display === "day" && groups.length > 1 ? <FilterGroup label={t("crbs.toolbar.groups")}>{(id) => groupControl(id)}</FilterGroup> : null}
+            {lens === "free" ? (
+              <FilterGroup label={t("reserve.filters.roomSearch")}>
+                {(id) => <Input type="search" inputMode="search" autoComplete="off" aria-labelledby={id} placeholder={t("reserve.filters.roomSearchPlaceholder")} value={roomQuery} onChange={(e) => setRoomQuery(e.target.value)} fieldSize="md" data-testid="room-search" />}
+              </FilterGroup>
+            ) : null}
             {sessions.length > 1 ? <FilterGroup label={t("crbs.toolbar.session")}>{() => sessionPicker(true)}</FilterGroup> : null}
             <DepartmentBar grid={g} value={department} onChange={setDepartment} mine={myDepartment} termId={g?.term.id} onRoomInfo={(id) => (setFiltersOpen(false), openRoom(id))} part="picker" />
             <FilterGroup label={t("reserve.filters.more")}>
@@ -633,6 +663,8 @@ export function BookingsView() {
             approvalFirst={approvalFirst}
             requestFor={requestFor}
             slotDisplay={slotDisplay}
+            restricted={restrictedRooms(g)}
+            filter={roomQuery}
           />
         ) : g ? (
           <BookingGrid
@@ -650,6 +682,7 @@ export function BookingsView() {
             department={department}
             approvalFirst={approvalFirst}
             slotDisplay={slotDisplay}
+            today={dates.data?.today}
           />
         ) : grid.isLoading || ctx.isLoading ? (
           <Skeleton className="h-[420px] w-full rounded-xl md:h-[calc(100dvh-15rem)]" />
@@ -686,6 +719,7 @@ export function BookingsView() {
       <BookingDetailSheet bookingId={detail} onOpenChange={(o) => !o && setDetail(null)} fmt={fmt} onRoomInfo={(id, date) => (setDetail(null), openRoom(id, { date }))} />
       <SlotInfoSheet
         info={info}
+        today={dates.data?.today}
         onOpenChange={(o) => !o && setInfo(null)}
         onAlternatives={(slot, gr) => {
           const p = gr.periods.find((x) => x.id === slot.period_id);
@@ -759,7 +793,7 @@ function FilterGroup({ label, children }: { label: string; children: (labelId: s
   );
 }
 
-function SlotInfoSheet({ info, onOpenChange, onAlternatives }: { info: { slot: GridSlot; grid: Grid } | null; onOpenChange: (o: boolean) => void; onAlternatives: (slot: GridSlot, grid: Grid) => void }) {
+function SlotInfoSheet({ info, today, onOpenChange, onAlternatives }: { info: { slot: GridSlot; grid: Grid } | null; today?: string | null; onOpenChange: (o: boolean) => void; onAlternatives: (slot: GridSlot, grid: Grid) => void }) {
   const { t, locale } = useI18n();
   const fmt = useBookingFormat();
   const phone = useIsPhone();
@@ -772,7 +806,11 @@ function SlotInfoSheet({ info, onOpenChange, onAlternatives }: { info: { slot: G
       ? t("crbs.slot.timetableInfo", { label: s.label || t("reserve.cell.class"), room: room?.name ?? "", period: period?.name ?? "" })
       : s.reason === "policy" && s.policy
         ? violationText(s.policy, locale)
-        : t(reasonKey(s.reason), { name: s.label ?? "" });
+        : isPastDay(s, today)
+          ? t("crbs.slot.reason.pastDay") // R1 #17: a past day, not a period that "started"
+          : t(reasonKey(s.reason), { name: s.label ?? "" });
+  // R1 #17: no "free rooms at this time" for a slot that is over
+  const past = s?.reason === "past";
   return (
     <Sheet open={!!info} onOpenChange={onOpenChange}>
       <SheetContent side={phone ? "bottom" : "right"} className="sm:max-w-md" data-testid="slot-info">
@@ -796,10 +834,12 @@ function SlotInfoSheet({ info, onOpenChange, onAlternatives }: { info: { slot: G
               </Alert>
               {/* P8 "Neden?": the rules behind a policy refusal, from GET /booking-policies/effective */}
               {s.reason === "policy" ? <PolicyWhy className="mt-2" query={{ room_id: s.room_id, date: s.date, period_id: s.period_id, term_id: info.grid.term.id }} violation={s.policy} /> : null}
-              <Button variant="outline" className="mt-3 min-h-11 sm:min-h-0" onClick={() => onAlternatives(s, info.grid)} data-testid="slot-info-alternatives">
-                <DoorOpen aria-hidden />
-                {t("reserve.slotInfo.alternatives")}
-              </Button>
+              {!past ? (
+                <Button variant="outline" className="mt-3 min-h-11 sm:min-h-0" onClick={() => onAlternatives(s, info.grid)} data-testid="slot-info-alternatives">
+                  <DoorOpen aria-hidden />
+                  {t("reserve.slotInfo.alternatives")}
+                </Button>
+              ) : null}
             </div>
           </>
         ) : null}

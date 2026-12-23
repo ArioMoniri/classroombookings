@@ -86,6 +86,8 @@ function RoomBody({ r, context, fmt, onReserve }: { r: RoomInfo; context?: RoomC
   const [photo, setPhoto] = useState(false);
   const today = useBookingDates({}).data?.today;
   const date = context?.date ?? today;
+  // R1 #17: no "other rooms at this time" for a day that is over (nothing can be booked there)
+  const pastDay = !!today && !!date && date < today;
   const typed = r.fields.filter((f) => f.value !== null && f.value !== "" && f.value !== undefined && f.value !== false);
   const facts: [string, string][] = [
     [t("reserve.room.capacity"), r.capacity ? t("crbs.grid.seats", { n: r.capacity }) : ""],
@@ -145,7 +147,7 @@ function RoomBody({ r, context, fmt, onReserve }: { r: RoomInfo; context?: RoomC
         </dl>
         {r.notes ? <p className="whitespace-pre-wrap type-callout text-label-2">{r.notes}</p> : null}
         {date && fmt ? <RoomDay room={r} date={date} termId={context?.termId} fmt={fmt} onReserve={onReserve} /> : null}
-        {date && fmt ? <OtherRooms room={r} date={date} context={context} fmt={fmt} onReserve={onReserve} /> : null}
+        {date && fmt && !pastDay ? <OtherRooms room={r} date={date} context={context} fmt={fmt} onReserve={onReserve} /> : null}
       </div>
       <Dialog open={photo} onOpenChange={setPhoto}>
         <DialogContent className="sm:max-w-3xl">
