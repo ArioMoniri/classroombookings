@@ -149,7 +149,12 @@ async def current_term_ids(session: AsyncSession, today: date) -> set[int]:
     return {best.term.id}
 
 
-async def resolve_term(session: AsyncSession, d: date, term_id: int | None, *, view_all: bool) -> TermInfo:
+async def resolve_term(
+    session: AsyncSession, d: date, term_id: int | None, *, view_all: bool, clamp: bool = False
+) -> TermInfo:
+    """The term a date belongs to: the given ``term_id`` (the date must lie inside it unless ``clamp``), else the
+    term covering ``d``. ``clamp`` (#10, the date picker): with a ``term_id`` the date is only a hint, so a term
+    whose range lies before or after today still answers; without one the date must be covered by a term."""
     if term_id is not None:
         term = await session.get(Term, term_id)
         if term is None:
@@ -164,7 +169,7 @@ async def resolve_term(session: AsyncSession, d: date, term_id: int | None, *, v
                 message_tr=f"{name} döneminin tarihleri girilmemiş.",
                 message_en=f"The term {name} has no dates yet.",
             )
-        if not (info.start <= d <= info.end):
+        if not clamp and not (info.start <= d <= info.end):
             name, span = _term_label(term), f"{info.start:%d.%m.%Y}–{info.end:%d.%m.%Y}"
             raise CalendarError(
                 f"{d:%d.%m.%Y} is outside term {term.code} ({info.start:%d.%m.%Y}-{info.end:%d.%m.%Y})",
