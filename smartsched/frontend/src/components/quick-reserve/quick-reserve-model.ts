@@ -132,13 +132,15 @@ const ACTION_RANK: Record<RoomAction, number> = { book: 0, request: 1, mine: 2 }
 /**
  * The short ranked list (quick-reserve.md §4.3): rows one can book or request (and the caller's own waiting request,
  * marked), server fit score first, then rooms used in the last 60 days, direct before "Talep", smaller room, code.
+ * `fit.score` is a penalty (find_room.py: wasted seats + 0.15 per surplus tag; the backend sorts it ascending), so the
+ * lowest score, the smallest adequate room, leads (#12, PER-F13: sorted descending, the roomiest room came first).
  */
 export function rankRooms(rows: readonly FindRow[], recent: ReadonlySet<number>): FindRow[] {
   return rows
     .filter((r) => r.status === "mine_pending" || r.action === "book" || r.action === "request")
     .map((r, i) => ({ r, i }))
     .sort((a, b) => {
-      const s = (b.r.fit?.score ?? 0) - (a.r.fit?.score ?? 0);
+      const s = (a.r.fit?.score ?? 0) - (b.r.fit?.score ?? 0);
       if (Math.abs(s) > 1e-9) return s;
       const rec = Number(recent.has(b.r.room_id)) - Number(recent.has(a.r.room_id));
       if (rec) return rec;

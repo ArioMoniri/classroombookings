@@ -7,7 +7,7 @@
  * ia-simplify §4.4 (lane D): `useMyClassesWeek` feeds the "Bugün" strip on /reserve; the page links back to /reserve
  * ("Boş derslik ayırt", the day preselected) from the header and from an empty week.
  */
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
@@ -46,7 +46,9 @@ export type MyClassesWeek = z.infer<typeof MyClassesWeek>;
 export const myClassesKey = (date: string | null) => ["me", "classes", "week", date ?? "today"] as const;
 
 export function useMyClassesWeek(date: string | null) {
-  return useQuery({ queryKey: myClassesKey(date), queryFn: () => request("/me/classes/week", { query: { date: date ?? undefined }, schema: MyClassesWeek, silent: true }), staleTime: 60_000 });
+  // #13 (R01-ACA-1): the week buttons render only with data; the previous week stays as placeholder while the next one
+  // loads, so "Önceki hafta" is not unmounted under the keyboard user (focus fell to <body> after each press)
+  return useQuery({ queryKey: myClassesKey(date), queryFn: () => request("/me/classes/week", { query: { date: date ?? undefined }, schema: MyClassesWeek, silent: true }), staleTime: 60_000, placeholderData: keepPreviousData });
 }
 
 /** the week's classes by day, Monday first; days without a class are left out */

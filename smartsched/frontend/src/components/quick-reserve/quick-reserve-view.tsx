@@ -205,13 +205,9 @@ export function QuickReserveView() {
       // booking lists refetch (focus fell to <body> at 1440 while the refresh re-rendered the columns)
       focusAfter(["[data-testid=qr-receipt-title]"], 0, 4000);
       setLive(t(pending ? "quickReserve.receipt.liveRequested" : "quickReserve.receipt.live", { room: room.name }));
-      toast.success(t(pending ? "quickReserve.toast.requested" : "quickReserve.toast.booked", { room: room.name }), {
-        id: TOAST_ID,
-        duration: 10_000,
-        // MOBILE M-02: the action is a 44 px target on touch
-        classNames: { actionButton: "pointer-coarse:min-h-11 pointer-coarse:px-4" },
-        action: { label: t(pending ? "quickReserve.receipt.withdraw" : "quickReserve.receipt.undo"), onClick: () => void undo(r) },
-      });
+      // #12 (R01-USR-5): one undo control on screen: the receipt's `qr-undo` (the confirm bar is fixed at the bottom on
+      // phones, so it is in reach there too); the toast only announces, it carries no second "Geri al" / "Talebi geri çek"
+      toast.success(t(pending ? "quickReserve.toast.requested" : "quickReserve.toast.booked", { room: room.name }), { id: TOAST_ID, duration: 10_000 });
       await Promise.all(BOOKING_KEYS.map((k) => qc.invalidateQueries({ queryKey: k })));
       void qc.invalidateQueries({ queryKey: ["quick-reserve"] });
     } catch (e) {
