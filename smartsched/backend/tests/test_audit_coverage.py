@@ -487,6 +487,8 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "POST /api/v1/helper/feedback": (N, "the person's own thumbs / note on an answer (helper_events, aggregates)"),
     "POST /api/v1/helper/events": (N, "client telemetry (nav_click / form_open / cancel), aggregates only"),
     "PUT /api/v1/ai/admin/helper": (E, "app.api.v1.ai_admin"),
+    # AI readiness (2026-12): one-click repairs write ai.routes / ai.helper / ai.provider audit events (app.ai.readiness)
+    "POST /api/v1/ai/admin/readiness/fix": (E, "app.ai.readiness"),
 }
 #: frozen: may only shrink (a closed gap moves to event / tracked)
 KNOWN_GAPS = frozenset(k for k, (cat, _) in DECISIONS.items() if cat == G)
