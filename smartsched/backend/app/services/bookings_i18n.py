@@ -305,6 +305,9 @@ BASE_STRINGS: dict[str, dict[str, dict[str, str]]] = {
         "email": {
             "booking_created.subject": "Sizin adınıza rezervasyon yapıldı",
             "booking_created.body": "{actor} sizin adınıza {count} rezervasyon yaptı:\n{items}\n",
+            "booking_created_for_you.subject": "{what} adınıza rezerve edildi",
+            "booking_created_for_you.subject_many": "{room}, {count} tarih adınıza rezerve edildi",
+            "booking_created_for_you.body": "{actor} tarafından adınıza rezerve edildi:\n{items}\n",
             "room_owner.subject": "{room} için yeni rezervasyon",
             "room_owner.body": "{actor} sorumlu olduğunuz dersliği ayırttı{series}:\n{items}\n",
             "room_owner.series": " (seri #{series_id})",
@@ -319,6 +322,9 @@ BASE_STRINGS: dict[str, dict[str, dict[str, str]]] = {
         "email": {
             "booking_created.subject": "A booking was made for you",
             "booking_created.body": "{actor} made {count} booking(s) for you:\n{items}\n",
+            "booking_created_for_you.subject": "{what} was booked for you",
+            "booking_created_for_you.subject_many": "{room}, {count} dates were booked for you",
+            "booking_created_for_you.body": "Booked for you by {actor}:\n{items}\n",
             "room_owner.subject": "New booking in {room}",
             "room_owner.body": "{actor} booked a room you own{series}:\n{items}\n",
             "room_owner.series": " (series #{series_id})",

@@ -464,6 +464,9 @@ async def booking_out(session: AsyncSession, access: Access, b: Booking, *, deta
     show_notes = can_view_notes(access, b, room)
     user = await session.get(User, b.user_id) if (b.user_id and show_user) else None
     dep = await session.get(Program, b.department_id) if b.department_id else None
+    # #38: who made the booking, when not the person it is for ("adınıza rezerve edildi"); masked like ``user_name``
+    on_behalf = bool(b.created_by) and b.created_by != b.user_id
+    creator = await session.get(User, b.created_by) if (b.created_by and show_user) else None
     out: dict[str, Any] = {
         "id": b.id,
         "type": "recurring" if b.series_id else "single",
@@ -489,6 +492,9 @@ async def booking_out(session: AsyncSession, access: Access, b: Booking, *, deta
         "notes": b.notes if show_notes else None,
         "notes_hidden": bool(b.notes) and not show_notes,
         "is_owner": is_owner(access, b),
+        "created_by_id": b.created_by if show_user else None,
+        "created_by_name": _uname(creator),
+        "on_behalf": on_behalf,
         "cancel_reason": b.cancel_reason,
         "cancelled_at": b.cancelled_at.isoformat() if b.cancelled_at else None,
         "created_at": b.created_at.isoformat() if b.created_at else None,
@@ -932,7 +938,14 @@ async def create_single(session: AsyncSession, access: Access, body: SingleIn, *
             term_id=b.term_id,
             reversible=True,
             notify="booking.created",
-            payload={"booking_id": b.id, "booking_ids": [b.id], "actor_id": access.user_id},
+            payload={
+                "booking_id": b.id,
+                "booking_ids": [b.id],
+                "actor_id": access.user_id,
+                # #38: the person the booking was made for, when not the actor (the audit row keeps the actor and
+                # ``after.user_id``; the notice tells the owner)
+                "on_behalf_of": user_id if user_id != access.user_id else None,
+            },
         )
     else:
         await approvals.open_request(session, access, need, room, [b])
@@ -1251,7 +1264,12 @@ async def create_recurring(
             term_id=series.term_id,
             reversible=True,
             notify="series.created",
-            payload={"series_id": series.id, "booking_ids": [b.id for b in created], "actor_id": access.user_id},
+            payload={
+                "series_id": series.id,
+                "booking_ids": [b.id for b in created],
+                "actor_id": access.user_id,
+                "on_behalf_of": user_id if user_id != access.user_id else None,  # #38
+            },
         )
     else:
         await approvals.open_request(session, access, need, room, created, series)
@@ -1852,8 +1870,15 @@ async def list_bookings(
 
 
 async def dashboard(session: AsyncSession, access: Access) -> dict[str, Any]:
-    """CRBS ``Dashboard::index``: my next 14 days, bookings by others in rooms I own, totals, limits."""
+    """CRBS ``Dashboard::index``: my next 14 days, bookings by others in rooms I own, totals, limits.
+
+    ``totals`` (sessions unless named ``*_periods``): ``all`` every live booking of mine; ``session`` those in the
+    term that contains today (``session_term`` ``{id, code}``, or ``None`` outside every term); ``active`` /
+    ``active_periods`` the quota counters (future single bookings I made myself, as ``max_active_bookings`` counts
+    them); ``upcoming`` (#40) every live booking of mine still to come, whoever made it, series included, with
+    ``upcoming_on_behalf`` the part someone else made for me; ``pending`` open requests; ``cancelled`` rows."""
     t = await today(session)
+    now = await now_local(session)
     end = t + timedelta(days=14)
     owned = [r.id for r in (await session.execute(select(Room).where(Room.owner_user_id == access.user_id))).scalars()]
     mine = await list_bookings(session, access, user_id=access.user_id, d_from=t, d_to=end, single_only=True)
@@ -1871,8 +1896,17 @@ async def dashboard(session: AsyncSession, access: Access) -> dict[str, Any]:
     all_rows = (
         await session.execute(
             select(
-                Booking.id, Booking.multi_booking_id, Booking.date, Booking.room_id, Booking.term_id, Booking.status
-            ).where(Booking.user_id == access.user_id)
+                Booking.id,
+                Booking.multi_booking_id,
+                Booking.date,
+                Booking.room_id,
+                Booking.term_id,
+                Booking.status,
+                Booking.created_by,
+                BookingPeriod.time_start,
+            )
+            .join(BookingPeriod, BookingPeriod.id == Booking.period_id)
+            .where(Booking.user_id == access.user_id)
         )
     ).all()
     # W3-SLOT (round-3 academician): only live bookings count; a rejected / withdrawn / expired request never was one,
@@ -1887,6 +1921,10 @@ async def dashboard(session: AsyncSession, access: Access) -> dict[str, Any]:
     in_session = [r for r in rows if current and r.term_id == current[0]]
     total_all, total_session = sessions(list(rows)), sessions(in_session)
     active = await active_bookings(session, access.user_id)
+    # #40: still to come (later today counts), whoever made it, any term, series included
+    upcoming = [r for r in rows if r.date > t or (r.date == t and r.time_start > now.time())]
+    on_behalf = [r for r in upcoming if r.created_by and r.created_by != access.user_id]
+    session_term = await session.get(Term, current[0]) if current else None
     return {
         "user_bookings": mine,
         "room_bookings": in_my_rooms,
@@ -1901,6 +1939,9 @@ async def dashboard(session: AsyncSession, access: Access) -> dict[str, Any]:
             # sessions, like ``all`` / ``session``; ``active_periods`` is the row count the booking limit uses
             "active": sessions(active),
             "active_periods": len(active),
+            "upcoming": sessions(upcoming),
+            "upcoming_on_behalf": sessions(on_behalf),
+            "session_term": {"id": session_term.id, "code": session_term.code} if session_term else None,
         },
         "limits": await effective_limits(session, access.user),
     }

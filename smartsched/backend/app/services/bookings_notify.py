@@ -222,10 +222,12 @@ async def _dispatch(
     link: str,
     rows: list[Booking],
     data: dict[str, Any],
+    kind: str | None = None,
 ) -> None:
     """Hand one booking notice to :mod:`app.services.notify_dispatch`: the user's channel preferences apply, the
     e-mail keeps its outbox kind (``booking.created`` -> ``booking_created``) and its template text, the in-app copy
-    carries the same title and body, and the ledger key makes a re-run of the hook a no-op."""
+    carries the same title and body (and ``kind`` when the bell needs a finer one), and the ledger key makes a re-run
+    of the hook a no-op."""
     from app.services import notify_dispatch as nd  # notify_dispatch imports this module
 
     await nd.dispatch(
@@ -239,6 +241,7 @@ async def _dispatch(
             link=link,
             booking_id=rows[0].id,
             data={"booking_ids": [b.id for b in rows], "room_id": rows[0].room_id, **data},
+            kind=kind,
         ),
     )
 
@@ -260,18 +263,35 @@ async def _on_created(session: AsyncSession, payload: dict[str, Any], *, to_owne
     if to_owner and first.user_id and first.user_id != (actor.id if actor else None):
         target = await session.get(User, first.user_id)
         if target is not None:
+            # #38: "A 202, Per 4 Şub P5 adınıza rezerve edildi (… tarafından)", one notice per submission (a series
+            # names the count), linking to the booking's own sheet in Rezervasyonlarım
             lang = await _language(session, target)
             what = await items(lang)
+            room = await session.get(Room, first.room_id)
+            room_name = room.display_name if room else str(first.room_id)
+            if len(rows) == 1:
+                period = await session.get(BookingPeriod, first.period_id)
+                when = bookings_i18n.format_pattern(first.date, "EEE d MMM", lang)
+                slot = f"{room_name}, {when} {period.name if period else ''}".strip()
+                subject = await T(session, lang, "booking_created_for_you.subject", what=slot)
+            else:
+                subject = await T(
+                    session, lang, "booking_created_for_you.subject_many", room=room_name, count=len(rows)
+                )
+            link = f"/my-bookings?booking={first.id}"
+            if series:
+                link = f"/my-bookings?series={series}&booking={first.id}"
             await _dispatch(
                 session,
                 target,
                 event="booking.created",
                 key=f"booking:{first.id}:created",
-                subject=await T(session, lang, "booking_created.subject", actor=_who(actor), count=len(rows)),
-                body=await T(session, lang, "booking_created.body", actor=_who(actor), count=len(rows), items=what),
-                link="/bookings/mine",
+                subject=subject,
+                body=await T(session, lang, "booking_created_for_you.body", actor=_who(actor), items=what),
+                link=link,
                 rows=rows,
-                data=who,
+                data={**who, "on_behalf": True, "count": len(rows)},
+                kind="booking.created_for_you",
             )
     room = await session.get(Room, first.room_id)
     if (
@@ -351,6 +371,8 @@ async def _on_series(session: AsyncSession, payload: dict[str, Any]) -> None:
     if payload.get("booking_ids"):
         from app.services import mail_senders
 
+        # #38: a series made on someone's behalf stays ONE ``series_created`` notice to its owner (RF-11: "sizin için
+        # … her Perşembe P1", every date listed, ``by: other``); the single-booking wording below is for singles
         await _on_created(session, payload, to_owner=False)
         await mail_senders.series_created(session, payload)
 
