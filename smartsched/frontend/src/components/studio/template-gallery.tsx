@@ -122,7 +122,7 @@ function GalleryBody({ prefill, onDone }: { prefill?: BuilderPrefill | null; onD
 
 function Builder({ template, eventIds, prefill, onBack, onDone }: { template: RuleTemplate; eventIds?: number[]; prefill?: BuilderPrefill | null; onBack: () => void; onDone: () => void }) {
   const { t, n, locale } = useI18n();
-  const { sentence, meta, termId, kind, advanced, isAdmin } = useStudio();
+  const { sentence, meta, termId, kind, advanced, isAdmin, store } = useStudio();
   const { classes, rooms } = useStudioData();
   const actions = useRuleActions();
   const [reason, setReason] = useState("");
@@ -184,12 +184,19 @@ function Builder({ template, eventIds, prefill, onBack, onDone }: { template: Ru
   const add = async () => {
     if (issues.length) return;
     setSaving(true);
+    // the Kurallar counter counts the add now, not when the refetch lands (#73)
+    const pendingKey = `tpl-${Date.now()}`;
+    store.getState().addPending({ key: pendingKey, hardness });
     try {
       // the rule came from a template, so the list says "Şablon", not "Yönetici" (round-1 R1-S-08): `_source_ref` is
       // the metadata param the backend keeps out of the solver and returns as the rule's `source_ref`
-      await actions.create({ kind: template.kind, params: { ...params, _source_ref: { via: "template", template: template.id } }, hardness, weight, nl_text: plainSentence(tokens(template, params, sentence)), source: "ADMIN", reason: tooSmall.length && isAdmin ? reason.trim() : undefined });
+      const id = await actions.create({ kind: template.kind, params: { ...params, _source_ref: { via: "template", template: template.id } }, hardness, weight, nl_text: plainSentence(tokens(template, params, sentence)), source: "ADMIN", reason: tooSmall.length && isAdmin ? reason.trim() : undefined });
+      store.getState().setPendingId(pendingKey, id);
       actions.undoToast(t("studio.builder.added"));
       onDone();
+    } catch (e) {
+      store.getState().removePending(pendingKey);
+      throw e;
     } finally {
       setSaving(false);
     }
@@ -202,7 +209,9 @@ function Builder({ template, eventIds, prefill, onBack, onDone }: { template: Ru
         <p className="mt-1 text-base leading-relaxed">
           {toks.map((tok, i) => (tok.kind === "text" ? <span key={i}>{tok.text}</span> : <SlotChip key={`${tok.slot.name}-${i}`} slot={tok.slot} onChange={(v) => set(tok.slot.name, v)} />))}
         </p>
-        <div className="mt-2">
+        {/* one reach count per template, from one preview (count and percentage in the same badge); the rule cards
+            behind the modal carry their own `affected-count`, so this one is wrapped for readers and tests (#73) */}
+        <div className="mt-2" data-testid="builder-reach">
           <AffectedBadge affected={{ count: preview?.affected_count ?? null, loading, percent: preview?.percent ?? null, targeted: preview?.targeted }} />
           {preview && preview.targeted && preview.affected_count === 0 ? <p className="mt-1 text-xs text-status-warning-fg">{t("studio.rule.matchesNone")}</p> : null}
           {who.mode === "programs" && who.programs.length ? (
