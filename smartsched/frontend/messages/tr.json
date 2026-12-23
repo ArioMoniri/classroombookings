@@ -2192,6 +2192,7 @@
       "subtitleUser": "Dil, görünüm ve erişilebilirlik."
     },
     "chat": {
+      "notConfigured": "Yapay zekâ bu kurulumda henüz açık değil.", "openAdmin": "Yönetim › Yapay zekâ'da düzeltin",
       "toolPending": "{name}…",
       "toolDone": "{name} tamam",
       "toolFailed": "{name} başarısız",
@@ -5445,6 +5446,18 @@
     }
   },
   "aiAdmin": {
+    "readiness": {
+      "title": "Hazırlık",
+      "lead": "Kayıtlı anahtardan yapay zekâ yanıtına kadar her kapı; eksik olanın düzeltmesi yanında.",
+      "ready": "Yapay zekâ hazır", "notReady": "{n} eksik",
+      "allOk": "Her kapı açık: sohbet, yardımcı ve dosya aktarımı yapay zekâ ile yanıtlayabilir.",
+      "showAll": "Tümünü göster ({n})", "showOpen": "Yalnızca eksikleri göster", "open": "Aç", "openKvkk": "KVKK kararını aç",
+      "applied": "Uygulandı; liste güncellendi.", "failed": "Uygulanamadı.",
+      "state": {"ok": "tamam", "fail": "eksik", "warn": "uyarı", "info": "bilgi"},
+      "who": {"admin": "Yönetici düzeltir.", "kvkk": "Kurumun KVKK kararı; bu ekrandan değiştirilmez.", "server": "Sunucu güncellemesi gerekir.", "person": "Kişi kendi açar."},
+      "gate": {"key": "API anahtarı", "provider": "Sağlayıcı açık", "routes": "Özellikler bir modele yönlü", "helper_enabled": "Yardımcı açık", "helper_mode": "Yardımcı yapay zekâ modunda", "turn": "Yanıt döngüsü", "kvkk_personal": "Kişisel veri rızası (KVKK)", "budget": "Aylık bütçe", "intake": "Dosyadan veri aktarımı"},
+      "action": {"route_helper": "Yardımcıyı yönlendir", "helper_enable": "Yardımcıyı aç", "helper_ai_mode": "Yapay zekâ moduna al", "enable_provider": "Sağlayıcıyı aç"}
+    },
     "nav": "Yapay zekâ",
     "title": "Yapay zekâ yönetimi",
     "lead": "Sağlayıcıları ve modelleri seçin, kullanımı ve sınırları izleyin, korumaları ayarlayın.",

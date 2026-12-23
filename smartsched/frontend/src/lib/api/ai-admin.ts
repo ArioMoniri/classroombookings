@@ -272,7 +272,40 @@ export const MyUsage = z.object({
 });
 export type MyUsage = z.infer<typeof MyUsage>;
 
+/** AI readiness (owner report 2026-12): every gate between a saved key and an AI answer, with its repair
+ * (`GET /ai/admin/readiness`, app/ai/readiness.py). `fail` = no AI answer can be produced; `warn` / `info` do not
+ * block. A `fix` is a link to the screen that holds the switch, or a one-click `action` for
+ * `POST /ai/admin/readiness/fix` (keys and the KVKK default are never written that way). */
+export const READINESS_GATES = ["key", "provider", "routes", "helper_enabled", "helper_mode", "turn", "kvkk_personal", "budget", "intake"] as const;
+export type ReadinessGateId = (typeof READINESS_GATES)[number];
+export const READINESS_ACTIONS = ["route_helper", "helper_enable", "helper_ai_mode", "enable_provider"] as const;
+export type ReadinessAction = (typeof READINESS_ACTIONS)[number];
+export const ReadinessFix = z.union([
+  z.object({ kind: z.literal("link"), href: z.string() }),
+  z.object({ kind: z.literal("action"), action: z.enum(READINESS_ACTIONS), provider: z.string().nullish() }),
+]);
+export type ReadinessFix = z.infer<typeof ReadinessFix>;
+export const ReadinessGate = z.object({
+  id: z.string(),
+  state: z.enum(["ok", "fail", "warn", "info"]).catch("info"),
+  who: z.enum(["admin", "kvkk", "server", "person"]).catch("admin"),
+  message: z.object({ tr: z.string(), en: z.string() }),
+  fix: ReadinessFix.nullish().catch(null),
+  detail: z.record(z.string(), z.unknown()).catch({}),
+});
+export type ReadinessGate = z.infer<typeof ReadinessGate>;
+export const Readiness = z.object({
+  ready: z.boolean(),
+  failing: z.array(z.string()).catch([]),
+  gates: z.array(ReadinessGate),
+  features: z.record(z.string(), z.object({ provider: z.string(), model: z.string(), source: z.string(), usable: z.boolean() })).catch({}),
+  applied: z.unknown().optional(),
+});
+export type Readiness = z.infer<typeof Readiness>;
+
 export const aiAdminApi = {
+  readiness: () => request("/ai/admin/readiness", { schema: Readiness, ...s }),
+  fixReadiness: (body: { action: ReadinessAction; provider?: string | null }) => request("/ai/admin/readiness/fix", { method: "POST", body, schema: Readiness, ...s }),
   providers: () => request("/ai/admin/providers", { schema: ProviderList, ...s }),
   saveProvider: (p: string, body: Record<string, unknown>) => request(`/ai/admin/providers/${p}`, { method: "PUT", body, schema: Provider, ...s }),
   sync: (p: string) => request(`/ai/admin/providers/${p}/sync`, { method: "POST", schema: SyncResult, ...s }),
@@ -302,7 +335,9 @@ export const aiKeys = {
   limits: ["ai-admin", "limits"] as const,
   guardrails: ["ai-admin", "guardrails"] as const,
   me: ["ai-me"] as const,
+  readiness: ["ai-admin", "readiness"] as const,
 };
+export const useAiReadiness = (enabled = true) => useQuery({ queryKey: aiKeys.readiness, queryFn: aiAdminApi.readiness, enabled });
 
 export const useAiProviders = () => useQuery({ queryKey: aiKeys.providers, queryFn: aiAdminApi.providers });
 export const useAiRoutes = () => useQuery({ queryKey: aiKeys.routes, queryFn: aiAdminApi.routes });
@@ -322,6 +357,11 @@ function useInvalidate() {
   return () => {
     void qc.invalidateQueries({ queryKey: aiKeys.all });
   };
+}
+
+export function useFixReadiness() {
+  const done = useInvalidate();
+  return useMutation({ mutationFn: (body: { action: ReadinessAction; provider?: string | null }) => aiAdminApi.fixReadiness(body), onSuccess: done });
 }
 
 export function useSaveProvider() {

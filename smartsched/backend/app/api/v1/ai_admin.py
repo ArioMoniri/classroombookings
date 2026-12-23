@@ -22,7 +22,7 @@ import time
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.ai import gateway as gw
@@ -1045,6 +1045,36 @@ async def helper_settings_put(body: HelperSettingsIn, db: DB, user: AIAdmin) -> 
     await audit.record(db, "ai.helper", "setting", "ai.helper", before=before, after=after, actor=user)
     await db.commit()
     return await _helper_out(db)
+
+
+class ReadinessFixIn(BaseModel):
+    action: Literal["route_helper", "helper_enable", "helper_ai_mode", "enable_provider"]
+    provider: str | None = Field(default=None, max_length=40)
+
+
+@router.get("/ai/admin/readiness")
+async def readiness(request: Request, db: DB, _: AIAdmin) -> dict[str, Any]:
+    """Every gate between a saved key and an AI answer, with the repair for each (:mod:`app.ai.readiness`)."""
+    from app.ai import readiness as rd
+    from app.ai.helper import status as hst
+
+    return await rd.readiness(db, turn_available=hst.turn_registered(request.app))
+
+
+@router.post("/ai/admin/readiness/fix")
+async def readiness_fix(body: ReadinessFixIn, request: Request, db: DB, user: AIAdmin) -> dict[str, Any]:
+    """One-click repair from the readiness list (audited): ``route_helper`` · ``helper_enable`` · ``helper_ai_mode``
+    · ``enable_provider`` (``provider``). Keys and the KVKK default are never written here. Returns the new list."""
+    from app.ai import readiness as rd
+    from app.ai.helper import status as hst
+
+    try:
+        applied = await rd.fix(db, body.action, actor=user, provider=body.provider)
+    except rd.ReadinessError as exc:
+        await db.rollback()
+        raise _err(exc.status, exc.code, exc.tr, exc.en) from exc
+    await db.commit()
+    return {**await rd.readiness(db, turn_available=hst.turn_registered(request.app)), "applied": applied}
 
 
 @router.get("/ai/admin/helper/summary")
