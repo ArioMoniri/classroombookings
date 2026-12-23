@@ -3,12 +3,12 @@
   "busy": {"creating": "Creating…", "saving": "Saving…", "working": "Working…", "checking": "Checking…", "deleting": "Deleting…", "loading": "Loading…", "opening": "Opening…", "searching": "Searching…", "approving": "Approving…", "rejecting": "Declining…", "sending": "Sending…"},
   "titles": {
     "bookings": "Bookings", "myBookings": "My bookings", "findRoom": "Find a room", "approvals": "Approvals",
-    "profile": "Profile", "settings": "Settings", "import": "Import", "dashboard": "Dashboard", "rooms": "Rooms",
+    "profile": "Profile", "settings": "Preferences", "import": "Import", "dashboard": "Dashboard", "rooms": "Rooms",
     "room": "Room", "admin": "Setup", "adminUsers": "Users", "adminRooms": "Rooms", "adminAudit": "Audit log",
     "adminAccess": "Access checker", "adminSettings": "Organisation settings", "adminSessions": "Sessions",
     "adminApprovalRules": "Approval rules", "adminBookingRules": "Booking rules", "myClasses": "My classes", "adminHolidays": "Holidays", "adminCatalog": "Catalogue", "adminEmail": "E-mail", "adminDepartments": "Departments",
     "adminRoles": "Roles", "adminConflicts": "Booking conflicts", "adminAuthentication": "Authentication",
-    "adminWeeks": "Timetable weeks", "adminSchedules": "Schedules", "login": "Sign in", "changePassword": "Change password",
+    "adminWeeks": "Timetable weeks", "adminPlanning": "Planning settings", "adminSchedules": "Schedules", "login": "Sign in", "changePassword": "Change password",
     "resetPassword": "Reset password", "setup": "Setup", "notFound": "Page not found", "timetable": "Timetable",
     "classes": "Classes", "generate": "Generator Studio", "runs": "Runs", "run": "Run", "onboarding": "Set up from files",
     "requests": "Requests"
@@ -35,7 +35,7 @@
   },
   "theme": { "system": "System", "light": "Light", "dark": "Dark" },
   "palette": {
-    "title": "Command palette", "placeholder": "Type a command, room (A 206) or course (MAT 112)…",
+    "settingsGroup": "Settings", "title": "Command palette", "placeholder": "Type a command, room (A 206) or course (MAT 112)…",
     "actions": "Actions", "goto": "Go to", "rooms": "Rooms", "runs": "Runs", "prefs": "Theme & language",
     "empty": "No results for \"{query}\" — try a room code (A 206) or course code (MAT 112)",
     "generateWeek": "Generate schedule…", "importFile": "Import file…", "newRoom": "New room",
@@ -263,7 +263,14 @@
     "undo": "Undo", "appliedToast": "Changes applied", "undoneToast": "Changes undone", "empty": "Describe what to change and the planner proposes concrete moves you can apply.",
     "you": "You", "assistant": "Planner", "streaming": "Streaming…", "noKey": "Add an Anthropic API key in Settings to enable chat."
   },
+  "admin": {
+    "advanced": "Advanced", "advancedHint": "Rarely changes",
+    "planning": {"title": "Planning settings", "lead": "Solver, slot display, learning memory and import sources", "relaxation": "Classes that do not fit"},
+    "authentication": {"title": "Sign-in", "lead": "LDAP, sign in with Microsoft, two-step verification and the security contact", "ldap": "LDAP"},
+    "email": {"title": "E-mail and notifications", "lead": "SMTP, templates, outbox, notification channels and e-mail notices", "smtp": "SMTP"}
+  },
   "settings": {
+    "prefs": {"title": "Preferences", "subtitle": "Language, appearance and accessibility", "profileHint": "Name, password and notification preferences live in Profile", "profileOpen": "Open profile"},
     "mailNotices": {"title": "E-mail notifications", "lead": "Booking reminders and the new-device sign-in alert, for the whole organisation.", "hours": "Reminder: hours before the start", "hoursUnit": "hours before", "hoursHint": "Default 24 hours (a day before). Everyone can turn their own reminders off in Profile › Notifications.", "hoursOff": "0: no reminders are sent.", "hoursInvalid": "Enter a number of hours from 0 to 336 (0: no reminders).", "newDevice": "Sign-in from a new device e-mail", "newDeviceHint": "When an account is signed in on a device not seen before, its owner gets a security e-mail. People cannot turn it off.", "save": "Save", "saved": "E-mail notifications saved.", "failed": "Could not save. Try again."},
     "securityContact": {
       "title": "Security contact",

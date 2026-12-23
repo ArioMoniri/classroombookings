@@ -93,12 +93,13 @@ test.describe("SmartSched smoke (real backend)", () => {
     }
     await expect(page.getByTestId("chat-panel")).toBeVisible();
 
-    // Settings: AI tab without a key says so (no fake masked key), solver tab, users tab
-    await page.getByTestId("nav-settings").click();
+    // Tercihler, then the moved cards (IA lane C): the AI key card without a key says so (no fake masked key); the solver card
+    await page.goto("/settings");
     await expect(page.getByTestId("settings")).toBeVisible();
-    await page.getByTestId("tab-ai").click();
+    await page.goto("/settings?tab=ai"); // the old deep link redirects to the card
+    await expect(page.getByTestId("ai-settings")).toBeVisible();
     await expect(page.getByTestId("api-key-masked")).toHaveCount(0);
-    await page.getByTestId("tab-solver").click();
+    await page.goto("/admin/planning#solver");
     await expect(page.getByTestId("save-solver")).toBeVisible();
   });
 

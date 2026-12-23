@@ -10,7 +10,7 @@
  * - T-R2-28 phone timetable / classes: MOBILE M-02 clean with the inspector open; "Taşı…" and "Kilitle" (44 px) in the
  *   sheet footer inside the bottom 40 %; an open-filters trigger opens the filters sheet; document.title is never a
  *   day name; at 1440 the second Tab from the page start reaches "Izgaraya geç".
- * - T-R2-29 Studio steps 2–3 and /settings?tab=solver on the phone: M-02 clean, 16 px inputs, the solver's default
+ * - T-R2-29 Studio steps 2–3 and /admin/planning#solver (IA lane C; was /settings?tab=solver) on the phone: M-02 clean, 16 px inputs, the solver's default
  *   weights (never 0) under "Ağırlık"; GET /runs/<id>/export?weeks=4 is named -hafta4.
  * - T-R2-30 capacity and run polish: the pin template marks "sığmaz" and offers the admin reason; the move dialog
  *   disables "Taşı" on a too-small room and shows the force panel; cancel right after POST /runs → CANCELLED with the
@@ -434,7 +434,7 @@ test("T-R2-29 · Studio steps 2–3 and the solver tab on the phone: M-02 clean,
   await assertTouch(phone);
   expect(await m02All(phone)).toEqual([]);
 
-  await phone.goto("/settings?tab=solver");
+  await phone.goto("/admin/planning#solver");
   await phone.getByTestId("solver-weights").waitFor({ timeout: 60_000 });
   await phone.waitForTimeout(1000);
   await assertTouch(phone);
@@ -607,7 +607,7 @@ test("R2-S-08 · /classes view tabs and the inspector's Yerleşimi açıkla are 
   await expect(why).toBeVisible({ timeout: 20_000 });
   expect((await why.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   // the solver save: in the bottom 40 % and free at every scroll (M-05)
-  await phone.goto("/settings?tab=solver");
+  await phone.goto("/admin/planning#solver");
   const save = phone.getByTestId("save-solver");
   await save.waitFor({ timeout: 60_000 });
   const vh = phone.viewportSize()!.height;

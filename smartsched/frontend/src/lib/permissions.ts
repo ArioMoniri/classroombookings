@@ -161,7 +161,8 @@ export type AdminSectionId =
   | "ai"
   | "ops"
   | "catalog"
-  | "welcome";
+  | "welcome"
+  | "planning";
 
 export interface AdminSection {
   id: AdminSectionId;
@@ -199,6 +200,10 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { id: "catalog", href: "/admin/catalog", labelKey: "catalog.title", descriptionKey: "catalog.lead", permission: ["planning.view"], group: "organisation" },
   // WG-08: Yönetim › Karşılama rehberi (the welcome guide's switches, texts and completion rates)
   { id: "welcome", href: "/admin/welcome", labelKey: "welcome.admin.nav", descriptionKey: "welcome.admin.lead", permission: ["setup.settings", "planning.admin"], group: "organisation" },
+  // IA lane C (docs/design/v3/ia-simplify-2026-12.md §3.3): Planlama ayarları hosts the former Ayarlar › Çözücü, Ders
+  // saatleri (görünüm), Öğrenme belleği and İçe aktarma cards; the backend guards (PUT /settings) take planning.admin
+  // or setup.settings. Lane B regroups it under "planning" with the six section ids.
+  { id: "planning", href: "/admin/planning", labelKey: "admin.planning.title", descriptionKey: "admin.planning.lead", permission: ["planning.admin", "setup.settings"], group: "organisation" },
 ];
 
 export function adminSectionsFor(perms: readonly string[] | undefined | null): AdminSection[] {

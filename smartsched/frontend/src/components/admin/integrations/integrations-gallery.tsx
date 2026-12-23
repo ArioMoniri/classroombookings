@@ -19,6 +19,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Alert, ConfirmDialog, Loading, NoAccess, PageTitle } from "@/components/admin/kit";
+import { AiSettingsCards } from "@/components/settings/ai-settings";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -271,12 +272,16 @@ function AreaSection({
         ))}
       </ul>
       {key === "ai" ? (
-        <p className="type-footnote text-label-2">
-          {t("integrations.ai.lead")}{" "}
-          <Link href="/admin/ai" className="text-tint-text underline-offset-2 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="integrations-ai-link">
-            {t("integrations.ai.open")}
-          </Link>
-        </p>
+        <>
+          <p className="type-footnote text-label-2">
+            {t("integrations.ai.lead")}{" "}
+            <Link href="/admin/ai" className="text-tint-text underline-offset-2 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="integrations-ai-link">
+              {t("integrations.ai.open")}
+            </Link>
+          </p>
+          {/* IA lane C: the former Ayarlar › Yapay zekâ cards (#ai-key, #ai-model, #ai-policy); target home /admin/ai */}
+          <AiSettingsCards />
+        </>
       ) : null}
     </section>
   );

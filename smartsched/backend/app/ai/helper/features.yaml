@@ -615,17 +615,32 @@
 - id: settings
   kind: page
   route: /settings
-  title: {tr: Ayarlar, en: Settings}
-  path: {tr: [Yönetim, Ayarlar], en: [Admin, Settings]}
+  title: {tr: Tercihler, en: Preferences}
+  path: {tr: [Tercihler], en: [Preferences]}
   synonyms:
-    tr: [planlama ayarları, çözücü ayarları, kurallar, yerleşik kurallar]
-    en: [planning settings, solver settings, built-in rules]
+    tr: [ayarlar, kişisel ayarlar, dil, görünüm, tema, erişilebilirlik]
+    en: [settings, personal settings, language, appearance, theme, accessibility]
   steps:
-    tr: ["Yönetim › Ayarlar'ı açın."]
-    en: ["Open Admin › Settings."]
+    tr: ["Kullanıcı menüsünden Tercihler'i açın."]
+    en: ["Open Preferences from the user menu."]
   permission: [planning.admin, setup.settings]
   actions: []
   since: "2026.10"
+
+- id: admin.planning
+  kind: page
+  route: /admin/planning
+  title: {tr: Planlama ayarları, en: Planning settings}
+  path: {tr: [Kurulum, Planlama ayarları], en: [Setup, Planning settings]}
+  synonyms:
+    tr: [çözücü ayarları, çözücü, ders saati görünümü, öğrenme belleği, içe aktarma kaynakları, sığmayan dersler]
+    en: [solver settings, solver, slot display, learning memory, import sources, relaxation]
+  steps:
+    tr: ["Kurulum › Planlama ayarları'nı açın."]
+    en: ["Open Setup › Planning settings."]
+  permission: [planning.admin, setup.settings]
+  actions: []
+  since: "2026.12"
 
 - id: admin.ops
   kind: page

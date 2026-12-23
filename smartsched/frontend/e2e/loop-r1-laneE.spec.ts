@@ -80,7 +80,7 @@ test.afterAll(async () => {
 
 test("T-R1-31: refusals read in Turkish next to the field, without pydantic's prefix", async ({ page }) => {
   await login(page);
-  await page.goto("/settings?tab=integrations");
+  await page.goto("/admin/integrations?area=automation&setup=automation.webhooks");
   await page.getByTestId("webhook-new").click();
   await page.getByTestId("webhook-url").fill("http://127.0.0.1:19102/hook");
   await page.getByTestId("webhook-save").click();
@@ -91,7 +91,7 @@ test("T-R1-31: refusals read in Turkish next to the field, without pydantic's pr
   await expect(page.getByTestId("webhook-error-detail")).toContainText("blocked address");
   await page.keyboard.press("Escape");
 
-  await page.goto("/settings?tab=sso");
+  await page.goto("/admin/authentication#sso");
   await page.getByTestId("sso-tenant").fill("common");
   await page.getByTestId("sso-save").click();
   const se = (await page.getByTestId("sso-error").textContent())!.trim();
