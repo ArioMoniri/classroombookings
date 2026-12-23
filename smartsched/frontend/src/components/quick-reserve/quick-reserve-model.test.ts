@@ -109,7 +109,7 @@ describe("find query", () => {
 
 describe("ranking", () => {
   const row = (code: string, extra: Partial<FindRow>): FindRow => ({ room_id: Number(code.replace(/\D/g, "")), code, name: code, building: null, capacity: 40, exam_capacity: 0, tags: [], features: [], status: "free", action: "book", start_period: 3, end_period: 3, reason: null, fit: { waste_pct: 0, score: 1 }, reasons: [], busy_with: null, free_dates: 1, open_dates: 1, per_date: null, period_ids: [3], period_id: 3, ...extra }) as FindRow;
-  it("bookable rows only; server score first, then recently used, direct before request, smaller room, code", () => {
+  it("bookable rows only; server fit penalty (lower first), then recently used, direct before request, smaller room, code", () => {
     const rows = [
       row("B201", { fit: { waste_pct: 0, score: 0.5 } }),
       row("A103", { action: "request", status: "requestable" }),
@@ -120,10 +120,22 @@ describe("ranking", () => {
       row("A105", { status: "mine_pending", action: "none" }),
     ];
     const ranked = rankRooms(rows, new Set([102]));
-    expect(ranked.map((r) => r.code)).toEqual(["A102", "A104", "A101", "A103", "A105", "B201"]);
-    expect(roomAction(ranked[3]!)).toBe("request");
-    expect(roomAction(ranked[4]!)).toBe("mine");
+    expect(ranked.map((r) => r.code)).toEqual(["B201", "A102", "A104", "A101", "A103", "A105"]);
+    expect(roomAction(ranked[4]!)).toBe("request");
+    expect(roomAction(ranked[5]!)).toBe("mine");
     expect(roomAction(ranked[0]!)).toBe("book");
+  });
+
+  // #12 (PER-F13 reopened): `fit.score` is a penalty (wasted seats + surplus tags; find_room.py sorts it ascending), so
+  // the smallest adequate room comes first, never the roomiest
+  it("#12: the server fit score is a penalty: lower first, so the smallest adequate room leads (60, 96, 126, 156)", () => {
+    const rows = [
+      row("A204", { capacity: 156, fit: { waste_pct: 0.87, score: 0.87 } }),
+      row("C201", { capacity: 126, fit: { waste_pct: 0.84, score: 0.84 } }),
+      row("A105", { capacity: 60, fit: { waste_pct: 0.67, score: 0.67 } }),
+      row("A102", { capacity: 96, fit: { waste_pct: 0.79, score: 0.79 } }),
+    ];
+    expect(rankRooms(rows, new Set()).map((r) => r.capacity)).toEqual([60, 96, 126, 156]);
   });
 });
 

@@ -108,6 +108,12 @@ describe("MyRequests (Taleplerim)", () => {
     expect(row.getAttribute("data-status")).toBe("PENDING");
     expect(within(row).getByTestId("group-slot-line")).toHaveTextContent("P6–P7 (12:40–14:10)");
     await userEvent.click(screen.getByTestId("my-request-5"));
+    // #15 (R01-ACA-5): the first withdraw control takes the whole request; "Yalnız P6" is secondary, below it
+    const controls = [...row.querySelectorAll<HTMLButtonElement>('button[data-testid^="withdraw"]')].map((b) => b.dataset.testid);
+    expect(controls[0]).toBe("withdraw-group-9");
+    expect(controls).toEqual(["withdraw-group-9", "withdraw-5", "withdraw-6"]);
+    expect(within(row).getByTestId("withdraw-group-9")).toHaveTextContent("2 saatin hepsini geri çek");
+    expect(within(row).getByTestId("withdraw-5")).toHaveTextContent("Yalnız 6. ders saatini geri çek");
     await userEvent.click(screen.getByTestId("withdraw-group-9"));
     await userEvent.click(await screen.findByTestId("withdraw-confirm-button"));
     await waitFor(() => expect(state.withdraw).toHaveBeenCalledTimes(2));

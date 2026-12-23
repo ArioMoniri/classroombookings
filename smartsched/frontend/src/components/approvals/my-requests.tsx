@@ -116,6 +116,9 @@ function GroupRow({ reqs, fmt, initiallyOpen, asked }: { reqs: ApprovalRequest[]
       {expanded ? (
         <div id={panel} className="flex flex-col gap-4 px-4 pb-4">
           {status ? <RequestReason req={withReason} /> : null}
+          {/* #15 (R01-ACA-5): the primary action withdraws the whole request and comes first; "Yalnız P3" is secondary,
+              inside its period below (the per-period one came first and the obvious tap half-withdrew the request) */}
+          {openReqs.length ? <WithdrawButton reqs={openReqs} label={openReqs.length > 1 ? t("wave1.mine.withdrawAll", { n: openReqs.length }) : t("wave1.mine.withdraw")} focusTo={`[data-testid="my-request-${r0.id}"]`} /> : null}
           {reqs.map((r) => (
             <div key={r.id} className="flex flex-col gap-2 rounded-lg bg-fill-3 px-3 py-2" data-request-id={r.id} data-status={r.status}>
               <p className="flex flex-wrap items-center gap-2 type-callout font-medium text-label-1">
@@ -124,10 +127,9 @@ function GroupRow({ reqs, fmt, initiallyOpen, asked }: { reqs: ApprovalRequest[]
               </p>
               {status ? null : <RequestReason req={r} />}
               <RequestTimeline req={r} fmt={fmt} />
-              {isOpen(r) && openReqs.length > 1 ? <WithdrawButton reqs={[r]} label={t("wave1.mine.withdrawOne", { period: periodOf(r) })} focusTo={`[data-testid="my-request-${r0.id}"]`} /> : null}
+              {isOpen(r) && openReqs.length > 1 ? <WithdrawButton reqs={[r]} label={t("wave1.mine.withdrawOne", { period: periodOf(r) })} focusTo={`[data-testid="my-request-${r0.id}"]`} secondary /> : null}
             </div>
           ))}
-          {openReqs.length ? <WithdrawButton reqs={openReqs} label={openReqs.length > 1 ? t("wave1.mine.withdrawAll", { n: openReqs.length }) : t("wave1.mine.withdraw")} focusTo={`[data-testid="my-request-${r0.id}"]`} /> : null}
         </div>
       ) : null}
     </li>
@@ -135,7 +137,7 @@ function GroupRow({ reqs, fmt, initiallyOpen, asked }: { reqs: ApprovalRequest[]
 }
 
 /** "Talebi geri çek" with its confirmation; several requests (a submission) are withdrawn one after the other. */
-function WithdrawButton({ reqs, label, focusTo }: { reqs: ApprovalRequest[]; label: string; focusTo: string }) {
+function WithdrawButton({ reqs, label, focusTo, secondary = false }: { reqs: ApprovalRequest[]; label: string; focusTo: string; /** the per-period variant under the whole-request one: quieter, same 44 px target */ secondary?: boolean }) {
   const { t, locale } = useI18n();
   const qc = useQueryClient();
   const [confirm, setConfirm] = useState(false);
@@ -158,7 +160,7 @@ function WithdrawButton({ reqs, label, focusTo }: { reqs: ApprovalRequest[]; lab
   };
   return (
     <>
-      <Button variant="outline" className="self-start max-sm:w-full" onClick={() => setConfirm(true)} data-testid={reqs.length > 1 ? `withdraw-group-${r0.group_id ?? r0.id}` : `withdraw-${r0.id}`}>
+      <Button variant={secondary ? "ghost" : "outline"} className="self-start max-sm:w-full" onClick={() => setConfirm(true)} data-testid={reqs.length > 1 ? `withdraw-group-${r0.group_id ?? r0.id}` : `withdraw-${r0.id}`}>
         <Undo2 aria-hidden />
         {label}
       </Button>

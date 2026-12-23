@@ -116,3 +116,34 @@ describe("profile language: Turkish and English only", () => {
     expect(state.success).toHaveBeenLastCalledWith("Kaydedildi");
   });
 });
+
+// #13 (R01-USR-6 / R01-ACA-7, regression of T-R1-12): a focused button that becomes `disabled` is blurred by desktop
+// browsers and the keyboard user lands on <body>. While the save runs the button stays focusable (aria-disabled +
+// aria-busy, the reject-dialog pattern) and keeps the focus after the "Kaydedildi" toast.
+describe("#13: profile save keeps the focus", () => {
+  beforeEach(() => {
+    state.profile.language = "tr";
+    state.put.mockReset();
+    state.success.mockReset();
+  });
+
+  it("the save button is never `disabled`: aria-disabled + aria-busy while saving, focus stays on it afterwards", async () => {
+    let release!: (v: unknown) => void;
+    state.put.mockImplementation(() => new Promise((res) => (release = res)));
+    renderProfile();
+    const save = screen.getByTestId("profile-save");
+    await userEvent.click(save);
+    await waitFor(() => expect(save).toHaveAttribute("aria-busy", "true"));
+    expect(save).not.toHaveAttribute("disabled");
+    expect(save).toHaveAttribute("aria-disabled", "true");
+    expect(document.activeElement).toBe(save);
+    // a second press while it runs sends nothing
+    await userEvent.click(save);
+    expect(state.put).toHaveBeenCalledTimes(1);
+    release({ ...state.profile });
+    await waitFor(() => expect(state.success).toHaveBeenCalledWith("Kaydedildi"));
+    await waitFor(() => expect(save).not.toHaveAttribute("aria-busy"));
+    expect(save).not.toHaveAttribute("aria-disabled");
+    expect(document.activeElement).toBe(save);
+  });
+});
