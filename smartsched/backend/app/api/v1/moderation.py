@@ -356,6 +356,9 @@ async def moderation_me(db: DB, user: CurrentUser) -> dict[str, Any]:
     """Who the caller is for moderation (any signed-in user): the instructor record linked to the account
     (``instructor_id``, null when none; several links are listed in ``instructor_ids``), whether they see every
     request (``planning.view``) or only their own, and the current term (readable without ``planning.view``).
+    #55: ``terms`` lists every term the person can open Taleplerim on (active, covering today, or holding their
+    classes; counts only, newest first) and ``default_term_id`` names the one to open: today's term when they teach
+    there, else the latest term with their classes, else the current term. ``current_term`` stays as before.
     Replaces the UI's 403 probe on ``/moderation/people/0/history``."""
     return await mod.me(db, await load_access(db, user))
 
