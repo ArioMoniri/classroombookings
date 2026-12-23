@@ -73,8 +73,8 @@ describe("tab bar (MOBILE.md M-09)", () => {
     const current = [...navEl.querySelectorAll("[aria-current]")];
     expect(current.map((e) => e.getAttribute("data-testid"))).toEqual(["tab-nav-moderation-me"]);
     // the label leads the accessible name and the text
-    // ia-simplify §2: the tab names the thing ("Taleplerim", two lines allowed; the planners' inbox is "Talepler")
-    expect(screen.getByTestId("tab-nav-moderation-me")).toHaveAttribute("aria-label", "Taleplerim");
+    // ia-simplify §2: the tab names the thing ("Talepler": one word of at most 8 letters fits the 58 px column, F-MA-2)
+    expect(screen.getByTestId("tab-nav-moderation-me")).toHaveAttribute("aria-label", "Talepler");
   });
 
   it("on a route without a tab (Profil) exactly one item is current: Diğer", async () => {

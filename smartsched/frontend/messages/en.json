@@ -15,8 +15,8 @@
   },
   "nav": {
     "tab": {
-      "bookings": "Bookings",
-      "myBookings": "My bookings",
+      "bookings": "Calendar",
+      "myBookings": "Mine",
       "findRoom": "Find room",
       "approvals": "Approvals",
       "myRequests": "Requests",

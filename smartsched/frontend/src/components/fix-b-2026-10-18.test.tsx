@@ -281,8 +281,8 @@ describe("F-MA-2 · tab-bar labels are never cut off at 320 and 390", () => {
     expect(translate("tr", "nav.tab.dashboard")).toBe(translate("tr", "nav.dashboard"));
     expect(translate("tr", "nav.tab.timetable")).toBe(translate("tr", "nav.timetable"));
     const tab = read("components/shell/tab-bar.tsx");
-    expect(tab).toContain('"/dashboard": "nav.tab.dashboard"');
-    expect(tab).toContain('"/timetable": "nav.tab.timetable"');
+    expect(tab).toContain('labelKey: "nav.tab.dashboard"');
+    expect(tab).toContain('labelKey: "nav.tab.timetable"');
   });
 });
 

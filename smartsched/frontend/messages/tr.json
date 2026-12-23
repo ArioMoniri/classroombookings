@@ -14,12 +14,12 @@
   },
   "nav": {
     "tab": {
-      "bookings": "Rezervasyonlar",
-      "myBookings": "Rezervasyonlarım",
+      "bookings": "Takvim",
+      "myBookings": "Benim",
       "findRoom": "Oda bul",
       "approvals": "Onaylar",
-      "myRequests": "Taleplerim",
-      "myClasses": "Derslerim",
+      "myRequests": "Talepler",
+      "myClasses": "Dersler",
       "requests": "Talepler",
       "reserve": "Rezerve et",
       "dashboard": "Özet",
