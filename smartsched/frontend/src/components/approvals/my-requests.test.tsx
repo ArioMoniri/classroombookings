@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dateFormatter } from "@/components/bookings/date-format";
 import { I18nProvider } from "@/lib/i18n/provider";
 
-const state = vi.hoisted(() => ({ rows: [] as unknown[], withdraw: vi.fn() }));
+const state = vi.hoisted(() => ({ rows: [] as unknown[], withdraw: vi.fn(), withdrawGroup: vi.fn() }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/api/client", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/client")>()),
@@ -14,6 +14,8 @@ vi.mock("@/lib/api/client", async (orig) => ({
     if (path === "/approvals/mine") return state.rows;
     const m = /^\/approvals\/(\d+)\/withdraw$/.exec(path);
     if (m && opts.method === "POST") return state.withdraw(Number(m[1]));
+    const g = /^\/approvals\/groups\/(\d+)\/withdraw$/.exec(path);
+    if (g && opts.method === "POST") return state.withdrawGroup(Number(g[1]));
     throw new Error(`unexpected ${path}`);
   },
 }));
@@ -51,6 +53,7 @@ function renderMine(locale: "tr" | "en" = "tr") {
 describe("MyRequests (Taleplerim)", () => {
   beforeEach(() => {
     state.withdraw.mockReset();
+    state.withdrawGroup.mockReset();
     state.rows = [
       req(1, "PENDING"),
       req(2, "REJECTED", {
@@ -99,7 +102,7 @@ describe("MyRequests (Taleplerim)", () => {
   it("T-R1-13: a two-period submission is one row with one status and the whole span; withdraw takes both", async () => {
     const two = (id: number, p: number, status = "PENDING") => req(id, status, { group_id: 9, bookings: [{ ...booking("2026-10-22", p), id, time_start: p === 6 ? "12:40" : "13:30", time_end: p === 6 ? "13:20" : "14:10" }] });
     state.rows = [two(5, 6), two(6, 7)];
-    state.withdraw.mockImplementation(async (id: number) => req(id, "WITHDRAWN"));
+    state.withdrawGroup.mockImplementation(async (gid: number) => ({ group_id: gid, withdrawn: [5, 6] }));
     renderMine();
     const list = await screen.findByTestId("my-requests");
     expect(list.querySelectorAll("ul > li")).toHaveLength(1);
@@ -116,8 +119,10 @@ describe("MyRequests (Taleplerim)", () => {
     expect(within(row).getByTestId("withdraw-5")).toHaveTextContent("Yalnız 6. ders saatini geri çek");
     await userEvent.click(screen.getByTestId("withdraw-group-9"));
     await userEvent.click(await screen.findByTestId("withdraw-confirm-button"));
-    await waitFor(() => expect(state.withdraw).toHaveBeenCalledTimes(2));
-    expect(state.withdraw.mock.calls.map((c) => c[0])).toEqual([5, 6]);
+    // #16: one call to the group endpoint (one notice to the requester and the approvers), not one per period
+    await waitFor(() => expect(state.withdrawGroup).toHaveBeenCalledTimes(1));
+    expect(state.withdrawGroup).toHaveBeenCalledWith(9);
+    expect(state.withdraw).not.toHaveBeenCalled();
   });
 
   it("reads in English", async () => {
