@@ -1,0 +1,193 @@
+/**
+ * FLT R2 (#33, #35, #36, #37) on /find-room: the form never pins the current term on a dated search, a 409 `calendar`
+ * marks the date field with the server's sentence, result cards link to the room page, the phone filters sheet keeps
+ * the "Ders saati" pick and only applies, and a head count above every room lists the largest rooms with a split hint.
+ * jsdom: the DOM and the request bodies, not the layout (the 390 px probe measures the boxes).
+ */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { HttpError } from "@/lib/api/client";
+import { I18nProvider } from "@/lib/i18n/provider";
+
+const media = vi.hoisted(() => ({ compact: false }));
+vi.mock("@/components/bookings/use-is-phone", () => ({ useIsPhone: () => media.compact, useIsCompact: () => media.compact }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/find-room" }));
+vi.mock("@/lib/use-hydrated", () => ({ useHydrated: () => true }));
+vi.mock("@/components/bookings/use-slot-display", () => ({ useSlotDisplay: () => ({ display: { first_period: null, last_period: null, hide: [], label: "period" }, ready: true }) }));
+vi.mock("@/lib/api/booking-policies", async (orig) => ({ ...(await orig<typeof import("@/lib/api/booking-policies")>()), useApprovalFirst: () => false }));
+vi.mock("@/components/policies/policy-why", () => ({ PolicyWhy: () => null }));
+vi.mock("./peak-chip", () => ({ PeakChip: () => null }));
+vi.mock("@/components/bookings/book-sheet", () => ({ BookSheet: () => null }));
+vi.mock("@/components/bookings/use-booking-format", async (orig) => ({
+  ...(await orig<typeof import("@/components/bookings/use-booking-format")>()),
+  useProfileLanguage: () => undefined,
+}));
+
+const api = vi.hoisted(() => ({
+  search: vi.fn(),
+  ctx: { current_term_id: 2, sessions: [{ id: 2, code: "2026-GUZ", name: "2026 Güz", start: "2026-09-21", end: "2026-12-27", is_current: true, is_selectable: true }, { id: 4, code: "2027-BAHAR", name: "2027 Bahar", start: "2027-02-01", end: "2027-06-15", is_current: false, is_selectable: true }], permissions: ["room.view", "book_single.create"] },
+}));
+vi.mock("@/lib/api/crbs", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/crbs")>()),
+  useBookingContext: () => ({ isSuccess: true, data: api.ctx }),
+  useBookingDates: () => ({ data: { today: "2026-12-23", next_open: "2026-12-23", dates: [] } }),
+  useBookingGrid: () => ({ data: undefined }),
+  useCrbsMe: () => ({ data: undefined }),
+  useOrgI18n: () => ({ data: undefined }),
+  useProfile: () => ({ data: undefined }),
+  crbs: { bookings: { rooms: async () => [{ id: 5, code: "A105", name: "A 105", building: "A", room_group_id: 1 }], room: async () => ({ id: 5, room_group_id: 1 }), grid: async () => ({ periods: [], slots: [] }) } },
+}));
+vi.mock("@/lib/api/wave1", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/wave1")>()),
+  useFacets: () => ({ data: [{ id: 1, name: "Bilgisayar laboratuvarı", type: "x", kind: "BOOLEAN", options: [], filterable: true, public: true, counts: { true: 4 } }] }),
+  useRecentSearches: () => ({ data: [] }),
+  useMyRequests: () => ({ data: [] }),
+  wave1: { find: { search: (q: unknown) => api.search(q) } },
+}));
+
+import { FindRoomView } from "./find-room-view";
+
+const row = (code: string, name: string, room_id: number, capacity: number, status: string, action = "book") => ({
+  room_id, code, name, building: "A", capacity, status, action, rank: 1, reason: { tr: "", en: "" }, reasons: [], features: [], start_period: 7, end_period: 8, free_dates: 1, open_dates: 1, period_ids: [], period_id: null,
+});
+const ok = (results: unknown[], extra: Record<string, unknown> = {}) => ({
+  term_id: 4, slots: [{ date: "2027-02-04", start_period: 7, end_period: 8 }], closed_dates: [], results, alternatives: [],
+  summary: { rooms: results.length, free: results.filter((r) => (r as { status: string }).status === "free").length, dates: 1, open_dates: 1, text_tr: `${results.length} boş oda · 1/1 tarih açık`, text_en: "x" }, ...extra,
+});
+
+function mount() {
+  const user = userEvent.setup();
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <I18nProvider initialLocale="tr"><FindRoomView /></I18nProvider>
+    </QueryClientProvider>,
+  );
+  return user;
+}
+
+beforeEach(() => {
+  media.compact = false;
+  api.search.mockReset();
+});
+
+async function pickBaharDate() {
+  const date = screen.getByTestId("fr-date");
+  fireEvent.change(date, { target: { value: "04.02.2027" } });
+  fireEvent.blur(date);
+  await waitFor(() => expect(date).toHaveAttribute("data-value", "2027-02-04"));
+}
+
+describe("#33 the term of a dated search", () => {
+  it("sends no term_id for a date outside the current term; the result renders", async () => {
+    api.search.mockResolvedValue(ok([row("A105", "A 105", 5, 60, "free"), row("A103", "A 103", 3, 47, "free")]));
+    const user = mount();
+    await pickBaharDate();
+    await user.click(screen.getByTestId("fr-search"));
+    await waitFor(() => expect(api.search).toHaveBeenCalledTimes(1));
+    const body = api.search.mock.calls[0]![0] as Record<string, unknown>;
+    expect(body.date).toBe("2027-02-04");
+    expect("term_id" in body).toBe(false);
+    expect(await screen.findByTestId("fr-summary")).toHaveTextContent("boş oda");
+  });
+
+  it("a 409 calendar marks the date field with the server's sentence (no toast, sentence case)", async () => {
+    api.search.mockRejectedValue(new HttpError(409, "Conflict", { detail: { code: "calendar", message: "04.02.2027 is outside every term", message_tr: "bu tarih için açık bir dönem yok" } }));
+    const user = mount();
+    await pickBaharDate();
+    await user.click(screen.getByTestId("fr-search"));
+    const err = await screen.findByTestId("fr-date-error");
+    expect(err).toHaveTextContent("Bu tarih için açık bir dönem yok");
+    expect(err).toHaveAttribute("role", "alert");
+    expect(screen.getByTestId("fr-date")).toHaveAttribute("aria-describedby", "fr-date-error");
+    expect(screen.getByTestId("fr-date").closest("[data-invalid]")).toHaveAttribute("data-invalid", "true");
+    // not a results-column error any more (the old "toast")
+    expect(screen.queryByTestId("fr-results-error")).toBeNull();
+    // the period selects are reachable by test id (R02-ACA-7)
+    expect(screen.queryByTestId("fr-p1")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Ders saati" }));
+    expect(screen.getByTestId("fr-p1")).toHaveAttribute("id", "fr-p1");
+    expect(screen.getByTestId("fr-p2")).toHaveAttribute("id", "fr-p2");
+  });
+});
+
+describe("#35 result cards link to the room page", () => {
+  it("the room code is a link to /rooms/{id}?date=<searched date> with an accessible name; hidden without room.view", async () => {
+    api.search.mockResolvedValue(ok([row("A105", "A 105", 5, 60, "requestable", "request")], { alternatives: [{ kind: "time", room_id: 7, code: "B207", name: "B 207", dates: ["2027-02-04"], start_period: 9, end_period: 10, reason: { tr: "x", en: "x" }, period_ids: [], period_id: null }] }));
+    const user = mount();
+    await pickBaharDate();
+    await user.click(screen.getByTestId("fr-search"));
+    const card = await screen.findByTestId("fr-room-A105");
+    const link = within(card).getByRole("link", { name: "A 105 sayfasını aç" });
+    expect(link).toHaveAttribute("href", "/rooms/5?date=2027-02-04");
+    expect(link.className).toMatch(/pointer-coarse:min-h-11/);
+    // tab order: the title link comes before the primary action
+    const primary = within(card).getByTestId("fr-reserve-A105");
+    expect(link.compareDocumentPosition(primary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const alt = screen.getByTestId("fr-alt-B207");
+    expect(within(alt).getByRole("link", { name: "B 207 sayfasını aç" })).toHaveAttribute("href", "/rooms/7?date=2027-02-04");
+  });
+
+  it("no link for a viewer without room.view or planning.view", async () => {
+    api.ctx = { ...api.ctx, permissions: ["book_single.create"] };
+    api.search.mockResolvedValue(ok([row("A105", "A 105", 5, 60, "free")]));
+    const user = mount();
+    await pickBaharDate();
+    await user.click(screen.getByTestId("fr-search"));
+    const card = await screen.findByTestId("fr-room-A105");
+    expect(within(card).queryByRole("link")).toBeNull();
+    expect(within(card).getByText("A 105")).toBeInTheDocument();
+    api.ctx = { ...api.ctx, permissions: ["room.view", "book_single.create"] };
+  });
+});
+
+describe("#36 the phone filters sheet", () => {
+  it("keeps the Ders saati pick, holds the text field, and its button only applies (one search per Ara)", async () => {
+    media.compact = true;
+    api.search.mockResolvedValue(ok([]));
+    const user = mount();
+    await user.click(screen.getByRole("tab", { name: "Ders saati" }));
+    fireEvent.change(screen.getByTestId("fr-p1"), { target: { value: "7" } });
+    fireEvent.change(screen.getByTestId("fr-p2"), { target: { value: "8" } });
+    await user.click(screen.getByTestId("fr-filters-open"));
+    const sheet = await screen.findByTestId("fr-filters-sheet");
+    await user.click(within(sheet).getByTestId("fr-feature-1"));
+    const text = within(sheet).getByTestId("fr-text");
+    expect(text).toBeVisible();
+    await user.type(text, "yüzme havuzu");
+    const apply = within(sheet).getByTestId("fr-filters-apply");
+    expect(apply).toHaveTextContent("Uygula");
+    expect(within(sheet).queryByTestId("fr-filters-search")).toBeNull();
+    await user.click(apply);
+    await waitFor(() => expect(screen.queryByTestId("fr-filters-sheet")).toBeNull());
+    expect(api.search).not.toHaveBeenCalled();
+    // the picks survived
+    expect(screen.getByTestId("fr-p1")).toHaveValue("7");
+    expect(screen.getByTestId("fr-p2")).toHaveValue("8");
+    expect(screen.queryByTestId("fr-start")).toBeNull();
+    expect(screen.getByTestId("fr-filters-open")).toHaveTextContent("Filtreler · 2");
+    // one search from the page capsule, carrying the sheet's picks
+    await user.click(screen.getByTestId("fr-search"));
+    await waitFor(() => expect(api.search).toHaveBeenCalledTimes(1));
+    expect(api.search.mock.calls[0]![0]).toMatchObject({ start: 7, end: 8, text: "yüzme havuzu", features: [{ field: 1 }] });
+  });
+});
+
+describe("#37 a head count above every room", () => {
+  it("lists the three largest too_small rows with capacities and the split hint", async () => {
+    api.search.mockResolvedValue(ok([row("A101", "A 101", 1, 40, "too_small"), row("A204", "A 204", 11, 156, "too_small"), row("A105", "A 105", 5, 60, "too_small"), row("D9", "D 9", 9, 90, "too_small"), row("B1", "B 1", 2, 200, "busy")]));
+    const user = mount();
+    await pickBaharDate();
+    fireEvent.change(screen.getByTestId("fr-headcount"), { target: { value: "200" } });
+    await user.click(screen.getByTestId("fr-search"));
+    const none = await screen.findByTestId("fr-none");
+    expect(none).toHaveTextContent("Bu arama için boş derslik yok.");
+    expect(none).toHaveTextContent("200 kişi için tek derslik yok; grubu bölmeyi ya da başka bir ders saatini deneyin.");
+    const rows = within(screen.getByTestId("fr-largest")).getAllByRole("listitem");
+    expect(rows.map((r) => r.getAttribute("data-testid"))).toEqual(["fr-room-A204", "fr-room-D9", "fr-room-A105"]);
+    expect(rows[0]).toHaveTextContent("156");
+    expect(rows[0]).toHaveTextContent("Küçük");
+    expect(within(rows[0]!).queryByTestId("fr-reserve-A204")).toBeNull();
+  });
+});

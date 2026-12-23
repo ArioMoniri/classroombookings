@@ -14,7 +14,7 @@ import { PolicyWhy } from "@/components/policies/policy-why";
 import { PeakChip } from "./peak-chip";
 import { useApprovalFirst, type EffectiveQuery } from "@/lib/api/booking-policies";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,7 @@ import { errorText, pickLang, useFacets, useMyRequests, useRecentSearches, w1Key
 import { intlLocale, type MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
-import { altWhyQuery, asRequestable, buildQuery, clockDefaults, emptyForm, regridForm, firstFreeDate, formFromRecent, isFeatureMiss, ownRequestFor, buildingLabel, periodOptions, recentParts, SHOWN, slotsFor, spanRefusal, whyQuery, wholeSpan, type FindForm, type FormError, type TimeMode, type WhenMode } from "./find-room-model";
+import { altWhyQuery, asRequestable, buildQuery, calendarRefusal, clockDefaults, emptyForm, regridForm, firstFreeDate, formFromRecent, isFeatureMiss, largestTooSmall, ownRequestFor, buildingLabel, periodOptions, recentParts, roomHref, SHOWN, slotsFor, spanRefusal, whyQuery, wholeSpan, type FindForm, type FormError, type TimeMode, type WhenMode } from "./find-room-model";
 import { BareButton } from "@/components/shell/bare-button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -92,6 +92,8 @@ export function FindRoomView() {
   const ctx = useBookingContext();
   const dates = useBookingDates({}, ctx.isSuccess);
   const termId = ctx.data?.current_term_id ?? undefined;
+  // FLT R2 #35: the room page is linked only for a viewer who may read rooms
+  const canViewRoom = (ctx.data?.permissions ?? []).some((p) => p === "room.view" || p === "planning.view");
   const today = dates.data?.today ?? "";
   const facets = useFacets();
   const recent = useRecentSearches();
@@ -133,6 +135,8 @@ export function FindRoomView() {
   const periodChoices = periodOptions(dayGrid.data?.periods, slot.display, labelFormat, [f.startPeriod, f.endPeriod]);
 
   const [formError, setFormError] = useState<FormError | null>(null);
+  // FLT R2 #33: the API's 409 `calendar` (the date is in no open term) is shown on the date field, not in the results
+  const [dateError, setDateError] = useState<string | null>(null);
   const [result, setResult] = useState<FindResponse | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -147,6 +151,7 @@ export function FindRoomView() {
     }
     setFormError(null);
     setSearchError(null);
+    setDateError(null);
     setBusy(true);
     lastQuery.current = built;
     try {
@@ -159,7 +164,11 @@ export function FindRoomView() {
       if (focus) focusAfter(['[data-testid="fr-summary"]'], 0);
     } catch (e) {
       const err = wave1Error(e);
-      if (err.status === 429) setSearchError(t("wave1.find.rateLimited"));
+      const calendar = calendarRefusal(err, locale);
+      if (calendar) {
+        setDateError(calendar);
+        focusAfter(["#fr-date"], 0);
+      } else if (err.status === 429) setSearchError(t("wave1.find.rateLimited"));
       else setSearchError(errorText(err, locale));
     } finally {
       setBusy(false);
@@ -173,7 +182,8 @@ export function FindRoomView() {
     setOpening(key);
     try {
       const info = rooms.data?.find((r) => r.id === roomId) ?? (await crbs.bookings.room(roomId));
-      const q: GridQuery = { display: "day", date, term_id: termId, room_group_id: info.room_group_id ?? undefined };
+      // FLT R2 #33: the grid of the term the result was found in (a spring date searched in autumn)
+      const q: GridQuery = { display: "day", date, term_id: result?.term_id ?? termId, room_group_id: info.room_group_id ?? undefined };
       const fetched = await qc.fetchQuery({ queryKey: crbsKeys.grid(q), queryFn: () => crbs.bookings.grid(q), staleTime: 0 });
       const grid = request ? asRequestable(fetched, roomId, date, start, end) : fetched;
       // T-R2-14: the whole promised window or nothing (a stale card never opens a trimmed sheet)
@@ -200,6 +210,14 @@ export function FindRoomView() {
   const results = result?.results ?? [];
   const free = results.filter((r) => SHOWN.has(r.status));
   const others = results.filter((r) => !SHOWN.has(r.status));
+  // FLT R2 #33: the term the result was found in (the API resolves it from the date); the current term until then
+  const resultTerm = result?.term_id ?? termId;
+  const headcount = Number(f.headcount) || 0;
+  // FLT R2 #37 (F-03 S08): nothing fits the head count: the three largest rooms and a split hint instead of a bare "none"
+  const largest = result && !free.length && headcount > 0 ? largestTooSmall(results) : [];
+  // FLT R2 #35: the room page on the searched date (the result's first date)
+  const roomDate = result?.slots[0]?.date ?? null;
+  const linkFor = (roomId: number, date: string | null) => (canViewRoom ? roomHref(roomId, date) : null);
   // T-R1-14: the own open requests behind "Talebiniz bekliyor" rows (a link to the request)
   const mine = useMyRequests(results.some((r) => r.status === "mine_pending"));
   const ownRequest = (r: FindRow) => ownRequestFor(r.room_id, result?.slots.map((x) => x.date) ?? [], r.start_period, r.end_period, mine.data ?? []);
@@ -218,8 +236,15 @@ export function FindRoomView() {
       <Switch checked={f.purpose === "exam"} onCheckedChange={(v) => set("purpose", v ? "exam" : "teaching")} aria-label={t("wave1.find.exam")} />
     </label>
   );
+  // FLT R2 #36: on the phone the text field leads the sheet (reachable without scrolling); the desktop fold keeps its order
+  const textField = (
+    <Field label={t("wave1.find.text")} htmlFor="fr-text" hint={t("wave1.find.textHint")}>
+      <Input id="fr-text" type="search" value={f.text} placeholder={t("wave1.find.textPlaceholder")} onChange={(e) => set("text", e.target.value)} data-testid="fr-text" />
+    </Field>
+  );
   const advanced = (
     <>
+      {compact ? textField : null}
       {examSwitch}
       {facets.data?.length ? <FeaturePicker facets={facets.data} value={f.features} onChange={(v) => set("features", v)} /> : null}
 
@@ -235,9 +260,7 @@ export function FindRoomView() {
           </div>
         </div>
       ) : null}
-      <Field label={t("wave1.find.text")} htmlFor="fr-text" hint={t("wave1.find.textHint")}>
-        <Input id="fr-text" type="search" value={f.text} placeholder={t("wave1.find.textPlaceholder")} onChange={(e) => set("text", e.target.value)} data-testid="fr-text" />
-      </Field>
+      {compact ? null : textField}
 
       {/* touch: each row is a 44 px label (the whole row toggles), so the switches' hit areas never overlap (M-02) */}
       <div className="flex flex-col gap-2 pointer-coarse:gap-0">
@@ -298,7 +321,24 @@ export function FindRoomView() {
                 />
                 {f.when === "date" ? (
                   <Field label={t("wave1.find.date")} htmlFor="fr-date" error={formError === "date" ? t(ERROR_KEY.date) : null}>
-                    <DateField id="fr-date" value={f.date} onChange={(v) => set("date", v)} data-testid="fr-date" />
+                    {/* FLT R2 #33: a 409 `calendar` marks this field (the wrapper carries the state until DateField takes an `invalid` prop) */}
+                    <div data-invalid={dateError ? "true" : undefined} className={cn(dateError && "[&_input]:border-status-infeasible-fg")}>
+                      <DateField
+                        id="fr-date"
+                        value={f.date}
+                        onChange={(v) => {
+                          setDateError(null);
+                          set("date", v);
+                        }}
+                        aria-describedby={dateError ? "fr-date-error" : undefined}
+                        data-testid="fr-date"
+                      />
+                    </div>
+                    {dateError ? (
+                      <p id="fr-date-error" role="alert" className="type-footnote text-status-infeasible-fg" data-testid="fr-date-error">
+                        {dateError}
+                      </p>
+                    ) : null}
                   </Field>
                 ) : f.when === "weekday" ? (
                   <div className="grid grid-cols-2 gap-2">
@@ -362,7 +402,7 @@ export function FindRoomView() {
                 ) : f.time === "periods" ? (
                   <div className="grid grid-cols-2 gap-2">
                     <Field label={t("wave1.find.fromPeriod")} htmlFor="fr-p1">
-                      <SelectField id="fr-p1" value={String(f.startPeriod)} onChange={(e) => set("startPeriod", Number(e.target.value))}>
+                      <SelectField id="fr-p1" value={String(f.startPeriod)} onChange={(e) => set("startPeriod", Number(e.target.value))} data-testid="fr-p1">
                         {periodChoices.map((o) => (
                           <option key={o.value} value={o.value}>
                             {o.label}
@@ -371,7 +411,7 @@ export function FindRoomView() {
                       </SelectField>
                     </Field>
                     <Field label={t("wave1.find.toPeriod")} htmlFor="fr-p2" error={formError === "order" ? t(ERROR_KEY.order) : null}>
-                      <SelectField id="fr-p2" value={String(f.endPeriod)} onChange={(e) => set("endPeriod", Number(e.target.value))}>
+                      <SelectField id="fr-p2" value={String(f.endPeriod)} onChange={(e) => set("endPeriod", Number(e.target.value))} data-testid="fr-p2">
                         {periodChoices.map((o) => (
                           <option key={o.value} value={o.value}>
                             {o.label}
@@ -424,7 +464,7 @@ export function FindRoomView() {
 
               {/* desktop: the search button closes the form; phones / tablets get the page-level capsule below (T-R2-10) */}
               {!compact ? (
-                <Button type="submit" {...busyProps(busy, !dated)} className="w-full" data-testid="fr-search">
+                <Button type="submit" {...busyProps(busy, !dated)} className="min-h-11 w-full" data-testid="fr-search">
                   <BusyLabel busy={busy} label={t("busy.searching")} icon={<Search aria-hidden />}>
                   {busy ? t("wave1.find.searching") : t("wave1.find.search")}</BusyLabel>
                 </Button>
@@ -433,6 +473,7 @@ export function FindRoomView() {
           </Card>
           <RecentSearches
             items={recent.data ?? []}
+            facets={facets.data ?? []}
             onPick={(body) => {
               const next = formFromRecent(body, f);
               setForm(next);
@@ -469,7 +510,7 @@ export function FindRoomView() {
                 ) : null}
               </div>
               {/* AS-17: a hint when the searched time is a peak hour (the results are unchanged) */}
-              <PeakChip termId={termId} slot={result.slots[0]} />
+              <PeakChip termId={resultTerm} slot={result.slots[0]} />
               {result.closed_dates.length ? (
                 <Alert tone="warning" title={t("wave1.find.closedTitle", { n: result.closed_dates.length })}>
                   {result.closed_dates
@@ -482,7 +523,7 @@ export function FindRoomView() {
                 <Card className="gap-0 overflow-hidden py-0">
                   <ul data-testid="fr-results">
                     {free.map((r, i) => (
-                      <ResultRow key={r.room_id} row={r} rank={i + 1} multi={multi} headcount={Number(f.headcount) || 0} opening={opening === `r${r.room_id}`} why={whyQuery(r, result.slots, termId)} ownRequest={r.status === "mine_pending" ? ownRequest(r) : null} onReserve={() => {
+                      <ResultRow key={r.room_id} row={r} rank={i + 1} multi={multi} headcount={headcount} opening={opening === `r${r.room_id}`} why={whyQuery(r, result.slots, resultTerm)} href={linkFor(r.room_id, firstFreeDate(r, result.slots) ?? roomDate)} ownRequest={r.status === "mine_pending" ? ownRequest(r) : null} onReserve={() => {
                         const date = firstFreeDate(r, result.slots);
                         if (date) void reserve(`r${r.room_id}`, r.room_id, date, r.start_period, r.end_period, r.action === "request");
                       }} />
@@ -490,8 +531,21 @@ export function FindRoomView() {
                   </ul>
                 </Card>
               ) : (
-                <div className="flex flex-col items-start gap-2" data-testid="fr-none">
+                <div className="flex w-full flex-col items-start gap-2" data-testid="fr-none">
                   <p className="type-callout text-label-2">{f.text.trim() ? t("wave1.find.noneText", { text: f.text.trim() }) : t("wave1.find.noneFree")}</p>
+                  {largest.length ? (
+                    <>
+                      <p className="type-callout text-label-1">{t("wave1.find.splitHint", { n: headcount })}</p>
+                      <h3 className="mt-1 type-headline text-label-1">{t("wave1.find.largest")}</h3>
+                      <Card variant="plain" className="w-full gap-0 overflow-hidden py-0">
+                        <ul data-testid="fr-largest">
+                          {largest.map((r, i) => (
+                            <ResultRow key={r.room_id} row={r} rank={i + 1} multi={multi} headcount={headcount} opening={false} href={linkFor(r.room_id, roomDate)} />
+                          ))}
+                        </ul>
+                      </Card>
+                    </>
+                  ) : null}
                   {f.text.trim() ? (
                     <Button
                       size="sm"
@@ -517,7 +571,7 @@ export function FindRoomView() {
                   <Card variant="plain" className="gap-0 overflow-hidden py-0">
                     <ul data-testid="fr-alternatives">
                       {nearAlts.map((a, i) => (
-                        <AlternativeRow key={`${a.kind}-${a.room_id}-${i}`} alt={a} termId={termId} request={approvalFirst} opening={opening === `a${i}`} onReserve={() => {
+                        <AlternativeRow key={`${a.kind}-${a.room_id}-${i}`} alt={a} termId={resultTerm} request={approvalFirst} opening={opening === `a${i}`} href={linkFor(a.room_id, a.dates[0] ?? a.date ?? roomDate)} onReserve={() => {
                           const date = a.dates[0] ?? a.date ?? result.slots[0]?.date;
                           if (date) void reserve(`a${i}`, a.room_id, date, a.start_period, a.end_period);
                         }} />
@@ -534,7 +588,7 @@ export function FindRoomView() {
                       <Card variant="plain" className="mt-2 gap-0 overflow-hidden py-0">
                         <ul>
                           {featureMiss.map((a, i) => (
-                            <AlternativeRow key={`fm-${a.room_id}-${i}`} alt={a} termId={termId} request={approvalFirst} opening={false} onReserve={() => undefined} />
+                            <AlternativeRow key={`fm-${a.room_id}-${i}`} alt={a} termId={resultTerm} request={approvalFirst} opening={false} href={linkFor(a.room_id, a.dates[0] ?? a.date ?? roomDate)} onReserve={() => undefined} />
                           ))}
                         </ul>
                       </Card>
@@ -551,7 +605,7 @@ export function FindRoomView() {
                   <Card variant="plain" className="mt-2 gap-0 overflow-hidden py-0">
                     <ul>
                       {others.map((r, i) => (
-                        <ResultRow key={r.room_id} row={r} rank={free.length + i + 1} multi={multi} headcount={Number(f.headcount) || 0} opening={false} why={whyQuery(r, result.slots, termId)} />
+                        <ResultRow key={r.room_id} row={r} rank={free.length + i + 1} multi={multi} headcount={headcount} opening={false} why={whyQuery(r, result.slots, resultTerm)} href={linkFor(r.room_id, roomDate)} />
                       ))}
                     </ul>
                   </Card>
@@ -574,17 +628,9 @@ export function FindRoomView() {
                 {t("reserve.filters.reset")}
               </Button>
             ) : null}
-            <Button
-              className="ml-auto min-w-32"
-              disabled={busy || !dated}
-              onClick={() => {
-                setMoreOpen(false);
-                void run();
-              }}
-              data-testid="fr-filters-search"
-            >
-              <Search aria-hidden />
-              {t("wave1.find.search")}
+            {/* FLT R2 #36: the sheet applies its picks and closes; the single "Ara" stays the page capsule (one search per Ara) */}
+            <Button className="ml-auto min-w-32" onClick={() => setMoreOpen(false)} data-testid="fr-filters-apply">
+              {t("wave1.find.applyFilters")}
             </Button>
           </div>
         </SheetContent>
@@ -714,7 +760,17 @@ function FitBar({ capacity, headcount }: { capacity: number; headcount: number }
   );
 }
 
-function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, ownRequest = null }: { row: FindRow; rank: number; multi: boolean; headcount: number; opening: boolean; onReserve?: () => void; why?: EffectiveQuery; ownRequest?: number | null }) {
+/** FLT R2 #35: the room code opens the room page (week grid, details) on the searched date; 44 px on touch, before the primary action in the tab order. */
+function RoomLink({ href, name, code }: { href: string; name: string; code: string }) {
+  const { t } = useI18n();
+  return (
+    <Link href={href} className="inline-flex items-center rounded-sm outline-hidden hover:text-tint-text hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) pointer-coarse:min-h-11" aria-label={t("wave1.find.openRoom", { room: name })} data-testid={`fr-room-link-${code}`}>
+      {name}
+    </Link>
+  );
+}
+
+function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, href = null, ownRequest = null }: { row: FindRow; rank: number; multi: boolean; headcount: number; opening: boolean; onReserve?: () => void; why?: EffectiveQuery; href?: string | null; ownRequest?: number | null }) {
   const { t, locale } = useI18n();
   const fmt = useBookingFormat();
   const reason = pickLang(r.reason, locale);
@@ -727,7 +783,7 @@ function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, ow
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="type-headline text-label-1">{r.name}</p>
+          <p className="type-headline text-label-1">{href ? <RoomLink href={href} name={r.name} code={r.code} /> : r.name}</p>
           <StatusTag status={r.status} />
           {multi ? <span className="type-footnote text-label-2 tabular-nums">{t("wave1.find.freeDates", { free: r.free_dates, open: r.open_dates })}</span> : null}
         </div>
@@ -772,7 +828,7 @@ function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, ow
 
 const ALT_KIND: Record<string, MessageKey> = { time: "wave1.find.alt.time", day: "wave1.find.alt.day", near_miss: "wave1.find.alt.near_miss" };
 
-function AlternativeRow({ alt: a, termId, request, opening, onReserve }: { alt: FindAlternative; termId?: number; request: boolean; opening: boolean; onReserve: () => void }) {
+function AlternativeRow({ alt: a, termId, request, opening, onReserve, href = null }: { alt: FindAlternative; termId?: number; request: boolean; opening: boolean; onReserve: () => void; href?: string | null }) {
   const { t, locale } = useI18n();
   const fmt = useBookingFormat();
   const date = a.dates[0] ?? a.date;
@@ -780,7 +836,7 @@ function AlternativeRow({ alt: a, termId, request, opening, onReserve }: { alt: 
     <li className="flex items-center gap-3 px-4 py-2.5 not-last:edge-hairline-b" data-testid={`fr-alt-${a.code}`}>
       <div className="min-w-0 flex-1">
         <p className="type-callout font-medium text-label-1">
-          {a.name}
+          {href ? <RoomLink href={href} name={a.name} code={a.code} /> : a.name}
           <span className="ml-2 type-footnote font-normal text-label-3">
             {t(ALT_KIND[a.kind] ?? "wave1.find.alt.other")}
             {date ? ` · ${fmt.weekday(date)}` : ""} · P{a.start_period}–P{a.end_period}
@@ -802,15 +858,16 @@ function AlternativeRow({ alt: a, termId, request, opening, onReserve }: { alt: 
 
 /* --------------------------------------------------------------------------------------- recent */
 
-function RecentSearches({ items, onPick }: { items: Record<string, unknown>[]; onPick: (body: Record<string, unknown>) => void }) {
+function RecentSearches({ items, facets, onPick }: { items: Record<string, unknown>[]; facets: readonly Pick<Feature, "id" | "name">[]; onPick: (body: Record<string, unknown>) => void }) {
   const { t } = useI18n();
   const fmt = useBookingFormat();
   const days = useWeekdayNames();
   if (!items.length) return null;
-  const label = (body: Record<string, unknown>): ReactNode => {
-    const p = recentParts(body);
+  // ENH R2 #49: the chip names the feature, building and text filters it replays ("… · Bilgisayar laboratuvarı · A Blok")
+  const label = (body: Record<string, unknown>): string => {
+    const p = recentParts(body, facets);
     const when = p.date ? fmt.short(p.date) : p.weekday ? days.long[p.weekday - 1] : p.range ? `${fmt.short(p.range[0])}–${fmt.short(p.range[1])}` : "";
-    return [when, p.time, p.headcount ? t("wave1.find.people", { n: p.headcount }) : null, p.text ? `“${p.text}”` : null].filter(Boolean).join(" · ");
+    return [when, p.time, p.headcount ? t("wave1.find.people", { n: p.headcount }) : null, ...(p.features ?? []), ...(p.buildings ?? []).map((b) => buildingLabel(b, t)), p.text ? `“${p.text}”` : null].filter(Boolean).join(" · ");
   };
   return (
     <section aria-labelledby="fr-recent" className="flex flex-col gap-2">
@@ -821,7 +878,7 @@ function RecentSearches({ items, onPick }: { items: Record<string, unknown>[]; o
       <ul className="flex flex-col gap-1" data-testid="fr-recent">
         {items.slice(0, 6).map((body, i) => (
           <li key={i}>
-            <BareButton onClick={() => onPick(body)} className="min-h-11 w-full truncate rounded-lg px-2 py-1.5 text-left type-callout text-label-1 hover:bg-fill-2 pointer-fine:min-h-0">
+            <BareButton onClick={() => onPick(body)} title={label(body)} className="min-h-11 w-full truncate rounded-lg px-2 py-1.5 text-left type-callout text-label-1 hover:bg-fill-2 pointer-fine:min-h-0">
               {label(body)}
             </BareButton>
           </li>
