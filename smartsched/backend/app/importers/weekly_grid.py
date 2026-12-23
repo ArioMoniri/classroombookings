@@ -22,7 +22,8 @@ from app.importers import normalize as n
 from app.importers.catalog import Catalog
 from app.importers.report import ImportReport
 from app.importers.settings import importer_settings
-from app.models import Assignment, Block, MeetingRequest, ScheduleRun, Section, Week
+from app.models import Assignment, Block, ScheduleRun, Week
+from app.services.assignment_links import relink_assignments
 from app.services.week_snapshots import remember_imported_week
 
 
@@ -551,24 +552,6 @@ async def import_weekly_grid(
             report.created["schedule_runs"] += 1
         runs[kind] = run
 
-    # request linking index: (course_code, day, start_period) -> meeting_request ids
-    link_index: dict[tuple[str, int, int], list[int]] = {}
-    if link_requests:
-        rows = await session.execute(
-            select(MeetingRequest.id, MeetingRequest.day, MeetingRequest.start_period, Section.course_id)
-            .join(Section, Section.id == MeetingRequest.section_id)
-            .where(Section.term_id == term.id, MeetingRequest.archived.is_(False))
-        )
-        course_codes = {c.id: c.code for c in cat._courses.values()}
-        if not course_codes:
-            from app.models import Course
-
-            course_codes = {c.id: c.code for c in (await session.execute(select(Course))).scalars()}
-        for mid, day, sp, cid in rows:
-            if day is None or sp is None:
-                continue
-            link_index.setdefault((n.course_key(course_codes.get(cid, "")), day, sp), []).append(mid)
-
     existing_assign = {
         a.source_key: a
         for a in (
@@ -582,7 +565,6 @@ async def import_weekly_grid(
         ).scalars()
     }
     seen: set[str] = set()
-    linked = 0
     for e in parsed.entries:
         room = await cat.room(e.room_code)
         assert room is not None
@@ -590,17 +572,10 @@ async def import_weekly_grid(
         seen.add(key)
         if e.cell.kind == "COURSE":
             run = runs["EXAM" if parsed.sheets[e.sheet_index - 1].kind in {"EXAM", "MAKEUP"} else "COURSE"]
-            mr_id = None
-            if link_index:
-                for code in e.cell.codes:
-                    ids = link_index.get((n.course_key(code), e.day, e.start_period))
-                    if ids:
-                        mr_id = ids[0]
-                        linked += 1
-                        break
+            # the request link is not a file field: ``assignment_links.relink_assignments`` sets it below for new
+            # cells and keeps / re-resolves it on re-import (#26)
             fields: dict[str, Any] = dict(
                 run_id=run.id,
-                meeting_request_id=mr_id,
                 week=e.week_index,
                 weeks=[e.week_index],
                 day=e.day,
@@ -618,7 +593,7 @@ async def import_weekly_grid(
             )
             a = existing_assign.get(key)
             if a is None:
-                session.add(Assignment(**fields))
+                session.add(Assignment(**fields, meeting_request_id=None))
                 report.created["assignments"] += 1
             else:
                 for k, v in fields.items():
@@ -658,6 +633,14 @@ async def import_weekly_grid(
             b.archived = True
             report.updated["blocks_archived"] += 1
     report.rows_total = len(parsed.entries)
+    # FLT R1 #26: board cells -> planning-list meeting requests, whichever file came first (idempotent; the
+    # planning list importer runs the same pass at its end)
+    linked = 0
+    if link_requests:
+        await session.flush()
+        relink = await relink_assignments(session, term.id, run_ids=[runs["COURSE"].id])
+        report.extra["relinked_assignments"] = relink.as_dict()
+        linked = relink.already + relink.linked
     # owner report 2026-11-02 item 5: every course code the board names is in the catalog (87 codes of the 2026
     # boards were in no planning list: EMED 14, ADB 501 ...); the name comes from a later planning list
     for code in sorted({c for e in parsed.entries if e.cell.kind == "COURSE" for c in e.cell.codes}):

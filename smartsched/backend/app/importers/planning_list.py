@@ -31,6 +31,7 @@ from app.importers.report import ImportReport
 from app.importers.settings import importer_settings
 from app.importers.xlsx import iter_sheet_rows, map_headers, row_dict, sheet_title
 from app.models import ImportedSnapshot, MeetingRequest, Program, Section, SectionInstructor, StudioDraft
+from app.services.assignment_links import relink_assignments
 
 HEADER_SPEC: dict[str, list[str]] = {
     "faculty": ["fakülte"],
@@ -635,6 +636,10 @@ async def import_planning_list(
     }
     report.extra["rows_with_periods"] = with_periods
     report.extra["period_coverage"] = round(with_periods / with_day_time, 4) if with_day_time else None
+    # FLT R1 #26: a board imported before this list has cells without a request; link them now (idempotent)
+    await session.flush()
+    relink = await relink_assignments(session, term.id)
+    report.extra["relinked_assignments"] = relink.as_dict()
     await session.commit()
     return report
 
