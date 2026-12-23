@@ -50,11 +50,43 @@ export function wave1Requirement(pathname: string): PermissionRequirement | unde
 
 /* ------------------------------------------------------------------------- the merged Kurulum pages */
 
-/** One setup page, from either list. */
+/** A control inside a setup page that "Ayarlarda ara" lists on its own: the row opens `href` and names the card. */
+export interface SetupCard {
+  id: string;
+  href: string;
+  labelKey: MessageKey;
+  /** TR + EN words beyond the card title (synonyms the admin types: "onay modu", "approval mode") */
+  keywords?: readonly string[];
+}
+
+/** One setup page, from either list, with the cards the search can land on. */
 export type SetupSection = Pick<AdminSection, "href" | "labelKey" | "descriptionKey" | "group" | "keywords" | "cardAnchors"> & {
   id: AdminSection["id"] | Wave1Section["id"];
   permission: readonly string[];
+  cards?: readonly SetupCard[];
 };
+
+/**
+ * FLT R2 #41: controls the index did not name. The approval mode is a card of Kurum ayarları (the label's id is the
+ * page's only anchor there) and the room-feature catalogue is the Özellikler tab of Salonlar; "onay modu" and
+ * "özellik" found nothing or the wrong page. The lists in lib/permissions.ts (`cardAnchors`) join these.
+ */
+const EXTRA_CARDS: Partial<Record<SetupSection["id"], readonly SetupCard[]>> = {
+  settings: [
+    { id: "approval-mode", href: "/admin/settings#approval-mode-label", labelKey: "approvals.mode.title", keywords: ["onay modu", "onay", "rezervasyon onayı", "talep", "approval mode", "approval", "approve first", "request"] },
+    { id: "maintenance", href: "/admin/settings#org-login", labelKey: "crbs.org.loginAndMaintenance", keywords: ["bakım modu", "giriş mesajı", "maintenance mode", "login message"] },
+  ],
+  rooms: [{ id: "features", href: "/admin/rooms?tab=features", labelKey: "wave1.features.tab", keywords: ["özellik", "derslik özellikleri", "salon özellikleri", "özellik kataloğu", "etiket", "donanım", "kapasite", "room features", "feature", "tag", "equipment", "capacity"] }],
+  email: [{ id: "smtp", href: "/admin/email#smtp", labelKey: "admin.email.smtp", keywords: ["smtp", "sunucu", "server"] }],
+};
+
+/** The page's `cardAnchors` (as `href#id`) and the extra cards, once each. */
+function withCards<S extends SetupSection>(s: S): S {
+  const anchors: SetupCard[] = (s.cardAnchors ?? []).map((a) => ({ id: a.id, href: `${s.href}#${a.id}`, labelKey: a.labelKey }));
+  const extra = EXTRA_CARDS[s.id] ?? [];
+  const cards = [...anchors.filter((a) => !extra.some((e) => e.id === a.id)), ...extra];
+  return cards.length ? { ...s, cards } : s;
+}
 
 /** The order of the pages inside each section (spec §3.3 table); a page not listed here goes last. */
 export const SETUP_PAGE_ORDER: readonly string[] = [
@@ -90,10 +122,10 @@ const rank = (s: SetupSection) => {
 };
 
 /** Every setup page, grouped order (section, then page), with or without a permission filter. */
-export const ALL_SETUP_SECTIONS: readonly SetupSection[] = [...ADMIN_SECTIONS, ...WAVE1_SECTIONS].sort((a, b) => rank(a) - rank(b));
+export const ALL_SETUP_SECTIONS: readonly SetupSection[] = [...ADMIN_SECTIONS, ...WAVE1_SECTIONS].map(withCards).sort((a, b) => rank(a) - rank(b));
 
 export function setupSectionsFor(perms: readonly string[] | undefined | null): SetupSection[] {
-  return [...adminSectionsFor(perms), ...wave1SectionsFor(perms)].sort((a, b) => rank(a) - rank(b));
+  return [...adminSectionsFor(perms), ...wave1SectionsFor(perms)].map(withCards).sort((a, b) => rank(a) - rank(b));
 }
 
 /** The setup page `pathname` belongs to (`/admin/users/12` → Kullanıcılar), or `undefined` off the setup pages. */

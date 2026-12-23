@@ -28,6 +28,7 @@ import {
   useDepartments,
   useSeries,
   type BookingDetail,
+  type BookingOut,
   type Scope,
 } from "@/lib/api/crbs";
 import { useQuery } from "@tanstack/react-query";
@@ -61,7 +62,8 @@ function Detail({ id, fmt, onClose, onRoomInfo, onCancelledFocus }: { id: number
   const [cancelOpen, setCancelOpen] = useState(false);
   const [showSeries, setShowSeries] = useState(false);
   const b = q.data;
-  const series = useSeries(b?.series_id ? id : null, showSeries);
+  // the series list feeds the "show series" panel and the cancel dialog's scope counts (#44)
+  const series = useSeries(b?.series_id ? id : null, showSeries || cancelOpen);
 
   if (q.isLoading) return <Loading className="px-5" />;
   if (!b) {
@@ -102,11 +104,11 @@ function Detail({ id, fmt, onClose, onRoomInfo, onCancelledFocus }: { id: number
           </Alert>
         ) : b.status === "REJECTED" || b.status === "EXPIRED" || b.status === "WITHDRAWN" ? (
           <Alert tone="warning" title={t(STATUS_KEY[b.status]!)}>
-            {b.cancel_reason ? t("crbs.detail.reason", { reason: cancelReasonText(b.cancel_reason, t)! }) : null}
+            <ReasonLine reason={b.cancel_reason} />
           </Alert>
         ) : cancelled ? (
           <Alert tone="warning" title={t("crbs.detail.cancelled")}>
-            {b.cancel_reason ? t("crbs.detail.reason", { reason: cancelReasonText(b.cancel_reason, t)! }) : null}
+            <ReasonLine reason={b.cancel_reason} />
           </Alert>
         ) : null}
         {mode === "view" ? (
@@ -227,14 +229,41 @@ function Detail({ id, fmt, onClose, onRoomInfo, onCancelledFocus }: { id: number
           ) : null}
         </SheetFooter>
       ) : null}
-      <CancelDialog booking={b} open={cancelOpen} onOpenChange={setCancelOpen} onCancelled={onClose} fmt={fmt} onFocus={onCancelledFocus} />
+      <CancelDialog booking={b} series={series.data} open={cancelOpen} onOpenChange={setCancelOpen} onCancelled={onClose} fmt={fmt} onFocus={onCancelledFocus} />
     </>
   );
 }
 
-function ScopePicker({ value, onChange, booking }: { value: Scope; onChange: (s: Scope) => void; booking: BookingDetail }) {
+/**
+ * #44 (R2 FL-R2-ADM-005): the cancelled notice is a title plus "Gerekçe: …" on its own line; without a boundary a
+ * screen reader (and `textContent`) hears "…iptal edildiGerekçe: …". The separator is spoken, not shown.
+ */
+function ReasonLine({ reason }: { reason: string | null | undefined }) {
+  const { t } = useI18n();
+  if (!reason) return null;
+  return (
+    <>
+      <span className="sr-only"> · </span>
+      {t("crbs.detail.reason", { reason: cancelReasonText(reason, t)! })}
+    </>
+  );
+}
+
+/**
+ * #44 (persona-user Enh. #7): how many dates each cancel scope takes, from the series rows still BOOKED: this date,
+ * this and the later ones, the whole series. `null` until the series is known (the labels then carry no number).
+ */
+export function scopeCounts(series: readonly Pick<BookingOut, "date" | "status">[] | undefined, current: Pick<BookingOut, "date">): Record<Scope, number> | null {
+  if (!series?.length) return null;
+  const live = series.filter((x) => x.status === "BOOKED");
+  return { one: 1, future: live.filter((x) => x.date >= current.date).length, all: live.length };
+}
+
+function ScopePicker({ value, onChange, booking, counts }: { value: Scope; onChange: (s: Scope) => void; booking: BookingDetail; counts?: Record<Scope, number> | null }) {
   const { t } = useI18n();
   if (!booking.series_id) return null;
+  // "Bu ve sonrakiler (2)": the number alone, language-neutral (a "{n} tarih" key is FE-1's to add this round)
+  const label = (key: MessageKey, scope: Scope) => (counts ? `${t(key)} (${counts[scope]})` : t(key));
   return (
     <Field label={t("crbs.scope.label")}>
       <SegmentedControl<Scope>
@@ -244,9 +273,9 @@ function ScopePicker({ value, onChange, booking }: { value: Scope; onChange: (s:
         fill
         size="sm"
         options={[
-          { value: "one", label: t("crbs.scope.one") },
-          { value: "future", label: t("crbs.scope.future") },
-          { value: "all", label: t("crbs.scope.all") },
+          { value: "one", label: label("crbs.scope.one", "one") },
+          { value: "future", label: label("crbs.scope.future", "future") },
+          { value: "all", label: label("crbs.scope.all", "all") },
         ]}
       />
     </Field>
@@ -386,19 +415,21 @@ function EditForm({ booking: b, fmt, onDone }: { booking: BookingDetail; fmt: Da
   );
 }
 
-function CancelDialog({ booking: b, open, onOpenChange, onCancelled, fmt, onFocus }: { booking: BookingDetail; open: boolean; onOpenChange: (o: boolean) => void; onCancelled: () => void; fmt: DateFormatter; onFocus?: (bookingId: number) => void }) {
+function CancelDialog({ booking: b, series, open, onOpenChange, onCancelled, fmt, onFocus }: { booking: BookingDetail; series?: BookingOut[]; open: boolean; onOpenChange: (o: boolean) => void; onCancelled: () => void; fmt: DateFormatter; onFocus?: (bookingId: number) => void }) {
   const { t } = useI18n();
   const [scope, setScope] = useState<Scope>("one");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const cancel = useCrbsMutation(() => crbs.bookings.cancel(b.id, scope, reason.trim() || null), BOOKING_KEYS);
+  const counts = scopeCounts(series, b);
   return (
     <ConfirmDialog
       open={open}
       onOpenChange={onOpenChange}
       title={t("crbs.cancel.title")}
       description={t("crbs.cancel.body", { room: b.room_name, date: fmt.weekday(b.date), period: b.period_name ?? "" })}
-      confirmLabel={t("crbs.cancel.confirm")}
+      // #44: the confirm repeats the number of dates the chosen scope takes ("2 rezervasyonu iptal et")
+      confirmLabel={counts ? t("crbs.mine.cancelSelected", { n: counts[scope] }) : t("crbs.cancel.confirm")}
       destructive
       busy={cancel.isPending}
       onConfirm={() => {
@@ -408,16 +439,19 @@ function CancelDialog({ booking: b, open, onOpenChange, onCancelled, fmt, onFocu
             toast.success(cancelToastText(t, res.cancelled.length, { reason }));
             onOpenChange(false);
             onCancelled();
-            // the freed cell in the grid, else the next row of My bookings (R3-S-05: My bookings places it itself)
+            // the freed cell in the grid, else the next row of My bookings (R3-S-05: My bookings places it itself).
+            // #43 (FL-R2-ADM-004): the mutation already waited for the grid to re-read, so the freed cell is there;
+            // start early (the sheet's exit must not leave a <body> gap) and watch longer than the sheet and
+            // dialog exits plus a late grid re-render, which replaces the cell node and drops the focus.
             if (onFocus) onFocus(b.id);
-            else focusAfter([cellSelector(b), `[data-booking-id="${b.id}"] ~ li button`, '[data-booking-id] button']);
+            else focusAfter([cellSelector(b), `[data-booking-id="${b.id}"] ~ li button`, '[data-booking-id] button'], 120, 5000);
           },
           onError: (e) => setError(bookingErrorMessage(crbsError(e), t)),
         });
       }}
     >
       <div className="flex flex-col gap-3">
-        <ScopePicker value={scope} onChange={setScope} booking={b} />
+        <ScopePicker value={scope} onChange={setScope} booking={b} counts={counts} />
         <Field label={t("crbs.cancel.reason")} htmlFor="cancel-reason" hint={t("crbs.cancel.reasonHint")}>
           <Textarea id="cancel-reason" maxLength={1000} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>

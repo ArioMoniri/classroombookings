@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Grid } from "@/lib/api/crbs";
 import { DEFAULT_SLOT_DISPLAY } from "@/components/bookings/slot-display";
-import { altWhyQuery, asRequestable, buildingLabel, buildQuery, compactWeeks, emptyForm, formFromRecent, isFeatureMiss, isoDate, normaliseClock, ownRequestFor, parseWeeks, periodOptions, reserveSpan, slotsFor, spanRefusal, whyQuery, wholeSpan } from "./find-room-model";
+import { altWhyQuery, asRequestable, buildingLabel, buildQuery, calendarRefusal, compactWeeks, emptyForm, formFromRecent, isFeatureMiss, isoDate, largestTooSmall, normaliseClock, ownRequestFor, parseWeeks, periodOptions, recentParts, reserveSpan, roomHref, slotsFor, spanRefusal, whyQuery, wholeSpan } from "./find-room-model";
 
 describe("T-R1-14 find-room results", () => {
   it("folds the near misses that lack the asked feature (find_room.py's 'free; missing:' reason)", () => {
@@ -36,7 +36,8 @@ describe("find a room form", () => {
   it("Wednesday 10:10–12:30 for 90 people", () => {
     const f = { ...emptyForm("2026-02-18"), headcount: "90" };
     const out = buildQuery(f, 3);
-    expect("query" in out && out.query).toMatchObject({ term_id: 3, date: "2026-02-18", start: "10:10", end: "12:30", headcount: 90, include_busy: false });
+    expect("query" in out && out.query).toMatchObject({ date: "2026-02-18", start: "10:10", end: "12:30", headcount: 90, include_busy: false });
+    expect("query" in out && out.query.term_id).toBeUndefined();
     expect(buildQuery({ ...f, end: "09:00" }, 3)).toEqual({ error: "order" });
   });
   it("a recent search goes back into the form", () => {
@@ -136,5 +137,58 @@ describe("periodOptions: the period selects follow the administrator's slot disp
   it("keeps a selected period that is hidden now, so a recent search still reads (shown with its number)", () => {
     const sd = { ...DEFAULT_SLOT_DISPLAY, first_period: 2 };
     expect(periodOptions(periods, sd, f, [1]).map((o) => o.value)).toEqual([1, 2, 3, 4, 5]);
+  });
+});
+
+describe("FLT R2 #33: a dated search never pins the current term", () => {
+  it("date mode: no term_id (the API resolves the term from the date); weekday mode keeps the term whose weeks it names", () => {
+    const f = { ...emptyForm("2026-12-23"), date: "2027-02-04", time: "periods" as const, startPeriod: 7, endPeriod: 8, headcount: "42" };
+    const out = buildQuery(f, 2);
+    expect("query" in out && out.query).toMatchObject({ date: "2027-02-04", start: 7, end: 8, headcount: 42 });
+    expect("query" in out && "term_id" in out.query).toBe(false);
+    const range = buildQuery({ ...f, when: "range", dateFrom: "2027-02-01", dateTo: "2027-02-05" }, 2);
+    expect("query" in range && "term_id" in range.query).toBe(false);
+    const weekday = buildQuery({ ...f, when: "weekday", weekday: 4, weeks: "3-5" }, 2);
+    expect("query" in weekday && weekday.query.term_id).toBe(2);
+  });
+  it("a 409 calendar refusal becomes a sentence for the date field (sentence case, the server's words); other errors are not a date problem", () => {
+    const err = { status: 409, code: "calendar", message: "04.02.2027 is outside every term", messageTr: "bu tarih için açık bir dönem yok", conflict: null, data: {} };
+    expect(calendarRefusal(err, "tr")).toBe("Bu tarih için açık bir dönem yok");
+    expect(calendarRefusal(err, "en")).toBe("04.02.2027 is outside every term");
+    expect(calendarRefusal({ ...err, messageTr: "işlem yok" }, "tr")).toBe("İşlem yok");
+    expect(calendarRefusal({ ...err, status: 429 }, "tr")).toBeNull();
+    expect(calendarRefusal({ ...err, code: "conflict" }, "tr")).toBeNull();
+  });
+});
+
+describe("FLT R2 #35: a result links to the room page on the searched date", () => {
+  it("roomHref", () => {
+    expect(roomHref(5, "2027-02-04")).toBe("/rooms/5?date=2027-02-04");
+    expect(roomHref(5, null)).toBe("/rooms/5");
+  });
+});
+
+describe("FLT R2 #37: the largest rooms when nothing fits the head count", () => {
+  const row = (code: string, capacity: number | null, status = "too_small") => ({ code, capacity, status }) as never;
+  it("three too_small rows by capacity, largest first; other statuses and unknown capacities are left out", () => {
+    const rows = [row("A 101", 40), row("B 207", 60, "feature_missing"), row("A 204", 156), row("C 1", null), row("A 105", 60), row("D 9", 90)];
+    expect(largestTooSmall(rows).map((r: { code: string }) => r.code)).toEqual(["A 204", "D 9", "A 105"]);
+    expect(largestTooSmall(rows, 1).map((r: { code: string }) => r.code)).toEqual(["A 204"]);
+    expect(largestTooSmall([row("B 207", 60, "busy")])).toEqual([]);
+  });
+});
+
+describe("ENH R2 #49: a recent-search chip names the feature, building and text filters it replays", () => {
+  const facets = [{ id: 1, name: "Bilgisayar laboratuvarı" }, { id: 2, name: "Projeksiyon" }];
+  it("feature names from the facets, buildings and a shortened text", () => {
+    const p = recentParts({ date: "2027-02-04", start: 7, end: 8, headcount: 42, features: [{ field: 1 }, { field: 2, op: "gte", value: 2 }, { field: 9 }], buildings: ["A"], text: "yüzme havuzu kenarındaki büyük salon" }, facets);
+    expect(p.time).toBe("P7–P8");
+    expect(p.features).toEqual(["Bilgisayar laboratuvarı", "Projeksiyon ≥ 2"]);
+    expect(p.buildings).toEqual(["A"]);
+    expect(p.text).toBe("yüzme havuzu kenarın…");
+  });
+  it("nothing extra without filters; the old shape stays", () => {
+    const p = recentParts({ date: "2027-02-04", start: "10:10", end: "12:30" });
+    expect(p).toEqual({ date: "2027-02-04", time: "10:10–12:30" });
   });
 });

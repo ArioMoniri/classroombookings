@@ -1,0 +1,106 @@
+/**
+ * Flow-loop round 2, booking detail sheet: #44 (the cancelled notice reads as one sentence to a screen reader and
+ * `textContent`; the cancel scope options carry the number of dates they take; the confirm repeats it) and #43
+ * (after a one-date cancel the focus lands on the freed grid cell, never on <body>).
+ */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { I18nProvider } from "@/lib/i18n/provider";
+import { dateFormatter } from "./date-format";
+
+const state = vi.hoisted(() => ({ posts: [] as { path: string; body: unknown }[], status: "BOOKED", reason: null as string | null, toasts: [] as string[] }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), usePathname: () => "/bookings", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("sonner", () => ({ toast: { success: (text: string) => state.toasts.push(text), message: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/api/client", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/client")>()),
+  request: async (path: string, opts: { method?: string; body?: unknown } = {}) => {
+    if (path === "/bookings/5" && !opts.method) return detail();
+    if (path === "/bookings/5/series") return SERIES;
+    if (path === "/bookings/5/cancel" && opts.method === "POST") {
+      state.posts.push({ path, body: opts.body });
+      state.status = "CANCELLED";
+      state.reason = (opts.body as { reason: string | null }).reason;
+      return { cancelled: [5] };
+    }
+    throw new Error(`unexpected ${opts.method ?? "GET"} ${path}`);
+  },
+}));
+
+import { BookingDetailSheet, scopeCounts } from "./booking-detail-sheet";
+
+const EF = { date: true, period: true, room: true, view_notes: true, edit_notes: true, department: false, view_user: true, edit_user: false };
+// a six-date series, D1…D6; the sheet shows D5 (2027-03-04), D2 was cancelled earlier
+const DATES = ["2027-02-04", "2027-02-11", "2027-02-18", "2027-02-25", "2027-03-04", "2027-03-11"];
+const SERIES = DATES.map((date, i) => ({ id: i + 1, type: "recurring", series_id: 1, status: i === 1 ? "CANCELLED" : "BOOKED", date, weekday: 4, period_id: 5, start_period: 5, end_period: 5, room_id: 1, room_name: "A 101" }));
+const detail = () => ({
+  ...SERIES[4],
+  period_name: "P5",
+  can_edit: true,
+  can_cancel: true,
+  status: state.status,
+  cancel_reason: state.reason,
+  edit_features: { one: EF, future: EF, all: EF },
+  series: { id: 1, weekday: 4, timetable_week_id: null, status: "BOOKED" },
+});
+
+function renderSheet() {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+      <I18nProvider initialLocale="tr">
+        <BookingDetailSheet bookingId={5} onOpenChange={() => undefined} fmt={dateFormatter(null, "tr")} />
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe("booking detail sheet · flow-loop round 2", () => {
+  beforeEach(() => {
+    state.posts = [];
+    state.toasts = [];
+    state.status = "BOOKED";
+    state.reason = null;
+    document.body.innerHTML = "";
+  });
+
+  it("#44: scope counts come from the live series dates on and after this one", () => {
+    expect(scopeCounts(SERIES, SERIES[4]!)).toEqual({ one: 1, future: 2, all: 5 });
+    expect(scopeCounts(undefined, SERIES[4]!)).toBeNull();
+    expect(scopeCounts([], SERIES[4]!)).toBeNull();
+  });
+
+  it("#44: the scope options say how many dates they take and the confirm repeats the number", async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    await user.click(await screen.findByTestId("booking-cancel"));
+    const dialog = await screen.findByRole("alertdialog");
+    const group = within(dialog).getByRole("tablist", { name: "Uygulanacak" });
+    await waitFor(() => expect(within(group).getByRole("tab", { name: "Bu ve sonrakiler (2)" })).toBeInTheDocument());
+    expect(within(group).getByRole("tab", { name: "Bu tarih (1)" })).toBeInTheDocument();
+    expect(within(group).getByRole("tab", { name: "Tüm seri (5)" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "1 rezervasyonu iptal et" })).toBeInTheDocument();
+    await user.click(within(group).getByRole("tab", { name: "Bu ve sonrakiler (2)" }));
+    expect(within(dialog).getByRole("button", { name: "2 rezervasyonu iptal et" })).toBeInTheDocument();
+  });
+
+  it("#44 + #43: one sentence in the toast and in the cancelled notice; the focus lands on the freed cell", async () => {
+    const user = userEvent.setup();
+    const cell = document.createElement("button");
+    cell.dataset.slotKey = "2027-03-04|5|1";
+    cell.textContent = "Rezerve et";
+    document.body.append(cell);
+    renderSheet();
+    await user.click(await screen.findByTestId("booking-cancel"));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.type(within(dialog).getByLabelText(/Gerekçe/), "Oda bakımda");
+    await user.click(within(dialog).getByRole("button", { name: /(İ|i)ptal et$/ }));
+    await waitFor(() => expect(state.posts).toHaveLength(1));
+    expect(state.posts[0]!.body).toMatchObject({ scope: "one", reason: "Oda bakımda" });
+    expect(state.toasts).toEqual(["1 rezervasyon iptal edildi · Gerekçe: Oda bakımda"]);
+    // the sheet re-reads the booking: the notice is title + reason, with a boundary a screen reader hears
+    const notice = await screen.findByText("Bu rezervasyon iptal edildi");
+    expect(notice.closest("[role=status]")!.textContent).toMatch(/iptal edildi · Gerekçe: Oda bakımda/);
+    await waitFor(() => expect(document.activeElement).toBe(cell), { timeout: 2000 });
+  });
+});

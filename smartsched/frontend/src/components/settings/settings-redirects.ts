@@ -1,8 +1,9 @@
 /**
  * Where the old Ayarlar tabs went (IA lane C, docs/design/v3/ia-simplify-2026-12.md §3.3 "Redirects"). Every former
- * `/settings?tab=<value>` deep link lands on the page and card (or sheet) that now holds it; `general` and
- * `appearance` stay on /settings (Tercihler) and need no redirect. Used by app/(app)/settings/page.tsx; the
- * `#card` anchors match the ids in settings-index.ts.
+ * `/settings?tab=<value>` deep link lands on the page and card (or sheet) that now holds it. `general` and
+ * `appearance` are the personal tabs of Tercihler (settings-view.tsx PERSONAL_TABS, `router.replace` writes them),
+ * so they cannot redirect: the old organisation "Genel" link (approval mode) stays on Tercihler (FLT R2 #42, partly).
+ * Used by app/(app)/settings/page.tsx; the `#card` anchors match the ids in settings-index.ts.
  */
 export const SETTINGS_TAB_REDIRECTS = {
   // UI gap audit 2026-10-08 #8: the full CRBS user screen replaced the old Users tab
@@ -21,6 +22,8 @@ export const SETTINGS_TAB_REDIRECTS = {
   ldap: "/admin/authentication#ldap",
   "signin-security": "/admin/authentication#signin-security",
   channels: "/admin/email#channels",
+  // FLT R2 #42: the old E-posta tab is the whole Kurulum › E-posta page (SMTP, notices, channels)
+  email: "/admin/email",
 } as const satisfies Record<string, string>;
 
 export type LegacySettingsTab = keyof typeof SETTINGS_TAB_REDIRECTS;
