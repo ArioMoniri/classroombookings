@@ -137,3 +137,38 @@ describe("timetable cells without a course label (solver rows)", () => {
     expect(slotText({ ...s, label: "MAT 112-2" }, { booked: "Booked", mine: "You", class: "Class" }).primary).toBe("MAT 112-2");
   });
 });
+
+describe("BookingGrid · flow-loop round 1", () => {
+  it("#11: a room the viewer may not book names the restriction in its header, visibly and in the button's name", () => {
+    const g: Grid = { ...grid, rooms: [...grid.rooms, { id: 3, name: "A 202", code: "A202" }], slots: [...grid.slots, ...[1, 2, 3].map((p): GridSlot => ({ date: D, period_id: p, room_id: 3, status: "unavailable", reason: "permissions" }))] };
+    renderGrid({ grid: g });
+    const note = screen.getByTestId("room-restricted");
+    expect(note).toHaveTextContent("You may not book this room");
+    expect(screen.getByTestId("room-info-A202").getAttribute("aria-label")).toMatch(/You may not book this room/);
+    expect(screen.queryAllByTestId("room-restricted")).toHaveLength(1);
+  });
+
+  it("#17: a past slot on an earlier day reads Past day; today's started period keeps 'already started'", () => {
+    const g: Grid = { ...grid, slots: [{ date: D, period_id: 1, room_id: 1, status: "unavailable", reason: "past" }, { date: D, period_id: 2, room_id: 1, status: "unavailable", reason: "past" }] };
+    const { unmount } = (() => {
+      renderGrid({ grid: g, today: "2026-02-20" });
+      return { unmount: () => undefined };
+    })();
+    expect(cellOf(1, 1).getAttribute("aria-label")).toMatch(/Past day/);
+    expect(cellOf(1, 1).getAttribute("aria-label")).not.toMatch(/started/);
+    unmount();
+  });
+
+  it("#17: with today equal to the slot's day the reason stays 'already started'", () => {
+    const g: Grid = { ...grid, slots: [{ date: D, period_id: 1, room_id: 1, status: "unavailable", reason: "past" }] };
+    renderGrid({ grid: g, today: D });
+    expect(cellOf(1, 1).getAttribute("aria-label")).toMatch(/already started/);
+  });
+
+  it("#18: a started period still offered to the viewer says so in its accessible name", () => {
+    const g: Grid = { ...grid, slots: [{ ...free(1), past: true }, free(2)] };
+    renderGrid({ grid: g, today: D });
+    expect(cellOf(1, 1).getAttribute("aria-label")).toMatch(/free, Reserve, started · as an administrator you can still record it/);
+    expect(cellOf(2, 1).getAttribute("aria-label")).not.toMatch(/started/);
+  });
+});

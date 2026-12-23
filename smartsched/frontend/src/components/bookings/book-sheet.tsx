@@ -12,8 +12,12 @@
  * Approvals (P1, wave 1): before submit the sheet asks `GET /approvals/rooms/{id}/check`; a room that needs
  * approval shows the rule ("Talep et" + who approves, lead time) and the submit button sends a request. The
  * backend answers 202 with `status: PENDING`; the toast says it went to the approvers.
+ *
+ * Unpublished week (A-24, flow-loop R1 #8): the "no timetable for this week" line is shown inline above the form
+ * before any press; the one primary acts at once (book or request, its label always names that action) and the
+ * request carries `confirm_unpublished`. There is no second "book anyway" step.
  */
-import { CalendarCheck, DoorOpen, Repeat, Stamp } from "lucide-react";
+import { CalendarCheck, ChevronDown, DoorOpen, Repeat, Stamp } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -55,9 +59,18 @@ export interface BookTarget {
 export function BookSheet({ target, onOpenChange, fmt, onOtherRooms }: { target: BookTarget | null; onOpenChange: (open: boolean) => void; fmt: DateFormatter; onOtherRooms?: (target: BookTarget) => void }) {
   const phone = useIsPhone();
   const key = target ? `${slotKey(target.slot)}|${(target.span ?? []).map(slotKey).join(",")}` : "";
+  const popupRef = useRef<HTMLDivElement>(null);
   return (
     <Sheet open={!!target} onOpenChange={onOpenChange}>
-      <SheetContent side={phone ? "bottom" : "right"} className="gap-0 sm:max-w-lg data-[side=right]:sm:max-w-lg" data-testid="book-sheet">
+      {/* R1 #23: the sheet opens on its heading (never on the first period chip), so the reader hears room, period
+          and date first and the next Tab lands in the form */}
+      <SheetContent
+        ref={popupRef}
+        side={phone ? "bottom" : "right"}
+        className="gap-0 sm:max-w-lg data-[side=right]:sm:max-w-lg"
+        initialFocus={() => popupRef.current?.querySelector<HTMLElement>("[data-book-title]") ?? popupRef.current ?? true}
+        data-testid="book-sheet"
+      >
         {target ? <BookForm key={key} target={target} fmt={fmt} onDone={() => onOpenChange(false)} onBooked={(s) => focusAfter([cellSelector(s)])} onOtherRooms={onOtherRooms} /> : null}
       </SheetContent>
     </Sheet>
@@ -116,8 +129,8 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
   const termDates = useBookingDates({ term_id: grid.term.id }, kind === "recurring");
 
   const noTimetable = timetableMissing(grid);
-  const [ackTimetable, setAckTimetable] = useState(false);
-  const submitRef = useRef<HTMLButtonElement>(null);
+  // R1 #23: the 18 period chips open on demand; a span picked in the grid shows them at once
+  const [chipsOpen, setChipsOpen] = useState((target.span?.length ?? 0) > 1);
   // P1: does this room need approval for me? (no rule → CRBS behaviour, "book")
   const check = useRoomApprovalCheck(first.room_id, grid.term.id);
   const asks = check.data?.action === "request";
@@ -135,8 +148,8 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
   };
 
   const extras = () => ({
-    // A-24: the second press after the "no published timetable" warning books with the backend's confirmation
-    ...(noTimetable && ackTimetable ? { confirm_unpublished: true } : {}),
+    // A-24 / R1 #8: the warning is on screen before the press, so the one press carries the backend's confirmation
+    ...(noTimetable ? { confirm_unpublished: true } : {}),
     notes: notes.trim() || null,
     ...(canDept && dept !== "" ? { department_id: dept === "none" ? null : Number(dept) } : {}),
     ...(canUser && user !== "" ? { user_id: user === "none" ? null : Number(user) } : {}),
@@ -170,7 +183,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
         : {}),
     }));
     try {
-      return await crbs.bookings.multiCreate(sel.id, kind, choices, noTimetable && ackTimetable);
+      return await crbs.bookings.multiCreate(sel.id, kind, choices, noTimetable);
     } catch (e) {
       void crbs.bookings.dropSelection(sel.id).catch(() => undefined);
       throw e;
@@ -191,14 +204,6 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
 
   const submit = () => {
     setError(null);
-    // A-24: no published timetable for the week: the first press asks, the second books
-    if (noTimetable && !ackTimetable) {
-      setAckTimetable(true);
-      // video lane (fix-h-2026-10-18): the second step is the same one primary, now "Yine de rezerve et"; focus stays on
-      // it (a re-render never drops it to <body>) and the warning above says to press it once more
-      window.requestAnimationFrame(() => submitRef.current?.focus());
-      return;
-    }
     if (isSpan) {
       spanM.mutate(undefined, {
         onSuccess: (res) => {
@@ -250,18 +255,31 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
   const busy = single.isPending || recur.isPending || spanM.isPending;
   const periodName = isSpan ? `${p0?.name ?? ""}–${p1?.name ?? ""}` : (p0?.name ?? "");
   const title = `${room?.name ?? ""} · ${periodName}`;
+  const timeRange = p0 && p1 ? `${fmt.time(p0.time_start)}–${fmt.time(p1.time_end)}` : "";
 
   return (
     <>
       <SheetHeader className="px-5 pt-5 pb-3">
-        <SheetTitle className="type-title-3">{title}</SheetTitle>
+        <SheetTitle className="type-title-3 outline-hidden" tabIndex={-1} data-book-title>{title}</SheetTitle>
         <SheetDescription className="type-callout text-label-2">
           {fmt.long(first.date)}
-          {p0 && p1 ? ` · ${fmt.time(p0.time_start)}–${fmt.time(p1.time_end)}` : ""}
+          {timeRange ? ` · ${timeRange}` : ""}
           {room?.capacity ? ` · ${t("crbs.grid.seats", { n: room.capacity })}` : ""}
         </SheetDescription>
       </SheetHeader>
       <div ref={shakeRef} className="t-input flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-4">
+        {/* R1 #8: the unpublished-week line is read before anything is typed or pressed; it never becomes a second step */}
+        {noTimetable ? (
+          <Alert tone="warning" testId="book-no-timetable" title={t("wave1.grid.noTimetableTitle")}>
+            <span data-testid="book-no-timetable-note">{t(asks ? "wave1.grid.noTimetableRequest" : "wave1.grid.noTimetableBook")}</span>
+          </Alert>
+        ) : null}
+        {/* R1 #18 (U-04 kept): an approver may record a period that already started; the sheet says so, like the cell */}
+        {first.past ? (
+          <Alert tone="info" testId="book-started">
+            {t("reserve.book.startedAdmin")}
+          </Alert>
+        ) : null}
         {/* mobile-a fix 7: "Tek seferlik / Her hafta" comes first (it sat below 18 period chips, at y 685 on a phone) */}
         {kinds.length > 1 ? (
           <SegmentedControl<Kind>
@@ -293,8 +311,20 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
             </SelectField>
           </Field>
         ) : null}
-        {run.length > 1 ? (
-          <fieldset className="flex flex-col gap-2" data-testid="book-periods">
+        {run.length > 1 && !chipsOpen ? (
+          <div className="flex flex-wrap items-center justify-between gap-2" data-testid="book-period-summary">
+            <span className="type-callout text-label-1 tabular-nums">
+              {periodName}
+              {timeRange ? ` · ${timeRange}` : ""}
+            </span>
+            <Button variant="ghost" size="sm" className="pointer-coarse:h-11" aria-expanded={false} aria-controls="book-periods" onClick={() => setChipsOpen(true)} data-testid="book-periods-toggle">
+              <ChevronDown aria-hidden />
+              {t("reserve.book.addPeriods")}
+            </Button>
+          </div>
+        ) : null}
+        {run.length > 1 && chipsOpen ? (
+          <fieldset className="flex flex-col gap-2" id="book-periods" data-testid="book-periods">
             <legend className="mb-1 type-subheadline font-medium text-label-1">{t("reserve.book.periods")}</legend>
             <div className="flex flex-wrap gap-1.5">
               {run.map((s, i) => {
@@ -412,12 +442,6 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
             )}
           </fieldset>
         ) : null}
-        {noTimetable ? (
-          <Alert tone="warning" testId="book-no-timetable" live={ackTimetable ? "assertive" : "polite"} title={t("wave1.grid.noTimetableTitle")}>
-            {t("wave1.grid.noTimetable")}
-            {ackTimetable ? <span className="mt-1 block font-medium" data-testid="book-no-timetable-confirm">{t("wave1.grid.noTimetableConfirm")}</span> : null}
-          </Alert>
-        ) : null}
         {asks ? (
           <Alert tone="info" title={t("wave1.book.needsApproval")} testId="book-approval">
             {ruleSummary}
@@ -467,12 +491,10 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
             {t("crbs.recur.preview")}</BusyLabel>
           </Button>
         ) : (
-        /* T-R1-12 (R1-A-16): aria-busy at once, "Gönderiliyor…" / "Kaydediliyor…" while waiting, focus kept */
-        <Button ref={submitRef} className="pointer-coarse:h-11" onClick={submit} {...busyProps(busy, !kinds.length || (kind === "recurring" && !isSpan && (!preview.plan || summary.willCreate === 0)))} data-testid="book-submit">
-          <BusyLabel busy={busy} label={t(asks ? "busy.sending" : "busy.saving")} icon={asks ? <Stamp aria-hidden /> : null}>
-          {noTimetable && ackTimetable
-            ? t("wave1.grid.bookAnyway")
-            : asks
+        /* T-R1-12 (R1-A-16): aria-busy at once, a gerund that names the action while waiting, focus kept */
+        <Button className="pointer-coarse:h-11" onClick={submit} {...busyProps(busy, !kinds.length || (kind === "recurring" && !isSpan && (!preview.plan || summary.willCreate === 0)))} data-testid="book-submit">
+          <BusyLabel busy={busy} label={t(asks ? "reserve.book.busyRequest" : "reserve.book.busyBook")} icon={asks ? <Stamp aria-hidden /> : null}>
+          {asks
             ? isSpan
               ? t("wave1.book.requestN", { n: chosen.length })
               : kind === "single"

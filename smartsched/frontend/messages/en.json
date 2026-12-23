@@ -1062,6 +1062,7 @@
         "limit": "You have reached your booking limit",
         "permissions": "You may not book this room",
         "past": "This period has already started",
+        "pastDay": "Past day",
         "range_min": "Too soon: bookings need more notice",
         "range_max": "Too far ahead for your booking window",
         "date_range": "Outside the session",
@@ -2485,7 +2486,8 @@
       "span": "{n} periods",
       "selectedSpan": "selected for a {n}-period booking",
       "spanLive": "{n} periods selected, {from}–{to}, {room}.",
-      "class": "Class"
+      "class": "Class",
+      "startedAdmin": "started · as an administrator you can still record it"
     },
     "reason": {
       "schedule": "Not a bookable period for this room"
@@ -2493,7 +2495,8 @@
     "grid": {
       "hint": "Click a free period to reserve it. Drag across periods or Shift-click to reserve several in a row.",
       "hintRequest": "Click a free period to request it. Drag across periods or Shift-click to request several in a row.",
-      "longPress": "Touch and hold a grey cell to see why it cannot be booked."
+      "longPress": "Touch and hold a grey cell to see why it cannot be booked.",
+      "restricted": "You may not book this room"
     },
     "lens": {
       "label": "View",
@@ -2518,7 +2521,10 @@
       "requestAt": "Request {room}, {date}, {time} (needs approval)",
       "approvalFirst": "every request goes to approval first",
       "pendingAt": "{room}, {date}, {time}: your request is waiting, open it",
-      "pendingTag": "Your request"
+      "pendingTag": "Your request",
+      "startedTag": "started",
+      "hiddenRestricted": "{n, plural, one {# room is} other {# rooms are}} closed to you ({rooms}): you may not book there.",
+      "noMatch": "No room matches “{q}”."
     },
     "dept": {
       "label": "Department",
@@ -2544,7 +2550,11 @@
       "duplicate": "This request already exists and is waiting for approval.",
       "duplicateOpen": "Open the request",
       "spanRecurring": "Each period becomes a weekly series until {date}. Taken dates and holidays are skipped.",
-      "otherRooms": "Other available rooms"
+      "otherRooms": "Other available rooms",
+      "busyRequest": "Sending the request…",
+      "busyBook": "Reserving…",
+      "startedAdmin": "This period has already started. As an administrator you can still record its use.",
+      "addPeriods": "Add more periods"
     },
     "room": {
       "capacity": "Seats",
@@ -2664,7 +2674,9 @@
       "view": "View",
       "more": "More actions",
       "apply": "Show",
-      "reset": "Reset"
+      "reset": "Reset",
+      "roomSearch": "Find a room",
+      "roomSearchPlaceholder": "e.g. C 606"
     }
   },
   "admingaps": {
@@ -2913,8 +2925,9 @@
       "pendingLegend": "Awaiting approval",
       "pickToCancel": "press to select it for cancelling",
       "noTimetable": "No timetable is published for this week: a room may look free although a class uses it.",
-      "noTimetableConfirm": "To book anyway, press “Book anyway” once more.",
-      "bookAnyway": "Book anyway", "noTimetableTitle": "No timetable published for this week"
+      "noTimetableTitle": "No timetable published for this week",
+      "noTimetableBook": "No timetable is published for this week: a room may look free although a class uses it. The booking is still made.",
+      "noTimetableRequest": "No timetable is published for this week: a room may look free although a class uses it. The request still goes to the approvers."
     },
     "book": {
       "needsApproval": "This room needs approval",
@@ -2934,8 +2947,8 @@
       "groupTitle": "One submission: {n} periods. Decide each period, or all open ones at once.",
       "approveAll": "Approve all {n}",
       "rejectAll": "Reject all {n}",
-      "groupApproved": "Approved {n} periods: {room}.",
-      "groupRejected": "Rejected {n} periods. The requester was told.",
+      "groupApproved": "Approved: {room} · {when} ({n} periods).",
+      "groupRejected": "Rejected: {room} · {when} ({n} periods). The requester has been told.",
       "title": "Approvals",
       "lead": "Requests for rooms you approve. Approve, reject, or offer another room.",
       "box": "Requests",
@@ -2973,8 +2986,8 @@
       "approveIn": "Approve here",
       "rejectSuggest": "Reject, suggest",
       "conflictAlts": "Free now, at the same time:",
-      "approved": "Approved: {room}.",
-      "rejected": "Rejected. The requester has been told.",
+      "approved": "Approved: {room} · {when}.",
+      "rejected": "Rejected: {room} · {when}. The requester has been told.",
       "stepDone": "Approved for step {n} of {of}; the next approver has been asked.",
       "moreDates": "{n, plural, one {+ # more date} other {+ # more dates}}",
       "status": {
@@ -2994,7 +3007,10 @@
         "approvers": "Approvers: {names}",
         "expires": "expires {when}",
         "alternative": "Suggested: {room}, {date} {periods}"
-      }
+      },
+      "emptyModeAll": "In the “every request is approved first” mode every free-slot request lands here.",
+      "emptyModeRules": "Rooms that need approval are set in Setup › Approval rules.",
+      "emptyRulesLink": "Open the approval rules"
     },
     "mine": {
       "title": "My requests",

@@ -838,15 +838,34 @@ async def _send_requested(
 
 
 async def notify_approvers_withdrawn(
-    session: AsyncSession, req: ApprovalRequest, room: Room, rows: list[Booking], requester: User
+    session: AsyncSession,
+    req: ApprovalRequest,
+    room: Room,
+    rows: list[Booking],
+    requester: User,
+    *,
+    group: list[ApprovalRequest] | None = None,
+    group_id: int | None = None,
 ) -> None:
     """``approval.withdrawn`` to the approvers of the request's current step: the request they were asked to decide
-    is gone (their own preferences for ``approval.withdrawn`` apply)."""
+    is gone (their own preferences for ``approval.withdrawn`` apply). ``group`` (#16): one notice for every request
+    of a submission withdrawn together, naming the span (``rows`` are the bookings of all of them)."""
     if not rows:
         return
     what, base = await summary(session, room, rows)
     first = min(rows, key=lambda b: (b.date, b.start_period))
-    for u in await step_approvers(session, room, req.rule_snapshot or {}, req.step):
+    reqs = group or [req]
+    ids = sorted(r.id for r in reqs)
+    if group is not None:
+        digest = hashlib.sha1(",".join(map(str, ids)).encode()).hexdigest()[:16]
+        key, link = f"approval_group:{group_id}:withdrawn:{digest}", f"/approvals?request={req.id}&group={group_id}"
+    else:
+        key, link = f"approval_request:{req.id}:withdrawn", f"/approvals?request={req.id}"
+    approvers: dict[int, User] = {}
+    for r in reqs:
+        for u in await step_approvers(session, room, r.rule_snapshot or {}, r.step):
+            approvers.setdefault(u.id, u)
+    for u in approvers.values():
         if u.id == requester.id:
             continue
         title, body, _lang = await _render(
@@ -857,18 +876,18 @@ async def notify_approvers_withdrawn(
             u,
             nd.Notice(
                 event="approval.withdrawn",
-                key=f"approval_request:{req.id}:withdrawn",
+                key=key,
                 title=title,
                 body=body,
-                link=f"/approvals?request={req.id}",
+                link=link,
                 booking_id=first.id,
                 request_id=req.id,
                 data={
                     **base,
                     "request_id": req.id,
-                    "request_ids": [req.id],
+                    "request_ids": ids,
                     "series_id": req.series_id,
-                    "group_id": _group_of(req, first),
+                    "group_id": group_id if group is not None else _group_of(req, first),
                     "step": req.step,
                     "decision": "withdrawn",
                     "status": req.status,
@@ -1309,6 +1328,52 @@ async def withdraw(session: AsyncSession, access: Access, request_id: int) -> Ap
     await notify_approvers_withdrawn(session, req, room, rows, access.user)
     await session.commit()
     return req
+
+
+async def withdraw_group(session: AsyncSession, access: Access, group_id: int) -> dict[str, Any]:
+    """#16: withdraw every open request of one submission (the periods of a multi-booking, A-12) in one
+    transaction. Each request is closed and audited like :func:`withdraw`; the requester gets ONE record and the
+    approvers ONE notice / mail naming the span ("A 201, 18.02.2026 P3-P4"), instead of one per period.
+    Per-period withdrawal stays possible through :func:`withdraw`."""
+    q = (
+        select(ApprovalRequest)
+        .join(Booking, Booking.id == ApprovalRequest.booking_id)
+        .where(Booking.multi_booking_id == group_id, ApprovalRequest.requested_by == access.user_id)
+        .order_by(Booking.date, Booking.start_period, ApprovalRequest.id)
+    )
+    reqs = list((await session.execute(q)).scalars())
+    if not reqs:
+        raise _err(404, "not_found", "no request of yours in this submission", "Bu gönderimde size ait talep yok.")
+    open_ = [r for r in reqs if r.status == PENDING]
+    if not open_:
+        raise _err(
+            409,
+            "not_pending",
+            "no open request is left in this submission",
+            "Bu gönderimde açık talep kalmadı; geri çekilecek bir şey yok.",
+        )
+    room = await session.get(Room, open_[0].room_id)
+    assert room is not None
+    rows: list[Booking] = []
+    for req in open_:
+        own = await bookings_of(session, req)
+        rows.extend(own)
+        await _close(session, req, own, WITHDRAWN, "withdrawn by the requester", access.user)
+        await publish_event(
+            session,
+            "approval.withdraw",
+            "approval_request",
+            req.id,
+            after={"status": WITHDRAWN, "group_id": group_id},
+            actor=access.user,
+        )
+    await notify_requester(session, open_[0], "approval.withdrawn", access.user, group=open_, group_id=group_id)
+    await notify_approvers_withdrawn(session, open_[0], room, rows, access.user, group=open_, group_id=group_id)
+    await session.commit()
+    return {
+        "group_id": group_id,
+        "requests": [await request_out(session, access, r, detail=True) for r in open_],
+    }
 
 
 @dataclass

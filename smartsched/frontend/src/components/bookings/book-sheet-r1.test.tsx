@@ -1,0 +1,113 @@
+/**
+ * Flow-loop round 1, book sheet: #8 (one press books or requests in an unpublished week; the label names the action),
+ * #18 (a started period an approver may still record says so), #23 (focus on the heading, chips on demand).
+ */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Grid, GridSlot } from "@/lib/api/crbs";
+import { I18nProvider } from "@/lib/i18n/provider";
+import { dateFormatter } from "./date-format";
+
+const state = vi.hoisted(() => ({ posts: [] as unknown[], action: "request" as "request" | "book" }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), usePathname: () => "/bookings", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), message: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/api/client", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/client")>()),
+  request: async (path: string, opts: { method?: string; body?: unknown } = {}) => {
+    if (path === "/auth/me") return { id: 7, permissions: ["book_single.create"] };
+    if (path.startsWith("/approvals/rooms/")) return { room_id: 1, action: state.action, summary_tr: "Onaycı: Bölüm sekreteri", summary_en: "Approver: department office" };
+    if (path === "/bookings" && opts.method === "POST") {
+      state.posts.push(opts.body);
+      return { id: 900, type: "single", status: state.action === "request" ? "PENDING" : "BOOKED", date: D, weekday: 4, period_id: 5, start_period: 5, end_period: 5, room_id: 1, room_name: "A 101" };
+    }
+    throw new Error(`unexpected ${opts.method ?? "GET"} ${path}`);
+  },
+}));
+
+import { BookSheet } from "./book-sheet";
+
+const D = "2027-02-04";
+const periods = Array.from({ length: 8 }, (_, i) => i + 1).map((n) => ({ id: n, name: `P${n}`, time_start: `${String(7 + n).padStart(2, "0")}:30`, time_end: `${String(8 + n).padStart(2, "0")}:10`, start_period: n, end_period: n, days: [1, 2, 3, 4, 5] }));
+const free = (p: number, extra: Partial<GridSlot> = {}): GridSlot => ({ date: D, period_id: p, room_id: 1, status: "available", allow_single: true, allow_recur: false, ...extra });
+const grid = (extra: Partial<Grid> = {}): Grid => ({
+  display: "day",
+  term: { id: 4, code: "2027-BAHAR", name: "Bahar 2027", start: "2027-02-01", end: "2027-06-11" },
+  date: D,
+  dates: [{ date: D, weekday: 4, open: true }],
+  periods,
+  rooms: [{ id: 1, name: "A 101", code: "A101", capacity: 58 }],
+  slots: periods.map((p) => free(p.id)),
+  nav: {},
+  limits: {},
+  problems: [],
+  timetable_state: "none",
+  ...extra,
+});
+
+function renderSheet(g: Grid, period = 5) {
+  const slot = g.slots.find((s) => s.period_id === period)!;
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+      <I18nProvider initialLocale="tr">
+        <BookSheet target={{ slot, grid: g }} onOpenChange={() => undefined} fmt={dateFormatter(null, "tr")} />
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe("book sheet · flow-loop round 1", () => {
+  beforeEach(() => {
+    state.posts = [];
+    state.action = "request";
+  });
+
+  it("#8: in an unpublished week one press sends one request with confirm_unpublished; the label says Talep et, never Yine de rezerve et", async () => {
+    const user = userEvent.setup();
+    renderSheet(grid());
+    const submit = await screen.findByTestId("book-submit");
+    await waitFor(() => expect(submit).toHaveTextContent("Talep et"));
+    // the warning is on screen before any press, as information, not as a step
+    expect(screen.getByTestId("book-no-timetable")).toBeInTheDocument();
+    expect(screen.getByTestId("book-no-timetable-note")).toHaveTextContent("Talep yine de onaycıya gider.");
+    expect(screen.queryByTestId("book-no-timetable-confirm")).toBeNull();
+    await user.type(screen.getByLabelText(/Not/), "Jüri toplantısı");
+    await user.click(submit);
+    await waitFor(() => expect(state.posts).toHaveLength(1));
+    expect(state.posts[0]).toMatchObject({ room_id: 1, date: D, period_id: 5, confirm_unpublished: true, notes: "Jüri toplantısı" });
+    expect(screen.queryByText("Yine de rezerve et")).toBeNull();
+  });
+
+  it("#8: an approver's press books at once; the label is the booking verb and the note names the booking", async () => {
+    state.action = "book";
+    const user = userEvent.setup();
+    renderSheet(grid());
+    const submit = await screen.findByTestId("book-submit");
+    expect(submit).toHaveTextContent("Bu saati rezerve et");
+    expect(screen.getByTestId("book-no-timetable-note")).toHaveTextContent("Rezervasyon yine de yapılır.");
+    await user.click(submit);
+    await waitFor(() => expect(state.posts).toHaveLength(1));
+    expect(state.posts[0]).toMatchObject({ confirm_unpublished: true });
+  });
+
+  it("#23: the sheet opens on its heading; the 8 chips wait behind 'Daha fazla saat ekle', the note is right under the summary", async () => {
+    const user = userEvent.setup();
+    renderSheet(grid({ timetable_state: "published" }));
+    const title = await screen.findByText("A 101 · P5");
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(screen.queryByTestId("book-periods")).toBeNull();
+    const summary = screen.getByTestId("book-period-summary");
+    expect(summary).toHaveTextContent("P5 · 12:30–13:10");
+    expect(screen.queryByTestId("book-no-timetable")).toBeNull();
+    await user.click(screen.getByTestId("book-periods-toggle"));
+    expect(screen.getByTestId("book-periods").querySelectorAll("[data-period-id]")).toHaveLength(8);
+  });
+
+  it("#18: a started period the viewer may still record carries the note in the sheet", async () => {
+    const g = grid({ timetable_state: "published" });
+    g.slots = g.slots.map((s) => (s.period_id === 5 ? { ...s, past: true } : s));
+    renderSheet(g);
+    expect(await screen.findByTestId("book-started")).toHaveTextContent("Bu ders saati başladı. Yönetici olarak geçmiş kullanımı yine de kaydedebilirsiniz.");
+  });
+});

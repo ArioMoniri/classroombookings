@@ -32,9 +32,13 @@ export function useBreadcrumbs(): Crumb[] {
   // T-R1-08: /moderation/people/<own instructor> is the academician's "Geçmişim" (the planners' console is not theirs)
   const { can, perms } = usePermissions();
   const mine = useModerationMe(!can("planning.view") && pathname.startsWith("/moderation/people/"));
-  const own = mine.data?.instructor_id ?? null;
+  // flow-loop R1 #9: both query-fed inputs read as unknown in the hydration pass. TopBar hydrates in its own Suspense
+  // boundary after the shell root started GET /auth/me; with the answer already cached, a teacher's trail went from the
+  // server's two crumbs (capsule) to one between the HTML and the first client render: React #418 on /moderation/me.
+  const hydrated = useHydrated();
+  const own = hydrated ? (mine.data?.instructor_id ?? null) : null;
   // T-R2-08: a teacher's /moderation(/me) crumb is "Taleplerim" alone; until the permissions are known, the planner trail
-  const planner = perms ? can("planning.view") : true;
+  const planner = hydrated && perms ? can("planning.view") : true;
   return useMemo(() => breadcrumbs(pathname, t, { ownPersonId: own, planner }), [pathname, t, own, planner]);
 }
 

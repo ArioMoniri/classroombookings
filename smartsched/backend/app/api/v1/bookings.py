@@ -442,9 +442,13 @@ async def dates(
     holiday and whether it is open for bookings; at most one term's range."""
     t = await svc.today(db)
     try:
-        info = await cal.resolve_term(db, from_ or t, term_id, view_all=access.can("system.view_all_sessions"))
+        # #10: with a term_id the date (``from`` or today) is a hint clamped into the term, never a refusal; without
+        # one the date must be covered by a term (409 in both languages)
+        info = await cal.resolve_term(
+            db, from_ or t, term_id, view_all=access.can("system.view_all_sessions"), clamp=term_id is not None
+        )
     except cal.CalendarError as exc:
-        raise HTTPException(409, {"code": "calendar", "message": str(exc)}) from exc
+        raise HTTPException(409, {"code": "calendar", "message": str(exc), **exc.texts}) from exc
     start = max(from_ or info.start, info.start)
     end = min(to or info.end, info.end)
     if (end - start).days > 400:
@@ -715,7 +719,7 @@ async def department_rooms(
                 db, await svc.today(db), None, view_all=access.can("system.view_all_sessions")
             )
         except cal.CalendarError as exc:
-            raise HTTPException(409, {"code": "calendar", "message": str(exc)}) from exc
+            raise HTTPException(409, {"code": "calendar", "message": str(exc), **exc.texts}) from exc
     booked: dict[int, int] = {
         int(rid): int(cnt)
         for rid, cnt in await db.execute(

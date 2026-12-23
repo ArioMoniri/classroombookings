@@ -1060,6 +1060,7 @@
         "limit": "Rezervasyon sınırınıza ulaştınız",
         "permissions": "Bu salonu rezerve etme izniniz yok",
         "past": "Bu ders saati başladı",
+        "pastDay": "Geçmiş gün",
         "range_min": "Çok yakın: rezervasyonun daha önceden yapılması gerekiyor",
         "range_max": "Rezervasyon aralığınızın dışında, çok ileri bir tarih",
         "date_range": "Dönem dışında",
@@ -2483,7 +2484,8 @@
       "span": "{n} ders saati",
       "selectedSpan": "{n} ders saatlik rezervasyon için seçildi",
       "spanLive": "{n} ders saati seçildi, {from}–{to}, {room}.",
-      "class": "Ders"
+      "class": "Ders",
+      "startedAdmin": "başladı · yönetici olarak yine de kaydedebilirsiniz"
     },
     "reason": {
       "schedule": "Bu derslik için rezerve edilebilir bir ders saati değil"
@@ -2491,7 +2493,8 @@
     "grid": {
       "hint": "Boş bir saate tıklayıp rezerve edin. Art arda birkaç ders saati için sürükleyin ya da Shift ile tıklayın.",
       "hintRequest": "Boş bir saate tıklayıp talep edin. Art arda birkaç ders saati için sürükleyin ya da Shift ile tıklayın.",
-      "longPress": "Gri bir hücrenin neden rezerve edilemediğini görmek için basılı tutun."
+      "longPress": "Gri bir hücrenin neden rezerve edilemediğini görmek için basılı tutun.",
+      "restricted": "Rezerve etme izniniz yok"
     },
     "lens": {
       "label": "Görünüm",
@@ -2516,7 +2519,10 @@
       "requestAt": "{room}, {date}, {time} için talep et (onay gerekir)",
       "approvalFirst": "her talep önce onaya gider",
       "pendingAt": "{room}, {date}, {time}: talebiniz bekliyor, talebi aç",
-      "pendingTag": "Talebiniz bekliyor"
+      "pendingTag": "Talebiniz bekliyor",
+      "startedTag": "başladı",
+      "hiddenRestricted": "{n} derslik size kapalı ({rooms}): bu derslikleri rezerve etme izniniz yok.",
+      "noMatch": "“{q}” ile eşleşen derslik yok."
     },
     "dept": {
       "label": "Bölüm",
@@ -2542,7 +2548,11 @@
       "duplicate": "Bu talep zaten var ve onay bekliyor.",
       "duplicateOpen": "Talebi aç",
       "spanRecurring": "Her ders saati {date} tarihine kadar haftalık seri olur. Dolu tarihler ve tatiller atlanır.",
-      "otherRooms": "Diğer boş derslikler"
+      "otherRooms": "Diğer boş derslikler",
+      "busyRequest": "Talep gönderiliyor…",
+      "busyBook": "Rezerve ediliyor…",
+      "startedAdmin": "Bu ders saati başladı. Yönetici olarak geçmiş kullanımı yine de kaydedebilirsiniz.",
+      "addPeriods": "Daha fazla saat ekle"
     },
     "room": {
       "capacity": "Kapasite",
@@ -2662,7 +2672,9 @@
       "view": "Görünüm",
       "more": "Diğer işlemler",
       "apply": "Göster",
-      "reset": "Sıfırla"
+      "reset": "Sıfırla",
+      "roomSearch": "Derslik ara",
+      "roomSearchPlaceholder": "Örn. C 606"
     }
   },
   "admingaps": {
@@ -2911,8 +2923,9 @@
       "pendingLegend": "Onay bekliyor",
       "pickToCancel": "iptal için seçmek üzere basın",
       "noTimetable": "Bu hafta için yayımlanmış ders programı yok: derslik boş görünse de o saatte ders olabilir.",
-      "noTimetableConfirm": "Yine de rezerve etmek istiyorsanız “Yine de rezerve et” düğmesine bir kez daha basın.",
-      "bookAnyway": "Yine de rezerve et", "noTimetableTitle": "Bu hafta ders programı yayımlanmamış"
+      "noTimetableTitle": "Bu hafta ders programı yayımlanmamış",
+      "noTimetableBook": "Bu hafta için yayımlanmış ders programı yok: derslik boş görünse de o saatte ders olabilir. Rezervasyon yine de yapılır.",
+      "noTimetableRequest": "Bu hafta için yayımlanmış ders programı yok: derslik boş görünse de o saatte ders olabilir. Talep yine de onaycıya gider."
     },
     "book": {
       "needsApproval": "Bu derslik onay gerektirir",
@@ -2932,8 +2945,8 @@
       "groupTitle": "Tek talep: {n} ders saati. Her saati ayrı ya da açık olanların hepsini birden karara bağlayın.",
       "approveAll": "{n} saatin hepsini onayla",
       "rejectAll": "{n} saatin hepsini reddet",
-      "groupApproved": "{n} ders saati onaylandı: {room}.",
-      "groupRejected": "{n} ders saati reddedildi. Talep edene bildirildi.",
+      "groupApproved": "Onaylandı: {room} · {when} ({n} ders saati).",
+      "groupRejected": "Reddedildi: {room} · {when} ({n} ders saati). Talep edene bildirildi.",
       "title": "Onaylar",
       "lead": "Onayladığınız derslikler için talepler. Onaylayın, reddedin ya da başka derslik önerin.",
       "box": "Talepler",
@@ -2971,8 +2984,8 @@
       "approveIn": "Burada onayla",
       "rejectSuggest": "Reddet, öner",
       "conflictAlts": "Aynı saatte şu an boş:",
-      "approved": "Onaylandı: {room}.",
-      "rejected": "Reddedildi. Talep edene bildirildi.",
+      "approved": "Onaylandı: {room} · {when}.",
+      "rejected": "Reddedildi: {room} · {when}. Talep edene bildirildi.",
       "stepDone": "{of} adımdan {n}. adım onaylandı; sıradaki onaycıya soruldu.",
       "moreDates": "{n, plural, other {+ # tarih daha}}",
       "status": {
@@ -2992,7 +3005,10 @@
         "approvers": "Onaycılar: {names}",
         "expires": "son: {when}",
         "alternative": "Öneri: {room}, {date} {periods}"
-      }
+      },
+      "emptyModeAll": "Her talep önce onaya modunda tüm boş saat talepleri buraya düşer.",
+      "emptyModeRules": "Onay gerektiren derslikler Kurulum › Onay kuralları'nda belirlenir.",
+      "emptyRulesLink": "Onay kurallarını aç"
     },
     "mine": {
       "title": "Taleplerim",
