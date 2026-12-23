@@ -5908,6 +5908,20 @@
       "status": "finished",
       "finished_at": "2026-12-23 23:02",
       "left_off": "continue with the rounds and keep pushing fixes"
+    },
+    {
+      "id": "a9b9ec6b2b1e370dd",
+      "description": "Follow-ups lane: cross-lane frontend asks",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 23:04",
+      "scope": "",
+      "goal": "You are lane FOLLOWUPS-1 (frontend). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/BUILDER.md (slug followups-1; no round number: title your PR \"fix(frontend): cross-lane follow-ups after rounds 1–2\"). Work from origin/claude/gracious-cerf-w1598m a…",
+      "ledger": "Follow-ups lane: cross-lane frontend asks",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-23 23:18",
+      "left_off": "PR #77 https://github.com/ArioMoniri/classroombookings/pull/77 — \"fix(frontend): cross-lane follow-ups after rounds 1–2\", branch claude/followups-1 (7 commits on fe381f2c), label flow-loop, worktree removed. 1. Group withdraw: wave1.approvals.withdrawGroup → POST /approvals/groups/{group_id}/withdraw once when group_id is set (one toast); single requests keep the per-id call. Root cause: WithdrawB…"
     }
   ]
 }
