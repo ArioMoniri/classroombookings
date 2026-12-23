@@ -175,6 +175,9 @@ class Notice:
     read: bool = False
     #: a security / legal notice: reaches the built-in channels whatever the preferences (see :data:`MANDATORY`)
     mandatory: bool = False
+    #: the in-app row's ``kind`` when it is finer than the preference event (#38: ``booking.created_for_you`` under
+    #: the ``booking.created`` switch); the e-mail keeps the event's outbox kind and template
+    kind: str | None = None
 
 
 @dataclass(frozen=True)
@@ -215,7 +218,7 @@ class InAppChannel(ChannelAdapter):
     async def send(self, session: AsyncSession, user: User, notice: Notice) -> Delivery:
         row = InAppNotification(
             user_id=user.id,
-            kind=notice.event[:32],
+            kind=(notice.kind or notice.event)[:32],
             title=notice.title[:255],
             body=notice.body,
             link=notice.link,

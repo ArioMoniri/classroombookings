@@ -464,6 +464,9 @@ async def booking_out(session: AsyncSession, access: Access, b: Booking, *, deta
     show_notes = can_view_notes(access, b, room)
     user = await session.get(User, b.user_id) if (b.user_id and show_user) else None
     dep = await session.get(Program, b.department_id) if b.department_id else None
+    # #38: who made the booking, when not the person it is for ("adınıza rezerve edildi"); masked like ``user_name``
+    on_behalf = bool(b.created_by) and b.created_by != b.user_id
+    creator = await session.get(User, b.created_by) if (b.created_by and show_user) else None
     out: dict[str, Any] = {
         "id": b.id,
         "type": "recurring" if b.series_id else "single",
@@ -489,6 +492,9 @@ async def booking_out(session: AsyncSession, access: Access, b: Booking, *, deta
         "notes": b.notes if show_notes else None,
         "notes_hidden": bool(b.notes) and not show_notes,
         "is_owner": is_owner(access, b),
+        "created_by_id": b.created_by if show_user else None,
+        "created_by_name": _uname(creator),
+        "on_behalf": on_behalf,
         "cancel_reason": b.cancel_reason,
         "cancelled_at": b.cancelled_at.isoformat() if b.cancelled_at else None,
         "created_at": b.created_at.isoformat() if b.created_at else None,
@@ -932,7 +938,14 @@ async def create_single(session: AsyncSession, access: Access, body: SingleIn, *
             term_id=b.term_id,
             reversible=True,
             notify="booking.created",
-            payload={"booking_id": b.id, "booking_ids": [b.id], "actor_id": access.user_id},
+            payload={
+                "booking_id": b.id,
+                "booking_ids": [b.id],
+                "actor_id": access.user_id,
+                # #38: the person the booking was made for, when not the actor (the audit row keeps the actor and
+                # ``after.user_id``; the notice tells the owner)
+                "on_behalf_of": user_id if user_id != access.user_id else None,
+            },
         )
     else:
         await approvals.open_request(session, access, need, room, [b])
@@ -1251,7 +1264,12 @@ async def create_recurring(
             term_id=series.term_id,
             reversible=True,
             notify="series.created",
-            payload={"series_id": series.id, "booking_ids": [b.id for b in created], "actor_id": access.user_id},
+            payload={
+                "series_id": series.id,
+                "booking_ids": [b.id for b in created],
+                "actor_id": access.user_id,
+                "on_behalf_of": user_id if user_id != access.user_id else None,  # #38
+            },
         )
     else:
         await approvals.open_request(session, access, need, room, created, series)
