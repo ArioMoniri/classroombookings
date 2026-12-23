@@ -9,12 +9,12 @@ const labels = (path: string, t: (key: MessageKey) => string) => breadcrumbs(pat
 
 describe("breadcrumbs", () => {
   it("localises /admin/* with the admin navigation labels under their Kurulum section (ia-simplify §3.3)", () => {
-    expect(labels("/admin/conflicts", tr)).toEqual(["Kurulum", "Salonlar ve kurallar", "Rezervasyon çakışmaları"]);
+    expect(labels("/admin/conflicts", tr)).toEqual(["Kurulum", "Derslikler ve kurallar", "Rezervasyon çakışmaları"]);
     expect(labels("/admin/conflicts", en)).toEqual(["Setup", "Rooms and rules", "Booking conflicts"]);
     expect(labels("/admin/authentication", en)).toEqual(["Setup", "People and access", "Sign-in (LDAP)"]);
     expect(labels("/admin/weeks", tr)).toEqual(["Kurulum", "Takvim", "Ders haftaları"]);
     expect(labels("/admin/planning", tr)).toEqual(["Kurulum", "Planlama", translate("tr", "admin.planning.title")]);
-    expect(labels("/admin/approval-rules", tr)).toEqual(["Kurulum", "Salonlar ve kurallar", translate("tr", "wave1.rules.title")]);
+    expect(labels("/admin/approval-rules", tr)).toEqual(["Kurulum", "Derslikler ve kurallar", translate("tr", "wave1.rules.title")]);
     // the section crumb opens the index scrolled to the section, like the rail's; the index itself has no section
     expect(breadcrumbs("/admin/weeks", tr)[1]).toEqual({ href: "/admin#grp-calendar", label: "Takvim", current: false });
     expect(labels("/admin", tr)).toEqual(["Kurulum"]);

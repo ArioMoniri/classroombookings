@@ -1249,6 +1249,7 @@
       "cancelManyDone": "{n} cancelled, {skipped} left as they were",
       "cancelReason": "Reason: {reason}",
       "approverNote": "Approver's note: {note}",
+      "onBehalf": "Booked for you by {name}",
       "openPeriod": "Open {period}",
       "selectedN": "{n} bookings selected"
     },
@@ -2918,7 +2919,11 @@
         "window": "The window must end after it starts."
       },
       "openRequest": "Open the request",
-      "featureMissingN": "Rooms missing the feature ({n})"
+      "featureMissingN": "Rooms missing the feature ({n})",
+      "openRoom": "Open the {room} page",
+      "applyFilters": "Apply",
+      "largest": "Largest rooms",
+      "splitHint": "No single room holds {n} people; try splitting the group or another period."
     },
     "grid": {
       "pending": "Request pending",
@@ -7157,7 +7162,7 @@
     "requests": {"title": "Request outcomes per week", "hint": "Booking requests that need approval, by the week they were sent", "approved": "Approved", "rejected": "Rejected", "pending": "Pending", "summary": "This term {total} requests: {approved} approved, {rejected} rejected, {pending} pending.", "empty": "No requests were sent for approval in this term."},
     "runs": {"title": "Soft score by run", "hint": "This term's finished course runs, in the order they finished", "run": "Run", "score": "Soft score", "finished": "Finished", "activeTick": "{run} active", "active": "Active run {run}: {score}.", "summary": "Latest run {last}: {score}; highest {best} ({bestScore}).", "open": "Tap a point, or pick one with the arrow keys and press Enter, to open that run.", "openTouch": "Tap a point: the first tap shows its value, a second tap opens that run."},
     "audit": {"title": "Events per day", "hint": "Events written to the audit log in the last 30 days", "day": "Day", "events": "Events", "summary": "Last 30 days {total} events; busiest day {peak} ({peakValue}).", "empty": "No events in the last 30 days.", "missing": "Daily counts are not available on the server yet; the chart fills in then.", "pick": "Tap a column, or pick one with the arrow keys and press Enter, to filter the list to that day.", "filtered": "List filtered to {day}.", "show": "Show events per day", "hide": "Hide events per day"},
-    "mine": {"title": "My summary", "active": "Active", "term": "This term", "open": "Open requests", "quota": "{used} / {limit} active booking allowance used"},
+    "mine": {"title": "My summary", "active": "Active", "term": "This term", "open": "Open requests", "quota": "{used} / {limit} active booking allowance used", "upcoming": "Upcoming", "termNamed": "This term · {code}"},
     "load": {"title": "My weekly teaching load", "hint": "Class periods per day in the published timetable", "none": "no classes", "periods": "{n, plural, one {# period} other {# periods}}", "total": "{n} periods a week in total.", "missing": "Teaching load data is not available on the server yet.", "notPublished": "No timetable has been published for this term.", "link": "{day}: {value}. Open that day in the timetable", "list": "Class periods per day"},
     "unit": {"tokens": "tokens"},
     "kb": {"label": "Chart, use the arrow keys to move", "total": "total {value}"},
