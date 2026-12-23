@@ -5324,7 +5324,9 @@
       "goal": "a case bank so that 20 test rounds, each with three persona testers (naive user = a confused non-technical staff member who clicks whatever looks right, academician = instructor with their own classes, admin = planning officer and system administrator), test DIFFERENT cases every round and still cover the whole product by round 20. Write docs/testing/flows/rounds/CASE-BANK-2026-12.md. Sources (rea…",
       "ledger": "Write the 20-round persona case bank",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-23 07:34",
+      "left_off": "CASE-BANK lane done. Branch `claude/case-bank` pushed (commit 12effd13, docs only, no PR as asked); worktree removed. File: /home/user/classroombookings/docs/testing/flows/rounds/CASE-BANK-2026-12.md (1 029 lines). Counts: 440 cases = USR (naive staff) 140 · ACA 140 · ADM 160 → 7 / 7 / 8 per round, ids unique, every table row validated. R01–R04 core (reserve, approve, find room, my bookings, timet…"
     },
     {
       "id": "ab333e8bca3c0d923",
@@ -5347,6 +5349,62 @@
       "status": "finished",
       "finished_at": "2026-12-23 07:18",
       "left_off": "continue, dont stop until all 20 rounds done"
+    },
+    {
+      "id": "ac797f976cf44a5c6",
+      "description": "IA lane D: academician home",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 07:26",
+      "scope": "",
+      "goal": "You are IA lane D (academician home). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules), then the spec docs/design/v3/ia-simplify-2026-12.md on origin/claude/gracious-cerf-w1598m (commit 28b49aee or later): §3 target IA, §4 redlines for the academician home /…",
+      "ledger": "IA lane D: academician home",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "ac4a3eb6875656284",
+      "description": "IA lane A: shell hub navigation",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 07:26",
+      "scope": "",
+      "goal": "You are IA lane A (shell). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules), then the spec docs/design/v3/ia-simplify-2026-12.md on origin/claude/gracious-cerf-w1598m (commit 28b49aee or later): §3 target IA, §4 redlines for the sidebar/tab bar, §5 lane A (y…",
+      "ledger": "IA lane A: shell hub navigation",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a24092a4b2dc82761",
+      "description": "IA lane C: settings into Kurulum",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 07:26",
+      "scope": "",
+      "goal": "You are IA lane C (settings). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules), then the spec docs/design/v3/ia-simplify-2026-12.md on origin/claude/gracious-cerf-w1598m (commit 28b49aee or later): §3 target IA, §4 redlines for settings, §5 lane C (your exac…",
+      "ledger": "IA lane C: settings into Kurulum",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a345cbf86a2ad7d75",
+      "description": "IA lane B: Kurulum admin home",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 07:26",
+      "scope": "",
+      "goal": "You are IA lane B (Kurulum / admin home). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules), then the spec docs/design/v3/ia-simplify-2026-12.md on origin/claude/gracious-cerf-w1598m (commit 28b49aee or later): §3 target IA, §4 redlines for the admin overview…",
+      "ledger": "IA lane B: Kurulum admin home",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "ad929f8824db7fa7c",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-23 07:27",
+      "left_off": "continue with the test rounds when the lanes land"
     }
   ]
 }
