@@ -1,6 +1,8 @@
 // Flow-loop round 1, lane A (T-R1-02 / T-R1-03 / T-R1-07): phone sheets and dialogs. jsdom has no layout, so these
 // pin the class contract and the DOM semantics; e2e/loop-r1-laneA.spec.ts measures the boxes on a stack.sh build.
 import { act, render, screen } from "@testing-library/react";
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -175,5 +177,42 @@ describe("KbdHint names (T-R1-07)", () => {
 describe("Toaster (T-R1-06 / T-R1-07)", () => {
   it("stacks above the tab bar on phones", () => {
     expect(TOASTER_MOBILE_OFFSET.bottom).toContain("var(--shell-bottom-h");
+  });
+});
+
+describe("Phone sheets end at the viewport bottom at every frame (flow-loop R1 #14, MOBILE.md M-04)", () => {
+  // The 40 px tail the testers measured (box bottom 884 on an 844 px viewport, 38 px a frame later, 0 at rest) was the
+  // entry transition: the bottom sheet started from `translate-y-[2.5rem]`, so for the first 270 ms its box and its
+  // footer button sat below the edge. The sheet now grows from the bottom edge (origin bottom, scale 0.96 → 1), which
+  // keeps the box bottom pinned to the viewport bottom on every frame; the phone Dialog mapping does the same.
+  const read = (rel: string) => fs.readFileSync(path.join(import.meta.dirname, rel), "utf8");
+
+  it("the bottom sheet's entry and exit never move the box: no translate offset, a bottom-anchored scale instead", () => {
+    tr(
+      <Sheet open>
+        <SheetContent side="bottom" data-testid="sheet">
+          <SheetTitle>Rezervasyon</SheetTitle>
+        </SheetContent>
+      </Sheet>,
+    );
+    const popup = screen.getByTestId("sheet");
+    expect(popup.className).not.toMatch(/data-\[side=bottom\]:data-(starting|ending)-style:translate-y/);
+    expect(popup).toHaveClass("data-[side=bottom]:origin-bottom", "data-[side=bottom]:data-starting-style:scale-[0.96]", "data-[side=bottom]:data-ending-style:scale-[0.96]");
+    expect(popup.className).toContain("transition-[translate,scale,opacity]");
+    // the side sheets keep their horizontal slide (they do not touch the viewport bottom)
+    expect(popup).toHaveClass("data-[side=right]:data-starting-style:translate-x-[2.5rem]");
+  });
+
+  it("the phone Dialog (withdraw confirm) grows from the bottom edge too, and reduced motion clears the scale", () => {
+    const css = read("transitions/transitions-dev.css");
+    const phone = css.slice(css.indexOf("@media (width < 40rem)"));
+    const block = phone.slice(0, phone.indexOf("}\n}") + 3);
+    expect(block).toContain("transform-origin: bottom center");
+    expect(block).not.toContain("translateY(");
+    expect(block).toMatch(/transform: scale\(0\.9\d\)/);
+    const globals = read("../../app/globals.css");
+    const reduced = globals.match(/\[data-slot="sheet-content"\]:is\(\[data-starting-style\], \[data-ending-style\]\) \{[^}]*\}/g) ?? [];
+    expect(reduced.length).toBeGreaterThanOrEqual(2);
+    for (const rule of reduced) expect(rule).toContain("scale: none !important");
   });
 });

@@ -71,8 +71,9 @@
     opacity   var(--dur-fast) var(--ease-in);
 }
 
-/* SmartSched mapping, phones (< 640 px): ui/dialog presents as a bottom sheet there (MOBILE.md M-04), so it
-   slides up 2.5 rem on the sheet spring like ui/sheet instead of scaling from the centre. */
+/* SmartSched mapping, phones (< 640 px): ui/dialog presents as a bottom sheet there (MOBILE.md M-04), so it grows
+   from the bottom edge on the sheet spring like ui/sheet (origin bottom, scale 0.96 → 1) instead of scaling from the
+   centre. Flow-loop R1 #14: the earlier translateY(2.5rem) put the box 40 px below the viewport for the first frames. */
 @media (width < 40rem) {
   .t-modal[data-slot="dialog-content"] {
     transform-origin: bottom center;
@@ -85,7 +86,7 @@
   }
   .t-modal[data-slot="dialog-content"][data-starting-style],
   .t-modal[data-slot="dialog-content"][data-ending-style] {
-    transform: translateY(2.5rem);
+    transform: scale(0.96);
   }
 }
 
