@@ -44,7 +44,8 @@ MATRIX = [
     ("GET", "/api/v1/roles", None, (200, 403, 403, 403)),
     ("GET", "/api/v1/users", None, (200, 403, 403, 403)),
     ("GET", "/api/v1/runs", None, (200, 200, 200, 403)),
-    ("GET", "/api/v1/rooms", None, (200, 200, 200, 403)),
+    ("GET", "/api/v1/rooms", None, (200, 200, 200, 200)),  # #34: room.view reads rooms
+    ("POST", "/api/v1/rooms", {"code": "Z997", "capacity": 5}, (201, 201, 403, 403)),
     ("GET", "/api/v1/bookings/context", None, (200, 200, 200, 200)),
     ("GET", "/api/v1/bookings/export.csv", None, (200, 200, 403, 403)),
     ("GET", "/api/v1/org/settings", None, (200, 403, 403, 403)),
