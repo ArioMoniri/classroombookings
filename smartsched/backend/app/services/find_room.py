@@ -116,6 +116,14 @@ def _reason(tr: str, en: str) -> dict[str, str]:
     return {"tr": tr, "en": en}
 
 
+LARGEST_N = 3  # FLT #37: how many too-small rooms the "largest rooms" hint names
+_LARGEST_KEYS = ("room_id", "code", "name", "building", "capacity", "exam_capacity", "tags", "status", "reason")
+
+
+def _largest_view(item: dict[str, Any]) -> dict[str, Any]:
+    return {k: item[k] for k in _LARGEST_KEYS if k in item}
+
+
 # --------------------------------------------------------------------------------------------------
 # Query resolution
 # --------------------------------------------------------------------------------------------------
@@ -712,8 +720,22 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
         "closed": 6,
     }
     results.sort(key=lambda x: (rank[x["status"]], x["fit"]["score"], x["pos"], tr_sort_key(x["name"]), x["room_id"]))
+    # FLT R2 #37 (reopened R4): the largest rooms that are too small for the head count, whatever ``include_busy``
+    # says. The screen offers them ("En büyük derslikler") when nothing fits, so with the default ``include_busy:
+    # false`` and no free room the three largest stay in ``results`` as well.
+    largest = [
+        _largest_view(x)
+        for x in sorted(
+            (x for x in results if x["status"] == "too_small" and x["capacity"] > 0),
+            key=lambda x: (-x["capacity"], x["pos"], tr_sort_key(x["name"])),
+        )[:LARGEST_N]
+    ]
     if not q.include_busy:
-        results = [x for x in results if x["status"] in ("free", "requestable", "partial", "mine_pending")]
+        kept = [x for x in results if x["status"] in ("free", "requestable", "partial", "mine_pending")]
+        if free_count == 0 and q.headcount > 0:
+            by_room = {x["room_id"]: x for x in results}
+            kept += [by_room[x["room_id"]] for x in largest]  # capacity descending, as the hint lists them
+        results = kept
 
     alternatives: list[dict[str, Any]] = []
     if free_count < 3 and open_dates:
@@ -760,6 +782,8 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
         },
         "results": results,
         "alternatives": alternatives,
+        #: FLT #37: the largest rooms that are too small for the head count (capacity descending), for the hint
+        "largest": largest,
         "timing_ms": round((_time.perf_counter() - t0) * 1000, 1),
     }
 

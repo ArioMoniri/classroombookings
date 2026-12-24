@@ -241,8 +241,8 @@ async def create_job(
         async for name, size, data in incoming():
             index = len(entries)
             stored = storage.stored_name(index, name)
-            if not size:
-                raise HTTPException(400, f"{name}: empty file")
+            if not size:  # FLT R4 #87: coded, both languages (the frontend shows one sentence per refused file)
+                raise problem(400, "empty_file", f"{name}: dosya boş", f"{name}: the file is empty", filename=name)
             fmt = await admit(name, stored, size, data)
             if fmt != "eml":
                 continue

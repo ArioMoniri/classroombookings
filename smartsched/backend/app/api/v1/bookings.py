@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
 
-from app.api.deps import DB, CurrentAccess, require_permission
+from app.api.deps import DB, CurrentAccess, forbidden, require_permission
 from app.importers import normalize as n
 from app.models import (
     Assignment,
@@ -31,6 +31,7 @@ from app.models import (
     User,
 )
 from app.models.catalog import Room
+from app.schemas.messages import problem
 from app.services import bookings as svc
 from app.services import bookings_calendar as cal
 from app.services import bookings_export as export
@@ -782,18 +783,37 @@ async def conflicts(db: DB, access: Acc, term_id: int | None = None) -> list[dic
     return await svc.conflicts_with_timetable(db, term_id)
 
 
-@router.get("/export.csv", dependencies=[Depends(require_permission("system.export_bookings"))])
+@router.get("/export.csv")
 async def export_csv(
-    db: DB, access: Acc, term_id: int | None = None, room_group_id: int | None = None, include_cancelled: bool = False
+    db: DB,
+    access: Acc,
+    term_id: int | None = None,
+    room_group_id: int | None = None,
+    include_cancelled: bool = False,
+    mine: bool = False,
+    lang: str | None = None,
 ) -> Response:
-    text = await export.export_csv(
-        db, term_id=term_id, room_group_id=room_group_id, include_cancelled=include_cancelled
-    )
-    name = "bookings.csv"
+    """CSV of every booking (``system.export_bookings``) or, with ``mine=1`` (FLT R4 #85), of the caller's own
+    bookings: the session is enough, the rows are those of ``GET /bookings/mine``. ``lang=tr`` writes a Turkish header
+    row; the own export follows the booker's profile language when ``lang`` is not given."""
+    if not mine and not access.can("system.export_bookings"):
+        raise forbidden("system.export_bookings")
+    term: Term | None = None
     if term_id is not None:
         term = await db.get(Term, term_id)
-        if term is not None:
-            name = f"bookings-{term.code}.csv"
+        if term is None:
+            raise problem(404, "term_not_found", f"Dönem bulunamadı ({term_id})", f"term {term_id} not found")
+    if mine and lang is None:
+        lang = access.user.language
+    text = await export.export_csv(
+        db,
+        term_id=term_id,
+        room_group_id=room_group_id,
+        include_cancelled=include_cancelled,
+        user_id=access.user_id if mine else None,
+        lang=lang,
+    )
+    name = ("my-bookings" if mine else "bookings") + (f"-{term.code}" if term is not None else "") + ".csv"
     return Response(
         text.encode("utf-8"),
         media_type="text/csv; charset=utf-8",

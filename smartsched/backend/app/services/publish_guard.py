@@ -228,11 +228,15 @@ async def run_weeks(session: AsyncSession, run: ScheduleRun) -> list[int]:
         weeks = hp.get("weeks") or ([hp["week"]] if hp.get("week") else [])
         if weeks:
             return sorted({int(w) for w in weeks})
-    idx = list((await session.execute(select(Week.index).where(Week.term_id == run.term_id))).scalars())
-    if idx:
-        return sorted({int(i) for i in idx})
+    # FLT R4 #86: a TERM run covers the whole term, ``1..max(term.week_count, max(Week.index))`` (the rule of
+    # ``services/exports.export_xlsx``). The ``Week`` table alone is not the term: a weekly-grid import writes one row
+    # per calendar week the board carried (Güz 2026-27: two rows of a 14-week term).
+    idx = [int(i) for i in (await session.execute(select(Week.index).where(Week.term_id == run.term_id))).scalars()]
     term = await session.get(Term, run.term_id)
-    return list(range(1, int(term.week_count or 14) + 1)) if term is not None else []
+    if term is None and not idx:
+        return []
+    last = max([int(term.week_count or 0) if term is not None else 0, *idx])
+    return list(range(1, (last or 14) + 1))
 
 
 async def scope_reduction(session: AsyncSession, run: ScheduleRun, active: ScheduleRun | None) -> dict[str, Any] | None:
