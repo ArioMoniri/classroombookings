@@ -5924,6 +5924,164 @@
       "status": "finished",
       "finished_at": "2026-12-23 23:18",
       "left_off": "PR #77 https://github.com/ArioMoniri/classroombookings/pull/77 — \"fix(frontend): cross-lane follow-ups after rounds 1–2\", branch claude/followups-1 (7 commits on fe381f2c), label flow-loop, worktree removed. 1. Group withdraw: wave1.approvals.withdrawGroup → POST /approvals/groups/{group_id}/withdraw once when group_id is set (one toast); single requests keep the per-id call. Root cause: WithdrawB…"
+    },
+    {
+      "id": "a01c6d24b414b2f56",
+      "description": "R03 builder FE-2: academician",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 23:19",
+      "scope": "",
+      "goal": "You are round-3 builder lane FE-2 (academician). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/BUILDER.md (round 3, slug r3-fe2). Issues: #63 (major: Taleplerim pinned to the active term where the instructor has no classes; recommended: a term swit…",
+      "ledger": "R03 builder FE-2: academician",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-24 08:15",
+      "left_off": "PR #81 https://github.com/ArioMoniri/classroombookings/pull/81 (branch claude/r3-fe2, label flow-loop, base merged with PR #79; 5 commits, one per ticket). - #63 fixed: MyRequests used me.current_term for table/canWish/MyWishes; now MeOut parses terms[] + default_term_id (#79 shape), opens on default_term_id, segmented switcher ≤3 terms / select beyond (mine-term, mine-term-<id>, pending counts), …"
+    },
+    {
+      "id": "a5c83d985cc3b379c",
+      "description": "R03 builder FE-3: timetable/runs",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 23:19",
+      "scope": "",
+      "goal": "You are round-3 builder lane FE-3 (studio-calendar). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/BUILDER.md (round 3, slug r3-fe3). Issues: #67, #68, #69 (all major: the move dialog hides \"Hangi haftalar\" so a move applies to every week with the …",
+      "ledger": "R03 builder FE-3: timetable/runs",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-24 08:11",
+      "left_off": "PR #78 https://github.com/ArioMoniri/classroombookings/pull/78 (branch claude/r3-fe3 → claude/gracious-cerf-w1598m, label flow-loop, 3 commits, Closes #67 #68 #69 #70 #71; worktree removed). - #67 fixed: ScopeRadio read the chip's own one-week mask; new seriesOf/seriesMask/seriesWeeks (model/index-model.ts) group rows like the server's weekly_series; dialog + popover use them, a one-week row of a …"
+    },
+    {
+      "id": "a64a013fddefb0e1a",
+      "description": "R03 builder BE",
+      "subagent_type": "backend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 23:19",
+      "scope": "",
+      "goal": "You are round-3 builder lane BE. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/BUILDER.md (round 3, slug r3-be). Issues: #55 (major), #54, #56 — read each with gh api; the lane's exact file list is in docs/testing/flows/rounds/r03-tickets.json (lan…",
+      "ledger": "R03 builder BE",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-24 08:11",
+      "left_off": "PR #79 https://github.com/ArioMoniri/classroombookings/pull/79 (claude/r3-be → claude/gracious-cerf-w1598m, label flow-loop, Closes #55 #54 #56; 3 commits, one per ticket). - #55 fixed: root cause `moderation.me` only exposed `terms.current_term()` (active term wins). Added `services/moderation.my_terms` → `GET /moderation/me` now has `terms: [{id, code, name, is_active, has_classes, pending_wishe…"
+    },
+    {
+      "id": "aadcdc103846b0f4a",
+      "description": "R03 builder FE-1: shell/bookings/rooms",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 23:19",
+      "scope": "",
+      "goal": "You are round-3 builder lane FE-1 (shell-bookings; sole owner of messages/{tr,en}.json this round). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/BUILDER.md (round 3, slug r3-fe1). Issues: #57 (major: /rooms \"Derslikler\" refused for staff holding r…",
+      "ledger": "R03 builder FE-1: shell/bookings/rooms",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-24 08:19",
+      "left_off": "PR #82 https://github.com/ArioMoniri/classroombookings/pull/82 (claude/r3-fe1 → gracious, label flow-loop, base merged incl. BE PR #79; worktree removed). - #57 fixed: nav-config gated /rooms on planning.view/setup.rooms although rooms.py takes room.view since #53; Derslikler is now a child of the academician's Rezervasyon hub (desktop) → phone drawer row, PLANNING_ROUTES accepts room.view; room-d…"
+    },
+    {
+      "id": "a58ed5bcfb9074bc3",
+      "description": "R03 builder FE-4: studio",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-23 23:19",
+      "scope": "",
+      "goal": "You are round-3 builder lane FE-4 (studio). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/BUILDER.md (round 3, slug r3-fe4). Issues: #72, #73, #74, #75, ENH #76 — read each with gh api. File list from docs/testing/flows/rounds/r03-tickets.json lane…",
+      "ledger": "R03 builder FE-4: studio",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-24 08:11",
+      "left_off": "PR #80 https://github.com/ArioMoniri/classroombookings/pull/80 (branch claude/r3-fe4 → claude/gracious-cerf-w1598m, label flow-loop, Closes #72 #73 #74 #75 #76; worktree removed, branch kept). - #72 fixed: notice built from live nav words + Link to /admin/ai for admins; Enter/button on a sentence equal to an example chip (folded) opens its template; visible disabled reason (`nl-analyse-reason`). R…"
+    },
+    {
+      "id": "a5c0643964e406e14",
+      "description": "R04 tester: academician",
+      "subagent_type": "user-tester",
+      "isolation": null,
+      "started_at": "2026-12-23 23:24",
+      "scope": "",
+      "goal": "You are the round-4 ACADEMICIAN tester (persona ACA: instructor id 157, PSY 278 / PSY 277; own classes and wishes; phone first). Read /tmp/claude-0/s/763982244560/scratchpad/round-4/TESTER-academician.md fully and follow it, including the \"Re-test duty\" section (verify on your screens: #32/#33 find-…",
+      "ledger": "R04 tester: academician",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "ae0ea7fd017f76d34",
+      "description": "R04 tester: naive user",
+      "subagent_type": "user-tester",
+      "isolation": null,
+      "started_at": "2026-12-23 23:24",
+      "scope": "",
+      "goal": "You are the round-4 NAIVE USER tester (persona USR: confused non-technical staff member; clicks what looks right, never reads tooltips, uses back and reload). Read /tmp/claude-0/s/763982244560/scratchpad/round-4/TESTER-naive.md fully and follow it, including the \"Re-test duty\" section (verify the fi…",
+      "ledger": "R04 tester: naive user",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a7141c275531f9b92",
+      "description": "R04 tester: admin",
+      "subagent_type": "user-tester",
+      "isolation": null,
+      "started_at": "2026-12-23 23:24",
+      "scope": "",
+      "goal": "You are the round-4 ADMIN tester (persona ADM: planning officer and system administrator, approver for every room; fewest clicks, every inconsistency and English leak counts). Read /tmp/claude-0/s/763982244560/scratchpad/round-4/TESTER-admin.md fully and follow it, including the \"Re-test duty\" secti…",
+      "ledger": "R04 tester: admin",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "ab62ed2fdc67dcc62",
+      "description": "CI-FIX: six failing backend tests",
+      "subagent_type": "backend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-24 08:09",
+      "scope": "",
+      "goal": "You are lane CI-FIX-1. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules; slug ci-fix-1). Pod CI's three backend pytest shards are red on claude/gracious-cerf-w1598m; a local run of the fast suite (`PYTHONPATH=. .venv/bin/python -m pytest -q --ignore=tests/sol…",
+      "ledger": "CI-FIX: six failing backend tests",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a1cd8a2d21b0ca7fd",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-24 08:10",
+      "left_off": "continue"
+    },
+    {
+      "id": "ab45d65268df263db",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-24 08:12",
+      "left_off": "continue the rounds"
+    },
+    {
+      "id": "a6453c71478688e9d",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-24 08:13",
+      "left_off": "continue the rounds and give me a status summary"
+    },
+    {
+      "id": "a2f34885973054c3d",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-24 08:15",
+      "left_off": "merge it when the report lands and keep going"
+    },
+    {
+      "id": "ad4a4bbdf7d80c88f",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-24 08:16",
+      "left_off": "continue"
     }
   ]
 }
