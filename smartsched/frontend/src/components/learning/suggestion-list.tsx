@@ -4,6 +4,9 @@
  * tray): Bekleyen / Geçmiş, an honest first-use explainer, receipts that stay 8 s (paused while focused or
  * hovered), focus to the next card after an action, and a polite live region. Pull, not push: no toasts for
  * new suggestions, and a first-reveal stagger only on the first render (motion.md §3.10).
+ * FLT R5 #115: after Kabul et, Reddet, Ertele AND Geri al the focus has a deterministic target: the next card in
+ * reading order (the one before it when it was last; the list heading when none), or after an undo the card that
+ * came back. The target is focused again once a closing menu / sheet has returned focus (`focusWhenSettled`).
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
@@ -13,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HttpError } from "@/lib/api/client";
+import { focusWhenSettled } from "@/lib/focus-when-settled";
 import { lk, useSuggestionActions, useSuggestions, type AcceptScope, type SnoozeUntil, type Suggestion } from "@/lib/api/learning";
 import { ResponsiveDialog } from "@/components/moderation/responsive-dialog";
 import { usePermissions } from "@/lib/permissions";
@@ -78,13 +82,23 @@ export function SuggestionList({ termId, personId, canAct, surface, max, compact
     );
   };
 
+  const root = useRef<HTMLElement>(null);
+  const cardIn = (el: Element | null | undefined) => el?.querySelector<HTMLElement>('[data-testid="suggestion-card"]') ?? null;
+  /** the card after the decided one in reading order, else the one before it, else the heading */
   const focusNext = (id: number) => {
-    window.requestAnimationFrame(() => {
-      const cards = [...document.querySelectorAll<HTMLElement>('[data-testid="suggestion-card"]')];
-      const next = cards.find((c) => Number(c.dataset.suggestionId) !== id);
-      if (next) next.focus();
-      else heading.current?.focus();
+    focusWhenSettled(() => {
+      const scope: ParentNode = root.current ?? document;
+      const own = scope.querySelector(`[data-suggestion-id="${id}"]`)?.closest("li") ?? null;
+      let next: HTMLElement | null = null;
+      for (let el = own?.nextElementSibling; el && !next; el = el.nextElementSibling) next = cardIn(el);
+      for (let el = own?.previousElementSibling; el && !next; el = el.previousElementSibling) next = cardIn(el);
+      if (!next && !own) next = [...scope.querySelectorAll<HTMLElement>('[data-testid="suggestion-card"]')].find((c) => Number(c.dataset.suggestionId) !== id) ?? null;
+      return next ?? heading.current;
     });
+  };
+  /** after Geri al: the card that came back (Bekleyen), or the heading when the list shows Geçmiş */
+  const focusRestored = (id: number) => {
+    focusWhenSettled(() => (root.current ?? document).querySelector<HTMLElement>(`[data-testid="suggestion-card"][data-suggestion-id="${id}"]`) ?? heading.current);
   };
 
   const run = async (s: Suggestion, fn: () => Promise<Receipt>, live: string) => {
@@ -133,6 +147,7 @@ export function SuggestionList({ termId, personId, canAct, surface, max, compact
       const said = t(out.undone === "accepted" ? "learning.live.undone" : "learning.live.restored");
       setAnnounce(said);
       toast.success(said);
+      focusRestored(s.id);
     } catch (e) {
       toast.error(e instanceof HttpError ? e.message : String(e));
     }
@@ -165,7 +180,7 @@ export function SuggestionList({ termId, personId, canAct, surface, max, compact
 
   const animate = !reduce && shown.length <= ANIMATE_MAX;
   return (
-    <section aria-labelledby={`sugg-${surface}-${personId ?? "all"}`} className={cn("flex flex-col gap-2", className)} data-testid={`suggestions-${surface}`}>
+    <section ref={root} aria-labelledby={`sugg-${surface}-${personId ?? "all"}`} className={cn("flex flex-col gap-2", className)} data-testid={`suggestions-${surface}`}>
       <p className="sr-only" role="status" aria-live="polite">{announce}</p>
       <div className="flex flex-wrap items-center gap-2">
         <h2 id={`sugg-${surface}-${personId ?? "all"}`} ref={heading} tabIndex={-1} className="type-headline outline-hidden">{heading_}</h2>
