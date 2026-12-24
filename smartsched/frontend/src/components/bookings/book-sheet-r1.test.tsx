@@ -72,7 +72,10 @@ describe("book sheet · flow-loop round 1", () => {
     await waitFor(() => expect(submit).toHaveTextContent("Talep et"));
     // the warning is on screen before any press, as information, not as a step
     expect(screen.getByTestId("book-no-timetable")).toBeInTheDocument();
-    expect(screen.getByTestId("book-no-timetable-note")).toHaveTextContent("Talep yine de onaycıya gider.");
+    // FLT R3 #59: one short line about what changes for the person; the page banner's sentence is not repeated
+    expect(screen.getByTestId("book-no-timetable-note")).toHaveTextContent("Programsız haftada talep yine de onaycıya gider.");
+    expect(screen.getByTestId("book-no-timetable")).not.toHaveTextContent("yayımlanmış ders programı yok");
+    expect(screen.getByTestId("book-no-timetable").querySelector("p.font-semibold")).toBeNull();
     expect(screen.queryByTestId("book-no-timetable-confirm")).toBeNull();
     await user.type(screen.getByLabelText(/Not/), "Jüri toplantısı");
     await user.click(submit);
@@ -87,7 +90,7 @@ describe("book sheet · flow-loop round 1", () => {
     renderSheet(grid());
     const submit = await screen.findByTestId("book-submit");
     expect(submit).toHaveTextContent("Bu saati rezerve et");
-    expect(screen.getByTestId("book-no-timetable-note")).toHaveTextContent("Rezervasyon yine de yapılır.");
+    expect(screen.getByTestId("book-no-timetable-note")).toHaveTextContent("Programsız haftada rezervasyon yine de yapılır.");
     await user.click(submit);
     await waitFor(() => expect(state.posts).toHaveLength(1));
     expect(state.posts[0]).toMatchObject({ confirm_unpublished: true });

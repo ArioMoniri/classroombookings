@@ -53,7 +53,8 @@ describe("§3.1 sidebar hubs per role", () => {
     // the academician's Rezervasyon is the quick reservation with the grid and their own bookings under it
     const [bookings] = visibleNavGroups(can(ROLES.academician));
     expect(bookings!.hub.href).toBe("/reserve");
-    expect(bookings!.children.map((c) => c.href)).toEqual(["/bookings", "/my-bookings"]);
+    // FLT R3 #57: the read-only Derslikler joins the hub for room.view holders
+    expect(bookings!.children.map((c) => c.href)).toEqual(["/bookings", "/my-bookings", "/rooms"]);
   });
   it("limited admin (setup.users only): Rezervasyon at the grid · Kurulum (Kullanıcılar) · Profil", () => {
     const groups = visibleNavGroups(can(ROLES.limitedAdmin));
@@ -89,7 +90,7 @@ describe("§1.1 every route stays reachable for the role that had it", () => {
     ["/requests", ["admin", "planner"]],
     ["/generate", ["admin", "planner"]],
     ["/moderation", ["admin", "planner"]],
-    ["/rooms", ["admin", "planner"]],
+    ["/rooms", ["admin", "planner", "academician", "approver"]],
     ["/programs/new", ["admin", "planner"]],
     ["/timetable", ["admin", "planner"]],
     ["/runs", ["admin", "planner"]],

@@ -58,6 +58,8 @@ const MY_BOOKINGS_ITEM: NavItem = { href: "/my-bookings", labelKey: "crbs.nav.my
 // T1 (wave 1): POST /rooms/find takes any signed-in user and searches only the rooms they may view: no permission
 const FIND_ROOM_ITEM: NavItem = { href: "/find-room", labelKey: "wave1.nav.findRoom", icon: CalendarSearch };
 const APPROVALS_ITEM: NavItem = { href: "/approvals", labelKey: "wave1.nav.approvals", icon: Stamp, permission: "approvals.decide", badge: "approvals" };
+/** FLT R3 #57: the read-only room catalogue for anyone with room.view (GET /rooms, /buildings take it since PR #53) */
+const ROOMS_READ_ITEM: NavItem = { href: "/rooms", labelKey: "nav.rooms", icon: Warehouse, permission: "room.view" };
 
 /** §3.1: the hubs in sidebar order. Role variants of one hub share an `id` and never show together. */
 export const NAV_HUBS: NavHub[] = [
@@ -83,7 +85,7 @@ export const NAV_HUBS: NavHub[] = [
     key: "b",
     permission: "book_single.create",
     hideWith: "planning.view",
-    children: [CALENDAR_ITEM, MY_BOOKINGS_ITEM],
+    children: [CALENDAR_ITEM, MY_BOOKINGS_ITEM, ROOMS_READ_ITEM],
   },
   // HX-10: a faculty's AI quota managers (ai.usage_faculty); administrators have it under /admin/ai › Limitler
   { id: "ai-usage", href: "/ai/faculty", labelKey: "nav.hub.aiUsage", icon: PieChart, permission: "ai.usage_faculty", hideWith: "planning.admin" },
@@ -208,7 +210,8 @@ export const PLANNING_ROUTES: readonly { prefix: string; permission: string | st
   { prefix: "/runs", permission: "planning.view" },
   { prefix: "/analytics", permission: "planning.view" },
   { prefix: "/exams", permission: "planning.view" },
-  { prefix: "/rooms", permission: ["planning.view", "setup.rooms"] },
+  // #57: the catalogue is read-only for room.view (rooms.py RoomsPublicReader); editing stays behind planning.edit / setup.rooms in the pages
+  { prefix: "/rooms", permission: ["planning.view", "setup.rooms", "room.view"] },
   { prefix: "/classes", permission: "planning.view" },
 ];
 

@@ -113,9 +113,12 @@ export function RoomDetail({ id }: { id: number }) {
           {nowCell !== undefined ? <p className={cn("type-callout", nowCell ? "text-label-1" : "text-status-feasible-fg")}>{nowLine(nowCell, t)}</p> : null}
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" render={<Link href={calHref} />} nativeButton={false} data-testid="room-open-calendar">
-            <CalendarDays aria-hidden />{t("roomsV2.openWeek")}
-          </Button>
+          {/* FLT R3 #57: /timetable is a planning page; a room.view-only reader (403 on the run index) gets no dead link */}
+          {panels.timetable ? (
+            <Button variant="outline" size="sm" render={<Link href={calHref} />} nativeButton={false} data-testid="room-open-calendar">
+              <CalendarDays aria-hidden />{t("roomsV2.openWeek")}
+            </Button>
+          ) : null}
           {bookingsOn ? (
             <Button size="sm" onClick={() => document.getElementById("free-finder")?.focus()} data-testid="room-book">{t("roomsV2.book")}</Button>
           ) : null}

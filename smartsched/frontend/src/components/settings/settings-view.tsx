@@ -15,6 +15,9 @@ import { ACCENTS, useAccentPreference, type Accent } from "@/components/shell/ap
 import { AppearancePreferencesControl } from "@/components/ui/appearance-preferences";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useMeFull } from "@/lib/api/shell-extra";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { crbs, crbsKeys, parseThemeChoice, type ThemeChoice } from "@/lib/api/crbs";
 import { useHydrated } from "@/lib/use-hydrated";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -51,6 +54,22 @@ function AppearanceCard() {
   const setDensity = useUiStore((st) => st.setDensity);
   const mounted = useHydrated();
   const mode = mounted && (theme === "light" || theme === "dark") ? theme : "system";
+  // FLT R3 #58: the choice follows the account (PUT /auth/profile `theme`, backend #54); the local switch stays
+  // instant so there is no flash, the toast is the usual "Kaydedildi". An older backend without the field answers
+  // without `theme`: the local choice still holds for this browser.
+  const qc = useQueryClient();
+  const saveTheme = useMutation({
+    mutationFn: (choice: ThemeChoice) => crbs.auth.putProfile({ theme: choice }),
+    onSuccess: (profile) => {
+      qc.setQueryData(crbsKeys.profile, profile);
+      toast.success(t("crbs.common.saved"));
+    },
+  });
+  const pickTheme = (v: string) => {
+    const choice = parseThemeChoice(v) ?? "system";
+    setTheme(choice);
+    saveTheme.mutate(choice);
+  };
   return (
     <div className="space-y-5" data-testid="appearance">
       <Card id="appearance" className="scroll-mt-16">
@@ -60,7 +79,7 @@ function AppearanceCard() {
         </CardHeader>
         <CardContent>
           <SettingsRow label={t("settings.theme")} hint={t("glass.settings.themeHint")}>
-            <SegmentedControl size="sm" aria-label={t("settings.theme")} value={mode} onValueChange={(v) => setTheme(v)} options={[{ value: "system", label: t("theme.system") }, { value: "light", label: t("theme.light") }, { value: "dark", label: t("theme.dark") }]} />
+            <SegmentedControl size="sm" aria-label={t("settings.theme")} value={mode} onValueChange={pickTheme} data-testid="theme-segments" options={[{ value: "system", label: t("theme.system") }, { value: "light", label: t("theme.light") }, { value: "dark", label: t("theme.dark") }]} />
           </SettingsRow>
           <SettingsRow label={t("glass.settings.accent")} hint={t("glass.settings.accentHint")}>
             <div role="radiogroup" aria-label={t("glass.settings.accent")} className="flex items-center gap-2">

@@ -91,7 +91,8 @@ describe("#48 the phone drawer lists what the tab bar lacks", () => {
   it("staff: Takvim and Rezervasyonlarım under the Rezervasyon caption, Profil; none of the tabs", () => {
     const out = sections(ACADEMICIAN);
     expect(out).toEqual([
-      { kind: "rows", heading: "nav.hub.bookings", items: [expect.objectContaining({ href: "/bookings" }), expect.objectContaining({ href: "/my-bookings" })] },
+      // FLT R3 #57: Derslikler (room.view) is a drawer row under the Rezervasyon caption
+      { kind: "rows", heading: "nav.hub.bookings", items: [expect.objectContaining({ href: "/bookings" }), expect.objectContaining({ href: "/my-bookings" }), expect.objectContaining({ href: "/rooms" })] },
       { kind: "rows", items: [expect.objectContaining({ href: "/profile" })] },
     ]);
     const tabs = tabsFor(can(ACADEMICIAN), { linked: true }).map((x) => x.href);
@@ -118,7 +119,7 @@ describe("#48 the phone drawer lists what the tab bar lacks", () => {
     const list = await screen.findByTestId("drawer-nav");
     await within(list).findByTestId("drawer-row-my-bookings");
     const rows = within(list).getAllByRole("link");
-    expect(rows.map((a) => a.getAttribute("href"))).toEqual(["/bookings", "/my-bookings", "/profile", "/settings"]);
+    expect(rows.map((a) => a.getAttribute("href"))).toEqual(["/bookings", "/my-bookings", "/rooms", "/profile", "/settings"]);
     expect(rows.length).toBeLessThanOrEqual(8);
     for (const a of rows) expect(a.className).toMatch(/\bh-11\b|min-h-11/);
     expect(list).toHaveTextContent(translate("tr", "nav.hub.bookings"));
