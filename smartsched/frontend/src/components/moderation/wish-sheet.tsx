@@ -11,7 +11,7 @@
  * department's request).
  */
 import { CheckCircle2, Search } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Alert } from "@/components/ui/alert";
 import { BusyGlyph, busyProps } from "@/components/ui/busy-label";
@@ -27,6 +27,7 @@ import type { Matching } from "@/lib/api/moderation";
 import { useSubmitWish, useWishPreview, useWishRooms, wishError, WISH_KINDS, type SubmitOut, type WishIn, type WishKind } from "@/lib/api/teacher-preferences";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { focusWhenSettled } from "@/lib/focus-when-settled";
 import { PERIODS, dayName } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { pairText, requestedText } from "./moderation-model";
@@ -51,7 +52,13 @@ function useDebounced<T>(value: T, ms: number): T {
 /** focus a node the moment it mounts (a callback ref: no effect, no timer) */
 const focusOnMount = (el: HTMLElement | null) => el?.focus({ preventScroll: false });
 
-/** a refusal as the sheet reads it: our own sentence for a known code, plus the server's when it says more */
+/** "This preference was already sent…" and "this preference was already sent" are the same sentence (FLT R5 #118) */
+export function sameSentence(a: string, b: string, lang: "tr" | "en"): boolean {
+  const fold = (s: string) => s.toLocaleLowerCase(lang === "tr" ? "tr-TR" : "en").replace(/[\s.,;:!?…'"“”‘’()]+/g, " ").trim();
+  return fold(a) === fold(b);
+}
+
+/** a refusal as the sheet reads it: our own sentence for a known code, plus the server's only when it says more */
 function useRefusalText() {
   const { t, locale } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
@@ -60,7 +67,8 @@ function useRefusalText() {
     if (!err) return { code: "generic", text: t("moderation.wish.err.generic"), detail: e instanceof Error ? e.message : null };
     const own = isKnownError(err.code) ? t(`moderation.wish.err.${err.code}` as MessageKey) : t("moderation.wish.err.generic");
     const server = (lang === "tr" ? err.message_tr : err.message) || null;
-    return { code: err.code, text: own, detail: server && server !== own ? server : null };
+    // the server's text is a detail only when it adds something: never a case / punctuation variant of our own sentence
+    return { code: err.code, text: own, detail: server && !sameSentence(server, own, lang) ? server : null };
   };
 }
 
@@ -87,6 +95,8 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
   const submit = useSubmitWish();
   const refusal = useRefusalText();
   const ids = useId();
+  // FLT R5 #115: a refused send moves the focus to the refusal (the send button kept it while busy; the alert is the answer)
+  const errorRef = useRef<HTMLDivElement>(null);
   // the bookable rooms a wish may name (403 not_linked or any error: the typed-code path stays)
   const rooms = useWishRooms();
   const roomList = useMemo(() => rooms.data?.items ?? [], [rooms.data]);
@@ -151,6 +161,7 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
       toast.success(t("moderation.wish.sentToast"));
     } catch (e) {
       setServerError(refusal(e));
+      focusWhenSettled(() => errorRef.current);
     }
   };
 
@@ -446,10 +457,12 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
         </Alert>
       ) : null}
       {serverError ? (
-        <Alert tone={serverError.code === "fixed_by_department" || serverError.code === "already_requested" ? "warning" : "error"} live="assertive" data-testid="wish-error" >
-          <span data-code={serverError.code}>{serverError.text}</span>
-          {serverError.detail ? <span className="block type-footnote opacity-90">{serverError.detail}</span> : null}
-        </Alert>
+        <div ref={errorRef} tabIndex={-1} className="rounded-lg outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)" data-testid="wish-error">
+          <Alert tone={serverError.code === "fixed_by_department" || serverError.code === "already_requested" ? "warning" : "error"} live="assertive">
+            <span data-code={serverError.code}>{serverError.text}</span>
+            {serverError.detail ? <span className="block type-footnote opacity-90">{serverError.detail}</span> : null}
+          </Alert>
+        </div>
       ) : null}
 
       {/* the actions stay in reach while the form scrolls: a fade into the sheet's material, edge to edge */}
