@@ -1198,14 +1198,47 @@ export const Me = z.object({
 });
 export type Me = z.infer<typeof Me>;
 
-/** Same-origin URL for the CSV export (the Next proxy attaches the JWT from the cookie). */
-export function exportCsvUrl(q: { term_id?: number; room_group_id?: number; include_cancelled?: boolean }): string {
+/** Same-origin URL for the CSV export (the Next proxy attaches the JWT from the cookie).
+ *  FLT R4 #88 / #85: `mine` asks for the caller's own bookings only (no `system.export_bookings` needed). */
+export function exportCsvUrl(q: { term_id?: number; room_group_id?: number; include_cancelled?: boolean; mine?: boolean }): string {
   const p = new URLSearchParams();
+  if (q.mine) p.set("mine", "1");
   if (q.term_id) p.set("term_id", String(q.term_id));
   if (q.room_group_id != null) p.set("room_group_id", String(q.room_group_id));
   if (q.include_cancelled) p.set("include_cancelled", "true");
   const qs = p.toString();
   return `/api/v1/bookings/export.csv${qs ? `?${qs}` : ""}`;
+}
+
+/**
+ * FLT R4 #88: fetch a CSV export and hand it to the browser as a download. A refusal (403 without the permission,
+ * 404 while the backend's own-scope export is not deployed yet) throws an `HttpError` for the caller's error toast —
+ * never a fake success, never a JSON page in a new tab. The file name follows the server's Content-Disposition.
+ */
+export async function downloadCsv(url: string, fallbackName = "bookings.csv"): Promise<void> {
+  const res = await fetch(url, { credentials: "same-origin", headers: { Accept: "text/csv" } });
+  if (!res.ok) {
+    let detail: unknown;
+    try {
+      detail = await res.json();
+    } catch {
+      detail = undefined;
+    }
+    const outer = detail && typeof detail === "object" ? (detail as Record<string, unknown>) : {};
+    const inner = outer.detail && typeof outer.detail === "object" ? (outer.detail as Record<string, unknown>) : outer;
+    const message = typeof inner.message_tr === "string" ? inner.message_tr : typeof inner.message === "string" ? inner.message : res.statusText || `HTTP ${res.status}`;
+    throw new HttpError(res.status, message, detail);
+  }
+  const name = /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(res.headers.get("content-disposition") ?? "")?.[1];
+  const href = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = name ? decodeURIComponent(name) : fallbackName;
+  a.rel = "noopener";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(href), 60_000);
 }
 
 /* ------------------------------------------------------------------------------------------ hooks */

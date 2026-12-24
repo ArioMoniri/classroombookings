@@ -45,7 +45,7 @@ import { CalendarSyncPanel } from "./calendar-sync";
 import { CancelManyDialog } from "./cancel-many-dialog";
 import { DepartmentBar, useDepartmentLens } from "./department-lens";
 import { FreeSlotsList } from "./free-slots-list";
-import { ClosedDayNotice, isClosedDay } from "./closed-day";
+import { ClosedDayNotice, holidayOf, isClosedDay, nextOpenDate } from "./closed-day";
 import { addDays } from "./date-format";
 import { freeSlotsByRoom } from "./reserve-model";
 import { EntityIcon } from "@/components/admin/icons";
@@ -712,8 +712,10 @@ export function BookingsView() {
 
       <HiddenPeriodsChip count={hiddenCount} revealed={revealHidden} onToggle={toggleHidden} />
       <div aria-busy={grid.isFetching} data-stale={stale ? "true" : undefined} className="relative transition-opacity duration-(--dur-fast) data-[stale=true]:opacity-60" data-testid="booking-grid-wrap">
-        {g && isClosedDay(g) ? (
-          <ClosedDayNotice next={g.nav.next ?? null} long={fmt.long} onGo={(d) => setParams({ date: d })} />
+        {/* #89: a holiday or a day without periods is a closed day on the grid and the free lens (a week of free slots
+            still lists the other days); the notice names the holiday and the next open day of the term */}
+        {g && isClosedDay(g) && !(lens === "free" && scope === "week") ? (
+          <ClosedDayNotice next={nextOpenDate(dates.data?.dates, g.date) ?? g.nav.next ?? null} holiday={holidayOf(g)} long={fmt.long} onGo={(d) => setParams({ date: d })} />
         ) : g && lens === "free" ? (
           <FreeSlotsList
             rooms={freeRooms}
