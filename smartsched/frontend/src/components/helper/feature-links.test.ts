@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generate, FEATURES_PATH, OUT_PATH, parseFeatures } from "../../../scripts/gen-helper-features.mjs";
 import { ADMIN_NAV_ITEMS, ADMIN_SECTION_NAV_ITEMS } from "@/components/admin/nav-items";
-import { ALL_NAV_ITEMS } from "@/components/shell/nav-config";
+import { ALL_NAV_ITEMS, NAV_HUBS } from "@/components/shell/nav-config";
 import { FEATURE_INDEX } from "./feature-index.gen";
 import { canOpenFeature, dataHitHref, featureById, featureHref, featureTitle, pathLine } from "./feature-links";
 
@@ -43,12 +43,24 @@ describe("feature links", () => {
 
   it("every nav-config and admin nav href has an index entry with the same permission (nav-index test)", () => {
     const items = [...ALL_NAV_ITEMS, ...ADMIN_NAV_ITEMS, ...ADMIN_SECTION_NAV_ITEMS];
+    // FLT R3 #57: one href can carry a different permission per role variant (/rooms is planning.view | setup.rooms
+    // under the planners' Veri and room.view under the academician's Rezervasyon); the entry takes the union, which is
+    // exactly what the route gate accepts. An empty list (every signed-in person) on any variant wins.
+    // (ALL_NAV_ITEMS keeps one row per href + label, so the variants come from the hubs themselves)
+    const wanted = new Map<string, string[] | null>();
+    for (const item of [...NAV_HUBS.flatMap((h) => [h, ...(h.children ?? [])]), ...ADMIN_NAV_ITEMS, ...ADMIN_SECTION_NAV_ITEMS]) {
+      const path = item.href.split(/[?#]/)[0]!;
+      const perms = asSet(item.permission);
+      const prev = wanted.get(path);
+      wanted.set(path, perms.length === 0 || prev === null ? null : [...new Set([...(prev ?? []), ...perms])].sort());
+    }
     const problems: string[] = [];
     for (const item of items) {
       const path = item.href.split(/[?#]/)[0];
+      const want = wanted.get(path!) ?? [];
       const entries = FEATURE_INDEX.filter((e) => e.route.split("#")[0] === path && (e.kind === "page" || e.kind === "setting"));
       if (!entries.length) problems.push(`${item.href}: no index entry`);
-      else if (!entries.some((e) => JSON.stringify(asSet(e.permission)) === JSON.stringify(asSet(item.permission)))) problems.push(`${item.href}: permission ${asSet(item.permission).join("|")} vs ${entries.map((e) => e.permission.join("|")).join(" / ")}`);
+      else if (!entries.some((e) => JSON.stringify(asSet(e.permission)) === JSON.stringify(want))) problems.push(`${item.href}: permission ${want.join("|")} vs ${entries.map((e) => e.permission.join("|")).join(" / ")}`);
     }
     expect(problems).toEqual([]);
   });

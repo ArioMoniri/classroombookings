@@ -148,7 +148,7 @@ describe("class contracts on touch (jsdom has no layout)", () => {
   });
   it("the audit row is the focus target after Geri al and the button is 44 px on phones (T-R2-31, R2-S-08)", () => {
     const a = src("audit/audit-view.tsx");
-    expect(a).toContain('focusAfter([`[data-audit-id="${event.id}"]`])');
+    expect(a).toContain('focusAfter([`[data-audit-id="${event.id}"]`], 120, 5000)');
     expect(a).toContain("data-audit-id={e.id}");
     expect(a).toContain("tabIndex={-1}");
     const undo = a.split("\n").find((l) => l.includes("data-testid={`audit-undo-${e.id}`}"));

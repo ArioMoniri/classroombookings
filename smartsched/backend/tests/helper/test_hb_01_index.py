@@ -177,10 +177,18 @@ def test_hb_01_every_nav_href_has_an_entry_with_the_same_permission() -> None:
     for href, _perm, hide, src in items:
         if src != "permissions.ts":  # ADMIN_SECTIONS has no hideWith
             hides.setdefault(href, set()).add(hide)
-    for href, perm, _hide, src in items:
+    # FLT R3 #57: one route can also carry a different permission per role variant (/rooms is planning.view |
+    # setup.rooms under the planners' Veri and room.view under the academician's Rezervasyon); the entry takes the
+    # union, exactly what the route gate accepts. An empty set (every signed-in person) on any variant wins.
+    perms: dict[str, frozenset[str] | None] = {}
+    for href, perm, _hide, _src in items:
+        prev = perms.get(href, frozenset())
+        perms[href] = None if not perm or prev is None else prev | perm
+    for href, _perm, _hide, src in items:
         e = pages.get(href)
         assert e is not None, f"{src}: {href} has no page entry in features.yaml"
-        assert frozenset(e.permission) == perm, f"{href}: index {sorted(e.permission)} != {src} {sorted(perm)}"
+        want = perms[href] or frozenset()
+        assert frozenset(e.permission) == want, f"{href}: index {sorted(e.permission)} != nav {sorted(want)} ({src})"
         if href in hides:
             expected = next(iter(hides[href])) if len(hides[href]) == 1 else None
             assert e.hide_with == expected, f"{href}: hide_with {e.hide_with} != {expected}"
@@ -226,7 +234,9 @@ def test_hb_01_academician_never_gets_setup_pages() -> None:
     queries += ["kullanıcı davet", "kullanıcı ekle", "roller", "salon ekle", "tatil ekle", "ldap", "denetim kaydı"]
     for q in queries:
         for h in idx.search(q, teacher, limit=10):
-            assert not any(p.startswith("setup.") for p in h.entry.permission), (q, h.entry.id)
+            # an any-of list may name a setup permission next to a reader one (/rooms: setup.rooms | room.view, #57);
+            # what matters is that the teacher opens the hit without any setup.* permission
+            assert not h.entry.permission or any(p in teacher and not p.startswith("setup.") for p in h.entry.permission), (q, h.entry.id)
             assert not h.entry.route.startswith("/admin"), (q, h.entry.id)
 
 
