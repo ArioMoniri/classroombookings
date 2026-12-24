@@ -2,7 +2,7 @@
 
 import { ChevronDown, Copy, FileUp, LayoutTemplate, Lock, Search } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { NativeSelect } from "@/components/common/native-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,7 +33,7 @@ import { useRuleActions } from "./use-rule-actions";
 import { VIRTUAL_MIN, VirtualRuleList } from "./virtual-rule-list";
 import { WriteIt } from "./write-it";
 import type { ProposedConstraint } from "@/lib/api/schemas";
-import type { TrayItem } from "./studio-store";
+import { countHardness, type TrayItem } from "./studio-store";
 import { harmonised } from "@/components/timetable/model/harmonise";
 import { BareButton } from "@/components/shell/bare-button";
 
@@ -46,6 +46,7 @@ export function RulesStep({ builderPrefill, onBuilderConsumed }: { builderPrefil
   const settings = useSettingsPeek();
   const actions = useRuleActions();
   const tray = useStudioStore((s) => s.tray);
+  const pendingRules = useStudioStore((s) => s.pendingRules);
   const travel = useStudioStore((s) => s.travel);
   const reduce = useReduce();
   const [upload, setUpload] = useState(false);
@@ -77,8 +78,12 @@ export function RulesStep({ builderPrefill, onBuilderConsumed }: { builderPrefil
     return true;
   });
   const compact = eff.length > 40;
-  const must = eff.filter((e) => e.inPlay && e.hardness === "hard").length;
-  const tryTo = eff.filter((e) => e.inPlay && e.hardness === "soft").length;
+  // a rule being added counts at once, not after the refetch lands (#73); spent entries leave the store
+  const { must, tryTo } = countHardness(eff, pendingRules);
+  useEffect(() => {
+    const ids = new Set(eff.map((e) => e.rule.id));
+    for (const p of pendingRules) if (p.id !== undefined && ids.has(p.id)) store.getState().removePending(p.key);
+  }, [eff, pendingRules, store]);
   const problems = eff.filter((e) => e.inPlay && problem(e)).length;
 
   const groups: { key: string; label: string; items: EffectiveRule[] }[] = useMemo(() => {

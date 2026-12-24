@@ -41,7 +41,7 @@ import { ResolveRunButton } from "./resolve-run";
 import { isBaselineRun } from "@/lib/api/council";
 import { PublishRunButton } from "./publish-run";
 import { chatPrefill, publishRequested } from "@/lib/handover";
-import { BROKEN_RULE_TR, brokenText, problemCount, runIssueCounts, runOutcome, runTruth, summaryExtras, verdictExceptions, waiverOf, type RunOutcome, type RunTruth, type VerdictException } from "./run-truth";
+import { BROKEN_RULE_TR, brokenText, exceptionsShown, headlineOf, problemCount, runIssueCounts, runOutcome, runTruth, summaryExtras, verdictExceptions, waiverOf, type RunOutcome, type RunTruth, type VerdictException } from "./run-truth";
 import { useCalendarIndex } from "@/lib/api/calendar";
 
 /** Built-in rule names as the planner says them (the solver's codes are English). */
@@ -99,7 +99,8 @@ export function UnplacedList({ truth, className }: { truth: RunTruth; className?
 /** The verdict from the backend's one truth (planner-level check): the same sentence as the Studio card and the API. */
 function TruthVerdict({ truth }: { truth: RunTruth }) {
   const { n, locale } = useI18n();
-  const head = locale === "tr" ? truth.headline.tr : truth.headline.en || truth.headline.tr;
+  // round-3 #70: the headline's count is the sum of the groups listed under it, never a second number
+  const head = headlineOf(truth, locale === "tr" ? "tr" : "en");
   if (truth.verdict === "broken")
     return (
       <div className="flex items-start gap-2 text-status-infeasible-fg" data-testid="run-verdict" data-state="broken">
@@ -116,10 +117,10 @@ function TruthVerdict({ truth }: { truth: RunTruth }) {
         <AlertTriangle className="mt-1 size-5 shrink-0 stroke-[2]" aria-hidden />
         <div>
           <p className="type-title-3">{head}</p>
-          <ul className="mt-1 list-disc pl-5 type-callout text-label-1" data-testid="verdict-exceptions">
-            {truth.exceptions.map((e) => (
+          <ul className="mt-1 list-disc pl-5 type-callout text-label-1" data-testid="verdict-exceptions" data-total={exceptionsShown(truth).total}>
+            {exceptionsShown(truth).groups.map((e) => (
               <li key={e.cause} data-key={e.cause}>
-                {locale === "tr" ? e.label.tr : e.label.en} · {n(e.classes)} {locale === "tr" ? "ders" : e.classes === 1 ? "class" : "classes"}
+                {locale === "tr" ? e.label.tr : e.label.en} · <span className="tabular-nums">{n(e.classes)}</span> {locale === "tr" ? "ders" : e.classes === 1 ? "class" : "classes"}
               </li>
             ))}
           </ul>

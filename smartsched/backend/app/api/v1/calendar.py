@@ -41,7 +41,7 @@ from app.services import calendar_views as cv
 from app.services import move_guard, publish_guard, run_copy
 from app.services.bookings_perms import load_access
 from app.services.events import Item
-from app.services.planning_audit import assignment_snapshot, record_assignments, snapshot_from_undo
+from app.services.planning_audit import assignment_snapshot, forced_suffix, record_assignments, snapshot_from_undo
 
 log = logging.getLogger(__name__)
 
@@ -295,10 +295,10 @@ async def _bulk(db: DB, user: object, run: ScheduleRun, body: BulkMoveIn) -> Bul
     # review D5: one audit row per changed / split-off assignment; a forced move names the conflicts it overrode
     snap_before = {sn.id: snapshot_from_undo(sn) for sn in undo.snapshots}
     forced = [p for p in to_apply if p.hard]
+    # flow-loop #56: the suffix follows the request language (``lang``, Turkish by default), the person's words stay
     reason = (
-        f"{(body.reason or '').strip()} (forced despite {len(forced)} conflict(s): "
-        + "; ".join(ctx.label_of(p.base) for p in forced[:5])
-        + ")"
+        f"{(body.reason or '').strip()} "
+        f"({forced_suffix(len(forced), '; '.join(ctx.label_of(p.base) for p in forced[:5]), body.lang)})"
         if forced
         else None
     )

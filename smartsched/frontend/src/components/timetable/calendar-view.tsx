@@ -42,7 +42,7 @@ import { TimeGrid, type CreateIntent, type GridColumn, type MoveIntent, type Tim
 import { checkMove, spanText } from "./model/check";
 import { compareRuns } from "./model/compare";
 import { dateOf, minutesNow, rangeTitle, todayIso, weekDayOf, weekTypeKey } from "./model/dates";
-import { EMPTY_FILTERS, activeFilterCount, eventFilter, eventPasses, queryMatchesRoom, roomPasses, type CalendarFilters } from "./model/filters";
+import { EMPTY_FILTERS, activeFilterCount, eventFilter, eventPasses, queryMatchesRoom, roomPasses, searchTarget, type CalendarFilters } from "./model/filters";
 import { BAND_H, MINUTE_PX_STEPS, ROOM_COL, ROOM_HEADER_H, STRIP_SLOT_STEPS, clampZoom, periodAtMinute, rowHeightFor, type Density } from "./model/geometry";
 import { computeHeat, weeklyMean, type HeatMetric } from "./model/heat";
 import { blocksOf, bookingsOf, eventsOf, roomCap, roomSeats, termLongBlocks, type CalEvent, type CalendarModel } from "./model/index-model";
@@ -60,6 +60,7 @@ import { StaleVeil, useDeferredView } from "./stale-veil";
 import { WeekScrubber } from "./week-scrubber";
 import { BareButton } from "@/components/shell/bare-button";
 import { focusClassChip } from "./focus-chip";
+import { ordinalWeek } from "@/lib/i18n/turkish";
 
 const ALLDAY_H = 22;
 const ROOM_SORT_LABEL = { "code-asc": "cizelge.roomSort.codeAsc", "code-desc": "cizelge.roomSort.codeDesc", "cap-desc": "cizelge.roomSort.capDesc", "cap-asc": "cizelge.roomSort.capAsc" } as const satisfies Record<RoomSort, string>;
@@ -328,7 +329,9 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   // ------------------------------------------------------------------ move / resize / create flows
   const commit = useCallback(
     async (ev: CalEvent, target: { room: number; day: number; sp: number; ep: number }, scope: ScopeValue, extra: PendingMove["extra"] = [], forceReason?: string) => {
-      const roomName = model?.roomById.get(target.room)?.name ?? "";
+      // the toast names the weeks a scoped move touched (round-3 #67: "PHAR 240 §1 → B 406, 3. hafta taşındı")
+      const scopeText = scope.scope === "week" ? ordinalWeek(scope.week, locale === "tr" ? "tr" : "en") : scope.scope === "from" ? (locale === "tr" ? `${scope.week}. haftadan itibaren` : `from week ${scope.week}`) : "";
+      const roomName = `${model?.roomById.get(target.room)?.name ?? ""}${scopeText ? `, ${scopeText}` : ""}`;
       const items = [
         { aid: ev.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: ev.a.rooms.length > 1 && target.room === ev.room ? ev.a.rooms : [target.room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week },
         ...extra.map((x) => ({ aid: x.ev.a.id, day: x.target.day, start_period: x.target.sp, end_period: x.target.ep, room_ids: [x.target.room], scope: "all" as const })),
@@ -347,7 +350,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       }
       return res.applied;
     },
-    [model, actions],
+    [model, actions, locale],
   );
 
   const onMove = useCallback(
@@ -846,10 +849,27 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
             else setTimeout(() => document.querySelector<HTMLElement>('[data-testid="calendar-mobile"] [data-testid="calendar-event"]')?.focus(), 360);
             return;
           }
-          // Enter in the search focuses the first match on the board (round-1 R1-S-26)
-          const chip = document.querySelector<HTMLElement>('[data-testid="calendar-event"]');
-          if (chip) chip.focus();
-          else setAnnounce(t("calendar.empty.filtered"));
+          // Enter in the search focuses the first match on the board (round-1 R1-S-26). Round-3 #68: the match is
+          // decided on the model, not the DOM - the day board shows one day and virtualises its room columns, so the
+          // class present that week was "not found"; the board switches to its day, scrolls to it, then focuses it
+          const target = searchTarget(weekEvents.filter((e) => roomSet.has(e.room)), day);
+          if (!target) {
+            setAnnounce(t("calendar.empty.filtered"));
+            return;
+          }
+          const dayView = vs.lens === "month" || vs.lens === "term" || vs.lens === "day" || (vs.lens === "board" && vs.board === "day");
+          const switchDay = dayView && target.day !== day;
+          if (vs.lens === "month" || vs.lens === "term") update({ lens: "board", board: "day", day: target.day, sel: target.a.id });
+          else update({ sel: target.a.id, ...(switchDay ? { day: target.day } : {}) });
+          gridRef.current?.scrollToEvent(target.a.id);
+          let tries = 0;
+          const land = () => {
+            const chip = document.querySelector<HTMLElement>(`[data-testid="calendar-event"][data-assignment-id="${target.a.id}"]`) ?? document.querySelector<HTMLElement>('[data-testid="calendar-event"]');
+            if (chip) chip.focus();
+            else if (++tries < 8) requestAnimationFrame(land);
+            else setAnnounce(t("calendar.empty.filtered"));
+          };
+          requestAnimationFrame(land);
         }}
         runs={data.runs}
         runId={runId}
@@ -888,6 +908,8 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   if (mobile && !embedded && model) {
     return (
       <>
+        {/* round-3 #69: one collapsed line above the phone board, the board itself stays in the first viewport */}
+        <BrokenRulesBanner runId={runId} className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-status-infeasible px-3 py-1.5 type-callout text-status-infeasible-fg" compact />
         <MobileCalendar model={model} week={liveWeek} day={liveDay} dates={liveDates} onDay={(d) => update({ day: d })} onWeek={setWeek} heat={heat} now={now} selection={selection} onSelect={onSelect} subject={vs.subject} onSubject={(s) => update({ subject: s })} runId={runId} termId={data.term?.id ?? null} actions={actions} readOnly={readOnly} canForce={isAdmin} lens={vs.lens} onLens={setLens} onOpenFilters={runId !== null ? () => setSidebarOpen(true) : undefined} keep={phoneKeep} filterCount={activeFilterCount(filters)} unplacedByDay={unplacedByDay} />
         {/* round-3 R3-M-05: the filters as a full-width bottom sheet with 44 px rows, a 16 px search and a sticky
             "show" action (MOBILE M-04 / M-02 / M-03 / M-05), not the desktop sidebar in a 293 px side panel */}

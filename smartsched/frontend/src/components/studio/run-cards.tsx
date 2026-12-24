@@ -98,6 +98,12 @@ function TruthLine({ truth }: { truth: RunTruth }) {
   );
 }
 
+/** The heading id of the run card: the step's card keeps `run-status-title` (Generate focuses it), the compact
+ *  summary-panel card gets its own, so the two never share one id (round-3 FL-R3-ADM-004). */
+export function runTitleId(compact?: boolean): string {
+  return compact ? "run-status-title-compact" : "run-status-title";
+}
+
 /** Run status → result card; the summary panel and Step 5 both show it. */
 export function RunCard({ compact }: { compact?: boolean }) {
   const { t, n, locale } = useI18n();
@@ -125,12 +131,12 @@ export function RunCard({ compact }: { compact?: boolean }) {
       initial={reduce ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={springs.smooth}
-      aria-labelledby="run-status-title"
+      aria-labelledby={runTitleId(compact)}
       className={cn("rounded-xl border bg-card p-4 text-sm", r && runTone(r.status) === "good" && "border-status-feasible-border", r && runTone(r.status) === "partial" && "border-status-warning-border", r && r.status === "INFEASIBLE" && "border-status-infeasible-border")}
       data-testid="run-card"
       data-status={r?.status ?? "QUEUED"}
     >
-      <h3 id="run-status-title" tabIndex={-1} className="flex items-center gap-2 font-semibold outline-hidden" aria-live={live}>
+      <h3 id={runTitleId(compact)} tabIndex={-1} className="flex items-center gap-2 font-semibold outline-hidden" aria-live={live}>
         {!r || running ? <BusyGlyph className="size-4 text-tint-text" /> : GOOD.has(r.status) ? <CheckCircle2 className="size-4 text-status-feasible-fg" aria-hidden /> : r.status === "FEASIBLE_PARTIAL" ? <AlertTriangle className="size-4 text-status-warning-fg" aria-hidden /> : r.status === "INFEASIBLE" ? <OctagonX className="size-4 text-status-infeasible-fg" aria-hidden /> : <XCircle className="size-4 text-status-infeasible-fg" aria-hidden />}
         {t("studio.run.title", { id: active.runId })} · {r ? t(`runs.status.${r.status}`) : t("runs.status.QUEUED")}
       </h3>
