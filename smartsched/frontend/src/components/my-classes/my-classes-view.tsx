@@ -8,6 +8,7 @@
  * ("Boş derslik ayırt", the day preselected) from the header and from an empty week.
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
@@ -18,6 +19,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { request } from "@/lib/api/client";
 import { useMyMatchings } from "@/lib/api/moderation";
 import { useI18n } from "@/lib/i18n/provider";
+import { cn } from "@/lib/utils";
+import { useIsPhone } from "@/components/bookings/use-is-phone";
+import { CalendarExportButton } from "@/components/calendar-export/calendar-export-section";
 
 export const MyClassesWeek = z.object({
   week_start: z.string(),
@@ -45,10 +49,10 @@ export type MyClassesWeek = z.infer<typeof MyClassesWeek>;
 
 export const myClassesKey = (date: string | null) => ["me", "classes", "week", date ?? "today"] as const;
 
-export function useMyClassesWeek(date: string | null) {
+export function useMyClassesWeek(date: string | null, enabled = true) {
   // #13 (R01-ACA-1): the week buttons render only with data; the previous week stays as placeholder while the next one
   // loads, so "Önceki hafta" is not unmounted under the keyboard user (focus fell to <body> after each press)
-  return useQuery({ queryKey: myClassesKey(date), queryFn: () => request("/me/classes/week", { query: { date: date ?? undefined }, schema: MyClassesWeek, silent: true }), staleTime: 60_000, placeholderData: keepPreviousData });
+  return useQuery({ queryKey: myClassesKey(date), queryFn: () => request("/me/classes/week", { query: { date: date ?? undefined }, schema: MyClassesWeek, silent: true }), staleTime: 60_000, placeholderData: keepPreviousData, enabled });
 }
 
 /** the week's classes by day, Monday first; days without a class are left out */
@@ -74,6 +78,30 @@ export function MyClassesView() {
   const shortFmt = new Intl.DateTimeFormat(tag, { day: "numeric", month: "long" });
   const go = (d: string | null) => router.replace(d ? `/my-classes?date=${d}` : "/my-classes");
   const isThisWeek = !!w && w.today >= w.week_start && w.today <= w.week_end;
+  // #64 (FL-R3-ACA-005): on phones prev / next are 44 px icon buttons on one row with the title; "Boş derslik ayırt"
+  // and "Takvime ekle" (#66) are outlined buttons under the title, not a ghost that reads as plain text
+  const phone = useIsPhone();
+  const reserveHref = w ? (isThisWeek ? "/reserve" : `/reserve?date=${w.week_start}`) : "/reserve";
+  const tools = w ? (
+    <>
+      <Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href={reserveHref} />} nativeButton={false} data-testid="my-classes-reserve">{t("myClasses.openReserve")}</Button>
+      {/* #66: the existing calendar sheet (subscribe link + one-off .ics) scoped to Derslerim in its first step */}
+      {w.linked ? <span className="contents" data-testid="my-classes-ics"><CalendarExportButton /></span> : null}
+    </>
+  ) : null;
+  const weekNav = w ? (
+    <>
+      <Button variant="outline" aria-label={t("myClasses.prev")} className={cn("pointer-coarse:min-h-11", phone && "size-11 px-0")} onClick={() => go(w.prev)} data-testid="my-classes-prev">
+        <ChevronLeft aria-hidden />
+        {phone ? null : t("myClasses.prev")}
+      </Button>
+      {!isThisWeek ? <Button variant="outline" className="pointer-coarse:min-h-11" onClick={() => go(null)} data-testid="my-classes-today">{t("myClasses.thisWeek")}</Button> : null}
+      <Button variant="outline" aria-label={t("myClasses.next")} className={cn("pointer-coarse:min-h-11", phone && "size-11 px-0")} onClick={() => go(w.next)} data-testid="my-classes-next">
+        {phone ? null : t("myClasses.next")}
+        <ChevronRight aria-hidden />
+      </Button>
+    </>
+  ) : null;
 
   return (
     <div className="max-w-3xl" data-testid="my-classes">
@@ -82,15 +110,18 @@ export function MyClassesView() {
         subtitle={w ? t("myClasses.week", { from: shortFmt.format(asDate(w.week_start)), to: shortFmt.format(asDate(w.week_end)) }) : t("myClasses.lead")}
         actions={
           w ? (
-            <div className="flex flex-wrap gap-2" role="group" aria-label={t("myClasses.title")}>
-              <Button variant="ghost" className="pointer-coarse:min-h-11" render={<Link href={isThisWeek ? "/reserve" : `/reserve?date=${w.week_start}`} />} nativeButton={false} data-testid="my-classes-reserve">{t("myClasses.openReserve")}</Button>
-              <Button variant="outline" className="pointer-coarse:min-h-11" onClick={() => go(w.prev)} data-testid="my-classes-prev">{t("myClasses.prev")}</Button>
-              {!isThisWeek ? <Button variant="outline" className="pointer-coarse:min-h-11" onClick={() => go(null)} data-testid="my-classes-today">{t("myClasses.thisWeek")}</Button> : null}
-              <Button variant="outline" className="pointer-coarse:min-h-11" onClick={() => go(w.next)} data-testid="my-classes-next">{t("myClasses.next")}</Button>
+            <div className="flex flex-nowrap items-center gap-2 sm:flex-wrap" role="group" aria-label={t("myClasses.title")}>
+              {phone ? null : tools}
+              {weekNav}
             </div>
           ) : null
         }
       />
+      {phone && tools ? (
+        <div className="mb-4 flex flex-wrap gap-2" data-testid="my-classes-tools">
+          {tools}
+        </div>
+      ) : null}
       {q.isPending ? <Skeleton className="h-48 rounded-2xl" /> : null}
       {q.isError ? <p role="alert" className="type-callout text-status-infeasible-fg">{t("myClasses.loadFailed")}</p> : null}
       {w && !w.linked ? (
@@ -114,10 +145,15 @@ export function MyClassesView() {
       ) : null}
       {w?.linked && w.classes.length ? (
         <div className="flex flex-col gap-4">
-          {byDay(w.classes).map(([day, rows]) => (
-            <section key={day} aria-labelledby={`mc-${day}`} data-testid={`my-classes-day-${day}`}>
-              <h2 id={`mc-${day}`} className="mb-2 type-headline text-label-1">
+          {byDay(w.classes).map(([day, rows]) => {
+            // #64 (FL-R3-ACA-002): today is marked (aria-current, "Bugün", the accent), finished days read muted (U-04)
+            const today = day === w.today;
+            const past = day < w.today;
+            return (
+            <section key={day} aria-labelledby={`mc-${day}`} data-testid={`my-classes-day-${day}`} data-today={today || undefined} data-past={past || undefined}>
+              <h2 id={`mc-${day}`} aria-current={today ? "date" : undefined} className={cn("mb-2 flex flex-wrap items-center gap-2 type-headline", today ? "text-tint-text" : past ? "text-label-2" : "text-label-1")}>
                 {dayFmt.format(asDate(day))}
+                {today ? <span className="rounded-full bg-tint-soft px-2 py-0.5 type-caption font-semibold text-tint-text" data-testid="my-classes-today-chip">{t("common.today")}</span> : null}
               </h2>
               <Card className="gap-0 py-0">
                 <ul>
@@ -135,7 +171,8 @@ export function MyClassesView() {
                 </ul>
               </Card>
             </section>
-          ))}
+            );
+          })}
         </div>
       ) : null}
     </div>

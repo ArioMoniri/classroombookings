@@ -11,6 +11,7 @@ import { I18nProvider } from "@/lib/i18n/provider";
 const state = vi.hoisted(() => ({
   rows: [] as unknown[],
   inboxGate: null as null | Promise<unknown>,
+  detailGate: null as null | Promise<unknown>,
   decided: [] as { path: string; body: unknown }[],
   approvalMode: "all" as "all" | "rules",
 }));
@@ -24,7 +25,10 @@ vi.mock("@/lib/api/client", async (orig) => ({
       if (state.inboxGate) await state.inboxGate;
       return state.rows;
     }
-    if (path === "/approvals/5") return request5;
+    if (path === "/approvals/5") {
+      if (state.detailGate) await state.detailGate;
+      return request5;
+    }
     if (path === "/org/settings") return { name: "Üniversite", approval_mode: state.approvalMode };
     if (/^\/approvals\/\d+\/decide$/.test(path) && opts.method === "POST") {
       state.decided.push({ path, body: opts.body });
@@ -69,6 +73,7 @@ describe("approvals · flow-loop round 1", () => {
   beforeEach(() => {
     state.rows = [];
     state.inboxGate = null;
+    state.detailGate = null;
     state.decided = [];
     state.approvalMode = "all";
     vi.mocked(toast.success).mockReset();
@@ -88,9 +93,10 @@ describe("approvals · flow-loop round 1", () => {
     state.rows = [request5];
     const user = userEvent.setup();
     renderView();
-    const approve = await screen.findByTestId("approval-approve");
-    await waitFor(() => expect(approve).not.toHaveAttribute("aria-disabled", "true"));
-    await user.click(approve);
+    // #25: the gated footer of the loading state is replaced by the loaded one, so re-query the button
+    await screen.findByTestId("approval-approve");
+    await waitFor(() => expect(screen.getByTestId("approval-approve")).not.toHaveAttribute("aria-disabled", "true"));
+    await user.click(screen.getByTestId("approval-approve"));
     await waitFor(() => expect(state.decided).toHaveLength(1));
     expect(vi.mocked(toast.success)).toHaveBeenCalledWith(expect.stringMatching(/^Onaylandı: A 207 · 4 Şub P3–P4\.$/u));
     expect(vi.mocked(toast.success).mock.calls[0]![0]).toMatch(/A \d{3} · \d{1,2} \p{L}+ P\d/u);
@@ -109,6 +115,30 @@ describe("approvals · flow-loop round 1", () => {
     expect(state.decided).toHaveLength(0);
     release();
     await waitFor(() => expect(screen.getByTestId("approval-approve")).not.toHaveAttribute("aria-disabled", "true"));
+    await user.click(screen.getByTestId("approval-approve"));
+    await waitFor(() => expect(state.decided).toHaveLength(1));
+  });
+
+  // FL-R3-ADM-018 (round 3 re-test): the inbox was known, the request detail was not; the footer appeared only with the
+  // detail, so an auto-waiting check (or a tap right as it landed) found "Onayla" enabled next to "Yükleniyor…"
+  it("#25: while the request detail still loads the drawer says Yükleniyor…, Onayla / Reddet are aria-disabled and a click sends nothing", async () => {
+    let release!: () => void;
+    state.detailGate = new Promise<void>((res) => (release = res));
+    state.rows = [request5];
+    const user = userEvent.setup();
+    renderView();
+    const approve = await screen.findByTestId("approval-approve");
+    const drawer = screen.getByTestId("approval-drawer");
+    expect(drawer).toHaveTextContent("Yükleniyor…");
+    expect(approve).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("approval-reject")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("approval-footer")).toHaveAttribute("aria-busy", "true");
+    await user.click(approve);
+    await user.keyboard("a");
+    expect(state.decided).toHaveLength(0);
+    release();
+    await waitFor(() => expect(screen.getByTestId("approval-approve")).not.toHaveAttribute("aria-disabled", "true"));
+    expect(drawer).not.toHaveTextContent("Yükleniyor…");
     await user.click(screen.getByTestId("approval-approve"));
     await waitFor(() => expect(state.decided).toHaveLength(1));
   });
