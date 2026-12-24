@@ -13,7 +13,9 @@ import { useI18n } from "@/lib/i18n/provider";
 import { PERIODS, dayName } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { SlotEditor } from "./slot-picker";
+import { focusSoon } from "./focus-after";
 import { changedIn, type FieldGroup } from "./use-class-edit";
+import { useMe } from "@/lib/api/hooks";
 import { BareButton } from "@/components/shell/bare-button";
 
 export const MODE_KEY: Record<ClassMode, MessageKey> = {
@@ -59,6 +61,9 @@ export function StudentsCell({ row, onSave, warning }: { row: ClassRow; onSave: 
   const { t, n } = useI18n();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(String(row.enrolment ?? ""));
+  // the input unmounts on save, so Enter left focus on <body> (round-3 #74, U-07): the cell's button takes it back
+  // when nothing else got it; a Tab-away save keeps the place the user moved to
+  const cellId = `students-cell-${row.id}`;
   if (editing)
     return (
       <Input
@@ -78,10 +83,11 @@ export function StudentsCell({ row, onSave, warning }: { row: ClassRow; onSave: 
             setEditing(false);
           }
         }}
-        onBlur={() => {
+        onBlur={(e) => {
           setEditing(false);
           const v = value.trim() === "" ? null : Number(value);
           if (v !== row.enrolment && (v === null || Number.isFinite(v))) onSave({ enrolment: v });
+          focusSoon(null, cellId, e.currentTarget);
         }}
         data-testid="students-input"
       />
@@ -89,6 +95,7 @@ export function StudentsCell({ row, onSave, warning }: { row: ClassRow; onSave: 
   return (
     <span className="inline-flex flex-col">
       <BareButton
+        id={cellId}
         className="rounded px-1 text-right tabular-nums hover:bg-fill-2"
         onClick={() => {
           setValue(String(row.enrolment ?? ""));
@@ -96,10 +103,11 @@ export function StudentsCell({ row, onSave, warning }: { row: ClassRow; onSave: 
         }}
         aria-label={t("studio.classes.editValue", { field: t("studio.classes.col.students"), value: row.enrolment ?? "—" })}
         data-edit="students"
+        data-testid="students-cell"
       >
         {row.enrolment !== null ? n(row.enrolment) : "—"}
       </BareButton>
-      {warning ? <span className="type-caption text-status-warning-fg">{warning}</span> : null}
+      {warning ? <span role="status" className="type-caption text-status-warning-fg">{warning}</span> : null}
     </span>
   );
 }
@@ -223,10 +231,23 @@ export function RoomsCell({ row, onSave }: { row: ClassRow; onSave: (patch: Meet
 }
 
 export function PinCell({ row, pin, unlocked, roomCode, rooms, onPin, onUnpin, open, onOpenChange }: { row: ClassRow; pin: Pin | undefined; /** a pre-check fix unlocked the class for this draft (it may move) */ unlocked?: boolean; roomCode: (id: number) => string; rooms: { id: number; display_name: string; capacity: number; is_bookable: boolean }[]; onPin: (p: Pin) => void; onUnpin: () => void; open?: boolean; onOpenChange?: (v: boolean) => void }) {
-  const { t, locale } = useI18n();
+  const { t, n, locale } = useI18n();
   const initialRoom = pin?.room_ids[0] ?? row.definitive_room_ids[0] ?? row.requested_room_ids[0] ?? null;
   const [room, setRoom] = useState<number | null>(initialRoom);
-  const fit = rooms.filter((r) => r.is_bookable && r.capacity >= (row.enrolment ?? 0));
+  // the list hides rooms the class does not fit; it says so and an administrator may show them anyway (round-3 #76):
+  // such a pin is kept as a draft pin and the pre-check names it (`locked_small`) for the decision
+  const [showSmall, setShowSmall] = useState(false);
+  const isAdmin = useMe().data?.role === "ADMIN";
+  const seats = row.enrolment ?? 0;
+  const bookable = rooms.filter((r) => r.is_bookable);
+  const hidden = bookable.filter((r) => r.capacity < seats).sort((a, b) => b.capacity - a.capacity);
+  const fit = showSmall && isAdmin ? [...bookable].sort((a, b) => b.capacity - a.capacity) : bookable.filter((r) => r.capacity >= seats);
+  const smallHint = hidden.length
+    ? // strings: FE-1 ask for `studio.pin.smallHidden` / `studio.pin.showAnyway`; inline TR + EN until then
+      locale === "tr"
+      ? `${n(seats)} öğrenci için ${n(seats)} koltuktan küçük derslikler listelenmez (ör. ${hidden[0].display_name} · ${n(hidden[0].capacity)}).`
+      : `Rooms with fewer than ${n(seats)} seats are not listed for ${n(seats)} students (e.g. ${hidden[0].display_name} · ${n(hidden[0].capacity)}).`
+    : null;
   const label = pin ? (pin.room_ids.length ? pin.room_ids.map(roomCode).join(", ") : pin.day ? `${dayName(pin.day, locale, "short")} P${pin.start_period ?? ""}` : t("studio.pin.pinned")) : null;
   return (
     <AdaptivePopover open={open} onOpenChange={onOpenChange}>
@@ -248,6 +269,19 @@ export function PinCell({ row, pin, unlocked, roomCode, rooms, onPin, onUnpin, o
               ))}
             </NativeSelect>
           </label>
+          {smallHint ? (
+            <p className="type-caption text-label-2" data-testid="pin-small-hidden">
+              {smallHint}
+              {isAdmin ? (
+                <>
+                  {" "}
+                  <BareButton onClick={() => setShowSmall((v) => !v)} aria-pressed={showSmall} className="font-medium underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="pin-show-small">
+                    {showSmall ? (locale === "tr" ? "Yalnız sığanları göster" : "Only rooms that fit") : locale === "tr" ? "Yine de göster" : "Show anyway"}
+                  </BareButton>
+                </>
+              ) : null}
+            </p>
+          ) : null}
           <Button size="sm" disabled={room === null} onClick={() => room !== null && onPin({ event_id: row.id, room_ids: [room], day: null, start_period: null })} data-testid="pin-room">
             {t("studio.pin.room")}
           </Button>
