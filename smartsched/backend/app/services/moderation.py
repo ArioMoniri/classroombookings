@@ -34,7 +34,7 @@ import logging
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
@@ -177,8 +177,64 @@ async def current_term_brief(session: AsyncSession) -> dict[str, Any] | None:
     }
 
 
+async def my_terms(
+    session: AsyncSession, user: User, instructor_ids: Iterable[int], current_id: int | None
+) -> tuple[list[dict[str, Any]], int | None]:
+    """Flow-loop #55: the terms an academician can open Taleplerim on, newest first, and the one to open.
+
+    Listed: every term that is active, covers today or holds a class of the person (``SectionInstructor`` on the
+    linked instructor records). ``default_term_id``: the term covering today when the person teaches there, else
+    the most recent term with their classes, else the current term (``current_id``). Counts only (KVKK data
+    minimisation): no class, room or request ids leave here."""
+    from app.services import teacher_preferences as tp
+    from app.services import terms as terms_svc
+
+    ids = set(int(i) for i in instructor_ids)
+    today = terms_svc.today()
+    with_classes: set[int] = set()
+    if ids:
+        q = (
+            select(Section.term_id)
+            .join(SectionInstructor, SectionInstructor.section_id == Section.id)
+            .where(SectionInstructor.instructor_id.in_(ids))
+            .distinct()
+        )
+        with_classes = {int(t) for t in (await session.execute(q)).scalars()}
+    pending: dict[int, int] = defaultdict(int)
+    for row in await tp._rows(session, ConstraintRow.created_by == user.id):
+        if row.term_id is not None and tp.status_of(row) == "pending":
+            pending[int(row.term_id)] += 1
+    terms = list((await session.execute(select(Term))).scalars())
+
+    def covers(t: Term) -> bool:
+        end = terms_svc.term_end(t)
+        return bool(t.start_date and end and t.start_date <= today <= end)
+
+    shown = [t for t in terms if t.is_active or covers(t) or t.id in with_classes]
+    shown.sort(key=lambda t: (t.start_date or date.min, t.id), reverse=True)
+    items: list[dict[str, Any]] = [
+        {
+            "id": t.id,
+            "code": t.code,
+            "name": t.name,
+            "is_active": bool(t.is_active),
+            "has_classes": t.id in with_classes,
+            "pending_wishes": pending.get(t.id, 0),
+            "covers_today": covers(t),
+        }
+        for t in shown
+    ]
+    default: int | None = next((int(i["id"]) for i in items if i["covers_today"] and i["has_classes"]), None)
+    if default is None:
+        default = next((int(i["id"]) for i in items if i["has_classes"]), None)
+    if default is None:
+        default = current_id
+    return items, default
+
+
 async def me(session: AsyncSession, access: Access) -> dict[str, Any]:
-    """``GET /moderation/me``: the caller's instructor link and visibility (Q11), plus the current term."""
+    """``GET /moderation/me``: the caller's instructor link and visibility (Q11), the current term, and (#55) the
+    terms the person can open Taleplerim on with the one to open first (``terms`` / ``default_term_id``)."""
     linked = list(
         (
             await session.execute(
@@ -189,6 +245,10 @@ async def me(session: AsyncSession, access: Access) -> dict[str, Any]:
     sees_all = "planning.view" in access.perms
     from app.services import teacher_preferences as tp
 
+    current = await current_term_brief(session)
+    terms, default_term_id = await my_terms(
+        session, access.user, [i.id for i in linked], int(current["id"]) if current else None
+    )
     return {
         "user_id": access.user.id,
         "instructor_id": linked[0].id if linked else None,
@@ -201,7 +261,9 @@ async def me(session: AsyncSession, access: Access) -> dict[str, Any]:
         # P19-T2 "Tercih ekle": a linked academician may add wishes for their own classes
         "can_add_preference": bool(linked),
         "preferences": await tp.counts_for_user(session, access.user),
-        "current_term": await current_term_brief(session),
+        "current_term": current,
+        "terms": terms,
+        "default_term_id": default_term_id,
     }
 
 

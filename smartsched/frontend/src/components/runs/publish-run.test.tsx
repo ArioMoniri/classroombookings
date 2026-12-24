@@ -129,4 +129,31 @@ describe("Publish a run (admin persona M-03)", () => {
     expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
     expect(screen.getByText("Published")).toBeInTheDocument();
   });
+
+  it("a week run on a term with no published run says it covers these weeks only and needs the tick (round-3 #71)", async () => {
+    const spy = vi.spyOn(api.runs, "activate").mockResolvedValueOnce(run({ is_active: true }));
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider initialLocale="tr">
+          <PublishRunButton run={run({ status: "FEASIBLE", horizon_params: { weeks: [3] }, stats: { placed: 683, events_total: 683 } })} published={null} />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    await userEvent.click(screen.getByTestId("run-publish"));
+    const scope = await screen.findByTestId("publish-scope-reduction");
+    expect(scope).toHaveTextContent("Bu çalıştırma yalnız 3. haftayı kapsıyor; yayımlanınca diğer haftalarda program olmaz.");
+    expect(screen.getByTestId("publish-confirm")).toBeDisabled();
+    await userEvent.click(screen.getByTestId("publish-scope-ack"));
+    expect(screen.getByTestId("publish-confirm")).toBeEnabled();
+    await userEvent.click(screen.getByTestId("publish-confirm"));
+    expect(spy).toHaveBeenCalledWith(12, { confirmScopeReduction: true, confirmForcedBreaks: false });
+  });
+
+  it("the scope tick comes before the unplaced list (phones reach it first)", async () => {
+    renderButton();
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+    const dialog = await screen.findByRole("dialog");
+    const order = [...dialog.querySelectorAll("[data-testid=publish-scope-reduction],[data-testid=publish-partial]")].map((e) => e.getAttribute("data-testid"));
+    expect(order).toEqual(["publish-scope-reduction", "publish-partial"]);
+  });
 });

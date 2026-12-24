@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, PenLine, ScanText } from "lucide-react";
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { AiNotice } from "@/components/admin/ai/ai-kit";
 import { AiUsageBanner } from "@/components/admin/ai/my-ai-usage";
@@ -35,11 +36,29 @@ export function aiRefusalText(e: unknown, lang: "tr" | "en"): string | null {
 
 const CHIPS: MessageKey[] = ["studio.write.chip.tip", "studio.write.chip.evening", "studio.write.chip.sameRoom", "studio.write.chip.fit", "studio.write.chip.pharmacy", "studio.write.chip.nursing", "studio.write.chip.a204", "studio.write.chip.examGap"];
 
+/** Case, spaces, apostrophe variants and a final full stop do not make a typed sentence differ from an example. */
+function foldExample(s: string): string {
+  return s
+    .replace(/[’‘`´']/g, "")
+    .toLocaleLowerCase("tr-TR")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.!]+$/, "");
+}
+
+/** The example chip whose text equals `text` once folded, or null (round-3 #72: Enter without an AI key opens
+ *  that chip's template instead of doing nothing). */
+export function exampleFor<K extends string>(text: string, chips: readonly { key: K; label: string }[]): K | null {
+  const folded = foldExample(text);
+  if (!folded) return null;
+  return chips.find((c) => foldExample(c.label) === folded)?.key ?? null;
+}
+
 /** (a) "Write it in your own words" (TR/EN) → POST /terms/{id}/elicit → review tray.
  *  Without an AI key an example chip opens its template pre-filled instead (round-1 T-R1-46): `onOpenTemplate`. */
 export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTemplate?: (prefill: BuilderPrefill) => void }) {
   const { t, locale } = useI18n();
-  const { termId, store, goStep, meta, kind, sentence } = useStudio();
+  const { termId, store, goStep, meta, kind, sentence, isAdmin } = useStudio();
   const { rooms } = useStudioData();
   const text = useStudioStore((s) => s.nlText);
   const setNlText = useStudioStore((s) => s.setNlText);
@@ -52,6 +71,16 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
   const [unparsed, setUnparsed] = useState<Unparsed[]>([]);
   const area = useRef<HTMLTextAreaElement>(null);
   const qc = useQueryClient();
+  // without a key a typed sentence that equals an example opens that example's template (M-29 chips without AI),
+  // from Enter and from the button, which otherwise says why it is off instead of being silently dead (#72)
+  const prefillFor = (k: MessageKey) => (onOpenTemplate ? chipPrefill(k, { templates: meta?.templates ?? [], programs: sentence.programs, rooms, kind }) : null);
+  const matched = keyMissing ? exampleFor(text, CHIPS.map((k) => ({ key: k, label: t(k) }))) : null;
+  const matchedPrefill = matched ? prefillFor(matched) : null;
+  const openMatched = (): boolean => {
+    if (!matchedPrefill) return false;
+    onOpenTemplate?.(matchedPrefill);
+    return true;
+  };
 
   const insert = (phrase: string) => {
     const el = area.current;
@@ -108,7 +137,11 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
           if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
             e.preventDefault();
             e.stopPropagation();
-            void analyse();
+            if (!openMatched()) void analyse();
+          } else if (e.key === "Enter" && !e.shiftKey && !e.altKey && keyMissing && matchedPrefill) {
+            e.preventDefault();
+            e.stopPropagation();
+            openMatched();
           }
         }}
         placeholder={t("studio.write.placeholder")}
@@ -118,10 +151,24 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
         data-testid="rule-composer-input"
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => void analyse()} {...busyProps(busy, !text.trim() || keyMissing)} data-testid="nl-analyse" aria-keyshortcuts="Meta+Enter">
+        <Button
+          onClick={() => {
+            if (!openMatched()) void analyse();
+          }}
+          {...busyProps(busy, !text.trim() || (keyMissing && !matchedPrefill))}
+          aria-describedby={keyMissing ? "nl-analyse-reason" : undefined}
+          data-testid="nl-analyse"
+          aria-keyshortcuts="Meta+Enter"
+        >
           {busy ? <BusyGlyph /> : <ScanText aria-hidden />}
           {busy ? t("studio.write.reading") : t("studio.write.analyse")}
         </Button>
+        {keyMissing ? (
+          // the visible reason the button is off; strings: FE-1 ask for a fuller "YZ kapalı — örneklerden birine dokunun"
+          <span id="nl-analyse-reason" className="text-xs text-status-warning-fg" data-testid="nl-analyse-reason">
+            {t("settings.aiPolicy.off")}
+          </span>
+        ) : null}
         <MicButton target="rules" fieldRef={area} disabled={busy} />
         <span id="studio-write-hint" className="text-xs text-label-2">
           {t("studio.write.hint")}
@@ -131,7 +178,7 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
         {CHIPS.map((k) => {
           // no key: the chip opens the structured template that says the same, pre-filled from the term's data; the
           // sentence alone would be a dead end ("Kurala çevir" needs AI; round-1 R1-S-08 / R1-M-13)
-          const prefill = keyMissing && onOpenTemplate ? chipPrefill(k, { templates: meta?.templates ?? [], programs: sentence.programs, rooms, kind }) : null;
+          const prefill = keyMissing ? prefillFor(k) : null;
           return (
             <BareButton key={k} onClick={() => (prefill ? onOpenTemplate?.(prefill) : insert(t(k)))} className="shrink-0 rounded-full border bg-background px-2.5 py-1 text-xs hover:bg-fill-2 pointer-coarse:min-h-11" data-testid="example-chip" data-opens={prefill ? "template" : "text"}>
               {t(k)}
@@ -142,8 +189,18 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
       <AiUsageBanner />
       <AiNotice />
       {keyMissing ? (
+        // AI lives under Kurulum › Yapay zekâ (/admin/ai) since PR #5; `studio.write.noKey` still says "Ayarlar → YZ",
+        // so the notice is built from the live nav words and links administrators there (#72). Strings: FE-1 ask to
+        // reword `studio.write.noKey` ("… yöneticinize sorun") and add a key that wraps the link.
         <p role="note" className="rounded-md bg-status-warning px-2.5 py-1.5 text-xs text-status-warning-fg" data-testid="no-key">
-          {t("studio.write.noKey")} {onOpenTemplate ? t("studio.write.noKeyChips") : ""}
+          {t("settings.aiPolicy.off")}.{" "}
+          {isAdmin ? (
+            <Link href="/admin/ai" className="font-medium underline underline-offset-2" data-testid="no-key-open">
+              {t("nav.hub.setup")} › {t("aiAdmin.nav")}
+            </Link>
+          ) : null}
+          {isAdmin && onOpenTemplate ? " · " : ""}
+          {onOpenTemplate ? t("studio.write.noKeyChips") : ""}
         </p>
       ) : null}
       {error ? (

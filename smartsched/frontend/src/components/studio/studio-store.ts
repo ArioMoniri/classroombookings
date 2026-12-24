@@ -26,6 +26,24 @@ export type TrayItem = {
   createdIds?: number[];
 } & ({ type: "rule"; proposal: ProposedConstraint } | { type: "edit"; edit: ProposedSectionEdit } | { type: "unparsed"; unparsed: Unparsed });
 
+/** A rule whose POST is in flight or whose refetch has not landed yet: the Kurallar counter counts it at once
+ *  (round-3 #73 "0 kesin" right after "Kural eklendi") and drops it once the fetched list carries its id. */
+export interface PendingRule {
+  key: string;
+  hardness: "hard" | "soft";
+  /** set when the server answered; the entry is spent once a fetched rule has this id */
+  id?: number;
+}
+
+/** Kesin / mümkünse counts of the rules in play plus the pending adds the fetched list does not carry yet. */
+export function countHardness(rules: readonly { rule: { id: number }; hardness: "hard" | "soft"; inPlay: boolean }[], pending: readonly PendingRule[]): { must: number; tryTo: number } {
+  const ids = new Set(rules.map((r) => r.rule.id));
+  const live = pending.filter((p) => p.id === undefined || !ids.has(p.id));
+  const must = rules.filter((r) => r.inPlay && r.hardness === "hard").length + live.filter((p) => p.hardness === "hard").length;
+  const tryTo = rules.filter((r) => r.inPlay && r.hardness === "soft").length + live.filter((p) => p.hardness === "soft").length;
+  return { must, tryTo };
+}
+
 export interface ActiveRun {
   runId: number;
   previousRunId: number | null;
@@ -59,6 +77,10 @@ export interface StudioStoreState {
   setTravel: (t: Record<number, string>) => void;
   activeRun: ActiveRun | null;
   setActiveRun: (r: ActiveRun | null) => void;
+  pendingRules: PendingRule[];
+  addPending: (p: PendingRule) => void;
+  setPendingId: (key: string, id: number) => void;
+  removePending: (key: string) => void;
   /** the Write-it box text (kept across steps; "Rephrase as text…" moves an unreadable row here) */
   nlText: string;
   setNlText: (v: string) => void;
@@ -106,6 +128,10 @@ export function createStudioStore() {
     setTravel: (travel) => set({ travel }),
     activeRun: null,
     setActiveRun: (r) => set({ activeRun: r }),
+    pendingRules: [],
+    addPending: (p) => set((s) => ({ pendingRules: [...s.pendingRules.filter((x) => x.key !== p.key), p] })),
+    setPendingId: (key, id) => set((s) => ({ pendingRules: s.pendingRules.map((x) => (x.key === key ? { ...x, id } : x)) })),
+    removePending: (key) => set((s) => ({ pendingRules: s.pendingRules.filter((x) => x.key !== key) })),
     nlText: "",
     setNlText: (v) => set({ nlText: v }),
   }));
