@@ -197,7 +197,9 @@ describe("Phone sheets end at the viewport bottom at every frame (flow-loop R1 #
     );
     const popup = screen.getByTestId("sheet");
     expect(popup.className).not.toMatch(/data-\[side=bottom\]:data-(starting|ending)-style:translate-y/);
-    expect(popup).toHaveClass("data-[side=bottom]:origin-bottom", "data-[side=bottom]:data-starting-style:scale-[0.96]", "data-[side=bottom]:data-ending-style:scale-[0.96]");
+    expect(popup).toHaveClass("data-[side=bottom]:origin-bottom", "data-[side=bottom]:data-starting-style:scale-y-[0.96]", "data-[side=bottom]:data-ending-style:scale-y-[0.96]");
+    // flow-loop R3 #65: the scale is vertical only, so the sheet width (and its 16 px gutters) holds on every frame
+    expect(popup.className).not.toMatch(/data-\[side=bottom\]:data-(starting|ending)-style:scale-\[/);
     expect(popup.className).toContain("transition-[translate,scale,opacity]");
     // the side sheets keep their horizontal slide (they do not touch the viewport bottom)
     expect(popup).toHaveClass("data-[side=right]:data-starting-style:translate-x-[2.5rem]");
