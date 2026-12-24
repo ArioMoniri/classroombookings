@@ -586,7 +586,7 @@ export function MyRequests() {
   const termSwitch =
     linked && termOptions.length > 1 ? (
       <div className="flex flex-wrap items-center gap-2" data-testid="mine-term">
-        <span id="mine-term-label" className="type-footnote text-label-2">{t("nav.term")}</span>
+        <span id="mine-term-label" className="type-footnote text-label-2">{t("moderation.mine.termLabel")}</span>
         {termOptions.length <= 3 ? (
           <SegmentedControl<string>
             aria-labelledby="mine-term-label"
@@ -654,7 +654,7 @@ export function MyRequests() {
       ) : !q.data ? (
         <ConsoleSkeleton />
       ) : items.length === 0 ? (
-        <EmptyState data-testid="mine-empty-term" title={termOptions.length > 1 ? t("moderation.empty.classes") : t("moderation.mine.emptyTitle")} description={t("moderation.mine.empty", { term: termName })} actions={<Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href="/reserve" />} nativeButton={false} data-testid="mine-empty-reserve">{t("moderation.mine.emptyReserve")}</Button>} />
+        <EmptyState data-testid="mine-empty-term" title={termOptions.length > 1 ? t("moderation.mine.noClassesInTerm") : t("moderation.mine.emptyTitle")} description={t("moderation.mine.empty", { term: termName })} actions={<Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href="/reserve" />} nativeButton={false} data-testid="mine-empty-reserve">{t("moderation.mine.emptyReserve")}</Button>} />
       ) : (
         <>
           {canWish ? <p className="type-footnote text-label-2">{t("moderation.wish.mine.rowHint")}</p> : null}

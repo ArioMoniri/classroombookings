@@ -330,7 +330,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   const commit = useCallback(
     async (ev: CalEvent, target: { room: number; day: number; sp: number; ep: number }, scope: ScopeValue, extra: PendingMove["extra"] = [], forceReason?: string) => {
       // the toast names the weeks a scoped move touched (round-3 #67: "PHAR 240 §1 → B 406, 3. hafta taşındı")
-      const scopeText = scope.scope === "week" ? ordinalWeek(scope.week, locale === "tr" ? "tr" : "en") : scope.scope === "from" ? (locale === "tr" ? `${scope.week}. haftadan itibaren` : `from week ${scope.week}`) : "";
+      const scopeText = scope.scope === "week" ? ordinalWeek(scope.week, locale === "tr" ? "tr" : "en") : scope.scope === "from" ? t("calendar.move.fromWeekOn", { n: scope.week }) : "";
       const roomName = `${model?.roomById.get(target.room)?.name ?? ""}${scopeText ? `, ${scopeText}` : ""}`;
       const items = [
         { aid: ev.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: ev.a.rooms.length > 1 && target.room === ev.room ? ev.a.rooms : [target.room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week },
@@ -350,7 +350,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       }
       return res.applied;
     },
-    [model, actions, locale],
+    [model, actions, locale, t],
   );
 
   const onMove = useCallback(
