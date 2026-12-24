@@ -8,14 +8,20 @@
  * person's preference, still never applied in a later term without a person accepting it there).
  * After an action the card collapses to a one-line receipt with Geri al (restore); the list removes it
  * after 8 s unless it has focus or hover. Keys on the card: a accept · d dismiss · s snooze · Enter evidence.
+ *
+ * Round 5 (F-06 S04 / M-04): the reject reasons have a fifth chip "Diğer neden" that reveals a labelled field
+ * (#116); on phones the weight menu, the snooze options and the reject reasons open as bottom sheets with 44 px
+ * options (#117, desktop keeps the dropdowns); a working control keeps its focus (`busy`, #115).
  */
 import { CheckCircle2, ChevronDown, Clock, Repeat2, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { ResponsiveDialog } from "@/components/moderation/responsive-dialog";
+import { usePhone } from "@/components/moderation/use-media";
 import type { SnoozeUntil, Suggestion } from "@/lib/api/learning";
 import { useI18n } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n";
@@ -28,6 +34,10 @@ export type Receipt = { kind: "accepted"; constraintId: number | null; scope: "t
 const DISMISS_REASONS = ["stale", "wrongPerson", "differentTerm"] as const;
 const SNOOZE: readonly SnoozeUntil[] = ["next_solve", "P7D", "next_term"];
 const EVIDENCE_LAYOUT_MAX = 40;
+/** a phone sheet option: full width, 44 px, text at the start (MOBILE M-02 / M-04) */
+const SHEET_OPTION = "h-11 w-full justify-start";
+/** focus a node the moment it mounts (a callback ref: no effect, no timer) */
+const focusOnMount = (el: HTMLElement | null) => el?.focus();
 
 export function ConfidenceMeter({ confidence, label }: { confidence: number; label: string }) {
   const steps = meterSteps(confidence);
@@ -37,6 +47,27 @@ export function ConfidenceMeter({ confidence, label }: { confidence: number; lab
         <span key={i} aria-hidden className={cn("h-2.5 w-1.5 rounded-sm", i <= steps ? "bg-label-1/60" : "bg-fill-2")} />
       ))}
     </span>
+  );
+}
+
+/** the phone form of a card menu (M-04): a bottom sheet whose first option takes the focus; Esc / back closes */
+function OptionSheet({ open, onClose, title, testId, children }: { open: boolean; onClose: () => void; title: string; testId: string; children: ReactNode }) {
+  const { t } = useI18n();
+  // the sheet's initial focus: the first option (read from the group when it mounts, before the sheet focuses)
+  const first = useRef<HTMLElement | null>(null);
+  return (
+    <ResponsiveDialog open={open} onOpenChange={(o) => !o && onClose()} title={title} initialFocus={first} testId={testId} footer={<Button type="button" variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>}>
+      <div
+        ref={(el) => {
+          first.current = el?.querySelector<HTMLElement>("button, input") ?? el ?? null;
+        }}
+        className="flex flex-col gap-1"
+        role="group"
+        aria-label={title}
+      >
+        {children}
+      </div>
+    </ResponsiveDialog>
   );
 }
 
@@ -70,10 +101,14 @@ export function SuggestionCard({
   const { t, locale, n } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const reduce = useReduce();
+  const phone = usePhone();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [dismissing, setDismissing] = useState(false);
   const [other, setOther] = useState("");
+  const [otherOpen, setOtherOpen] = useState(false);
+  // phone: which bottom sheet is open (the weight menu or the snooze options; the reject reasons follow `dismissing`)
+  const [sheet, setSheet] = useState<null | "weight" | "snooze">(null);
   const firstChip = useRef<HTMLButtonElement>(null);
   const level = levelCode(s);
   const levelWord = t(`learning.level.${level}`);
@@ -81,10 +116,17 @@ export function SuggestionCard({
   const kind = t(`learning.kind.${s.attribute}` as MessageKey);
   const terms = s.evidence.terms ?? [];
   const layout = !reduce && terms.length <= EVIDENCE_LAYOUT_MAX;
+  const working = !!busy;
 
   useEffect(() => {
-    if (dismissing) firstChip.current?.focus();
-  }, [dismissing]);
+    if (dismissing && !phone) firstChip.current?.focus();
+  }, [dismissing, phone]);
+
+  const closeReasons = () => {
+    setDismissing(false);
+    setOtherOpen(false);
+    setOther("");
+  };
 
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
     if (e.target !== e.currentTarget || !canAct || receipt) return;
@@ -105,6 +147,7 @@ export function SuggestionCard({
         role="status"
         data-testid="suggestion-receipt"
         data-kind={receipt.kind}
+        data-suggestion-id={s.id}
         className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-fill-3 px-3 py-2 type-footnote"
         onMouseEnter={() => onHold?.(true)}
         onMouseLeave={() => onHold?.(false)}
@@ -122,6 +165,54 @@ export function SuggestionCard({
     );
   }
 
+  /* the reject reasons: four fixed chips, "Diğer neden" (reveals the labelled field, #116) and "Nedensiz atla" */
+  const reasons = (
+    <div className="flex flex-col gap-2" role="group" aria-label={t("learning.card.dismissWhy")}>
+      {!phone ? <p className="type-footnote text-label-2">{t("learning.card.dismissWhy")}</p> : null}
+      <div className="flex flex-wrap gap-1.5">
+        {DISMISS_REASONS.map((r, i) => (
+          <Chip key={r} ref={i === 0 ? firstChip : undefined} onClick={() => { if (!working) onReject(t(`learning.dismiss.${r}`)); }} aria-disabled={working || undefined} data-testid={`dismiss-${r}`}>
+            {t(`learning.dismiss.${r}`)}
+          </Chip>
+        ))}
+        <Chip onClick={() => setOtherOpen(true)} selected={otherOpen} aria-expanded={otherOpen} aria-controls={`${id}-other`} aria-disabled={working || undefined} data-testid="dismiss-other">
+          {t("learning.dismiss.other")}
+        </Chip>
+        <Chip onClick={() => { if (!working) onReject(undefined); }} aria-disabled={working || undefined} data-testid="dismiss-skip">{t("learning.dismiss.skip")}</Chip>
+      </div>
+      {otherOpen ? (
+        <form id={`${id}-other`} className="flex flex-col gap-1.5" onSubmit={(e) => { e.preventDefault(); if (other.trim() && !working) onReject(other.trim()); }}>
+          <label htmlFor={`${id}-other-text`} className="type-footnote font-semibold">{t("learning.dismiss.other")}</label>
+          <div className="flex gap-2">
+            <Input id={`${id}-other-text`} ref={focusOnMount} value={other} onChange={(e) => setOther(e.target.value)} placeholder={t("learning.dismiss.otherPh")} maxLength={500} className="min-w-0 flex-1" data-testid="dismiss-other-text" />
+            <Button type="submit" size="sm" variant="secondary" className="max-md:h-11" busy={working} disabled={!other.trim()} data-testid="dismiss-other-send">{t("learning.card.reject")}</Button>
+          </div>
+        </form>
+      ) : null}
+    </div>
+  );
+
+  const weightOptions = (
+    <>
+      {(["low", "normal"] as const).map((w) => (
+        <Button key={w} type="button" variant="ghost" className={SHEET_OPTION} onClick={() => { setSheet(null); onAccept(ACCEPT_WEIGHTS[w]); }} data-testid={`weight-${w}`}>
+          {t("learning.card.acceptWeight", { weight: t(`learning.weight.${w}`), n: ACCEPT_WEIGHTS[w] })}
+        </Button>
+      ))}
+      {onAcceptPersistent ? (
+        <Button type="button" variant="ghost" className={SHEET_OPTION} onClick={() => { setSheet(null); onAcceptPersistent(ACCEPT_WEIGHTS.normal); }} data-testid="suggestion-accept-persistent">
+          {t("learning.card.acceptPersistent")}
+        </Button>
+      ) : null}
+    </>
+  );
+
+  const snoozeOptions = SNOOZE.map((u) => (
+    <Button key={u} type="button" variant="ghost" className={SHEET_OPTION} onClick={() => { setSheet(null); onSnooze(u); }} data-testid={`snooze-${u}`}>
+      {t(`learning.snooze.${u}`)}
+    </Button>
+  ));
+
   return (
     <motion.article
       layout={layout}
@@ -131,6 +222,7 @@ export function SuggestionCard({
       aria-labelledby={`${id}-claim`}
       aria-describedby={`${id}-evidence`}
       aria-keyshortcuts={canAct ? "a d s Enter" : "Enter"}
+      aria-busy={working || undefined}
       data-testid="suggestion-card"
       data-suggestion-id={s.id}
       className="flex flex-col gap-2 rounded-xl border border-dashed border-hairline-strong bg-fill-3 p-4 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)"
@@ -177,64 +269,82 @@ export function SuggestionCard({
       </AnimatePresence>
       {!canAct ? (
         <p className="type-caption text-label-3">{t("learning.card.needsEdit")}</p>
-      ) : dismissing ? (
-        <div className="flex flex-col gap-2" role="group" aria-label={t("learning.card.dismissWhy")}>
-          <p className="type-footnote text-label-2">{t("learning.card.dismissWhy")}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {DISMISS_REASONS.map((r, i) => (
-              <Chip key={r} ref={i === 0 ? firstChip : undefined} onClick={() => onReject(t(`learning.dismiss.${r}`))} disabled={busy} data-testid={`dismiss-${r}`}>
-                {t(`learning.dismiss.${r}`)}
-              </Chip>
-            ))}
-            <Chip onClick={() => onReject(undefined)} disabled={busy} data-testid="dismiss-skip">{t("learning.dismiss.skip")}</Chip>
-          </div>
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (other.trim()) onReject(other.trim()); }}>
-            <Input value={other} onChange={(e) => setOther(e.target.value)} placeholder={t("learning.dismiss.otherPh")} aria-label={t("learning.dismiss.other")} maxLength={500} />
-            <Button type="submit" size="sm" variant="secondary" disabled={!other.trim() || busy}>{t("learning.card.reject")}</Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setDismissing(false)} aria-label={t("common.cancel")}><X aria-hidden /></Button>
-          </form>
+      ) : dismissing && !phone ? (
+        <div className="flex flex-col gap-2">
+          {reasons}
+          <Button type="button" size="sm" variant="ghost" className="self-start" onClick={closeReasons} data-testid="dismiss-cancel">
+            <X aria-hidden />
+            {t("common.cancel")}
+          </Button>
         </div>
       ) : (
         // phone: a full-width 44 px "Kabul et" row, then Reddet / Ertele side by side at 44 px (MOBILE M-02, T-R1-41)
         <div className="flex flex-wrap items-center gap-2" data-testid="suggestion-actions">
           <span className="inline-flex max-md:w-full">
-            <Button size="sm" className="rounded-r-none max-md:h-11 max-md:flex-1" onClick={() => onAccept(ACCEPT_WEIGHTS.normal)} disabled={busy} data-testid="suggestion-accept" aria-keyshortcuts="a">
-              {busy ? t("busy.saving") : t("learning.card.accept", { weight: t("learning.weight.normal") })}
+            <Button size="sm" className="rounded-r-none max-md:h-11 max-md:flex-1" onClick={() => onAccept(ACCEPT_WEIGHTS.normal)} busy={working} data-testid="suggestion-accept" aria-keyshortcuts="a">
+              {working ? t("busy.saving") : t("learning.card.accept", { weight: t("learning.weight.normal") })}
             </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button size="sm" className="rounded-l-none border-l border-white/25 px-2 max-md:h-11 max-md:w-11" aria-label={t("learning.card.weightMenu")} disabled={busy} />}>
+            {phone ? (
+              <Button size="sm" className="rounded-l-none border-l border-white/25 px-2 max-md:h-11 max-md:w-11" aria-label={t("learning.card.weightMenu")} aria-haspopup="dialog" aria-expanded={sheet === "weight"} onClick={() => setSheet("weight")} busy={working} data-testid="suggestion-weight">
                 <ChevronDown aria-hidden />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                {(["low", "normal"] as const).map((w) => (
-                  <DropdownMenuItem key={w} onClick={() => onAccept(ACCEPT_WEIGHTS[w])}>
-                    {t("learning.card.acceptWeight", { weight: t(`learning.weight.${w}`), n: ACCEPT_WEIGHTS[w] })}
-                  </DropdownMenuItem>
-                ))}
-                {onAcceptPersistent ? (
-                  <DropdownMenuItem onClick={() => onAcceptPersistent(ACCEPT_WEIGHTS.normal)} data-testid="suggestion-accept-persistent">
-                    {t("learning.card.acceptPersistent")}
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
+              </Button>
+            ) : (
+              <DropdownMenu>
+                <DropdownMenuTrigger render={<Button size="sm" className="rounded-l-none border-l border-white/25 px-2 max-md:h-11 max-md:w-11" aria-label={t("learning.card.weightMenu")} busy={working} data-testid="suggestion-weight" />}>
+                  <ChevronDown aria-hidden />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  {(["low", "normal"] as const).map((w) => (
+                    <DropdownMenuItem key={w} onClick={() => onAccept(ACCEPT_WEIGHTS[w])}>
+                      {t("learning.card.acceptWeight", { weight: t(`learning.weight.${w}`), n: ACCEPT_WEIGHTS[w] })}
+                    </DropdownMenuItem>
+                  ))}
+                  {onAcceptPersistent ? (
+                    <DropdownMenuItem onClick={() => onAcceptPersistent(ACCEPT_WEIGHTS.normal)} data-testid="suggestion-accept-persistent">
+                      {t("learning.card.acceptPersistent")}
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </span>
-          <Button size="sm" variant="ghost" className="max-md:h-11 max-md:flex-1" onClick={() => setDismissing(true)} disabled={busy} data-testid="suggestion-reject" aria-keyshortcuts="d">
+          <Button size="sm" variant="ghost" className="max-md:h-11 max-md:flex-1" onClick={() => setDismissing(true)} busy={working} data-testid="suggestion-reject" aria-keyshortcuts="d" aria-haspopup={phone ? "dialog" : undefined} aria-expanded={phone ? dismissing : undefined}>
             {t("learning.card.reject")}
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger render={<Button size="sm" variant="ghost" className="max-md:h-11 max-md:flex-1" disabled={busy} data-testid="suggestion-snooze" />}>
+          {phone ? (
+            <Button size="sm" variant="ghost" className="max-md:h-11 max-md:flex-1" aria-haspopup="dialog" aria-expanded={sheet === "snooze"} onClick={() => setSheet("snooze")} busy={working} data-testid="suggestion-snooze">
               <Clock aria-hidden />
               {t("learning.card.snooze")}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              {SNOOZE.map((u) => (
-                <DropdownMenuItem key={u} onClick={() => onSnooze(u)}>{t(`learning.snooze.${u}`)}</DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </Button>
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button size="sm" variant="ghost" className="max-md:h-11 max-md:flex-1" busy={working} data-testid="suggestion-snooze" />}>
+                <Clock aria-hidden />
+                {t("learning.card.snooze")}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {SNOOZE.map((u) => (
+                  <DropdownMenuItem key={u} onClick={() => onSnooze(u)}>{t(`learning.snooze.${u}`)}</DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       )}
+      {/* phones (M-04): the three card menus are bottom sheets; nothing renders on tablets / desktops */}
+      {phone && canAct ? (
+        <>
+          <OptionSheet open={sheet === "weight"} onClose={() => setSheet(null)} title={t("learning.card.weightMenu")} testId="suggestion-weight-sheet">
+            {weightOptions}
+          </OptionSheet>
+          <OptionSheet open={sheet === "snooze"} onClose={() => setSheet(null)} title={t("learning.card.snooze")} testId="suggestion-snooze-sheet">
+            {snoozeOptions}
+          </OptionSheet>
+          <OptionSheet open={dismissing} onClose={closeReasons} title={t("learning.card.dismissWhy")} testId="suggestion-reject-sheet">
+            {reasons}
+          </OptionSheet>
+        </>
+      ) : null}
     </motion.article>
   );
 }
