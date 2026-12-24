@@ -28,12 +28,17 @@ import { fold } from "@/components/timetable/model/filters";
 import { useBuildings, useMe, useRooms } from "@/lib/api/hooks";
 import type { Room, RoomTag } from "@/lib/api/schemas";
 import { useI18n } from "@/lib/i18n/provider";
+import { usePermissions } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { RoomCard, floorText, nowLine, tagWords } from "./room-card";
 import { heldAt, roomWeek, weekShare, type RoomWeek } from "./room-occupancy";
 import { defaultWeek, useRunNow } from "./use-room-week";
 
 const TAGS: RoomTag[] = ["PC", "LAB", "AMPHI", "TIP"];
+/** The room code link: on touch a 44 × 44 box around the text (MOBILE.md M-02, #120), centred on the line with
+ * negative margins so neither the table row nor the card grows; on fine pointers the plain inline link. */
+export const ROOM_LINK_CLASS =
+  "truncate font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-(--focus) pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center";
 const SEAT_STEPS = [0, 30, 60, 100, 150] as const;
 type Sort = "code" | "capacity" | "busy" | "free";
 
@@ -55,7 +60,9 @@ export function RoomsView() {
 
   const rooms = useRooms();
   const buildings = useBuildings();
-  const cal = useCalendarData(Number(params.get("run") ?? "") || null);
+  // #119: the occupancy comes from the planning run; a room.view-only reader gets "—" without a 403 (no /terms, /runs)
+  const { can } = usePermissions();
+  const cal = useCalendarData(Number(params.get("run") ?? "") || null, { enabled: can("planning.view") });
   const now = useRunNow(cal.model);
   const week = defaultWeek(cal.model, now, requestedWeek);
   const weekList = cal.model?.weeks ?? [];
@@ -128,7 +135,7 @@ export function RoomsView() {
       text: (r) => r.display_name,
       sortValue: (r) => r.display_name,
       cell: (r) => (
-        <Link href={href(r)} onClick={(e) => e.stopPropagation()} className="truncate font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-(--focus)">
+        <Link href={href(r)} onClick={(e) => e.stopPropagation()} className={ROOM_LINK_CLASS}>
           {r.display_name}
         </Link>
       ),
