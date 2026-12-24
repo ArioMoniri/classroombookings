@@ -1171,11 +1171,18 @@ export const Profile = z.object({
   displayname: z.string().nullish(),
   ext: z.string().nullish(),
   language: z.string().nullish(),
+  /** FLT R3 #54/#58: the appearance choice on the account ("system" | "light" | "dark"); absent on older backends */
+  theme: z.string().nullish(),
   department_id: z.number().nullish(),
   role: z.string(),
   role_name: z.string().nullish(),
 });
 export type Profile = z.infer<typeof Profile>;
+
+export const THEME_CHOICES = ["system", "light", "dark"] as const;
+export type ThemeChoice = (typeof THEME_CHOICES)[number];
+/** the profile's `theme` narrowed to a choice the shell can apply; null when the backend has none (or an unknown word) */
+export const parseThemeChoice = (v: string | null | undefined): ThemeChoice | null => (THEME_CHOICES as readonly string[]).includes(v ?? "") ? (v as ThemeChoice) : null;
 
 export const Me = z.object({
   id: z.number(),
