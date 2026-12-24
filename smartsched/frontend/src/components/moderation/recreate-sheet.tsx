@@ -14,7 +14,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { useQueryClient } from "@tanstack/react-query";
 import { moderationApi, refusal, useChanges } from "@/lib/api/moderation";
 import { useI18n } from "@/lib/i18n/provider";
-import { ChangesList } from "./changes-list";
+import { ChangesList, collapseChanges } from "./changes-list";
 
 const LIMITS = ["60", "120", "300"] as const;
 /** the "Yeniden çözüm #n başladı" toast; `recreate-preview.tsx` dismisses it when the preview is on screen */
@@ -25,6 +25,8 @@ export function RecreateSheet({ open, onOpenChange, termId, baseRunId, staged, s
   const router = useRouter();
   const qc = useQueryClient();
   const changes = useChanges(termId);
+  // subjects, not saves (#123): the heading counts what the list below shows (three saves on one section are one change)
+  const stagedCount = changes.data ? (changes.data.items.length ? collapseChanges(changes.data.items).length : changes.data.total) : 0;
   // null until the person picks: the default follows the staged edits, also when one is staged after the sheet
   // mounted (R3-M-01 follow-up: a mount-time default sent `full` for "En az değişiklik")
   const [mode, setMode] = useState<"repair" | "full" | null>(null);
@@ -59,7 +61,7 @@ export function RecreateSheet({ open, onOpenChange, termId, baseRunId, staged, s
           <SheetDescription>{t("moderation.recreate.base", { id: baseRunId })}</SheetDescription>
         </SheetHeader>
         <section className="flex flex-col gap-1">
-          <h3 className="type-headline">{t("moderation.recreate.changes", { n: n(changes.data?.total ?? 0) })}</h3>
+          <h3 className="type-headline">{t("moderation.recreate.changes", { n: n(stagedCount) })}</h3>
           <ChangesList termId={termId} />
           {changes.data?.total ? <p className="type-caption text-label-2">{t("moderation.changes.requests", { n: n(staged.length) })}</p> : null}
         </section>

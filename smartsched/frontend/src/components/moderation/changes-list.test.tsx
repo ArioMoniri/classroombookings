@@ -48,7 +48,7 @@ describe("ChangesList (#123)", () => {
     expect(row).toHaveTextContent("High");
     expect(row).not.toHaveTextContent("Low");
     expect(row).toHaveAttribute("data-saves", "3");
-    expect(screen.getByTestId("change-saves")).toHaveTextContent("×3");
+    expect(screen.getByTestId("change-saves")).toHaveTextContent("3 saves");
   });
   it("the staged link counts subjects, not saves", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({ term_id: 2, published_run_id: 7, total: 4, counts: {}, changed_request_ids: [1156, 1157], items })));

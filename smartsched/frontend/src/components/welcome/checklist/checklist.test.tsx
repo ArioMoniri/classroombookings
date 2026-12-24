@@ -114,7 +114,7 @@ describe("checklist pill dismiss (#128)", () => {
     api.events = [];
     renderWelcome(<ChecklistPill />, { state: state() });
     const hide = screen.getByTestId("checklist-pill-hide");
-    expect(hide).toHaveAccessibleName("Gizle");
+    expect(hide).toHaveAccessibleName("Başlangıç rozetini gizle");
     expect(hide.className).toMatch(/size-11/);
     fireEvent.click(hide);
     await waitFor(() => expect(api.events).toContainEqual({ guide_key: "checklist", event: "hidden" }));

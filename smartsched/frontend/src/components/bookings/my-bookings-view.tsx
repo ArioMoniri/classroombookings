@@ -179,10 +179,11 @@ export function MyBookingsView() {
               size="sm"
               className="px-4"
               title={tab === "upcoming" ? t("crbs.mine.emptyUpcoming") : t("crbs.mine.empty")}
+              description={tab === "past" ? t("crbs.mine.emptyPastHint") : undefined}
               actions={
                 // a real link (role link, not a button rendered as <a>): the grid is a page, and 44 px on touch (M-02)
                 <Link href="/bookings" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "pointer-coarse:min-h-11")} data-testid="mine-empty-link">
-                  {t("titles.bookings")}
+                  {t("crbs.mine.openBookings")}
                 </Link>
               }
               data-testid={`mine-empty-${tab}`}
@@ -366,7 +367,7 @@ function OwnExportButton() {
   return (
     <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={() => void run()} disabled={busy} aria-busy={busy || undefined} data-testid="export-csv" data-tour="bookings-export">
       <Download aria-hidden />
-      {t("crbs.export.download")}
+      {t("crbs.export.mine")}
     </Button>
   );
 }

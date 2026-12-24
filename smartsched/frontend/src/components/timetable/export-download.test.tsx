@@ -97,7 +97,7 @@ describe("Excel export download (FLT R4 #101)", () => {
     const more = screen.getByRole("button", { name: "Diğer" });
     expect(more).toHaveAttribute("aria-busy", "true");
     await userEvent.click(more);
-    const week = await screen.findByRole("menuitem", { name: /Yükleniyor/ });
+    const week = await screen.findByRole("menuitem", { name: /İndiriliyor/ });
     expect(week).toHaveAttribute("aria-busy", "true");
     expect(week).toHaveAttribute("data-testid", "export-week");
     expect(screen.getByRole("menuitem", { name: "Tüm dönemi Excel'e aktar" })).not.toHaveAttribute("aria-busy", "true");

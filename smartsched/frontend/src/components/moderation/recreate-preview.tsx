@@ -165,11 +165,11 @@ export function RecreatePreview({ runId }: { runId: number }) {
   const list = group === "unchanged" ? [] : rows![group];
   const draft = isDraftChild(d) && canEdit;
 
-  // "Değişmeyen · #7": the row was unplaced in the baseline too (strings ask: a dedicated "already in #{id}" key)
+  // "#7 içinde de yerleşmemiş": the row was unplaced in the baseline too
   const inheritedTag = (r: DiffRow) =>
     r.group === "unplaceable" && inherited.has(r.requestId) ? (
       <span className="ml-1 rounded-full bg-fill-2 px-1.5 type-caption text-label-2" data-inherited="1" data-testid="diff-inherited">
-        {t("moderation.diff.unchanged")} · #{d.compare_to_run_id ?? d.base_run_id}
+        {t("moderation.diff.inheritedUnplaced", { run: d.compare_to_run_id ?? d.base_run_id })}
       </span>
     ) : null;
   const columns: ModColumn<DiffRow>[] = [

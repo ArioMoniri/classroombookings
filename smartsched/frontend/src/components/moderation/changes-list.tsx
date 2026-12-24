@@ -74,15 +74,15 @@ export function ChangeLine({ c, saves = 1, labels, requests }: { c: Change; save
       <span className="type-footnote">
         <span className="font-semibold">{shown.join(", ") || t("moderation.changes.noClass")}</span>
         {more > 0 ? <span className="text-label-2"> {t("moderation.changes.more", { n: n(more) })}</span> : null}
-        {/* "· 2 talep" when the subject covers several requests (strings ask: a dedicated "{n} requests" key) */}
-        {reqs > 1 ? <span className="text-label-2" data-testid="change-requests"> · {n(reqs)} {t("moderation.col.requests").toLocaleLowerCase(lang === "tr" ? "tr-TR" : "en")}</span> : null}
+        {/* "· 2 talep" when the subject covers several requests */}
+        {reqs > 1 ? <span className="text-label-2" data-testid="change-requests"> · {t("moderation.changes.requestCount", { n: n(reqs) })}</span> : null}
         {": "}
         {what}
       </span>
       <span className="type-caption text-label-3">
         {[c.actor, when(c.ts, lang), c.reason ? `“${c.reason}”` : null].filter(Boolean).join(" · ")}
-        {/* several saves collapsed into this net change (strings ask: "{n} saves") */}
-        {saves > 1 ? <span className="tabular-nums" data-testid="change-saves"> · ×{n(saves)}</span> : null}
+        {/* several saves collapsed into this net change ("3 kayıt") */}
+        {saves > 1 ? <span className="tabular-nums" data-testid="change-saves"> · {t("moderation.changes.saves", { n: n(saves) })}</span> : null}
       </span>
     </li>
   );
