@@ -1171,19 +1171,24 @@ async def accept(
 async def restore(session: AsyncSession, prior_id: int, actor: User) -> dict[str, Any]:
     """P19-S-03 undo: the suggestion goes back to open. A dismissal's -3 evidence and an acceptance's +2 are taken
     back (their decision observations are deleted, so the next prior recompute sees the memory as before), an
-    acceptance's LEARNED rule is switched off, a snooze ends. Audited ``suggestion.restore``; 409 when there is
-    nothing to undo."""
+    acceptance's LEARNED rule is deleted (#112: "the constraint is gone", no disabled leftover in the Preferences
+    tab and a re-accept writes exactly one rule), a snooze ends. Audited ``suggestion.restore`` (``before`` keeps
+    the rule's id and shape); 409 when there is nothing to undo."""
     p = await _prior(session, prior_id)
     fb = (await _feedback_state(session, p.term_id)).get((p.subject_type, p.subject_key, p.attribute, p.value))
     if fb is None or fb.action == "RESTORE":
         raise LearningError(409, "the suggestion is open; there is no decision to undo")
     undone = {"ACCEPT": "accepted", "REJECT": "dismissed", "SNOOZE": "snoozed"}[fb.action]
-    disabled: int | None = None
+    deleted: int | None = None
+    rule_shape: dict[str, Any] | None = None
     if fb.action == "ACCEPT" and fb.constraint_id is not None:
         rule = await session.get(ConstraintRow, fb.constraint_id)
-        if rule is not None and rule.enabled:
-            rule.enabled = False
-            disabled = rule.id
+        if rule is not None:
+            rule_shape = {"kind": rule.kind, "params": rule.params, "weight": rule.weight, "enabled": rule.enabled}
+            deleted = rule.id
+            fb.constraint_id = None  # the FK is SET NULL; cleared here so the flush order cannot matter
+            await session.delete(rule)
+            await session.flush()
     await session.execute(
         delete(LearnedObservation).where(
             LearnedObservation.source_table == "suggestion_feedback", LearnedObservation.source_id == fb.id
@@ -1197,13 +1202,20 @@ async def restore(session: AsyncSession, prior_id: int, actor: User) -> dict[str
         "suggestion.restore",
         "suggestion",
         p.id,
-        before={"state": undone, "feedback_id": fb.id, "constraint_id": fb.constraint_id},
-        after={**_scope_of(p), "state": "open", "disabled_constraint_id": disabled},
+        before={"state": undone, "feedback_id": fb.id, "constraint_id": deleted, "rule": rule_shape},
+        after={**_scope_of(p), "state": "open", "deleted_constraint_id": deleted},
         actor=actor,
         term_id=p.term_id,
     )
     _forget(p.term_id)
-    return {"id": p.id, "state": "open", "undone": undone, "disabled_constraint_id": disabled}
+    # ``disabled_constraint_id`` stays (always null) for clients built before #112
+    return {
+        "id": p.id,
+        "state": "open",
+        "undone": undone,
+        "deleted_constraint_id": deleted,
+        "disabled_constraint_id": None,
+    }
 
 
 async def reject(session: AsyncSession, prior_id: int, actor: User, *, reason: str | None = None) -> dict[str, Any]:
