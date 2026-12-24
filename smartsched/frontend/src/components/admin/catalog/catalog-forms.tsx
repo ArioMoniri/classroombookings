@@ -162,7 +162,7 @@ function FormShell({
             {/* #121: why a delete is refused, readable before pressing anything ("1 şube") */}
             {usage.data?.blocked ? (
               <span className="type-footnote text-label-2" data-testid="catalog-delete-hint">
-                {usageLines(usage.data, t).join(" · ")}
+                {t("catalog.blockedInline", { uses: usageLines(usage.data, t).join(" · ") })}
               </span>
             ) : null}
           </span>

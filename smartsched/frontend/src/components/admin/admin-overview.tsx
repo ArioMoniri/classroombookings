@@ -263,7 +263,7 @@ export function AdminOverview() {
                     <span id={`grp-${g.id}-title`} className="block pb-2">{label}</span>
                   ) : (
                     // the whole header is the toggle (44 px, aria-expanded) with the page count on the right; the
-                    // sr-only text names the count until a "{n} sayfa" string exists
+                    // sr-only text names the count ("{n} sayfa")
                     <button
                       type="button"
                       aria-expanded={open}
@@ -275,7 +275,7 @@ export function AdminOverview() {
                       <ChevronRight className={cn("size-4 shrink-0 text-label-3 transition-transform duration-(--dur-fast) motion-reduce:transition-none", open && "rotate-90")} aria-hidden />
                       <span id={`grp-${g.id}-title`} className="min-w-0 flex-1">{label}</span>
                       <span className="type-footnote font-normal text-label-2 tabular-nums" aria-hidden>{n(g.items.length)}</span>
-                      <span className="sr-only">{t("crbs.admin.sectionPages")}: {n(g.items.length)}</span>
+                      <span className="sr-only">{t("crbs.admin.pageCount", { n: n(g.items.length) })}</span>
                     </button>
                   )}
                 </h2>

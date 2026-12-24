@@ -95,9 +95,7 @@ export function MyClassesView() {
   const phoneTools = phone && tools ? <div className="flex flex-wrap gap-2" data-testid="my-classes-tools">{tools}</div> : null;
   // the sections: every day with a class, plus today (empty) when the week is the current one
   const days = w ? byDay(w.classes, isThisWeek ? w.today : null) : [];
-  // strings ask (r05-tickets.json): `myClasses.todayNoClasses` — until the key lands, the TR / EN text is inline like
-  // the file's other locale branches; drop-in once the key exists
-  const todayNoClasses = locale === "tr" ? "Bugün · ders yok" : "Today · no classes";
+  const todayNoClasses = t("myClasses.todayNoClasses");
   const weekNav = w ? (
     <>
       <Button variant="outline" aria-label={t("myClasses.prev")} className={cn("pointer-coarse:min-h-11", phone && "size-11 px-0")} onClick={() => go(w.prev)} data-testid="my-classes-prev">

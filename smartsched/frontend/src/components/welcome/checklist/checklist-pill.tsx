@@ -76,7 +76,7 @@ export function ChecklistPill({ collapsed }: { collapsed?: boolean }) {
     </Popover>
     {collapsed ? null : (
       <IconButton
-        label={t("welcome.check.hide")}
+        label={t("welcome.check.dismiss")}
         size="sm"
         className="absolute top-0 right-0 size-11 text-label-3 hover:text-label-1"
         onClick={actions.hide}

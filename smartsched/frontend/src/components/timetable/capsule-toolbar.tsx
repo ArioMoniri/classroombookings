@@ -258,9 +258,9 @@ export function CapsuleToolbar(p: CapsuleToolbarProps) {
                 </DropdownMenuRadioGroup>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
-              {/* FLT R4 #101: a running export shows its busy label here (common.loading until calendar.exporting exists) and is not restarted */}
-              <DropdownMenuItem onClick={() => p.onExport("week")} disabled={p.exporting === "week"} aria-busy={p.exporting === "week" ? true : undefined} data-testid="export-week">{p.exporting === "week" ? t("common.loading") : t("calendar.exportWeek")}</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => p.onExport("term")} disabled={p.exporting === "term"} aria-busy={p.exporting === "term" ? true : undefined} data-testid="export-term">{p.exporting === "term" ? t("common.loading") : t("calendar.exportTerm")}</DropdownMenuItem>
+              {/* FLT R4 #101: a running export shows its busy label here and is not restarted */}
+              <DropdownMenuItem onClick={() => p.onExport("week")} disabled={p.exporting === "week"} aria-busy={p.exporting === "week" ? true : undefined} data-testid="export-week">{p.exporting === "week" ? t("calendar.exporting") : t("calendar.exportWeek")}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => p.onExport("term")} disabled={p.exporting === "term"} aria-busy={p.exporting === "term" ? true : undefined} data-testid="export-term">{p.exporting === "term" ? t("calendar.exporting") : t("calendar.exportTerm")}</DropdownMenuItem>
               <DropdownMenuItem onClick={() => window.print()}>{t("calendar.print")}</DropdownMenuItem>
               <DropdownMenuItem onClick={p.onShortcuts}>{t("calendar.shortcuts")}</DropdownMenuItem>
             </DropdownMenuContent>

@@ -334,10 +334,10 @@ export function SuggestionCard({
       {/* phones (M-04): the three card menus are bottom sheets; nothing renders on tablets / desktops */}
       {phone && canAct ? (
         <>
-          <OptionSheet open={sheet === "weight"} onClose={() => setSheet(null)} title={t("learning.card.weightMenu")} testId="suggestion-weight-sheet">
+          <OptionSheet open={sheet === "weight"} onClose={() => setSheet(null)} title={t("learning.weight.title")} testId="suggestion-weight-sheet">
             {weightOptions}
           </OptionSheet>
-          <OptionSheet open={sheet === "snooze"} onClose={() => setSheet(null)} title={t("learning.card.snooze")} testId="suggestion-snooze-sheet">
+          <OptionSheet open={sheet === "snooze"} onClose={() => setSheet(null)} title={t("learning.snooze.title")} testId="suggestion-snooze-sheet">
             {snoozeOptions}
           </OptionSheet>
           <OptionSheet open={dismissing} onClose={closeReasons} title={t("learning.card.dismissWhy")} testId="suggestion-reject-sheet">
