@@ -75,3 +75,40 @@ describe("ScheduleRun.error (round-1 sweeper 2: the shared schema carries the ca
     expect(ScheduleRun.parse(base).error).toBeUndefined(); // an older server: run-view falls back to the light re-read
   });
 });
+
+// round-5 #70 re-test (FL-R5-ADM-017): /runs/7 lists five groups (four rule groups and the non-rule "no enrolment
+// given") whose counts add up to 297 while the backend's `exceptions_total` sums the rule groups only (271); the
+// headline shows the sum of what is listed. An older stored truth without groups keeps the backend's count.
+describe("#70: the headline count is the sum of the listed groups (the real /runs/7 shape)", () => {
+  const run7 = {
+    verdict: "exceptions", placed: 515, total: 530, unplaced: 15, hard_score: 100, broken: [], broken_count: 0, exceptions_total: 271,
+    exceptions: [
+      { cause: "D1", classes: 130, findings: 130, rule: true, label: { tr: "planlayıcının kilitlediği derslik sınıfa küçük", en: "the planner's locked room is too small or lacks a feature" } },
+      { cause: "D2", classes: 113, findings: 60, rule: true, label: { tr: "aynı saate sabitlenmiş iki dersin çakışması", en: "two classes the planning list fixes at the same time clash" } },
+      { cause: "week_split", classes: 15, findings: 15, rule: true, label: { tr: "kilitli ders başka derslikte", en: "a locked class uses another room" } },
+      { cause: "outside_pool", classes: 13, findings: 13, rule: true, label: { tr: "havuz dışı derslikte çakışma", en: "overlaps in rooms outside the room pool" } },
+      { cause: "missing_enrolment", classes: 26, findings: 26, rule: false, label: { tr: "öğrenci sayısı verilmemiş", en: "no enrolment given; a fallback size was used" } },
+    ],
+    unplaced_list: [], unplaced_count: 15,
+    headline: { tr: "515/530 ders yerleşti · kesin kurallar korundu; 271 kabul edilmiş istisna listelendi", en: "515 of 530 classes placed · hard rules held; 271 accepted exception(s) listed" },
+  };
+
+  it("five groups, one count: 130 + 113 + 15 + 13 + 26 = 297 in the headline and in 'Sorun'", async () => {
+    const { exceptionsShown, headlineOf, problemCount, truthOf } = await import("./run-truth");
+    const t = truthOf(run7)!;
+    const shown = exceptionsShown(t);
+    expect(shown.groups.map((g) => g.classes)).toEqual([130, 113, 15, 13, 26]);
+    expect(shown.total).toBe(297);
+    expect(headlineOf(t, "en")).toBe("515 of 530 classes placed · hard rules held; 297 accepted exception(s) listed");
+    expect(headlineOf(t, "tr")).toBe("515/530 ders yerleşti · kesin kurallar korundu; 297 kabul edilmiş istisna listelendi");
+    expect(problemCount(t)).toBe(297);
+  });
+
+  it("a stored truth without groups keeps the backend's count instead of saying 0", async () => {
+    const { exceptionsShown, headlineOf, problemCount, truthOf } = await import("./run-truth");
+    const t = truthOf({ ...run7, exceptions: [] })!;
+    expect(exceptionsShown(t)).toEqual({ groups: [], total: 271 });
+    expect(headlineOf(t, "en")).toContain("271 accepted exception(s)");
+    expect(problemCount(t)).toBe(271);
+  });
+});

@@ -189,10 +189,11 @@ export function truthOf(raw: unknown): RunTruth | null {
 
 /** The accepted exceptions as the report lists them, and their one count (round-3 #70: the headline said 403 while
  * the four lines under it added up to 479 - the backend's `exceptions_total` sums the rule groups only; the count
- * shown is always the sum of the groups shown). */
+ * shown is always the sum of the groups shown). Round-5 re-test: a stored truth without groups (before round 2)
+ * keeps the backend's count instead of "0 accepted exceptions" over an empty list. */
 export function exceptionsShown(truth: RunTruth): { groups: TruthException[]; total: number } {
   const groups = truth.exceptions;
-  return { groups, total: groups.reduce((a, g) => a + g.classes, 0) };
+  return { groups, total: groups.length ? groups.reduce((a, g) => a + g.classes, 0) : truth.exceptions_total };
 }
 
 /** The headline with the exception count of the listed groups (one number, #70). */
@@ -207,7 +208,7 @@ export function headlineOf(truth: RunTruth, lang: "tr" | "en"): string {
 /** The report's one problem count (round-2 T-R2-26, R2-M-04): the hard rules broken plus the accepted exceptions
  * the headline names - never the data-issues route's count next to the headline's. */
 export function problemCount(truth: RunTruth): number {
-  return truth.broken_count + (truth.exceptions.length ? exceptionsShown(truth).total : truth.exceptions_total);
+  return truth.broken_count + exceptionsShown(truth).total;
 }
 
 /** A broken rule's sentence in the UI language (round-2 T-R2-30, R2-M-18): the Turkish one when the backend sent it.

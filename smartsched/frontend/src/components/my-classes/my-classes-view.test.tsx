@@ -140,3 +140,71 @@ describe("Derslerim · today marker and phone toolbar", () => {
     vi.restoreAllMocks();
   });
 });
+
+// #64 re-test (FL-R5-ACA-002): a day without a class still gets its "Bugün" section in the current week, and on phones
+// the header holds only prev / next; reserve + "Takvime ekle" sit in the Bugün strip (this week) or under the list
+describe("Derslerim · today without a class, one-row phone header (#64)", () => {
+  const cls = (uid: string, date: string) => ({ uid, date, start: "09:00", end: "09:50", codes: ["PSY 278"], section: null, title: null, rooms: ["A-204"], week: 12 });
+  const stubPhone = (phone: boolean) => {
+    const real = window.matchMedia;
+    vi.spyOn(window, "matchMedia").mockImplementation((q: string) => ({ ...(typeof real === "function" ? real.call(window, q) : {}), matches: phone && q === "(max-width: 640px)", media: q, onchange: null, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false }) as MediaQueryList);
+  };
+
+  it("Thu 24 Dec has no class: the week still has exactly one aria-current=date heading, 'Bugün', and a 'ders yok' line in date order", async () => {
+    params.date = null;
+    const spy = await mount({ ...week([cls("a", "2026-12-21"), cls("b", "2026-12-22"), cls("c", "2026-12-23")]), today: "2026-12-24" });
+    await screen.findAllByTestId("my-class");
+    const current = document.querySelectorAll('[aria-current="date"]');
+    expect(current).toHaveLength(1);
+    expect(current[0]).toHaveTextContent("24 Aralık");
+    expect(current[0]).toHaveTextContent("Bugün");
+    expect(current[0]).toHaveClass("text-tint-text");
+    const today = screen.getByTestId("my-classes-day-2026-12-24");
+    expect(today).toHaveAttribute("data-today", "true");
+    expect(screen.getByTestId("my-classes-today-empty")).toHaveTextContent("Bugün · ders yok");
+    expect(today.querySelectorAll('[data-testid="my-class"]')).toHaveLength(0);
+    const order = [...document.querySelectorAll('[data-testid^="my-classes-day-"]')].map((s) => s.getAttribute("data-testid"));
+    expect(order).toEqual(["my-classes-day-2026-12-21", "my-classes-day-2026-12-22", "my-classes-day-2026-12-23", "my-classes-day-2026-12-24"]);
+    expect(screen.queryByTestId("my-classes-empty")).toBeNull();
+    spy.mockRestore();
+  });
+
+  it("another week never gets the empty today section", async () => {
+    params.date = "2027-01-04";
+    const spy = await mount(week([cls("a", "2027-01-05")], "2027-01-04"));
+    await screen.findByTestId("my-class");
+    expect(document.querySelectorAll('[aria-current="date"]')).toHaveLength(0);
+    expect(screen.queryByTestId("my-classes-today-empty")).toBeNull();
+    spy.mockRestore();
+  });
+
+  it("phone, this week: the header group holds only prev / next; reserve + 'Takvime ekle' sit in the Bugün strip", async () => {
+    stubPhone(true);
+    params.date = null;
+    const spy = await mount({ ...week([cls("a", "2026-12-21")]), today: "2026-12-24" });
+    const prev = await screen.findByTestId("my-classes-prev");
+    const header = prev.closest('[role="group"]')!;
+    expect(header.querySelectorAll("a, button")).toHaveLength(2);
+    expect(header.querySelector('[data-testid="my-classes-reserve"]')).toBeNull();
+    const tools = screen.getByTestId("my-classes-tools");
+    expect(screen.getByTestId("my-classes-day-2026-12-24")).toContainElement(tools);
+    expect(tools).toContainElement(screen.getByTestId("my-classes-reserve"));
+    expect(tools).toContainElement(screen.getByTestId("my-classes-ics"));
+    expect(screen.getByTestId("my-classes-reserve")).toHaveAttribute("href", "/reserve");
+    spy.mockRestore();
+    vi.restoreAllMocks();
+  });
+
+  it("phone, another week: the tools row follows the list (bottom of the page), with the week's Monday preselected", async () => {
+    stubPhone(true);
+    params.date = "2027-01-04";
+    const spy = await mount(week([cls("a", "2027-01-05")], "2027-01-04"));
+    await screen.findByTestId("my-class");
+    const tools = screen.getByTestId("my-classes-tools");
+    const day = screen.getByTestId("my-classes-day-2027-01-05");
+    expect(day.compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("my-classes-reserve")).toHaveAttribute("href", "/reserve?date=2027-01-04");
+    spy.mockRestore();
+    vi.restoreAllMocks();
+  });
+});
