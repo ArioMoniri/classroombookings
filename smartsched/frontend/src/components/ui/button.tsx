@@ -7,6 +7,11 @@
 // Legacy sizes (`default`, `icon*`) stay as aliases until every caller migrates; prefer `IconButton`.
 // 2026-10-16 (ui primitives touch): `variant="bare"` + `BareButton` (moved from components/shell/bare-button); the
 // coarse-pointer hit area is shared with Switch / Chip / SegmentedControl / DateField (ui/hit-area.ts).
+// Flow-loop R5 #114: `busy` — the state of a button whose request is running. Use `busy={isPending}` and never
+// `disabled={isPending}`: a focused element that becomes `disabled` is blurred by the browser and the keyboard user
+// lands on <body> (seven screens in round 5). `busy` sets aria-busy="true" + aria-disabled="true", swallows clicks,
+// Enter and Space (Base UI `focusableWhenDisabled`), keeps the element focusable and dims it like disabled. The label
+// stays the caller's (motion T1 gerund via `BusyLabel`); `busyProps()` in ui/busy-label spreads to this prop.
 import * as React from "react"
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
@@ -19,7 +24,7 @@ import { coarseHitArea } from "@/components/ui/hit-area"
 /* Touch: xs/sm stay 32/36 px tall (the coarse control scale) but their hit area is at least 44 × 44 (HIG);
    md/lg are already 44/48 on coarse pointers, so the ::after adds nothing there (ui/hit-area.ts). */
 const buttonVariants = cva(
-  "group/button relative inline-flex shrink-0 items-center justify-center bg-clip-padding font-medium tracking-[-0.003em] whitespace-nowrap select-none transition-[background-color,color,transform,opacity] duration-(--dur-fast) ease-(--spring-snappy) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 aria-invalid:outline-2 aria-invalid:outline-(--status-infeasible-border) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:stroke-[1.75] " + coarseHitArea,
+  "group/button relative inline-flex shrink-0 items-center justify-center bg-clip-padding font-medium tracking-[-0.003em] whitespace-nowrap select-none transition-[background-color,color,transform,opacity] duration-(--dur-fast) ease-(--spring-snappy) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 aria-disabled:opacity-45 aria-busy:cursor-progress aria-busy:active:scale-100 aria-invalid:outline-2 aria-invalid:outline-(--status-infeasible-border) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:stroke-[1.75] " + coarseHitArea,
   {
     variants: {
       variant: {
@@ -73,7 +78,22 @@ const buttonVariants = cva(
   }
 )
 
-type ButtonProps = ButtonPrimitive.Props & VariantProps<typeof buttonVariants>
+type ButtonProps = ButtonPrimitive.Props &
+  VariantProps<typeof buttonVariants> & {
+    /**
+     * The request behind this button is running: `aria-busy` + `aria-disabled`, clicks / Enter / Space ignored, dimmed,
+     * but still focusable (no `disabled` attribute), so focus never falls to <body> mid-request. Pass `busy={isPending}`
+     * instead of `disabled={isPending}`; `disabled` stays for "not allowed" (nothing to type, no permission).
+     */
+    busy?: boolean
+  }
+
+/** The Base UI props for the busy state (shared by Button, BareButton and IconButton). */
+function busyState(busy: boolean | undefined, disabled: boolean | undefined, focusableWhenDisabled: boolean | undefined) {
+  return busy
+    ? ({ "aria-busy": true, "data-busy": "", disabled: true, focusableWhenDisabled: true } as const)
+    : ({ disabled, focusableWhenDisabled } as const)
+}
 
 /** a font-weight utility (any variants) in the caller's classes: `bare` then keeps it instead of inheriting */
 const WEIGHT = /(^|\s)(?:[\w-]+:)*font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)(?=\s|$)/
@@ -92,8 +112,12 @@ function Button({
   variant = "default",
   size = variant === "bare" ? null : "md",
   shape = variant === "bare" ? null : "pill",
-  ...props
+  busy,
+  disabled,
+  focusableWhenDisabled,
+  ...rest
 }: ButtonProps) {
+  const props = { ...busyState(busy, disabled, focusableWhenDisabled), ...rest }
   if (variant === "bare") {
     const compose = (extra: string | undefined) =>
       cn(buttonVariants({ variant, size, shape }), !WEIGHT.test(extra ?? "") && "[font-weight:inherit]", extra)
@@ -133,7 +157,8 @@ const iconButtonSize = {
 } as const
 
 type IconButtonProps = Omit<ButtonPrimitive.Props, "aria-label" | "children"> &
-  Pick<VariantProps<typeof buttonVariants>, "variant" | "shape"> & {
+  Pick<VariantProps<typeof buttonVariants>, "variant" | "shape"> &
+  Pick<ButtonProps, "busy"> & {
     /** the accessible name; also the native tooltip. Required: an icon alone has no name. */
     label: string
     size?: keyof typeof iconButtonSize
@@ -142,13 +167,14 @@ type IconButtonProps = Omit<ButtonPrimitive.Props, "aria-label" | "children"> &
   }
 
 /** A square control with an icon only. `label` is required and becomes `aria-label` + `title`. */
-function IconButton({ className, label, size = "md", variant = "ghost", shape = "pill", title, children, ...props }: IconButtonProps) {
+function IconButton({ className, label, size = "md", variant = "ghost", shape = "pill", title, children, busy, disabled, focusableWhenDisabled, ...props }: IconButtonProps) {
   return (
     <ButtonPrimitive
       data-slot="icon-button"
       aria-label={label}
       title={title ?? label}
       className={cn(buttonVariants({ variant, shape }), "p-0", iconButtonSize[size], className)}
+      {...busyState(busy, disabled, focusableWhenDisabled)}
       {...props}
     >
       {children}
