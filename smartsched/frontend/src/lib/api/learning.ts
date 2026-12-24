@@ -102,7 +102,9 @@ export const learningApi = {
   reject: (id: number, reason?: string) => request(`/learning/suggestions/${id}/reject`, { method: "POST", body: { reason: reason || null }, silent: true }),
   snooze: (id: number, until: SnoozeUntil) => request(`/learning/suggestions/${id}/snooze`, { method: "POST", body: { until }, silent: true }),
   summary: (termId?: number | null) => request(`/learning/memory/summary`, { query: { term_id: termId ?? undefined }, schema: MemorySummary, silent: true }),
-  reset: (scope: ResetScope, value: number | null, reason: string) => request(`/learning/reset`, { method: "POST", body: { scope, value, reason }, schema: ResetRow, silent: true }),
+  /** FLT R5 #111: "Tümü" carries the typed word (`confirm_word`, checked server-side by #110); person / term send the reason only */
+  reset: (scope: ResetScope, value: number | null, reason: string, confirmWord?: string) =>
+    request(`/learning/reset`, { method: "POST", body: { scope, value, reason, ...(scope === "all" ? { confirm_word: confirmWord ?? "" } : {}) }, schema: ResetRow, silent: true }),
   resets: () => request(`/learning/resets`, { schema: z.array(ResetRow), silent: true }),
   undoReset: (id: number) => request(`/learning/resets/${id}/undo`, { method: "POST", schema: ResetRow, silent: true }),
   erase: (instructorId: number, reason: string) => request(`/learning/erase`, { method: "POST", body: { instructor_id: instructorId, reason }, schema: ResetRow, silent: true }),
@@ -148,7 +150,7 @@ export function useMemoryActions() {
   const qc = useQueryClient();
   const done = () => qc.invalidateQueries({ queryKey: ["learning"] });
   return {
-    reset: useMutation({ mutationFn: (v: { scope: ResetScope; value: number | null; reason: string }) => learningApi.reset(v.scope, v.value, v.reason), onSuccess: done }),
+    reset: useMutation({ mutationFn: (v: { scope: ResetScope; value: number | null; reason: string; confirmWord?: string }) => learningApi.reset(v.scope, v.value, v.reason, v.confirmWord), onSuccess: done }),
     undo: useMutation({ mutationFn: (id: number) => learningApi.undoReset(id), onSuccess: done }),
     erase: useMutation({ mutationFn: (v: { instructorId: number; reason: string }) => learningApi.erase(v.instructorId, v.reason), onSuccess: done }),
   };

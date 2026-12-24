@@ -43,7 +43,7 @@ vi.mock("@/lib/api/client", async (orig) => ({
   },
 }));
 
-import { WishSheet } from "./wish-sheet";
+import { WishSheet, sameSentence } from "./wish-sheet";
 
 const row = (request_id: number, label: string, start: number | null): Matching =>
   Matching.parse({
@@ -258,5 +258,41 @@ describe("Tercih ekle sheet", () => {
     await user.click(screen.getByTestId("wish-building-A"));
     await waitFor(() => expect(screen.getByTestId("wish-summary-item")).toHaveTextContent("PTL 102 §1: building A preferred"));
     expect(screen.queryByTestId("wish-preview-error")).toBeNull();
+  });
+});
+
+describe("a refused duplicate wish (FLT R5 #118 / #115)", () => {
+  beforeEach(() => {
+    state.posted = [];
+    state.previewed = [];
+    state.preview = previewOf;
+    state.rooms = () => fx.rooms;
+  });
+
+  it("EN: the sentence reads once, the server's lowercase copy is not repeated as a detail; the alert takes the focus", async () => {
+    const user = userEvent.setup();
+    state.reply = refuse(409, "duplicate_pending", "Bu tercih zaten gönderildi ve koordinatörün kararını bekliyor.", "this preference was already sent and is waiting for the coordinator");
+    renderSheet("en");
+    await user.click(await screen.findByTestId("wish-kind-building_preference"));
+    await user.click(await screen.findByTestId("wish-building-A"));
+    await user.click(screen.getByTestId("wish-submit"));
+    const alert = await screen.findByTestId("wish-error");
+    expect(alert.textContent!.match(/already sent/gi)).toHaveLength(1);
+    expect(alert).toHaveTextContent("This preference was already sent and is waiting for the coordinator.");
+    await waitFor(() => expect(document.activeElement).toBe(alert));
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("TR: identical texts show once too; a server text that says more stays as the detail", async () => {
+    const user = userEvent.setup();
+    state.reply = refuse(409, "duplicate_pending", "Bu tercih zaten gönderildi ve koordinatörün kararını bekliyor.", "dup");
+    renderSheet("tr");
+    await user.click(await screen.findByTestId("wish-kind-building_preference"));
+    await user.click(await screen.findByTestId("wish-building-A"));
+    await user.click(screen.getByTestId("wish-submit"));
+    const alert = await screen.findByTestId("wish-error");
+    expect(alert.textContent!.match(/zaten gönderildi/g)).toHaveLength(1);
+    expect(sameSentence("This preference was already sent and is waiting for the coordinator.", "this preference was already sent and is waiting for the coordinator", "en")).toBe(true);
+    expect(sameSentence("Bu tercih zaten gönderildi.", "Bu tercih zaten gönderildi; 2 ders için.", "tr")).toBe(false);
   });
 });
