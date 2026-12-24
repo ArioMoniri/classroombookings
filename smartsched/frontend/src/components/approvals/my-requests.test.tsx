@@ -132,3 +132,25 @@ describe("MyRequests (Taleplerim)", () => {
     expect(within(list.querySelector('[data-request-id="2"]')!).getByTestId("request-reason-line")).toHaveTextContent("Reason: Room unavailable: Bu saatte bölüm sınavı var.");
   });
 });
+
+// #65 (FL-R3-ACA-004, MOBILE.md M-04): on a phone the withdraw confirm is the bottom sheet, full width on every frame:
+// the entrance scales vertically only from the bottom edge (a uniform scale left 7 px gutters on the first frame).
+describe("withdraw confirm on a phone (M-04)", () => {
+  it("is a bottom sheet flush with the edges, with no horizontal scale in its entrance", async () => {
+    const real = window.matchMedia;
+    vi.spyOn(window, "matchMedia").mockImplementation((q: string) => ({ ...(typeof real === "function" ? real.call(window, q) : {}), matches: q === "(max-width: 640px)", media: q, onchange: null, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false }) as MediaQueryList);
+    state.rows = [req(1, "PENDING")];
+    renderMine();
+    await userEvent.click(await screen.findByTestId("my-request-1"));
+    await userEvent.click(screen.getByTestId("withdraw-1"));
+    const sheet = await screen.findByTestId("withdraw-confirm");
+    expect(sheet).toHaveAttribute("data-side", "bottom");
+    expect(sheet).toHaveAttribute("role", "alertdialog");
+    expect(sheet.className).toContain("inset-x-0!");
+    expect(sheet.className).toContain("bottom-0!");
+    expect(sheet.className).toContain("rounded-b-none!");
+    expect(sheet.className).not.toMatch(/data-starting-style:scale-\[/);
+    expect(sheet.className).toMatch(/data-starting-style:scale-y-\[0\.96\]/);
+    vi.restoreAllMocks();
+  });
+});
