@@ -12,6 +12,8 @@
  * (and after a 409 `scope_reduction`); a run whose only hard-rule breaks are forced moves lists them with their
  * reasons and needs its own tick (`confirm_forced_breaks`); the request is silent, so a 409 is never the global
  * "someone else changed it" toast.
+ * Round-3 #71: a week run on a term with no published run also says the published timetable will cover those weeks
+ * only, with the same tick; the scope block sits above the unplaced list so the tick is reached first on phones.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, Upload } from "lucide-react";
@@ -147,8 +149,11 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
   // round-2 T-R2-26 (R1-M-14): every unplaced class from the truth's list; the diagnoses' labels only for a truth
   // stored before the list existed
   const unplaced = partial ? (truth?.unplaced_list.length ? truth.unplaced_list.map((u) => u.label) : [...new Set(run.diagnosis.filter((d) => sectionOf(d) === "unplaced").flatMap((d) => d.event_labels))]) : [];
-  // a week run replacing a published run: the weeks outside it leave the published timetable - an explicit tick
-  const needsScope = (weeks.length > 0 && published !== null) || reduction !== null;
+  // a week run: the weeks outside it leave the published timetable (or never get one, #71) - an explicit tick
+  const needsScope = weeks.length > 0 || reduction !== null;
+  const weeksText = weekList(weeks, tr ? "tr" : "en");
+  // "3. haftayı" / "3. ve 4. haftaları": the accusative of the week list
+  const weeksAcc = weeksText.replace(/haftalar$/, "haftaları").replace(/hafta$/, "haftayı");
   const forcedList = forcedRefusal?.breaks ?? (truth?.broken ?? []).filter((b) => b.explained).map((b) => ({ rule: b.rule, message: brokenText(b, tr), reason: b.reason }));
   const needsForced = forcedList.length > 0;
   const blocked = (Boolean(partial) && !partialOk) || (needsScope && !scopeOk) || (needsForced && !forcedOk);
@@ -192,6 +197,30 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
               <li key={e.key} className="text-status-warning-fg">{t(`glass.report.exc.${e.key}`, { n: n(e.n), rules: (e.rules ?? []).join(", ") })}</li>
             ))}
           </ul>
+          {needsScope ? (
+            <div role={reduction ? "alert" : undefined} className="grid gap-1.5 rounded-xl bg-status-warning px-3 py-2 type-callout text-status-warning-fg" data-testid="publish-scope-reduction">
+              <p className="font-medium">
+                {reduction
+                  ? t(reduction.activeId ? "runs.publish.scopeLessActive" : "runs.publish.scopeLess", { weeks: weekList(reduction.weeksLost, tr ? "tr" : "en"), active: reduction.activeId ?? "" })
+                  : published !== null
+                    ? t("runs.publish.weeksOnly")
+                    : tr
+                      ? `Bu çalıştırma yalnız ${weeksAcc} kapsıyor; yayımlanınca diğer haftalarda program olmaz.`
+                      : `This run covers only ${weeksText}; once published, the other weeks have no timetable.`}
+              </p>
+              {reduction && reduction.newWeeks.length && reduction.activeId ? (
+                <p className="type-footnote text-label-1">{t("runs.publish.scopeDetail", { id: reduction.runId ?? run.id, weeks: weekList(reduction.newWeeks, tr ? "tr" : "en"), active: reduction.activeId, n: reduction.weeksLost.length })}</p>
+              ) : reduction?.message && tr ? (
+                <p className="type-footnote text-label-1">{reduction.message}</p>
+              ) : null}
+              <label className="flex min-h-11 items-center gap-2 text-label-1 pointer-fine:min-h-0">
+                <Checkbox checked={scopeOk} onCheckedChange={(v) => setScopeOk(Boolean(v))} data-testid="publish-scope-ack" />
+                {weeks.length && published === null && !reduction
+                  ? tr ? "Evet, yalnız bu haftalar yayımlansın" : "Yes, publish only these weeks"
+                  : t(weeks.length ? (published !== null ? "runs.publish.scopeAckWeeksActive" : "runs.publish.scopeAckWeeks") : published !== null ? "runs.publish.scopeAckActive" : "runs.publish.scopeAck", { weeks: weeks.length ? weeksText : "", active: published ?? "" })}
+              </label>
+            </div>
+          ) : null}
           {partial ? (
             <div className="grid gap-2 rounded-xl bg-status-warning px-3 py-2" data-testid="publish-partial">
               <p className="type-callout font-medium text-status-warning-fg">
@@ -205,24 +234,6 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
               <label className="flex min-h-11 items-center gap-2 type-callout text-label-1 pointer-fine:min-h-0">
                 <Checkbox checked={partialOk} onCheckedChange={(v) => setPartialOk(Boolean(v))} data-testid="publish-partial-ack" />
                 {tr ? "Eksik derslerle yayımlamayı onaylıyorum" : "I confirm publishing without these classes"}
-              </label>
-            </div>
-          ) : null}
-          {needsScope ? (
-            <div role={reduction ? "alert" : undefined} className="grid gap-1.5 rounded-xl bg-status-warning px-3 py-2 type-callout text-status-warning-fg" data-testid="publish-scope-reduction">
-              <p className="font-medium">
-                {reduction
-                  ? t(reduction.activeId ? "runs.publish.scopeLessActive" : "runs.publish.scopeLess", { weeks: weekList(reduction.weeksLost, tr ? "tr" : "en"), active: reduction.activeId ?? "" })
-                  : t("runs.publish.weeksOnly")}
-              </p>
-              {reduction && reduction.newWeeks.length && reduction.activeId ? (
-                <p className="type-footnote text-label-1">{t("runs.publish.scopeDetail", { id: reduction.runId ?? run.id, weeks: weekList(reduction.newWeeks, tr ? "tr" : "en"), active: reduction.activeId, n: reduction.weeksLost.length })}</p>
-              ) : reduction?.message && tr ? (
-                <p className="type-footnote text-label-1">{reduction.message}</p>
-              ) : null}
-              <label className="flex min-h-11 items-center gap-2 text-label-1 pointer-fine:min-h-0">
-                <Checkbox checked={scopeOk} onCheckedChange={(v) => setScopeOk(Boolean(v))} data-testid="publish-scope-ack" />
-                {t(weeks.length ? (published !== null ? "runs.publish.scopeAckWeeksActive" : "runs.publish.scopeAckWeeks") : published !== null ? "runs.publish.scopeAckActive" : "runs.publish.scopeAck", { weeks: weeks.length ? weekList(weeks, tr ? "tr" : "en") : "", active: published ?? "" })}
               </label>
             </div>
           ) : null}

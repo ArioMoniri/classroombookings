@@ -86,3 +86,14 @@ export function eventFilter(model: Pick<CalendarModel, "rooms">, f: CalendarFilt
   const ef = roomQuery ? { ...f, query: "" } : f;
   return (e) => (rooms === null || rooms.has(e.room)) && eventPasses(ef, e);
 }
+
+/**
+ * Enter in the search (round-1 R1-S-26, round-3 #68): the chip to land on among the week's matches, chosen from the
+ * model rather than the DOM - the day board shows one day and virtualises its room columns, so the match may not be
+ * rendered yet. The current day's earliest class first, then the earliest of the week.
+ */
+export function searchTarget(events: readonly CalEvent[], day: number): CalEvent | null {
+  if (!events.length) return null;
+  const rank = (e: CalEvent) => (e.day === day ? 0 : 1);
+  return [...events].sort((a, b) => rank(a) - rank(b) || a.day - b.day || a.sp - b.sp || a.room - b.room)[0] ?? null;
+}

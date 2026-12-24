@@ -187,15 +187,68 @@ export function truthOf(raw: unknown): RunTruth | null {
   };
 }
 
+/** The accepted exceptions as the report lists them, and their one count (round-3 #70: the headline said 403 while
+ * the four lines under it added up to 479 - the backend's `exceptions_total` sums the rule groups only; the count
+ * shown is always the sum of the groups shown). */
+export function exceptionsShown(truth: RunTruth): { groups: TruthException[]; total: number } {
+  const groups = truth.exceptions;
+  return { groups, total: groups.reduce((a, g) => a + g.classes, 0) };
+}
+
+/** The headline with the exception count of the listed groups (one number, #70). */
+export function headlineOf(truth: RunTruth, lang: "tr" | "en"): string {
+  const head = lang === "tr" ? truth.headline.tr : truth.headline.en || truth.headline.tr;
+  if (truth.verdict !== "exceptions") return head;
+  const { total } = exceptionsShown(truth);
+  const num = lang === "tr" ? total.toLocaleString("tr-TR") : total.toLocaleString("en-US");
+  return head.replace(/\d[\d.,]*(?=\s+(?:kabul edilmiş istisna|accepted exception))/, num);
+}
+
 /** The report's one problem count (round-2 T-R2-26, R2-M-04): the hard rules broken plus the accepted exceptions
  * the headline names - never the data-issues route's count next to the headline's. */
 export function problemCount(truth: RunTruth): number {
-  return truth.broken_count + truth.exceptions_total;
+  return truth.broken_count + (truth.exceptions.length ? exceptionsShown(truth).total : truth.exceptions_total);
 }
 
-/** A broken rule's sentence in the UI language (round-2 T-R2-30, R2-M-18): the Turkish one when the backend sent it. */
+/** A broken rule's sentence in the UI language (round-2 T-R2-30, R2-M-18): the Turkish one when the backend sent it.
+ * Round-3 #69: the planner check's "… placed in B203 in week(s) [1]" kept an English " in " before the Turkish week. */
 export function brokenText(b: { message: string; message_tr?: string | null }, tr: boolean): string {
-  return tr ? (b.message_tr ?? b.message) : b.message;
+  if (!tr) return b.message;
+  return (b.message_tr ?? b.message).replace(/ in (?=\d+\. hafta|\d+\.,? )/g, ", ").replace(/ in (?=[^ ]+ · \d+\. hafta)/g, ", ");
+}
+
+export interface BrokenGroup {
+  rule: string;
+  /** classes (distinct requests when the entries carry them, else entries) */
+  classes: number;
+  /** the first class named, e.g. "ING 202 §10" */
+  example: string;
+}
+
+/** Broken rules grouped by rule (round-3 #69: the solver reports one entry per room × week, 200 bullets for one
+ * rule): count and the first class, most frequent first. */
+export function brokenGroups(broken: readonly TruthBroken[], tr: boolean): BrokenGroup[] {
+  const groups = new Map<string, { ids: Set<number>; entries: number; example: string }>();
+  for (const b of broken) {
+    const g = groups.get(b.rule) ?? { ids: new Set<number>(), entries: 0, example: exampleOf(brokenText(b, tr)) };
+    for (const id of b.request_ids) g.ids.add(id);
+    g.entries += 1;
+    groups.set(b.rule, g);
+  }
+  return [...groups.entries()].map(([rule, g]) => ({ rule, classes: g.ids.size || g.entries, example: g.example })).sort((a, b) => b.classes - a.classes);
+}
+
+const LABEL = /(?:§|\b[A-ZÇĞİÖŞÜ]{2,5} ?\d{3}\b)/;
+
+/** The class a finding names: "ING 202 §10: locked to …" → the head; "A102 · 3. hafta Pzt P1: PHAR 240 §1, …" → the
+ * first class after the cell. */
+function exampleOf(message: string): string {
+  const i = message.indexOf(": ");
+  const head = i >= 0 ? message.slice(0, i) : message;
+  if (LABEL.test(head) && !/\bP\d|hafta|week/.test(head)) return head.trim();
+  const tail = i >= 0 ? message.slice(i + 2) : message;
+  const first = tail.split(/,|;| ↔ | vs /)[0]?.trim() ?? "";
+  return (LABEL.test(first) ? first : head.trim()).slice(0, 60);
 }
 
 /** The run's truth: the summary's (fresh) wins over the stored one. */
