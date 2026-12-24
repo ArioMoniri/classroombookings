@@ -109,8 +109,20 @@ def notice_payload(notice: Notice, lang: str, mode: str, base: str) -> dict[str,
     return {k: v for k, v in out.items() if k in (*FULL_KEYS, "event", "lang", "mode", "link")}
 
 
-def _what(payload: dict[str, Any]) -> str:
-    """``A 102, 19.02.2026 P1 08:30-09:10`` from the structured facts (the same shape approvals.summary builds)."""
+def day_label(d: date, lang: str) -> str:
+    """#113: the reader's date order: TR ``25.12.2026``, EN ``25 Dec 2026`` (the UI shows "Fri 25 Dec")."""
+    if lang_of(lang) == "tr":
+        return f"{d:%d.%m.%Y}"
+    from app.services.bookings_i18n import format_pattern
+
+    return format_pattern(d, "d MMM yyyy", "en")
+
+
+def what_label(payload: dict[str, Any], lang: str | None = "tr") -> str:
+    """``A 102, 19.02.2026 P1 08:30-09:10`` (TR) / ``A 102, 19 Feb 2026 P1 08:30-09:10`` (EN) from the structured
+    facts ``room``, ``dates`` (ISO), ``periods`` (the shape ``approvals.summary`` builds); a range reads
+    ``25.12.2026 - 27.12.2026 (3 tarih)`` / ``25 Dec 2026 - 27 Dec 2026 (3 dates)``."""
+    lang = lang_of(lang)
     dates: list[date] = []
     for raw in payload.get("dates") or []:
         try:
@@ -135,9 +147,10 @@ def _what(payload: dict[str, Any]) -> str:
     else:
         span = ", ".join(one(p) for p in periods)
     if len(dates) == 1:
-        when = f"{dates[0]:%d.%m.%Y}"
+        when = day_label(dates[0], lang)
     elif dates:
-        when = f"{dates[0]:%d.%m.%Y} - {dates[-1]:%d.%m.%Y} ({len(dates)})"
+        unit = "tarih" if lang == "tr" else "dates"
+        when = f"{day_label(dates[0], lang)} - {day_label(dates[-1], lang)} ({len(dates)} {unit})"
     else:
         when = ""
     room = str(payload.get("room") or "").strip()
@@ -161,7 +174,7 @@ def render(payload: dict[str, Any]) -> tuple[str, str]:
         from app.services.approvals import reason_text
 
         reason = reason_text(payload.get("reason_code"), payload.get("reason_note"), lang)
-    body = FULL[event][lang].format(what=_what(payload), reason=reason)
+    body = FULL[event][lang].format(what=what_label(payload, lang), reason=reason)
     if link:
         body = f"{body}\n{link}"
     return TITLE, body

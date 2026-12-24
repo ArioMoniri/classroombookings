@@ -64,6 +64,7 @@ from app.services import notify_dispatch as nd
 from app.services.bookings_calendar import CalendarError, date_infos, holidays_by_date, term_info
 from app.services.bookings_perms import SKIP_APPROVAL, Access, load_access
 from app.services.bookings_settings import get_value
+from app.services.channels import text as ctext
 from app.services.events import publish_event
 
 DECIDE = "approvals.decide"
@@ -474,19 +475,22 @@ async def add_workdays(session: AsyncSession, term_id: int, start: date, days: i
     return d
 
 
+def lead_time_messages(lead: int, earliest: date) -> tuple[str, str]:
+    """(English, Turkish) of the lead-time refusal; the date in each reader's order (#113)."""
+    en_day, tr_day = ctext.day_label(earliest, "en"), ctext.day_label(earliest, "tr")
+    en = f"requests for this room are made at least {lead} working day(s) ahead (from {en_day})"
+    tr = f"bu oda için talep en az {lead} iş günü önceden yapılır ({tr_day} ve sonrası)"
+    return en, tr
+
+
 async def check_lead_time(session: AsyncSession, need: Need, term_id: int, d: date) -> None:
     lead = int(need.snapshot.get("lead_time_workdays") or 0)
     if lead <= 0:
         return
     earliest = await add_workdays(session, term_id, await bsvc.today(session), lead)
     if d < earliest:
-        raise _err(
-            409,
-            "lead_time",
-            f"requests for this room are made at least {lead} working day(s) ahead (from {earliest:%d.%m.%Y})",
-            f"bu oda için talep en az {lead} iş günü önceden yapılır ({earliest:%d.%m.%Y} ve sonrası)",
-            earliest=earliest.isoformat(),
-        )
+        en, tr = lead_time_messages(lead, earliest)
+        raise _err(409, "lead_time", en, tr, earliest=earliest.isoformat())
 
 
 async def _start_of(session: AsyncSession, b: Booking) -> datetime:
@@ -560,8 +564,12 @@ def _hm(t: Any) -> str:
     return f"{t:%H:%M}" if t is not None else ""
 
 
-async def summary(session: AsyncSession, room: Room, rows: list[Booking]) -> tuple[str, dict[str, Any]]:
-    """``A 201, 18.02.2026 P3-P5 10:10-12:30`` and the structured facts (room, dates, periods) of ``rows``."""
+async def summary(
+    session: AsyncSession, room: Room, rows: list[Booking], lang: str = "tr"
+) -> tuple[str, dict[str, Any]]:
+    """``A 201, 18.02.2026 P3-P5 10:10-12:30`` (``lang`` = the reader's language, #113: EN reads ``18 Feb 2026``)
+    and the structured facts (room, dates, periods) of ``rows``; :func:`_render` rebuilds the label per reader from
+    the facts, so callers with several readers pass the facts, not the text."""
     rows = sorted(rows, key=lambda b: (b.date, b.start_period, b.id))
     dates = sorted({b.date for b in rows})
     seen: dict[tuple[int, int], dict[str, Any]] = {}
@@ -577,20 +585,6 @@ async def summary(session: AsyncSession, room: Room, rows: list[Booking]) -> tup
             "end_period": b.end_period,
         }
     periods = [seen[k] for k in sorted(seen)]
-    contiguous = all(b["start_period"] == a["end_period"] + 1 for a, b in zip(periods, periods[1:], strict=False))
-    if len(periods) == 1:
-        span = f"{periods[0]['name']} {periods[0]['start']}-{periods[0]['end']}"
-    elif periods and contiguous:
-        span = f"{periods[0]['name']}-{periods[-1]['name']} {periods[0]['start']}-{periods[-1]['end']}"
-    else:
-        span = ", ".join(f"{p['name']} {p['start']}-{p['end']}" for p in periods)
-    if len(dates) == 1:
-        when = f"{dates[0]:%d.%m.%Y}"
-    elif dates:
-        when = f"{dates[0]:%d.%m.%Y} - {dates[-1]:%d.%m.%Y} ({len(dates)} tarih / dates)"
-    else:
-        when = ""
-    what = f"{room.display_name}, {when} {span.replace('  ', ' ').strip()}".strip().rstrip(",")
     data = {
         "room_id": room.id,
         "room": room.display_name,
@@ -598,7 +592,7 @@ async def summary(session: AsyncSession, room: Room, rows: list[Booking]) -> tup
         "periods": periods,
         "booking_ids": [b.id for b in rows],
     }
-    return what, data
+    return ctext.what_label(data, lang), data
 
 
 TEXTS: dict[str, dict[str, tuple[str, str]]] = {
@@ -697,8 +691,14 @@ def check_reason(code: str | None, text: str | None) -> tuple[str | None, str | 
     return code, clean
 
 
-async def _render(session: AsyncSession, user: User, kind: str, **fmt: str) -> tuple[str, str, str]:
+async def _render(
+    session: AsyncSession, user: User, kind: str, *, facts: list[dict[str, Any]] | None = None, **fmt: str
+) -> tuple[str, str, str]:
+    """(title, body, language) for ``user``; ``facts`` (the ``summary`` data of each room) becomes ``{what}`` in the
+    reader's language (#113), so an English approver and a Turkish requester read their own date order."""
     lang = await mail._language(session, user)
+    if facts is not None:
+        fmt["what"] = "; ".join(ctext.what_label(f, lang) for f in facts)
     title_t, body_t = TEXTS[kind]["tr" if lang == "tr" else "en"]
     return title_t.format(**fmt), body_t.format(**fmt), lang
 
@@ -795,7 +795,6 @@ async def _send_requested(
     for _r, rm, rows, _u in entries:
         by_room.setdefault(rm.id, (rm, []))[1].extend(rows)
     parts = [await summary(session, rm, rows) for rm, rows in by_room.values()]
-    what = "; ".join(p[0] for p in parts)
     base = dict(parts[0][1])
     if len(parts) > 1:
         base["rooms"] = [p[1] for p in parts]
@@ -803,7 +802,12 @@ async def _send_requested(
     first = min((b for e in entries for b in e[2]), key=lambda b: (b.date, b.start_period))
     ids = sorted(e[0].id for e in entries)
     title, body, _lang = await _render(
-        session, approver, "approval.requested", who=audit.user_label(requester) or "-", what=what, note=""
+        session,
+        approver,
+        "approval.requested",
+        facts=[p[1] for p in parts],
+        who=audit.user_label(requester) or "-",
+        note="",
     )
     gid = scope[1] if scope[0] == "group" else None
     if gid is not None:
@@ -852,7 +856,7 @@ async def notify_approvers_withdrawn(
     of a submission withdrawn together, naming the span (``rows`` are the bookings of all of them)."""
     if not rows:
         return
-    what, base = await summary(session, room, rows)
+    _what, base = await summary(session, room, rows)
     first = min(rows, key=lambda b: (b.date, b.start_period))
     reqs = group or [req]
     ids = sorted(r.id for r in reqs)
@@ -869,7 +873,7 @@ async def notify_approvers_withdrawn(
         if u.id == requester.id:
             continue
         title, body, _lang = await _render(
-            session, u, "approval.withdrawn.approver", who=audit.user_label(requester) or "-", what=what
+            session, u, "approval.withdrawn.approver", facts=[base], who=audit.user_label(requester) or "-"
         )
         await nd.dispatch(
             session,
@@ -919,8 +923,8 @@ async def notify_requester(
     rows = [b for r in reqs for b in await bookings_of(session, r)]
     if not rows:
         return
-    what, base = await summary(session, room, rows)
     lang = await mail._language(session, user)
+    _what, base = await summary(session, room, rows, lang)
     alt_s = alt[0] if lang == "tr" else alt[1]
     note = f" {'Not' if lang == 'tr' else 'Note'}: {req.note}" if req.note else ""
     reason = reason_text(req.reason_code, req.note, lang) if kind == "approval.rejected" else ""
@@ -928,8 +932,8 @@ async def notify_requester(
         session,
         user,
         kind,
+        facts=[base],
         who=audit.user_label(actor) or "SmartSched",
-        what=what,
         note=note,
         alt=alt_s,
         reason=reason,
