@@ -3,17 +3,25 @@
  * /admin — the Kurulum index (docs/design/v3/ia-simplify-2026-12.md §3.3, §4.2): "Ayarlarda ara", the readiness
  * checklist, then the six sections as two-line links (page + what it holds). Rare content (the installer's server
  * checks, the bookings export, the version line) sits under a closed "Gelişmiş" fold, remembered per user.
+ *
+ * ENH R4 #104 (progressive disclosure): the six groups are 44 px header buttons with their page counts; below
+ * 1280 px they start collapsed, on a desktop only the groups with an open checklist step start expanded, and
+ * "Tümünü göster" opens every group. The choice is remembered per user (localStorage, like the fold); the search
+ * results ignore the collapse.
  */
 import { tourAnchorFor } from "@/components/welcome/tour/anchors";
 import { CheckCircle2, ChevronRight, Circle, Download, Settings2 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useState, useSyncExternalStore, type SyntheticEvent } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore, type SyntheticEvent } from "react";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useMediaQuery } from "@/components/ui/use-media-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppVersion, useSetupRequirements, useSetupStatus } from "@/lib/api/crbs";
 import { usePermissions, type AdminGroupId } from "@/lib/permissions";
 import { useI18n } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { PageTitle, SectionTitle } from "./kit";
 import { SECTION_ICONS } from "./nav-items";
 import { RequirementsList } from "./requirements-list";
@@ -72,6 +80,71 @@ export function useAdvancedFold(userId: number | string | null | undefined): [bo
   return [open, onToggle];
 }
 
+/* ------------------------------------------------------------------------- ENH R4 #104: group folds */
+
+/** localStorage key of the per-user group choices (`{"people": true, "calendar": false}`) */
+export const groupsStorageKey = (userId: number | string | null | undefined) => `smartsched.admin.groups.${userId ?? "anon"}`;
+
+const GROUPS_EVENT = "smartsched:admin-groups";
+/** the two-column desktop index (ia-simplify §3.3): groups with an open checklist step start expanded there */
+const DESKTOP_XL = "(min-width: 1280px)";
+
+type GroupFolds = Partial<Record<AdminGroupId, boolean>>;
+
+function readGroupsRaw(key: string): string {
+  try {
+    return window.localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function parseGroups(raw: string): GroupFolds {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: GroupFolds = {};
+    for (const [k, v] of Object.entries(parsed)) if (typeof v === "boolean") out[k as AdminGroupId] = v;
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/** The remembered open/closed choice per group (undefined = the default rule decides), and the two writers. */
+export function useGroupFolds(userId: number | string | null | undefined): { folds: GroupFolds; setFold: (id: AdminGroupId, open: boolean) => void; setFolds: (ids: readonly AdminGroupId[], open: boolean) => void } {
+  const key = groupsStorageKey(userId);
+  const raw = useSyncExternalStore(
+    useCallback((onChange: () => void) => {
+      window.addEventListener("storage", onChange);
+      window.addEventListener(GROUPS_EVENT, onChange);
+      return () => {
+        window.removeEventListener("storage", onChange);
+        window.removeEventListener(GROUPS_EVENT, onChange);
+      };
+    }, []),
+    () => readGroupsRaw(key),
+    () => "",
+  );
+  const folds = useMemo(() => parseGroups(raw), [raw]);
+  const setFolds = useCallback(
+    (ids: readonly AdminGroupId[], open: boolean) => {
+      const next: GroupFolds = { ...parseGroups(readGroupsRaw(key)) };
+      for (const id of ids) next[id] = open;
+      try {
+        window.localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        /* storage full or blocked: the groups keep their current state for this visit */
+      }
+      window.dispatchEvent(new Event(GROUPS_EVENT));
+    },
+    [key],
+  );
+  const setFold = useCallback((id: AdminGroupId, open: boolean) => setFolds([id], open), [setFolds]);
+  return { folds, setFold, setFolds };
+}
+
 const rowClass = "flex items-center gap-3 px-4 py-3 outline-hidden hover:bg-fill-3 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-(--focus)";
 
 export function AdminOverview() {
@@ -88,6 +161,8 @@ export function AdminOverview() {
   const shown = filterSetupSections(groups, query, t);
   const searching = query.trim().length > 0;
   const matchCount = shown.reduce((acc, g) => acc + g.items.length, 0);
+  const desktop = useMediaQuery(DESKTOP_XL);
+  const { folds, setFold, setFolds } = useGroupFolds(userId);
   // CRBS Setup menu "Export" (Menu_model.php:149): the CSV export form lives on /my-bookings (UI gap audit #14)
   const canExport = can("system.export_bookings");
   const version = useAppVersion();
@@ -105,6 +180,12 @@ export function AdminOverview() {
       ]
     : [];
   const done = checks.filter((x) => x.done).length;
+  // ENH R4 #104: a group is open when the user said so; otherwise on a desktop when one of its pages is an open
+  // checklist step, never by default below 1280 px (phones and tablets see the headers and counts first)
+  const openSteps = new Set(checks.filter((x) => !x.done).map((x) => x.href));
+  const isOpen = (g: (typeof groups)[number]) => folds[g.id] ?? (desktop && g.items.some((s) => openSteps.has(s.href)));
+  const collapsed = searching ? [] : shown.filter((g) => !isOpen(g));
+  const totalRows = groups.reduce((acc, g) => acc + g.items.length, 0);
   // mobile-b phase 2 (CLS 0.40 at 390): the section list and the server checks depend on the permissions; until
   // they are known, one viewport-tall placeholder stands under the title instead of sections appearing one by one
   if (loading) {
@@ -165,32 +246,63 @@ export function AdminOverview() {
       ) : (
         // ≥ 1280: two columns so the six sections fit one 900 px screen; below, one column
         <div className="flex flex-col gap-6 xl:grid xl:grid-cols-2 xl:items-start" data-testid="setup-sections">
-          {shown.map((g) => (
-            <section key={g.id} id={`grp-${g.id}`} aria-labelledby={`grp-${g.id}-title`} data-tour={TOUR_GROUP[g.id]} data-testid={`setup-section-${g.id}`} className="scroll-mt-16">
-              <h2 id={`grp-${g.id}-title`} className="pb-2 type-headline font-medium text-label-1">
-                {t(GROUP_LABEL_KEY[g.id])}
-              </h2>
-              <Card variant="plain" className="py-0">
-                <ul>
-                  {g.items.map((s) => {
-                    const Icon = SECTION_ICONS[s.href] ?? Settings2;
-                    return (
-                      <li key={s.href} className="not-last:edge-hairline-b">
-                        <Link href={s.href} data-tour={tourAnchorFor(s.href)} data-testid={`setup-row-${s.id}`} className={rowClass}>
-                          <Icon className="size-4 shrink-0 text-label-2" aria-hidden />
-                          <span className="min-w-0 flex-1">
-                            <span className="block type-callout font-medium text-label-1">{t(s.labelKey)}</span>
-                            <span className="block type-footnote text-label-2">{t(s.descriptionKey)}</span>
-                          </span>
-                          <ChevronRight className="size-4 shrink-0 text-label-3" aria-hidden />
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </Card>
-            </section>
-          ))}
+          {collapsed.length > 0 ? (
+            <div className="-mb-4 flex justify-end xl:col-span-2">
+              <Button variant="ghost" size="sm" className="pointer-coarse:min-h-11" onClick={() => setFolds(groups.map((g) => g.id), true)} data-testid="setup-show-all">
+                {t("glass.report.showAll", { n: totalRows })}
+              </Button>
+            </div>
+          ) : null}
+          {shown.map((g) => {
+            const open = searching || isOpen(g);
+            const label = t(GROUP_LABEL_KEY[g.id]);
+            return (
+              <section key={g.id} id={`grp-${g.id}`} aria-labelledby={`grp-${g.id}-title`} data-tour={TOUR_GROUP[g.id]} data-testid={`setup-section-${g.id}`} className="scroll-mt-16">
+                <h2 className="type-headline font-medium text-label-1">
+                  {searching ? (
+                    <span id={`grp-${g.id}-title`} className="block pb-2">{label}</span>
+                  ) : (
+                    // the whole header is the toggle (44 px, aria-expanded) with the page count on the right; the
+                    // sr-only text names the count until a "{n} sayfa" string exists
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      aria-controls={`grp-${g.id}-list`}
+                      onClick={() => setFold(g.id, !open)}
+                      data-testid={`setup-group-${g.id}`}
+                      className={cn("-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 text-left outline-hidden select-none hover:bg-fill-3 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-(--focus)", open && "mb-1")}
+                    >
+                      <ChevronRight className={cn("size-4 shrink-0 text-label-3 transition-transform duration-(--dur-fast) motion-reduce:transition-none", open && "rotate-90")} aria-hidden />
+                      <span id={`grp-${g.id}-title`} className="min-w-0 flex-1">{label}</span>
+                      <span className="type-footnote font-normal text-label-2 tabular-nums" aria-hidden>{n(g.items.length)}</span>
+                      <span className="sr-only">{t("crbs.admin.sectionPages")}: {n(g.items.length)}</span>
+                    </button>
+                  )}
+                </h2>
+                {open ? (
+                  <Card variant="plain" className="py-0" id={`grp-${g.id}-list`}>
+                    <ul>
+                      {g.items.map((s) => {
+                        const Icon = SECTION_ICONS[s.href] ?? Settings2;
+                        return (
+                          <li key={s.href} className="not-last:edge-hairline-b">
+                            <Link href={s.href} data-tour={tourAnchorFor(s.href)} data-testid={`setup-row-${s.id}`} className={rowClass}>
+                              <Icon className="size-4 shrink-0 text-label-2" aria-hidden />
+                              <span className="min-w-0 flex-1">
+                                <span className="block type-callout font-medium text-label-1">{t(s.labelKey)}</span>
+                                <span className="block type-footnote text-label-2">{t(s.descriptionKey)}</span>
+                              </span>
+                              <ChevronRight className="size-4 shrink-0 text-label-3" aria-hidden />
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </Card>
+                ) : null}
+              </section>
+            );
+          })}
         </div>
       )}
       {searching ? null : (

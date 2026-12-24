@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SETTINGS_INDEX, settingsHref } from "./settings-index";
-import { SETTINGS_TAB_REDIRECTS, settingsRedirect } from "./settings-redirects";
+import { PERSONAL_FALLBACKS, SETTINGS_TAB_REDIRECTS, settingsRedirect } from "./settings-redirects";
 import { PERSONAL_TABS } from "./settings-view";
 
 const APP = join(process.cwd(), "src/app/(app)");
@@ -44,5 +44,22 @@ describe("settings redirects", () => {
       const card = SETTINGS_INDEX.find((c) => c.legacyTab === tab && settingsHref(c) === href);
       expect(card, `${tab}: ${href} is a card of the index`).toBeDefined();
     }
+  });
+
+  // ENH R4 #105: a booker's old link never lands on the admin refusal page
+  it("without the target page's permission the old tab lands on the person's own page (Tercihler, Profil)", () => {
+    const none = () => false;
+    const all = () => true;
+    expect(settingsRedirect("general", none)).toBe("/settings");
+    expect(settingsRedirect("email", none)).toBe("/profile#notifications");
+    expect(settingsRedirect("integrations", none)).toBe("/profile?calendar=1");
+    expect(settingsRedirect("solver", none)).toBe("/settings");
+    expect(settingsRedirect("users", none)).toBe("/settings");
+    // admins and the permission-less call (the server page's "is this a legacy tab?" check) are unchanged
+    expect(settingsRedirect("general", all)).toBe("/admin/settings#general");
+    expect(settingsRedirect("email")).toBe("/admin/email");
+    expect(settingsRedirect("kisisel", none)).toBeNull();
+    for (const href of Object.values(PERSONAL_FALLBACKS)) expect(existsSync(join(APP, pathOf(href), "page.tsx")), href).toBe(true);
+    expect(readFileSync(join(process.cwd(), "src/components/admin/profile-view.tsx"), "utf8")).toContain('id="notifications"');
   });
 });

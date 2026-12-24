@@ -55,6 +55,7 @@ import { DEFAULT_ROOM_SORT, ROOM_SORTS, isRoomSort, readRoomSort, sortRooms, wri
 import { buildIcs, icsNow } from "./model/ics";
 import { densityFromPersonal, lensDirection, lensForKey, parseViewState, serializeViewState, weekInRun, type Lens, type Subject, type ViewState } from "./model/view-state";
 import { useCalendarActions } from "./use-calendar-actions";
+import { downloadExport } from "./export-download";
 import { useCalendarData } from "./use-calendar-data";
 import { StaleVeil, useDeferredView } from "./stale-veil";
 import { WeekScrubber } from "./week-scrubber";
@@ -214,6 +215,25 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   const [rememberedWeek, rememberWeek] = useRememberedWeek(runId);
   const liveWeek = vs.week ?? (model && rememberedWeek !== undefined && allWeeks.includes(rememberedWeek) ? rememberedWeek : weekInRun(runWeeks, allWeeks, todayPos?.week ?? null));
   const liveDay = vs.day || (todayPos && todayPos.week === liveWeek ? todayPos.day : 1);
+  // FLT R4 #101: the Excel export is a fetch + blob download with a busy state and the backend's own refusal text,
+  // never a new tab; one export at a time
+  const [exporting, setExporting] = useState<"week" | "term" | null>(null);
+  const exportRun = useCallback(
+    async (scope: "week" | "term") => {
+      if (runId === null || exporting) return;
+      setExporting(scope);
+      try {
+        await downloadExport(api.runs.exportUrl(runId, "xlsx", scope === "week" ? [liveWeek] : undefined), {
+          locale,
+          busyLabel: t("common.loading"),
+          fallbackName: `smartsched-run${runId}${scope === "week" ? `-hafta${liveWeek}` : ""}.xlsx`,
+        });
+      } finally {
+        setExporting(null);
+      }
+    },
+    [runId, exporting, liveWeek, locale, t],
+  );
   const { week, day, stale } = useDeferredView(liveWeek, liveDay);
   const mask = week >= 1 && week <= 31 ? 1 << (week - 1) : 0;
   const urlState = useMemo(() => ({ ...vs, week: model ? liveWeek : vs.week, day: liveDay }), [vs, model, liveWeek, liveDay]);
@@ -987,7 +1007,8 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
               runs={data.runs}
               compare={vs.compare}
               onCompare={(id) => update({ compare: id })}
-              onExport={(scope) => runId !== null && window.open(api.runs.exportUrl(runId, "xlsx", scope === "week" ? [liveWeek] : undefined), "_blank")}
+              onExport={(scope) => void exportRun(scope)}
+              exporting={exporting}
               onShortcuts={() => setShortcuts(true)}
               onSearch={() => {
                 setSidebarOpen(true);

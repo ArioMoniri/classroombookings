@@ -21,10 +21,14 @@ vi.mock("@/components/bookings/use-booking-format", () => ({ useProfileLanguage:
 vi.mock("./booking-weekly", () => ({ BookingWeekly: () => null }));
 
 import { AdminGate } from "./admin-gate";
-import { AdminOverview, advancedStorageKey } from "./admin-overview";
+import { AdminOverview, advancedStorageKey, groupsStorageKey } from "./admin-overview";
 
 const ALL = [...SETUP_PERMISSIONS, "planning.view", "planning.edit", "planning.admin", "audit.view", "system.export_bookings"];
 const ui = (node: React.ReactNode) => render(<I18nProvider initialLocale="tr">{node}</I18nProvider>);
+/** jsdom: every media query is false (a phone / tablet); `desktop` answers "(min-width: 1280px)" with true */
+function viewport(desktop: boolean) {
+  vi.spyOn(window, "matchMedia").mockImplementation((q: string) => ({ matches: desktop && q.includes("1280"), media: q, onchange: null, addListener: () => undefined, removeListener: () => undefined, addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => false }) as MediaQueryList);
+}
 
 beforeEach(() => {
   nav.pathname = "/admin";
@@ -33,6 +37,7 @@ beforeEach(() => {
   state.loading = false;
   state.userId = 7;
   window.localStorage.clear();
+  vi.restoreAllMocks();
 });
 
 describe("AdminOverview", () => {
@@ -45,6 +50,8 @@ describe("AdminOverview", () => {
     // the tour anchors of the three groups the admin tour visits are kept (WG-05)
     expect(screen.getByTestId("setup-section-people")).toHaveAttribute("data-tour", "admin-group-users");
     expect(screen.getByTestId("setup-section-calendar")).toHaveAttribute("data-tour", "admin-group-timetable");
+    // ENH R4 #104: below 1280 px the groups start collapsed; the header opens its rows
+    fireEvent.click(screen.getByTestId("setup-group-calendar"));
     const holidays = screen.getByTestId("setup-row-holidays");
     expect(holidays).toHaveAttribute("href", "/admin/holidays");
     expect(holidays).toHaveTextContent("Tatiller");
@@ -73,6 +80,8 @@ describe("AdminOverview", () => {
     fireEvent.change(input, { target: { value: "yok böyle bir şey" } });
     expect(screen.getByTestId("setup-search-empty")).toHaveTextContent("Eşleşen ayar yok");
     fireEvent.change(input, { target: { value: "" } });
+    expect(screen.queryAllByTestId(/^setup-row-/)).toHaveLength(0);
+    fireEvent.click(screen.getByTestId("setup-show-all"));
     expect(screen.getAllByTestId(/^setup-row-/).length).toBeGreaterThan(20);
     expect(screen.getByTestId("admin-advanced")).toBeInTheDocument();
   });
@@ -101,6 +110,58 @@ describe("AdminOverview", () => {
     d2.open = false;
     expect(() => fireEvent(d2, new Event("toggle"))).not.toThrow();
     spy.mockRestore();
+  });
+
+  // ENH R4 #104: progressive disclosure
+  it("on a phone the first screen shows the checklist and six 44 px group headers with counts, no rows until a header is tapped; the choice is remembered per user", () => {
+    const { unmount } = ui(<AdminOverview />);
+    expect(screen.getByRole("region", { name: /Rezervasyona hazırlık/ })).toBeInTheDocument();
+    const headers = screen.getAllByTestId(/^setup-group-/);
+    expect(headers).toHaveLength(6);
+    expect(screen.queryAllByTestId(/^setup-row-/)).toHaveLength(0);
+    for (const h of headers) {
+      expect(h).toHaveAttribute("aria-expanded", "false");
+      expect(h.className).toContain("min-h-11");
+    }
+    const people = screen.getByTestId("setup-group-people");
+    expect(people).toHaveAttribute("aria-controls", "grp-people-list");
+    expect(people).toHaveTextContent("Kişiler ve erişim");
+    expect(people).toHaveTextContent("5");
+    expect(screen.getByTestId("setup-section-people")).toHaveAccessibleName("Kişiler ve erişim");
+    fireEvent.click(people);
+    expect(people).toHaveAttribute("aria-expanded", "true");
+    expect(within(screen.getByTestId("setup-section-people")).getAllByTestId(/^setup-row-/)).toHaveLength(5);
+    expect(screen.queryByTestId("setup-row-holidays")).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem(groupsStorageKey(7)) ?? "{}")).toEqual({ people: true });
+    unmount();
+    ui(<AdminOverview />);
+    expect(screen.getByTestId("setup-group-people")).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("setup-group-rooms")).toHaveAttribute("aria-expanded", "false");
+    // "Tümünü göster (23)" opens every group and steps aside once nothing is collapsed
+    const all = screen.getByTestId("setup-show-all");
+    expect(all).toHaveTextContent(/Tümünü göster \(\d+\)/);
+    fireEvent.click(all);
+    expect(screen.getAllByTestId(/^setup-row-/).length).toBeGreaterThan(20);
+    expect(screen.queryByTestId("setup-show-all")).toBeNull();
+    // the search ignores the collapse
+    fireEvent.click(screen.getByTestId("setup-group-calendar"));
+    expect(screen.queryByTestId("setup-row-holidays")).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Ayarlarda ara" }), { target: { value: "tatil" } });
+    expect(screen.getByTestId("setup-row-holidays")).toBeInTheDocument();
+    expect(screen.queryAllByTestId(/^setup-group-/)).toHaveLength(0);
+  });
+
+  it("on a desktop only the groups with an open checklist step start expanded (holidays, weeks → Takvim; SMTP → Kurum)", () => {
+    viewport(true);
+    ui(<AdminOverview />);
+    const open = screen.getAllByTestId(/^setup-group-/).filter((h) => h.getAttribute("aria-expanded") === "true").map((h) => h.getAttribute("data-testid"));
+    expect(open).toEqual(["setup-group-calendar", "setup-group-organisation"]);
+    expect(screen.getByTestId("setup-row-holidays")).toBeInTheDocument();
+    expect(screen.queryByTestId("setup-row-users")).toBeNull();
+    // a remembered choice wins over the default
+    fireEvent.click(screen.getByTestId("setup-group-calendar"));
+    expect(screen.getByTestId("setup-group-calendar")).toHaveAttribute("aria-expanded", "false");
+    expect(JSON.parse(window.localStorage.getItem(groupsStorageKey(7)) ?? "{}")).toEqual({ calendar: false });
   });
 
   it("keeps the CLS placeholder while the permissions load", () => {
