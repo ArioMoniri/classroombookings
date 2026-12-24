@@ -11,7 +11,7 @@
 import { CalendarSync, ChevronLeft, ChevronRight, CircleSlash, DoorOpen, Eye, Info, LayoutGrid, Layers, List, ListChecks, Printer, Search, SlidersHorizontal, Trash2, Wrench, X, Zap } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useId, useMemo, useReducer, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,6 +58,27 @@ import { SlotDisplaySheet } from "@/components/settings/slot-display";
 type Display = "day" | "room";
 type Lens = "grid" | "free";
 type Scope = "day" | "week";
+
+/**
+ * ENH R3 #62: the toolbar for the person. Phones and tablets: one compact row and the filters sheet. Desktop bookers
+ * (no planning.view): the week, the free cells and one primary action: Çizelge/Boş saatler, prev · date · next (Bugün in
+ * the date popover) and one "Diğer" button that opens the same sheet (≤ 6 controls). Planners and administrators keep
+ * the full working surface.
+ */
+export type ToolbarMode = "compact" | "simple" | "full";
+export function toolbarMode(planner: boolean, compact: boolean): ToolbarMode {
+  if (compact) return "compact";
+  return planner ? "full" : "simple";
+}
+
+/**
+ * FLT R3 #61: every toolbar change is a `router.replace`, so a /bookings visit was one history entry and back after
+ * "Göster" left for the previous page. Applying the sheet pushes one entry when the filters changed while it was open
+ * (back returns to the unfiltered grid); an unchanged sheet pushes nothing.
+ */
+export function filtersApplyHistory(openedSearch: string, currentSearch: string): "push" | "none" {
+  return openedSearch === currentSearch ? "none" : "push";
+}
 
 export function BookingsView() {
   const { t } = useI18n();
@@ -134,8 +155,8 @@ export function BookingsView() {
   const phone = useIsPhone();
   const compact = useIsCompact();
   const [filtersOpen, setFiltersOpen] = useState(false);
-  // R1 #24: the phone's free-slot list for a 480-row block gets a room search ("606" → C 606)
-  const [roomQuery, setRoomQuery] = useState("");
+  // #61: the URL when the sheet opened; "Göster" pushes one history entry when the filters changed meanwhile
+  const openedSearch = useRef("");
   const lens: Lens = (params.get("lens") as Lens | null) ?? opening.lens;
   const baseScope: Scope = opening.scope;
   const scope: Scope = params.get("scope") === "week" ? "week" : params.get("scope") === "day" ? "day" : baseScope;
@@ -205,6 +226,35 @@ export function BookingsView() {
     },
     [openRoom],
   );
+
+  // #61 / #62 toolbar handlers
+  // memoised: as a plain call between the hooks it made the React Compiler treat the state setters as reactive
+  const mode = useMemo(() => toolbarMode(planner, compact), [planner, compact]);
+  // the handlers below run on user events only and read the live URL from window.location: reading the `params` /
+  // `pathname` hook values here made the React Compiler treat the setters as reactive (preserve-manual-memoization)
+  const openFilters = () => {
+    openedSearch.current = window.location.search.replace(/^\?/, "");
+    setFiltersOpen(true);
+  };
+  const applyFilters = () => {
+    setFiltersOpen(false);
+    const current = window.location.search.replace(/^\?/, "");
+    if (filtersApplyHistory(openedSearch.current, current) === "push") {
+      const path = window.location.pathname;
+      // native history (Next syncs the router): the entry below is the grid as it was, the top one the filtered grid
+      window.history.replaceState(null, "", `${path}${openedSearch.current ? `?${openedSearch.current}` : ""}`);
+      window.history.pushState(null, "", `${path}${current ? `?${current}` : ""}`);
+    }
+  };
+  // R1 #24: the phone's free-slot list for a 480-row block gets a room search ("606" → C 606); #61: in the URL (?q=),
+  // so back undoes it with the other filters (native replaceState per keystroke: no RSC round trip)
+  const roomQuery = params.get("q") ?? "";
+  const setRoomQuery = (v: string) => {
+    const next = new URLSearchParams(window.location.search);
+    if (v) next.set("q", v);
+    else next.delete("q");
+    window.history.replaceState(null, "", `${window.location.pathname}${next.size ? `?${next.toString()}` : ""}`);
+  };
 
   const weekById = useMemo(() => new Map((dates.data?.weeks ?? []).map((w) => [w.id, w])), [dates.data]);
   const slotByKey = useMemo(() => new Map((g?.slots ?? []).map((x) => [slotKey(x), x])), [g?.slots]);
@@ -295,8 +345,7 @@ export function BookingsView() {
   const resetFilters = () => {
     setSelected(new Set());
     setDepartment("all");
-    setRoomQuery("");
-    setParams({ display: null, scope: null, group: null, term: null, room: null });
+    setParams({ display: null, scope: null, group: null, term: null, room: null, q: null });
   };
   const navPrev = (
     <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.prevDay") : t("crbs.toolbar.prevWeek")} disabled={!g?.nav.prev} onClick={() => setParams({ date: g?.nav.prev })} data-testid="nav-prev">
@@ -521,15 +570,28 @@ export function BookingsView() {
             <Skeleton className="h-(--control-h-md) min-w-0 flex-1 rounded-full" />
           )}
           {navNext}
-          <ToolbarButton size="md" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog" className="shrink-0" data-testid="filters-open">
+          <ToolbarButton size="md" onClick={openFilters} aria-haspopup="dialog" className="shrink-0" data-testid="filters-open">
             <SlidersHorizontal aria-hidden />
             {/* E2EB-F09: at 320 px the label took the date chip's room ("2."); below 22.5rem it is icon-only, the
                 name stays for screen readers */}
             <span className="max-[22.5rem]:sr-only">{activeFilters ? t("reserve.filters.openCount", { n: activeFilters }) : t("reserve.filters.open")}</span>
           </ToolbarButton>
         </Toolbar>
+      ) : mode === "simple" ? (
+        <Toolbar placement="inline" data-print-hide className="sticky top-2 z-30 h-auto w-full flex-wrap justify-start gap-2 rounded-3xl p-1.5 md:rounded-full" aria-label={t("crbs.toolbar.label")} data-testid="bookings-toolbar" data-mode="simple">
+          {lensControl()}
+          <div className="flex items-center gap-1">
+            {navPrev}
+            {g ? <DatePicker {...datePickerProps(g)} size="sm" onToday={goToday} /> : <Skeleton className="h-(--control-h-sm) w-48 rounded-full" />}
+            {navNext}
+          </div>
+          <ToolbarButton className="ml-auto" onClick={openFilters} aria-haspopup="dialog" data-testid="toolbar-more">
+            <SlidersHorizontal aria-hidden />
+            {activeFilters ? `${t("glass.shell.more")} · ${activeFilters}` : t("glass.shell.more")}
+          </ToolbarButton>
+        </Toolbar>
       ) : (
-        <Toolbar placement="inline" data-print-hide className="sticky top-2 z-30 h-auto w-full flex-wrap justify-start gap-2 rounded-3xl p-1.5 md:rounded-full" aria-label={t("crbs.toolbar.label")} data-testid="bookings-toolbar">
+        <Toolbar placement="inline" data-print-hide className="sticky top-2 z-30 h-auto w-full flex-wrap justify-start gap-2 rounded-3xl p-1.5 md:rounded-full" aria-label={t("crbs.toolbar.label")} data-testid="bookings-toolbar" data-mode="full">
           {lensControl()}
           {displayControl()}
           <div className="flex items-center gap-1">
@@ -552,15 +614,15 @@ export function BookingsView() {
         </Toolbar>
       )}
 
-      {!compact && display === "day" && groups.length > 1 ? (
+      {mode === "full" && display === "day" && groups.length > 1 ? (
         <nav aria-label={t("crbs.toolbar.groups")} data-print-hide className="-mx-1 overflow-x-auto px-1 scrollbar-thin" data-testid="group-tabs">
           {groupControl()}
         </nav>
       ) : null}
 
-      <DepartmentBar grid={g} value={department} onChange={setDepartment} mine={myDepartment} termId={g?.term.id} onRoomInfo={(id) => openRoom(id)} part={compact ? "strip" : "all"} />
+      <DepartmentBar grid={g} value={department} onChange={setDepartment} mine={myDepartment} termId={g?.term.id} onRoomInfo={(id) => openRoom(id)} part={mode === "full" ? "all" : "strip"} />
 
-      <Sheet open={compact && filtersOpen} onOpenChange={setFiltersOpen}>
+      <Sheet open={mode !== "full" && filtersOpen} onOpenChange={(open) => (open ? openFilters() : setFiltersOpen(false))}>
         <SheetContent side={phone ? "bottom" : "right"} className="gap-0 data-[side=bottom]:max-h-[92dvh] data-[side=right]:sm:max-w-md" data-testid="filters-sheet">
           <SheetHeader className="px-5 pt-5">
             <SheetTitle className="type-title-3">{t("reserve.filters.title")}</SheetTitle>
@@ -607,15 +669,16 @@ export function BookingsView() {
                 {t("reserve.filters.reset")}
               </Button>
             ) : null}
-            <Button className="ml-auto min-w-32" onClick={() => setFiltersOpen(false)} data-testid="filters-apply">
+            <Button className="ml-auto min-w-32" onClick={applyFilters} data-testid="filters-apply">
               {t("reserve.filters.apply")}
             </Button>
           </div>
         </SheetContent>
       </Sheet>
 
+      {/* FLT R3 #59: said once per page load; the book sheet adds only what changes for the person */}
       {timetableMissing(g) ? (
-        <Alert tone="warning" testId="grid-no-timetable">
+        <Alert tone="warning" testId="grid-no-timetable" once>
           {t("wave1.grid.noTimetable")}
         </Alert>
       ) : null}
