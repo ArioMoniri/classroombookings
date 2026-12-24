@@ -2,6 +2,7 @@
 
 import { Check, History, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { focusAfter } from "@/components/bookings/focus-after";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Badge } from "@/components/ui/badge";
 import { BusyGlyph } from "@/components/ui/busy-label";
@@ -65,7 +66,7 @@ function ItemRow({ item, onDecide, busy }: { item: ReviewItem; onDecide: (d: Dec
   const done = decisionLabel(item, c);
   const memory = memoryOf(item);
   return (
-    <li className="space-y-1 py-2" data-testid={`review-${item.id}`}>
+    <li className="space-y-1 py-2" data-testid={`review-${item.id}`} data-open={item.blocking && !item.decision ? "1" : undefined}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 text-sm">
           <p className="type-callout font-medium text-label-1">{item.title}</p>
@@ -116,6 +117,7 @@ function ItemRow({ item, onDecide, busy }: { item: ReviewItem; onDecide: (d: Dec
             variant="outline"
             className="pointer-coarse:min-h-11"
             disabled={busy}
+            data-action="accept"
             onClick={() => {
               const changed = item.kind === "mapping" ? field !== String(item.current?.field ?? "") : item.kind === "classification" ? kind !== item.current?.kind : false;
               if (editable && changed) onDecide({ id: item.id, action: "edit", value: item.kind === "mapping" ? { field } : { kind } });
@@ -152,6 +154,20 @@ export function ReviewPanel({ review, busy, onDecide }: { review: ReviewOut; bus
   // "accept all blocking" covers the items decided here; AI rows are decided in the rows panel
   const acceptable = open.filter((it) => it.kind !== "ai_rows");
   const c = useOnboardingCopy();
+  // FLT R4 #94: the server's `saved` count of the last decision post stays on screen as the confirmation (the GET
+  // that follows has none), and the bulk button unmounts once nothing is open: focus goes to the next open item's
+  // Onayla, else to "Farkı göster", never to <body>
+  const [saved, setSaved] = useState<number | null>(null);
+  const [seenSaved, setSeenSaved] = useState<number | null | undefined>(undefined);
+  if (review.saved !== seenSaved) {
+    // state adjusted during render (not in an effect): the count of the last post is kept once the GET without it lands
+    setSeenSaved(review.saved);
+    if (review.saved) setSaved(review.saved);
+  }
+  const acceptAll = () => {
+    onDecide(acceptable.map((it) => ({ id: it.id, action: "accept" })));
+    focusAfter(["[data-testid='onboarding-review'] li[data-open] button[data-action='accept']", "[data-testid='onboarding-diff-button']"], 0);
+  };
 
   return (
     <Card data-testid="onboarding-review">
@@ -164,13 +180,16 @@ export function ReviewPanel({ review, busy, onDecide }: { review: ReviewOut; bus
               {t("onboarding.blocking", { count: open.length })}
             </Badge>
             {acceptable.length ? (
-              <Button size="sm" className="pointer-coarse:min-h-11" disabled={busy} onClick={() => onDecide(acceptable.map((it) => ({ id: it.id, action: "accept" })))}>
+              <Button size="sm" className="pointer-coarse:min-h-11" disabled={busy} onClick={acceptAll} data-testid="review-accept-all">
                 {t("onboarding.acceptAll")}
               </Button>
             ) : null}
           </span>
         </CardTitle>
         <p className="type-callout text-label-2">{t("onboarding.reviewHint", { threshold: Math.round(review.threshold * 100) })}</p>
+        <p role="status" className={saved ? "type-footnote text-label-1" : "sr-only"} data-testid="review-saved">
+          {saved ? c.decisionsSaved(saved) : ""}
+        </p>
       </CardHeader>
       <CardContent className="space-y-4">
         {review.errors.length ? <p className="type-callout text-status-infeasible-fg">{review.errors.join("; ")}</p> : null}
@@ -212,15 +231,16 @@ export function PlanTermFields({ value, onChange }: { value: { code: string; nam
     <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))]">
       <label className="grid gap-1 type-footnote font-medium text-label-2">
         {t("onboarding.termCode")}
-        <Input value={value.code} onChange={(e) => onChange({ ...value, code: e.target.value })} data-testid="term-code" />
+        {/* FLT R4 #98 (M-02): 44 px on touch like the page's other controls; the 16 px text comes from Input */}
+        <Input className="pointer-coarse:h-11" value={value.code} onChange={(e) => onChange({ ...value, code: e.target.value })} data-testid="term-code" />
       </label>
       <label className="grid gap-1 type-footnote font-medium text-label-2">
         {t("onboarding.termName")}
-        <Input value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} />
+        <Input className="pointer-coarse:h-11" value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} data-testid="term-name" />
       </label>
       <label className="grid gap-1 type-footnote font-medium text-label-2">
         {t("onboarding.weekCount")}
-        <Input type="number" min={1} max={60} value={value.weekCount} onChange={(e) => onChange({ ...value, weekCount: Number(e.target.value) || 1 })} />
+        <Input className="pointer-coarse:h-11" type="number" min={1} max={60} value={value.weekCount} onChange={(e) => onChange({ ...value, weekCount: Number(e.target.value) || 1 })} data-testid="term-weeks" />
       </label>
     </div>
   );

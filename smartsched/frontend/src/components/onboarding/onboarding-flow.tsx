@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AiNotice } from "@/components/admin/ai/ai-kit";
 import { AiUsageBanner } from "@/components/admin/ai/my-ai-usage";
@@ -23,6 +24,15 @@ import { ReviewPanel } from "./review-panel";
 import { RowsPanel, rowsKey } from "./rows-panel";
 import { councilKey, useCouncilJob } from "./use-council-job";
 
+/** One line per refused file (FLT R4 #96 / #87): the server joins several refusals with "; " or newlines. */
+export function refusalLines(text: string): string {
+  return text
+    .split(/\n|;\s+(?=[^\s;]+\.[A-Za-z0-9]{2,5}:)/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
 /**
  * Universal onboarding: drop any files -> the Ingestion Council reads them one by one (live progress per
  * file and agent) -> review the low-confidence items -> commit into a term.
@@ -30,23 +40,15 @@ import { councilKey, useCouncilJob } from "./use-council-job";
 export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number | null } = {}) {
   const { t, n, locale } = useI18n();
   const qc = useQueryClient();
+  const router = useRouter();
   const [jobId, setJobIdState] = useState<number | null>(initialJobId);
-  // the job lives in the address: /onboarding/<id> (its own route, T-R2-20) or ?job=<id> (T-R1-26): a reload or a
-  // shared link reopens it. window.history, not the router: the page needs no Suspense boundary and the URL
-  // change re-renders nothing else
+  // the job lives in the address: /onboarding/<id>, its own route (T-R2-20); ?job=<id> links (T-R1-26) still open.
+  // FLT R4 #93: a bare `history.replaceState` was overwritten when the app router re-synced window.history on its
+  // own navigations, so the address stayed "/onboarding": the router itself navigates (no scroll jump); the job
+  // snapshot is already in the query cache, so the route's screen opens on it without a loading gap.
   const setJobId = (id: number | null) => {
     setJobIdState(id);
-    try {
-      const url = new URL(window.location.href);
-      if (/\/onboarding\/\d+\/?$/.test(url.pathname)) {
-        url.pathname = id === null ? url.pathname.replace(/\/\d+\/?$/, "") : url.pathname.replace(/\d+\/?$/, String(id));
-        url.searchParams.delete("job");
-      } else if (id === null) url.searchParams.delete("job");
-      else url.searchParams.set("job", String(id));
-      window.history.replaceState(window.history.state, "", url);
-    } catch {
-      /* no history API (tests): state only */
-    }
+    router.replace(id === null ? "/onboarding" : `/onboarding/${id}`, { scroll: false });
   };
   useEffect(() => {
     // The job id comes from the address after hydration (the server does not know it): a deferred
@@ -86,8 +88,10 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
       setJobId(created.id);
       setResult(null);
     } catch (e) {
-      // a coded AI refusal (422 / 429: quota, guard) reads in the user's words, like the Studio's (write-it.tsx)
-      setError(aiRefusalText(e, pairLang(locale)) ?? problemText(e, locale) ?? (e instanceof Error ? e.message : String(e)));
+      // a coded AI refusal (422 / 429: quota, guard) reads in the user's words, like the Studio's (write-it.tsx).
+      // FLT R4 #96: the request is silent (no generic "Sunucu bu isteği kabul etmedi" toast on top); a refusal that
+      // names several files is shown one line per file under the drop zone
+      setError(refusalLines(aiRefusalText(e, pairLang(locale)) ?? problemText(e, locale) ?? (e instanceof Error ? e.message : String(e))));
     } finally {
       setBusy(false);
     }
@@ -105,6 +109,9 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
         setFollow((f) => f + 1);
       }
       await qc.invalidateQueries({ queryKey: councilKey(jobId) });
+      // FLT R4 #94: the job's status changes (REVIEW → READY) once the last blocker is decided, which re-keys the
+      // review query; every review entry of the job is refetched so the badge and the capsule read the fresh counts
+      void qc.invalidateQueries({ queryKey: ["council-review", jobId] });
       void qc.invalidateQueries({ queryKey: memoryKey }); // the decisions are remembered for the next upload
     } finally {
       setBusy(false);
@@ -151,7 +158,7 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
           </li>
         ))}
       </ol>
-      {error ? <p className="type-callout text-status-infeasible-fg" role="alert">{error}</p> : null}
+      {error ? <p className="whitespace-pre-line type-callout text-status-infeasible-fg" role="alert" data-testid="onboarding-error">{error}</p> : null}
       {rerunning ? (
         <p role="status" className="flex items-center gap-2 type-callout text-label-1" data-testid="onboarding-rerun">
           <BusyGlyph /> {c.rerunning}

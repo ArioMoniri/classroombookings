@@ -204,9 +204,7 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
                   ? t(reduction.activeId ? "runs.publish.scopeLessActive" : "runs.publish.scopeLess", { weeks: weekList(reduction.weeksLost, tr ? "tr" : "en"), active: reduction.activeId ?? "" })
                   : published !== null
                     ? t("runs.publish.weeksOnly")
-                    : tr
-                      ? `Bu çalıştırma yalnız ${weeksAcc} kapsıyor; yayımlanınca diğer haftalarda program olmaz.`
-                      : `This run covers only ${weeksText}; once published, the other weeks have no timetable.`}
+                    : t("runs.publish.weeksCoverOnly", { weeks: tr ? weeksAcc : weeksText })}
               </p>
               {reduction && reduction.newWeeks.length && reduction.activeId ? (
                 <p className="type-footnote text-label-1">{t("runs.publish.scopeDetail", { id: reduction.runId ?? run.id, weeks: weekList(reduction.newWeeks, tr ? "tr" : "en"), active: reduction.activeId, n: reduction.weeksLost.length })}</p>
@@ -216,7 +214,7 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
               <label className="flex min-h-11 items-center gap-2 text-label-1 pointer-fine:min-h-0">
                 <Checkbox checked={scopeOk} onCheckedChange={(v) => setScopeOk(Boolean(v))} data-testid="publish-scope-ack" />
                 {weeks.length && published === null && !reduction
-                  ? tr ? "Evet, yalnız bu haftalar yayımlansın" : "Yes, publish only these weeks"
+                  ? t("runs.publish.scopeAckOnlyWeeks")
                   : t(weeks.length ? (published !== null ? "runs.publish.scopeAckWeeksActive" : "runs.publish.scopeAckWeeks") : published !== null ? "runs.publish.scopeAckActive" : "runs.publish.scopeAck", { weeks: weeks.length ? weeksText : "", active: published ?? "" })}
               </label>
             </div>

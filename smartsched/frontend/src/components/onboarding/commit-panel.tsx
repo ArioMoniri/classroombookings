@@ -45,6 +45,8 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
   const [onConflict, setOnConflict] = useState<"keep" | "take">("keep");
   const [baseline, setBaseline] = useState<BaselineTarget>({ mode: "auto" });
   const [diff, setDiff] = useState<CommitDryRun | null>(null);
+  // ENH R4 #106: a diff was shown once for this job (a changed input clears `diff`; the button then reads "Farkı yenile")
+  const [hadDiff, setHadDiff] = useState(false);
   const [diffBusy, setDiffBusy] = useState(false);
   const [diffError, setDiffError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -71,6 +73,7 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
     try {
       const d = await councilApi.dryRun(job.id, body());
       setDiff(d);
+      setHadDiff(true);
       return d;
     } catch (e) {
       setDiffError(problemText(e, locale) ?? (e instanceof Error ? e.message : String(e)));
@@ -88,11 +91,36 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
   const changed = (counts: Record<string, { create: number; update: number }> | null | undefined) =>
     Object.entries(counts ?? {}).filter(([, v]) => v.create || v.update);
   const disabled = busy || blocking > 0 || !term.code.trim() || !targetReady(baseline);
+  // ENH R4 #106 (F-08 order, Fark before Kaydet): "Farkı göster" is the primary action until a diff for the current
+  // inputs exists; then "Yaz" leads. Yaz stays enabled either way (its gate is the blocking count); the phone capsule
+  // carries the primary of the moment.
+  const diffLeads = !diff;
+  const diffLabel = !diff && hadDiff ? c.diffRefresh : c.diff;
   const resultRef = useRef<HTMLParagraphElement>(null);
   const hasResult = Boolean(result);
   useEffect(() => {
     if (hasResult) requestAnimationFrame(() => resultRef.current?.focus());
   }, [hasResult]);
+  // FLT R4 #97: the result's lines as text, for the list and for one live-region sentence joined with " · "
+  // (the on-page block read "…yazıldıKurallar: 39 yeni…" to a screen reader when it was the status itself)
+  const resultLines = (r: CommitOut): { entity: string | null; text: string }[] => {
+    const ch = changed(r.changes);
+    if (ch.length) return ch.map(([entity, v]) => ({ entity, text: c.resultLine(label(entity), n(v.create), n(v.update)) }));
+    // E2EB-F12: nothing new or changed, e.g. the same room list again: "87 derslik · değişiklik yok"
+    const same = Object.entries(r.changes ?? {}).filter(([, v]) => v.unchanged);
+    if (same.length) return same.map(([entity, v]) => ({ entity, text: c.resultSame(label(entity), n(v.unchanged)) }));
+    // an answer without `changes` (older backends): the writer's own per-entity counts
+    const general = Object.entries(r.general).filter(([k]) => k in c.entity);
+    if (general.length) return general.map(([k, v]) => ({ entity: k, text: `${label(k)}: ${n(v)}` }));
+    return [{ entity: null, text: t("onboarding.fastOnly") }];
+  };
+  const resultNotes = (r: CommitOut): string[] =>
+    [
+      r.general.merges_applied ? c.merges(n(r.general.merges_applied)) : null,
+      r.general.duplicates_skipped ? c.duplicatesSkipped(n(r.general.duplicates_skipped)) : null,
+      r.general.rows_rejected ? c.rowsRejected(n(r.general.rows_rejected)) : null,
+      r.general.rows_edited ? c.rowsEdited(n(r.general.rows_edited)) : null,
+    ].filter((x): x is string => !!x);
 
   return (
     <Card data-testid="onboarding-commit">
@@ -147,12 +175,12 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
 
         {/* ④ Fark */}
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" disabled={disabled || diffBusy} onClick={() => void runDiff()} data-testid="onboarding-diff-button">
+          <Button variant={diffLeads ? "default" : "outline"} className="pointer-coarse:min-h-11" disabled={disabled || diffBusy} onClick={() => void runDiff()} data-testid="onboarding-diff-button" data-primary={diffLeads ? "true" : undefined}>
             {diffBusy ? <BusyGlyph /> : null}
-            {c.diff}
+            {diffLabel}
           </Button>
           {/* ⑤ Kaydet */}
-          <BusyButton busy={busy || diffBusy} busyLabel={diffBusy ? c.commitPreparing : t("onboarding.commitButton")} data-testid="onboarding-commit-button" disabled={disabled || diffBusy} onClick={() => void askWrite()}>
+          <BusyButton variant={diffLeads ? "outline" : "default"} className="pointer-coarse:min-h-11" busy={busy || diffBusy} busyLabel={diffBusy ? c.commitPreparing : t("onboarding.commitButton")} data-testid="onboarding-commit-button" data-primary={diffLeads ? undefined : "true"} disabled={disabled || diffBusy} onClick={() => void askWrite()}>
             {t("onboarding.commitButton")}
           </BusyButton>
         </div>
@@ -207,56 +235,31 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
           </section>
         ) : null}
         {result ? (
-          <div className="rounded-lg p-3 edge-hairline" data-testid="onboarding-result" role="status">
+          <section className="rounded-lg p-3 edge-hairline" data-testid="onboarding-result" aria-labelledby={`result-${job.id}`}>
             {/* E2EB-F12: "Yaz" unmounts with the capsule; focus lands on the result, never on <body> */}
-            <p ref={resultRef} tabIndex={-1} className="font-medium text-label-1 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)" data-testid="onboarding-result-title">{t("onboarding.committed", { code: result.term_code })}</p>
-            {changed(result.changes).length ? (
-              <ul className="type-footnote text-label-2">
-                {changed(result.changes).map(([entity, v]) => (
-                  <li key={entity} data-entity={entity}>{c.resultLine(label(entity), n(v.create), n(v.update))}</li>
-                ))}
-              </ul>
-            ) : Object.values(result.changes ?? {}).some((v) => v.unchanged) ? (
-              // E2EB-F12: nothing new or changed, e.g. the same room list again: "87 derslik · değişiklik yok"
-              <ul className="type-footnote text-label-2">
-                {Object.entries(result.changes ?? {})
-                  .filter(([, v]) => v.unchanged)
-                  .map(([entity, v]) => (
-                    <li key={entity} data-entity={entity}>{c.resultSame(label(entity), n(v.unchanged))}</li>
-                  ))}
-              </ul>
-            ) : Object.keys(result.general).some((k) => k in c.entity) ? (
-              // an answer without `changes` (older backends): the writer's own per-entity counts
-              <ul className="type-footnote text-label-2">
-                {Object.entries(result.general)
-                  .filter(([k]) => k in c.entity)
-                  .map(([k, v]) => (
-                    <li key={k} data-entity={k}>{`${label(k)}: ${n(v)}`}</li>
-                  ))}
-              </ul>
-            ) : (
-              <p className="type-footnote text-label-2">{t("onboarding.fastOnly")}</p>
-            )}
-            {[
-              result.general.merges_applied ? c.merges(n(result.general.merges_applied)) : null,
-              result.general.duplicates_skipped ? c.duplicatesSkipped(n(result.general.duplicates_skipped)) : null,
-              result.general.rows_rejected ? c.rowsRejected(n(result.general.rows_rejected)) : null,
-              result.general.rows_edited ? c.rowsEdited(n(result.general.rows_edited)) : null,
-            ]
-              .filter(Boolean)
-              .map((line) => (
-                <p key={line} className="type-footnote text-label-2">{line}</p>
+            <p ref={resultRef} id={`result-${job.id}`} tabIndex={-1} className="font-medium text-label-1 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)" data-testid="onboarding-result-title">{t("onboarding.committed", { code: result.term_code })}</p>
+            <ul className="type-footnote text-label-2">
+              {resultLines(result).map((l) => (
+                <li key={l.entity ?? l.text} data-entity={l.entity ?? undefined}>{l.text}</li>
               ))}
+            </ul>
+            {resultNotes(result).map((line) => (
+              <p key={line} className="type-footnote text-label-2">{line}</p>
+            ))}
             <p className="type-footnote text-label-2" data-testid="onboarding-result-rules">{t("onboarding.rulesCreated", { count: result.constraints_total ?? result.constraints_created.length })}</p>
-          </div>
+            {/* FLT R4 #97: what a screen reader hears, one sentence with separators */}
+            <p className="sr-only" role="status" data-testid="onboarding-result-status">
+              {commitSummary([t("onboarding.committed", { code: result.term_code }), ...resultLines(result).map((l) => l.text), ...resultNotes(result), t("onboarding.rulesCreated", { count: result.constraints_total ?? result.constraints_created.length })])}
+            </p>
+          </section>
         ) : null}
         {/* R3-M-03 / MOBILE M-05: on a phone the page is long (review, rows, diff); "Yaz" floats above the tab bar
             with the number of decisions still open, and opens the same confirm as the button in the card */}
         {!result ? (
           <div className="fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-full p-1.5 pl-4 glass-chrome lg:hidden" data-testid="onboarding-commit-capsule">
             <span className="min-w-0 truncate type-callout text-label-1" aria-live="polite">{blocking ? c.capsulePending(blocking) : c.capsuleReady}</span>
-            <BusyButton busy={busy || diffBusy} busyLabel={diffBusy ? c.commitPreparing : t("onboarding.commitButton")} className="min-h-11" data-testid="onboarding-commit-capsule-button" disabled={disabled || diffBusy} onClick={() => void askWrite()}>
-              {t("onboarding.commitButton")}
+            <BusyButton busy={busy || diffBusy} busyLabel={diffBusy ? c.commitPreparing : t("onboarding.commitButton")} className="min-h-11" data-testid="onboarding-commit-capsule-button" data-action={diffLeads ? "diff" : "write"} disabled={disabled || diffBusy} onClick={() => void (diffLeads ? runDiff() : askWrite())}>
+              {diffLeads ? diffLabel : t("onboarding.commitButton")}
             </BusyButton>
           </div>
         ) : null}
@@ -295,6 +298,11 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
       </CardContent>
     </Card>
   );
+}
+
+/** The commit result as one live-region sentence (FLT R4 #97): lines joined with " · ", empties dropped. */
+export function commitSummary(parts: (string | null | undefined)[]): string {
+  return parts.map((p) => (p ?? "").trim()).filter(Boolean).join(" · ");
 }
 
 type TermFields = { code: string; name: string; weekCount: number };

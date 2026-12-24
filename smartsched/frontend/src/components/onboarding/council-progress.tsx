@@ -30,24 +30,42 @@ function readNotes(f: CouncilFile): string[] {
 
 const ICON = { DONE: CheckCircle2, SKIPPED: MinusCircle, FAILED: XCircle } as const;
 
-function StepChip({ agent, step }: { agent: string; step: CouncilStep | undefined }) {
+/** "3.344 ms" reads as "3,3 s" once a phase took a second or more (FLT R4 #97). */
+export function durationText(ms: number, n: (v: number, o?: Intl.NumberFormatOptions) => string): string {
+  return ms >= 1000 ? `${n(ms / 1000, { maximumFractionDigits: 1 })} s` : `${n(ms)} ms`;
+}
+
+/** The phase chip's full sentence: "Alım: Bitti · 3,3 s" (label, colon, detail; no space before the colon). */
+export function phaseText(label: string, detail: string): string {
+  return `${label}: ${detail}`;
+}
+
+function StepChip({ agent, step, shown = [] }: { agent: string; step: CouncilStep | undefined; /** note lines the file's name cell already shows (FLT R4 #97): not repeated in the chip */ shown?: string[] }) {
   const { t, n } = useI18n();
   const c = useOnboardingCopy();
   const status = step?.status ?? "PENDING";
   const Icon = step && step.status !== "RUNNING" ? ICON[step.status] : null;
-  const detail = [step ? (c.status[step.status] ?? step.status) : t("onboarding.pending"), step?.duration_ms != null ? `${n(step.duration_ms)} ms` : null, step && step.input_tokens + step.output_tokens > 0 ? t("onboarding.tokens", { count: step.input_tokens + step.output_tokens }) : null, step?.message ?? null]
+  const message = (step?.message ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !shown.includes(l))
+    .join(" · ");
+  const detail = [step ? (c.status[step.status] ?? step.status) : t("onboarding.pending"), step?.duration_ms != null ? durationText(step.duration_ms, n) : null, step && step.input_tokens + step.output_tokens > 0 ? t("onboarding.tokens", { count: step.input_tokens + step.output_tokens }) : null, message || null]
     .filter(Boolean)
     .join(" · ");
+  const label = c.agent[agent] ?? agent;
+  // the sentence is the item's accessible name (and its tooltip); a visually hidden span broke into "alım : Bitti"
+  // for readers of the rendered text (FLT R4 #97)
   return (
     <li
       className={cn("inline-flex items-center gap-1 type-footnote", status === "FAILED" ? "text-status-infeasible-fg" : status === "DONE" ? "text-label-1" : "text-label-2")}
       data-testid={`step-${agent}`}
       data-status={status}
-      title={detail}
+      title={phaseText(label, detail)}
+      aria-label={phaseText(label, detail)}
     >
       {status === "RUNNING" ? <BusyGlyph className="size-3.5" /> : Icon ? <Icon aria-hidden className="size-3.5 stroke-[1.75]" /> : <CircleDashed aria-hidden className="size-3.5 stroke-[1.75]" />}
-      <span>{c.agent[agent] ?? agent}</span>
-      <span className="sr-only">: {detail}</span>
+      <span>{label}</span>
     </li>
   );
 }
@@ -98,7 +116,10 @@ export function CouncilProgress({ job }: { job: CouncilJob }) {
             </tr>
           </thead>
           <tbody>
-            {ordered(job.files).map(({ f, depth }) => (
+            {ordered(job.files).map(({ f, depth }) => {
+              const notes = readNotes(f);
+              const shown = [f.message ?? "", ...notes].filter(Boolean);
+              return (
               <tr key={f.index} className="align-top edge-hairline-b" data-testid={`file-${f.index}`} data-parent={f.parent ?? undefined}>
                 <td className="max-w-0 py-2 pr-2" style={{ paddingLeft: depth * 20 }}>
                   <span className="flex min-w-0 items-baseline gap-1.5">
@@ -114,7 +135,7 @@ export function CouncilProgress({ job }: { job: CouncilJob }) {
                     </span>
                   ) : null}
                   {f.message ? <span className="block type-footnote text-label-2">{f.message}</span> : null}
-                  {readNotes(f).map((line) => (
+                  {notes.map((line) => (
                     <span key={line} className="block type-footnote text-label-2" data-testid="file-read-note">{line}</span>
                   ))}
                 </td>
@@ -128,11 +149,12 @@ export function CouncilProgress({ job }: { job: CouncilJob }) {
                 <td className={cn("px-2 py-2 type-footnote", f.status === "FAILED" ? "text-status-infeasible-fg" : "text-label-1")} data-status={f.status}>{c.status[f.status] ?? f.status}</td>
                 <td className="px-2 py-2">
                   <ul className="flex flex-wrap gap-x-3 gap-y-1" aria-label={c.colPhase}>
-                    {FILE_AGENTS.map((a) => (a === "rules" && !f.rule_texts && !latest(f.steps, a) ? null : <StepChip key={a} agent={a} step={latest(f.steps, a)} />))}
+                    {FILE_AGENTS.map((a) => (a === "rules" && !f.rule_texts && !latest(f.steps, a) ? null : <StepChip key={a} agent={a} step={latest(f.steps, a)} shown={shown} />))}
                   </ul>
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

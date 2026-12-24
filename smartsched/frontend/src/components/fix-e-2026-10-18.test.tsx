@@ -117,7 +117,8 @@ describe("PER-F04: a Bahar file onto Güz is caught before Uygula", () => {
     const terms = [{ id: 1, name: "Güz 2026-27" }, { id: 2, name: "Bahar 2026" }];
     expect(seasonOf("bahar_derslik_planlama_listesi_v5")).toBe("spring");
     expect(seasonOf("GÜZ programı")).toBe("fall");
-    expect(termMismatch("bahar_derslik_planlama_listesi_v5.xlsx", terms[0], terms)).toEqual({ target: "Güz 2026-27", likely: { id: 2, name: "Bahar 2026" } });
+    // FLT R4 #100 adds the file's season to the hint (toMatchObject: the two PER-F04 fields are unchanged)
+    expect(termMismatch("bahar_derslik_planlama_listesi_v5.xlsx", terms[0], terms)).toMatchObject({ target: "Güz 2026-27", likely: { id: 2, name: "Bahar 2026" } });
     expect(termMismatch("bahar_derslik_planlama_listesi_v5.xlsx", terms[1], terms)).toBeNull();
     expect(termMismatch("planlama.xlsx", terms[0], terms)).toBeNull();
   });

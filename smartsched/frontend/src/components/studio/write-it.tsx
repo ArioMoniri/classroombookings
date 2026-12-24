@@ -164,9 +164,9 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
           {busy ? t("studio.write.reading") : t("studio.write.analyse")}
         </Button>
         {keyMissing ? (
-          // the visible reason the button is off; strings: FE-1 ask for a fuller "YZ kapalı — örneklerden birine dokunun"
+          // the visible reason the button is off (round-4 strings: `studio.write.analyseOff`)
           <span id="nl-analyse-reason" className="text-xs text-status-warning-fg" data-testid="nl-analyse-reason">
-            {t("settings.aiPolicy.off")}
+            {t("studio.write.analyseOff")}
           </span>
         ) : null}
         <MicButton target="rules" fieldRef={area} disabled={busy} />
@@ -189,16 +189,24 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
       <AiUsageBanner />
       <AiNotice />
       {keyMissing ? (
-        // AI lives under Kurulum › Yapay zekâ (/admin/ai) since PR #5; `studio.write.noKey` still says "Ayarlar → YZ",
-        // so the notice is built from the live nav words and links administrators there (#72). Strings: FE-1 ask to
-        // reword `studio.write.noKey` ("… yöneticinize sorun") and add a key that wraps the link.
+        // AI lives under Kurulum › Yapay zekâ (/admin/ai) since PR #5: the notice names the live nav words and links
+        // administrators there (#72); `studio.write.noKeyOpen` wraps the link (round-4 strings)
         <p role="note" className="rounded-md bg-status-warning px-2.5 py-1.5 text-xs text-status-warning-fg" data-testid="no-key">
-          {t("settings.aiPolicy.off")}.{" "}
-          {isAdmin ? (
-            <Link href="/admin/ai" className="font-medium underline underline-offset-2" data-testid="no-key-open">
-              {t("nav.hub.setup")} › {t("aiAdmin.nav")}
-            </Link>
-          ) : null}
+          {t("studio.write.noKey")}{" "}
+          {isAdmin
+            ? (() => {
+                const [before, after] = t("studio.write.noKeyOpen", { link: "\u2063" }).split("\u2063");
+                return (
+                  <>
+                    {before}
+                    <Link href="/admin/ai" className="font-medium underline underline-offset-2" data-testid="no-key-open">
+                      {t("nav.hub.setup")} › {t("aiAdmin.nav")}
+                    </Link>
+                    {after}
+                  </>
+                );
+              })()
+            : null}
           {isAdmin && onOpenTemplate ? " · " : ""}
           {onOpenTemplate ? t("studio.write.noKeyChips") : ""}
         </p>
