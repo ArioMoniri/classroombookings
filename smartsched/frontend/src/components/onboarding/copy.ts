@@ -64,7 +64,7 @@ const tr = {
   aiOffUnread: "YZ kapalı, okunmadı",
   pct: (v: number) => `%${v}`,
   status: { QUEUED: "Sırada", RUNNING: "Okunuyor", REVIEW: "İncelemede", READY: "Hazır", COMMITTED: "Yazıldı", FAILED: "Başarısız", DONE: "Bitti", SKIPPED: "Atlandı", PENDING: "Bekliyor" } as Record<string, string>,
-  agent: { intake: "alım", structure: "yapı", extract: "çıkarma", rules: "kurallar", reconcile: "eşleştirme", planner: "dönem planı", critic: "denetim" } as Record<string, string>,
+  agent: { intake: "Alım", structure: "Yapı", extract: "Çıkarma", rules: "Kurallar", reconcile: "Eşleştirme", planner: "Dönem planı", critic: "Denetim" } as Record<string, string>,
   record: { meeting: "ders", exam: "sınav", room: "derslik", booking: "rezervasyon", staff: "personel", calendar: "takvim", holiday: "tatil", course: "ders", instructor: "öğretim elemanı", rule: "kural" } as Record<string, string>,
   route: (r: string) => (r === "general" ? "genel yol" : r === "ai-off" ? "YZ kapalı" : r === "vision" ? "görsel" : r === "error" ? "okunamadı" : r.startsWith("fast:") ? `hızlı yol · ${SHAPE_TR[r.slice(5)] ?? r.slice(5)}` : r),
   decision: { accept: "onaylandı", reject: "reddedildi", edit: "düzeltildi" } as Record<string, string>,
@@ -96,6 +96,21 @@ const tr = {
   resultLine: (label: string, created: string, updated: string) => `${label}: ${created} yeni · ${updated} değişti`,
   // E2EB-F12: a re-upload of the same file says what it read, not "written by the importers"
   resultSame: (label: string, n: string) => `${label}: ${n} · değişiklik yok`,
+  // FLT R4 #94 / #95 / #106: decision confirmation, the rows panel for every row, the diff-first commit bar
+  decisionsSaved: (n: number) => `${n} karar kaydedildi`,
+  rowsAllTitle: "Satırlar",
+  rowsAllHint: "Dosyalardan okunan her satır. Yazmadan önce bakın; istemediğiniz satırı reddedin, o satır yazılmaz. YZ ile okunan satırlar siz karar verene kadar bekler; toplu onay en çok 50 satır ve onay ister, düşük güvenli satırlar tek tek onaylanır.",
+  rowsCount: (n: string) => `${n} satır`,
+  rowState: { all: "Tümü", pending: "Bekleyen", ready: "Hazır", accepted: "Onaylanan", edited: "Düzeltilen", rejected: "Reddedilen" } as Record<string, string>,
+  rowFilter: "Duruma göre süz",
+  rowSearch: "Ders koduna göre ara",
+  search: "Ara",
+  rowsNoneFiltered: "Bu süzgeçte satır yok.",
+  rowsPage: (from: string, to: string, total: string) => `${from}–${to} / ${total}`,
+  prev: "Önceki",
+  next: "Sonraki",
+  restore: "Geri al",
+  diffRefresh: "Farkı yenile",
 }
 type Copy = { [K in keyof typeof tr]: (typeof tr)[K] extends (...a: infer A) => string ? (...a: A) => string : (typeof tr)[K] }
 
@@ -155,7 +170,7 @@ const en: Copy = {
   aiOffUnread: "AI off, not read",
   pct: (v: number) => `${v}%`,
   status: { QUEUED: "Queued", RUNNING: "Reading", REVIEW: "In review", READY: "Ready", COMMITTED: "Written", FAILED: "Failed", DONE: "Done", SKIPPED: "Skipped", PENDING: "Pending" },
-  agent: { intake: "intake", structure: "structure", extract: "extract", rules: "rules", reconcile: "reconcile", planner: "term plan", critic: "checks" },
+  agent: { intake: "Intake", structure: "Structure", extract: "Extract", rules: "Rules", reconcile: "Reconcile", planner: "Term plan", critic: "Checks" },
   record: { meeting: "meetings", exam: "exams", room: "rooms", booking: "bookings", staff: "staff", calendar: "calendar", holiday: "holidays", course: "courses", instructor: "instructors", rule: "rules" },
   route: (r: string) => (r === "general" ? "general path" : r === "ai-off" ? "AI off" : r.startsWith("fast:") ? `fast path · ${r.slice(5)}` : r),
   decision: { accept: "accepted", reject: "rejected", edit: "edited" },
@@ -183,6 +198,20 @@ const en: Copy = {
   rowsEdited: (v: string) => `${v} rows written as edited`,
   resultLine: (label: string, created: string, updated: string) => `${label}: ${created} new · ${updated} changed`,
   resultSame: (label: string, n: string) => `${label}: ${n} · no change`,
+  decisionsSaved: (n: number) => `${n} ${n === 1 ? "decision" : "decisions"} saved`,
+  rowsAllTitle: "Rows",
+  rowsAllHint: "Every row read from the files. Look before writing; reject a row you do not want and it is not written. AI-read rows wait until you decide; bulk approval takes at most 50 rows and a confirmation, low-confidence rows are approved one at a time.",
+  rowsCount: (n: string) => `${n} rows`,
+  rowState: { all: "All", pending: "Pending", ready: "Ready", accepted: "Accepted", edited: "Edited", rejected: "Rejected" },
+  rowFilter: "Filter by state",
+  rowSearch: "Search by course code",
+  search: "Search",
+  rowsNoneFiltered: "No rows match this filter.",
+  rowsPage: (from: string, to: string, total: string) => `${from}–${to} / ${total}`,
+  prev: "Previous",
+  next: "Next",
+  restore: "Undo",
+  diffRefresh: "Refresh the diff",
 }
 
 export function useOnboardingCopy(): Copy {
