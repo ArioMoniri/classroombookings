@@ -185,6 +185,11 @@ async def _guard(
     return True
 
 
+#: #56: the capacity refusal's "a planning administrator may keep it" hint, TR first (the body also keeps ``override``)
+OVERRIDE_HINT_TR = "Planlama yöneticisi yazılı gerekçeyle yine de sabitleyebilir."
+OVERRIDE_HINT_EN = "A planning administrator may keep it with a written reason."
+
+
 async def _pin_guard(
     db: DB,
     user: User,
@@ -206,6 +211,10 @@ async def _pin_guard(
         db, kind, params, hardness, term_id=term_id, may_override=may, reason=reason
     )
     if refused is not None:
+        if "override" in refused:  # flow-loop #56: the hint next to message_tr is readable in both languages
+            refused["override_en"] = OVERRIDE_HINT_EN
+            refused["override_tr"] = OVERRIDE_HINT_TR
+            refused["override"] = OVERRIDE_HINT_EN
         raise HTTPException(422, refused)
     return override
 

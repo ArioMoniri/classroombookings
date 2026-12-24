@@ -32,7 +32,7 @@ from app.models import (
 )
 from app.models.catalog import Room
 from app.schemas import messages
-from app.schemas.auth import ChangePasswordIn, ProfileIn, ProfileOut, ResetConfirmIn, ResetRequestIn
+from app.schemas.auth import THEMES, ChangePasswordIn, ProfileIn, ProfileOut, ResetConfirmIn, ResetRequestIn
 from app.schemas.crbs import (
     LdapSettingsIn,
     LdapTestIn,
@@ -548,6 +548,7 @@ async def _profile(db: DB, u: User) -> ProfileOut:
         displayname=u.full_name,
         ext=u.ext,
         language=u.language,
+        theme=u.theme,
         department_id=u.department_id,
         role=u.role,
         role_name=role.name if role else None,
@@ -595,6 +596,17 @@ async def put_profile(body: ProfileIn, db: DB, user: CurrentUser) -> ProfileOut:
         if code not in bookings_i18n.effective_languages(org["languages"]):
             raise HTTPException(422, f"language {code!r} is not enabled")
         data["language"] = code
+    if data.get("theme") is not None and data["theme"] not in THEMES:
+        # flow-loop #54: the appearance follows the account; an unknown value is refused in both languages
+        raise HTTPException(
+            422,
+            {
+                "code": "theme",
+                "message": "Appearance must be system, light or dark.",
+                "message_en": "Appearance must be system, light or dark.",
+                "message_tr": "Görünüm sistem, açık ya da koyu olabilir.",
+            },
+        )
     if "displayname" in data:
         data["full_name"] = data.pop("displayname")
     for k, v in data.items():
