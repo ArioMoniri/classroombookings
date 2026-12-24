@@ -105,10 +105,34 @@ async def _count(session: AsyncSession, stmt: Any) -> int:
 
 
 class LearningError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
+    """``detail`` is a plain string or a coded ``{"code", "message_tr", "message_en"}`` dict (HTTP ``detail``)."""
+
+    def __init__(self, status: int, detail: str | dict[str, Any]) -> None:
+        super().__init__(detail if isinstance(detail, str) else detail.get("message_en") or detail.get("code"))
         self.status = status
         self.detail = detail
+
+
+#: the typed confirmation words of "reset everything" and the KVKK erasure (phase19-suggestions.md §6: SIFIRLA in
+#: Turkish, RESET in English, either accepted in either locale), compared after a Turkish casefold
+CONFIRM_WORDS = frozenset({"sıfırla", "reset"})
+
+
+def check_confirm_word(word: str | None) -> None:
+    """#110: the server-side half of the typed word. ``sıfırla`` / ``SIFIRLA`` / ``reset`` pass (NBSP and outer
+    spaces ignored); ``sifirla`` (dotted i), a missing word or anything else is a coded 422 that hides nothing."""
+    from app.importers.normalize import tr_casefold
+
+    if word is not None and tr_casefold(str(word)) in CONFIRM_WORDS:
+        return
+    raise LearningError(
+        422,
+        {
+            "code": "reset_word_mismatch",
+            "message_tr": "Yazılan kelime eşleşmiyor. Onaylamak için SIFIRLA (ya da RESET) yazın.",
+            "message_en": "The typed word does not match. Type RESET (or SIFIRLA) to confirm.",
+        },
+    )
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -1601,8 +1625,10 @@ __all__ = [
     "BANDS",
     "LEARNED_KINDS",
     "LEARNED_WEIGHT",
+    "CONFIRM_WORDS",
     "LearningError",
     "accept",
+    "check_confirm_word",
     "ensure_priors",
     "erase_person",
     "explanation",

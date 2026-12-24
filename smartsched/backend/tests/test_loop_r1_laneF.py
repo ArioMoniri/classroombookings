@@ -165,6 +165,10 @@ async def test_t_r1_41_reset_rows_and_stored_explanations_name_the_person_by_ini
     undone = (await env.client.post(f"{API}/learning/resets/{rows[0]['id']}/undo", headers=env.admin)).json()
     assert undone["subject_label"] == masked
     # scopes without a person carry no label
-    r = await env.client.post(f"{API}/learning/reset", json={"scope": "all", "reason": "yeni yıl"}, headers=env.admin)
+    r = await env.client.post(
+        f"{API}/learning/reset",
+        json={"scope": "all", "reason": "yeni yıl", "confirm_word": "SIFIRLA"},
+        headers=env.admin,
+    )
     assert r.status_code == 201, r.text
     assert r.json()["subject_label"] is None
