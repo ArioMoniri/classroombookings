@@ -192,3 +192,12 @@ describe("#37 a head count above every room", () => {
     expect(within(rows[0]!).queryByTestId("fr-reserve-A204")).toBeNull();
   });
 });
+
+describe("#91 the room link is a 44 × 44 target on touch (MOBILE.md M-02)", () => {
+  it("carries the coarse-pointer min width as well as the min height; the text stays left-aligned", async () => {
+    const { ROOM_LINK_CLASS } = await import("./find-room-view");
+    expect(ROOM_LINK_CLASS).toContain("pointer-coarse:min-h-11");
+    expect(ROOM_LINK_CLASS).toContain("pointer-coarse:min-w-11");
+    expect(ROOM_LINK_CLASS).not.toContain("justify-center");
+  });
+});
