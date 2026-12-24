@@ -6,7 +6,7 @@
  */
 import { CalendarClock, Info, Pencil, Repeat, Trash2, User } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { cancelToastText } from "./cancel-toast";
 import { cancelReasonText } from "./cancel-reason";
@@ -43,18 +43,46 @@ import { cellSelector, focusAfter } from "./focus-after";
 import { bookedOnBehalfBy } from "./my-bookings-model";
 import { DateField } from "@/components/ui/date-field";
 
+/** The slot a cancel freed: where the focus goes when the sheet has closed. */
+type FreedSlot = { date: string; period_id: number; room_id: number };
+
 export function BookingDetailSheet({ bookingId, onOpenChange, fmt, onRoomInfo, onCancelled }: { bookingId: number | null; onOpenChange: (open: boolean) => void; fmt: DateFormatter; onRoomInfo?: (roomId: number, date: string) => void; /** R3-S-05: the caller places focus after a cancel (else the freed cell / next row) */ onCancelled?: (bookingId: number) => void }) {
   const phone = useIsPhone();
+  // #43 (reopened, FL-R4-ADM-015): the sheet is controlled without a trigger, so its default close returned the focus
+  // to the cell that opened it — a node the grid had replaced (booked → free) — and the focus fell to <body>. The
+  // sheet's own close now resolves the freed cell by its stable `data-slot-key` the moment the popup leaves (the
+  // mutation already waited for the grid to re-read); no timer, no watcher. A caller that places the focus itself
+  // (My bookings) gets `false`: nothing is taken from the row it chose. Any other close keeps the default.
+  const freed = useRef<FreedSlot | null>(null);
+  const finalFocus = () => {
+    const slot = freed.current;
+    freed.current = null;
+    if (!slot) return true;
+    if (onCancelled) return false;
+    return document.querySelector<HTMLElement>(cellSelector(slot)) ?? document.querySelector<HTMLElement>("[data-focus-fallback]") ?? document.getElementById("main") ?? true;
+  };
   return (
     <Sheet open={bookingId !== null} onOpenChange={onOpenChange}>
-      <SheetContent side={phone ? "bottom" : "right"} className="gap-0 sm:max-w-lg data-[side=right]:sm:max-w-lg" data-testid="booking-sheet">
-        {bookingId !== null ? <Detail key={bookingId} id={bookingId} fmt={fmt} onClose={() => onOpenChange(false)} onRoomInfo={onRoomInfo} onCancelledFocus={onCancelled} /> : null}
+      <SheetContent side={phone ? "bottom" : "right"} className="gap-0 sm:max-w-lg data-[side=right]:sm:max-w-lg" finalFocus={finalFocus} data-testid="booking-sheet">
+        {bookingId !== null ? (
+          <Detail
+            key={bookingId}
+            id={bookingId}
+            fmt={fmt}
+            onClose={() => onOpenChange(false)}
+            onRoomInfo={onRoomInfo}
+            onCancelledFocus={(b) => {
+              freed.current = { date: b.date, period_id: b.period_id, room_id: b.room_id };
+              onCancelled?.(b.id);
+            }}
+          />
+        ) : null}
       </SheetContent>
     </Sheet>
   );
 }
 
-function Detail({ id, fmt, onClose, onRoomInfo, onCancelledFocus }: { id: number; fmt: DateFormatter; onClose: () => void; onRoomInfo?: (roomId: number, date: string) => void; onCancelledFocus?: (bookingId: number) => void }) {
+function Detail({ id, fmt, onClose, onRoomInfo, onCancelledFocus }: { id: number; fmt: DateFormatter; onClose: () => void; onRoomInfo?: (roomId: number, date: string) => void; onCancelledFocus: (booking: BookingDetail) => void }) {
   const { t } = useI18n();
   const q = useBooking(id);
   // CRBS bookings/view.php: the timetable week of the date and "Occurs: Week A, every Monday"
@@ -425,7 +453,7 @@ function EditForm({ booking: b, fmt, onDone }: { booking: BookingDetail; fmt: Da
   );
 }
 
-function CancelDialog({ booking: b, series, open, onOpenChange, onCancelled, fmt, onFocus }: { booking: BookingDetail; series?: BookingOut[]; open: boolean; onOpenChange: (o: boolean) => void; onCancelled: () => void; fmt: DateFormatter; onFocus?: (bookingId: number) => void }) {
+function CancelDialog({ booking: b, series, open, onOpenChange, onCancelled, fmt, onFocus }: { booking: BookingDetail; series?: BookingOut[]; open: boolean; onOpenChange: (o: boolean) => void; onCancelled: () => void; fmt: DateFormatter; onFocus: (booking: BookingDetail) => void }) {
   const { t } = useI18n();
   const [scope, setScope] = useState<Scope>("one");
   const [reason, setReason] = useState("");
@@ -447,14 +475,11 @@ function CancelDialog({ booking: b, series, open, onOpenChange, onCancelled, fmt
         cancel.mutate(undefined, {
           onSuccess: (res) => {
             toast.success(cancelToastText(t, res.cancelled.length, { reason }));
+            // #43: the sheet notes the freed slot before it closes and focuses that cell itself when its popup leaves
+            // (My bookings places the focus on the next row instead, R3-S-05)
+            onFocus(b);
             onOpenChange(false);
             onCancelled();
-            // the freed cell in the grid, else the next row of My bookings (R3-S-05: My bookings places it itself).
-            // #43 (FL-R2-ADM-004): the mutation already waited for the grid to re-read, so the freed cell is there;
-            // start early (the sheet's exit must not leave a <body> gap) and watch longer than the sheet and
-            // dialog exits plus a late grid re-render, which replaces the cell node and drops the focus.
-            if (onFocus) onFocus(b.id);
-            else focusAfter([cellSelector(b), `[data-booking-id="${b.id}"] ~ li button`, '[data-booking-id] button'], 120, 5000);
           },
           onError: (e) => setError(bookingErrorMessage(crbsError(e), t)),
         });
