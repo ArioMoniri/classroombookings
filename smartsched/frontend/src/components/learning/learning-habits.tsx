@@ -4,9 +4,11 @@
  * one "Düzenle" that offers Kapat (never suggested again), Düzelt (the right value; it is learned as a planner
  * correction), Ağırlığı ayarla (1..5) or Varsayılana dön (`PUT /learning/priors/{id}/habit`). A search narrows the
  * list; at most 20 rows show at once.
+ * FLT R5 #115: the save button stays focusable while it works (`busy`), and when the editor closes after a save
+ * the focus goes to the row's "Düzenle" button (the editor and its button are gone), never to <body>.
  */
 import { Search } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SelectField } from "@/components/admin/kit";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +18,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePriors, useLearningVersionActions, type HabitState, type Prior } from "@/lib/api/learning-versions";
 import { apiText } from "@/lib/api/seasons";
+import { focusWhenSettled } from "@/lib/focus-when-settled";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 
@@ -96,12 +99,24 @@ function HabitRow({ p, open, onToggle }: { p: Prior; open: boolean; onToggle: ()
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const state = habit?.state;
+  const editBtn = useRef<HTMLButtonElement>(null);
 
   const save = () => {
     if (choice === "corrected" && !value.trim()) return setError(t("adaptive.habit.valueMissing"));
     setError(null);
     const body = choice === "clear" ? { state: null } : { state: choice, reason: reason.trim() || undefined, value: choice === "corrected" ? value.trim() : undefined, weight: choice === "tuned" ? Number(weight) : undefined };
-    act.habit.mutate({ id: p.id, body }, { onSuccess: () => { toast.success(t("adaptive.habit.saved")); onToggle(); }, onError: (e) => setError(apiText(e, locale)) });
+    act.habit.mutate(
+      { id: p.id, body },
+      {
+        onSuccess: () => {
+          toast.success(t("adaptive.habit.saved"));
+          onToggle();
+          // the editor closes with its Save: the row's Edit button is the place to continue from (#115)
+          focusWhenSettled(() => editBtn.current);
+        },
+        onError: (e) => setError(apiText(e, locale)),
+      },
+    );
   };
 
   return (
@@ -113,7 +128,7 @@ function HabitRow({ p, open, onToggle }: { p: Prior; open: boolean; onToggle: ()
         {state === "disabled" ? <Badge tone="preoccupied">{t("adaptive.habit.state.disabled")}</Badge> : null}
         {state === "corrected" ? <Badge tone="tint">{t("adaptive.habit.state.corrected", { to: habit?.to ?? "" })}</Badge> : null}
         {state === "tuned" ? <Badge tone="tint">{t("adaptive.habit.state.tuned", { n: habit?.weight ?? 0 })}</Badge> : null}
-        <Button size="xs" variant="outline" aria-expanded={open} aria-controls={`${id}-form`} onClick={onToggle} data-testid="habit-edit">
+        <Button ref={editBtn} size="xs" variant="outline" aria-expanded={open} aria-controls={`${id}-form`} onClick={onToggle} data-testid="habit-edit">
           {t("adaptive.habit.edit")}
         </Button>
       </div>
@@ -156,7 +171,7 @@ function HabitRow({ p, open, onToggle }: { p: Prior; open: boolean; onToggle: ()
           ) : null}
           {error ? <p role="alert" className="type-footnote text-status-infeasible-fg">{error}</p> : null}
           <div className="flex gap-2">
-            <Button size="sm" onClick={save} disabled={act.habit.isPending} data-testid="habit-save">{t("adaptive.habit.save")}</Button>
+            <Button size="sm" onClick={save} busy={act.habit.isPending} data-testid="habit-save">{act.habit.isPending ? t("busy.saving") : t("adaptive.habit.save")}</Button>
             <Button size="sm" variant="ghost" onClick={onToggle}>{t("crbs.common.cancel")}</Button>
           </div>
         </div>

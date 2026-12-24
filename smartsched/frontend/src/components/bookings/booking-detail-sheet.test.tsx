@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { dateFormatter } from "./date-format";
 
@@ -46,11 +47,17 @@ const detail = () => ({
   ...state.extra,
 });
 
+/** the page's state: the sheet closes for real (#43: its own close places the focus on the freed cell) */
+function Host() {
+  const [id, setId] = useState<number | null>(5);
+  return <BookingDetailSheet bookingId={id} onOpenChange={(o) => !o && setId(null)} fmt={dateFormatter(null, "tr")} />;
+}
+
 function renderSheet() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
       <I18nProvider initialLocale="tr">
-        <BookingDetailSheet bookingId={5} onOpenChange={() => undefined} fmt={dateFormatter(null, "tr")} />
+        <Host />
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -113,9 +120,16 @@ describe("booking detail sheet · flow-loop round 2", () => {
     await waitFor(() => expect(state.posts).toHaveLength(1));
     expect(state.posts[0]!.body).toMatchObject({ scope: "one", reason: "Oda bakımda" });
     expect(state.toasts).toEqual(["1 rezervasyon iptal edildi · Gerekçe: Oda bakımda"]);
-    // the sheet re-reads the booking: the notice is title + reason, with a boundary a screen reader hears
+    // #43 (reopened in R4): the sheet closes and its own close puts the focus on the freed cell — no timer involved
+    await waitFor(() => expect(screen.queryByTestId("booking-sheet")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(cell));
+  });
+
+  it("#44: a cancelled booking's notice is title + reason, with a boundary a screen reader hears", async () => {
+    state.status = "CANCELLED";
+    state.reason = "Oda bakımda";
+    renderSheet();
     const notice = await screen.findByText("Bu rezervasyon iptal edildi");
     expect(notice.closest("[role=status]")!.textContent).toMatch(/iptal edildi · Gerekçe: Oda bakımda/);
-    await waitFor(() => expect(document.activeElement).toBe(cell), { timeout: 2000 });
   });
 });

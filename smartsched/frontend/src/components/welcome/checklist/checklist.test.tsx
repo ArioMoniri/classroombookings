@@ -106,3 +106,25 @@ describe("checklist", () => {
     expect(screen.getByTestId("checklist-all-done")).toHaveTextContent("Hepsi tamam. Listeyi gizleyebilirsiniz.");
   });
 });
+
+describe("checklist pill dismiss (#128)", () => {
+  it("the pill has a 44 px 'Gizle' control that posts hidden without opening the panel", async () => {
+    resetWelcomeStore();
+    mockMedia(DESKTOP_MEDIA);
+    api.events = [];
+    renderWelcome(<ChecklistPill />, { state: state() });
+    const hide = screen.getByTestId("checklist-pill-hide");
+    expect(hide).toHaveAccessibleName("Gizle");
+    expect(hide.className).toMatch(/size-11/);
+    fireEvent.click(hide);
+    await waitFor(() => expect(api.events).toContainEqual({ guide_key: "checklist", event: "hidden" }));
+    expect(useWelcomeStore.getState().checklistOpen).toBe(false);
+    expect(screen.queryByTestId("checklist-panel")).toBeNull();
+  });
+
+  it("the collapsed rail keeps its round button only", () => {
+    renderWelcome(<ChecklistPill collapsed />, { state: state() });
+    expect(screen.getByTestId("checklist-pill")).toBeInTheDocument();
+    expect(screen.queryByTestId("checklist-pill-hide")).toBeNull();
+  });
+});

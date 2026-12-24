@@ -242,12 +242,7 @@ export function PinCell({ row, pin, unlocked, roomCode, rooms, onPin, onUnpin, o
   const bookable = rooms.filter((r) => r.is_bookable);
   const hidden = bookable.filter((r) => r.capacity < seats).sort((a, b) => b.capacity - a.capacity);
   const fit = showSmall && isAdmin ? [...bookable].sort((a, b) => b.capacity - a.capacity) : bookable.filter((r) => r.capacity >= seats);
-  const smallHint = hidden.length
-    ? // strings: FE-1 ask for `studio.pin.smallHidden` / `studio.pin.showAnyway`; inline TR + EN until then
-      locale === "tr"
-      ? `${n(seats)} öğrenci için ${n(seats)} koltuktan küçük derslikler listelenmez (ör. ${hidden[0].display_name} · ${n(hidden[0].capacity)}).`
-      : `Rooms with fewer than ${n(seats)} seats are not listed for ${n(seats)} students (e.g. ${hidden[0].display_name} · ${n(hidden[0].capacity)}).`
-    : null;
+  const smallHint = hidden.length ? t("studio.pin.smallHidden", { n: n(seats), room: hidden[0].display_name, cap: n(hidden[0].capacity) }) : null;
   const label = pin ? (pin.room_ids.length ? pin.room_ids.map(roomCode).join(", ") : pin.day ? `${dayName(pin.day, locale, "short")} P${pin.start_period ?? ""}` : t("studio.pin.pinned")) : null;
   return (
     <AdaptivePopover open={open} onOpenChange={onOpenChange}>
@@ -276,7 +271,7 @@ export function PinCell({ row, pin, unlocked, roomCode, rooms, onPin, onUnpin, o
                 <>
                   {" "}
                   <BareButton onClick={() => setShowSmall((v) => !v)} aria-pressed={showSmall} className="font-medium underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="pin-show-small">
-                    {showSmall ? (locale === "tr" ? "Yalnız sığanları göster" : "Only rooms that fit") : locale === "tr" ? "Yine de göster" : "Show anyway"}
+                    {t(showSmall ? "studio.pin.onlyFit" : "studio.pin.showAnyway")}
                   </BareButton>
                 </>
               ) : null}

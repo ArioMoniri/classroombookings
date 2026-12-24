@@ -8,12 +8,16 @@
 import { CalendarSync, Download, Repeat, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useIsPhone } from "./use-is-phone";
 import {
+  crbsError,
+  downloadCsv,
   exportCsvUrl,
   useBookingContext,
   useBookingDates,
@@ -41,6 +45,7 @@ import { bookedOnBehalfBy, focusRowAfterRemoval, groupBookings, rowIndexOf, rowS
 export { bookedOnBehalfBy } from "./my-bookings-model";
 import { focusAfter } from "./focus-after";
 import { cancelReasonText } from "./cancel-reason";
+import { bookingErrorMessage } from "./booking-errors";
 import { BareButton } from "@/components/shell/bare-button";
 
 type Tab = "upcoming" | "past" | "cancelled";
@@ -118,7 +123,9 @@ export function MyBookingsView() {
     });
 
   return (
-    <div className={cn("flex flex-col gap-8 pb-16", phone && selected.size > 0 && "pb-36")}>
+    // FLT R4 #92 (MOBILE.md M-05): below lg the header action is a capsule fixed above the tab bar; the page keeps room
+    // for it so the last card (Takvime eşitle) stays readable at rest; the bulk-cancel capsule is taller
+    <div className={cn("flex flex-col gap-8 pb-16 max-lg:pb-28", phone && selected.size > 0 && "max-lg:pb-36")}>
       <PageTitle
         title={t("crbs.mine.title")}
         actions={
@@ -158,13 +165,28 @@ export function MyBookingsView() {
               <Trash2 aria-hidden />
               {t("crbs.mine.cancelSelected", { n: selected.size })}
             </Button>
+          ) : !caps.exportBookings ? (
+            // FLT R4 #88 / PER-F22: every booker can take her own bookings as CSV (admins keep the all-bookings card below)
+            <OwnExportButton />
           ) : null}
         </div>
         <Card className="py-0">
           {list.isLoading ? (
             <Loading className="px-4" />
           ) : rows.length === 0 ? (
-            <p className="px-4 py-6 type-callout text-label-2">{tab === "upcoming" ? t("crbs.mine.emptyUpcoming") : t("crbs.mine.empty")}</p>
+            // FLT R4 #90 (R04-USR-6): one sentence and one link to the grid, not a sentence that names the page as plain text
+            <EmptyState
+              size="sm"
+              className="px-4"
+              title={tab === "upcoming" ? t("crbs.mine.emptyUpcoming") : t("crbs.mine.empty")}
+              actions={
+                // a real link (role link, not a button rendered as <a>): the grid is a page, and 44 px on touch (M-02)
+                <Link href="/bookings" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "pointer-coarse:min-h-11")} data-testid="mine-empty-link">
+                  {t("titles.bookings")}
+                </Link>
+              }
+              data-testid={`mine-empty-${tab}`}
+            />
           ) : (
             <BookingList rows={rows} fmt={fmt} selectable={tab === "upcoming"} selected={selected} onToggle={toggle} onOpen={(id) => (noteRows([id]), setDetail(id))} onRoom={(id, date) => setRoomInfo({ id, date })} approverNote={approverNote} />
           )}
@@ -322,6 +344,30 @@ function BookingList({
         );
       })}
     </ul>
+  );
+}
+
+/** FLT R4 #88: "CSV indir" for the signed-in user's own bookings (`?mine=1`, backend #85). A fetch, not a plain link:
+ *  a refusal (403 before the permission lands, 404 before the backend deploys) shows the server's sentence, never a
+ *  fake success or a JSON page. 44 px on touch (M-02). */
+function OwnExportButton() {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      await downloadCsv(exportCsvUrl({ mine: true }), "rezervasyonlarim.csv");
+    } catch (e) {
+      toast.error(bookingErrorMessage(crbsError(e), t));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={() => void run()} disabled={busy} aria-busy={busy || undefined} data-testid="export-csv" data-tour="bookings-export">
+      <Download aria-hidden />
+      {t("crbs.export.download")}
+    </Button>
   );
 }
 

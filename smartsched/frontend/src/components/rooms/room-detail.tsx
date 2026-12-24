@@ -32,6 +32,7 @@ import { calendarApi, calKeys, useHeat } from "@/lib/api/calendar";
 import { HttpError } from "@/lib/api/client";
 import { useRoom } from "@/lib/api/hooks";
 import { useI18n } from "@/lib/i18n/provider";
+import { usePermissions } from "@/lib/permissions";
 import { PERIODS, PERIODS_PER_DAY, dayName } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { RoomVisual, floorText, nowLine, tagWords } from "./room-card";
@@ -48,7 +49,9 @@ export function RoomDetail({ id }: { id: number }) {
   const params = useSearchParams();
   const qc = useQueryClient();
   const room = useRoom(id);
-  const cal = useCalendarData(Number(params.get("run") ?? "") || null);
+  // #119: the week grid and heat come from the planning run; a room.view-only reader gets the room card alone, no 403
+  const { can } = usePermissions();
+  const cal = useCalendarData(Number(params.get("run") ?? "") || null, { enabled: can("planning.view") });
   const now = useRunNow(cal.model);
   const week = defaultWeek(cal.model, now, Number(params.get("week") ?? "") || null);
   const weekList = cal.model?.weeks ?? [];

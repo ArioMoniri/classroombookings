@@ -73,8 +73,9 @@ function useSave(onDone: FormProps<unknown>["onDone"], name: () => string, isNew
   const m = useMutation({
     mutationFn: (fn: () => Promise<unknown>) => fn(),
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["catalog"] });
+      // #122: announce the moment the save answers; the sheet closes once the list is re-read (focus returns to a fresh row)
       toast.success(t(isNew ? "catalog.created" : "catalog.saved", { name: name() }));
+      await qc.invalidateQueries({ queryKey: ["catalog"] });
       onDone("saved");
     },
     onError: (e) => setError(catalogErrorText(e, t, locale)),
@@ -154,9 +155,17 @@ function FormShell({
       </div>
       <SheetFooter className="mt-auto flex-row flex-wrap items-center justify-end gap-2">
         {row && canEdit ? (
-          <Button type="button" variant="ghost" className="mr-auto text-status-infeasible-fg pointer-coarse:h-11" onClick={() => setConfirm(true)} disabled={!usage.data} data-testid="catalog-delete">
-            {usage.data?.action === "archive" ? t("catalog.archive") : t("catalog.delete")}
-          </Button>
+          <span className="mr-auto flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <Button type="button" variant="ghost" className="text-status-infeasible-fg pointer-coarse:h-11" onClick={() => setConfirm(true)} disabled={!usage.data} data-testid="catalog-delete">
+              {usage.data?.action === "archive" ? t("catalog.archive") : t("catalog.delete")}
+            </Button>
+            {/* #121: why a delete is refused, readable before pressing anything ("1 şube") */}
+            {usage.data?.blocked ? (
+              <span className="type-footnote text-label-2" data-testid="catalog-delete-hint">
+                {usageLines(usage.data, t).join(" · ")}
+              </span>
+            ) : null}
+          </span>
         ) : null}
         <Button type="button" variant="ghost" className="pointer-coarse:h-11" onClick={() => onDone("cancel")}>
           {canEdit ? t("catalog.cancel") : t("catalog.close")}

@@ -117,9 +117,11 @@ function TruthVerdict({ truth }: { truth: RunTruth }) {
         <AlertTriangle className="mt-1 size-5 shrink-0 stroke-[2]" aria-hidden />
         <div>
           <p className="type-title-3">{head}</p>
+          {/* round-5 #70 re-test (FL-R5-ADM-017): one `li` per group (`exception-group`, its count in `data-classes`), so the
+              groups can be added up by eye and by a probe; the ul's `data-total` is that sum, the headline's number */}
           <ul className="mt-1 list-disc pl-5 type-callout text-label-1" data-testid="verdict-exceptions" data-total={exceptionsShown(truth).total}>
             {exceptionsShown(truth).groups.map((e) => (
-              <li key={e.cause} data-key={e.cause}>
+              <li key={e.cause} data-key={e.cause} data-testid="exception-group" data-classes={e.classes}>
                 {locale === "tr" ? e.label.tr : e.label.en} · <span className="tabular-nums">{n(e.classes)}</span> {locale === "tr" ? "ders" : e.classes === 1 ? "class" : "classes"}
               </li>
             ))}

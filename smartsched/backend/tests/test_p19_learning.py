@@ -617,7 +617,7 @@ async def test_kvkk_erasure_purges_a_person_at_once(env: Env):
     await env.client.post(f"{API}/learning/refresh", json={}, headers=env.planner)  # the new term's evidence
     person = _pick(await _suggestions(env, term), "instructor", "building")
     pid = person["subject"]["id"]
-    body = {"instructor_id": pid, "reason": "KVKK md. 11 silme talebi"}
+    body = {"instructor_id": pid, "reason": "KVKK md. 11 silme talebi", "confirm_word": "SIFIRLA"}
     assert (await env.client.post(f"{API}/learning/erase", json=body, headers=env.planner)).status_code == 403
     r = await env.client.post(f"{API}/learning/erase", json=body, headers=env.admin)
     assert r.status_code == 201, r.text
@@ -665,7 +665,9 @@ async def test_run_with_an_accepted_learned_preference_keeps_hard_100(env: Env):
 async def test_daily_purge_job_runs_on_start_and_stops(env: Env):
     """The loop main.py's lifespan starts next to the approvals sweeper: it purges at once, then daily."""
     r = await env.client.post(
-        f"{API}/learning/reset", json={"scope": "all", "reason": "yeni yönetmelik"}, headers=env.admin
+        f"{API}/learning/reset",
+        json={"scope": "all", "reason": "yeni yönetmelik", "confirm_word": "SIFIRLA"},
+        headers=env.admin,
     )
     rid = r.json()["id"]
     async with _session() as s:

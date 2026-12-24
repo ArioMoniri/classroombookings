@@ -33,13 +33,12 @@ export function useBusyDelay(busy: boolean, delay: number = BUSY_DELAY_MS): bool
   return busy && shown;
 }
 
-/** Props for any Base UI button while it works: aria-busy, aria-disabled, focus kept. */
-export function busyProps(busy: boolean, disabled = false) {
-  return {
-    "aria-busy": busy || undefined,
-    disabled: busy || disabled,
-    focusableWhenDisabled: busy || undefined,
-  } as const;
+/**
+ * Props for a `Button` while it works: spreads to its `busy` prop (flow-loop R5 #114: aria-busy, aria-disabled, focus
+ * kept, clicks ignored) plus the caller's own `disabled` reason. `<Button {...busyProps(m.isPending, !valid)}>`.
+ */
+export function busyProps(busy: boolean, disabled = false): { busy: boolean; disabled: boolean } {
+  return { busy, disabled };
 }
 
 /** The glyph that stands for "working": a spinner, or a static hourglass under reduced motion. */
@@ -79,10 +78,9 @@ type BusyButtonProps = ComponentProps<typeof Button> & {
   children: ReactNode;
 };
 
-export function BusyButton({ busy, busyLabel, icon, disabled, focusableWhenDisabled, children, ...props }: BusyButtonProps) {
-  const b = busyProps(busy, Boolean(disabled));
+export function BusyButton({ busy, busyLabel, icon, disabled, children, ...props }: BusyButtonProps) {
   return (
-    <Button {...props} {...b} focusableWhenDisabled={b.focusableWhenDisabled || focusableWhenDisabled}>
+    <Button {...props} {...busyProps(busy, Boolean(disabled))}>
       <BusyLabel busy={busy} label={busyLabel} icon={icon}>
         {children}
       </BusyLabel>

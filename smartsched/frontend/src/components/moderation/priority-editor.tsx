@@ -5,6 +5,9 @@
  * written to: the request (an override) or the whole section. A person's or a programme's default for the term
  * is the `SubjectPriorityForm` (`PUT /moderation/people|programs/{id}/priority`). Every save is audited and
  * appears in the server's "Yayından beri değişenler" list for the next re-solve. "Kaynağa dön" clears an override.
+ * FLT R5 #115: the save button stays focusable while it works (`busy`: aria-busy, no `disabled`), and after
+ * the save the focus goes to the edited row once the closing popover / sheet has settled (`focusWhenSettled`:
+ * the row is read again at that moment, so a row re-rendered by the refetch still takes it).
  */
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -13,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { refusal, useSetPriority, useSetSubjectPriority, type Priority, type Subject, type TierCode } from "@/lib/api/moderation";
+import { focusWhenSettled } from "@/lib/focus-when-settled";
 import { useI18n } from "@/lib/i18n/provider";
 import { usePermissions } from "@/lib/permissions";
 import { TIERS, tierOf } from "./moderation-model";
@@ -38,7 +42,7 @@ export function rowElement(requestId: number | string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-row-id="${id}"], [data-class-id="${id}"]`);
 }
 
-export { focusWhenSettled } from "@/lib/focus-when-settled";
+export { focusWhenSettled };
 
 export interface PriorityTarget {
   termId: number;
@@ -64,7 +68,9 @@ export function PriorityForm({ target, onDone, autoFocus = false }: { target: Pr
       await save.mutateAsync({ kind: level, id: level === "request" ? target.requestId : target.sectionId, tier: clear ? null : tier, note });
       toast.success(t("moderation.priority.saved", { label: target.label }));
       onDone?.();
-      focusAfterSave(target.requestId, saveBtn.current);
+      // the row as the document has it when the popover / sheet has closed (#115): a row behind a still-open modal
+      // sheet cannot take focus, and the closing popup's own focus return may land on a re-rendered trigger
+      focusWhenSettled(() => rowElement(target.requestId) ?? saveBtn.current);
     } catch (e) {
       setError(refusal(e, lang).message);
     }
@@ -119,11 +125,11 @@ export function PriorityForm({ target, onDone, autoFocus = false }: { target: Pr
       ) : null}
       <div className="flex flex-wrap justify-end gap-2">
         {target.priority.source === "request" && level === "request" ? (
-          <Button type="button" variant="ghost" size="sm" onClick={() => void submit(true)} disabled={save.isPending}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => void submit(true)} busy={save.isPending}>
             {t("moderation.priority.clear")}
           </Button>
         ) : null}
-        <Button ref={saveBtn} type="submit" size="sm" disabled={save.isPending} data-testid="priority-save">
+        <Button ref={saveBtn} type="submit" size="sm" busy={save.isPending} data-testid="priority-save">
           {save.isPending ? t("busy.saving") : t("common.save")}
         </Button>
       </div>
@@ -201,7 +207,7 @@ function SubjectPriorityFields({ subject, id, termId, label, current, note: init
       const out = await save.mutateAsync({ subject, id, termId, tier: tier === "normal" ? null : tier, note });
       toast.success(t("moderation.subjectPriority.saved", { label, n: n(out.request_ids.length) }));
       onDone?.();
-      focusAfterSave(null, saveBtn.current);
+      focusWhenSettled(() => saveBtn.current);
     } catch (e) {
       setError(refusal(e, lang).message);
     }
@@ -231,7 +237,7 @@ function SubjectPriorityFields({ subject, id, termId, label, current, note: init
       </label>
       {error ? <p role="alert" className="type-footnote text-status-infeasible-fg">{error}</p> : null}
       <div className="flex justify-end">
-        <Button ref={saveBtn} type="submit" size="sm" className="max-md:h-11" disabled={save.isPending} data-testid={`${subject}-priority-save`}>
+        <Button ref={saveBtn} type="submit" size="sm" className="max-md:h-11" busy={save.isPending} data-testid={`${subject}-priority-save`}>
           {save.isPending ? t("busy.saving") : t("common.save")}
         </Button>
       </div>

@@ -74,6 +74,8 @@ export function RecreatePreview({ runId }: { runId: number }) {
   const [announce, setAnnounce] = useState("");
 
   const rows = useMemo(() => (d?.ready ? diffRows(d, lang) : null), [d, lang]);
+  // ENH R5 #126: unplaceable rows that were already without a room in the baseline run (nothing lost by this preview)
+  const inherited = useMemo(() => new Set((d?.unplaceable ?? []).filter((u) => !u.was_placed).map((u) => u.request_id)), [d]);
   const ownEdits = useMemo(() => (rules.data ?? []).filter((r) => r.source_ref && typeof r.source_ref === "object" && "moderation" in r.source_ref), [rules.data]);
   const editedIds = useMemo(() => [...new Set([...edited, ...ownEdits.map((r) => Number((r.source_ref as { moderation?: { request_id?: number } }).moderation?.request_id)).filter(Number.isFinite)])], [edited, ownEdits]);
 
@@ -163,11 +165,18 @@ export function RecreatePreview({ runId }: { runId: number }) {
   const list = group === "unchanged" ? [] : rows![group];
   const draft = isDraftChild(d) && canEdit;
 
+  // "Değişmeyen · #7": the row was unplaced in the baseline too (strings ask: a dedicated "already in #{id}" key)
+  const inheritedTag = (r: DiffRow) =>
+    r.group === "unplaceable" && inherited.has(r.requestId) ? (
+      <span className="ml-1 rounded-full bg-fill-2 px-1.5 type-caption text-label-2" data-inherited="1" data-testid="diff-inherited">
+        {t("moderation.diff.unchanged")} · #{d.compare_to_run_id ?? d.base_run_id}
+      </span>
+    ) : null;
   const columns: ModColumn<DiffRow>[] = [
     { id: "course", header: t("moderation.col.course"), width: "minmax(9rem,1fr)", cell: (r) => r.label },
     { id: "before", header: t("moderation.preview.before"), width: "minmax(12rem,1.5fr)", cell: (r) => r.before },
     { id: "after", header: t("moderation.preview.after"), width: "minmax(12rem,1.5fr)", cell: (r) => (r.group === "newly_placed" ? <span>{r.after} <span className="ml-1 rounded-full bg-fill-2 px-1.5 type-caption">{t("moderation.preview.newTag")}</span></span> : r.after) },
-    { id: "reason", header: t("moderation.col.reason"), width: "minmax(14rem,2fr)", cell: (r) => <span className="text-label-2" title={r.reason}>{r.group === "unplaceable" ? "✕ " : ""}{r.reason || "—"}</span> },
+    { id: "reason", header: t("moderation.col.reason"), width: "minmax(14rem,2fr)", cell: (r) => <span className="text-label-2" title={r.reason}>{r.group === "unplaceable" ? "✕ " : ""}{r.reason || "—"}{inheritedTag(r)}</span> },
     ...(draft
       ? [
           {
@@ -234,7 +243,8 @@ export function RecreatePreview({ runId }: { runId: number }) {
         <div className="flex gap-1"><dt>{t("moderation.diff.moved")}</dt><dd className="font-semibold tabular-nums" data-testid="count-moved">{n(c.moved)}</dd></div>
         <div className="flex gap-1"><dt>{t("moderation.diff.unchanged")}</dt><dd className="font-semibold tabular-nums" data-testid="count-unchanged">{n(c.unchanged)}</dd></div>
         <div className="flex gap-1"><dt>{t("moderation.diff.newly_placed")}</dt><dd className="font-semibold tabular-nums">{n(c.newly_placed)}</dd></div>
-        <div className="flex gap-1"><dt>{t("moderation.diff.unplaceable")}</dt><dd className="font-semibold tabular-nums">{n(c.unplaceable)}{c.newly_unplaced ? ` (${t("moderation.diff.newlyUnplaced", { n: n(c.newly_unplaced) })})` : ""}</dd></div>
+        {/* "10 (0 yeni)" also when nothing is new (#126): the planner sees at once that the preview lost nothing */}
+        <div className="flex gap-1"><dt>{t("moderation.diff.unplaceable")}</dt><dd className="font-semibold tabular-nums" data-testid="count-unplaceable">{n(c.unplaceable)} ({t("moderation.diff.newlyUnplaced", { n: n(c.newly_unplaced) })})</dd></div>
         <div className="flex gap-1"><dt>{t("moderation.diff.people")}</dt><dd className="font-semibold tabular-nums">{n(c.affected_people)}</dd></div>
         <div className="flex gap-1"><dt>{t("moderation.diff.hard")}</dt><dd className="font-semibold tabular-nums">{d.scores?.hard?.before ?? "—"} → {d.scores?.hard?.after ?? "—"}</dd></div>
         <div className="flex gap-1"><dt>{t("moderation.diff.soft")}</dt><dd className="font-semibold tabular-nums">{d.scores?.soft?.before ?? "—"} → {d.scores?.soft?.after ?? "—"}</dd></div>
@@ -261,7 +271,7 @@ export function RecreatePreview({ runId }: { runId: number }) {
                 <div className="flex flex-col gap-0.5 rounded-xl border border-hairline bg-card p-3">
                   <div className="flex items-center justify-between gap-2"><span className="type-headline">{r.label}</span>{draft ? columns[columns.length - 1]!.cell(r) : null}</div>
                   <span className="type-footnote text-label-2">{r.before} → {r.after}</span>
-                  {r.reason ? <span className="type-footnote text-label-2">{r.group === "unplaceable" ? "✕ " : ""}{r.reason}</span> : null}
+                  {r.reason || inheritedTag(r) ? <span className="type-footnote text-label-2">{r.group === "unplaceable" ? "✕ " : ""}{r.reason}{inheritedTag(r)}</span> : null}
                 </div>
               )} empty={<p className="type-callout text-label-2" data-testid="diff-empty">{t("moderation.diff.empty")}</p>} />
             )}

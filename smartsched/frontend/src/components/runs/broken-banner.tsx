@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { BROKEN_RULE_TR, brokenGroups, truthOf } from "./run-truth";
 
 export function BrokenRulesBanner({ runId, className, compact = false }: { runId: number | null; className?: string; /** phones: the headline and the link only */ compact?: boolean }) {
-  const { n, locale } = useI18n();
+  const { t, n, locale } = useI18n();
   const run = useRun(runId);
   // `stats_detail`: the run adapter keeps only the flat numbers in `stats`
   const truth = truthOf((run.data?.stats_detail ?? run.data?.stats)?.truth);
@@ -25,15 +25,13 @@ export function BrokenRulesBanner({ runId, className, compact = false }: { runId
   const groups = brokenGroups(truth.broken, tr).slice(0, 3);
   const ruleName = (rule: string) => (tr ? BROKEN_RULE_TR[rule] : null) ?? rule.replace(/_/g, " ");
   const headline = compact
-    ? tr
-      ? `${n(truth.broken_count)} kesin kural bozuluyor`
-      : `${n(truth.broken_count)} hard rule(s) broken`
+    ? t("runs.broken.compactHeadline", { n: n(truth.broken_count) })
     : tr
       ? `${published ? "Yayımdaki program" : `Çalıştırma #${run.data.id}`} ${n(truth.broken_count)} kesin kuralı bozuyor (katı puan ${truth.hard_score ?? "—"})`
       : `${published ? "The published timetable" : `Run #${run.data.id}`} breaks ${n(truth.broken_count)} hard rule(s) (hard score ${truth.hard_score ?? "—"})`;
   const link = (
     <Link href={`/runs/${run.data.id}`} className="inline-flex shrink-0 items-center type-footnote font-medium underline underline-offset-2 pointer-coarse:min-h-11" data-testid="run-broken-report">
-      {compact ? (tr ? "Raporda gör" : "See the report") : tr ? "Raporda hepsini gör" : "See all in the report"}
+      {t(compact ? "runs.broken.seeReport" : "runs.broken.seeAllReport")}
     </Link>
   );
   if (compact)

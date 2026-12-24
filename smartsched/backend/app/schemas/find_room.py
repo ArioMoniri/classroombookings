@@ -160,6 +160,20 @@ class Alternative(BaseModel):
     period_id: int | None = None
 
 
+class LargestRoom(BaseModel):
+    """FLT #37: one of the largest rooms that is still too small for the head count (for the "largest rooms" hint)."""
+
+    room_id: int
+    code: str
+    name: str
+    building: str | None
+    capacity: int
+    exam_capacity: int
+    tags: list[str]
+    status: str  # too_small
+    reason: Reason
+
+
 class FindOut(BaseModel):
     query_echo: dict[str, Any]
     term_id: int
@@ -171,4 +185,6 @@ class FindOut(BaseModel):
     summary: dict[str, Any]
     results: list[FindResult]
     alternatives: list[Alternative]
+    #: the largest too-small rooms (capacity descending, at most 3), whatever ``include_busy`` says (FLT #37)
+    largest: list[LargestRoom] = []
     timing_ms: float

@@ -55,10 +55,12 @@ export function useMyClassesWeek(date: string | null, enabled = true) {
   return useQuery({ queryKey: myClassesKey(date), queryFn: () => request("/me/classes/week", { query: { date: date ?? undefined }, schema: MyClassesWeek, silent: true }), staleTime: 60_000, placeholderData: keepPreviousData, enabled });
 }
 
-/** the week's classes by day, Monday first; days without a class are left out */
-export function byDay(classes: MyClassesWeek["classes"]): [string, MyClassesWeek["classes"]][] {
+/** the week's classes by day, Monday first; days without a class are left out, except `today` when it is given
+ * (#64 re-test, FL-R5-ACA-002: a current week whose today has no class still shows its "Bugün" section) */
+export function byDay(classes: MyClassesWeek["classes"], today: string | null = null): [string, MyClassesWeek["classes"]][] {
   const out = new Map<string, MyClassesWeek["classes"]>();
   for (const c of classes) out.set(c.date, [...(out.get(c.date) ?? []), c]);
+  if (today && !out.has(today)) out.set(today, []);
   return [...out.entries()].sort(([a], [b]) => a.localeCompare(b));
 }
 
@@ -78,8 +80,9 @@ export function MyClassesView() {
   const shortFmt = new Intl.DateTimeFormat(tag, { day: "numeric", month: "long" });
   const go = (d: string | null) => router.replace(d ? `/my-classes?date=${d}` : "/my-classes");
   const isThisWeek = !!w && w.today >= w.week_start && w.today <= w.week_end;
-  // #64 (FL-R3-ACA-005): on phones prev / next are 44 px icon buttons on one row with the title; "Boş derslik ayırt"
-  // and "Takvime ekle" (#66) are outlined buttons under the title, not a ghost that reads as plain text
+  // #64 (FL-R3-ACA-005, re-test FL-R5-ACA-002): on phones the header row is the week title with prev / next as 44 px
+  // icon buttons, nothing else; "Boş derslik ayırt" and "Takvime ekle" (#66) are outlined buttons in the "Bugün" strip
+  // this week and under the list in another week (M-05: in the bottom 40 %), never a second header row
   const phone = useIsPhone();
   const reserveHref = w ? (isThisWeek ? "/reserve" : `/reserve?date=${w.week_start}`) : "/reserve";
   const tools = w ? (
@@ -89,6 +92,12 @@ export function MyClassesView() {
       {w.linked ? <span className="contents" data-testid="my-classes-ics"><CalendarExportButton /></span> : null}
     </>
   ) : null;
+  const phoneTools = phone && tools ? <div className="flex flex-wrap gap-2" data-testid="my-classes-tools">{tools}</div> : null;
+  // the sections: every day with a class, plus today (empty) when the week is the current one
+  const days = w ? byDay(w.classes, isThisWeek ? w.today : null) : [];
+  // strings ask (r05-tickets.json): `myClasses.todayNoClasses` — until the key lands, the TR / EN text is inline like
+  // the file's other locale branches; drop-in once the key exists
+  const todayNoClasses = locale === "tr" ? "Bugün · ders yok" : "Today · no classes";
   const weekNav = w ? (
     <>
       <Button variant="outline" aria-label={t("myClasses.prev")} className={cn("pointer-coarse:min-h-11", phone && "size-11 px-0")} onClick={() => go(w.prev)} data-testid="my-classes-prev">
@@ -117,11 +126,6 @@ export function MyClassesView() {
           ) : null
         }
       />
-      {phone && tools ? (
-        <div className="mb-4 flex flex-wrap gap-2" data-testid="my-classes-tools">
-          {tools}
-        </div>
-      ) : null}
       {q.isPending ? <Skeleton className="h-48 rounded-2xl" /> : null}
       {q.isError ? <p role="alert" className="type-callout text-status-infeasible-fg">{t("myClasses.loadFailed")}</p> : null}
       {w && !w.linked ? (
@@ -135,17 +139,17 @@ export function MyClassesView() {
           <Link href="/moderation/me" className="font-medium underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{t("myClasses.unplacedLink")}</Link>
         </p>
       ) : null}
-      {w?.linked && !w.classes.length ? (
+      {w?.linked && !w.classes.length && !isThisWeek ? (
         <Card>
           <CardContent className="flex flex-col items-start gap-3 type-callout text-label-2" data-testid="my-classes-empty">
             <span>{t("myClasses.empty")}</span>
-            <Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href={isThisWeek ? "/reserve" : `/reserve?date=${w.week_start}`} />} nativeButton={false} data-testid="my-classes-empty-reserve">{t("myClasses.openReserve")}</Button>
+            {phoneTools ?? <Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href={reserveHref} />} nativeButton={false} data-testid="my-classes-empty-reserve">{t("myClasses.openReserve")}</Button>}
           </CardContent>
         </Card>
       ) : null}
-      {w?.linked && w.classes.length ? (
+      {w?.linked && days.length ? (
         <div className="flex flex-col gap-4">
-          {byDay(w.classes).map(([day, rows]) => {
+          {days.map(([day, rows]) => {
             // #64 (FL-R3-ACA-002): today is marked (aria-current, "Bugün", the accent), finished days read muted (U-04)
             const today = day === w.today;
             const past = day < w.today;
@@ -155,24 +159,41 @@ export function MyClassesView() {
                 {dayFmt.format(asDate(day))}
                 {today ? <span className="rounded-full bg-tint-soft px-2 py-0.5 type-caption font-semibold text-tint-text" data-testid="my-classes-today-chip">{t("common.today")}</span> : null}
               </h2>
-              <Card className="gap-0 py-0">
-                <ul>
-                  {rows.map((c) => (
-                    <li key={c.uid} className="flex min-h-11 flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 [&:not(:last-child)]:hairline-b" data-testid="my-class">
-                      <span className="w-28 shrink-0 type-callout font-medium text-label-1 tabular-nums">{c.start}–{c.end}</span>
-                      <span className="min-w-0 flex-1 type-callout text-label-1">
-                        {c.codes.join(" / ")}
-                        {c.section ? <span className="text-label-2"> · {t("myClasses.section", { s: c.section })}</span> : null}
-                        {c.title ? <span className="block type-footnote text-label-2">{c.title}</span> : null}
-                      </span>
-                      <span className="type-callout text-label-1">{c.rooms.length ? c.rooms.join(", ") : <span className="text-label-3">{t("myClasses.noRoom")}</span>}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
+              {rows.length ? (
+                <Card className="gap-0 py-0">
+                  <ul>
+                    {rows.map((c) => (
+                      <li key={c.uid} className="flex min-h-11 flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 [&:not(:last-child)]:hairline-b" data-testid="my-class">
+                        <span className="w-28 shrink-0 type-callout font-medium text-label-1 tabular-nums">{c.start}–{c.end}</span>
+                        <span className="min-w-0 flex-1 type-callout text-label-1">
+                          {c.codes.join(" / ")}
+                          {c.section ? <span className="text-label-2"> · {t("myClasses.section", { s: c.section })}</span> : null}
+                          {c.title ? <span className="block type-footnote text-label-2">{c.title}</span> : null}
+                        </span>
+                        <span className="type-callout text-label-1">{c.rooms.length ? c.rooms.join(", ") : <span className="text-label-3">{t("myClasses.noRoom")}</span>}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              ) : w.classes.length ? (
+                // today without a class (#64 re-test): the "Bugün" line says so instead of leaving the day out
+                <Card>
+                  <CardContent className="type-callout text-label-2" data-testid="my-classes-today-empty">{todayNoClasses}</CardContent>
+                </Card>
+              ) : (
+                // the whole current week is empty: the week sentence is the body of the today section
+                <Card>
+                  <CardContent className="flex flex-col items-start gap-3 type-callout text-label-2" data-testid="my-classes-empty">
+                    <span>{t("myClasses.empty")}</span>
+                    {phoneTools ?? <Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href={reserveHref} />} nativeButton={false} data-testid="my-classes-empty-reserve">{t("myClasses.openReserve")}</Button>}
+                  </CardContent>
+                </Card>
+              )}
+              {today && w.classes.length && phoneTools ? <div className="mt-3">{phoneTools}</div> : null}
             </section>
             );
           })}
+          {!isThisWeek && phoneTools ? <div className="mt-1">{phoneTools}</div> : null}
         </div>
       ) : null}
     </div>

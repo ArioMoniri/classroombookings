@@ -100,8 +100,10 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
         <p className="type-callout text-label-2">{applied ? t("rf.preview.applied") : t("rf.preview.lead")}</p>
       </CardHeader>
       <CardContent className="space-y-5">
+        {/* FLT R4 #100: the likely term carries the file's season and year; with a season but no term to name, the
+            sentence says "bir Bahar dönemine" rather than the wrong term */}
         {termWarning && !applied ? (
-          <Alert tone="warning" data-testid="import-term-mismatch" title={termWarning.likely ? t("rf.preview.termMismatch", { file: termWarning.likely.name, target: termWarning.target }) : t("rf.preview.termMismatchUnknown", { target: termWarning.target })}>
+          <Alert tone="warning" data-testid="import-term-mismatch" title={termWarning.likely ? t("rf.preview.termMismatch", { file: termWarning.likely.name, target: termWarning.target }) : termWarning.season ? t("rf.preview.termMismatchSeason", { season: t(`rf.preview.season.${termWarning.season}`), target: termWarning.target }) : t("rf.preview.termMismatchUnknown", { target: termWarning.target })}>
             <p>{t("rf.preview.termMismatchHint")}</p>
             <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3">
               <input type="checkbox" checked={termOk} onChange={(e) => setTermOk(e.target.checked)} className="size-4 accent-(--tint)" data-testid="import-term-confirm" />

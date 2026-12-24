@@ -13,11 +13,13 @@ scope: term | persistent}                                                       
 ``POST /learning/suggestions/{id}/reject`` {reason?}            planning.edit    -3 and hidden for the scope + term
 ``POST /learning/suggestions/{id}/snooze`` {until}              planning.edit    next_solve / P7D / next_term
 ``GET /learning/memory/summary?term_id=``                       planning.view    counts for Ayarlar › Öğrenme
-``POST /learning/reset`` {scope, value, reason}                 planning.admin   person / term / all; audited
+``POST /learning/reset`` {scope, value, reason, confirm_word}   planning.admin   person / term / all; audited; "all"
+                                                                                 needs the typed word (#110)
 ``GET /learning/resets``                                        planning.admin   "Son sıfırlamalar"
 ``POST /learning/resets/{id}/undo``                             planning.admin   within 30 days
 ``POST /learning/purge``                                        planning.admin   the daily purge, on demand; audited
-``POST /learning/erase`` {instructor_id, reason}                planning.admin   KVKK erasure: immediate, no undo
+``POST /learning/erase`` {instructor_id, reason, confirm_word}  planning.admin   KVKK erasure: immediate, no undo;
+                                                                                 needs the typed word (#110)
 ``GET /learning/versions?term_id=``                             planning.view    AS-13 versions, diff, pin
 ``POST /learning/versions/{id}/revert``                         planning.admin   "Bu sürüme dön" (rules untouched)
 ``GET /learning/calibration``                                   planning.admin   Beta posterior per class + drafts
@@ -146,7 +148,18 @@ async def memory_summary(db: DB, _user: Reader, term_id: int | None = None) -> d
 
 @router.post("/reset", status_code=201)
 async def reset(body: ResetIn, db: DB, user: AdminUser) -> dict[str, Any]:
+    if body.scope == "all":  # #110: "reset everything" needs the typed word (F-06 S12); person / term a reason only
+        _confirm(body.confirm_word)
     return await _run(db, svc.reset(db, user, scope=body.scope, value=body.value, reason=body.reason))
+
+
+def _confirm(word: str | None) -> None:
+    """The typed-word gate at the HTTP boundary (internal callers such as the KVKK person erasure confirm in their
+    own flow); a mismatch is a coded 422 before anything is written."""
+    try:
+        svc.check_confirm_word(word)
+    except svc.LearningError as exc:
+        raise HTTPException(exc.status, exc.detail) from exc
 
 
 @router.get("/resets")
@@ -171,6 +184,7 @@ async def purge(db: DB, user: AdminUser) -> dict[str, int]:
 
 @router.post("/erase", status_code=201)
 async def erase(body: EraseIn, db: DB, user: AdminUser) -> dict[str, Any]:
+    _confirm(body.confirm_word)  # #110: the erasure takes the same typed word as "reset everything"
     return await _run(db, svc.erase_person(db, user, instructor_id=body.instructor_id, reason=body.reason))
 
 

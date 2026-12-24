@@ -4,9 +4,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { onApiError } from "@/lib/api/client";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { councilBackend } from "@/test/fixtures/council";
-import { OnboardingFlow } from "./onboarding-flow";
+import { OnboardingFlow, refusalLines } from "./onboarding-flow";
+
+// FLT R4 #93: the flow navigates with the app router (a bare replaceState was overwritten by it); the mock applies
+// the address so the location assertions below read what the browser would show
+const nav = vi.hoisted(() => ({ replace: vi.fn((url: string) => window.history.replaceState(null, "", url)) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: nav.replace, push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => window.location.pathname,
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 
 /** A real file from the backend fixtures (the Bahar list exported as an English CSV). */
 const CSV = path.resolve(import.meta.dirname, "../../../../backend/tests/fixtures/universal/bahar_requests_en.csv");
@@ -62,6 +72,9 @@ describe("OnboardingFlow", () => {
 
     await screen.findByTestId("onboarding-progress");
     expect(calls).toContain("POST /api/v1/council/jobs");
+    // FLT R4 #93 (T-R2-20): the address carries the job through reading, review, diff and commit
+    expect(nav.replace).toHaveBeenCalledWith("/onboarding/1", { scroll: false });
+    expect(window.location.pathname).toBe("/onboarding/1");
     // the queued job is replaced by the finished snapshot (polling: jsdom has no EventSource)
     await waitFor(() => expect(within(screen.getByTestId("file-1")).getByTestId("step-structure")).toHaveAttribute("data-status", "DONE"), { timeout: 5000 });
     const progress = screen.getByTestId("onboarding-progress");
@@ -99,6 +112,52 @@ describe("OnboardingFlow", () => {
     expect(result.textContent).not.toMatch(/[a-z]+_[a-z]+/); // no raw keys
     expect(result.textContent).not.toMatch(/\bfaculties\b/); // R3-M-07
   }, 30_000); // the whole flow (upload, polling, review, commit): the 5 s default is too tight on a loaded runner
+});
+
+describe("OnboardingFlow: a refused upload (FLT R4 #96)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shows the server's sentence once under the drop zone and never the generic toast", async () => {
+    const backend = councilBackend();
+    const inner = withDryRun(backend, { intake_enabled: true });
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input instanceof Request ? input.url : input), "http://localhost");
+      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+      if (init?.method === "POST" && url.pathname === "/api/v1/council/jobs") return json({ detail: "bos.csv: dosya boş" }, 400);
+      if (url.pathname === "/api/v1/council/memory") return json({ items: [], groups: [], total: 0 }); // the memory panel's own read: quiet here
+      return inner(input, init);
+    });
+    const globalToast = vi.fn();
+    const off = onApiError(globalToast);
+    try {
+      const user = userEvent.setup();
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={qc}>
+          <I18nProvider initialLocale="tr">
+            <OnboardingFlow />
+          </I18nProvider>
+        </QueryClientProvider>,
+      );
+      await user.upload(screen.getByTestId("onboarding-input"), new File([], "bos.csv", { type: "text/csv" }));
+      await user.click(screen.getByTestId("onboarding-start"));
+      const alert = await screen.findByTestId("onboarding-error");
+      expect(alert).toHaveTextContent("bos.csv: dosya boş");
+      // one alert names the file (the intake-memory panel's own fetch error is unrelated fixture noise)
+      expect(screen.getAllByRole("alert").filter((a) => /bos\.csv/.test(a.textContent ?? ""))).toHaveLength(1);
+      expect(globalToast).not.toHaveBeenCalled();
+      expect(nav.replace).not.toHaveBeenCalledWith(expect.stringMatching(/\/onboarding\/\d+/), expect.anything());
+      expect(screen.getByTestId("onboarding-start")).toBeInTheDocument();
+    } finally {
+      off();
+    }
+  });
+
+  it("splits a refusal that names several files into one line per file", () => {
+    expect(refusalLines("bos.csv: dosya boş; sahte.xlsx: dosyanın adı .xlsx ile bitiyor ama içeriği düz metin")).toBe("bos.csv: dosya boş\nsahte.xlsx: dosyanın adı .xlsx ile bitiyor ama içeriği düz metin");
+    expect(refusalLines("a.csv: x\nb.pdf: y")).toBe("a.csv: x\nb.pdf: y");
+    expect(refusalLines("Kota doldu; yarın tekrar deneyin.")).toBe("Kota doldu; yarın tekrar deneyin.");
+  });
 });
 
 describe("OnboardingFlow with the AI policy off (T-R1-23)", () => {

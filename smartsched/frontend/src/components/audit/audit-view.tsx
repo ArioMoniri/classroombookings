@@ -8,7 +8,7 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { BarChart3, ChevronDown, Download, Filter, RotateCcw, SlidersHorizontal, Undo2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BusyLabel } from "@/components/ui/busy-label";
@@ -28,7 +28,6 @@ import { BareButton } from "@/components/shell/bare-button";
 import { DateField } from "@/components/ui/date-field";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
-import { focusAfter } from "@/components/bookings/focus-after";
 import { AuditDaily } from "./audit-daily";
 import { filterToDay } from "./audit-daily-model";
 
@@ -44,6 +43,18 @@ export function AuditView() {
   const set = <K extends keyof AuditFilterForm>(k: K, v: AuditFilterForm[K]) => setDraft((p) => ({ ...p, [k]: v }));
   const exportHref = wave1.audit.exportUrl({ from: query.from, to: query.to, entity_type: query.entity_type });
   const [undoing, setUndoing] = useState<AuditEvent | null>(null);
+  // #43 (reopened, FL-R4-ADM-015): after "Geri al" the confirm's own close returned the focus to the row's "Geri al"
+  // button, which the re-read list had just removed, and a timer that started only after every booking query had
+  // refetched (the bell, the grid…) came too late or not at all. Now the undo notes the row and the time; the effect
+  // below focuses the row (its id is stable across the re-read) in the commit that shows the re-read list.
+  const undone = useRef<{ id: number; at: number } | null>(null);
+  useEffect(() => {
+    const p = undone.current;
+    if (!p || log.isFetching || log.dataUpdatedAt <= p.at) return;
+    undone.current = null;
+    const row = document.querySelector<HTMLElement>(`[data-audit-id="${p.id}"]`) ?? document.querySelector<HTMLElement>("[data-focus-fallback]") ?? document.getElementById("main");
+    row?.focus();
+  }, [log.isFetching, log.dataUpdatedAt]);
   const phone = useIsPhone();
   const [filtersOpen, setFiltersOpen] = useState(false);
   // phones: the daily chart (CH-10) is folded; its toggle sits with the title actions, so the list still starts high
@@ -221,7 +232,7 @@ export function AuditView() {
       ) : items.length ? (
         <p className="text-center type-footnote text-label-3">{t("wave1.audit.end", { n: items.length })}</p>
       ) : null}
-      <UndoDialog event={undoing} onClose={() => setUndoing(null)} />
+      <UndoDialog event={undoing} onClose={() => setUndoing(null)} onUndone={(id, at) => (undone.current = { id, at })} />
     </div>
   );
 }
@@ -420,7 +431,7 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
   );
 }
 
-function UndoDialog({ event, onClose }: { event: AuditEvent | null; onClose: () => void }) {
+function UndoDialog({ event, onClose, onUndone }: { event: AuditEvent | null; onClose: () => void; /** #43: the undone row and when the undo was sent; the list focuses the row once it has re-read after that */ onUndone: (id: number, at: number) => void }) {
   const { t, locale } = useI18n();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -435,6 +446,7 @@ function UndoDialog({ event, onClose }: { event: AuditEvent | null; onClose: () 
     if (!event) return;
     setBusy(true);
     setRefusal(null);
+    const at = Date.now();
     try {
       const out = await wave1.audit.undo(event.id);
       // #43 (FL-R2-ADM-004): the 200 is the answer: say it and close at once. The refetches come after; waiting for
@@ -449,12 +461,13 @@ function UndoDialog({ event, onClose }: { event: AuditEvent | null; onClose: () 
         const one = n === 1 ? (out.booking_ids[0] ?? null) : null;
         toast.success(one != null ? t("wave1.audit.undoneToast", { id: one }) : n > 1 ? `${t("quickReserve.toast.undone")} · ${t("wave1.audit.undoneN", { n })}` : t("quickReserve.toast.undone"));
       }
+      onUndone(event.id, at);
       onClose();
-      // a programme touches sections, requests, people and rules across screens: refresh everything cached
+      // the list first (the row's focus waits for it, #43), then everything a booking touches; a programme touches
+      // sections, requests, people and rules across screens: refresh everything cached
+      await qc.invalidateQueries({ queryKey: ["w1", "audit"] });
       if (program) await qc.invalidateQueries();
-      else await Promise.all([...BOOKING_KEYS, ["w1", "audit"]].map((k) => qc.invalidateQueries({ queryKey: k })));
-      // the row keeps its id across the re-read; its "Geri al" button (the dialog's return target) is gone now
-      focusAfter([`[data-audit-id="${event.id}"]`], 120, 5000);
+      else await Promise.all(BOOKING_KEYS.map((k) => qc.invalidateQueries({ queryKey: k })));
     } catch (e) {
       const err = wave1Error(e);
       setRefusal({ text: errorText(err, locale), ...undoReasons(err.data), blockers: undoBlockers(err.data, locale) });

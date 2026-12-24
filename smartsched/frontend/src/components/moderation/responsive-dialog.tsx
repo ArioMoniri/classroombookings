@@ -3,6 +3,9 @@
  * A confirm that is a centred alertdialog on tablets and desktops and a bottom sheet on phones (owner
  * requirement 2026-10-15: every dialog is a bottom sheet at 390 px; motion pattern 4, `sheet` spring via the
  * Sheet primitive). Same parts either way: title, description, body, footer.
+ * Phones (flow-loop R5 #124, MOBILE.md M-12): the popup is the scroller and its height comes from SheetContent
+ * (100dvh − 3rem − the keyboard inset), so with the keyboard up the sheet shrinks instead of hiding under it; the
+ * Sheet centres the focused field and the footer stays sticky at the bottom of the scroller.
  */
 import type { ReactNode, RefObject } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,7 +18,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, child
   if (phone) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="bottom" role={alert ? "alertdialog" : "dialog"} initialFocus={initialFocus} className={cn("max-h-[92dvh] gap-3 overflow-y-auto p-5", className)} data-testid={testId} data-variant="sheet">
+        <SheetContent side="bottom" role={alert ? "alertdialog" : "dialog"} initialFocus={initialFocus} className={cn("gap-3 overflow-y-auto p-5", className)} data-testid={testId} data-variant="sheet">
           <SheetHeader className="p-0">
             <SheetTitle>{title}</SheetTitle>
             {description ? <SheetDescription>{description}</SheetDescription> : null}

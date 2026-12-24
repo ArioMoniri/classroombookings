@@ -108,7 +108,7 @@ describe("#63 Taleplerim opens on the term with the person's classes", () => {
     await screen.findByTestId("mine-table");
     await userEvent.click(screen.getByTestId("mine-term-4"));
     const empty = await screen.findByTestId("mine-empty-term");
-    expect(empty).toHaveTextContent("Bu dönemde henüz ders yok");
+    expect(empty).toHaveTextContent("Bu dönemde dersiniz yok");
     expect(empty).toHaveTextContent("Bahar 2027 döneminde planlama talebiniz yok.");
     expect(screen.queryByTestId("wish-open")).toBeNull();
     expect(screen.getByTestId("mine-term")).toBeInTheDocument();
