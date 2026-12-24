@@ -6005,7 +6005,9 @@
       "goal": "You are the round-4 ACADEMICIAN tester (persona ACA: instructor id 157, PSY 278 / PSY 277; own classes and wishes; phone first). Read /tmp/claude-0/s/763982244560/scratchpad/round-4/TESTER-academician.md fully and follow it, including the \"Re-test duty\" section (verify on your screens: #32/#33 find-…",
       "ledger": "R04 tester: academician",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-24 08:40",
+      "left_off": "Branch `claude/r04-academician` (commit b0d6b6a6, pushed; report only): /tmp/claude-0/s/763982244560/scratchpad/wt-r04-academician/docs/testing/flows/rounds/r04-academician.md (134 lines). Evidence in /tmp/claude-0/s/763982244560/scratchpad/round-4/academician/ (shots 40, curl, logs, results-*.json, scripts/run.mjs re-runnable). Stack 0343387c; host rebooted mid-round, all cases re-run after the r…"
     },
     {
       "id": "ae0ea7fd017f76d34",
@@ -6017,7 +6019,9 @@
       "goal": "You are the round-4 NAIVE USER tester (persona USR: confused non-technical staff member; clicks what looks right, never reads tooltips, uses back and reload). Read /tmp/claude-0/s/763982244560/scratchpad/round-4/TESTER-naive.md fully and follow it, including the \"Re-test duty\" section (verify the fi…",
       "ledger": "R04 tester: naive user",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-24 08:23",
+      "left_off": "R04 naive-user lane done. Branch `claude/r04-naive` (commit 1af48db5, pushed, no PR), report at /tmp/claude-0/s/763982244560/scratchpad/wt-r04-naive/docs/testing/flows/rounds/r04-naive.md (149 lines); evidence under /tmp/claude-0/s/763982244560/scratchpad/round-4/naive/ (shots, curl, logs, scripts). Counts: 16 case rows (6 desktop · 6 phone · 4 tablet): 7 PASS · 9 FAIL · 0 BLOCKED · 0 SKIP · 0 NOT…"
     },
     {
       "id": "a7141c275531f9b92",
@@ -6029,7 +6033,9 @@
       "goal": "You are the round-4 ADMIN tester (persona ADM: planning officer and system administrator, approver for every room; fewest clicks, every inconsistency and English leak counts). Read /tmp/claude-0/s/763982244560/scratchpad/round-4/TESTER-admin.md fully and follow it, including the \"Re-test duty\" secti…",
       "ledger": "R04 tester: admin",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-24 08:34",
+      "left_off": "Branch `claude/r04-admin` (commit 1cf8ec68, pushed; only `docs/testing/flows/rounds/r04-admin.md`, 168 lines). Evidence (scratch): /tmp/claude-0/s/763982244560/scratchpad/round-4/admin/ (shots/, curl/, logs/results.jsonl, logs/M-*.json, scripts/*.mjs). Counts: 20 case×viewport rows: 15 PASS · 2 FAIL · 0 BLOCKED · 1 SKIP · 2 INCONCLUSIVE. Re-tests: #42 #38 #40 #44 #21 #22 PASS · #41 FAIL (half) · #…"
     },
     {
       "id": "ab62ed2fdc67dcc62",
@@ -6041,7 +6047,9 @@
       "goal": "You are lane CI-FIX-1. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow, hard rules; slug ci-fix-1). Pod CI's three backend pytest shards are red on claude/gracious-cerf-w1598m; a local run of the fast suite (`PYTHONPATH=. .venv/bin/python -m pytest -q --ignore=tests/sol…",
       "ledger": "CI-FIX: six failing backend tests",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-24 08:52",
+      "left_off": "PR #84 https://github.com/ArioMoniri/classroombookings/pull/84 (claude/ci-fix-1 → gracious, label stream/perf, merged up to #83). All 6 red tests green; no assertion deleted. DONE (root cause per test): 1. HB-01 nav/permission: `_nav_items` read the Kurulum EXTRA_CARDS search cards (#51/#77) as nav entries → parser skips card rows (no `permission:`); no fake index entries. PR #83's union-of-varian…"
     },
     {
       "id": "a1cd8a2d21b0ca7fd",
@@ -6082,6 +6090,68 @@
       "status": "finished",
       "finished_at": "2026-12-24 08:16",
       "left_off": "continue"
+    },
+    {
+      "id": "aa14f0e4d14fbc1dd",
+      "description": "CI-FIX-2: five failing vitest files",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-24 08:29",
+      "scope": "",
+      "goal": "You are lane CI-FIX-2 (frontend). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (worktree + PR workflow; slug ci-fix-2). A full `npx vitest run` on origin/claude/gracious-cerf-w1598m (head 039914f3-ish, after the round-3 merges #78–#82) fails 5 tests / 2735 pass: 1. src/components/admin/loop…",
+      "ledger": "CI-FIX-2: five failing vitest files",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-24 08:46",
+      "left_off": "PR #83 https://github.com/ArioMoniri/classroombookings/pull/83 — `fix(ci): frontend vitest green after round 3` (branch claude/ci-fix-2, label stream/perf, worktree removed). Root causes (all stale assertions / missed sweep, no product bugs): 1. admin/loop-r2-laneF: assertion now matches PR #50's `focusAfter([\\`[data-audit-id=\"${event.id}\"]\\`], 120, 5000)` in src/components/audit/audit-view.tsx (i…"
+    },
+    {
+      "id": "af6da9bee51115c14",
+      "description": "R05 tester: naive user (EN)",
+      "subagent_type": "user-tester",
+      "isolation": null,
+      "started_at": "2026-12-24 08:35",
+      "scope": "",
+      "goal": "You are the round-5 NAIVE USER tester (persona USR: confused non-technical staff member; clicks what looks right, never reads tooltips, uses back and reload). Read /tmp/claude-0/s/763982244560/scratchpad/round-5/TESTER-naive.md fully and follow it, including \"Re-test duty\" (verify on your screens th…",
+      "ledger": "R05 tester: naive user (EN)",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "ae5f6b4f45cd096cd",
+      "description": "R05 tester: academician (EN)",
+      "subagent_type": "user-tester",
+      "isolation": null,
+      "started_at": "2026-12-24 08:35",
+      "scope": "",
+      "goal": "You are the round-5 ACADEMICIAN tester (persona ACA: instructor id 157, PSY 278 / PSY 277; own classes and wishes; phone first). Read /tmp/claude-0/s/763982244560/scratchpad/round-5/TESTER-academician.md fully and follow it, including \"Re-test duty\" (verify on your screens the round-3 fixes in this …",
+      "ledger": "R05 tester: academician (EN)",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a20a51e37754d0187",
+      "description": "R05 tester: admin (EN)",
+      "subagent_type": "user-tester",
+      "isolation": null,
+      "started_at": "2026-12-24 08:35",
+      "scope": "",
+      "goal": "You are the round-5 ADMIN tester (persona ADM: planning officer and system administrator, approver for every room; fewest clicks, every inconsistency counts). Read /tmp/claude-0/s/763982244560/scratchpad/round-5/TESTER-admin.md fully and follow it, including \"Re-test duty\" (verify on your screens th…",
+      "ledger": "R05 tester: admin (EN)",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "ab20e4394faa8a2e7",
+      "description": "R04 suggester: verify + tickets",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-24 08:40",
+      "scope": "",
+      "goal": "You are the round-4 SUGGESTER. Read /tmp/claude-0/s/763982244560/scratchpad/round-4/SUGGESTER.md fully and follow it, including step 7 (close fixed-pending-retest issues a tester row marks PASS; remove the label + comment on FAIL rows). The three reports are in the LOCAL checkout /home/user/classroo…",
+      "ledger": "R04 suggester: verify + tickets",
+      "resumed": false,
+      "status": "running"
     }
   ]
 }
