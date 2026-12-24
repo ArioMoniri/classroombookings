@@ -225,6 +225,9 @@ export const CouncilRows = z.object({
   bulk_max: z.number().default(50),
 });
 export type CouncilRows = z.infer<typeof CouncilRows>;
+/** Row states the backend answers (airows.py `STATE`): AI rows start pending, direct rows ready. */
+export const ROW_STATES = ["pending", "ready", "accepted", "edited", "rejected"] as const;
+export type RowState = (typeof ROW_STATES)[number];
 export interface RowDecisionIn {
   row_id: string;
   action: "accept" | "reject" | "edit";
@@ -308,7 +311,8 @@ export const councilApi = {
     fd.append("lang", opts.lang ?? "en");
     if (opts.yearHint) fd.append("year_hint", String(opts.yearHint));
     if (opts.ai === false) fd.append("ai", "false");
-    return request("/council/jobs", { method: "POST", formData: fd, schema: CouncilJob });
+    // silent (FLT R4 #96): the intake screen shows a refusal per file itself; no second, generic toast
+    return request("/council/jobs", { method: "POST", formData: fd, schema: CouncilJob, silent: true });
   },
   /** `lang`: the reader's language; the council's messages come back in Turkish for "tr" (T-R1-23) */
   list: (limit = 5) => request("/council/jobs", { query: { limit }, schema: z.array(CouncilJobBrief), silent: true }),
@@ -318,7 +322,8 @@ export const councilApi = {
     request(`/council/jobs/${id}/review`, { method: "POST", query: lang ? { lang } : undefined, body: { decisions }, schema: ReviewOut }),
   commit: (id: number, body: CommitIn) => request(`/council/jobs/${id}/commit`, { method: "POST", body: { ...body, dry_run: false }, schema: CommitOut }),
   dryRun: (id: number, body: CommitIn) => request(`/council/jobs/${id}/commit`, { method: "POST", body: { ...body, dry_run: true }, schema: CommitDryRun }),
-  rows: (id: number, q: { state?: string; method?: "direct" | "ai"; file?: number; q?: string; offset?: number; limit?: number } = {}) =>
+  /** `state`: pending | ready | accepted | edited | rejected (app/council/airows.py); `q` searches the row's values */
+  rows: (id: number, q: { state?: RowState; method?: "direct" | "ai"; file?: number; q?: string; offset?: number; limit?: number } = {}) =>
     request(`/council/jobs/${id}/rows`, { query: q, schema: CouncilRows }),
   decideRows: (id: number, decisions: RowDecisionIn[], confirm = false) =>
     request(`/council/jobs/${id}/rows/decisions`, { method: "POST", body: { decisions, confirm }, schema: z.record(z.string(), z.unknown()) }),
