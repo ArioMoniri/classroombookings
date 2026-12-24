@@ -92,6 +92,10 @@ def _nav_items() -> list[tuple[str, frozenset[str], str | None, str]]:
             m = re.search(r'\bhref:\s*"(/[^"]*)"', obj)
             if not m:
                 continue
+            if f.name == "wave1-sections.ts" and not re.search(r"\bpermission:", obj):
+                # a Kurulum search card (``EXTRA_CARDS``, FLT R2 #41 in #77): a landing anchor of a page already
+                # listed above, with that page's permission; not a nav entry of its own
+                continue
             perm: list[str] = []
             # a quoted name, a list, or a named list of the same file (nav-config's ``BOOK``)
             pm = re.search(r"\bpermission:\s*(\"[^\"]+\"|\[[^\]]*\]|[A-Z][A-Z0-9_]*)", obj)
@@ -236,7 +240,9 @@ def test_hb_01_academician_never_gets_setup_pages() -> None:
         for h in idx.search(q, teacher, limit=10):
             # an any-of list may name a setup permission next to a reader one (/rooms: setup.rooms | room.view, #57);
             # what matters is that the teacher opens the hit without any setup.* permission
-            assert not h.entry.permission or any(p in teacher and not p.startswith("setup.") for p in h.entry.permission), (q, h.entry.id)
+            assert not h.entry.permission or any(
+                p in teacher and not p.startswith("setup.") for p in h.entry.permission
+            ), (q, h.entry.id)
             assert not h.entry.route.startswith("/admin"), (q, h.entry.id)
 
 

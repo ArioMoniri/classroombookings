@@ -57,6 +57,7 @@ from app.models import (
     Term,
     Week,
 )
+from app.services.assignment_links import IMPORT_ORIGINS, merge_board_cells
 
 #: causes of accepted exceptions and the diagnosis codes that report them (``D3``: any error)
 CAUSE_CODES: dict[str, frozenset[str]] = {
@@ -67,8 +68,10 @@ CAUSE_CODES: dict[str, frozenset[str]] = {
     "manual": frozenset({"manual_lock"}),
     "missing_enrolment": frozenset({"missing_enrolment"}),
 }
-CAUSES: tuple[str, ...] = ("D1", "D2", "D3", "week_split", "outside_pool", "manual", "missing_enrolment")
+CAUSES: tuple[str, ...] = ("D1", "D2", "D3", "week_split", "outside_pool", "manual", "imported", "missing_enrolment")
 MANUAL_ORIGINS = frozenset({"MANUAL", "AI_EDIT"})
+#: ``imported``: the row is a cell of the planners' own board (grid import, linked to its request since #29): what
+#: it breaks against the planning list is the planners' decision as written, listed but never a violation
 
 
 @dataclass(frozen=True)
@@ -355,6 +358,7 @@ def check(data: CheckData) -> PlannerCheck:
 
     rows = [a for a in data.rows if a.req in reqs]
     manual_rows = {a.id for a in rows if a.origin in MANUAL_ORIGINS}
+    imported_rows = {a.id for a in rows if a.origin in IMPORT_ORIGINS}
     by_req: dict[int, list[Row]] = defaultdict(list)
     for a in rows:
         by_req[a.req].append(a)
@@ -367,6 +371,14 @@ def check(data: CheckData) -> PlannerCheck:
             return "manual", True  # the row itself records the planner's edit
         if a.req in data.carried:
             return "manual", None
+        if a.id in imported_rows:
+            return "imported", True  # the board as the planners wrote it
+        return None, None
+
+    def imported_cause(*items: Row) -> tuple[str | None, bool | None]:
+        """``imported`` when every row of a finding is a board cell (a clash two board cells have is the board's)."""
+        if items and all(x.id in imported_rows for x in items):
+            return "imported", True
         return None, None
 
     # ---- missing enrolments: every one must carry a reported fallback size
@@ -389,9 +401,14 @@ def check(data: CheckData) -> PlannerCheck:
     for a in rows:
         r = reqs[a.req]
         if not a.weeks:
-            add("weeks", [a.req], f"{r.label}: assignment row without weeks")
+            add("weeks", [a.req], f"{r.label}: assignment row without weeks", *imported_cause(a))
         if not a.weeks <= r.weeks:
-            add("weeks", [a.req], f"{r.label}: weeks {sorted(a.weeks)} outside its weeks {sorted(r.weeks)}")
+            add(
+                "weeks",
+                [a.req],
+                f"{r.label}: weeks {sorted(a.weeks)} outside its weeks {sorted(r.weeks)}",
+                *imported_cause(a),
+            )
         if data.exam:
             wrong = a.date != r.date or (a.start, a.end) != (r.start, r.end)
         elif r.fixed:
@@ -440,7 +457,7 @@ def check(data: CheckData) -> PlannerCheck:
             rids = sorted({a.req for a in items})
             msg = f"{code(room)} week {w} day {day} P{p}: {', '.join(label(x) for x in rids)}"
             if room in rooms and rooms[room].pooled:
-                add("room_double_booking", rids, msg)
+                add("room_double_booking", rids, msg, *imported_cause(*items))
             else:
                 add("room_double_booking", rids, msg + " (room outside the pool)", "outside_pool")
 
@@ -560,7 +577,10 @@ def check(data: CheckData) -> PlannerCheck:
                 f"{' + '.join(label(m) for m in sorted(present_ids))}: {need} students in "
                 f"{', '.join(code(x) for x in sorted(used))} ({seats} seats), week {w}"
             )
-            if trusted_rooms(sorted(present_ids), used):
+            ca, rep = imported_cause(*items)
+            if ca is not None:
+                add("capacity", sorted(present_ids), msg, ca, rep)  # the board's own (too small) room
+            elif trusted_rooms(sorted(present_ids), used):
                 add("capacity", sorted(present_ids), msg, "D1")
             else:
                 ca, rep = next((manual_cause(a) for a in items if manual(a)), (None, None))
@@ -579,7 +599,9 @@ def check(data: CheckData) -> PlannerCheck:
                 continue
             if "PC" in wants and "PC" not in info.tags and (h, room, "PC") not in seen_tags:
                 seen_tags.add((h, room, "PC"))
-                if data.trust and room in planner:
+                if a.id in imported_rows:
+                    add("tags", [a.req], f"{label(a.req)} needs a PC room, placed in {info.code}", *imported_cause(a))
+                elif data.trust and room in planner:
                     add("tags", [a.req], f"{label(a.req)} needs a PC room, placed in {info.code}", "D1")
                 else:
                     ca, rep = manual_cause(a)
@@ -623,7 +645,10 @@ def check(data: CheckData) -> PlannerCheck:
                 f"{kind} '{k}': {ra.label} day {a.day} P{a.start}-P{a.end} vs {rb.label} day {b.day} "
                 f"P{b.start}-P{b.end}"
             )
-            if at_fixed and data.fixed_waiver and not (manual(a) or manual(b)):
+            ca, rep = imported_cause(a, b)
+            if ca is not None:
+                add(kind, [a.req, b.req], msg, ca, rep)  # two cells of the board: the planners' own overlap
+            elif at_fixed and data.fixed_waiver and not (manual(a) or manual(b)):
                 rep = any({ha, hb} <= ids for ids in pair_diags)
                 add(kind, [a.req, b.req], msg, "D2", rep)
             else:
@@ -803,7 +828,10 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
             ).scalars()
         )
     rows = []
-    for a in assignments:
+    # an imported board's cells are linked to their requests since #29 (``assignment_links``): read one
+    # placement per request, day and week set, the way a solver row is written, so a request locked to several
+    # rooms whose cells are all on the board is not reported once per room
+    for a in merge_board_cells(assignments):
         if a.archived:
             continue
         rid = a.exam_request_id if exam else a.meeting_request_id

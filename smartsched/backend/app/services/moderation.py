@@ -58,6 +58,7 @@ from app.models import (
     Term,
     User,
 )
+from app.services.assignment_links import merge_board_cells
 from app.services.bookings_perms import Access
 from app.services.calendar_views import clock, tr_fold, when
 from app.solver import model as sm
@@ -563,6 +564,10 @@ async def load_term(
         if rows and all(a.meeting_request_id is None for a in rows):
             # an imported board (T-R1-39 part 2): its cells are read against the requests by course, day and period
             rows = _board_placements(meetings, rows)
+        else:
+            # a board linked at import (#29, ``assignment_links``): one placement per request, day and week set,
+            # so the period range and the rooms are the request's, not one cell's
+            rows = merge_board_cells(rows)
         for a in rows:
             if a.meeting_request_id is None:
                 continue
