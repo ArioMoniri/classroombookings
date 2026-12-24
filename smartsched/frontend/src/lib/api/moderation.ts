@@ -344,6 +344,17 @@ export const TermBrief = z.object({
   published_run_id: z.number().nullable().default(null),
 });
 export type TermBrief = z.infer<typeof TermBrief>;
+/** one of the person's terms on GET /moderation/me (#55): counts only, no planning data */
+export const MeTerm = z.object({
+  id: z.number(),
+  code: z.string(),
+  name: z.string().nullable().default(null),
+  is_active: z.boolean().default(false),
+  has_classes: z.boolean().default(false),
+  pending_wishes: z.number().default(0),
+  covers_today: z.boolean().default(false),
+});
+export type MeTerm = z.infer<typeof MeTerm>;
 /** GET /moderation/me: who the caller is for moderation (replaces the old 403 probe) */
 export const MeOut = z.object({
   user_id: z.number(),
@@ -356,6 +367,10 @@ export const MeOut = z.object({
   can_add_preference: z.boolean().default(false),
   preferences: z.object({ pending: z.number().default(0), accepted: z.number().default(0), rejected: z.number().default(0) }).default({ pending: 0, accepted: 0, rejected: 0 }),
   current_term: TermBrief.nullable().default(null),
+  /** #55 / #63: the terms this person can look at (active, today's, with their classes) and the one to open on;
+   * optional until the backend half lands (the console then derives them from the person's own history) */
+  default_term_id: z.number().nullable().default(null),
+  terms: z.array(MeTerm).default([]),
 });
 export type MeOut = z.infer<typeof MeOut>;
 

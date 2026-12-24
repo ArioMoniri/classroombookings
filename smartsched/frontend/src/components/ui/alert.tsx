@@ -10,6 +10,9 @@ import { cn } from "cn"
 
 export type AlertTone = "neutral" | "info" | "warning" | "error" | "success"
 
+/** how long a `once` alert stays live after mount (screen readers pick a polite insertion up within a second) */
+export const ONCE_WINDOW_MS = 1500
+
 const TONE: Record<AlertTone, { icon: typeof Info; cls: string }> = {
   neutral: { icon: Info, cls: "bg-fill-2 text-label-1" },
   info: { icon: Info, cls: "bg-tint-soft text-label-1" },
@@ -26,6 +29,7 @@ export function Alert({
   icon,
   className,
   live = tone === "error" ? "assertive" : "polite",
+  once = false,
   "data-testid": testId,
 }: {
   tone?: AlertTone
@@ -37,15 +41,25 @@ export function Alert({
   icon?: React.ReactNode
   className?: string
   live?: "polite" | "assertive" | "off"
+  /** FLT R3 #59: announce on mount only; afterwards the region is `aria-live="off"` so a refetch or re-render of the
+   *  same text (the booking grid's "no timetable" banner on every cell tap) is not read again */
+  once?: boolean
   "data-testid"?: string
 }) {
   const { icon: Icon, cls } = TONE[tone]
+  const [announced, setAnnounced] = React.useState(false)
+  React.useEffect(() => {
+    if (!once || announced) return
+    const id = window.setTimeout(() => setAnnounced(true), ONCE_WINDOW_MS)
+    return () => window.clearTimeout(id)
+  }, [once, announced])
+  const liveNow = once && announced ? "off" : live
   return (
     <div
       data-slot="alert"
       data-tone={tone}
       role={tone === "error" ? "alert" : "status"}
-      aria-live={live}
+      aria-live={liveNow}
       data-testid={testId}
       className={cn("flex items-start gap-2.5 rounded-xl px-3 py-2.5 type-callout", cls, className)}
     >

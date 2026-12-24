@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { FloatingPanel } from "./floating-panel";
 import { checkMove, whenText, type CheckIssue } from "./model/check";
 import { dateOf } from "./model/dates";
-import { maskOf, roomCap, weeksOfMask, type CalEvent, type CalendarModel } from "./model/index-model";
+import { maskOf, roomCap, seriesMask, weeksOfMask, type CalEvent, type CalendarModel } from "./model/index-model";
 import { BareButton } from "@/components/shell/bare-button";
 
 export interface ScopeValue {
@@ -29,10 +29,27 @@ export interface ScopeValue {
   week: number;
 }
 
+/**
+ * The weeks a move can span: the whole weekly series, as the server groups it (round-3 #67: a board import keeps one
+ * row per week, so the chip's own mask hid the radios and "Taşı" moved every week).
+ */
+export function scopeWeeks(model: Pick<CalendarModel, "byRoomDay">, ev: CalEvent): number[] {
+  return weeksOfMask(seriesMask(model, ev));
+}
+
+/** The scope a dialog opens on: a one-week row of a longer series moves only the week on screen (the planner
+ * clicked that week's row); a row that itself spans the weeks keeps "Tüm haftalar" (F-10 S02). */
+export function initialScope(model: Pick<CalendarModel, "byRoomDay">, ev: CalEvent, week: number): ScopeValue {
+  const own = weeksOfMask(ev.mask);
+  const series = scopeWeeks(model, ev);
+  const w = series.includes(week) ? week : own[0] ?? series[0] ?? week;
+  return { scope: own.length === 1 && series.length > 1 ? "week" : "all", week: w };
+}
+
 export function ScopeRadio({ model, ev, value, onChange, day }: { model: CalendarModel; ev: CalEvent; value: ScopeValue; onChange: (v: ScopeValue) => void; day: number }) {
   const { t, locale } = useI18n();
   const name = useId();
-  const weeks = weeksOfMask(ev.mask);
+  const weeks = scopeWeeks(model, ev);
   const label = (w: number) => {
     const d = dateOf(model.index.weeks, w, day);
     return d ? formatDate(d, locale, { day: "numeric", month: "long" }) : `${w}`;
@@ -75,9 +92,10 @@ export function ScopeRadio({ model, ev, value, onChange, day }: { model: Calenda
   );
 }
 
-function scopeMask(ev: CalEvent, s: ScopeValue): number {
-  if (s.scope === "all") return ev.mask;
-  const ws = weeksOfMask(ev.mask).filter((w) => (s.scope === "week" ? w === s.week : w >= s.week));
+function scopeMask(model: Pick<CalendarModel, "byRoomDay">, ev: CalEvent, s: ScopeValue): number {
+  const all = seriesMask(model, ev);
+  if (s.scope === "all") return all;
+  const ws = weeksOfMask(all).filter((w) => (s.scope === "week" ? w === s.week : w >= s.week));
   return maskOf(ws);
 }
 
@@ -132,7 +150,7 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
   const [room, setRoom] = useState<number>(ev?.room ?? 0);
   const [day, setDay] = useState<number>(ev?.day ?? 1);
   const [sp, setSp] = useState<number>(ev?.sp ?? 1);
-  const [scope, setScope] = useState<ScopeValue>({ scope: "all", week });
+  const [scope, setScope] = useState<ScopeValue>(() => (ev ? initialScope(model, ev, week) : { scope: "all", week }));
   const [busy, setBusy] = useState(false);
   const [server, setServer] = useState<{ ok: boolean; hard: CheckIssue[]; soft: CheckIssue[] } | null>(null);
   const [forceReason, setForceReason] = useState("");
@@ -147,14 +165,14 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
     setDay(initialTarget?.day ?? ev.day);
     setSp(initialTarget?.sp ?? ev.sp);
     setForceReason("");
-    setScope({ scope: "all", week: weeksOfMask(ev.mask).includes(week) ? week : weeksOfMask(ev.mask)[0] ?? week });
+    setScope(initialScope(model, ev, week));
     setServer(null);
     /* eslint-enable react-hooks/set-state-in-effect */
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- tKey stands for initialTarget
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tKey stands for initialTarget; the model only changes with ev
   }, [evKey, ev, week, tKey]);
   const span = ev ? ev.ep - ev.sp : 0;
   const ep = Math.min(PERIODS_PER_DAY, sp + span);
-  const mask = ev ? scopeMask(ev, scope) : 0;
+  const mask = ev ? scopeMask(model, ev, scope) : 0;
   const weeks = weeksOfMask(mask);
   const finder = useFreeRooms(open && ev ? model.index.run.id : null, ev ? { day, start_period: sp, end_period: ep, weeks, exclude_assignment_id: ev.a.id } : null);
   const check = useMemo(() => (ev ? checkMove(model, ev, { room, day, sp, ep, mask }) : null), [ev, model, room, day, sp, ep, mask]);
@@ -325,15 +343,16 @@ export function MovePopover({ model, pending, week, onSave, onCancel }: { model:
   const { t, locale } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const id = useId();
-  const [scope, setScope] = useState<ScopeValue>({ scope: "all", week });
+  const [scope, setScope] = useState<ScopeValue>(() => (pending ? initialScope(model, pending.ev, week) : { scope: "all", week }));
   const [touched, setTouched] = useState(false);
   const pkey = pending?.ev.key;
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
-    setScope({ scope: "all", week });
+    setScope(pending ? initialScope(model, pending.ev, week) : { scope: "all", week });
     setTouched(false);
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [pkey, week]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pkey stands for pending
+  }, [pkey, week, model]);
   // auto-save after 4 s when the planner does not interact (calendar.md §9.2)
   useEffect(() => {
     if (!pending || touched) return;

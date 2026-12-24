@@ -400,7 +400,35 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
     document.querySelector<HTMLElement>("[data-approval-title]")?.focus();
   }, [loaded]);
 
-  if (req.isLoading) return <Loading className="px-5 pt-5" />;
+  if (req.isLoading) {
+    // #25 (FL-R3-ADM-018): the decision footer is there from the first frame, gated, so a fast tap while the drawer
+    // says "Yükleniyor…" decides nothing and the footer does not jump in under the thumb once the request arrives.
+    // Base UI drops the click of a disabled button, and `decide` itself needs the loaded request; only a request the
+    // inbox already knows as decided gets no footer.
+    const known = group.find((g) => g.id === id);
+    const maybeOpen = !known || isOpen(known);
+    const waiting = { ...busyProps(false, true), focusableWhenDisabled: true as const, "aria-describedby": "approval-loading" };
+    return (
+      <div className="flex min-h-0 flex-1 flex-col" data-testid="approval-loading">
+        <div className="flex min-h-0 flex-1 flex-col px-5 pt-5">
+          <Loading />
+          <span id="approval-loading" className="sr-only">{t("common.loading")}</span>
+        </div>
+        {maybeOpen ? (
+          <SheetFooter className="hairline-t flex-row flex-wrap items-center justify-end gap-2 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" data-testid="approval-footer" aria-busy="true">
+            <Button variant="outline" className="text-status-infeasible-fg" {...waiting} data-testid="approval-reject">
+              <XCircle aria-hidden />
+              {t("wave1.approvals.reject")}
+            </Button>
+            <Button {...waiting} data-testid="approval-approve">
+              <CheckCircle2 aria-hidden />
+              {t("wave1.approvals.approve")}
+            </Button>
+          </SheetFooter>
+        ) : null}
+      </div>
+    );
+  }
   if (!r) return <Alert tone="error" className="m-5">{req.error ? errorText(wave1Error(req.error), locale) : t("crbs.errors.not_found")}</Alert>;
   const { dates, first } = requestSlots(r);
   const head = first?.headcount;

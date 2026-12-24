@@ -2539,7 +2539,9 @@
       "roomUse": "{bookings} rezervasyon · {classes} ders",
       "noRooms": "{name} bölümünün bu dönemde rezervasyonu ya da dersi yok.",
       "show": "{name} bölümünü göster",
-      "clear": "Tüm bölümleri göster"
+      "clear": "Tüm bölümleri göster",
+      "openLens": "Bölüm görünümü",
+      "folded": "{name} · {n} program"
     },
     "book": {
       "periods": "Ders saatleri",
@@ -2932,7 +2934,9 @@
       "noTimetable": "Bu hafta için yayımlanmış ders programı yok: derslik boş görünse de o saatte ders olabilir.",
       "noTimetableTitle": "Bu hafta ders programı yayımlanmamış",
       "noTimetableBook": "Bu hafta için yayımlanmış ders programı yok: derslik boş görünse de o saatte ders olabilir. Rezervasyon yine de yapılır.",
-      "noTimetableRequest": "Bu hafta için yayımlanmış ders programı yok: derslik boş görünse de o saatte ders olabilir. Talep yine de onaycıya gider."
+      "noTimetableRequest": "Bu hafta için yayımlanmış ders programı yok: derslik boş görünse de o saatte ders olabilir. Talep yine de onaycıya gider.",
+      "noTimetableSheetBook": "Programsız haftada rezervasyon yine de yapılır.",
+      "noTimetableSheetRequest": "Programsız haftada talep yine de onaycıya gider."
     },
     "book": {
       "needsApproval": "Bu derslik onay gerektirir",

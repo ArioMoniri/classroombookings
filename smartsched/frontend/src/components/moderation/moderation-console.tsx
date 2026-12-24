@@ -25,7 +25,9 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTermContext } from "@/components/timetable/use-calendar-data";
 import { HttpError } from "@/lib/api/client";
-import { useChanges, useMatchings, useModerationMe, useMyMatchings, usePeople, usePreferences, type Matching, type PersonRow, type Preference } from "@/lib/api/moderation";
+import { useChanges, useHistory, useMatchings, useModerationMe, useMyMatchings, usePeople, usePreferences, type HistoryOut, type Matching, type MeOut, type PersonRow, type Preference } from "@/lib/api/moderation";
+import { useMyClassesWeek } from "@/components/my-classes/my-classes-view";
+import { SelectField } from "@/components/admin/kit";
 import { useI18n } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n";
 import { pct } from "@/lib/i18n/turkish";
@@ -491,6 +493,46 @@ export function ownInstructorId(items: readonly Matching[]): number | null {
   return ids.size ? [...ids][0]! : null;
 }
 
+/** a term Taleplerim can open on: the active one and every term with the person's classes (#63) */
+export interface MyTermChoice {
+  id: number;
+  code: string;
+  name: string | null;
+  hasClasses: boolean;
+  pending: number;
+}
+
+/**
+ * #63: the terms of the switcher, newest first, and the one to open on. `me.terms` / `me.default_term_id` (#55) win;
+ * until they land the list is the active term plus the person's history terms with classes, and the default is the
+ * term covering today **if** the person teaches in it (`/me/classes/week` names it), else the newest term with classes,
+ * else the active term.
+ */
+export function myTermChoices(me: Pick<MeOut, "current_term" | "default_term_id" | "terms"> | undefined, history: HistoryOut | undefined, weekTermId: number | null | undefined): { options: MyTermChoice[]; defaultId: number | null } {
+  if (!me) return { options: [], defaultId: null };
+  // the fields are optional until #55 is deployed (and absent from older mocks): never trust them to be arrays
+  const terms = me.terms ?? [];
+  const preferred = me.default_term_id ?? null;
+  const byId = new Map<number, MyTermChoice>();
+  if (terms.length) {
+    for (const x of terms) byId.set(x.id, { id: x.id, code: x.code, name: x.name, hasClasses: x.has_classes, pending: x.pending_wishes });
+  } else {
+    if (me.current_term) byId.set(me.current_term.id, { id: me.current_term.id, code: me.current_term.code, name: me.current_term.name, hasClasses: false, pending: 0 });
+    for (const h of history?.terms ?? []) {
+      const has = h.items.length > 0 || (h.counts.total ?? 0) > 0;
+      const prev = byId.get(h.term_id);
+      byId.set(h.term_id, { id: h.term_id, code: h.term_code, name: h.term_name ?? prev?.name ?? null, hasClasses: has || Boolean(prev?.hasClasses), pending: prev?.pending ?? 0 });
+    }
+  }
+  const options = [...byId.values()].sort((a, b) => b.id - a.id);
+  const has = (id: number | null | undefined) => id != null && byId.has(id);
+  const defaultId = has(preferred) ? preferred! : has(weekTermId) ? weekTermId! : (options.find((o) => o.hasClasses)?.id ?? me.current_term?.id ?? options[0]?.id ?? null);
+  return { options, defaultId };
+}
+
+/** "Güz 2026-27 · 1 bekliyor": the term's name (never its code, R1-A-12) and its pending wishes */
+const termChoiceLabel = (o: MyTermChoice, pendingText: (n: number) => string) => [o.name || o.code, o.pending ? pendingText(o.pending) : null].filter(Boolean).join(" · ");
+
 export function MyRequests() {
   const { t, locale, n } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
@@ -501,8 +543,17 @@ export function MyRequests() {
   const fmt = useBookingFormat();
   const roomRequests = useMyRoomRequests();
   const hasRoomRequests = (roomRequests.data?.length ?? 0) > 0;
-  const term = me.data?.current_term ?? null;
   const linked = me.data ? me.data.instructor_id !== null : null;
+  // #63: Taleplerim opens on the person's default term, not the active one (on 23 Dec the active Bahar 2027 had none of
+  // her Güz classes and hid her pending wish). The two fallback reads run only while /moderation/me lacks the fields.
+  const needFallback = Boolean(linked && me.data && !(me.data.terms ?? []).length);
+  const history = useHistory(needFallback ? (me.data?.instructor_id ?? null) : null);
+  const week = useMyClassesWeek(null, Boolean(linked && me.data && me.data.default_term_id == null));
+  const { options: termOptions, defaultId } = myTermChoices(me.data, history.data, week.data?.term_id);
+  const [pickedTerm, setPickedTerm] = useState<number | null>(null);
+  const chosenId = pickedTerm !== null && termOptions.some((o) => o.id === pickedTerm) ? pickedTerm : defaultId;
+  const term = termOptions.find((o) => o.id === chosenId) ?? (me.data?.current_term ? { id: me.data.current_term.id, code: me.data.current_term.code, name: me.data.current_term.name, hasClasses: false, pending: 0 } : null);
+  // never wait for the fallback reads: the table follows the best term known now and re-points if history names a better one
   const termId = linked ? (term?.id ?? null) : null;
   // T-R1-11 (R1-A-38): only the own rows, from their own endpoint (the term-wide list took 1.3 s for 4 rows)
   const q = useMyMatchings(termId);
@@ -530,6 +581,29 @@ export function MyRequests() {
   };
   // the term's name ("Güz 2026-27"), never its code ("2026-GUZ"), R1-A-12
   const termName = term?.name || term?.code || "";
+  const pendingText = (k: number) => t("moderation.wish.mine.counts", { pending: n(k), accepted: n(0), rejected: n(0) }).split(" · ")[0]!;
+  // the switcher: a segmented control for ≤ 3 terms, a select otherwise; 44 px on touch (MOBILE.md M-02)
+  const termSwitch =
+    linked && termOptions.length > 1 ? (
+      <div className="flex flex-wrap items-center gap-2" data-testid="mine-term">
+        <span id="mine-term-label" className="type-footnote text-label-2">{t("nav.term")}</span>
+        {termOptions.length <= 3 ? (
+          <SegmentedControl<string>
+            aria-labelledby="mine-term-label"
+            semantics="radiogroup"
+            value={termId !== null ? String(termId) : null}
+            onValueChange={(v) => setPickedTerm(Number(v))}
+            options={termOptions.map((o) => ({ value: String(o.id), label: termChoiceLabel(o, pendingText), testId: `mine-term-${o.id}` }))}
+          />
+        ) : (
+          <SelectField aria-labelledby="mine-term-label" value={termId ?? ""} onChange={(e) => setPickedTerm(Number(e.target.value))} data-testid="mine-term-select">
+            {termOptions.map((o) => (
+              <option key={o.id} value={o.id}>{termChoiceLabel(o, pendingText)}</option>
+            ))}
+          </SelectField>
+        )}
+      </div>
+    ) : null;
   const own = me.data?.instructor_id ?? ownInstructorId(items);
   // P19-T2 "Tercih ekle": from the header (any of my classes) or from a class's row (that class preselected)
   const canWish = Boolean(me.data?.can_add_preference) && items.length > 0;
@@ -562,6 +636,7 @@ export function MyRequests() {
       />
       <RoomRequests fmt={fmt} testId="my-room-requests" />
       {hasRoomRequests && linked ? <SectionTitle id="mine-courses">{t("moderation.mine.courses")}</SectionTitle> : null}
+      {termSwitch}
       {me.isLoading ? (
         <ConsoleSkeleton />
       ) : me.isError ? (
@@ -579,7 +654,7 @@ export function MyRequests() {
       ) : !q.data ? (
         <ConsoleSkeleton />
       ) : items.length === 0 ? (
-        <EmptyState title={t("moderation.mine.emptyTitle")} description={t("moderation.mine.empty", { term: termName })} actions={<Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href="/reserve" />} nativeButton={false} data-testid="mine-empty-reserve">{t("moderation.mine.emptyReserve")}</Button>} />
+        <EmptyState data-testid="mine-empty-term" title={termOptions.length > 1 ? t("moderation.empty.classes") : t("moderation.mine.emptyTitle")} description={t("moderation.mine.empty", { term: termName })} actions={<Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href="/reserve" />} nativeButton={false} data-testid="mine-empty-reserve">{t("moderation.mine.emptyReserve")}</Button>} />
       ) : (
         <>
           {canWish ? <p className="type-footnote text-label-2">{t("moderation.wish.mine.rowHint")}</p> : null}

@@ -2541,7 +2541,9 @@
       "roomUse": "{bookings} bookings · {classes} classes",
       "noRooms": "No bookings or classes for {name} in this session.",
       "show": "Show {name}",
-      "clear": "Show all departments"
+      "clear": "Show all departments",
+      "openLens": "Department view",
+      "folded": "{name} · {n} programmes"
     },
     "book": {
       "periods": "Periods",
@@ -2934,7 +2936,9 @@
       "noTimetable": "No timetable is published for this week: a room may look free although a class uses it.",
       "noTimetableTitle": "No timetable published for this week",
       "noTimetableBook": "No timetable is published for this week: a room may look free although a class uses it. The booking is still made.",
-      "noTimetableRequest": "No timetable is published for this week: a room may look free although a class uses it. The request still goes to the approvers."
+      "noTimetableRequest": "No timetable is published for this week: a room may look free although a class uses it. The request still goes to the approvers.",
+      "noTimetableSheetBook": "In a week without a timetable the booking is still made.",
+      "noTimetableSheetRequest": "In a week without a timetable the request still goes to the approvers."
     },
     "book": {
       "needsApproval": "This room needs approval",

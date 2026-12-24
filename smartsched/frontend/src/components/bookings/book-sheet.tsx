@@ -268,10 +268,11 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
         </SheetDescription>
       </SheetHeader>
       <div ref={shakeRef} className="t-input flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-4">
-        {/* R1 #8: the unpublished-week line is read before anything is typed or pressed; it never becomes a second step */}
+        {/* R1 #8: the unpublished-week line is read before anything is typed or pressed; it never becomes a second step.
+            FLT R3 #59: the page banner already says the week has no timetable; the sheet says only what changes here */}
         {noTimetable ? (
-          <Alert tone="warning" testId="book-no-timetable" title={t("wave1.grid.noTimetableTitle")}>
-            <span data-testid="book-no-timetable-note">{t(asks ? "wave1.grid.noTimetableRequest" : "wave1.grid.noTimetableBook")}</span>
+          <Alert tone="warning" testId="book-no-timetable" live="off">
+            <span data-testid="book-no-timetable-note">{t(asks ? "wave1.grid.noTimetableSheetRequest" : "wave1.grid.noTimetableSheetBook")}</span>
           </Alert>
         ) : null}
         {/* R1 #18 (U-04 kept): an approver may record a period that already started; the sheet says so, like the cell */}

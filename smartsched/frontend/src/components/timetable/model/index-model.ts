@@ -179,6 +179,35 @@ export function buildModel(index: CalendarIndex, prev?: CalendarModel | null): C
   };
 }
 
+/**
+ * The weekly series a chip belongs to, the way the server groups a move (`calendar_views.weekly_series`, round-3
+ * #67): rows of the same request (or label + code), day, span and rooms. A board import keeps one row per week, so
+ * the chip's own mask is one week while the series spans the term; a solver row is its own series.
+ */
+export function seriesOf(model: Pick<CalendarModel, "byRoomDay">, ev: CalEvent): CalEvent[] {
+  const rooms = [...ev.a.rooms].sort((a, b) => a - b).join(",");
+  const byRequest = ev.a.mr != null || ev.a.ex != null;
+  const same = (o: CalEvent) =>
+    o.day === ev.day &&
+    o.sp === ev.sp &&
+    o.ep === ev.ep &&
+    [...o.a.rooms].sort((a, b) => a - b).join(",") === rooms &&
+    (byRequest ? o.a.mr === ev.a.mr && o.a.ex === ev.a.ex : o.a.label === ev.a.label && (o.a.code ?? "") === (ev.a.code ?? ""));
+  const list = (model.byRoomDay.get(`${ev.room}:${ev.day}`) ?? []).filter(same);
+  return list.length ? list : [ev];
+}
+
+/** Union of the series' week masks: what "Tüm haftalar" moves. */
+export function seriesMask(model: Pick<CalendarModel, "byRoomDay">, ev: CalEvent): WeekMask {
+  let m = 0;
+  for (const o of seriesOf(model, ev)) m |= o.mask;
+  return m >>> 0;
+}
+
+export function seriesWeeks(model: Pick<CalendarModel, "byRoomDay">, ev: CalEvent): number[] {
+  return weeksOfMask(seriesMask(model, ev));
+}
+
 /** Events of one week (and optional day) after filters: the per-lens visible set. */
 export function eventsOf(model: CalendarModel, week: number, day?: number, keep?: (e: CalEvent) => boolean): CalEvent[] {
   const bit = week >= 1 && week <= 31 ? 1 << (week - 1) : 0;

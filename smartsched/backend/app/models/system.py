@@ -47,6 +47,9 @@ class User(Base):
     auth_source: Mapped[str] = mapped_column(String(8), default="local")  # local | ldap
     # calendar_token (plaintext) moved to calendar_feed_tokens.token_hash in alembic 0011_integrations
     language: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    #: appearance that follows the account (flow-loop #54, alembic 0050_user_theme): ``system`` / ``light`` /
+    #: ``dark``; null = not chosen (the apps treat it as ``system``)
+    theme: Mapped[str | None] = mapped_column(String(16), nullable=True)
     #: bumped to sign the user out everywhere (sign-out, password change/reset, disabling, role change); access
     #: tokens carry it as the ``tv`` claim and a token with an older value answers 401 (parity B-AUTH-11)
     token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

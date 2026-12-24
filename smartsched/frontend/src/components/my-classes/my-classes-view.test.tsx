@@ -74,3 +74,69 @@ describe("Derslerim → /reserve", () => {
     spy.mockRestore();
   });
 });
+
+// #64 (FL-R3-ACA-002/005): today is marked, past days read muted; on phones prev / next are 44 px icon buttons and the
+// reserve / calendar actions sit under the title. #66: "Takvime ekle" opens the existing calendar sheet from Derslerim.
+describe("Derslerim · today marker and phone toolbar", () => {
+  const cls = (uid: string, date: string) => ({ uid, date, start: "09:00", end: "09:50", codes: ["PSY 278"], section: null, title: null, rooms: ["A-204"], week: 12 });
+  const stubPhone = (phone: boolean) => {
+    const real = window.matchMedia;
+    vi.spyOn(window, "matchMedia").mockImplementation((q: string) => ({ ...(typeof real === "function" ? real.call(window, q) : {}), matches: phone && q === "(max-width: 640px)", media: q, onchange: null, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false }) as MediaQueryList);
+  };
+
+  it("exactly one aria-current=date heading in the current week, with 'Bugün' and the accent; past days are muted", async () => {
+    params.date = null;
+    const spy = await mount(week([cls("a", "2026-12-21"), cls("b", "2026-12-22"), cls("c", "2026-12-23"), cls("d", "2026-12-24")]));
+    await screen.findAllByTestId("my-class");
+    const current = document.querySelectorAll('[aria-current="date"]');
+    expect(current).toHaveLength(1);
+    expect(current[0]).toHaveTextContent("23 Aralık");
+    expect(current[0]).toHaveTextContent("Bugün");
+    expect(current[0]).toHaveClass("text-tint-text");
+    const past = screen.getByTestId("my-classes-day-2026-12-22").querySelector("h2")!;
+    expect(past).toHaveClass("text-label-2");
+    expect(past).not.toHaveAttribute("aria-current");
+    const future = screen.getByTestId("my-classes-day-2026-12-24").querySelector("h2")!;
+    expect(future).toHaveClass("text-label-1");
+    spy.mockRestore();
+  });
+
+  it("another week has no today marker", async () => {
+    params.date = "2027-01-04";
+    const spy = await mount(week([cls("a", "2027-01-05")], "2027-01-04"));
+    await screen.findByTestId("my-class");
+    expect(document.querySelectorAll('[aria-current="date"]')).toHaveLength(0);
+    expect(screen.queryByTestId("my-classes-today-chip")).toBeNull();
+    spy.mockRestore();
+  });
+
+  it("phone: prev / next are 44 px icon buttons with aria-labels; reserve and 'Takvime ekle' sit under the title (#66)", async () => {
+    stubPhone(true);
+    params.date = null;
+    const spy = await mount(week([cls("c", "2026-12-23")]));
+    const prev = await screen.findByTestId("my-classes-prev");
+    expect(prev).toHaveAttribute("aria-label", "Önceki hafta");
+    expect(prev).toHaveClass("size-11");
+    expect(prev.textContent).toBe("");
+    expect(screen.getByTestId("my-classes-next")).toHaveAttribute("aria-label", "Sonraki hafta");
+    const tools = screen.getByTestId("my-classes-tools");
+    expect(tools).toContainElement(screen.getByTestId("my-classes-reserve"));
+    expect(tools).toContainElement(screen.getByTestId("my-classes-ics"));
+    expect(screen.getByTestId("my-classes-ics")).toHaveTextContent("Takvime ekle");
+    expect(screen.getByTestId("my-classes-reserve")).toHaveClass("pointer-coarse:min-h-11");
+    spy.mockRestore();
+    vi.restoreAllMocks();
+  });
+
+  it("desktop: the week buttons keep their words and 'Takvime ekle' is in the header (#66)", async () => {
+    stubPhone(false);
+    params.date = null;
+    const spy = await mount(week([cls("c", "2026-12-23")]));
+    const prev = await screen.findByTestId("my-classes-prev");
+    expect(prev).toHaveTextContent("Önceki hafta");
+    expect(screen.queryByTestId("my-classes-tools")).toBeNull();
+    expect(screen.getByTestId("my-classes-ics")).toBeInTheDocument();
+    spy.mockRestore();
+    vi.restoreAllMocks();
+  });
+});
