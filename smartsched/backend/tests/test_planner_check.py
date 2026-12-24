@@ -227,3 +227,36 @@ def test_lock_first_policy_breach_is_a_violation() -> None:
     other = _req(2, locked=True, definitive=frozenset({1}))
     clash = check(_data([lock, other], rows, [unplaced(2, "lock_clash_tie")]))
     assert clash.violations == [] and clash.exceptions_by_cause() == {"D3": 1}
+
+
+def test_imported_board_rows_are_accepted_exceptions_not_violations() -> None:
+    """CI fix after #29: an imported board's cells carry their request link, so the planner-level check now reads
+    the planner's own board (Bahar: 1 200 findings, hard 0 on the published run). The board as imported is the
+    planners' decision, not a solver's breach: its time / weeks / lock / clash findings are listed with the cause
+    ``imported`` and do not block publishing; a hand-moved row of the same run is still checked."""
+    reqs = [
+        _req(1, locked=True, definitive=frozenset({1, 2})),  # list: Mon P1-P2 in A101 + A204, week 3
+        _req(2, start=3, end=4),
+        _req(3, start=3, end=4),
+        _req(4, start=5, end=6, size=60, locked=True, definitive=frozenset({1})),  # 60 in the planner's A101 (58)
+        _req(5, start=7, end=8, size=80, cohort=frozenset({"hem:Y2"})),  # 80 in A101 (58): the board's own choice
+        _req(6, start=7, end=8, cohort=frozenset({"hem:Y2"})),  # the same cohort at the same time (fixed rows)
+    ]
+    rows = [
+        _row(1, 1, (1,), start=1, end=1, weeks=frozenset({3, 4}), origin="IMPORT"),  # board: P1 only, week 4 extra
+        _row(2, 2, (2,), start=3, end=4, origin="IMPORT"),
+        _row(3, 3, (2,), start=3, end=4, origin="IMPORT"),  # two board cells in A204 at the same time
+        _row(4, 4, (1,), start=5, end=6, origin="IMPORT"),
+        _row(5, 5, (1,), start=7, end=8, origin="IMPORT"),
+        _row(6, 6, (2,), start=7, end=8, origin="IMPORT"),
+    ]
+    res = check(_data(reqs, rows, lock_mode=True, fixed_waiver=True))
+    rules = sorted(f.rule for f in res.findings)
+    assert rules == ["capacity", "capacity", "cohort", "locked_room", "room_double_booking", "time", "weeks"], rules
+    assert all(f.cause == "imported" and f.reported and not f.violation for f in res.findings), res.findings
+    assert res.hard_score == 100 and res.exceptions_by_cause() == {"imported": 7}
+    # the planner's own move into the taken room is a violation like any manual edit
+    rows[2] = _row(3, 3, (2,), start=3, end=4, origin="MANUAL")
+    res = check(_data(reqs, rows, lock_mode=True))
+    dbl = next(f for f in res.findings if f.rule == "room_double_booking")
+    assert dbl.cause is None and dbl.violation and res.hard_score < 100

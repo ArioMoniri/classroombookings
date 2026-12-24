@@ -134,3 +134,51 @@ async def test_my_classes_week_lists_the_board_with_and_without_links(client, tm
     # a Güz week the two-week board does not cover stays empty (the board is weeks 1–2 only)
     r = await client.get("/api/v1/me/classes/week", params={"date": "2026-11-09"}, headers=teacher)
     assert r.status_code == 200 and r.json()["classes"] == []
+
+
+# --------------------------------------------------------------------------------------------------
+# CI fix after #29: linked board cells are read as one placement per request / day / week set
+# --------------------------------------------------------------------------------------------------
+
+
+def _cell(aid: int, mr: int | None, *, period: int, room: int, week: int, origin: str = "IMPORT") -> Assignment:
+    """One grid cell the way ``weekly_grid`` writes it (Bahar rows 481 / 1087: PSY 262, Monday, room 47, week 1 / 2)."""
+    return Assignment(
+        id=aid,
+        run_id=1,
+        meeting_request_id=mr,
+        week=week,
+        weeks=[week],
+        day=1,
+        start_period=period,
+        end_period=period,
+        room_ids=[room],
+        label="PSY 262",
+        course_codes=["PSY262"],
+        tags=[],
+        is_locked=False,
+        origin=origin,
+        archived=False,
+    )
+
+
+def test_merge_board_cells_joins_the_linked_cells_of_a_request_per_week_set() -> None:
+    from app.services.assignment_links import merge_board_cells
+
+    rows = [
+        _cell(481, 616, period=7, room=47, week=1),
+        _cell(482, 616, period=8, room=47, week=1),
+        _cell(483, 616, period=7, room=48, week=1),  # a parallel room of the same request, same week
+        _cell(1087, 616, period=7, room=47, week=2),  # another week: its own placement
+        _cell(2000, None, period=1, room=47, week=1),  # unlinked cell: untouched
+        _cell(2001, 616, period=3, room=47, week=1, origin="MANUAL"),  # a planner's edit: untouched
+    ]
+    out = merge_board_cells(rows)
+    merged = sorted((a for a in out if a.origin == "IMPORT" and a.meeting_request_id == 616), key=lambda a: a.id)
+    assert [(a.id, a.start_period, a.end_period, list(a.room_ids), list(a.weeks)) for a in merged] == [
+        (481, 7, 8, [47, 48], [1]),
+        (1087, 7, 7, [47], [2]),
+    ]
+    assert merged[0].week is None and merged[0].label == "PSY 262" and merged[0].course_codes == ["PSY262"]
+    assert [a.id for a in out if a.id in (2000, 2001)] == [2000, 2001]
+    assert rows[0].end_period == 7 and rows[0].room_ids == [47]  # the session's rows are not changed
