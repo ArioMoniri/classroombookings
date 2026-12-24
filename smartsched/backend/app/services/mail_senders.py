@@ -470,7 +470,8 @@ async def approval_submitted(session: AsyncSession, entries: Sequence[tuple[Any,
     by_room: dict[int, tuple[Room, list[Booking]]] = {}
     for _r, rm, rows, _u in entries:
         by_room.setdefault(rm.id, (rm, []))[1].extend(rows)
-    what = "; ".join([(await approvals.summary(session, rm, rows))[0] for rm, rows in by_room.values()])
+    lang = await _lang(session, requester)
+    what = "; ".join([(await approvals.summary(session, rm, rows, lang))[0] for rm, rows in by_room.values()])
     ids = sorted(e[0].id for e in entries)
     first = min((b for e in entries for b in e[2]), key=lambda b: (b.date, b.start_period))
     gid = approvals._group_of(req, first)
@@ -479,7 +480,6 @@ async def approval_submitted(session: AsyncSession, entries: Sequence[tuple[Any,
         key = f"approval_group:{gid}:submitted:{digest}"
     else:
         key = f"approval_request:{req.id}:submitted"
-    lang = await _lang(session, requester)
     held = first.held_until
     fmt = await bookings_i18n.formatter(session, lang)
     ctx: dict[str, Any] = {"what": what}
