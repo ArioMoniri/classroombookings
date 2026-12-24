@@ -12,11 +12,16 @@ letters folded, leading zeros dropped) on (course key, day); a cell links to a r
 the cell's start period (board cells are single periods, requests span 1–4 periods). When several requests of the
 same course cover the same slot (two sections on the same day) the one that names the cell's room is preferred,
 then the one whose weeks include the cell's week, then the lowest id, so a re-run gives the same answer.
+
+The readers that judge a placement per request (``planner_check``, ``moderation``) get the linked cells through
+:func:`merge_board_cells`: one transient row per request, day and week set (rooms joined, the period range
+spanned), the shape a solver row has. Before the link existed those readers skipped the board's rows.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -61,6 +66,62 @@ def _ints(values: Any) -> frozenset[int]:
         except (TypeError, ValueError):
             continue
     return frozenset(out)
+
+
+def _week_set(a: Assignment) -> frozenset[int]:
+    return _ints(a.weeks) or (frozenset({int(a.week)}) if a.week is not None else frozenset())
+
+
+def merge_board_cells(rows: Iterable[Assignment]) -> list[Assignment]:
+    """The rows of a run with its linked board cells folded into placements: every group of ``IMPORT`` rows that
+    share a request, a day (or date) and a week set becomes one **transient** row (never added to a session) with
+    the rooms of all cells in id order, the lowest start and highest end period, and the group's weeks; its id is
+    the lowest cell id. Unlinked cells, and solver / manual / AI rows (one row per placement already), pass through
+    in their place. Reading a merged row is the same as reading a solver row: a request locked to nine rooms whose
+    nine one-room cells are on the board is *placed in those nine rooms*, not nine times in one."""
+    groups: dict[tuple[int, int | None, Any, frozenset[int]], list[Assignment]] = {}
+    out: list[Assignment] = []
+    for a in rows:
+        if str(a.origin or "") not in IMPORT_ORIGINS or a.meeting_request_id is None or a.day is None:
+            out.append(a)
+            continue
+        key = (int(a.meeting_request_id), int(a.day), a.date, _week_set(a))
+        if key in groups:
+            groups[key].append(a)
+        else:
+            groups[key] = [a]
+            out.append(a)  # placeholder: replaced below, keeping the first cell's position
+    merged: dict[int, Assignment] = {}
+    for cells in groups.values():
+        if len(cells) == 1:
+            continue
+        cells.sort(key=lambda c: int(c.id or 0))
+        first = cells[0]
+        rooms: list[int] = []
+        for c in cells:
+            for r in c.room_ids or []:
+                if int(r) not in rooms:
+                    rooms.append(int(r))
+        merged[int(first.id or 0)] = Assignment(
+            id=first.id,
+            run_id=first.run_id,
+            meeting_request_id=first.meeting_request_id,
+            exam_request_id=first.exam_request_id,
+            week=None,
+            weeks=sorted(_week_set(first)),
+            day=first.day,
+            date=first.date,
+            start_period=min(int(c.start_period) for c in cells),
+            end_period=max(int(c.end_period) for c in cells),
+            room_ids=rooms,
+            label=first.label,
+            course_codes=list(first.course_codes or []),
+            tags=list(first.tags or []),
+            is_locked=all(bool(c.is_locked) for c in cells),
+            origin=first.origin,
+            archived=False,
+        )
+    return [merged.get(int(a.id or 0), a) if a.origin in IMPORT_ORIGINS else a for a in out]
 
 
 def choose(cands: list[_Candidate], *, start: int, week: int | None, rooms: frozenset[int]) -> _Candidate | None:

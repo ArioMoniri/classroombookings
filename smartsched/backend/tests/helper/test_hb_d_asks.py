@@ -262,7 +262,7 @@ async def test_hb_d_context_is_validated_and_spotlighted(env) -> None:  # noqa: 
     assert "page_context" not in await _ctx_turn(t.uid, question)
     plain_tools = {x["name"] for x in FakeSDK.calls[0]["tools"]}
 
-    # a visible room on a page the person may open (the teacher has no /rooms: planning.view / setup.rooms): one spotlighted block with the page and the room
+    # a visible room on a page the person may open (the teacher has no /timetable: planning.view): one spotlighted block with the page and the room
     room_id = env.rooms["A102"]
     prompt = await _ctx_turn(t.uid, question, {"route": "/bookings", "entity_kind": "room", "entity_id": room_id})
     assert prompt.count('<untrusted source=\\"page_context\\">') == 1, prompt
@@ -271,7 +271,8 @@ async def test_hb_d_context_is_validated_and_spotlighted(env) -> None:  # noqa: 
     assert {x["name"] for x in FakeSDK.calls[0]["tools"]} <= allowed and plain_tools <= allowed
 
     # unknown routes and pages the person cannot open are dropped (with their entity)
-    for route in ("/no-such-page", "/admin/users", "/rooms", "javascript:alert(1)", "/rooms/../admin"):
+    # (/rooms is open to room.view since FLT R3 #57, so /timetable stands in for a planning-only page)
+    for route in ("/no-such-page", "/admin/users", "/timetable", "javascript:alert(1)", "/rooms/../admin"):
         ctx = {"route": route, "entity_kind": "room", "entity_id": room_id}
         assert "page_context" not in await _ctx_turn(t.uid, question, ctx), route
     # a query string, a hash and a trailing slash still find the page

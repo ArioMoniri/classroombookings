@@ -608,7 +608,9 @@
   steps:
     tr: ["Planlama › Derslikler'i açın."]
     en: ["Open Plan › Rooms."]
-  permission: [planning.view, setup.rooms]
+  # FLT R3 #57: planners find it under Veri (planning.view | setup.rooms), everyone else with room.view under
+  # Rezervasyon; the entry takes the union, exactly what the /rooms route gate accepts (nav-config PLANNING_ROUTES)
+  permission: [planning.view, setup.rooms, room.view]
   actions: []
   since: "2026.10"
 
