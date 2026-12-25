@@ -128,6 +128,15 @@ function themeChecks(theme, v) {
   for (const [k, c] of Object.entries(sceneSamples)) {
     const pill = over(P("--accent-soft"), over(P("--mat-chrome"), c));
     check(theme, `active nav: accent-text on accent-soft over chrome/scene:${k}`, P("--accent-text"), pill, 4.5);
+    // glisse sprint 2026-12: the desktop sidebar is --mat-sidebar (= --mat-ultra-thin; its labels are checked above)
+    const sidebarPill = over(P("--accent-soft"), over(P("--mat-ultra-thin"), c));
+    check(theme, `active nav: accent-text on accent-soft over sidebar/scene:${k}`, P("--accent-text"), sidebarPill, 4.5);
+  }
+  // glisse sprint 2026-12: a card inside a card is a fill-3 well on the solid card, no border of its own
+  {
+    const well = over(P("--fill-3"), P("--mat-regular-solid"));
+    for (const l of ["--label-2", "--label-3", "--accent-text"]) check(theme, `${l.slice(2)} on a nested card (fill-3 over the card)`, P(l), well, 4.5);
+    check(theme, "border-control on a nested card", over(P("--border-control"), well), well, 3, "non-text 3:1");
   }
 
   // accent: text-on-accent and accent-as-text (links) on cards
