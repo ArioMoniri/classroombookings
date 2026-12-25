@@ -225,9 +225,10 @@ async def test_a_user_stored_as_german_keeps_the_code_and_gets_english_emails(en
         assert booked.status_code == 201, booked.text
         outbox = (await c.get("/api/v1/booking-admin/outbox", headers=env.admin)).json()
         sent[lang] = next(o for o in outbox if o["kind"] == "booking_created" and o["to_email"] == email)
-    assert sent["de"]["subject"] == "A booking was made for you"
+    # on-behalf subject names the slot in the reader's language (#38, PR #53): English weekday / month for "de"
+    assert sent["de"]["subject"] == "A 101, Tue 17 Feb P1 was booked for you"
     assert "Tuesday 17 February 2026" in sent["de"]["body"] and "A 101" in sent["de"]["body"]
-    assert sent["tr"]["subject"] == "Sizin adınıza rezervasyon yapıldı"
+    assert sent["tr"]["subject"] == "A 101, Sal 3 Mar P1 adınıza rezerve edildi"
     assert "Salı 3 Mart 2026" in sent["tr"]["body"]
 
 

@@ -1,0 +1,588 @@
+{
+  "round": "R06",
+  "variant": "December 2026 finish loop (GitHub issues instead of roadmap lines); keyboard-only round on desktop, touch on the phone",
+  "date": "2026-12-25",
+  "snapshot": {
+    "frontend": "c2b83828",
+    "backend": "c2b83828",
+    "note": "round-4 and round-5 fix PRs included, strings PR #135 landed after the build. The host rebooted on 2026-12-25 08:08 UTC; part of the academician's phone rows ran after it on the restored stack. The mail sink was down all round."
+  },
+  "checked_at": "2423c3e4",
+  "reports": [
+    "docs/testing/flows/rounds/r06-naive.md",
+    "docs/testing/flows/rounds/r06-academician.md",
+    "docs/testing/flows/rounds/r06-admin.md"
+  ],
+  "summary": {
+    "findings": 19,
+    "findings_note": "5 naive + 7 academician + 7 admin → 7 FLT tickets, 2 reopened (#43, #89), 2 ENH issues (#145, #146), 3 ranked ux rows without an issue (NAI-003, ACA-006, ACA-007), 5 not confirmed against the code or the evidence. The third ENH issue (#147) comes from the friction lists.",
+    "tickets": 7,
+    "severity": {
+      "blocker": 0,
+      "major": 1,
+      "minor": 6
+    },
+    "enhancements": 8,
+    "enhancement_issues": 3,
+    "verified": 26,
+    "verified_issues": [
+      34,
+      37,
+      41,
+      64,
+      85,
+      86,
+      87,
+      88,
+      90,
+      91,
+      92,
+      99,
+      101,
+      102,
+      104,
+      105,
+      110,
+      111,
+      112,
+      113,
+      114,
+      118,
+      119,
+      120,
+      121,
+      122
+    ],
+    "verified_note": "#41 closed with #99, as its own comment asked. The comments name what each re-test did not cover (viewport, account, mail).",
+    "reopened": 2,
+    "reopened_issues": [
+      43,
+      89
+    ],
+    "label_kept": {
+      "partly checked": [
+        115,
+        124
+      ],
+      "INCONCLUSIVE": [
+        25,
+        100
+      ],
+      "BLOCKED": [
+        71
+      ],
+      "SKIP": [
+        70,
+        116,
+        117,
+        123,
+        126
+      ],
+      "NOT RUN": [
+        20,
+        72,
+        73,
+        74,
+        76,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        103
+      ],
+      "no row in any report": [
+        106,
+        128
+      ]
+    },
+    "label_kept_count": 24,
+    "report_corrections": [
+      "r06-admin.md BLUF counts #20 and #100 as PASS; its table and jsonl say NOT RUN and INCONCLUSIVE, so both keep the label.",
+      "r06-academician.md marks #115 and #124 PASS for a part only; the acceptance steps on admin screens were not run, so both keep the label."
+    ],
+    "regressions": 0,
+    "owner_decisions_no_ticket": 0
+  },
+  "tickets": [
+    {
+      "issue": 138,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/138",
+      "title": "FLT R6 · shell-bookings · On the sign-in page Tab goes from the e-mail field to \"Parolamı unuttum\", so typing on opens /reset-password",
+      "severity": "major",
+      "area": "shell-bookings",
+      "files": [
+        "smartsched/frontend/src/components/auth/local-sign-in.tsx",
+        "smartsched/frontend/src/components/auth/sign-in-page.test.tsx"
+      ],
+      "cases": [
+        "R06 LOGIN desktop"
+      ],
+      "findings": [
+        "FL-R6-NAI-001"
+      ],
+      "lane": "SHELL-6"
+    },
+    {
+      "issue": 139,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/139",
+      "title": "FLT R6 · shell-bookings · After \"CSV indir\" is pressed with Enter the keyboard focus falls to <body>",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "files": [
+        "smartsched/frontend/src/components/bookings/my-bookings-view.tsx",
+        "smartsched/frontend/src/components/bookings/my-bookings-view.test.tsx"
+      ],
+      "cases": [
+        "RT #88 desktop"
+      ],
+      "findings": [
+        "FL-R6-NAI-005"
+      ],
+      "lane": "BOOK-6"
+    },
+    {
+      "issue": 140,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/140",
+      "title": "FLT R6 · p19-ui · Right after a wish is sent the sheet says \"Bu haliyle gönderilemez: Bu tercih zaten gönderildi\" before the receipt",
+      "severity": "minor",
+      "area": "p19-ui",
+      "files": [
+        "smartsched/frontend/src/lib/api/teacher-preferences.ts",
+        "smartsched/frontend/src/components/moderation/wish-sheet.tsx",
+        "smartsched/frontend/src/components/moderation/wish-sheet.test.tsx"
+      ],
+      "cases": [
+        "R06-ACA-2 desktop",
+        "R06-ACA-2 phone"
+      ],
+      "findings": [
+        "FL-R6-ACA-001"
+      ],
+      "lane": "P19-6"
+    },
+    {
+      "issue": 141,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/141",
+      "title": "FLT R6 · p19-ui · \"Başla\" opens the programme wizard with the keyboard focus on <body>",
+      "severity": "minor",
+      "area": "p19-ui",
+      "files": [
+        "smartsched/frontend/src/components/program-wizard/program-wizard.tsx",
+        "smartsched/frontend/src/components/program-wizard/program-wizard.test.tsx (new)"
+      ],
+      "cases": [
+        "R06-ADM-1 desktop"
+      ],
+      "findings": [
+        "FL-R6-ADM-002"
+      ],
+      "lane": "P19-6"
+    },
+    {
+      "issue": 142,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/142",
+      "title": "FLT R6 · shell-bookings · After a decision the next request's title takes the focus without a visible ring",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "files": [
+        "smartsched/frontend/src/components/approvals/approvals-view.tsx",
+        "smartsched/frontend/src/components/approvals/approvals-view-r1.test.tsx"
+      ],
+      "cases": [
+        "R06-ADM-8 desktop"
+      ],
+      "findings": [
+        "FL-R6-ADM-005"
+      ],
+      "lane": "SHELL-6"
+    },
+    {
+      "issue": 143,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/143",
+      "title": "FLT R6 · studio-calendar · /timetable?week=15 shows \"Hafta 15\" on a 14-week term",
+      "severity": "minor",
+      "area": "studio-calendar",
+      "files": [
+        "smartsched/frontend/src/components/timetable/calendar-view.tsx",
+        "smartsched/frontend/src/components/timetable/model/view-state.ts",
+        "smartsched/frontend/src/components/timetable/model/model.test.ts"
+      ],
+      "cases": [
+        "RT #101 desktop"
+      ],
+      "findings": [
+        "FL-R6-ADM-006"
+      ],
+      "lane": "SHELL-6"
+    },
+    {
+      "issue": 144,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/144",
+      "title": "FLT R6 · p19-ui · Undoing a memory reset drops the keyboard focus to <body>",
+      "severity": "minor",
+      "area": "p19-ui",
+      "files": [
+        "smartsched/frontend/src/components/learning/learning-memory-panel.tsx",
+        "smartsched/frontend/src/components/learning/learning-memory-panel.test.tsx"
+      ],
+      "cases": [
+        "RT #111 desktop"
+      ],
+      "findings": [
+        "FL-R6-ADM-007"
+      ],
+      "lane": "P19-6"
+    }
+  ],
+  "reopened": [
+    {
+      "issue": 43,
+      "title": "Focus falls to <body> after a one-date series cancel and after an audit \"Geri al\"; the undo shows no toast",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "files": [
+        "smartsched/frontend/src/components/admin/kit.tsx",
+        "smartsched/frontend/src/components/bookings/cancel-many-dialog.tsx",
+        "smartsched/frontend/src/components/bookings/cancel-many-dialog.test.tsx (new)"
+      ],
+      "cases": [
+        "RT #43 desktop"
+      ],
+      "findings": [
+        "FL-R6-NAI-002"
+      ],
+      "lane": "BOOK-6",
+      "remaining": "Rezervasyonlarım cancel: confirm button is `disabled` while pending (focus to body); toast and close wait for the refetch of all BOOKING_KEYS. The settled state is right (R06-ACA-1 PASS). Round-4 paths not re-run."
+    },
+    {
+      "issue": 89,
+      "title": "A holiday renders 360 dead \"Tatil\" cells and a \"Rezerve edilemez\" sheet instead of the closed-day notice",
+      "severity": "major",
+      "area": "shell-bookings",
+      "files": [
+        "smartsched/frontend/src/components/bookings/closed-day.tsx",
+        "smartsched/frontend/src/components/bookings/bookings-view.tsx",
+        "smartsched/frontend/src/components/bookings/r4-fe1.test.tsx"
+      ],
+      "cases": [
+        "RT #89 phone",
+        "RT #89 desktop"
+      ],
+      "findings": [
+        "FL-R6-NAI-004"
+      ],
+      "lane": "BOOK-6",
+      "remaining": "phone button at y 363/844 (M-05); next day is the closed Saturday because nextOpenDate() is preferred over g.nav.next (bookings-view.tsx:718). Notice, holiday name, 0 cells, lens=free verified."
+    }
+  ],
+  "builder_lanes": [
+    {
+      "lane": "BOOK-6",
+      "name": "shell-bookings · cancel dialog keeps focus and closes at once, holiday next day, CSV focus, block tabs and cross-block room search",
+      "owner_area": "shell-bookings",
+      "issues": [
+        43,
+        89,
+        139,
+        125,
+        146
+      ],
+      "files": [
+        "smartsched/frontend/src/components/admin/kit.tsx",
+        "smartsched/frontend/src/components/bookings/cancel-many-dialog.tsx",
+        "smartsched/frontend/src/components/bookings/cancel-many-dialog.test.tsx (new)",
+        "smartsched/frontend/src/components/bookings/my-bookings-view.tsx",
+        "smartsched/frontend/src/components/bookings/my-bookings-view.test.tsx",
+        "smartsched/frontend/src/components/bookings/closed-day.tsx",
+        "smartsched/frontend/src/components/bookings/bookings-view.tsx",
+        "smartsched/frontend/src/components/bookings/free-slots-list.tsx",
+        "smartsched/frontend/src/components/bookings/r4-fe1.test.tsx",
+        "smartsched/frontend/messages/tr.json",
+        "smartsched/frontend/messages/en.json"
+      ],
+      "note": "The only lane that may edit messages/*.json. kit.tsx is used by every admin confirm: keep the change to `busy` and run the admin tests."
+    },
+    {
+      "lane": "SHELL-6",
+      "name": "shell-bookings + studio-calendar · sign-in Tab order, approval title ring, week clamp, room week link, term name card",
+      "owner_area": "shell-bookings",
+      "issues": [
+        138,
+        142,
+        143,
+        145,
+        147
+      ],
+      "files": [
+        "smartsched/frontend/src/components/auth/local-sign-in.tsx",
+        "smartsched/frontend/src/components/auth/sign-in-page.test.tsx",
+        "smartsched/frontend/src/components/approvals/approvals-view.tsx",
+        "smartsched/frontend/src/components/approvals/approvals-view-r1.test.tsx",
+        "smartsched/frontend/src/components/timetable/calendar-view.tsx",
+        "smartsched/frontend/src/components/timetable/model/view-state.ts",
+        "smartsched/frontend/src/components/timetable/model/model.test.ts",
+        "smartsched/frontend/src/components/rooms/room-detail.tsx",
+        "smartsched/frontend/src/components/rooms/room-detail.test.tsx (new)",
+        "smartsched/frontend/src/components/profile/my-stats.tsx",
+        "smartsched/frontend/src/components/profile/my-stats-model.ts",
+        "smartsched/frontend/src/components/profile/my-stats.test.tsx",
+        "smartsched/frontend/src/components/profile/my-stats-model.test.ts"
+      ],
+      "note": "Start with the sign-in ticket: it is the round's only major. Reuse existing strings; report a missing one."
+    },
+    {
+      "lane": "P19-6",
+      "name": "p19-ui · false refusal after a sent wish, wizard and memory-undo focus, request rows that open",
+      "owner_area": "p19-ui",
+      "issues": [
+        140,
+        141,
+        144,
+        127
+      ],
+      "files": [
+        "smartsched/frontend/src/lib/api/teacher-preferences.ts",
+        "smartsched/frontend/src/components/moderation/wish-sheet.tsx",
+        "smartsched/frontend/src/components/moderation/wish-sheet.test.tsx",
+        "smartsched/frontend/src/components/moderation/moderation-console.tsx",
+        "smartsched/frontend/src/components/program-wizard/program-wizard.tsx",
+        "smartsched/frontend/src/components/program-wizard/program-wizard.test.tsx (new)",
+        "smartsched/frontend/src/components/learning/learning-memory-panel.tsx",
+        "smartsched/frontend/src/components/learning/learning-memory-panel.test.tsx",
+        "smartsched/frontend/src/components/approvals/my-requests.tsx",
+        "smartsched/frontend/src/components/approvals/my-requests.test.tsx"
+      ],
+      "note": "Reuse existing strings; report a missing one."
+    },
+    {
+      "lane": "GLISSE-6",
+      "after": "glisse-sprint",
+      "name": "design-system · phone tab labels",
+      "owner_area": "design-system",
+      "issues": [],
+      "roadmap_items": [
+        "F-MA-2"
+      ],
+      "files": [
+        "smartsched/frontend/src/components/shell/tab-bar.tsx"
+      ],
+      "note": "No round-6 ticket needs a file the design sprint owns. The open roadmap item F-MA-2 does: \"Rezervasyon\" still breaks as \"Rezervasy/on\" on the 390 px tab bar (round-6/admin/shots/PH-admin-phone.png). Build after the sprint merges."
+    }
+  ],
+  "enhancements": [
+    {
+      "rank": 1,
+      "score": 8,
+      "personas": "staff, academician",
+      "what": "Room page: a way to see the room's week for readers without timetable access (link to the booking grid's room view)",
+      "issue": 145,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/145",
+      "files": [
+        "smartsched/frontend/src/components/rooms/room-detail.tsx",
+        "smartsched/frontend/src/components/rooms/room-detail.test.tsx (new)"
+      ],
+      "findings": [
+        "FL-R6-ACA-003"
+      ],
+      "lane": "SHELL-6"
+    },
+    {
+      "rank": 2,
+      "score": 6,
+      "personas": "staff, academician",
+      "what": "Booking grid: block tabs on the page for bookers on desktop, not only in the \"Diğer\" sheet",
+      "issue": 146,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/146",
+      "files": [
+        "smartsched/frontend/src/components/bookings/bookings-view.tsx",
+        "smartsched/frontend/src/components/bookings/r4-fe1.test.tsx"
+      ],
+      "findings": [
+        "FL-R6-ACA-002"
+      ],
+      "lane": "BOOK-6",
+      "linked": [
+        125
+      ]
+    },
+    {
+      "rank": 3,
+      "score": 6,
+      "personas": "staff, academician",
+      "what": "Rezervasyonlarım: the \"Bu dönem\" card names the term in words and does not hide next-term bookings behind a 0",
+      "issue": 147,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/147",
+      "files": [
+        "smartsched/frontend/src/components/profile/my-stats.tsx",
+        "smartsched/frontend/src/components/profile/my-stats-model.ts",
+        "smartsched/frontend/src/components/profile/my-stats.test.tsx",
+        "smartsched/frontend/src/components/profile/my-stats-model.test.ts"
+      ],
+      "findings": [
+        "naive friction #5",
+        "academician enhancement #1"
+      ],
+      "lane": "SHELL-6"
+    },
+    {
+      "rank": 4,
+      "score": 4,
+      "personas": "staff, academician",
+      "what": "`g b` lands on Hızlı rezervasyon and the shortcut sheet says only \"Rezervasyon sayfasına git\": name the page it opens and give Takvim its own key",
+      "issue": null,
+      "url": null,
+      "files": [
+        "smartsched/frontend/src/components/shell/nav-config.ts",
+        "smartsched/frontend/src/components/shell/shortcuts-sheet.tsx"
+      ],
+      "findings": [
+        "FL-R6-NAI-003"
+      ],
+      "lane": null,
+      "note": "`g b` on the hub is deliberate (nav-config.ts, comment above CALENDAR_ITEM). Recommended: keep it, label the row with the landing page, add `g k` for Takvim; then correct case bank U-14."
+    },
+    {
+      "rank": 5,
+      "score": 4,
+      "personas": "staff, academician",
+      "what": "A second skip link \"Izgaraya geç\" on /bookings (27 Tabs to the first cell, 9 of them after #main)",
+      "issue": null,
+      "url": null,
+      "files": [
+        "smartsched/frontend/src/components/bookings/bookings-view.tsx"
+      ],
+      "findings": [
+        "naive friction #1"
+      ],
+      "lane": null
+    },
+    {
+      "rank": 6,
+      "score": 3,
+      "personas": "all",
+      "what": "/profile: the details form can be saved without passing the notification radios; on the way back an arrow key there silently saves a preference",
+      "issue": null,
+      "url": null,
+      "files": [
+        "smartsched/frontend/src/components/admin/profile-view.tsx"
+      ],
+      "findings": [
+        "FL-R6-ACA-007"
+      ],
+      "lane": null
+    },
+    {
+      "rank": 7,
+      "score": 2,
+      "personas": "all",
+      "what": "Bell panel: arrow keys move between the items",
+      "issue": null,
+      "url": null,
+      "files": [
+        "smartsched/frontend/src/components/notifications/notification-bell.tsx"
+      ],
+      "findings": [
+        "FL-R6-ACA-006",
+        "naive friction #3"
+      ],
+      "lane": null
+    },
+    {
+      "rank": 8,
+      "score": 1,
+      "personas": "admin",
+      "what": "Programme wizard: say that the prefix takes 2-4 letters instead of silently dropping what does not fit (\"DEN 1\" becomes \"DEN\")",
+      "issue": null,
+      "url": null,
+      "files": [
+        "smartsched/frontend/src/components/program-wizard/steps.tsx"
+      ],
+      "findings": [
+        "FL-R6-ADM-001 (remainder)"
+      ],
+      "lane": null
+    }
+  ],
+  "not_confirmed": [
+    {
+      "finding": "FL-R6-ADM-001",
+      "claim": "the wizard accepts and saves the prefix \"DEN 1\"",
+      "why": "the field has maxLength 4 (steps.tsx:173) and the server trims the text: the tester's screenshot shows \"DEN\", a valid prefix. The server does refuse a bad shape (`prefix_shape`, program_drafts.py:544). R06-ADM-1 should be re-run with a code that fits, for example \"D 1\" or \"DE1\".",
+      "evidence": "round-6/admin/shots/ADM1-wrong-code-desktop.png"
+    },
+    {
+      "finding": "FL-R6-ADM-003",
+      "claim": "no warning for a step without an approver",
+      "why": "`rule-approvers-empty` belongs to the saved rule's card, for designated approvers (rules-admin.tsx:104). In the form, saving with nobody picked is refused with \"Her adım için en az bir onaycı seçin.\" (rules-admin.tsx:238); the tester did not press save. Read in the code, not run."
+    },
+    {
+      "finding": "FL-R6-ADM-004",
+      "claim": "reject reasons draw no ring; focus stays on the confirm",
+      "why": "the ring is on the label (`has-focus-visible`, reject-dialog.tsx), the tester's ringOf measured the input. The log says focusAfterEmptyConfirm = INPUT, which is the first reason: the focus did move.",
+      "evidence": "round-6/admin/logs/results.jsonl R06-ADM-8"
+    },
+    {
+      "finding": "FL-R6-ACA-004",
+      "claim": "B 407 cannot be booked and the refusal is English",
+      "why": "hiding rooms without a group is the CRBS rule (`ungrouped_rooms_hidden`), and B 407 is not bookable in the stack's data. The UI translates the code: \"Bu salon size açık değil.\" Only the raw API message is English. The case bank's data sheet should name another room."
+    },
+    {
+      "finding": "FL-R6-ACA-005",
+      "claim": "/runs/7 opens empty for a teacher",
+      "why": "the tester's own screenshot shows \"You do not have access to this page\". The script looked only for Turkish text, in an English session, and cut the text at 200 characters.",
+      "evidence": "round-6/academician/shots/RT-70-desktop-runs-7.png"
+    }
+  ],
+  "roadmap_reseen": [
+    {
+      "item": "F-MA-2 (ROADMAP:4160)",
+      "evidence": "round-6/admin/shots/PH-admin-phone.png",
+      "action": "no issue; lane GLISSE-6"
+    }
+  ],
+  "owner_decisions": [],
+  "retest_list_r07": {
+    "first": [
+      "R06-ADM-2, -3, -4 (wizard from courses to undo) and R06-ADM-5, -6 (intake memory): not reached in round 6",
+      "R06-ACA-4 phone, and desktop by keyboard after #146"
+    ],
+    "admin": [
+      "#93-#98 #103 #106 intake and Geçmişim",
+      "#100 with the kind step first",
+      "#70",
+      "#72 #73 #74 #76 studio",
+      "#71 needs a week run on the stack",
+      "#115 priority save, suggestion undo/reject/snooze, habit save",
+      "#116 #117 #123 #126",
+      "#124 phone: priority note, reset word",
+      "#25 with a slowed network",
+      "#20 needs an empty inbox: decide all requests first"
+    ],
+    "any_phone": [
+      "#128"
+    ],
+    "after_builders": [
+      43,
+      89,
+      125,
+      127,
+      138,
+      139,
+      140,
+      141,
+      142,
+      143,
+      144,
+      145,
+      146,
+      147
+    ],
+    "stack": [
+      "start the mail sink before the testers",
+      "seed one week run",
+      "script fixes: ring helper should also look at the label of a radio; `toastText` also reads role=alert; heat-map cells have no `heat` test id on the tablet"
+    ]
+  }
+}

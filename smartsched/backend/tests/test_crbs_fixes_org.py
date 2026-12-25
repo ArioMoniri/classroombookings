@@ -196,7 +196,10 @@ async def test_missing2_emails_use_overrides_and_date_patterns(env):  # noqa: F8
     )
     await c.put(
         "/api/v1/org/translations",
-        json=[{"language": "tr", "set": "email", "key": "booking_created.subject", "text": "Rezervasyon: {actor}"}],
+        # the on-behalf notice reads ``booking_created_for_you.*`` since #38 (PR #53); the override applies the same way
+        json=[
+            {"language": "tr", "set": "email", "key": "booking_created_for_you.subject", "text": "Rezervasyon: {what}"}
+        ],
         headers=env.admin,
     )
     tid, _ = await env.user("bildirim@uni.edu.tr", displayname="Gül Çelik")
@@ -207,7 +210,7 @@ async def test_missing2_emails_use_overrides_and_date_patterns(env):  # noqa: F8
         for o in (await c.get("/api/v1/booking-admin/outbox", headers=env.admin)).json()
         if o["kind"] == "booking_created"
     )
-    assert mail["subject"].startswith("Rezervasyon: ")
+    assert mail["subject"] == "Rezervasyon: A 101, Sal 17 Şub P1"
     assert "Salı 17 Şubat 2026" in mail["body"] and "08:30" in mail["body"] and "A 101" in mail["body"]
 
 
