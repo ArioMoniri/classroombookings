@@ -35,7 +35,7 @@ content is the bright one. Glisse's `--lg-sidebar-glass` (a grey, not a white) s
 | `Sidebar` panel | **Adapt the tint only** | Our nav tree, rail, badges and hydration rules are richer. Its 450 ms width animation breaks our 300 ms and no-layout-animation rules |
 | `TabBar` | **Adapt the glass only** | Our bar has badges, permissions and two-line labels. The lens is the motion lane's decision |
 | `Input` / `SearchField` glass | **Reject** | A form is content. Its 6 % outline fails WCAG 1.4.11 (3:1); `--edge-control` stays |
-| Corner shape `round` by default | **Adapt** | Capsules are true half circles so that round buttons nest in them; cards and panels keep the squircle, plain cards included (they had the 1.25 × radius without the squircle, so they looked too round) |
+| Corner shape `round` by default | **Adapt** | Capsules and toolbars are now true half circles, so round buttons nest in them (they were squared off). Everything with a panel radius (`rounded-lg` to `3xl`, cards, fields) is a squircle; before, only `[data-glass]` was, and the rest had the 1.25 × radius without the shape. Boxes that scroll keep circular corners at the plain radius, which Chromium clips cheaply |
 | `ScrollArea` progressive blur edges | **Reject** | A stack of masked blurs per scroller breaks the 3-surface budget |
 | Pressed light, stretch, springs, lens | motion lane | `usePress`, `lens.ts`, `spring.ts` |
 | Sheet, dialog, menu, combobox | transitions lane | they inherit the rim and frost from the tokens below |
@@ -47,18 +47,19 @@ content is the bright one. Glisse's `--lg-sidebar-glass` (a grey, not a white) s
 | `--lg-glass` | `--mat-chrome`, `--mat-thick` | unchanged (AA over content) | unchanged |
 | `--lg-sidebar-glass` | `--mat-sidebar` = `--mat-ultra-thin` | white .36 on the scene | `#24252b` .38 |
 | `--lg-blur` + `--lg-saturate` | `--mat-{chrome,thick}-filter` | `blur(20px) saturate(160%)` | same |
-| `--lg-rim-shine` | `--specular`, `--specular-low` | .85 / .5 | .18 / .07 |
+| `--lg-rim-shine` | `--specular`, `--specular-low` | .95 / .6 | .2 / .08 |
 | `--lg-edge`, `--lg-surface-edge` | `--hairline` at `--line` | .12 | .12 |
 | `--lg-field-inner` | `--bevel` (soft inner shade at the bottom edge) | `#141824` .05 | black .2 |
 | `--lg-drop`, `--lg-shadow` | `--ambient-1/2/3` | one contact shadow + one wide soft one, about a third lighter | same |
-| `--lg-corner-shape` | `corner-shape` on `.squircle`, `[data-glass]`, `[data-slot=card]` | squircle; capsules round | same |
+| `--lg-corner-shape` | `corner-shape` on glass, cards and `rounded-lg…3xl` | squircle; capsules and scrollers round | same |
 | `--lg-glass-bend` | `--glass-bend` (set by script, empty by default) | §4 | §4 |
 | `--lg-within` (glass in glass) | `--fill-3` | a nested card is a quiet well: no second border | same |
 | `--lg-selection`, `--lg-hover`, `--lg-separator` | `--accent-soft`, `--fill-3`, `--hairline` | unchanged | unchanged |
 | `--lg-fill`, `--lg-on`, `--lg-destructive` | `--accent`, status tokens | unchanged (AA-checked presets) | unchanged |
 | new | `--edge-card` | the soft edge of the content plane | same |
+| new | `--border-control` | unchanged | .34 → .36 (3:1 inside a nested card too) |
 
-`--mat-regular-solid` is now `#ffffff` in light: cards, tables and their sticky headers share one white.
+`--mat-regular-solid` is now `#ffffff` in light, and `--surface` (`bg-card`) points at it: cards, tables and sticky headers share one white.
 
 ## 4. Refraction
 
@@ -68,8 +69,10 @@ content is the bright one. Glisse's `--lg-sidebar-glass` (a grey, not a white) s
   reduced transparency, more contrast, forced colours.
 - **Switch:** `<html data-glisse-refraction="off">`. The in-app "reduce transparency" preference sets it too.
 - **API for all lanes:** `components/ui/glisse/refraction-switch.ts` exports `refractionAllowed()` and `useRefractionAllowed()`.
-- **Fallback:** the CSS default is the finished look. Refraction only adds a bend in the outer ring, where no text sits.
-- **Cost:** the map builder is a dynamic import, fetched when idle and only where it is allowed.
+- **Look:** 4 px frost, then the bend in a 12 px band. The tint thins to 60 % over the outer 4 px, where no text sits, so the
+  page's colour shows in the rim; under the text the tint is thicker than without refraction, so contrast only rises.
+- **Fallback:** the CSS default is the finished look. While the capsule changes size it shows that default for 200 ms.
+- **Cost:** the map builder is its own chunk, fetched only where refraction is allowed. Sizes are in the PR.
 
 ## 5. How each screen gets calmer
 

@@ -1,0 +1,38 @@
+/* Source: glisse (https://github.com/0kzh/glisse, commit 91ea5e9) — src/styles.css (.lg-glass, corner shapes, `data-within`).
+   Licence: MIT © 2026 Kelvin Zhang (./LICENSE). Modified: yes — our tokens and slots; the lit rim, bevel and frost are the
+   --glass-edge / --bevel / --mat-*-filter tokens in app/globals.css. Spec: docs/design/v3/glisse-sprint-2026-12.md.
+   Unlayered on purpose, so it only sets custom properties and corner-shape: utilities on the element keep the last word. */
+
+/* Content plane. A card inside a card is a well: no second border, no second shadow (glisse draws glass within glass
+   as a faint layer on it, `--lg-within`). */
+[data-slot="card"] {
+  --card-fill: var(--mat-regular-solid);
+}
+[data-slot="card"]:is([data-variant="plain"], [data-variant="glass"]) [data-slot="card"] {
+  --card-fill: var(--fill-3);
+  --edge-card: 0 0 #0000;
+}
+
+/* Capsules end in true half circles, as Apple's do, so the round buttons inside them stay concentric; a squircle would
+   square the ends off. */
+@supports (corner-shape: squircle) {
+  [data-glass].rounded-full,
+  [data-slot="toolbar"] {
+    corner-shape: round;
+  }
+}
+
+/* Refraction (refraction.ts): `--glass-bend` is a filter on the live page, set by script in Chromium with a fine pointer.
+   Without it this is the plain chrome frost. While it bends, the tint layer after it thins out over the outer 4 px, where
+   no text sits, as Apple's glass lets the backdrop's own colour through at its edge; under the text the tint is unchanged. */
+.glass-refract {
+  -webkit-backdrop-filter: var(--glass-bend, var(--mat-chrome-filter));
+  backdrop-filter: var(--glass-bend, var(--mat-chrome-filter));
+}
+.glass-refract[data-bent] {
+  background: color-mix(in srgb, var(--mat-chrome) 60%, transparent);
+}
+.glass-refract[data-bent] + [aria-hidden] {
+  inset: 3px;
+  filter: blur(1.5px);
+}

@@ -1,4 +1,6 @@
 /* SmartSched visual system v2 — "Liquid Glass".
+ * Material (rim, frost, planes) retuned 2026-12 from glisse, MIT © 2026 Kelvin Zhang (components/ui/glisse/LICENSE):
+ * docs/design/v3/glisse-sprint-2026-12.md.
  * Spec: docs/design/v2/liquid-glass.md (supersedes docs/design/tokens.md colour, radius, elevation, type).
  * Contrast is verified by docs/design/v2/verify-contrast.mjs, which parses the @tokens blocks below.
  * shadcn names (--primary, --muted, --card …) stay as aliases so existing pages keep compiling. */
@@ -128,6 +130,8 @@
 :root {
   color-scheme: light;
   --corner-k: 1;
+  /* A hairline: half a pixel where the screen can draw it (media block below), otherwise one. */
+  --line: 1px;
 
   /* Scene: the layer glass refracts. Calm mesh, one tint, never busy. */
   --scene: #eef0f4;
@@ -144,27 +148,26 @@
   --mat-chrome: rgba(248, 249, 251, 0.86);
   --mat-ultra-thin-solid: #f3f4f7;
   --mat-thin-solid: #f6f7f9;
-  --mat-regular-solid: #fafbfc;
+  --mat-regular-solid: #ffffff;
   --mat-thick-solid: #ffffff;
   --mat-chrome-solid: #f7f8fa;
-  --mat-ultra-thin-filter: blur(10px) saturate(160%);
-  --mat-thin-filter: blur(16px) saturate(170%);
-  --mat-regular-filter: blur(24px) saturate(180%);
-  --mat-thick-filter: blur(32px) saturate(180%);
-  --mat-chrome-filter: blur(40px) saturate(200%);
-  --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 42%);
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.045'/%3E%3C/svg%3E");
+  /* only the floating plane blurs (thick, chrome); the thinner tints lie on the scene, a smooth mesh that a blur
+     would leave as it is, and content is solid */
+  --mat-thick-filter: blur(20px) saturate(160%);
+  --mat-chrome-filter: blur(20px) saturate(160%);
 
-  /* Edges: 1px inner specular + 1px outer hairline. Light, not shadow, makes depth. */
-  --specular: rgba(255, 255, 255, 0.85);
-  --specular-low: rgba(255, 255, 255, 0.3);
-  --hairline: rgba(20, 24, 36, 0.1);
+  /* Edges. The rim is glisse's: a light from the top left (--specular), its reflection on the far side
+     (--specular-low), a hairline outside, a soft shade inside the lower lip (--bevel). Light, not shadow, makes depth. */
+  --specular: rgba(255, 255, 255, 0.95);
+  --specular-low: rgba(255, 255, 255, 0.6);
+  --bevel: rgba(20, 24, 36, 0.05);
+  --hairline: rgba(20, 24, 36, 0.12);
   --hairline-strong: rgba(20, 24, 36, 0.18);
   /* Field / control boundary: WCAG 1.4.11 3:1 against the card (3.16:1 on #fafbfc). Hairline stays for separators. */
   --border-control: rgba(20, 24, 36, 0.48);
-  --ambient-1: 0 1px 2px rgba(20, 24, 36, 0.05), 0 6px 16px -10px rgba(20, 24, 36, 0.14);
-  --ambient-2: 0 2px 6px rgba(20, 24, 36, 0.05), 0 14px 34px -14px rgba(20, 24, 36, 0.2);
-  --ambient-3: 0 4px 12px rgba(20, 24, 36, 0.06), 0 28px 60px -18px rgba(20, 24, 36, 0.28);
+  --ambient-1: 0 1px 2px rgba(20, 24, 36, 0.04), 0 4px 12px -8px rgba(20, 24, 36, 0.1);
+  --ambient-2: 0 1px 3px rgba(20, 24, 36, 0.05), 0 10px 28px -14px rgba(20, 24, 36, 0.16);
+  --ambient-3: 0 2px 8px rgba(20, 24, 36, 0.05), 0 20px 48px -18px rgba(20, 24, 36, 0.24);
 
   /* Vibrancy labels (solid so contrast is predictable on glass) */
   --label-1: #1d1d1f;
@@ -185,7 +188,7 @@
 
   /* Legacy aliases (tokens.md v1 names, consumed by pages) */
   --bg: var(--scene);
-  --surface: var(--mat-regular);
+  --surface: var(--mat-regular-solid);
   --surface-2: var(--fill-2);
   --surface-raised: var(--mat-thick);
   --border: var(--hairline);
@@ -294,14 +297,13 @@
   --mat-regular-solid: #1d1e23;
   --mat-thick-solid: #222328;
   --mat-chrome-solid: #1b1c21;
-  --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 40%);
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.07'/%3E%3C/svg%3E");
 
-  --specular: rgba(255, 255, 255, 0.13);
-  --specular-low: rgba(255, 255, 255, 0.04);
-  --hairline: rgba(255, 255, 255, 0.1);
+  --specular: rgba(255, 255, 255, 0.2);
+  --specular-low: rgba(255, 255, 255, 0.08);
+  --bevel: rgba(0, 0, 0, 0.2);
+  --hairline: rgba(255, 255, 255, 0.12);
   --hairline-strong: rgba(255, 255, 255, 0.17);
-  --border-control: rgba(255, 255, 255, 0.34);
+  --border-control: rgba(255, 255, 255, 0.36);
   --ambient-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 20px -12px rgba(0, 0, 0, 0.5);
   --ambient-2: 0 2px 6px rgba(0, 0, 0, 0.3), 0 16px 36px -14px rgba(0, 0, 0, 0.6);
   --ambient-3: 0 4px 12px rgba(0, 0, 0, 0.35), 0 30px 64px -18px rgba(0, 0, 0, 0.7);
@@ -352,6 +354,10 @@
 .dark[data-accent="orange"] { --accent: #ff9f5a; --accent-hover: #ffb683; --accent-fg: #221004; --accent-text: #ffa86a; --accent-soft: rgba(255, 159, 90, 0.18); --focus: #ffa86a; }
 /* @end */
 
+@media (min-resolution: 1.5dppx) {
+  :root { --line: 0.5px; }
+}
+
 /* Coarse pointers (touch): every control height steps up; 44 px is the md floor (Apple HIG, review §2). */
 @media (pointer: coarse) {
   :root {
@@ -392,15 +398,20 @@
   --sidebar-border: var(--hairline);
   --sidebar-ring: var(--focus);
   --chart-1: var(--cat-1); --chart-2: var(--cat-2); --chart-3: var(--cat-3); --chart-4: var(--cat-4); --chart-5: var(--cat-5);
+  /* the sidebar's tint: the quiet plane, between the scene and the cards */
+  --mat-sidebar: var(--mat-ultra-thin);
   /* derived edges and the legacy elevation utilities, re-expressed as light */
-  --glass-edge: inset 0 1px 0 0 var(--specular), inset 0 -1px 0 0 var(--specular-low), 0 0 0 1px var(--hairline);
+  --glass-edge: inset 1px 1px 0.5px -0.5px var(--specular), inset -1px -1px 0.5px -0.5px var(--specular-low), inset 0 -6px 8px -8px var(--bevel), 0 0 0 var(--line) var(--hairline);
   --shadow-1: var(--glass-edge), var(--ambient-1);
   --shadow-2: var(--glass-edge), var(--ambient-2);
   --shadow-3: var(--glass-edge), var(--ambient-3);
   /* Edges: one way to draw each boundary (review §2 "Borders / shadows"). */
-  --edge-hairline: inset 0 0 0 1px var(--hairline);
-  --edge-hairline-b: inset 0 -1px 0 0 var(--hairline);
-  --edge-hairline-t: inset 0 1px 0 0 var(--hairline);
+  --edge-hairline: inset 0 0 0 var(--line) var(--hairline);
+  --edge-hairline-b: inset 0 calc(-1 * var(--line)) 0 0 var(--hairline);
+  --edge-hairline-t: inset 0 var(--line) 0 0 var(--hairline);
+  /* the content plane (cards): a hairline and the faintest contact shadow; components/ui/glisse/material.css drops it
+     for a card inside a card */
+  --edge-card: var(--edge-hairline), 0 1px 2px rgb(20 24 36 / 0.03);
   --edge-control: inset 0 0 0 1px var(--border-control);
   --edge-glass: var(--glass-edge);
   --scene-mesh:
@@ -421,12 +432,20 @@
   }
 }
 
-/* corner-shape: squircle where supported (Chromium 139+): the true continuous curve, so the
-   radii no longer need widening. */
+/* corner-shape: squircle where supported (Chromium 139+): the true continuous curve. The radii are 1.25 × there, so
+   every surface that uses the panel radii takes the shape too (glisse sprint 2026-12: only [data-glass] had it, so cards,
+   tables and fields looked rounder than the glass beside them). A box that scrolls keeps circular corners at the plain
+   radius: Chromium clips those cheaply. Capsules stay round (components/ui/glisse/material.css). */
 @supports (corner-shape: squircle) {
   :root { --corner-k: 1.25; }
   .squircle,
-  [data-glass] { corner-shape: squircle; }
+  [data-glass],
+  [data-slot="card"],
+  :where(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl) { corner-shape: squircle; }
+  :where(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl):where(.overflow-auto, .overflow-x-auto, .overflow-y-auto) {
+    --corner-k: 1;
+    corner-shape: round;
+  }
 }
 
 /* ---------- Fallbacks: no backdrop-filter, reduced transparency, increased contrast ---------- */
@@ -449,13 +468,9 @@
   --mat-regular: var(--mat-regular-solid);
   --mat-thick: var(--mat-thick-solid);
   --mat-chrome: var(--mat-chrome-solid);
-  --mat-ultra-thin-filter: none;
-  --mat-thin-filter: none;
-  --mat-regular-filter: none;
   --mat-thick-filter: none;
   --mat-chrome-filter: none;
-  --grain: none;
-  --sheen: none;
+  --bevel: transparent;
   --scene-mesh: linear-gradient(var(--scene), var(--scene));
 }
 @media (prefers-reduced-transparency: reduce) {
@@ -466,13 +481,9 @@
     --mat-regular: var(--mat-regular-solid);
     --mat-thick: var(--mat-thick-solid);
     --mat-chrome: var(--mat-chrome-solid);
-    --mat-ultra-thin-filter: none;
-    --mat-thin-filter: none;
-    --mat-regular-filter: none;
     --mat-thick-filter: none;
     --mat-chrome-filter: none;
-    --grain: none;
-    --sheen: none;
+    --bevel: transparent;
     --scene-mesh: linear-gradient(var(--scene), var(--scene));
   }
 }
@@ -484,56 +495,49 @@
     --mat-regular: var(--mat-regular-solid);
     --mat-thick: var(--mat-thick-solid);
     --mat-chrome: var(--mat-chrome-solid);
-    --mat-ultra-thin-filter: none;
-    --mat-thin-filter: none;
-    --mat-regular-filter: none;
     --mat-thick-filter: none;
     --mat-chrome-filter: none;
-    --grain: none;
-    --sheen: none;
+    --bevel: transparent;
     --scene-mesh: linear-gradient(var(--scene), var(--scene));
   }
-  :root { --hairline: rgba(20, 24, 36, 0.42); --hairline-strong: rgba(20, 24, 36, 0.6); --label-2: #3a3a40; --label-3: #45454c; }
+  :root { --line: 1px; --hairline: rgba(20, 24, 36, 0.42); --hairline-strong: rgba(20, 24, 36, 0.6); --label-2: #3a3a40; --label-3: #45454c; }
   .dark { --hairline: rgba(255, 255, 255, 0.42); --hairline-strong: rgba(255, 255, 255, 0.6); --label-2: #d2d2d8; --label-3: #c4c4cb; }
 }
 
-/* mobile-a fix 6 (2026-10-17): on touch screens an in-content glass card (Card variant="glass", data-glass="regular") uses its
-   opaque material: stacked blurs on a long page (/profile, five cards) dropped 9–32 frames per fling. Glass stays on the
-   floating chrome (top bar, tab bar, capsules), as card.tsx intends. */
-@media (pointer: coarse) {
-  [data-glass="regular"] { --mat-regular: var(--mat-regular-solid); --mat-regular-filter: none; }
-}
-
-/* ---------- Materials as utilities (variants work: md:glass-chrome, dark:…) ---------- */
+/* ---------- Materials as utilities (variants work: md:glass-chrome, dark:…) ----------
+   Three planes (docs/design/v3/glisse-sprint-2026-12.md §1): the scene and the tints on it (ultra-thin, thin, sidebar)
+   never blur; content (regular) is solid; only what floats over content (thick, chrome) blurs. */
 @utility glass-ultra-thin {
-  background: var(--grain), var(--sheen), linear-gradient(var(--mat-ultra-thin), var(--mat-ultra-thin));
-  -webkit-backdrop-filter: var(--mat-ultra-thin-filter);
-  backdrop-filter: var(--mat-ultra-thin-filter);
+  background: var(--mat-ultra-thin);
   box-shadow: var(--glass-edge);
 }
 @utility glass-thin {
-  background: var(--grain), var(--sheen), linear-gradient(var(--mat-thin), var(--mat-thin));
-  -webkit-backdrop-filter: var(--mat-thin-filter);
-  backdrop-filter: var(--mat-thin-filter);
+  background: var(--mat-thin);
+  box-shadow: var(--glass-edge);
+}
+@utility glass-sidebar {
+  background: var(--mat-sidebar);
   box-shadow: var(--glass-edge);
 }
 @utility glass-regular {
-  background: var(--grain), var(--sheen), linear-gradient(var(--mat-regular), var(--mat-regular));
-  -webkit-backdrop-filter: var(--mat-regular-filter);
-  backdrop-filter: var(--mat-regular-filter);
-  box-shadow: var(--glass-edge), var(--ambient-1);
+  background: var(--mat-regular-solid);
+  box-shadow: var(--edge-card);
 }
 @utility glass-thick {
-  background: var(--grain), var(--sheen), linear-gradient(var(--mat-thick), var(--mat-thick));
+  background: var(--mat-thick);
   -webkit-backdrop-filter: var(--mat-thick-filter);
   backdrop-filter: var(--mat-thick-filter);
   box-shadow: var(--glass-edge), var(--ambient-3);
 }
 @utility glass-chrome {
-  background: var(--grain), var(--sheen), linear-gradient(var(--mat-chrome), var(--mat-chrome));
+  background: var(--mat-chrome);
   -webkit-backdrop-filter: var(--mat-chrome-filter);
   backdrop-filter: var(--mat-chrome-filter);
   box-shadow: var(--glass-edge), var(--ambient-2);
+}
+/* The content plane's edge (Card); a consumer's edge-hairline / edge-tint still wins (utility order). */
+@utility edge-card {
+  box-shadow: var(--edge-card);
 }
 /* Edge only (for solid controls that sit on glass) */
 @utility glass-edge {
@@ -544,10 +548,10 @@
   background-image: var(--scene-mesh);
 }
 @utility hairline-b {
-  box-shadow: inset 0 -1px 0 0 var(--hairline);
+  box-shadow: var(--edge-hairline-b);
 }
 @utility hairline-t {
-  box-shadow: inset 0 1px 0 0 var(--hairline);
+  box-shadow: var(--edge-hairline-t);
 }
 @utility edge-hairline {
   box-shadow: var(--edge-hairline);
