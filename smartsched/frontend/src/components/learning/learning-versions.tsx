@@ -56,7 +56,7 @@ export function LearningVersions({ termId }: { termId: number | null }) {
     <section aria-labelledby="mem-versions" className="flex flex-col gap-3" data-testid="learning-versions">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="mem-versions" className="type-headline">{t("adaptive.learning.title")}</h3>
-        <Button ref={refreshRef} onClick={refresh} disabled={termId === null} aria-busy={act.refresh.isPending || undefined} data-testid="learning-refresh">
+        <Button ref={refreshRef} onClick={refresh} disabled={termId === null} busy={act.refresh.isPending} data-testid="learning-refresh">
           <BusyLabel busy={act.refresh.isPending} label={t("busy.working")}>{t("adaptive.learning.refresh")}</BusyLabel>
         </Button>
       </div>

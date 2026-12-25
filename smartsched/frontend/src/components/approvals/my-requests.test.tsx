@@ -39,12 +39,12 @@ const req = (id: number, status: string, extra: Record<string, unknown> = {}) =>
   ...extra,
 });
 
-function renderMine(locale: "tr" | "en" = "tr") {
+function renderMine(locale: "tr" | "en" = "tr", openInBookings = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <I18nProvider initialLocale={locale}>
-        <MyRequests fmt={dateFormatter(null, locale)} />
+        <MyRequests fmt={dateFormatter(null, locale)} openInBookings={openInBookings} />
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -130,6 +130,36 @@ describe("MyRequests (Taleplerim)", () => {
     const list = await screen.findByTestId("my-requests");
     expect(list.querySelector('[data-request-id="4"] [data-status]')!.textContent).toBe("Withdrawn");
     expect(within(list.querySelector('[data-request-id="2"]')!).getByTestId("request-reason-line")).toHaveTextContent("Reason: Room unavailable: Bu saatte bölüm sınavı var.");
+  });
+});
+
+// #127 (R05-USR-1): on Taleplerim each room request leads to its booking in My bookings
+describe("Taleplerim rows open their booking (#127)", () => {
+  const two = (id: number, p: number) => req(id, "PENDING", { group_id: 9, bookings: [{ ...booking("2026-10-22", p), id: 400 + p }] });
+
+  it("gives every row, also a submission of several periods, a link beside the row's own button", async () => {
+    state.rows = [req(1, "PENDING", { bookings: [{ ...booking("2026-02-19", 3), id: 412 }] }), two(5, 6), two(6, 7), req(8, "PENDING", { bookings: [], booking_id: 430 })];
+    renderMine("tr", true);
+    const list = await screen.findByTestId("my-requests");
+    expect(within(list).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/my-bookings?booking=412", "/my-bookings?booking=406", "/my-bookings?booking=430"]);
+    const open = screen.getByTestId("request-open-1");
+    expect(open).toHaveTextContent(/^Aç$/);
+    expect(open).toHaveAccessibleName(/^Aç: A 202, /);
+    // 44 × 44 px on touch, and never a link inside a button
+    expect(open).toHaveClass("pointer-coarse:min-h-11", "pointer-coarse:min-w-11");
+    expect(open.closest("button")).toBeNull();
+  });
+
+  it("offers nothing to open where the bookings already are, or for a request without a booking", async () => {
+    state.rows = [req(1, "PENDING")];
+    const { unmount } = renderMine();
+    await screen.findByTestId("my-request-1");
+    expect(screen.queryByRole("link")).toBeNull();
+    unmount();
+    state.rows = [req(1, "PENDING", { bookings: [] })];
+    renderMine("tr", true);
+    await screen.findByTestId("my-request-1");
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });
 

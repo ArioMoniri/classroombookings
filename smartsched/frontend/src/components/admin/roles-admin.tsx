@@ -162,7 +162,8 @@ function RoleEditor({ role, onSaved, onDeleted, phoneActions }: { role: Role | n
 
   const saveButton = (
     <Button
-      disabled={save.isPending || !name.trim() || (readOnly && !locked)}
+      disabled={!name.trim() || (readOnly && !locked)}
+      busy={save.isPending}
       data-testid="role-save"
       onClick={() => {
         setError(null);
@@ -174,7 +175,6 @@ function RoleEditor({ role, onSaved, onDeleted, phoneActions }: { role: Role | n
           onError: (e) => setError(bookingErrorMessage(crbsError(e), t)),
         });
       }}
-      aria-busy={save.isPending || undefined}
     >
       <BusyLabel busy={save.isPending} label={t("busy.saving")}>
         {role ? t("crbs.common.save") : t("crbs.roles.create")}

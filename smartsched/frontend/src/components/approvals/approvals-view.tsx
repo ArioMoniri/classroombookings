@@ -448,7 +448,8 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
     <div className="flex min-h-0 flex-1 flex-col">
       <SheetHeader className="px-5 pt-5 pb-3">
         <div className="flex items-center gap-2">
-          <SheetTitle className="type-title-3 outline-hidden" tabIndex={-1} data-approval-title>{r.room_name}</SheetTitle>
+          {/* #142: focus lands here after a decision; keyboard users see the ring, a pointer click draws none */}
+          <SheetTitle className="rounded-sm type-title-3 outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-(--focus)" tabIndex={-1} data-approval-title>{r.room_name}</SheetTitle>
           <StatusPill status={r.status} />
         </div>
         {/* T-R1-13 (R1-M-34): a submission's heading names its whole span ("P7–P8 (13:30–15:00)") */}

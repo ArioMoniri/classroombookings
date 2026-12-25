@@ -49,7 +49,7 @@ function RequestForm({ onHaveCode }: { onHaveCode: () => void }) {
           <Field label={t("crbs.reset.identifier")} htmlFor="rs-email" hint={t("auth.setPassword.ssoLine")}>
             <Input id="rs-email" autoComplete="username" autoCapitalize="none" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
-          <Button type="submit" size="lg" disabled={!hydrated || !email.trim() || m.isPending} aria-busy={m.isPending || undefined}>
+          <Button type="submit" size="lg" disabled={!hydrated || !email.trim()} busy={m.isPending}>
             <BusyLabel busy={m.isPending} label={t("busy.working")}>
             {t("crbs.reset.send")}</BusyLabel>
           </Button>

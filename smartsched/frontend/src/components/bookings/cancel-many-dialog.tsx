@@ -5,10 +5,11 @@
  */
 import { focusAfter } from "./focus-after";
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { cancelToastText } from "./cancel-toast";
 import { Textarea } from "@/components/ui/textarea";
-import { BOOKING_KEYS, crbs, crbsError, useCrbsMutation } from "@/lib/api/crbs";
+import { BOOKING_KEYS, crbs, crbsError } from "@/lib/api/crbs";
 import { useI18n } from "@/lib/i18n/provider";
 import { Alert, ConfirmDialog, Field } from "@/components/admin/kit";
 import { bookingErrorMessage } from "./booking-errors";
@@ -17,7 +18,16 @@ export function CancelManyDialog({ ids, open, onOpenChange, onDone, description,
   const { t } = useI18n();
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const m = useCrbsMutation(() => crbs.bookings.cancelMany(ids, reason.trim() || null), BOOKING_KEYS);
+  const qc = useQueryClient();
+  // FLT R2 #43 (FL-R6-NAI-002): the 200 is the answer. `useCrbsMutation` holds `isPending` and the callbacks until every
+  // booking query has refetched, so one slow list kept the dialog on "İşleniyor…"; here the refetches are not awaited.
+  const m = useMutation({
+    mutationFn: () => crbs.bookings.cancelMany(ids, reason.trim() || null),
+    onSuccess: () => {
+      // cancel first, as useCrbsMutation does: a first load already in flight would answer without this write
+      void Promise.all(BOOKING_KEYS.map((queryKey) => qc.cancelQueries({ queryKey }))).then(() => Promise.all(BOOKING_KEYS.map((queryKey) => qc.invalidateQueries({ queryKey }))));
+    },
+  });
   return (
     <ConfirmDialog
       open={open}

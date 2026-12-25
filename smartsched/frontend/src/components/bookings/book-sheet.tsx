@@ -435,7 +435,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
               <>
                 {/* mobile-a fix 7: the first preview is the footer's primary action; here only "refresh" once a plan exists */}
                 {preview.plan ? (
-                  <Button variant="outline" onClick={runPreview} disabled={previewM.isPending} className="self-start" data-testid="recur-preview-btn" aria-busy={previewM.isPending || undefined}>
+                  <Button variant="outline" onClick={runPreview} busy={previewM.isPending} className="self-start" data-testid="recur-preview-btn">
                     <BusyLabel busy={previewM.isPending} label={t("busy.checking")}>
                     {t("crbs.recur.refresh")}</BusyLabel>
                   </Button>
@@ -489,7 +489,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
         </Button>
         {/* mobile-a fix 7: until a weekly series has its preview, the footer's one primary action is "Önizle" */}
         {kind === "recurring" && !isSpan && !preview.plan ? (
-          <Button className="pointer-coarse:h-11" onClick={runPreview} disabled={previewM.isPending} data-testid="recur-preview-btn" aria-busy={previewM.isPending || undefined}>
+          <Button className="pointer-coarse:h-11" onClick={runPreview} busy={previewM.isPending} data-testid="recur-preview-btn">
             <BusyLabel busy={previewM.isPending} label={t("busy.checking")}>
             {t("crbs.recur.preview")}</BusyLabel>
           </Button>

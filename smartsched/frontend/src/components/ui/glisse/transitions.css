@@ -1,0 +1,145 @@
+/* How surfaces enter, leave and hand over (glisse sprint 2026-12, transitions lane; docs/design/v2/motion.md §3.23).
+ * Ideas from 0kzh/glisse (https://github.com/0kzh/glisse, commit 91ea5e9, MIT © 2026 Kelvin Zhang, ./LICENSE):
+ * src/menu.tsx (a menu grows from its trigger) and src/internal/scroll.tsx (a view fades where it passes an edge,
+ * with no line). Re-implemented in CSS on our tokens; nothing is copied.
+ *
+ * One timing family: in = --spring-glass-morph (transform) + --dur-base (opacity), out = --dur-fast --ease-in.
+ * They are transitions, not keyframes, so a surface that is re-opened or closed half way turns back from where it is. */
+
+/* ---- Popover, menu, select, tooltip: grow out of the trigger. Base UI puts --transform-origin on the trigger. ---- */
+.gl-pop {
+  transform-origin: var(--transform-origin, top center);
+  transition:
+    transform var(--spring-glass-morph-ms) var(--spring-glass-morph),
+    opacity var(--dur-base) var(--ease-out);
+}
+.gl-pop[data-starting-style] {
+  transform: scale(var(--gl-pop-from, 0.9));
+  opacity: 0;
+}
+.gl-pop[data-ending-style] {
+  transform: scale(0.96);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--dur-fast) var(--ease-in),
+    opacity var(--dur-fast) var(--ease-in);
+}
+/* a wide panel travels as far as a small menu, so it starts nearer to its size */
+.gl-pop[data-slot="popover-content"] { --gl-pop-from: 0.94; }
+.gl-pop[data-slot="tooltip-content"] { --gl-pop-from: 0.96; }
+/* from one tooltip straight to the next: the label changes, nothing moves */
+.gl-pop[data-slot="tooltip-content"][data-instant] { transition: none; }
+
+/* ---- Command palette: grows down from its search field, which keeps its place. Phones keep the bottom sheet. ---- */
+@media (width >= 40rem) {
+  .t-modal.gl-palette[data-slot] { transform-origin: top center; }
+}
+
+/* ---- Toasts: only the front one is glass. Those behind it are covered, so their blur would be paid for unseen. ---- */
+[data-sonner-toast][data-front="false"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  --normal-bg: var(--mat-thick-solid);
+}
+[data-sonner-toast][data-swipe-out="true"] {
+  animation-duration: var(--dur-fast) !important;
+  animation-timing-function: var(--ease-in) !important;
+}
+
+/* ---- Scroll edges: content fades where it goes on, in place of a line. ----
+ * Driven by the scroller's own scroll timeline: no script, and with nothing to scroll the timeline is inactive, so
+ * there is no mask at all. Browsers without scroll timelines keep the hairlines. */
+@property --gl-edge-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --gl-edge-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes gl-edge-top {
+  from { --gl-edge-top: 0px; }
+  to { --gl-edge-top: 20px; }
+}
+@keyframes gl-edge-bottom {
+  from { --gl-edge-bottom: 20px; }
+  to { --gl-edge-bottom: 0px; }
+}
+@keyframes gl-edge-mask {
+  from, to { mask-image: linear-gradient(transparent, #000 var(--gl-edge-top), #000 calc(100% - var(--gl-edge-bottom)), transparent); }
+}
+@keyframes gl-edge-shade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@supports (animation-timeline: scroll()) {
+  .gl-edges,
+  /* a caller's own scrolling body in a sheet or popover, unless it has sticky parts, which must stay solid */
+  :is([data-slot="sheet-content"], [data-slot="popover-content"]) > [class*="overflow-y-auto"]:not(:has([class*="sticky"])) {
+    animation: gl-edge-top linear both, gl-edge-bottom linear both, gl-edge-mask linear both;
+    animation-timeline: scroll(self);
+    animation-range: 0 20px, calc(100% - 20px) 100%, 0 100%;
+  }
+  /* a dialog with a solid bar stuck inside its body: the bar covers that edge, a mask would thin it out */
+  [data-slot="dialog-body"].gl-edges:has([class~="sticky"]) { animation: none; }
+  [data-slot="sheet-content"] > [class*="overflow-y-auto"]:not(:has([class*="sticky"])) ~ [data-slot="sheet-footer"],
+  [data-slot="command-input-wrapper"] {
+    box-shadow: none;
+  }
+
+  /* the phone dialog: its header and footer are solid and stick inside the scroller, so the fade hangs off them */
+  @media (width < 40rem) {
+    [data-slot="dialog-body"].gl-edges { animation: none; }
+    [data-slot="dialog-body"] [data-slot="dialog-header"]::after,
+    [data-slot="dialog-body"] [data-slot="dialog-footer"]::before {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      height: 20px;
+      pointer-events: none;
+      opacity: 0;
+      animation: gl-edge-shade linear both;
+      animation-timeline: scroll(nearest);
+    }
+    [data-slot="dialog-body"] [data-slot="dialog-header"]::after {
+      top: 100%;
+      background: linear-gradient(var(--mat-thick-solid), transparent);
+      animation-range: 0 20px;
+    }
+    [data-slot="dialog-body"] [data-slot="dialog-footer"]::before {
+      bottom: 100%;
+      background: linear-gradient(transparent, var(--mat-thick-solid));
+      animation-direction: reverse;
+      animation-range: calc(100% - 20px) 100%;
+    }
+    [data-slot="dialog-body"] [data-slot="dialog-footer"] { box-shadow: none; }
+  }
+}
+/* A sticky bar rests at its scroller's *padding* edge, so `top: 0` left a strip of the pad's height above the header
+ * (and one below the footer) where rows showed through. */
+@media (width < 40rem) {
+  [data-slot="dialog-body"] [data-slot="dialog-header"] { top: calc(-1 * var(--dialog-pad)); }
+  [data-slot="dialog-body"] [data-slot="dialog-footer"] { bottom: calc(-1 * var(--dialog-pad)); }
+}
+@media (forced-colors: active) {
+  .gl-edges, [data-slot="sheet-content"] > *, [data-slot="popover-content"] > * { mask-image: none !important; }
+}
+
+/* ---- Route change: the new page is there at once, under a veil that clears. ----
+ * A veil and not a faded page: a faded ancestor strips the blur from the glass inside it (motion.md §2). */
+.gl-route { position: relative; }
+.gl-route-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  opacity: 0;
+  background: var(--scene);
+  animation: gl-route-veil var(--dur-base) var(--ease-out);
+}
+@keyframes gl-route-veil {
+  from { opacity: 0.7; }
+}
+
+/* ---- Reduced motion: no growth and no veil. The global rules already cut every duration. ---- */
+@media (prefers-reduced-motion: reduce) {
+  .gl-pop[data-slot] { transform: none; }
+  .gl-route-veil { display: none; }
+}
+:root[data-motion="reduced"] .gl-pop[data-slot] { transform: none; }
+:root[data-motion="reduced"] .gl-route-veil { display: none; }

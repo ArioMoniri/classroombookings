@@ -5,12 +5,15 @@
 // (28–32 px rows, quiet section labels), Craft's translucent rail. The active highlight glides between
 // items with springs.glassMorph via SPRING_MORPH (instant under reduced motion); the pill is a fill
 // without backdrop-filter (no glass on glass) and pointer-events:none.
+// glisse sprint 2026-12: the sidebar is a tint on the scene (`glass-sidebar`: glisse's `--lg-sidebar-glass` idea, quieter
+// than the cards), never a blur pass: only the fixed, already smooth scene is ever behind it.
 import * as React from "react"
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import { LayoutGroup, motion } from "motion/react"
 import { cn } from "cn"
 
+import "@/components/ui/glisse/material.css"
 import { SPRING_MORPH, useMotionSafe } from "@/components/ui/motion-presets"
 
 function SidebarGlass({
@@ -26,9 +29,9 @@ function SidebarGlass({
       <nav
         aria-label={ariaLabel}
         data-slot="sidebar-glass"
-        data-glass="chrome"
+        data-glass="sidebar"
         className={cn(
-          "glass-chrome flex min-h-0 flex-col text-label-1",
+          "glass-sidebar flex min-h-0 flex-col text-label-1",
           floating ? "m-2 rounded-2xl" : "rounded-none shadow-[inset_-1px_0_0_0_var(--hairline)]",
           className
         )}
