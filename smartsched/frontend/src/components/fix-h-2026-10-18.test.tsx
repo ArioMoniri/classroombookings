@@ -108,7 +108,11 @@ describe("PER-F04 / PER-F05: the server's term check and Turkish warnings", () =
     const { serverTermMismatch } = await import("./import/term-hint");
     expect(serverTermMismatch(undefined)).toBeUndefined();
     expect(serverTermMismatch({ target_name: "Güz 2026-27", mismatch: false })).toBeNull();
-    expect(serverTermMismatch({ target_name: "Güz 2026-27", mismatch: true, suggested_term_id: 3, suggested_term_name: "Bahar 2026" })).toEqual({ target: "Güz 2026-27", likely: { id: 3, name: "Bahar 2026" } });
+    // FLT R4 #100: the result carries the file's season (the server's, else read from the suggested name) so the
+    // sentence can say "a Bahar term" when no term can be named
+    expect(serverTermMismatch({ target_name: "Güz 2026-27", mismatch: true, suggested_term_id: 3, suggested_term_name: "Bahar 2026" })).toEqual({ target: "Güz 2026-27", likely: { id: 3, name: "Bahar 2026" }, season: "spring" });
+    expect(serverTermMismatch({ target_name: "Güz 2026-27", mismatch: true, season: "summer" })).toEqual({ target: "Güz 2026-27", likely: null, season: "summer" });
+    expect(serverTermMismatch({ target_name: "Güz 2026-27", mismatch: true })).toEqual({ target: "Güz 2026-27", likely: null, season: null });
   });
   it("warnings read the importer's own sentence; groups list the kind and the rows", async () => {
     const { warningText, WarningGroups } = await import("./import/parse-warnings-table");
