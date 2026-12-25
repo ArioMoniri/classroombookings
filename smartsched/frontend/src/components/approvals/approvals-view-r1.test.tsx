@@ -29,6 +29,7 @@ vi.mock("@/lib/api/client", async (orig) => ({
       if (state.detailGate) await state.detailGate;
       return request5;
     }
+    if (path === "/approvals/6") return request6;
     if (path === "/org/settings") return { name: "Üniversite", approval_mode: state.approvalMode };
     if (/^\/approvals\/\d+\/decide$/.test(path) && opts.method === "POST") {
       state.decided.push({ path, body: opts.body });
@@ -59,6 +60,8 @@ const request5 = {
   competing: [],
 };
 
+const request6 = { ...request5, id: 6, room_id: 12, room_name: "B 201", bookings: [{ ...request5.bookings[0]!, id: 61, room_id: 12, room_name: "B 201" }] };
+
 function renderView() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
@@ -87,6 +90,21 @@ describe("approvals · flow-loop round 1", () => {
     const link = screen.getByTestId("approvals-empty-rules");
     expect(link).toHaveAttribute("href", "/admin/booking-rules");
     expect(link.className).toContain("pointer-coarse:min-h-11");
+  });
+
+  // before the other deciding tests: focusAfter watches for 2 s, so a decision made there could move the focus here
+  it("#142: after a keyboard decision the next request's title has the focus and draws the ring", async () => {
+    state.rows = [request5, request6];
+    const user = userEvent.setup();
+    renderView();
+    await waitFor(() => expect(screen.getByTestId("approval-approve")).not.toHaveAttribute("aria-disabled", "true"));
+    await user.keyboard("a");
+    await waitFor(() => expect(state.decided).toHaveLength(1));
+    await waitFor(() => expect(document.querySelector("[data-approval-title]")).toHaveTextContent("B 201"));
+    const title = document.querySelector<HTMLElement>("[data-approval-title]")!;
+    await waitFor(() => expect(title).toHaveFocus());
+    // focus-visible only: a pointer click on the title draws nothing
+    expect(title).toHaveClass("focus-visible:outline-2", "focus-visible:outline-solid", "focus-visible:outline-(--focus)");
   });
 
   it("#19: the approve toast names room and date · periods", async () => {
