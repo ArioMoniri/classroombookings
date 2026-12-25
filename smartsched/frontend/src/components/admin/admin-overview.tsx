@@ -13,7 +13,7 @@ import { tourAnchorFor } from "@/components/welcome/tour/anchors";
 import { CheckCircle2, ChevronRight, Circle, Download, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useMemo, useState, useSyncExternalStore, type SyntheticEvent } from "react";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useMediaQuery } from "@/components/ui/use-media-query";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -264,19 +264,18 @@ export function AdminOverview() {
                   ) : (
                     // the whole header is the toggle (44 px, aria-expanded) with the page count on the right; the
                     // sr-only text names the count ("{n} sayfa")
-                    <button
-                      type="button"
+                    <BareButton
                       aria-expanded={open}
                       aria-controls={`grp-${g.id}-list`}
                       onClick={() => setFold(g.id, !open)}
                       data-testid={`setup-group-${g.id}`}
-                      className={cn("-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 text-left outline-hidden select-none hover:bg-fill-3 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-(--focus)", open && "mb-1")}
+                      className={cn("-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 text-left hover:bg-fill-3 focus-visible:-outline-offset-2", open && "mb-1")}
                     >
                       <ChevronRight className={cn("size-4 shrink-0 text-label-3 transition-transform duration-(--dur-fast) motion-reduce:transition-none", open && "rotate-90")} aria-hidden />
                       <span id={`grp-${g.id}-title`} className="min-w-0 flex-1">{label}</span>
                       <span className="type-footnote font-normal text-label-2 tabular-nums" aria-hidden>{n(g.items.length)}</span>
                       <span className="sr-only">{t("crbs.admin.pageCount", { n: n(g.items.length) })}</span>
-                    </button>
+                    </BareButton>
                   )}
                 </h2>
                 {open ? (
