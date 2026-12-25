@@ -6345,7 +6345,9 @@
       "goal": "You are the round-6 ACADEMICIAN tester (persona ACA: instructor id 157, PSY 278 / PSY 277; own classes and wishes; phone first). Read /tmp/claude-0/s/763982244560/scratchpad/round-6/TESTER-academician.md fully and follow it, including \"Re-test duty\". Verify on your screens in this build (c2b83828): …",
       "ledger": "R06 tester: academician (keyboard)",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-25 08:22",
+      "left_off": "Round-6 ACADEMICIAN lane done. Branch `claude/r06-academician` (commit eb7b7b9d), report /tmp/claude-0/s/763982244560/scratchpad/wt-r06-academician/docs/testing/flows/rounds/r06-academician.md (125 lines; worktree left in place, no PR). Evidence: /tmp/claude-0/s/763982244560/scratchpad/round-6/academician/ (shots, curl, logs, results-*.json, scripts). Counts: cases PASS 10 (+1 variant), FAIL 0, IN…"
     },
     {
       "id": "a08e4bb9d6f56ae30",
@@ -6398,6 +6400,96 @@
       "ledger": "CI-FIX-4: frontend gate red",
       "resumed": false,
       "status": "running"
+    },
+    {
+      "id": "a5615373af6d19748",
+      "description": "R06 suggester: issues + tickets",
+      "subagent_type": "strict-reviewer",
+      "isolation": null,
+      "started_at": "2026-12-25 08:23",
+      "scope": "",
+      "goal": "You are the round-6 SUGGESTER. Read /tmp/claude-0/s/763982244560/scratchpad/SUGGESTER-BRIEF.md with {N}=6, {NN}=06 and follow it end to end (BRIEF.md first, then docs/testing/flows/SUGGESTER.md, then the three merged reports docs/testing/flows/rounds/r06-{naive,academician,admin}.md on the local gra…",
+      "ledger": "R06 suggester: issues + tickets",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a6a81a589c17fc827",
+      "description": "Sprint transition designer: overlays, sheets",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-25 21:58",
+      "scope": "",
+      "goal": "You are the TRANSITION DESIGNER of the glisse design sprint. Load the `motion_designer` skill first. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/sprint-glisse/SPRINT.md fully; they define rules, file ownership, budgets and the PR workflow (branch…",
+      "ledger": "Sprint transition designer: overlays, sheets",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a2907504d76acbd51",
+      "description": "Sprint designer: glisse material",
+      "subagent_type": "design-pro",
+      "isolation": null,
+      "started_at": "2026-12-25 21:58",
+      "scope": "",
+      "goal": "You are the DESIGNER of the glisse design sprint. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/sprint-glisse/SPRINT.md fully; they define rules, file ownership, budgets and the PR workflow (branch claude/glisse-material, base origin/claude/graciou…",
+      "ledger": "Sprint designer: glisse material",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "afa437914c18c1c40",
+      "description": "Sprint motion designer: press and lens",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-25 21:58",
+      "scope": "",
+      "goal": "You are the MOTION DESIGNER of the glisse design sprint. Load the `motion_designer` skill first. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/sprint-glisse/SPRINT.md fully; they define rules, file ownership, budgets and the PR workflow (branch cla…",
+      "ledger": "Sprint motion designer: press and lens",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "ab600fcdd46577ce4",
+      "description": "Sprint tester: design baseline and harness",
+      "subagent_type": "user-tester",
+      "isolation": null,
+      "started_at": "2026-12-25 21:58",
+      "scope": "",
+      "goal": "You are the TESTER of the glisse design sprint. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/sprint-glisse/SPRINT.md. This first pass is the BEFORE baseline, taken while the builders work; you will be resumed for the AFTER pass on a build that has…",
+      "ledger": "Sprint tester: design baseline and harness",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "ae50d53a771b14b42",
+      "description": "R06 suggester: issues and tickets",
+      "subagent_type": "strict-reviewer",
+      "isolation": null,
+      "started_at": "2026-12-25 21:59",
+      "scope": "",
+      "goal": "You are the round-6 SUGGESTER. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md, then /tmp/claude-0/s/763982244560/scratchpad/SUGGESTER-BRIEF.md with {N}=6 and {NN}=06, and follow it end to end. The three merged reports are in /home/user/classroombookings/docs/testing/flows/rounds/r06-{naive,ac…",
+      "ledger": "R06 suggester: issues and tickets",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-25 22:09",
+      "left_off": "Round 6 is triaged: 19 findings gave 7 bug tickets (1 major, 6 minor), 3 enhancement issues and 2 reopened issues. 5 findings did not hold up, and 3 usability findings are ranked in the json without an issue. `docs/testing/flows/rounds/r06-tickets.json` is pushed on `claude/r06-tickets` (20b30bcb), with no PR and not merged. **Lanes** (no shared files; exact file lists are in the json): - **BOOK-6…"
+    },
+    {
+      "id": "acd80f0591245d1b7",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 22:00",
+      "left_off": "continue until all 20 rounds are done and deploy"
+    },
+    {
+      "id": "a236cf66858630f06",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 22:01",
+      "left_off": "merge both PRs when tests pass and deploy"
     }
   ]
 }
