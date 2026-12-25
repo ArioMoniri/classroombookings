@@ -53,7 +53,7 @@ function Row({ selected, children }: { selected: boolean; children: ReactNode })
   const reduce = useReduce();
   return (
     <>
-      {selected ? <motion.span layoutId="palette-row" aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-[10px] bg-fill-1" transition={reduce ? { duration: 0 } : springs.snappy} /> : null}
+      {selected ? <motion.span layoutId="palette-row" aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-md bg-fill-1" transition={reduce ? { duration: 0 } : springs.snappy} /> : null}
       {children}
     </>
   );

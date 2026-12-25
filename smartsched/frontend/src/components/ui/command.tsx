@@ -80,7 +80,7 @@ function CommandInput({
 }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
     <div data-slot="command-input-wrapper" className="px-1 pb-1.5 hairline-b">
-      <InputGroup className="h-11! rounded-none! border-0! bg-transparent! shadow-none! hover:bg-transparent! *:data-[slot=input-group-addon]:pl-2!">
+      <InputGroup className="mt-1 h-11! rounded-2xl! border-0! bg-transparent! shadow-none! hover:bg-transparent! has-[[data-slot=command-input]:focus-visible]:outline-2 has-[[data-slot=command-input]:focus-visible]:-outline-offset-2 has-[[data-slot=command-input]:focus-visible]:outline-(--focus) *:data-[slot=input-group-addon]:pl-2!">
         <CommandPrimitive.Input
           data-slot="command-input"
           className={cn(
@@ -164,7 +164,7 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "group/command-item relative flex h-9 pointer-coarse:min-h-11 cursor-default items-center gap-2.5 rounded-[10px] px-2.5 type-callout text-label-1 outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-fill-1 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-label-2 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-label-1",
+        "group/command-item relative flex h-9 pointer-coarse:min-h-11 cursor-default items-center gap-2.5 rounded-md px-2.5 type-callout text-label-1 outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-fill-1 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-label-2 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-label-1",
         className
       )}
       {...props}

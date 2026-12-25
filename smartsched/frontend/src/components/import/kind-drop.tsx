@@ -48,7 +48,7 @@ export function KindDrop({ onFile, busy }: { onFile: (file: File) => void; busy:
         onClick={() => input.current?.click()}
         className="flex min-h-11 w-full items-center gap-3 rounded-xl p-3 text-left font-normal whitespace-normal"
       >
-        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fill-2 text-label-1">
+        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-md bg-fill-2 text-label-1">
           {busy ? <BusyGlyph /> : <FileQuestion className="size-[18px] stroke-[1.75]" />}
         </span>
         <span className="min-w-0 flex-1">

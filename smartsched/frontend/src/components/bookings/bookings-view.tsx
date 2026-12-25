@@ -51,6 +51,8 @@ import { freeSlotsByRoom } from "./reserve-model";
 import { EntityIcon } from "@/components/admin/icons";
 import { useBookingFormat, useProfileLanguage } from "./use-booking-format";
 import { useIsCompact, useIsPhone } from "./use-is-phone";
+import { TINT_ONLY_BELOW_LG, TINT_ONLY_OVER_CONTENT } from "@/components/shell/blur-budget";
+import { cn } from "@/lib/utils";
 import { applySlotDisplay, hiddenPeriodCount, openingView } from "./slot-display";
 import { useShownGrid, useSlotDisplay } from "./use-slot-display";
 import { SlotDisplaySheet } from "@/components/settings/slot-display";
@@ -65,6 +67,9 @@ type Scope = "day" | "week";
  * the date popover) and one "Diğer" button that opens the same sheet (≤ 6 controls). Planners and administrators keep
  * the full working surface.
  */
+// glisse sprint 2026-12 (GLISSE-6): "full" draws the same one-row toolbar as "simple" now. Planners had five rows of
+// controls (49) above the first booking; by day / by room, the session, print, sync, multi-select, the department and the
+// slot display are in the sheet behind "Diğer", which counts what differs from the defaults.
 export type ToolbarMode = "compact" | "simple" | "full";
 export function toolbarMode(planner: boolean, compact: boolean): ToolbarMode {
   if (compact) return "compact";
@@ -357,11 +362,6 @@ export function BookingsView() {
       <ChevronRight />
     </ToolbarButton>
   );
-  const printButton = (
-    <ToolbarButton size="icon-sm" aria-label={t("crbs.toolbar.print")} onClick={() => window.print()} data-testid="print">
-      <Printer />
-    </ToolbarButton>
-  );
   const lensControl = (labelledBy?: string) => (
     <SegmentedControl<Lens>
       aria-label={labelledBy ? undefined : t("reserve.lens.label")}
@@ -483,13 +483,18 @@ export function BookingsView() {
       </SelectField>
     </>
   );
+  const endMulti = () => {
+    setMulti(false);
+    setSelected(new Set());
+  };
   const multiChip =
     (caps.single || caps.recurring) && lens === "grid" ? (
       <Chip
         selected={multi}
         onSelectedChange={(v) => {
-          setMulti(v);
-          if (!v) setSelected(new Set());
+          if (!v) return endMulti();
+          setMulti(true);
+          applyFilters(); // the next step is on the grid
         }}
         icon={<ListChecks aria-hidden />}
         data-testid="multi-toggle"
@@ -510,11 +515,16 @@ export function BookingsView() {
         </span>
       ) : null}
       {dayInfo?.holiday ? <span className="font-medium text-label-1">· {dayInfo.holiday}</span> : null}
+      {max != null ? (
+        <span data-testid="limits" aria-live="polite">
+          · {t("crbs.limits.pill", { remaining: remaining ?? 0, max })}
+        </span>
+      ) : null}
     </span>
   ) : null;
 
   return (
-    <div className="flex flex-col gap-4 pb-24 print:gap-2 print:pb-0" data-print-area>
+    <div className="flex flex-col gap-4 pb-24 max-lg:has-[[data-testid=multi-tray]]:[&_[data-slot=page-actions]]:hidden print:gap-2 print:pb-0" data-print-area>
       <style>{PRINT_CSS}</style>
       <div className="hidden print:block">
         <p className="type-headline">{org.data?.name ?? ""}</p>
@@ -536,22 +546,12 @@ export function BookingsView() {
                 {t("quickReserve.title")}
               </Button>
             ) : null}
-            {max != null ? (
-              <p className="type-callout text-label-2" data-testid="limits" aria-live="polite">
-                {t("crbs.limits.pill", { remaining: remaining ?? 0, max })}
-              </p>
-            ) : null}
             {/* T1: the same day in "Find a room" (wave 1) */}
             <Button variant="outline" size="sm" render={<Link href={g ? `/find-room?date=${display === "day" ? g.date : (g.dates[0]?.date ?? g.date)}` : "/find-room"} />} nativeButton={false} data-testid="bookings-find-room">
               <Search aria-hidden />
-              {t("wave1.find.title")}
+              {/* one row at 320 px too: the name stays for screen readers */}
+              <span className="max-[22.5rem]:sr-only">{t("wave1.find.title")}</span>
             </Button>
-            {isAdmin ? (
-              <Button variant="ghost" size="sm" onClick={() => setDisplayOpen(true)} aria-haspopup="dialog" data-testid="slot-display-open">
-                <Eye aria-hidden />
-                {t("slotDisplay.open")}
-              </Button>
-            ) : null}
           </>
         }
         className="mb-0 print:hidden"
@@ -561,8 +561,11 @@ export function BookingsView() {
       {/* P2: planners see the open clashes of a newly published timetable, with a link to the resolver */}
       <ConflictBanner />
 
+      {/* one row: the time and the view in the capsule, the block tabs beside it (they scroll sideways when the row is
+          short). Below lg the capsule is alone and tint-only: the page keeps two blurred bars (blur-budget.ts) */}
+      <div className="sticky top-2 z-30 flex min-w-0 items-center gap-3 print:static [&>nav]:min-w-0 [&>nav]:rounded-full [&>nav]:bg-(--mat-chrome-solid) [&>nav]:p-1" data-testid="bookings-controls">
       {compact ? (
-        <Toolbar placement="inline" data-print-hide className="sticky top-2 z-30 h-auto w-full flex-nowrap gap-1 p-1" aria-label={t("crbs.toolbar.label")} data-testid="bookings-toolbar">
+        <Toolbar placement="inline" data-print-hide className={cn("h-auto w-full flex-nowrap gap-1 p-1", TINT_ONLY_OVER_CONTENT)} aria-label={t("crbs.toolbar.label")} data-testid="bookings-toolbar">
           {navPrev}
           {g ? (
             <DatePicker {...datePickerProps(g)} compact onToday={goToday} className="flex-1" />
@@ -577,40 +580,25 @@ export function BookingsView() {
             <span className="max-[22.5rem]:sr-only">{activeFilters ? t("reserve.filters.openCount", { n: activeFilters }) : t("reserve.filters.open")}</span>
           </ToolbarButton>
         </Toolbar>
-      ) : mode === "simple" ? (
-        <Toolbar placement="inline" data-print-hide className="sticky top-2 z-30 h-auto w-full flex-wrap justify-start gap-2 rounded-3xl p-1.5 md:rounded-full" aria-label={t("crbs.toolbar.label")} data-testid="bookings-toolbar" data-mode="simple">
+      ) : (
+        <Toolbar placement="inline" data-print-hide className="h-auto flex-none justify-start gap-2 p-1.5" aria-label={t("crbs.toolbar.label")} data-testid="bookings-toolbar" data-mode={mode}>
           {lensControl()}
           <div className="flex items-center gap-1">
             {navPrev}
             {g ? <DatePicker {...datePickerProps(g)} size="sm" onToday={goToday} /> : <Skeleton className="h-(--control-h-sm) w-48 rounded-full" />}
             {navNext}
           </div>
-          <ToolbarButton className="ml-auto" onClick={openFilters} aria-haspopup="dialog" data-testid="toolbar-more">
+          {display === "room" ? <label className="flex min-w-40 items-center gap-2">{roomPicker()}</label> : null}
+          {/* the way out of multi-select stays on the page while it is on; it is switched on in the sheet */}
+          {multi ? (
+            <Chip selected onSelectedChange={endMulti} icon={<ListChecks aria-hidden />} data-testid="multi-active">
+              {t("crbs.toolbar.multi")}
+            </Chip>
+          ) : null}
+          <ToolbarButton onClick={openFilters} aria-haspopup="dialog" data-testid="toolbar-more">
             <SlidersHorizontal aria-hidden />
             {activeFilters ? `${t("glass.shell.more")} · ${activeFilters}` : t("glass.shell.more")}
           </ToolbarButton>
-        </Toolbar>
-      ) : (
-        <Toolbar placement="inline" data-print-hide className="sticky top-2 z-30 h-auto w-full flex-wrap justify-start gap-2 rounded-3xl p-1.5 md:rounded-full" aria-label={t("crbs.toolbar.label")} data-testid="bookings-toolbar" data-mode="full">
-          {lensControl()}
-          {displayControl()}
-          <div className="flex items-center gap-1">
-            {navPrev}
-            {g ? <DatePicker {...datePickerProps(g)} size="sm" /> : <Skeleton className="h-(--control-h-sm) w-48 rounded-full" />}
-            {navNext}
-            <ToolbarButton onClick={goToday}>{t("crbs.toolbar.today")}</ToolbarButton>
-          </div>
-          {printButton}
-          {display === "room" ? <label className="flex min-w-40 items-center gap-2">{roomPicker()}</label> : null}
-          {sessions.length > 1 ? <label className="flex min-w-40 items-center gap-2">{sessionPicker()}</label> : null}
-          <div className="ml-auto flex items-center gap-1">
-            {lens === "free" && display === "day" ? scopeControl() : null}
-            <ToolbarButton onClick={() => setSyncOpen(true)} aria-label={t("reserve.sync.title")} data-testid="sync-open">
-              <CalendarSync aria-hidden />
-              <span className="hidden lg:inline">{t("reserve.sync.open")}</span>
-            </ToolbarButton>
-            {multiChip}
-          </div>
         </Toolbar>
       )}
 
@@ -619,10 +607,11 @@ export function BookingsView() {
           {groupControl()}
         </nav>
       ) : null}
+      </div>
 
-      <DepartmentBar grid={g} value={department} onChange={setDepartment} mine={myDepartment} termId={g?.term.id} onRoomInfo={(id) => openRoom(id)} part={mode === "full" ? "all" : "strip"} />
+      <DepartmentBar grid={g} value={department} onChange={setDepartment} mine={myDepartment} termId={g?.term.id} onRoomInfo={(id) => openRoom(id)} part="strip" />
 
-      <Sheet open={mode !== "full" && filtersOpen} onOpenChange={(open) => (open ? openFilters() : setFiltersOpen(false))}>
+      <Sheet open={filtersOpen} onOpenChange={(open) => (open ? openFilters() : setFiltersOpen(false))}>
         <SheetContent side={phone ? "bottom" : "right"} className="gap-0 data-[side=bottom]:max-h-[92dvh] data-[side=right]:sm:max-w-md" data-testid="filters-sheet">
           <SheetHeader className="px-5 pt-5">
             <SheetTitle className="type-title-3">{t("reserve.filters.title")}</SheetTitle>
@@ -659,6 +648,12 @@ export function BookingsView() {
                     <Printer aria-hidden />
                     {t("crbs.toolbar.print")}
                   </Button>
+                  {isAdmin ? (
+                    <Button variant="outline" size="sm" onClick={() => (setFiltersOpen(false), setDisplayOpen(true))} aria-haspopup="dialog" data-testid="slot-display-open">
+                      <Eye aria-hidden />
+                      {t("slotDisplay.open")}
+                    </Button>
+                  ) : null}
                 </div>
               )}
             </FilterGroup>
@@ -756,12 +751,13 @@ export function BookingsView() {
 
       {lens === "grid" ? <Legend approvalFirst={approvalFirst} /> : null}
 
-      {multi && selected.size > 0 ? (
-        <Toolbar placement="floating-bottom" aria-label={t("crbs.multi.tray")} data-testid="multi-tray" data-print-hide>
+      {/* below lg it stands above the tab bar, in the place of the page actions */}
+      {multi && (compact || selected.size > 0) ? (
+        <Toolbar placement="floating-bottom" className={cn("max-lg:bottom-[calc(var(--shell-bottom-h)+0.75rem)]", TINT_ONLY_BELOW_LG)} aria-label={t("crbs.multi.tray")} data-testid="multi-tray" data-print-hide>
           <ToolbarLabel className="px-2 type-callout text-label-1" aria-live="polite">
             {t("crbs.multi.selected", { n: selected.size })}
           </ToolbarLabel>
-          <ToolbarButton onClick={() => setSelected(new Set())}>
+          <ToolbarButton onClick={() => (compact && selected.size === 0 ? endMulti() : setSelected(new Set()))}>
             <X aria-hidden />
             {t("crbs.multi.clear")}
           </ToolbarButton>

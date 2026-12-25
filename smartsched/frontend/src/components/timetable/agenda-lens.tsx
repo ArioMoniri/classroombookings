@@ -133,7 +133,7 @@ function AgendaImpl(p: AgendaProps) {
                   p.onSelect(ev.a.id, "replace");
                   p.onOpen(ev);
                 }}
-                className={cn("relative flex h-full w-full items-center gap-3 overflow-hidden rounded-[10px] px-3 text-left hover:bg-fill-3", p.selection.has(ev.a.id) && "bg-tint-soft", p.compact && "bg-fill-3")}
+                className={cn("relative flex h-full w-full items-center gap-3 overflow-hidden rounded-md px-3 text-left hover:bg-fill-3", p.selection.has(ev.a.id) && "bg-tint-soft", p.compact && "bg-fill-3")}
                 style={chipVars(ev.a.slot)}
               >
                 <span aria-hidden className="h-[70%] w-[3px] shrink-0 rounded-full" style={{ background: "var(--chip-bar)" }} />

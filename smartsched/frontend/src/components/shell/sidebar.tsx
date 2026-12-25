@@ -123,7 +123,7 @@ function writeOpened(next: Record<string, boolean>) {
 const openByDefault = (hub: NavHub) => hub.id === "bookings" && hub.href === "/reserve";
 
 /** one row (hub or child): the item grammar of SidebarGlassItem, with the hub's chevron as a sibling control */
-const ROW = "group/nav-row relative flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2.5 type-callout text-label-1 transition-colors duration-(--dur-fast) hover:bg-fill-3 pointer-coarse:min-h-11 aria-[current=page]:font-semibold aria-[current=page]:text-tint-text aria-[current=page]:hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.75]";
+const ROW = "group/nav-row relative flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 type-callout text-label-1 transition-colors duration-(--dur-fast) hover:bg-fill-3 pointer-coarse:min-h-11 aria-[current=page]:font-semibold aria-[current=page]:text-tint-text aria-[current=page]:hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.75]";
 
 function ActivePill() {
   const transition = useMotionSafe(SPRING_MORPH);
@@ -132,7 +132,8 @@ function ActivePill() {
 }
 
 /**
- * The hub tree (ia-simplify §3.1, §4.1): at most seven hubs, 16 px between them, children indented under the open
+ * The hub tree (ia-simplify §3.1, §4.1): at most seven hubs, 4 px between them and 12 px after an open one, 28 px children (GLISSE-6: hubs stood 48 px apart while a
+ * child collapsed to 19 px, `flex-1` in a column), indented under the open
  * hub with no icon. A hub opens when it or a child is the current page, or by its chevron (Right opens, Left closes,
  * Enter follows the hub link); the bookers' Rezervasyon hub starts open (#47) and a hand-made open or close is
  * remembered in localStorage. The icon rail shows the hubs only; the tooltip names the hub and its children.
@@ -168,7 +169,7 @@ export function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavig
   };
 
   return (
-    <ul className={cn("flex flex-col", collapsed ? "items-center gap-1" : "gap-4")} data-testid="nav-tree">
+    <ul className={cn("flex flex-col", collapsed ? "items-center gap-1" : "gap-1")} data-testid="nav-tree">
       {groups.map(({ hub, children }) => {
         const key = `${hub.id}:${hub.href}`;
         // a child with the hub's own href (Takvim under the planners' Rezervasyon, İçe aktar under Veri) is the
@@ -215,7 +216,7 @@ export function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavig
           </Link>
         );
         return (
-          <li key={key} className="relative isolate flex min-w-0 flex-col gap-px">
+          <li key={key} className={cn("relative isolate flex min-w-0 flex-col gap-px", open && "pb-2")}>
             <div className="flex min-w-0 items-center">
               {collapsed ? (
                 <Tooltip>
@@ -238,7 +239,7 @@ export function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                   aria-label={t("nav.children", { hub: label })}
                   onClick={() => setOpened((o) => ({ ...o, [hub.id]: !open }))}
                   data-testid={`nav-toggle-${hub.id}`}
-                  className="flex size-8 shrink-0 items-center justify-center rounded-[10px] text-label-3 transition-colors duration-(--dur-fast) hover:bg-fill-3 hover:text-label-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) pointer-coarse:size-11"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-md text-label-3 transition-colors duration-(--dur-fast) hover:bg-fill-3 hover:text-label-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) pointer-coarse:size-11"
                 >
                   <ChevronRight aria-hidden className={cn("size-4 transition-transform duration-(--dur-fast) motion-reduce:transition-none", open && "rotate-90")} />
                 </BareButton>
@@ -268,7 +269,7 @@ export function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                         data-testid={`nav-child-${childSlug(child.href)}`}
                         data-tour={tourAnchorFor(child.href)}
                         onClick={onNavigate}
-                        className={cn(ROW, "pl-9 font-normal text-label-2")}
+                        className={cn(ROW, "h-7 flex-none pl-9 font-normal text-label-2")}
                       >
                         {active ? <ActivePill /> : null}
                         <span className="min-w-0 flex-1 truncate">

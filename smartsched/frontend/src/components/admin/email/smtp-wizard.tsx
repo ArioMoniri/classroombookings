@@ -149,7 +149,7 @@ function Wizard({ data, presets }: { data: MailSettings; presets: Preset[] }) {
         {step === "enable" ? <EnableStep data={data} /> : null}
         {error ? <Alert tone="error">{error}</Alert> : null}
       </section>
-      <div className="hairline-t flex items-center justify-between gap-2 px-4 py-3 max-lg:sticky max-lg:bottom-[calc(var(--shell-bottom-h,0px)+0.5rem)] max-lg:glass-chrome max-lg:rounded-2xl">
+      <div className="hairline-t flex items-center justify-between gap-2 px-4 py-3 max-lg:sticky max-lg:bottom-[calc(var(--shell-bottom-h,0px)+0.5rem)] max-lg:glass-chrome max-lg:[--mat-chrome-filter:none] max-lg:[--mat-chrome:var(--mat-chrome-solid)] max-lg:rounded-3xl">
         <Button variant="outline" disabled={idx === 0} onClick={() => go(STEPS[Math.max(idx - 1, 0)]!)} className="pointer-coarse:min-h-11">
           {t("email.steps.back")}
         </Button>

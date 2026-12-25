@@ -108,7 +108,7 @@ export function BuiltinRules() {
         const enabled = !local.disabled_builtin_kinds.includes(b.kind);
         const reason = !b.disableable ? t("studio.builtin.always") : !isAdmin ? t("studio.builtin.adminOnly") : null;
         return (
-          <li key={b.kind} className="flex items-center gap-3 rounded-[var(--radius-md)] border bg-fill-3 p-3 text-sm">
+          <li key={b.kind} className="flex items-center gap-3 rounded-md border bg-fill-3 p-3 text-sm">
             <Shield className="size-4 shrink-0 text-label-2" aria-hidden />
             <span className="min-w-0 flex-1">
               {b.title[pairLang(locale)] || b.title.en}

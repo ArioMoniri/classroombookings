@@ -190,7 +190,7 @@ export function RoomsView() {
   // phones: search + one "Filtreler · n" trigger; the building, tags, seats, sort and view sit in a bottom sheet (M-04)
   const searchField = (
     <>
-    <InputGroup className="w-auto min-w-48 flex-1 basis-56">
+    <InputGroup className={cn("w-auto flex-1", phone ? "min-w-0 basis-0" : "min-w-48 basis-56")}>
       <InputGroupAddon><Search aria-hidden /></InputGroupAddon>
       <InputGroupInput value={q} onChange={(e) => set({ q: e.target.value })} placeholder={t("roomsV2.search")} aria-label={t("roomsV2.search")} data-testid="rooms-search" />
       {q ? (

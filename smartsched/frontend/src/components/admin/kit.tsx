@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import type { FieldSize } from "@/components/ui/field-styles";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { TINT_ONLY_BELOW_LG } from "@/components/shell/blur-budget";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/provider";
 
@@ -20,8 +21,13 @@ import { useT } from "@/lib/i18n/provider";
  *  above the tab bar (MOBILE.md M-05: the primary action of /admin/users, /admin/roles, /admin/departments, /admin/audit
  *  stays in thumb reach while the list scrolls), the same pattern as find-room's "Ara" and My bookings' bulk cancel.
  *  globals.css pads the shell's <main> for it (`main:has([data-slot="page-actions"])`). Round 2 sweeper 3. */
-export const pageActionsCapsule =
-  "flex flex-wrap items-center gap-2 max-lg:fixed max-lg:inset-x-4 max-lg:bottom-[calc(var(--shell-bottom-h)+0.75rem)] max-lg:z-20 max-lg:justify-end max-lg:rounded-2xl max-lg:glass-chrome max-lg:p-1.5 max-lg:shadow-elev-2";
+/*  GLISSE-6: it is as wide as its buttons, at the thumb's side (an empty full-width plate covered a row of the page), solid
+ *  (no page text behind its labels, no third blur pass) and round around its pills (24 = 44 / 2 + the 6 px padding, less
+ *  the squircle factor). */
+export const pageActionsCapsule = cn(
+  "flex flex-wrap items-center gap-2 max-lg:fixed max-lg:inset-x-4 max-lg:bottom-[calc(var(--shell-bottom-h)+0.75rem)] max-lg:z-20 max-lg:ml-auto max-lg:w-fit max-lg:justify-end max-lg:rounded-3xl max-lg:glass-chrome max-lg:p-1.5 max-lg:shadow-elev-2",
+  TINT_ONLY_BELOW_LG,
+);
 
 export function PageTitle({ title, subtitle, actions, className }: { title: string; subtitle?: ReactNode; actions?: ReactNode; className?: string }) {
   return (

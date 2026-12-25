@@ -168,7 +168,7 @@ function Wizard({ setup, onBack, headingRef, keep }: { setup: Setup; onBack: () 
 
 export function Monogram({ text }: { text: string }) {
   return (
-    <span aria-hidden className="grid h-10 min-w-10 place-items-center rounded-xl bg-fill-2 px-1.5 type-caption font-bold text-label-1 shadow-(--edge-control)">
+    <span aria-hidden className="grid h-10 min-w-10 place-items-center rounded-xl bg-fill-2 px-1.5 type-caption font-bold text-label-1 edge-hairline">
       {text}
     </span>
   );
@@ -186,7 +186,7 @@ export function StatusWord({ status }: { status: Provider["status"] }) {
 
 function StepFrame({ title, lead, children, footer }: { title: string; lead?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 rounded-2xl bg-(--mat) p-4 shadow-(--edge-control) sm:p-5">
+    <section className="flex flex-col gap-4 rounded-2xl bg-(--mat) p-4 edge-hairline sm:p-5">
       <div>
         <h3 className="type-headline text-label-1">{title}</h3>
         {lead ? <p className="mt-1 type-footnote text-label-2">{lead}</p> : null}
