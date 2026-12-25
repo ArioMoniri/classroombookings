@@ -825,7 +825,7 @@ function UserForm({ user, onClose, canListRoles, identity, prefill = null }: { u
           <Button type="button" variant="ghost" onClick={onClose}>
             {t("crbs.common.cancel")}
           </Button>
-          <Button type="submit" disabled={save.isPending} data-testid="user-save" aria-busy={save.isPending || undefined}>
+          <Button type="submit" busy={save.isPending} data-testid="user-save">
             <BusyLabel busy={save.isPending} label={t(user ? "busy.saving" : "busy.creating")}>
             {user ? t("crbs.common.save") : t("crbs.common.create")}</BusyLabel>
           </Button>
@@ -1097,8 +1097,7 @@ function ImportDialog({ open, onOpenChange, canListRoles }: { open: boolean; onO
                 })
               }
               data-testid="import-run"
-              ref={runRef}
-             aria-busy={m.isPending || undefined}>
+              ref={runRef} busy={m.isPending}>
               <BusyLabel busy={m.isPending} label={t("busy.working")}>
               {t("crbs.import.run")}</BusyLabel>
             </Button>

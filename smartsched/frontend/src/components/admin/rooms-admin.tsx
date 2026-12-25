@@ -423,7 +423,7 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
         <Button type="button" variant="ghost" onClick={onClose}>
           {t("crbs.common.cancel")}
         </Button>
-        <Button type="submit" disabled={!f.code.trim() || save.isPending} data-testid="room-create" aria-busy={save.isPending || undefined}>
+        <Button type="submit" disabled={!f.code.trim()} busy={save.isPending} data-testid="room-create">
           <BusyLabel busy={save.isPending} label={t("busy.saving")}>
           {t("crbs.common.create")}</BusyLabel>
         </Button>
@@ -702,10 +702,9 @@ function RoomForm({ room, onClose }: { room: AdminRoom; onClose: () => void }) {
           {t("crbs.common.cancel")}
         </Button>
         <Button
-          disabled={save.isPending}
+          busy={save.isPending}
           data-testid="room-save"
-          onClick={() => save.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), onClose()), onError: (e) => setError(bookingErrorMessage(crbsError(e), t)) })}
-         aria-busy={save.isPending || undefined}>
+          onClick={() => save.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), onClose()), onError: (e) => setError(bookingErrorMessage(crbsError(e), t)) })}>
           <BusyLabel busy={save.isPending} label={t("busy.saving")}>
           {t("crbs.common.save")}</BusyLabel>
         </Button>

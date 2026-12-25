@@ -170,7 +170,7 @@ function ProviderClient({ provider, s }: { provider: PushProvider; s: Integratio
         </div>
         {error ? <p role="alert" className="type-footnote text-status-infeasible-fg">{error}</p> : null}
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" disabled={save.isPending} aria-busy={save.isPending || undefined} data-testid={`calendar-push-${provider}-save`}>
+          <Button type="submit" busy={save.isPending} data-testid={`calendar-push-${provider}-save`}>
             <BusyLabel busy={save.isPending} label={t("busy.saving")}>{t("calendarPush.admin.save")}</BusyLabel>
           </Button>
           {stored?.client_id || secretSet ? (
@@ -209,7 +209,7 @@ function PublicUrl({ s }: { s: IntegrationSettings }) {
       <Label htmlFor="cp-public-url">{t("calendarPush.admin.publicUrl")}</Label>
       <div className="flex flex-wrap items-center gap-2">
         <Input id="cp-public-url" type="url" inputMode="url" autoComplete="off" spellCheck={false} placeholder={s.public_url_source === "env" ? (s.public_url ?? "") : "https://"} value={url} onChange={(e) => setUrl(e.target.value)} className="min-w-0 flex-1 font-mono sm:max-w-md" aria-describedby="cp-public-url-hint" data-testid="calendar-push-public-url" />
-        <Button type="submit" variant="outline" shape="rect" disabled={save.isPending} aria-busy={save.isPending || undefined}>
+        <Button type="submit" variant="outline" shape="rect" busy={save.isPending}>
           <BusyLabel busy={save.isPending} label={t("busy.saving")}>{t("calendarPush.admin.saveUrl")}</BusyLabel>
         </Button>
       </div>

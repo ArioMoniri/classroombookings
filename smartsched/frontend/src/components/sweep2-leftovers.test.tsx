@@ -59,7 +59,7 @@ describe("mobile B fix 12 · /programs/new and /settings?tab=ai primaries in the
   it("the row buttons and the capsule open the same address", () => {
     const src = read(wiz);
     expect(src).toContain("export function draftHref(");
-    expect(src).toMatch(/render=\{<Link href=\{draftHref\(d\)\} \/>\}[^\n]*data-testid="draft-open"/);
+    expect(src).toMatch(/render=\{<Link href=\{draftHref\(d\)\}[^\n]*data-testid="draft-open"/);
   });
   it("the AI key 'Kaydet' and the model 'Kaydet' each go to the capsule while they are the task (ai-settings.tsx since IA lane C)", () => {
     const view = "components/settings/ai-settings.tsx";

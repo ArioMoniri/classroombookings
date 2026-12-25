@@ -81,11 +81,11 @@ export function FeaturesTab() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <p className="max-w-prose type-callout text-label-2">{t("wave1.features.lead")}</p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => void starter("adopt")} disabled={!!busy} data-testid="features-adopt" aria-busy={busy === "adopt" || undefined}>
+          <Button variant="outline" onClick={() => void starter("adopt")} disabled={!!busy} data-testid="features-adopt" busy={busy === "adopt"}>
             <BusyLabel busy={busy === "adopt"} label={t("busy.working")} icon={<Tags aria-hidden />}>
             {t("wave1.features.adopt")}</BusyLabel>
           </Button>
-          <Button variant="outline" onClick={() => void starter("template")} disabled={!!busy} data-testid="features-starter" aria-busy={busy === "template" || undefined}>
+          <Button variant="outline" onClick={() => void starter("template")} disabled={!!busy} data-testid="features-starter" busy={busy === "template"}>
             <BusyLabel busy={busy === "template"} label={t("busy.working")} icon={<ListPlus aria-hidden />}>
             {t("wave1.features.starter")}</BusyLabel>
           </Button>
@@ -326,7 +326,7 @@ function FeatureForm({ feature, onClose }: { feature: Feature | null; onClose: (
         <Button type="button" variant="ghost" onClick={onClose}>
           {t("crbs.common.cancel")}
         </Button>
-        <Button type="submit" disabled={saving} variant={impact ? "destructive" : "default"} data-testid="feature-save" aria-busy={saving || undefined}>
+        <Button type="submit" busy={saving} variant={impact ? "destructive" : "default"} data-testid="feature-save">
           <BusyLabel busy={saving} label={t("busy.saving")}>
           {impact ? t("wave1.features.saveAnyway") : t("crbs.common.save")}</BusyLabel>
         </Button>
@@ -441,7 +441,7 @@ function ValuesGrid({ features, rooms }: { features: Feature[]; rooms: AdminRoom
         </div>
         <div className="flex items-center gap-2">
           <Input type="search" aria-label={t("wave1.features.filterRooms")} placeholder={t("wave1.features.filterRooms")} value={q} onChange={(e) => setQ(e.target.value)} className="w-48" />
-          <Button onClick={() => void saveAll()} disabled={!changed.length || saving} data-testid="feature-values-save" aria-busy={saving || undefined}>
+          <Button onClick={() => void saveAll()} disabled={!changed.length} busy={saving} data-testid="feature-values-save">
             <BusyLabel busy={saving} label={t("busy.saving")}>
             {t("wave1.features.saveRooms", { n: changed.length })}</BusyLabel>
           </Button>
@@ -659,11 +659,11 @@ function BulkDialog({ features, rooms, onClose }: { features: Feature[]; rooms: 
         <Button variant="ghost" onClick={onClose}>
           {t("crbs.common.cancel")}
         </Button>
-        <Button variant="outline" disabled={!file || !!busy} onClick={() => void run(true)} data-testid="features-check" aria-busy={busy === "check" || undefined}>
+        <Button variant="outline" disabled={!file || !!busy} onClick={() => void run(true)} data-testid="features-check" busy={busy === "check"}>
           <BusyLabel busy={busy === "check"} label={t("busy.checking")}>
           {t("wave1.features.check")}</BusyLabel>
         </Button>
-        <Button disabled={!file || !report || !!busy || (report.errors > 0 && !skip)} onClick={() => void run(false)} data-testid="features-apply" aria-busy={busy === "apply" || undefined}>
+        <Button disabled={!file || !report || !!busy || (report.errors > 0 && !skip)} onClick={() => void run(false)} data-testid="features-apply" busy={busy === "apply"}>
           <BusyLabel busy={busy === "apply"} label={t("busy.working")}>
           {t("wave1.features.apply")}</BusyLabel>
         </Button>

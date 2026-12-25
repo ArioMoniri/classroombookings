@@ -225,7 +225,7 @@ export function AuditView() {
         )}
       </Card>
       {log.hasNextPage ? (
-        <Button variant="outline" className="self-center" disabled={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()} data-testid="audit-more" aria-busy={log.isFetchingNextPage || undefined}>
+        <Button variant="outline" className="self-center" busy={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()} data-testid="audit-more">
           <BusyLabel busy={log.isFetchingNextPage} label={t("busy.loading")} icon={<ChevronDown aria-hidden />}>
           {t("wave1.audit.more")}</BusyLabel>
         </Button>

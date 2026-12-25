@@ -138,7 +138,7 @@ function ScheduleEditor({ schedule, onDeleted }: { schedule: Schedule; onDeleted
           <p className="type-callout text-label-2">{t("crbs.schedules.fromGridLead")}</p>
           <DaysPicker value={days} onChange={setDays} label={t("crbs.schedules.days")} />
           <div>
-            <Button disabled={!days.length || fromGrid.isPending} onClick={() => fromGrid.mutate(undefined, { onSuccess: () => toast.success(t("crbs.schedules.fromGridDone")), onError: toastError })} data-testid="periods-from-grid" aria-busy={fromGrid.isPending || undefined}>
+            <Button disabled={!days.length} busy={fromGrid.isPending} onClick={() => fromGrid.mutate(undefined, { onSuccess: () => toast.success(t("crbs.schedules.fromGridDone")), onError: toastError })} data-testid="periods-from-grid">
               <BusyLabel busy={fromGrid.isPending} label={t("busy.working")} icon={<Grid3x3 aria-hidden />}>
               {t("crbs.schedules.fromGrid")}</BusyLabel>
             </Button>

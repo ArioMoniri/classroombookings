@@ -176,7 +176,7 @@ function HolidayForm({ holiday, term, onClose }: { holiday: Holiday; term: Sessi
         <Button type="button" variant="ghost" onClick={onClose}>
           {t("crbs.common.cancel")}
         </Button>
-        <Button type="submit" disabled={!name.trim() || !start || save.isPending || (!!end && end < start)} data-testid="holiday-save" aria-busy={save.isPending || undefined}>
+        <Button type="submit" disabled={!name.trim() || !start || save.isPending || (!!end && end < start)} data-testid="holiday-save" busy={save.isPending}>
           <BusyLabel busy={save.isPending} label={t("busy.saving")}>
           {t("crbs.common.save")}</BusyLabel>
         </Button>

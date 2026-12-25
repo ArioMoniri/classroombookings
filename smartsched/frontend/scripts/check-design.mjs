@@ -10,6 +10,7 @@
 //   shadow-[                0 outside components/ui/** (use edge-* / shadow-elev-* / glass-*)
 //   <button                 0 outside components/ui/** (use Button / IconButton / SegmentedControl)
 //   Sparkles                0 (an "AI" tell; pick a section icon)
+//   busy-disabled           0 (a button that disables itself while its request runs drops the focus to <body>: busy={x})
 // plus docs/design/v2/verify-contrast.mjs (WCAG pairs, border-control, faculty ink, label-4).
 //
 // ALLOW is a ratchet for files that still carry violations: the count per file may only go DOWN. Owners: the
@@ -31,6 +32,7 @@ const RULES = [
   { id: "shadow-arbitrary", re: /(?<![\w-])shadow-\[/g, scope: (rel) => !rel.startsWith("components/ui/") },
   { id: "raw-button", re: /<button\b/g, scope: (rel) => !rel.startsWith("components/ui/") },
   { id: "sparkles", re: /\bSparkles\b/g, scope: () => true },
+  { id: "busy-disabled", re: /(?<!-)\bdisabled=\{([\w.]+)\}(?:(?!\/>|<)[\s\S]){0,600}?\baria-busy=\{\1 \|\| undefined\}/g, scope: () => true },
 ];
 
 function walk(dir) {

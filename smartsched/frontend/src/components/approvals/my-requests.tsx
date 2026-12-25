@@ -201,7 +201,7 @@ function WithdrawButton({ reqs, label, focusTo, secondary = false }: { reqs: App
             <Button variant="ghost" onClick={() => setConfirm(false)} disabled={busy}>
               {t("crbs.common.cancel")}
             </Button>
-            <Button variant="destructive" onClick={() => void withdraw()} disabled={busy} aria-busy={busy || undefined} data-testid="withdraw-confirm-button">
+            <Button variant="destructive" onClick={() => void withdraw()} busy={busy} data-testid="withdraw-confirm-button">
               <BusyLabel busy={busy} label={t("approvals.mine.withdrawing")}>
                 {t("wave1.mine.withdraw")}
               </BusyLabel>
