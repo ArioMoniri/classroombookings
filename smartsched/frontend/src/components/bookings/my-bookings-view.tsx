@@ -365,7 +365,7 @@ function OwnExportButton() {
     }
   };
   return (
-    <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={() => void run()} disabled={busy} aria-busy={busy || undefined} data-testid="export-csv" data-tour="bookings-export">
+    <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={() => void run()} busy={busy} data-testid="export-csv" data-tour="bookings-export">
       <Download aria-hidden />
       {t("crbs.export.mine")}
     </Button>
