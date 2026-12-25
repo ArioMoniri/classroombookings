@@ -1,12 +1,15 @@
 "use client"
 // Source: shadcn/ui dropdown-menu (style base-nova, https://ui.shadcn.com) — Licence: MIT
-// Modified: yes — Liquid Glass v2: thick glass popup, transitions.dev "Panel reveal" (.t-panel-slide), tint highlight.
+// Modified: yes — Liquid Glass v2: thick glass popup, it grows from its trigger (.gl-pop, glisse/transitions.css), tint highlight.
+// The items scroll in a box of their own, so a long menu fades at its edges (.gl-edges) while its glass stays whole.
 // Touch (T-R1-01): items, sub-triggers and checkbox / radio items are at least 44 px tall on coarse pointers (MOBILE.md M-02).
 
 import * as React from "react"
 import { Menu as MenuPrimitive } from "@base-ui/react/menu"
 import { cn } from "cn"
 import { ChevronRightIcon, CheckIcon } from "lucide-react"
+
+import "@/components/ui/glisse/transitions.css"
 
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />
@@ -26,6 +29,7 @@ function DropdownMenuContent({
   side = "bottom",
   sideOffset = 4,
   className,
+  children,
   ...props
 }: MenuPrimitive.Popup.Props &
   Pick<
@@ -43,9 +47,13 @@ function DropdownMenuContent({
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
-          className={cn("z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl glass-thick t-panel-slide text-label-1 p-1 outline-hidden data-closed:overflow-hidden", className )}
+          className={cn("z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) flex flex-col overflow-hidden rounded-xl glass-thick gl-pop text-label-1 outline-hidden", className )}
           {...props}
-        />
+        >
+          <div data-slot="dropdown-menu-scroll" className="gl-edges min-h-0 flex-1 scroll-py-6 overflow-x-hidden overflow-y-auto p-1">
+            {children}
+          </div>
+        </MenuPrimitive.Popup>
       </MenuPrimitive.Positioner>
     </MenuPrimitive.Portal>
   )
@@ -137,7 +145,7 @@ function DropdownMenuSubContent({
   return (
     <DropdownMenuContent
       data-slot="dropdown-menu-sub-content"
-      className={cn("w-auto min-w-[96px] rounded-xl glass-thick t-panel-slide text-label-1 p-1", className )}
+      className={cn("w-auto min-w-[96px]", className )}
       align={align}
       alignOffset={alignOffset}
       side={side}

@@ -14,6 +14,8 @@
 // see-through tab bar). Keyboard: scroll-padding-bottom 6 rem + ui/keyboard-clearance, as in ui/sheet (T-R1-02).
 // T-R2-02 (R2-A-03, R2-S-16): every popup is modal — aria-modal="true" and its own Tab trap (ui/focus-trap), so a
 // confirm (role="alertdialog") never lets Tab out to the skip link and the logo; Esc and the focus return stay base-ui's.
+// Glisse sprint (2026-12): the body fades where it goes on: at both edges ≥ 640 px (.gl-edges), and out of the solid sticky
+// header and footer on phones, whose hairline goes (glisse/transitions.css). Timing and place unchanged.
 
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
@@ -24,6 +26,7 @@ import { KeyboardClearance } from "@/components/ui/keyboard-clearance"
 import { useFocusTrap } from "@/components/ui/focus-trap"
 import { XIcon } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
+import "@/components/ui/glisse/transitions.css"
 
 /** The close button's name in the user's language (T-R1-07: "Close" in the Turkish UI). */
 function DialogCloseLabel() {
@@ -101,7 +104,7 @@ function DialogContent({
         {/* the scrolling body: the children's grid, the popup's padding re-applied inside the scroller */}
         <div
           data-slot="dialog-body"
-          className="-m-(--dialog-pad) flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain rounded-[inherit] p-(--dialog-pad) scroll-py-6 scroll-pb-24 [&>*]:scroll-pb-24"
+          className="gl-edges -m-(--dialog-pad) flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain rounded-[inherit] p-(--dialog-pad) scroll-py-6 scroll-pb-24 [&>*]:scroll-pb-24"
         >
           {children}
           <KeyboardClearance />
