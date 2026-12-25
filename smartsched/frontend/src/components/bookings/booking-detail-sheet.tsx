@@ -36,6 +36,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { Alert, ConfirmDialog, Field, Loading, SelectField } from "@/components/admin/kit";
 import { STATUS_KEY } from "@/components/approvals/request-parts";
+import { useMyRequests } from "@/lib/api/wave1";
 import { bookingErrorMessage } from "./booking-errors";
 import type { DateFormatter } from "./date-format";
 import { useIsPhone } from "./use-is-phone";
@@ -93,6 +94,9 @@ function Detail({ id, fmt, onClose, onRoomInfo, onCancelledFocus }: { id: number
   const b = q.data;
   // the series list feeds the "show series" panel and the cancel dialog's scope counts (#44)
   const series = useSeries(b?.series_id ? id : null, showSeries || cancelOpen);
+  // the viewer's own waiting booking: its request's row in My bookings is where it can be withdrawn (?request=<id>)
+  const requests = useMyRequests(b?.status === "PENDING" && !!b.is_owner);
+  const requestId = requests.data?.find((r) => r.bookings.some((x) => x.id === id))?.id ?? null;
 
   if (q.isLoading) return <Loading className="px-5" />;
   if (!b) {
@@ -126,9 +130,10 @@ function Detail({ id, fmt, onClose, onRoomInfo, onCancelledFocus }: { id: number
       </SheetHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-4">
         {b.status === "PENDING" ? (
-          // P1: a request the designated approvers decide; the timeline is in My bookings
+          // P1: a request the designated approvers decide; the timeline and "Geri çek" are in My bookings.
+          // The sheet closes with the tap: on /my-bookings only the address changes and it would cover the row
           <Alert tone="info" title={t("wave1.detail.pending")} testId="booking-pending">
-            <Link href={b.is_owner ? "/my-bookings" : "/approvals"} className="text-tint-text hover:underline">
+            <Link href={!b.is_owner ? "/approvals" : requestId !== null ? `/my-bookings?request=${requestId}` : "/my-bookings"} onClick={onClose} className="text-tint-text hover:underline">
               {b.is_owner ? t("wave1.detail.pendingMine") : t("wave1.detail.pendingInbox")}
             </Link>
           </Alert>
