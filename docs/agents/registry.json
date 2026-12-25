@@ -6374,6 +6374,30 @@
       "status": "finished",
       "finished_at": "2026-12-24 10:36",
       "left_off": "Branch `claude/r06-admin` pushed (commit 6bfcae85, report /tmp/claude-0/s/763982244560/scratchpad/wt-r06-admin/docs/testing/flows/rounds/r06-admin.md → repo path docs/testing/flows/rounds/r06-admin.md, 134 lines; worktree left at /tmp/claude-0/s/763982244560/scratchpad/wt-r06-admin, no PR). Evidence: /tmp/claude-0/s/763982244560/scratchpad/round-6/admin/ (35 shots, curl/, logs/results.jsonl, scrip…"
+    },
+    {
+      "id": "afac352f66b13b2b8",
+      "description": "CI-FIX-3: 8 Postgres-suite failures",
+      "subagent_type": "backend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 08:09",
+      "scope": "",
+      "goal": "You are lane CI-FIX-3 (backend). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and BUILDER.md (slug ci-fix-3; PR title \"fix(tests): backend fast suite green on PostgreSQL (CI-FIX-3)\"; labels flow-loop, stream/perf). Base: origin/claude/gracious-cerf-w1598m (75ff5a51 or newer; use a worktree …",
+      "ledger": "CI-FIX-3: 8 Postgres-suite failures",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a257181dff20455b0",
+      "description": "CI-FIX-4: frontend gate red",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 08:10",
+      "scope": "",
+      "goal": "You are lane CI-FIX-4 (frontend). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and BUILDER.md (slug ci-fix-4; PR title \"fix(frontend): pod `frontend` gate green after the round-4/5 merges (CI-FIX-4)\"; labels flow-loop, stream/perf). Base: origin/claude/gracious-cerf-w1598m at 75ff5a51 or ne…",
+      "ledger": "CI-FIX-4: frontend gate red",
+      "resumed": false,
+      "status": "running"
     }
   ]
 }
