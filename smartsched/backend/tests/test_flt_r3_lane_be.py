@@ -193,6 +193,23 @@ async def _audit_reasons(action: str) -> list[str]:
         return [str(x) for x in (await s.execute(q.order_by(AuditEvent.id))).scalars()]
 
 
+async def test_a_single_forced_move_says_why_in_the_request_language(client):  # noqa: F811
+    h = await login(client)
+    ids = await _seed()
+    url = f"{API}/runs/{ids['run']}/assignments/{ids['eng']}/move"
+    body = {"room_ids": [ids["C202"]], "force": True, "reason": "Dekanlık talebi"}
+    r = await client.post(url, json=body, headers=h)
+    assert r.status_code == 200, r.text
+    (reason,) = await _audit_reasons("assignment.move")
+    assert reason.startswith("Dekanlık talebi (1 çakışmaya rağmen zorlandı: "), reason
+    assert "kapalı: HAZIRLIK" in reason and "blocked" not in reason, reason
+    assert (await client.post(url, json={"room_ids": [ids["A101"]]}, headers=h)).status_code == 200
+    r = await client.post(url, json={**body, "reason": "Dean's request", "lang": "en"}, headers=h)
+    assert r.status_code == 200, r.text
+    english = (await _audit_reasons("assignment.move"))[-1]
+    assert english.startswith("Dean's request (forced despite 1 conflict: ") and "is blocked" in english, english
+
+
 async def test_56_forced_move_reason_follows_the_request_language(client):  # noqa: F811
     h = await login(client)
     ids = await _seed()

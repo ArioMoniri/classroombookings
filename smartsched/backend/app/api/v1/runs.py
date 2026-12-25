@@ -647,11 +647,12 @@ async def _conflict_messages(db: AsyncSession, conflicts: list[dict[str, Any]]) 
         if c.get("kind") == "assignment":
             label = labels.get(int(c["id"]), c.get("label") or f"#{c['id']}")
             msg = f"{room} is taken by {label} ({when})"
-            out.append(
-                {**c, "room": room, "label": label, "with_assignment_id": c["id"], "with_label": label, "message": msg}
-            )
+            named = {**c, "room": room, "label": label, "with_assignment_id": c["id"], "with_label": label}
+            out.append({**named, "message": msg, "message_tr": f"{room} dolu: {label} ({when})", "message_en": msg})
         elif c.get("kind") == "block":
-            out.append({**c, "message": f"{room} is blocked: {c.get('label')} ({when})"})
+            msg = f"{room} is blocked: {c.get('label')} ({when})"
+            tr = f"{room} kapalı: {c.get('label')} ({when})"
+            out.append({**c, "message": msg, "message_tr": tr, "message_en": msg})
         else:
             out.append({**c, "message": c.get("message") or str(c.get("kind"))})
     return out
@@ -776,7 +777,7 @@ async def move_assignment(run_id: int, aid: int, body: MoveIn, db: DB, user: Pla
         before=before,
         after=after,
         actor=user,
-        reason=f"{(body.reason or '').strip()} ({forced_reason(conflicts)})" if conflicts else None,
+        reason=f"{(body.reason or '').strip()} ({forced_reason(conflicts, body.lang)})" if conflicts else None,
         term_id=run.term_id,
     )
     if conflicts:

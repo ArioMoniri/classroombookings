@@ -27,6 +27,8 @@ class Pin(BaseModel):
     required_tags: list[str] | None = Field(default=None, max_length=8)  # replaces the class's room tags
     size: int | None = Field(default=None, ge=0, le=5000)  # seats to plan for
     max_rooms: int | None = Field(default=None, ge=1, le=10)  # exams: rooms the sitting may split into
+    # why an administrator keeps the class in a room that is too small (#76); travels with the run's snapshot
+    reason: str | None = Field(default=None, max_length=1000)
 
 
 class RuleOverride(BaseModel):

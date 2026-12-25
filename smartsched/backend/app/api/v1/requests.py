@@ -23,7 +23,7 @@ from app.schemas.requests import (
 from app.services import catalog_admin as catalog_svc
 from app.services.conflicts import check_meeting_room
 from app.services.events import publish_event
-from app.services.planning_audit import changed_fields
+from app.services.planning_audit import audit_lang, capacity_override_suffix, changed_fields
 
 router = APIRouter(prefix="/requests", tags=["requests"])
 
@@ -178,7 +178,9 @@ async def _check_pinned_capacity(
     msg_en = f"{size} students do not fit {codes} ({seats} seats)"
     admin = "planning.admin" in (await load_access(db, user)).perms
     if admin and publish_guard.valid_reason(override_reason):
-        return f"{(override_reason or '').strip()} (override: {msg_en})"
+        lang = audit_lang(user.language)
+        suffix = capacity_override_suffix(msg_tr if lang == "tr" else msg_en, lang)
+        return f"{(override_reason or '').strip()} ({suffix})"
     raise HTTPException(
         422,
         {

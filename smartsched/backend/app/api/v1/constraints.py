@@ -12,6 +12,7 @@ from app.services import audit
 from app.services.bookings_perms import load_access
 from app.services.constraint_guard import guard_rule, is_waiver, waiver_ref, without_waiver
 from app.services.events import publish_event
+from app.services.planning_audit import audit_lang
 from app.solver.model import CONSTRAINT_KINDS_V1
 
 #: columns of a constraint row kept in its audit snapshots (review 2026-10-15 D5)
@@ -208,7 +209,14 @@ async def _pin_guard(
         return None
     may = "planning.admin" in (await load_access(db, user)).perms
     refused, override = await pin_guard.check(
-        db, kind, params, hardness, term_id=term_id, may_override=may, reason=reason
+        db,
+        kind,
+        params,
+        hardness,
+        term_id=term_id,
+        may_override=may,
+        reason=reason,
+        lang=audit_lang(user.language),
     )
     if refused is not None:
         if "override" in refused:  # flow-loop #56: the hint next to message_tr is readable in both languages

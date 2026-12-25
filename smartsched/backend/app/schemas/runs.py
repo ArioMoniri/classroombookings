@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -137,6 +137,8 @@ class MoveIn(BaseModel):
     force: bool = False
     #: required with ``force`` when the move breaks a hard rule (admins only); recorded as an override
     reason: str | None = Field(default=None, max_length=1000)
+    #: the language of the stored suffix of a forced move's reason ("1 çakışmaya rağmen zorlandı: …")
+    lang: Literal["tr", "en"] = "tr"
 
 
 class MoveOut(BaseModel):

@@ -74,7 +74,8 @@ async def test_constraint_api_refuses_an_impossible_hard_pin(bahar):
                 select(AuditEvent).where(AuditEvent.action == "constraint.create", AuditEvent.entity_id == kept["id"])
             )
         ).scalar_one()
-        assert "Bölüm kararı" in (ev.reason or "") and "do not fit B 201" in (ev.reason or "")
+        assert "Bölüm kararı" in (ev.reason or "") and "yine de sabitlendi: " in (ev.reason or "")
+        assert "B 201'e sığmaz" in (ev.reason or "") and "override" not in (ev.reason or "")
     # a soft pin is a wish (capacity stays hard in the solver): allowed
     r = await c.post("/api/v1/constraints", json=_pin(term, ing, b201, hardness="soft"), headers=bahar.planner)
     assert r.status_code == 201, r.text

@@ -66,8 +66,18 @@ def forced_suffix(count: int, head: str, lang: str = "tr") -> str:
     return f"forced despite {count} conflict{'' if count == 1 else 's'}{tail}"
 
 
-def forced_reason(conflicts: Iterable[Any], lang: str = "en") -> str:
-    msgs = [str(c.get("message") if isinstance(c, Mapping) else c) for c in conflicts]
+def capacity_override_suffix(what: str, lang: str = "tr") -> str:
+    """The same for a room kept although its class does not fit: ``"yine de sabitlendi: 100 öğrenci …"``."""
+    return f"yine de sabitlendi: {what}" if lang == "tr" else f"override: {what}"
+
+
+def audit_lang(language: str | None) -> str:
+    """The language of a stored audit text: the person's profile language, Turkish unless it is English."""
+    return "en" if (language or "").lower().startswith("en") else "tr"
+
+
+def forced_reason(conflicts: Iterable[Any], lang: str = "tr") -> str:
+    msgs = [str((c.get(f"message_{lang}") or c.get("message")) if isinstance(c, Mapping) else c) for c in conflicts]
     head = "; ".join(m for m in msgs[:5] if m)
     return forced_suffix(len(msgs), head, lang)
 
@@ -114,6 +124,8 @@ async def record_assignments(
 
 
 __all__ = [
+    "audit_lang",
+    "capacity_override_suffix",
     "ASSIGNMENT_FIELDS",
     "assignment_snapshot",
     "changed_fields",

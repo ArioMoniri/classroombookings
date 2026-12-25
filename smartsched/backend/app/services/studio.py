@@ -345,6 +345,7 @@ async def _validate_patch(
                 raise StudioError(422, f"pin of class {p['event_id']} needs rooms, a day/time or an override")
             if p.get("required_tags") is not None:
                 p = {**p, "required_tags": sorted({str(t).upper() for t in p["required_tags"]})}
+            p = {**p, "reason": (p.get("reason") or "").strip() or None}
             clean.append(
                 {k: v for k, v in p.items() if (k == "required_tags" and v is not None) or v not in (None, [], False)}
             )

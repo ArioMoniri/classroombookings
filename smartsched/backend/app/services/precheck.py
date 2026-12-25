@@ -878,6 +878,8 @@ def _pin_overrides(draft: StudioDraft, request_ids: list[int], patch: dict[str, 
     pins = {int(p["event_id"]): dict(p) for p in draft.pins or []}
     for rid in request_ids:
         pins[rid] = {**pins.get(rid, {"event_id": rid}), **over}
+        if "room_ids" in over:  # the written reason was about the room the fix replaces
+            pins[rid].pop("reason", None)
     draft.pins = list(pins.values())
 
 
