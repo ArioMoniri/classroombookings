@@ -18,12 +18,17 @@
     --press-edge: rgba(0, 0, 0, 0.14);
   }
   [data-press-tone="destructive"] {
-    --press-light: var(--specular);
+    --press-light: color-mix(in srgb, var(--specular) 60%, transparent);
+  }
+  /* over the fill, under the label: a light on top of the label washes it out (destructive: 1.2:1) */
+  [data-lit] {
+    isolation: isolate;
   }
   [data-lit]::before {
     content: "";
     position: absolute;
     inset: 0;
+    z-index: -1;
     border-radius: inherit;
     pointer-events: none;
     background: radial-gradient(circle 112px at var(--press-x, 50%) var(--press-y, 50%), var(--press-light), var(--press-edge));
@@ -50,8 +55,8 @@
   }
   [data-lens="segment"] {
     --lens-face: var(--mat-thick-solid);
-    --lens-edge: inset 0 1px 0 0 var(--specular), 0 0 0 1px var(--hairline), 0 1px 3px 0 rgba(0, 0, 0, 0.12);
-    --lens-rim: inset 0 1px 0 0 var(--specular), inset 0 0 0 1px var(--specular-low), 0 0 0 1px var(--hairline), 0 3px 8px 0 rgba(0, 0, 0, 0.16);
+    --lens-edge: inset 0 1px 0 0 var(--specular), 0 0 0 var(--line) var(--hairline), 0 1px 3px 0 rgba(0, 0, 0, 0.12);
+    --lens-rim: inset 0 1px 0 0 var(--specular), inset 0 0 0 1px var(--specular-low), 0 0 0 var(--line) var(--hairline), 0 3px 8px 0 rgba(0, 0, 0, 0.16);
     --lens-shine: var(--specular-low);
     --lens-clear: 0.45;
     --lens-grow: 1.03 1.14;

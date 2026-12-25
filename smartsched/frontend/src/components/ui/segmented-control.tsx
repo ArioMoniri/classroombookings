@@ -81,7 +81,7 @@ const heights = {
 
 /** Shared track and thumb look (ui/tabs' default variant uses the same classes). */
 export const segmentedTrack =
-  "relative isolate inline-grid touch-pan-y min-w-max grid-flow-col auto-cols-fr items-stretch rounded-full bg-fill-2 p-[3px] pointer-coarse:min-h-11 pointer-coarse:py-0 whitespace-nowrap shadow-[inset_0_0_0_1px_var(--hairline)]"
+  "relative isolate inline-grid touch-pan-y min-w-max grid-flow-col auto-cols-fr items-stretch rounded-full bg-fill-2 p-[3px] pointer-coarse:min-h-11 pointer-coarse:py-0 whitespace-nowrap shadow-[inset_0_0_0_var(--line)_var(--hairline)]"
 /* its face and lens are drawn by [data-lens=segment] in glisse/controls.css */
 export const segmentedThumb =
   "pointer-events-none absolute inset-y-[3px] left-[3px] -z-10 rounded-full transition-transform duration-(--spring-glass-morph-ms) ease-(--spring-glass-morph)"

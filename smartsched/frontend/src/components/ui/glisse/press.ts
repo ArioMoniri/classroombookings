@@ -198,6 +198,25 @@ function untilChosen(root: HTMLElement, done: () => void) {
   return finish
 }
 
+/**
+ * Lets a thumb go to its resting place from wherever it is drawn now, as one transition. Clearing the offset alone is not
+ * enough: the resting `transform` and the offset would run side by side, and CSS shortens a transition that goes back to
+ * where it started, so on a quick tap the thumb ran backwards for 60 ms before it arrived.
+ */
+function goHome(thumb: HTMLElement, offset: "translate" | "transform") {
+  finishPrevious = null
+  if (!thumb.style[offset]) return
+  const left = () => thumb.getBoundingClientRect().left
+  const zoom = thumb.getBoundingClientRect().width / thumb.offsetWidth || 1
+  const from = left()
+  thumb.style.transition = "none"
+  thumb.style[offset] = ""
+  const x = `${(from - left()) / zoom}px`
+  thumb.style[offset] = offset === "translate" ? x : `translateX(${x})`
+  left() // the browser takes this as the start
+  thumb.style.transition = thumb.style[offset] = ""
+}
+
 let finishPrevious: (() => void) | null = null
 
 /** Slider: the thumb nearest the press lifts until it is let go. Base UI moves it. */
@@ -225,10 +244,7 @@ export function holdSwitch(e: React.PointerEvent<HTMLElement>) {
   const from = e.clientX
   let moved = false
   let next = on
-  const rest = () => {
-    finishPrevious = null
-    thumb.style.transform = ""
-  }
+  const rest = () => goHome(thumb, "transform")
   follow(
     e.pointerId,
     (m) => {
@@ -278,10 +294,7 @@ export function holdSegments(e: React.PointerEvent<HTMLElement>) {
   const go = (x: number) => {
     if (!still) thumb.style.translate = x ? `${x.toFixed(1)}px` : ""
   }
-  const rest = () => {
-    finishPrevious = null
-    thumb.style.translate = ""
-  }
+  const rest = () => goHome(thumb, "translate")
   const mark = (i: number) => {
     if (i !== over) delete items[over].dataset.over
     items[i].dataset.over = ""

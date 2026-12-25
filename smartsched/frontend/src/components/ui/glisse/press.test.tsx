@@ -342,6 +342,11 @@ describe("controls.css", () => {
     }
   });
 
+  it("the press light is under the label, never over it", () => {
+    expect(css).toMatch(/\[data-lit\] \{\s+isolation: isolate;/);
+    expect(css).toMatch(/\[data-lit\]::before \{[^}]*z-index: -1;/);
+  });
+
   it("the lift is off under reduced motion and opaque under reduced transparency and more contrast", () => {
     expect(css).toMatch(/prefers-reduced-motion: no-preference\) \{\s+:root:not\(\[data-motion="reduced"\]\) \[data-lens\]\[data-held\]/);
     expect(css.match(/--lens-clear: 1/g)).toHaveLength(3);
