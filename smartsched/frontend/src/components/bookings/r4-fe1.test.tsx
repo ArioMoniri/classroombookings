@@ -2,24 +2,26 @@
  * Flow-loop round 4, lane FE-1 (bookings): #89 a holiday is a closed day (notice with the holiday's name and the next
  * open day, no dead "Tatil" cells), #88 every booker gets her own CSV export (`?mine=1`, no fake success on a refusal),
  * #90 the empty tabs of Rezervasyonlarım link to the grid, #92 the page keeps room for the fixed phone capsule.
+ * Round 6, lane BOOK-6: #89 the next bookable day (grid `nav.next`) in the phone's capsule, #146 the block tabs for desktop
+ * bookers, #125 the room search across the blocks.
  * jsdom: the DOM and the requests, not the layout.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 import type { Grid } from "@/lib/api/crbs";
 import { ClosedDayNotice, holidayOf, isClosedDay, nextOpenDate } from "./closed-day";
 
-const state = vi.hoisted(() => ({ rows: [] as unknown[], perms: ["book_single.create"], toasts: { ok: [] as string[], err: [] as string[] }, fetches: [] as string[], status: 200 }));
+const state = vi.hoisted(() => ({ rows: [] as unknown[], perms: ["book_single.create"], toasts: { ok: [] as string[], err: [] as string[] }, fetches: [] as string[], status: 200, search: "", compact: false, grid: null as unknown, replaced: [] as string[] }));
 vi.mock("sonner", () => ({ toast: { success: (s: string) => state.toasts.ok.push(s), error: (s: string) => state.toasts.err.push(s), message: vi.fn() } }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/my-bookings" }));
-vi.mock("./use-is-phone", () => ({ useIsPhone: () => false, useIsCompact: () => false }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.search), useRouter: () => ({ push: vi.fn(), replace: (u: string) => state.replaced.push(u) }), usePathname: () => "/my-bookings" }));
+vi.mock("./use-is-phone", () => ({ useIsPhone: () => state.compact, useIsCompact: () => state.compact }));
 vi.mock("./use-booking-format", async (orig) => ({ ...(await orig<typeof import("./use-booking-format")>()), useProfileLanguage: () => undefined }));
 vi.mock("./deep-link", () => ({ useDeepLinkedBooking: () => undefined }));
 vi.mock("./booking-detail-sheet", () => ({ BookingDetailSheet: () => null }));
-vi.mock("./room-info-sheet", () => ({ RoomInfoSheet: () => null }));
+vi.mock("./room-info-sheet", async (orig) => ({ ...(await orig<typeof import("./room-info-sheet")>()), RoomInfoSheet: () => null }));
 vi.mock("./cancel-many-dialog", () => ({ CancelManyDialog: () => null }));
 vi.mock("./calendar-sync", () => ({ CalendarSyncPanel: () => null }));
 vi.mock("@/components/profile/my-stats", () => ({ MyStats: () => null }));
@@ -29,14 +31,41 @@ vi.mock("@/lib/api/crbs", async (orig) => ({
   useCrbsMe: () => ({ data: { id: 2, permissions: state.perms, department_id: null } }),
   useOrgI18n: () => ({ data: undefined }),
   useProfile: () => ({ data: undefined }),
-  useBookingContext: () => ({ data: undefined }),
-  useBookingDates: () => ({ data: { today: "2026-12-23" } }),
+  useBookingContext: () => (state.grid ? { data: CONTEXT, isSuccess: true } : { data: undefined }),
+  useBookingDates: () => ({ data: { today: "2026-12-23", dates: DATES, weeks: [] } }),
+  useBookingGrid: () => ({ data: state.grid, isSuccess: true }),
+  useOrgPublic: () => ({ data: undefined }),
   useMyBookings: () => ({ data: state.rows, isLoading: false, isFetching: false }),
   useOwnedRooms: () => ({ data: [] }),
 }));
+vi.mock("@/components/conflicts/conflict-banner", () => ({ ConflictBanner: () => null }));
+vi.mock("./book-sheet", () => ({ BookSheet: () => null }));
+vi.mock("./multi-book-dialog", () => ({ MultiBookDialog: () => null }));
+vi.mock("@/components/shell/term-switcher", () => ({ useActiveTerm: () => ({ term: undefined, isLoading: false }) }));
 vi.mock("@/lib/api/wave1", async (orig) => ({ ...(await orig<typeof import("@/lib/api/wave1")>()), useMyRequests: () => ({ data: [] }) }));
 
+import { BookingsView } from "./bookings-view";
 import { MyBookingsView } from "./my-bookings-view";
+
+const CONTEXT = {
+  sessions: [{ id: 4, code: "2027-BAHAR", name: "Bahar 2027", start: "2027-02-01", end: "2027-06-11", is_current: true, is_selectable: true }],
+  current_term_id: 4,
+  room_groups: [{ id: 1, name: "A Blok", room_count: 2 }, { id: 3, name: "C Blok", room_count: 2 }],
+  display: { type: "day", columns: "periods", use_room_groups: true },
+  limits: {},
+};
+/** `/bookings/dates` calls the Saturday open (it is no holiday); the grid's `nav.next` skips it */
+const DATES = [
+  { date: "2027-04-23", weekday: 5, open: false, holiday: "Ulusal Egemenlik ve Çocuk Bayramı" },
+  { date: "2027-04-24", weekday: 6, open: true },
+  { date: "2027-04-26", weekday: 1, open: true },
+];
+const ROOMS = [
+  { id: 1, code: "A101", name: "A 101", room_group_id: 1 },
+  { id: 2, code: "A102", name: "A 102", room_group_id: 1 },
+  { id: 7, code: "C605", name: "C 605", room_group_id: 3 },
+  { id: 8, code: "C606", name: "C 606", room_group_id: 3 },
+];
 
 const tr = (ui: React.ReactNode) =>
   render(
@@ -105,6 +134,101 @@ describe("#89 a holiday is a closed day", () => {
     expect(document.querySelectorAll("[data-status]")).toHaveLength(0);
     await userEvent.click(screen.getByTestId("grid-closed-day-next"));
     expect(onGo).toHaveBeenCalledWith("2027-04-26");
+  });
+});
+
+/** an open Thursday in the given block: the first room is free all day, the second is not free at all */
+const dayGrid = (group: number, date = "2027-02-04"): Grid => {
+  const rooms = ROOMS.filter((x) => x.room_group_id === group);
+  return {
+    ...holidayGrid(),
+    term: { id: 4, code: "2027-BAHAR", name: "Bahar 2027", start: "2027-02-01", end: "2027-06-11" },
+    date,
+    room_group_id: group,
+    dates: [{ date, weekday: 4, open: true }],
+    rooms,
+    slots: rooms.flatMap((room, i) => [1, 2, 3].map((period_id) => ({ date, period_id, room_id: room.id, status: i === 0 ? ("available" as const) : ("timetable" as const), allow_single: i === 0 }))),
+  } as unknown as Grid;
+};
+
+describe("/bookings · round 6", () => {
+  beforeEach(() => {
+    Object.assign(state, { perms: ["book_single.create"], search: "", compact: false, replaced: [], grid: dayGrid(1) });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes("/bookings/rooms") ? ROOMS : {}), { status: String(url).includes("/bookings/rooms") ? 200 : 404, headers: { "content-type": "application/json" } })));
+  });
+  afterEach(() => {
+    state.grid = null;
+    state.search = "";
+    state.compact = false;
+    vi.unstubAllGlobals();
+  });
+  const holiday = () => ({ ...dayGrid(1), ...holidayGrid(), nav: { prev: "2027-04-22", next: "2027-04-26" } }) as Grid;
+
+  it("#89: the next day is the grid's nav.next (Monday), not the Saturday /bookings/dates calls open", async () => {
+    state.grid = holiday();
+    tr(<BookingsView />);
+    const next = within(await screen.findByTestId("grid-closed-day")).getByTestId("grid-closed-day-next");
+    expect(document.querySelectorAll("[data-status]")).toHaveLength(0);
+    await userEvent.click(next);
+    expect(state.replaced.at(-1)).toContain("date=2027-04-26");
+  });
+
+  it("#89: below lg the button sits in the page capsule above the tab bar, not beside the notice (M-05)", async () => {
+    state.grid = holiday();
+    state.compact = true;
+    tr(<BookingsView />);
+    const notice = await screen.findByTestId("grid-closed-day");
+    expect(notice).toHaveTextContent(`Tatil: ${HOLIDAY}`);
+    expect(within(notice).queryByRole("button")).toBeNull();
+    const next = screen.getByTestId("grid-closed-day-next");
+    expect(next.closest('[data-slot="page-actions"]')!.className).toContain("max-lg:fixed");
+    await userEvent.click(next);
+    expect(state.replaced.at(-1)).toContain("date=2027-04-26");
+  });
+
+  it("#146: a booker on desktop has the block tabs on the page and not a second time in Diğer", async () => {
+    tr(<BookingsView />);
+    const tabs = within(await screen.findByTestId("group-tabs")).getAllByRole("tab");
+    expect(tabs.map((x) => x.textContent)).toEqual(["A Blok (2)", "C Blok (2)"]);
+    expect(tabs.filter((x) => x.tabIndex === 0)).toHaveLength(1);
+    tabs[0]!.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(state.replaced.at(-1)).toContain("group=3");
+    await userEvent.click(screen.getByTestId("toolbar-more"));
+    expect(within(await screen.findByTestId("filters-sheet")).queryByRole("tab", { name: "C Blok (2)" })).toBeNull();
+  });
+
+  it("#146: on phones and tablets the filters sheet stays the place for the blocks", async () => {
+    state.compact = true;
+    tr(<BookingsView />);
+    await userEvent.click(await screen.findByTestId("filters-open"));
+    expect(within(await screen.findByTestId("filters-sheet")).getByRole("tab", { name: "C Blok (2)" })).toBeInTheDocument();
+    expect(screen.queryByTestId("group-tabs")).toBeNull();
+  });
+
+  it("#125: 605 typed in A Blok offers C 605 in C Blok; a tap opens that block and keeps the search", async () => {
+    state.compact = true;
+    state.search = "date=2027-02-04&q=605&lens=free";
+    tr(<BookingsView />);
+    const match = await screen.findByTestId("free-match-3");
+    expect(match).toHaveTextContent("C 605 · C Blok");
+    expect(screen.queryByTestId("free-slots-no-match")).toBeNull();
+    await userEvent.click(match);
+    expect(state.replaced.at(-1)).toContain("group=3");
+    expect(state.replaced.at(-1)).toContain("q=605");
+  });
+
+  it("#125: a match without a free period says that; only a room the building does not have is not found", async () => {
+    state.compact = true;
+    state.grid = dayGrid(3);
+    state.search = "q=606&lens=free";
+    const { unmount } = tr(<BookingsView />);
+    expect(await screen.findByTestId("free-slots-full")).toHaveTextContent("C 606: bu gün rezerve edebileceğiniz boş ders saati yok.");
+    expect(screen.queryByTestId("free-slots-no-match")).toBeNull();
+    unmount();
+    state.search = "q=999&lens=free";
+    tr(<BookingsView />);
+    expect(await screen.findByTestId("free-slots-no-match")).toHaveTextContent("“999” ile eşleşen derslik yok.");
   });
 });
 

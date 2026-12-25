@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { useI18n } from "@/lib/i18n/provider";
 import type { DateInfo, Grid } from "@/lib/api/crbs";
+import { cn } from "@/lib/utils";
 
 const CLOSED_REASONS = new Set(["holiday", "closed"]);
 
@@ -36,26 +37,34 @@ export function isClosedDay(g: Grid | undefined): boolean {
   return slots.length > 0 && slots.every((s) => s.status === "unavailable" && CLOSED_REASONS.has(s.reason ?? ""));
 }
 
-/** The first open date after `after` in the term's date list (from `/bookings/dates`), else null. */
+/**
+ * The first open date after `after` in the term's date list (from `/bookings/dates`), else null. `open` knows the term's
+ * range, holidays and timetable weeks but not the weekdays without periods, so the grid's own `nav.next` (which skips
+ * both) goes first and this is the fallback (#89, FL-R6-NAI-004: a Friday holiday led to the closed Saturday).
+ */
 export function nextOpenDate(dates: readonly Pick<DateInfo, "date" | "open">[] | undefined, after: string): string | null {
   if (!dates) return null;
   return [...dates].filter((d) => d.date > after && d.open).sort((a, b) => (a.date < b.date ? -1 : 1))[0]?.date ?? null;
 }
 
-export function ClosedDayNotice({ next, long, onGo, holiday = null }: { next: string | null; long: (day: string) => string; onGo: (day: string) => void; /** #89: the holiday's name ("Tatil: Ulusal Egemenlik ve Çocuk Bayramı") */ holiday?: string | null }) {
+/** "… gününe git": beside the notice on desktop; below lg in the page's capsule above the tab bar (MOBILE.md M-05). */
+export function ClosedDayNextButton({ next, long, onGo, size = "sm", className }: { next: string; long: (day: string) => string; onGo: (day: string) => void; size?: "sm" | "md"; className?: string }) {
+  const { t } = useI18n();
+  return (
+    <Button size={size} className={cn("pointer-coarse:min-h-11", className)} onClick={() => onGo(next)} data-testid="grid-closed-day-next">
+      {t("reserve.free.goNext", { date: long(next) })}
+    </Button>
+  );
+}
+
+export function ClosedDayNotice({ next, long, onGo, holiday = null }: { /** null: no next open day, or the button is in the page capsule (below lg) */ next: string | null; long: (day: string) => string; onGo: (day: string) => void; /** #89: the holiday's name ("Tatil: Ulusal Egemenlik ve Çocuk Bayramı") */ holiday?: string | null }) {
   const { t } = useI18n();
   return (
     <Alert
       tone="neutral"
       data-testid="grid-closed-day"
       title={t("reserve.free.closedDay")}
-      action={
-        next ? (
-          <Button size="sm" className="pointer-coarse:min-h-11" onClick={() => onGo(next)} data-testid="grid-closed-day-next">
-            {t("reserve.free.goNext", { date: long(next) })}
-          </Button>
-        ) : null
-      }
+      action={next ? <ClosedDayNextButton next={next} long={long} onGo={onGo} /> : null}
     >
       {holiday ? <span data-testid="grid-closed-day-holiday">{t("crbs.slot.reason.holiday", { name: holiday })}</span> : null}
     </Alert>
