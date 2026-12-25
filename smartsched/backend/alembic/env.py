@@ -15,7 +15,9 @@ from app.models import Base  # noqa: F401  (registers all tables)
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # keep the application's loggers: the default (True) silences every logger that exists already, so an in-process
+    # migration would switch off the login, startup and redaction logs for the rest of the process
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 url = os.environ.get("DATABASE_URL")
 if url:
