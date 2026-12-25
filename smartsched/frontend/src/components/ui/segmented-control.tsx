@@ -17,6 +17,10 @@
 // transitions `transform` only, on the --spring-glass-morph linear() curve (CSS mirror of springs.glassMorph,
 // ≤ 300 ms); a new target mid-flight re-targets from the current position (interruptible). Reduced motion:
 // the global rule zeroes the duration (the thumb jumps; the label weight/colour change carries the state).
+// Glisse sprint (2026-12-25): held, the thumb lifts into a CSS lens and goes to the segment under the pointer; a sideways
+// drag carries it and the segment it is let go over is selected by that segment's own click (glisse/press.ts). The drag
+// is an extra `translate` that is empty at rest, so the resting place above is unchanged. Reduced motion: dragging still
+// selects, the label under the pointer lights up and the thumb jumps on release.
 // Touch (T-R2-05, R2-S-03 / R2-M-23): on coarse pointers the track is at least 44 px tall with no vertical padding, so every
 // segment is a REAL 44 px box (the thumb keeps its 3 px inset); the ::after hit area (ui/hit-area.ts) only widens narrow
 // segments. Round 1 relied on the ::after alone, which the recurring date table and card lists clipped (MOBILE.md M-02).
@@ -29,6 +33,8 @@
 import * as React from "react"
 import { cn } from "cn"
 
+import { holdSegments } from "@/components/ui/glisse/press"
+import "@/components/ui/glisse/controls.css"
 import { coarseHitArea } from "@/components/ui/hit-area"
 import { NativeSelect } from "@/components/ui/native-select"
 
@@ -75,11 +81,12 @@ const heights = {
 
 /** Shared track and thumb look (ui/tabs' default variant uses the same classes). */
 export const segmentedTrack =
-  "relative isolate inline-grid min-w-max grid-flow-col auto-cols-fr items-stretch rounded-full bg-fill-2 p-[3px] pointer-coarse:min-h-11 pointer-coarse:py-0 whitespace-nowrap shadow-[inset_0_0_0_1px_var(--hairline)]"
+  "relative isolate inline-grid touch-pan-y min-w-max grid-flow-col auto-cols-fr items-stretch rounded-full bg-fill-2 p-[3px] pointer-coarse:min-h-11 pointer-coarse:py-0 whitespace-nowrap shadow-[inset_0_0_0_1px_var(--hairline)]"
+/* its face and lens are drawn by [data-lens=segment] in glisse/controls.css */
 export const segmentedThumb =
-  "pointer-events-none absolute inset-y-[3px] left-[3px] -z-10 rounded-full bg-(--mat-thick-solid) shadow-[inset_0_1px_0_0_var(--specular),0_0_0_1px_var(--hairline),0_1px_3px_0_rgba(0,0,0,0.12)] transition-transform duration-(--spring-glass-morph-ms) ease-(--spring-glass-morph)"
+  "pointer-events-none absolute inset-y-[3px] left-[3px] -z-10 rounded-full transition-transform duration-(--spring-glass-morph-ms) ease-(--spring-glass-morph)"
 export const segmentedItem =
-  "relative inline-flex min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-(--dur-fast) hover:text-label-1 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-(--focus) disabled:pointer-events-none disabled:opacity-45 aria-checked:text-label-1 aria-selected:text-label-1 [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:stroke-[1.75] " + coarseHitArea
+  "relative inline-flex min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-(--dur-fast) hover:text-label-1 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-(--focus) disabled:pointer-events-none disabled:opacity-45 aria-checked:text-label-1 aria-selected:text-label-1 data-over:text-label-1 [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:stroke-[1.75] " + coarseHitArea
 
 function textOf(node: React.ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node)
@@ -190,11 +197,13 @@ export function SegmentedControl<V extends string>({
         data-part="track"
         data-testid={testId}
         onKeyDown={onKeyDown}
+        onPointerDown={holdSegments}
         className={cn(segmentedTrack, heights[size], fill && "w-full")}
       >
         <span
           aria-hidden
           data-slot="segmented-thumb"
+          data-lens="segment"
           className={cn(segmentedThumb, index < 0 && "hidden")}
           style={{ width: `calc((100% - 6px) / ${options.length})`, transform: `translateX(${Math.max(0, index) * 100}%)` }}
         />
