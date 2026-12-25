@@ -186,14 +186,19 @@ export const FINISHED = /^(FEASIBLE|OPTIMAL|FEASIBLE_PARTIAL|INFEASIBLE|TIMEOUT|
  * Pick a segment of the design system's SegmentedControl: the tab / radio when the track is shown, else the
  * select it collapses into when its container is narrower than its natural width (sheets, phones).
  */
-export async function pickSegment(page: Page, name: string, scope: Page | Locator = page): Promise<void> {
+export async function pickSegment(page: Page, name: string | RegExp, scope: Page | Locator = page): Promise<void> {
   const seg = scope.getByRole("tab", { name, exact: true }).or(scope.getByRole("radio", { name, exact: true })).first();
-  if (await seg.isVisible().catch(() => false)) {
-    await seg.click();
-    return;
-  }
   const select = scope.locator("select").filter({ has: page.locator("option", { hasText: name }) }).first();
-  await select.selectOption({ label: name });
+  // the control may still fold into its select while the sheet opens (a label that grows when its data lands): look
+  // again instead of waiting for a segment that is no longer shown
+  await expect(async () => {
+    if (await seg.isVisible()) {
+      await seg.click({ timeout: 2_000 });
+      return;
+    }
+    const label = typeof name === "string" ? name : (await select.locator("option", { hasText: name }).first().textContent({ timeout: 2_000 }))!.trim();
+    await select.selectOption({ label }, { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
 }
 
 /**

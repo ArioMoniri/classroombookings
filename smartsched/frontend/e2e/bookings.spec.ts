@@ -230,9 +230,12 @@ test("6. the teacher cancels with a reason (one booking, then the whole series)"
   await page.goto("/my-bookings");
   await page.locator(`[data-booking-id="${ctx.seriesBookingId}"] button`).last().click();
   await page.getByTestId("booking-cancel").click();
-  await pickSegment(page, "Tüm seri");
+  // #50: each scope names the dates it takes and the confirm repeats the number (one date is the default)
+  await expect(page.getByRole("button", { name: "1 rezervasyonu iptal et", exact: true })).toBeVisible();
+  const booked = (await api<{ series_id: number | null; room_name: string; status: string }[]>("GET", "/bookings/mine", undefined, token)).filter((b) => b.series_id && b.room_name === "A 102" && b.status === "BOOKED").length;
+  await pickSegment(page, `Tüm seri (${booked} tarih)`);
   await page.locator("#cancel-reason").fill("Dönem planı değişti");
-  await page.getByRole("button", { name: "İptal et", exact: true }).click();
+  await page.getByRole("button", { name: `${booked} rezervasyonu iptal et`, exact: true }).click();
   await expect(page.getByTestId("booking-sheet")).toBeHidden();
   const left = await api<{ series_id: number | null; room_name: string }[]>("GET", "/bookings/mine", undefined, token);
   expect(left.filter((b) => b.series_id && b.room_name === "A 102")).toHaveLength(0);

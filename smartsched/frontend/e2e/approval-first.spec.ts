@@ -233,7 +233,8 @@ test("approval-first 2. a two-period submission opens from the approver link and
   await dialog.getByText("Oda uygun değil", { exact: true }).click();
   await dialog.getByTestId("reject-text").fill("Bu saatte bölüm sınavı var.");
   await dialog.getByTestId("reject-confirm").click();
-  await expect(page.getByText("2 ders saati reddedildi. Talep edene bildirildi.")).toBeVisible();
+  // #31: the notice names the room, the span and the number of periods
+  await expect(page.getByText(new RegExp(`^Reddedildi: ${ctx.room.name} · .+ \\(2 ders saati\\)\\. Talep edene bildirildi\\.$`))).toBeVisible();
   for (const id of ids) {
     await expect.poll(async () => (await api<Req>("GET", `/approvals/${id}`)).status).toBe("REJECTED");
     const r = await api<Req>("GET", `/approvals/${id}`);
@@ -359,7 +360,7 @@ test("approval-first 6. a whole submission is approved at once; the teacher read
   await expect(drawer.getByTestId("approval-group-bar")).toContainText("Tek talep: 2 ders saati.", { timeout: 30_000 });
   await drawer.getByTestId("approval-note").fill("Onaylandı, iyi dersler.");
   await drawer.getByTestId("approval-group-approve").click();
-  await expect(page.getByText(`2 ders saati onaylandı: ${ctx.room.name}.`)).toBeVisible();
+  await expect(page.getByText(new RegExp(`^Onaylandı: ${ctx.room.name} · .+ \\(2 ders saati\\)\\.$`))).toBeVisible();
   for (const id of ids) await expect.poll(async () => (await api<Req>("GET", `/approvals/${id}`)).status).toBe("APPROVED");
 
   const teacher = await (await browser.newContext({ locale: "tr-TR" })).newPage();
