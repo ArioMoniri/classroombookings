@@ -50,6 +50,14 @@ export function releaseEasing(distance: number, velocity: number, { k, c, ms } =
   return `linear(${stops.join(", ")})`
 }
 
+/** px/ms over the last moves of `trail`; at least two of them, however far apart a busy phone delivered them. */
+export function speedOf(trail: readonly (readonly [t: number, y: number])[], now: number): number {
+  const last = trail.at(-1)
+  if (!last || now - last[0] > SPEED_WINDOW) return 0
+  const first = trail.slice(0, -1).find(([t]) => last[0] - t <= SPEED_WINDOW) ?? trail.at(-2)
+  return first && last[0] > first[0] ? (last[1] - first[1]) / (last[0] - first[0]) : 0
+}
+
 const FIELD = "input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=slider], [data-sheet-no-drag]"
 
 const reduced = () => document.documentElement.dataset.motion === "reduced" || !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
@@ -148,10 +156,7 @@ export function useSheetGesture(popupRef: React.RefObject<HTMLElement | null>, c
       drag = null
       if (!held) return
       const cancelled = e.type === "pointercancel"
-      const now = performance.now()
-      const recent = [...trail, [now, e.clientY] as [number, number]].filter(([t]) => now - t <= SPEED_WINDOW)
-      const [t0, y0] = recent[0]!
-      const speed = cancelled || now <= t0 ? 0 : (e.clientY - y0) / (now - t0)
+      const speed = cancelled ? 0 : speedOf(trail, performance.now())
       const at = Math.max(0, cancelled ? offsetOf(el) : from + e.clientY - start)
       if (cancelled || !shouldDismissSheet(at, h, speed)) home(at, speed)
       else {

@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { releaseEasing, rubberBand, shouldDismissSheet } from "@/components/ui/glisse/sheet-gesture";
+import { releaseEasing, rubberBand, shouldDismissSheet, speedOf } from "@/components/ui/glisse/sheet-gesture";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { cssSpring } from "@/lib/motion";
@@ -55,6 +55,12 @@ describe("the maths", () => {
   it("a flick back up keeps the sheet, however far down it is", () => {
     expect(shouldDismissSheet(400, 800, 0)).toBe(true);
     expect(shouldDismissSheet(400, 800, -0.9)).toBe(false);
+  });
+  it("the speed is that of the last moves, also when a busy phone delivers them far apart", () => {
+    expect(speedOf([[0, 0], [900, 90], [950, 140]], 960)).toBe(1);
+    expect(speedOf([[0, 0], [150, 120]], 200)).toBe(0.8);
+    expect(speedOf([[0, 0], [50, 90]], 400)).toBe(0); // it stopped first
+    expect(speedOf([[0, 90]], 10)).toBe(0);
   });
   it("the band follows less and less, and never past its room", () => {
     expect(rubberBand(0, 24)).toBe(0);
