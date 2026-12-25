@@ -78,7 +78,7 @@ def run_status(result: sm.SolverResult) -> str:
     return result.status
 
 
-def _unlocked_forbidden_tags(inp: sm.SolverInput) -> dict[int, frozenset[str]]:
+def unlocked_forbidden_tags(inp: sm.SolverInput) -> dict[int, frozenset[str]]:
     """Locked course events have their ``TIP`` ban cleared (the planner's room wins); a week segment
     moved out of the lock gets it back unless the planner's room itself is a medicine (TIP) room."""
     tip_rooms = {r.id for r in inp.rooms if "TIP" in r.tags}
@@ -101,7 +101,7 @@ def _call_solver(
     if split_weeks and fn.__module__ == CPSAT_MODULE and any(len(e.weeks) > 1 for e in inp.events):
         from app.solver.weeksplit import solve_segmented, to_original
 
-        res, split = solve_segmented(inp, unlocked_forbidden_tags=_unlocked_forbidden_tags(inp), rounds=1)
+        res, split = solve_segmented(inp, unlocked_forbidden_tags=unlocked_forbidden_tags(inp), rounds=1)
         out: sm.SolverResult = to_original(split, res)
         return out
     try:
