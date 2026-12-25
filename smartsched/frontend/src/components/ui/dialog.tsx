@@ -16,6 +16,7 @@
 // confirm (role="alertdialog") never lets Tab out to the skip link and the logo; Esc and the focus return stay base-ui's.
 // Glisse sprint (2026-12): the body fades where it goes on: at both edges ≥ 640 px (.gl-edges), and out of the solid sticky
 // header and footer on phones, whose hairline goes (glisse/transitions.css). Timing and place unchanged.
+// There the popup is one flat colour (bg-none: no sheen or grain), so the sticky bars do not show as blocks of another shade.
 
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
@@ -96,7 +97,7 @@ function DialogContent({
           // in a 720 px window, its Başlat button below the edge where nothing could reach it); the body scrolls instead
           // phone bottom sheet (see the header): these max-sm: variants sort after callers' unprefixed classes; mobile-a
           // (2026-10-17): Chrome edge-to-edge inset pattern, and --kb-inset (ui/keyboard-clearance) lifts it above the iOS keyboard
-          "max-sm:top-auto max-sm:bottom-[calc(var(--kb-inset,0px)+env(safe-area-inset-bottom,0px)-env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px)))] max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:max-h-[calc(100dvh-3rem-var(--kb-inset,0px))] max-sm:overflow-hidden max-sm:rounded-t-3xl max-sm:rounded-b-none max-sm:border-b-[length:env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px))] max-sm:border-b-transparent max-sm:bg-(--mat-thick-solid) max-sm:backdrop-filter-none",
+          "max-sm:top-auto max-sm:bottom-[calc(var(--kb-inset,0px)+env(safe-area-inset-bottom,0px)-env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px)))] max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:max-h-[calc(100dvh-3rem-var(--kb-inset,0px))] max-sm:overflow-hidden max-sm:rounded-t-3xl max-sm:rounded-b-none max-sm:border-b-[length:env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px))] max-sm:border-b-transparent max-sm:bg-(--mat-thick-solid) max-sm:bg-none max-sm:backdrop-filter-none",
           className
         )}
         {...props}

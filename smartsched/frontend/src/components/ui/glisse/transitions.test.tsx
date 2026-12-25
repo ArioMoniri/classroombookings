@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Command, CommandDialog, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -77,6 +78,14 @@ describe("popups grow out of their trigger", () => {
     for (const r of [enter, exit]) expect(r).not.toMatch(/animation|filter|width|height/);
   });
 
+  it("nothing outranks the start state, or a popup opens with a jump", () => {
+    // the rule this replaces, `.t-panel-slide[data-open]:not(…)`, was stronger than its own [data-starting-style]
+    expect(css).not.toMatch(/\.gl-pop[^{},]*\[data-open\]/);
+    expect(css.indexOf(".gl-pop[data-starting-style] {")).toBeGreaterThan(css.indexOf(".gl-pop {"));
+    const dev = readFileSync(join(process.cwd(), "src/components/ui/transitions/transitions-dev.css"), "utf8");
+    expect(dev).not.toContain("t-panel-slide");
+  });
+
   it("a popup re-opened on its way out is the same element, without a second starting style", async () => {
     const ui = (open: boolean) => (
       <Popover open={open}>
@@ -132,6 +141,23 @@ describe("scroll edges", () => {
     expect(document.querySelector("[data-slot=dialog-content]")).toHaveClass("gl-palette", "t-modal");
     expect(document.querySelector("[data-slot=command-list]")).toHaveClass("gl-edges");
     expect(rule(".t-modal.gl-palette[data-slot]")).toContain("transform-origin: top center");
+  });
+});
+
+describe("phone dialog bars", () => {
+  it("rest on the scroller's edges, over a popup of the same flat colour", () => {
+    render(
+      <I18nProvider initialLocale="tr">
+        <Dialog open>
+          <DialogContent>
+            <DialogTitle>Yeni derslik</DialogTitle>
+          </DialogContent>
+        </Dialog>
+      </I18nProvider>,
+    );
+    expect(screen.getByRole("dialog")).toHaveClass("max-sm:bg-none", "max-sm:bg-(--mat-thick-solid)");
+    expect(css).toContain('[data-slot="dialog-header"] { top: calc(-1 * var(--dialog-pad)); }');
+    expect(css).toContain('[data-slot="dialog-footer"] { bottom: calc(-1 * var(--dialog-pad)); }');
   });
 });
 
