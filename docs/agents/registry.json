@@ -6423,7 +6423,9 @@
       "goal": "You are the TRANSITION DESIGNER of the glisse design sprint. Load the `motion_designer` skill first. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/sprint-glisse/SPRINT.md fully; they define rules, file ownership, budgets and the PR workflow (branch…",
       "ledger": "Sprint transition designer: overlays, sheets",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-25 22:49",
+      "left_off": "**PR #151**, https://github.com/ArioMoniri/classroombookings/pull/151 (branch `claude/glisse-transitions`, head cfa7d430, label stream/design). It is mergeable. Merge #148 first: my file headers point to the `glisse/LICENSE` it adds. A trial merge with #148, done before my last two small commits, had no conflicts. - **Popovers, menus, selects, tooltips:** your no-animation bug is fixed. The overri…"
     },
     {
       "id": "a2907504d76acbd51",
@@ -6507,7 +6509,9 @@
       "goal": "You are round-6 builder lane BOOK-6. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/BUILDER.md and follow them (slug r6-book, branch claude/r6-book, base origin/claude/gracious-cerf-w1598m). Tickets: issues #43, #89, #139, #125, #146. Your file list…",
       "ledger": "R06 builder BOOK-6",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-25 22:50",
+      "left_off": "BOOK-6: PR #155 is open and mergeable: https://github.com/ArioMoniri/classroombookings/pull/155 (base gracious, 5 commits, 13 files, label flow-loop). All five tickets are fixed in code. Tests are jsdom only; nothing was checked in a browser. - #43 fixed: the confirm button was `disabled` while pending, and the dialog waited for all 11 booking refetches. `kit.tsx` now uses `busy`; the toast and cl…"
     },
     {
       "id": "a995c1ccaa5a9f0a8",
@@ -6604,6 +6608,170 @@
       "status": "finished",
       "finished_at": "2026-12-25 22:46",
       "left_off": "<summary> 1. Primary Request and Intent: I am a subagent: the TRANSITION DESIGNER of the glisse design sprint. The coordinator launched me. The original task: load the `motion_designer` skill (done), read BRIEF.md and SPRINT.md (done), study glisse's sheet, modal, menu and scroll sources (done), and improve how surfaces enter, leave and hand over: - (a) menus, popovers and selects grow out of thei…"
+    },
+    {
+      "id": "ae1622e282f78e8ec",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 22:53",
+      "left_off": "use lighter model for testers and triage"
+    },
+    {
+      "id": "aef9ee6c3a1c1eab4",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 22:58",
+      "left_off": "<summary> 1. Primary Request and Intent: I am the sub-agent for lane **E2E-LOCAL** (coordinator = launching agent). Task: make the pod's Playwright gates (e2e-real-1/2/3) green. Slug `e2e-green`, branch `claude/e2e-green`, base `origin/claude/gracious-cerf-w1598m` (c871cf41 = full sha c871cf4189f1a6b1d71fcabc8a60165672ded035; was still the head when last fetched). The pod's logs are not accessible…"
+    },
+    {
+      "id": "a401dd40462671488",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 22:58",
+      "left_off": "merge the pull requests and start round 7"
+    },
+    {
+      "id": "a1315009974df4dfa",
+      "description": "Clear recorded follow-ups",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 23:02",
+      "scope": "",
+      "goal": "Lane FU-6 of SmartSched: clear the recorded follow-ups. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md first (rules, worktree setup, PR format, Speed section, cached static checks) and follow it. Then read /tmp/claude-0/s/763982244560/scratchpad/FOLLOWUPS.md in full. Many entries were done by…",
+      "ledger": "Clear recorded follow-ups",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "aedbbae0713704cd6",
+      "description": "Roadmap audit part 2",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-25 23:02",
+      "scope": "",
+      "goal": "Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/AUDIT.md and follow it exactly. Input: /tmp/claude-0/s/763982244560/scratchpad/roadmap/part2.txt. Output: /tmp/claude-0/s/763982244560/scratchpad/roadmap/out2.jsonl.",
+      "ledger": "Roadmap audit part 2",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-25 23:06",
+      "left_off": "Output: /tmp/claude-0/s/763982244560/scratchpad/roadmap/out2.jsonl. It has 111 entries, one per input line, with valid JSON; the script check found no missing or extra lines and every evidence path exists. Counts: done 64, open 27, partial 14, decision 4, obsolete 2. Open or partial with value 4 or 5: - L689 (partial, 4), concise README landing page: still 414 lines, keeps a dated \"What is built /…"
+    },
+    {
+      "id": "a6c3955850e1141de",
+      "description": "Roadmap audit part 1",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-25 23:02",
+      "scope": "",
+      "goal": "Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/AUDIT.md and follow it exactly. Input: /tmp/claude-0/s/763982244560/scratchpad/roadmap/part1.txt. Output: /tmp/claude-0/s/763982244560/scratchpad/roadmap/out1.jsonl.",
+      "ledger": "Roadmap audit part 1",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-25 23:06",
+      "left_off": "Audit done: /tmp/claude-0/s/763982244560/scratchpad/roadmap/out1.jsonl has 111 objects, one per input line (the input has 111 entries). A script checked line ids, valid JSON and that evidence paths exist. I only read the code and ran no tests; \"done\" rests on code evidence. Counts: done 41, partial 30, open 24, decision 13, obsolete 3. Open or partial with value 4 or 5 (none is value 5): - L88 par…"
+    },
+    {
+      "id": "a574cd7e306d88e7b",
+      "description": "Roadmap audit part 4",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-25 23:02",
+      "scope": "",
+      "goal": "Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/AUDIT.md and follow it exactly. Input: /tmp/claude-0/s/763982244560/scratchpad/roadmap/part4.txt. Output: /tmp/claude-0/s/763982244560/scratchpad/roadmap/out4.jsonl.",
+      "ledger": "Roadmap audit part 4",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-25 23:05",
+      "left_off": "Audit of part4 is written to /tmp/claude-0/s/763982244560/scratchpad/roadmap/out4.jsonl. A script check passed: all 108 input lines have exactly one object, the JSON is valid and every evidence path exists. Counts: done 50, partial 33, open 23, obsolete 1, decision 1. Open or partial with value 4 or 5: - L4253, helper file router (partial): built and reviewed on a stack, but the owner still has to…"
+    },
+    {
+      "id": "a4eb382fa17b2d81f",
+      "description": "Roadmap audit part 3",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-25 23:02",
+      "scope": "",
+      "goal": "Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/AUDIT.md and follow it exactly. Input: /tmp/claude-0/s/763982244560/scratchpad/roadmap/part3.txt. Output: /tmp/claude-0/s/763982244560/scratchpad/roadmap/out3.jsonl.",
+      "ledger": "Roadmap audit part 3",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-25 23:07",
+      "left_off": "Wrote /tmp/claude-0/s/763982244560/scratchpad/roadmap/out3.jsonl: 111 objects for 111 input lines. A script checked one object per line, valid JSON, and that evidence, test and file paths exist. Counts: done 42, open 25, partial 23, decision 17, obsolete 4. Open or partial with value 4 or 5: - L1043 (open, S): the committed council review fixtures under smartsched/frontend/src/lib/api/__fixtures__…"
+    },
+    {
+      "id": "aa1808546e0e9294d",
+      "description": "Roadmap lane: solver and AI chat",
+      "subagent_type": "solver-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 23:12",
+      "scope": "",
+      "goal": "Lane RM-SOLVE of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and follow it. Worktree wt-rm-solve, branch claude/rm-solver. Items, in this order: L88 (dated partial-week holidays are respected by the solver's week pattern, with a visible explanation for classes that lose…",
+      "ledger": "Roadmap lane: solver and AI chat",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "aa32820992981181c",
+      "description": "Roadmap lane: timetable and studio UI",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 23:12",
+      "scope": "",
+      "goal": "Lane RM-TT of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and follow it. Worktree wt-rm-tt, branch claude/rm-timetable. Items, in this order: L289 (moving a joint lecture moves its partner too, as one action with one undo; small backend part allowed), L68 (a right-click…",
+      "ledger": "Roadmap lane: timetable and studio UI",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a8b7322297a2a1785",
+      "description": "Roadmap lane: importer and exports",
+      "subagent_type": "backend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 23:12",
+      "scope": "",
+      "goal": "Lane RM-IMP of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and follow it. Worktree wt-rm-imp, branch claude/rm-import-export. Items, in this order: L242 (bilingual busy labels in find_room, with the frontend showing the right language), L196 (export: sheets named by dat…",
+      "ledger": "Roadmap lane: importer and exports",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a5f6f6f9faea1314e",
+      "description": "Roadmap lane: language, access, small UI",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 23:12",
+      "scope": "",
+      "goal": "Lane RM-UI of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and follow it. Worktree wt-rm-ui, branch claude/rm-ui. Items, in this order: L197 (find every English string that can reach the Turkish interface, including backend error texts shown as they are, toasts, aria-lab…",
+      "ledger": "Roadmap lane: language, access, small UI",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a93ac14156045b66a",
+      "description": "Replace real names in fixtures",
+      "subagent_type": "backend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 23:12",
+      "scope": "smartsched/backend/tests/fixtures/** (six real xlsx workbooks, universal/* with csv, docx, pdf, png, xlsx, and helper_files), smartsched/frontend fixtures (council_review*.json were done already), and any other tracked text file that repeats those names (tests, docs, frontend tests, recorded API fixtures, scripts). Course codes, rooms, times, sizes and departments stay. Build scripts/privacy/pseud…",
+      "goal": "Lane PRIV of SmartSched: remove real staff names from the committed test data. The repository is public. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and the BRIEF.md it names, and follow them. Worktree wt-priv, branch claude/priv-fixtures. Scope: smartsched/backend/tests/fixtures/*…",
+      "ledger": "Replace real names in fixtures",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "abdec055bef5f6d43",
+      "description": "Roadmap lane: security and roles",
+      "subagent_type": "backend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 23:12",
+      "scope": "",
+      "goal": "Lane RM-SEC of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and follow it. Worktree wt-rm-sec, branch claude/rm-security. You may add migrations; keep one alembic head. Items, in this order: L2573 (row-level security for calendar_connections, notification channel links, …",
+      "ledger": "Roadmap lane: security and roles",
+      "resumed": false,
+      "status": "running"
     }
   ]
 }
