@@ -188,7 +188,7 @@ function Landing() {
     }
   };
   const latest = drafts.data?.items[0]; // newest first (program_drafts.list orders by updated_at desc)
-  const startButton = <Button onClick={() => void start()} disabled={!chosen || busy} aria-busy={busy || undefined} data-testid="wizard-start"><Plus aria-hidden />{t("programWizard.start")}</Button>;
+  const startButton = <Button onClick={() => void start()} disabled={!chosen} busy={busy} data-testid="wizard-start"><Plus aria-hidden />{t("programWizard.start")}</Button>;
   return (
     <div className="flex max-w-3xl flex-col gap-6" data-testid="wizard-landing">
       <PageHeader title={t("programWizard.title")} subtitle={t("programWizard.subtitle")} />

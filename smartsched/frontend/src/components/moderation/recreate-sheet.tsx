@@ -90,7 +90,7 @@ export function RecreateSheet({ open, onOpenChange, termId, baseRunId, staged, s
         {error ? <p role="alert" className="type-footnote text-status-infeasible-fg">{error}</p> : null}
         <SheetFooter className="flex-row justify-end gap-2 p-0">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
-          <Button onClick={() => void start()} disabled={busy} data-testid="recreate-start" aria-busy={busy || undefined}>
+          <Button onClick={() => void start()} busy={busy} data-testid="recreate-start">
             {busy ? t("busy.working") : t("moderation.recreate.start")}
           </Button>
         </SheetFooter>

@@ -358,12 +358,12 @@ function MultiBody({ slotKeys, termId, termEnd, fmt, onClose, onBooked }: { slot
           {t("crbs.common.cancel")}
         </Button>
         {problems === null || problems.length ? (
-          <Button variant="outline" onClick={check} disabled={!selection || dry.isPending || !included.length} data-testid="multi-check" aria-busy={dry.isPending || undefined}>
+          <Button variant="outline" onClick={check} disabled={!selection || !included.length} busy={dry.isPending} data-testid="multi-check">
             <BusyLabel busy={dry.isPending} label={t("busy.checking")}>
             {kind === "recurring" ? t("reserve.multi.previewDates") : t("crbs.multi.check")}</BusyLabel>
           </Button>
         ) : (
-          <Button onClick={confirm} disabled={create.isPending || !included.length} data-testid="multi-confirm" aria-busy={create.isPending || undefined}>
+          <Button onClick={confirm} disabled={!included.length} busy={create.isPending} data-testid="multi-confirm">
             <BusyLabel busy={create.isPending} label={t("busy.saving")}>
             {t("crbs.multi.confirm", { n: wouldCreate ?? included.length })}</BusyLabel>
           </Button>

@@ -170,7 +170,7 @@ export function GenerateStep({ draftId, termId, termCode, p, v, flush, onFix, on
         footer={
           <>
             <Button ref={cancel} variant="ghost" onClick={() => setConfirm(false)}>{t("common.cancel")}</Button>
-            <Button onClick={() => void go()} disabled={busy} aria-busy={busy || undefined} data-testid="generate-go">{busy ? t("programWizard.generate.creating") : goLabel}</Button>
+            <Button onClick={() => void go()} busy={busy} data-testid="generate-go">{busy ? t("programWizard.generate.creating") : goLabel}</Button>
           </>
         }
       >
@@ -258,7 +258,7 @@ export function CommittedView({ draftId, termId, termCode, title, status, create
         <>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             {result?.next === "studio" || !result ? (
-              <Button onClick={() => void solve()} disabled={starting} aria-busy={starting || undefined} data-testid="done-solve">{t("programWizard.done.solve")}</Button>
+              <Button onClick={() => void solve()} busy={starting} data-testid="done-solve">{t("programWizard.done.solve")}</Button>
             ) : null}
             <Button variant="outline" render={<Link href="/moderation?tab=requests" />} nativeButton={false}>{t("programWizard.done.moderation")}</Button>
             <Button variant="ghost" render={<Link href="/programs/new" />} nativeButton={false}>{t("programWizard.done.another")}</Button>
@@ -297,7 +297,7 @@ export function CommittedView({ draftId, termId, termCode, title, status, create
         footer={
           <>
             <Button ref={cancel} variant="ghost" onClick={() => setConfirm(false)}>{t("common.cancel")}</Button>
-            <Button variant="destructive" onClick={() => void undo()} disabled={busy} aria-busy={busy || undefined} data-testid="undo-go">{busy ? t("busy.working") : t("programWizard.done.undo")}</Button>
+            <Button variant="destructive" onClick={() => void undo()} busy={busy} data-testid="undo-go">{busy ? t("busy.working") : t("programWizard.done.undo")}</Button>
           </>
         }
       >

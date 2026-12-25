@@ -227,7 +227,7 @@ function PasteDialog({ draftId, open, onOpenChange, existing, onInsert }: { draf
               {t("programWizard.courses.insert", { n: rows.length })}
             </Button>
           ) : (
-            <Button disabled={!text.trim() || busy} onClick={() => void read()} aria-busy={busy || undefined} data-testid="paste-read">
+            <Button disabled={!text.trim()} busy={busy} onClick={() => void read()} data-testid="paste-read">
               {busy ? t("busy.checking") : t("programWizard.courses.read")}
             </Button>
           )}
@@ -852,7 +852,7 @@ export function PrecheckPanel({ draftId, result, onResult, onFix, disabled }: { 
     <section className="flex flex-col gap-2 rounded-xl border border-hairline p-3" aria-labelledby="precheck-title" data-testid="precheck-panel">
       <div className="flex flex-wrap items-center gap-2">
         <h3 id="precheck-title" className="min-w-0 flex-1 type-headline">{t("programWizard.precheck.studio")}</h3>
-        <Button size="sm" variant="outline" className={TOUCH} onClick={() => void run()} disabled={busy || disabled} aria-busy={busy || undefined} data-testid="precheck-run">
+        <Button size="sm" variant="outline" className={TOUCH} onClick={() => void run()} disabled={disabled} busy={busy} data-testid="precheck-run">
           {busy ? t("busy.checking") : t("programWizard.precheck.run")}
         </Button>
       </div>
