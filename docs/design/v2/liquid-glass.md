@@ -5,6 +5,10 @@ Owner: design-pro (liquid-glass v2) · Status: v2.0 (2026-10-08) · Supersedes: 
 [`motion.md`](motion.md), which **owns motion**. This file owns **material, colour, type, shape and
 fallbacks**. Research is in [`references.md`](references.md) (46 Mobbin screens and flows).
 
+> **Retuned 2026-12** by [`../v3/glisse-sprint-2026-12.md`](../v3/glisse-sprint-2026-12.md), which wins where they differ:
+> grain and sheen are gone, only `thick` and `chrome` blur (20 px), `regular` is solid content, the sidebar is a tint on
+> the scene, hairlines are `--line` wide, and the lit rim (§4 `--glass-edge`) follows glisse.
+
 Implementation:
 
 - `smartsched/frontend/src/app/globals.css`: every token and utility below, parsed by the contrast gate

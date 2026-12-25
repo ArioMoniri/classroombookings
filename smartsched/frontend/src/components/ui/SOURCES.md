@@ -58,6 +58,18 @@ beUI tooltip/status-bar), `lottie-react@^3.1.2` (MIT, for EmptyState and the sig
 | `field-styles.ts` | shared filled-field surface | Apple text fields |
 | `motion-presets.ts` | aliases of `@/lib/motion` springs | `@/lib/motion` = verbatim copy of `.claude/skills/motion_designer/references/motion-tokens.ts` |
 
+## glisse (Liquid Glass for the web), design sprint 2026-12
+
+https://github.com/0kzh/glisse, commit 91ea5e9, MIT © 2026 Kelvin Zhang, licence text in `glisse/LICENSE`. Adapted, not installed.
+
+| File | From glisse | Changes |
+|---|---|---|
+| `glisse/refraction.ts` | `internal/lens.ts` (bezel, displacement maps, backdrop filter graph) | rounded boxes only; no dispersion, light or WebKit path; loaded on demand |
+| `glisse/use-glass-refraction.ts` | `internal/refraction.ts` `useRefraction` | rewritten for one capsule: fits when idle, plain frost while the size changes |
+| `glisse/refraction-switch.ts` | `refractsBackdrop`, `flat` | page-wide switch plus our pointer, transparency and contrast gates |
+| `glisse/material.css` | `styles.css` (glass within glass, corner shapes) | our slots and tokens |
+| `app/globals.css` `--glass-edge`, `--bevel`, `--line`, `--mat-*-filter` | `rimMap`, `--lg-edge`, `--lg-blur` | the measured rim light as two inset shadows; frost 20 px over our AA tints |
+
 ## Reference only (nothing copied)
 
 | Site | Why | What we used |
