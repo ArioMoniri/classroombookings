@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { pageActionsCapsule } from "@/components/admin/kit";
 import { PageHeader } from "@/components/common/page-header";
 import { Alert } from "@/components/ui/alert";
+import { busyProps } from "@/components/ui/busy-label";
 import { Button, IconButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TermSelect } from "@/components/common/term-create";
@@ -129,6 +130,16 @@ function Preview({ p, v, termCode }: { p: Payload; v: Validation; termCode: stri
 
 /* ------------------------------------------------------------------ landing (drafts + committed) */
 
+/**
+ * The draft the user just opened from the landing ("Başla", "Devam et", a draft's row): the control they pressed is
+ * gone with the landing, so the wizard focuses its step heading once it has mounted (#141). Not on a fresh page load,
+ * where the focus belongs at the top of the page.
+ */
+let openedFromLanding: number | null = null;
+const openFromLanding = (id: number) => {
+  openedFromLanding = id;
+};
+
 /** Where a draft row (and the phone "continue" capsule) opens: a draft at the step it was left on, else read-only. */
 export function draftHref(d: DraftListItem): string {
   return `/programs/new/${d.id}${d.status === "draft" ? `?step=${parseStep(d.step)}` : ""}`;
@@ -146,7 +157,7 @@ function DraftRow({ d, onDelete }: { d: DraftListItem; onDelete?: () => void }) 
           {[d.term_code, d.status === "draft" ? t("programWizard.resumeAt", { step: t(`programWizard.step.${step}`) }) : t(`programWizard.status.${d.status}`), t("programWizard.landing.rowCounts", { courses: d.summary.courses, sections: d.summary.sections }), when].filter(Boolean).join(" · ")}
         </span>
       </span>
-      <Button size="sm" variant="secondary" className="max-md:h-11" render={<Link href={draftHref(d)} />} nativeButton={false} data-testid="draft-open">
+      <Button size="sm" variant="secondary" className="max-md:h-11" render={<Link href={draftHref(d)} onClick={() => openFromLanding(d.id)} />} nativeButton={false} data-testid="draft-open">
         {d.status === "draft" ? t("programWizard.resume") : t("programWizard.landing.view")}
       </Button>
       {onDelete ? <IconButton size="sm" className="max-md:size-11" label={t("programWizard.forget", { name: d.title || "—" })} onClick={onDelete}><Trash2 aria-hidden /></IconButton> : null}
@@ -167,11 +178,12 @@ function Landing() {
   const [busy, setBusy] = useState(false);
   const chosen = termId || (sorted[0] ? String(sorted[0].id) : "");
   const start = async () => {
-    if (!chosen) return;
+    if (!chosen || busy) return;
     setBusy(true);
     try {
       const d = await draftsApi.create(Number(chosen), newPayload() as unknown as Record<string, unknown>, "program");
       void qc.invalidateQueries({ queryKey: ["program-drafts", "list"] });
+      openFromLanding(d.id);
       router.push(`/programs/new/${d.id}?step=program`);
     } catch (e) {
       toast.error(errorText(e, lang));
@@ -188,7 +200,7 @@ function Landing() {
     }
   };
   const latest = drafts.data?.items[0]; // newest first (program_drafts.list orders by updated_at desc)
-  const startButton = <Button onClick={() => void start()} disabled={!chosen} busy={busy} data-testid="wizard-start"><Plus aria-hidden />{t("programWizard.start")}</Button>;
+  const startButton = <Button onClick={() => void start()} {...busyProps(busy, !chosen)} data-testid="wizard-start"><Plus aria-hidden />{t("programWizard.start")}</Button>;
   return (
     <div className="flex max-w-3xl flex-col gap-6" data-testid="wizard-landing">
       <PageHeader title={t("programWizard.title")} subtitle={t("programWizard.subtitle")} />
@@ -218,7 +230,7 @@ function Landing() {
         {latest ? (
           // phones and tablets only: the rows stay the way to every draft; this is the one thumb-reach action
           <div data-slot="page-actions" className={cn(pageActionsCapsule, "lg:hidden")}>
-            <Button render={<Link href={draftHref(latest)} />} nativeButton={false} aria-label={t("programWizard.landing.resumeLatestLabel", { name: latest.title || t("programWizard.preview.noName") })} data-testid="draft-resume">
+            <Button render={<Link href={draftHref(latest)} onClick={() => openFromLanding(latest.id)} />} nativeButton={false} aria-label={t("programWizard.landing.resumeLatestLabel", { name: latest.title || t("programWizard.preview.noName") })} data-testid="draft-resume">
               {t("programWizard.landing.resumeLatest")}
             </Button>
           </div>
@@ -288,6 +300,12 @@ function WizardBody({ initial }: { initial: DraftOut }) {
     router.replace(`/programs/new/${draft.id}?step=${next}`, { scroll: false });
     window.requestAnimationFrame(() => heading.current?.focus());
   };
+
+  useEffect(() => {
+    const opened = openedFromLanding === initial.id;
+    openedFromLanding = null;
+    if (opened) heading.current?.focus();
+  }, [initial.id]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -391,7 +409,7 @@ function WizardBody({ initial }: { initial: DraftOut }) {
             <summary className="min-h-11 cursor-pointer content-center type-callout font-semibold md:min-h-8">{t("programWizard.preview.label")}</summary>
             <Preview p={p} v={v} termCode={termCode} />
           </details>
-          <h2 id="wizard-step-title" ref={heading} tabIndex={-1} className="type-title-2 outline-hidden">
+          <h2 id="wizard-step-title" ref={heading} tabIndex={-1} className="rounded-sm type-title-2 outline-hidden focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-solid focus-visible:outline-(--focus)">
             {idx + 1}. {t(`programWizard.step.${step}`)}
           </h2>
           {overwritten.length ? (

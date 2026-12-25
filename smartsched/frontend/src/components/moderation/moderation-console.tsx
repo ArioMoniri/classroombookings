@@ -13,7 +13,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePhone, useTouchList } from "./use-media";
 import { PageHeader } from "@/components/common/page-header";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { pageActionsCapsule, SectionTitle } from "@/components/admin/kit";
 import { MyRequests as RoomRequests } from "@/components/approvals/my-requests";
 import { useBookingFormat } from "@/components/bookings/use-booking-format";
@@ -33,6 +33,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { pct } from "@/lib/i18n/turkish";
 import { springs, tween, useReduce } from "@/lib/motion";
 import { usePermissions } from "@/lib/permissions";
+import { cn } from "@/lib/utils";
 import { useHydrated } from "@/lib/use-hydrated";
 import { ClassesTab } from "./classes-tab";
 import { MatchingInspector } from "./matching-inspector";
@@ -535,6 +536,7 @@ const termChoiceLabel = (o: MyTermChoice, pendingText: (n: number) => string) =>
 
 export function MyRequests() {
   const { t, locale, n } = useI18n();
+  const { can } = usePermissions();
   const lang = locale === "tr" ? "tr" : "en";
   // GET /moderation/me: the linked instructor, the visibility and the current term (no 403 probe, no planning reads)
   const me = useModerationMe();
@@ -605,6 +607,33 @@ export function MyRequests() {
       </div>
     ) : null;
   const own = me.data?.instructor_id ?? ownInstructorId(items);
+  // #127: a placed class opens on the timetable: a planner's calendar on the teacher's own week, or Derslerim for an
+  // academician (/timetable needs planning.view). An unplaced class is on neither, so it offers nothing to open.
+  const classHref = (m: Matching): string | null => {
+    if (!m.assigned) return null;
+    if (!can("planning.view")) return "/my-classes";
+    const p = new URLSearchParams({ lens: "week", day: String(m.assigned.day) });
+    if (own) p.set("subject", `instructor:${own}`);
+    if (q.data?.run_id) p.set("run", String(q.data.run_id));
+    return `/timetable?${p.toString()}`;
+  };
+  const openLink = (m: Matching) => {
+    const href = classHref(m);
+    if (!href) return null;
+    return (
+      // the row's own click and the grid's Enter open the wish sheet: the link keeps both to itself
+      <Link
+        href={href}
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "pointer-coarse:min-w-11")}
+        aria-label={`${t("common.open")}: ${[m.label, sessionText(m)].filter(Boolean).join(" · ")}`}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.key === "Enter" && e.stopPropagation()}
+        data-testid="mine-class-open"
+      >
+        {t("common.open")}
+      </Link>
+    );
+  };
   // P19-T2 "Tercih ekle": from the header (any of my classes) or from a class's row (that class preselected)
   const canWish = Boolean(me.data?.can_add_preference) && items.length > 0;
   const [wishFor, setWishFor] = useState<number[] | null>(null);
@@ -634,7 +663,7 @@ export function MyRequests() {
           ) : null
         }
       />
-      <RoomRequests fmt={fmt} testId="my-room-requests" />
+      <RoomRequests fmt={fmt} testId="my-room-requests" openInBookings />
       {hasRoomRequests && linked ? <SectionTitle id="mine-courses">{t("moderation.mine.courses")}</SectionTitle> : null}
       {termSwitch}
       {me.isLoading ? (
@@ -666,7 +695,7 @@ export function MyRequests() {
             tabRows
             columns={[
               { id: "course", header: t("moderation.col.course"), width: "minmax(7rem,0.8fr)", cell: courseCell, wrap: true },
-              { id: "pair", header: t("moderation.col.pair"), width: "minmax(16rem,3fr)", cell: (m) => <span data-testid="mine-pair">{`${requestedText(m, lang)} → ${m.assigned ? placeText(m.assigned, lang) : "—"}`}</span>, wrap: true },
+              { id: "pair", header: t("moderation.col.pair"), width: "minmax(16rem,3fr)", cell: (m) => <span className="flex items-center justify-between gap-2"><span className="min-w-0" data-testid="mine-pair">{`${requestedText(m, lang)} → ${m.assigned ? placeText(m.assigned, lang) : "—"}`}</span>{openLink(m)}</span>, wrap: true },
               { id: "verdict", header: t("moderation.col.verdict"), width: "10rem", cell: (m) => <VerdictBadge verdict={m.verdict} text={m.verdict_text} planner={m.source === "planner"} /> },
               { id: "reason", header: t("moderation.col.reason"), width: "minmax(6rem,1.2fr)", cell: (m) => reasonText(m.reason, lang) || "—", wrap: true },
               { id: "wish", header: t("moderation.col.wish"), width: "6.5rem", cell: wishCell },
@@ -680,10 +709,13 @@ export function MyRequests() {
                 <div className="flex items-center justify-between gap-2"><span className="type-headline">{m.label}{sessionText(m) ? <span className="ml-1 type-caption font-normal text-label-2" data-testid="mine-session"> · {sessionText(m)}</span> : null}</span><VerdictBadge verdict={m.verdict} text={m.verdict_text} /></div>
                 <span className="type-footnote text-label-2">{requestedText(m, lang)} → {m.assigned ? placeText(m.assigned, lang) : "—"}</span>
                 {m.reason ? <span className="type-footnote text-label-2">{t("moderation.inspector.reason")}: {reasonText(m.reason, lang)}</span> : null}
-                {canWish ? (
-                  <span className="mt-1 flex min-h-11 items-center justify-between gap-2 type-footnote text-tint-text">
-                    {m.teacher_preferences.length ? wishCell(m) : <span />}
-                    <span className="inline-flex items-center gap-1 font-semibold"><Plus className="size-3.5" aria-hidden />{t("moderation.wish.add")}</span>
+                {canWish || m.assigned ? (
+                  <span className="mt-1 flex min-h-11 flex-wrap items-center justify-between gap-2 type-footnote text-tint-text">
+                    {canWish && m.teacher_preferences.length ? wishCell(m) : <span />}
+                    <span className="inline-flex items-center gap-3">
+                      {canWish ? <span className="inline-flex items-center gap-1 font-semibold"><Plus className="size-3.5" aria-hidden />{t("moderation.wish.add")}</span> : null}
+                      {openLink(m)}
+                    </span>
                   </span>
                 ) : null}
               </div>
