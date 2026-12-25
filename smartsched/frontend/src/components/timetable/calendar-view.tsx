@@ -53,7 +53,7 @@ import { useRememberedWeek, useWorkspaceUser } from "@/components/shell/workspac
 import { NativeSelect } from "@/components/ui/native-select";
 import { DEFAULT_ROOM_SORT, ROOM_SORTS, isRoomSort, readRoomSort, sortRooms, writeRoomSort, type RoomSort } from "./model/room-sort";
 import { buildIcs, icsNow } from "./model/ics";
-import { densityFromPersonal, lensDirection, lensForKey, parseViewState, serializeViewState, weekInRun, type Lens, type Subject, type ViewState } from "./model/view-state";
+import { densityFromPersonal, lensDirection, lensForKey, openingWeek, parseViewState, serializeViewState, type Lens, type Subject, type ViewState } from "./model/view-state";
 import { useCalendarActions } from "./use-calendar-actions";
 import { downloadExport } from "./export-download";
 import { useCalendarData } from "./use-calendar-data";
@@ -213,7 +213,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   // while they differ (T2)
   // per user: the week last looked at in this run (localStorage; the model exists only after hydration)
   const [rememberedWeek, rememberWeek] = useRememberedWeek(runId);
-  const liveWeek = vs.week ?? (model && rememberedWeek !== undefined && allWeeks.includes(rememberedWeek) ? rememberedWeek : weekInRun(runWeeks, allWeeks, todayPos?.week ?? null));
+  const liveWeek = openingWeek({ requested: vs.week, remembered: rememberedWeek, runWeeks, allWeeks, today: todayPos?.week ?? null });
   const liveDay = vs.day || (todayPos && todayPos.week === liveWeek ? todayPos.day : 1);
   // FLT R4 #101: the Excel export is a fetch + blob download with a busy state and the backend's own refusal text,
   // never a new tab; one export at a time
