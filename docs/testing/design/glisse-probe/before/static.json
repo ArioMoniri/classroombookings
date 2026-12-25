@@ -1,6 +1,6 @@
 {
  "base": "http://127.0.0.1:3620",
- "at": "2026-12-25T22:31:14.412Z",
+ "at": "2026-12-25T22:40:55.491Z",
  "rows": [
   {
    "screen": "01-login",
@@ -252,9 +252,9 @@
     "n": 50
    },
    "cls": {
-    "total": 0.0659,
+    "total": 0.0175,
     "top": [
-     "0.059 dashboard-hero+DIV",
+     "0.010 dashboard-hero+DIV",
      "0.005 sidebar-glass-content+sidebar-glass-footer"
     ]
    },
@@ -271,77 +271,77 @@
    "contrast": {
     "light": {
      "n": 54,
-     "fail": 16,
+     "fail": 0,
      "worst": [
       {
-       "text": "15:10",
-       "on": "dashboard-hero",
-       "size": 12,
-       "c": 2.46,
+       "text": "Özet",
+       "on": "sidebar-glass",
+       "size": 13,
+       "c": 5.31,
        "need": 4.5,
-       "ok": false
+       "ok": true
       },
       {
-       "text": "%40",
-       "on": "dashboard-hero",
-       "size": 12,
-       "c": 2.49,
+       "text": "Sıradaki: Kurum adı ve saat ",
+       "on": "sidebar-glass",
+       "size": 11,
+       "c": 5.98,
        "need": 4.5,
-       "ok": false
+       "ok": true
       },
       {
-       "text": "%50",
-       "on": "dashboard-hero",
+       "text": "Ders dönemi",
+       "on": "sidebar-glass",
        "size": 12,
-       "c": 2.49,
+       "c": 6.03,
        "need": 4.5,
-       "ok": false
+       "ok": true
       },
       {
-       "text": "16:50",
+       "text": "Raporu aç",
        "on": "dashboard-hero",
-       "size": 12,
-       "c": 2.5,
+       "size": 14,
+       "c": 6.39,
        "need": 4.5,
-       "ok": false
+       "ok": true
       }
      ]
     },
     "dark": {
      "n": 54,
-     "fail": 17,
+     "fail": 1,
      "worst": [
       {
-       "text": "15:10",
-       "on": "dashboard-hero",
-       "size": 12,
-       "c": 1.96,
+       "text": "Özet",
+       "on": "sidebar-glass",
+       "size": 13,
+       "c": 4.47,
        "need": 4.5,
        "ok": false
       },
       {
-       "text": "10:10",
-       "on": "dashboard-hero",
+       "text": "Ders dönemi",
+       "on": "sidebar-glass",
        "size": 12,
-       "c": 2.15,
+       "c": 4.89,
        "need": 4.5,
-       "ok": false
+       "ok": true
       },
       {
-       "text": "21:20",
-       "on": "dashboard-hero",
-       "size": 12,
-       "c": 2.15,
+       "text": "Sıradaki: Kurum adı ve saat ",
+       "on": "sidebar-glass",
+       "size": 11,
+       "c": 5.88,
        "need": 4.5,
-       "ok": false
+       "ok": true
       },
       {
-       "text": "%40",
+       "text": "Ders saatine göre kullanılan",
        "on": "dashboard-hero",
        "size": 12,
-       "c": 2.17,
+       "c": 5.88,
        "need": 4.5,
-       "ok": false
+       "ok": true
       }
      ]
     }
@@ -358,7 +358,7 @@
     "osNames": [],
     "app": 0
    },
-   "load": 18.27
+   "load": 13.78
   },
   {
    "screen": "02-dashboard",
@@ -414,7 +414,7 @@
        "text": "Özet",
        "on": "chrome",
        "size": 11,
-       "c": 5.53,
+       "c": 5.57,
        "need": 4.5,
        "ok": true
       },
@@ -490,7 +490,7 @@
     "osNames": [],
     "app": 0
    },
-   "load": 18.27
+   "load": 13.78
   },
   {
    "screen": "02-my-bookings",

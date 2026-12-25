@@ -3,7 +3,7 @@
 //   --part style   distinct corner radii, outlined shapes and controls in the first viewport (load-proof)
 //   --part timing  interaction settle time, frames, long tasks (one page at a time, --repeat 3; needs a quiet host: load1 < 2)
 // Writes <out>/static.json, <out>/timing.json and prints Markdown tables. Nothing is saved in the app.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { args, launch, load1, open, ready, signIn } from "./lib.mjs";
@@ -86,7 +86,7 @@ function glassTextIn() {
     if (!top || !(e.contains(top) || top.contains(e))) continue;
     let op = 1; for (let p = e; p; p = p.parentElement) op *= +getComputedStyle(p).opacity;
     const c = getComputedStyle(e);
-    out.push({ text: n.data.trim().replace(/\d{5,}/g, "#").slice(0, 28), color: c.color, op, size: parseFloat(c.fontSize), bold: +c.fontWeight >= 700, on: g.dataset.testid || g.dataset.slot || g.dataset.glass || g.tagName.toLowerCase(), x: r.x, y: r.y, w: r.width, h: r.height });
+    out.push({ text: n.data.trim().replace(/\d{5,}/g, "#").slice(0, 28), color: e instanceof SVGElement ? c.fill : c.color, op, size: parseFloat(c.fontSize), bold: +c.fontWeight >= 700, on: g.dataset.testid || g.dataset.slot || g.dataset.glass || g.tagName.toLowerCase(), x: r.x, y: r.y, w: r.width, h: r.height });
   }
   return out;
 }
@@ -119,7 +119,7 @@ async function contrastIn([png, runs, dsf]) {
 /** Text on glass of one page as it is now: the colours, then the pixels behind them with every glyph hidden. */
 async function contrast(page, blank) {
   const runs = await page.evaluate(glassTextIn);
-  const hide = await page.addStyleTag({ content: "*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important;transition:none!important}" });
+  const hide = await page.addStyleTag({ content: "*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important;transition:none!important}svg text,svg tspan{fill:transparent!important}" });
   const png = (await page.screenshot({ animations: "disabled" })).toString("base64");
   await hide.evaluate((e) => e.remove());
   const c = await blank.evaluate(contrastIn, [png, runs, 1]);
@@ -155,6 +155,12 @@ async function focusRing(page, stops) {
     if (r.vis) res.visible += 1; else res.missing.push(r.name);
   }
   return res;
+}
+
+/** With --only, the rows of the last full run that this one did not measure again. */
+function previous(file, rows) {
+  const f = `${a.out}/${file}`;
+  return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")).rows.filter((o) => !rows.some((r) => r.screen === o.screen && r.who === o.who && r.vp === o.vp)) : [];
 }
 
 async function staticPart() {
@@ -210,6 +216,7 @@ async function staticPart() {
     await blankCtx.close();
   };
   await Promise.all(Array.from({ length: +a.jobs }, worker));
+  if (a.only) rows.push(...previous("static.json", rows));
   rows.sort((x, y) => (x.screen + x.who + x.vp).localeCompare(y.screen + y.who + y.vp));
   writeFileSync(`${a.out}/static.json`, JSON.stringify({ base: a.base, at: new Date().toISOString(), rows }, null, 1));
   console.log("| Screen | Role | View | Glass surfaces | Nested | Min target px (under 44) | Contrast fails light / dark | Focus ring | CLS | First-load JS kB (all) | Load |\n|---|---|---|---|---|---|---|---|---|---|---|");
@@ -250,6 +257,7 @@ async function stylePart() {
     console.log(`| ${s.id} | ${who} | ${vp} | ${r.distinct} | ${Object.entries(r.radii).map((x) => x.join(": ")).join(", ")} | ${r.outlined} | ${r.controls} |`);
     await ctx.close();
   }
+  if (a.only) rows.push(...previous("style.json", rows));
   writeFileSync(`${a.out}/style.json`, JSON.stringify({ base: a.base, at: new Date().toISOString(), rows }, null, 1));
 }
 
@@ -260,35 +268,40 @@ window.__sh=[];new PerformanceObserver(l=>{for(const e of l.getEntries())window.
 // watch(selectors): from the next input event on, sample the last match of each selector once per frame
 window.__watch=(sels,types,ms)=>{const S={t0:null,f:[],decl:0};window.__S=S;let done;S.p=new Promise(r=>done=r);
  const snap=()=>sels.map(s=>{const l=document.querySelectorAll(s);const e=l[l.length-1];if(!e)return null;const r=e.getBoundingClientRect(),c=getComputedStyle(e);return[r.x,r.y,r.width,r.height,+c.opacity*100]});
+ // the resting picture is taken now: :active already applies when the pointerdown handler runs
+ const base=snap();
  const loop=t=>{S.f.push([t,snap()]);for(const x of document.getAnimations()){const k=x.effect&&x.effect.getComputedTiming();if(k&&isFinite(k.endTime)&&k.endTime<2000){const n=x.effect.target;if(n&&sels.some(s=>n.closest&&n.closest(s)))S.decl=Math.max(S.decl,k.endTime)}}
   if(performance.now()-S.t0<ms)requestAnimationFrame(loop);else done()};
- const on=e=>{if(S.t0!==null)return;S.t0=e.timeStamp;S.f.push([e.timeStamp,snap()]);for(const y of types)removeEventListener(y,on,true);requestAnimationFrame(loop)};
+ const on=e=>{if(S.t0!==null)return;S.t0=e.timeStamp;S.f.push([e.timeStamp,base]);for(const y of types)removeEventListener(y,on,true);requestAnimationFrame(loop)};
  for(const y of types)addEventListener(y,on,{capture:true,passive:true})};
 window.__read=async()=>{const S=window.__S;await S.p;let first=null,last=null,moves=0;const diff=(p,q)=>{if(!p&&!q)return false;if(!p||!q)return true;return p.some((v,i)=>Math.abs(v-q[i])>(i===4?1:.4))};
  for(let i=1;i<S.f.length;i++){if(S.f[i][1].some((v,k)=>diff(v,S.f[i-1][1][k]))){moves++;first??=S.f[i][0];last=S.f[i][0]}}
  const end=(last??S.t0)+50,g=[];for(let i=2;i<S.f.length&&S.f[i-1][0]<=end;i++)g.push(S.f[i][0]-S.f[i-1][0]);
  const lt=window.__lt.filter(x=>x[0]+x[1]>=S.t0&&x[0]<=end),sh=window.__sh.filter(x=>x[0]>=S.t0&&x[0]<=S.t0+1500);
- return{first:first===null?null:Math.round(first-S.t0),settle:last===null?0:Math.round(last-S.t0),moves,declared:Math.round(S.decl),over20:g.filter(x=>x>20).length,frames:g.length,worst:Math.round(Math.max(0,...g)),long:lt.length,longMs:Math.round(lt.reduce((n,x)=>n+x[1],0)),shift:+sh.reduce((n,x)=>n+x[1],0).toFixed(4)}}})();`;
+ return{first:first===null?null:Math.max(0,Math.round(first-S.t0)),settle:last===null?0:Math.max(0,Math.round(last-S.t0)),moves,declared:Math.round(S.decl),over20:g.filter(x=>x>20).length,frames:g.length,worst:Math.round(Math.max(0,...g)),long:lt.length,longMs:Math.round(lt.reduce((n,x)=>n+x[1],0)),shift:+sh.reduce((n,x)=>n+x[1],0).toFixed(4)}}})();`;
 
 const CLICK = ["pointerdown"], KEY = ["keydown"], UP = ["pointerup"];
 const tid = (x) => `[data-testid=${x}]`;
+/** the visible one: the shell renders some controls twice (phone and desktop) */
+const vis = (p, x) => p.locator(tid(x)).filter({ visible: true }).first();
 /** Each interaction: the page it needs, what to watch, the input, and how to undo it for the next repeat. */
 const INTERACTIONS = [
-  { id: "press in", vp: "desktop", route: "/admin", watch: [tid("admin-export")], on: CLICK, prep: (p) => p.locator(tid("admin-export")).scrollIntoViewIfNeeded().then(() => p.locator(tid("admin-export")).hover()), act: (p) => p.mouse.down(), undo: async (p) => { await p.mouse.move(2, 2); await p.mouse.up(); } },
-  { id: "tabs", vp: "desktop", route: "/settings", watch: ["[data-slot=tabs-indicator]", "[data-slot=tabs-content]"], on: CLICK, act: (p) => p.locator(tid("tab-gorunum")).click(), undo: (p) => p.locator("[role=tab]").first().click() },
-  { id: "menu", vp: "desktop", route: "/settings", watch: ["[data-slot=dropdown-menu-content]"], on: CLICK, act: (p) => p.locator(tid("user-menu")).click(), undo: (p) => p.keyboard.press("Escape") },
-  { id: "popover", vp: "desktop", route: "/bookings", watch: ["[data-slot=popover-content]"], on: CLICK, act: (p) => p.locator(tid("date-picker-trigger")).click(), undo: (p) => p.keyboard.press("Escape") },
+  // pressed, then released outside the button, so it never fires
+  { id: "press in", vp: "desktop", route: "/bookings", watch: [tid("bookings-quick-reserve")], on: CLICK, prep: (p) => vis(p, "bookings-quick-reserve").hover(), act: (p) => p.mouse.down(), undo: async (p) => { await p.mouse.move(700, 850); await p.mouse.up(); } },
+  { id: "tabs", vp: "desktop", route: "/settings", watch: ["[data-slot=tabs-indicator]", "[data-slot=tabs-content]"], on: CLICK, act: (p) => vis(p, "tab-gorunum").click(), undo: (p) => p.locator("[role=tab]").first().click() },
+  { id: "menu", vp: "desktop", route: "/settings", watch: ["[data-slot=dropdown-menu-content]"], on: CLICK, act: (p) => vis(p, "user-menu").click(), undo: (p) => p.keyboard.press("Escape") },
+  { id: "popover", vp: "desktop", route: "/bookings", watch: ["[data-slot=popover-content]"], on: CLICK, act: (p) => vis(p, "date-picker-trigger").click(), undo: (p) => p.keyboard.press("Escape") },
   { id: "palette", vp: "desktop", route: "/settings", warm: true, watch: ["[data-slot=dialog-content]"], on: KEY, act: (p) => p.keyboard.press("Control+k"), undo: (p) => p.keyboard.press("Escape") },
-  { id: "dialog", vp: "desktop", route: "/admin/rooms?tab=rooms", warm: true, watch: ["[data-slot=dialog-content]", "[data-slot=dialog-overlay]"], on: CLICK, act: (p) => p.locator(tid("room-new")).click(), undo: (p) => p.keyboard.press("Escape") },
-  { id: "dialog close", vp: "desktop", route: "/admin/rooms?tab=rooms", watch: ["[data-slot=dialog-content]"], on: KEY, prep: (p) => p.locator(tid("room-new")).click(), act: (p) => p.keyboard.press("Escape") },
-  { id: "switch", vp: "desktop", route: "/admin/rooms?tab=rooms", watch: ["[data-slot=dialog-content] [data-slot=switch-thumb]"], on: CLICK, prep: async (p) => { if (!(await p.locator("[data-slot=dialog-content]").count())) await p.locator(tid("room-new")).click(); }, act: (p) => p.locator("[data-slot=dialog-content] [data-slot=switch]").click() },
-  { id: "route change", vp: "desktop", route: "/settings", watch: ["main h1"], on: CLICK, ms: 2500, act: (p) => p.locator(tid("nav-hub-overview")).click(), undo: (p) => p.goto(a.base + "/settings").then(() => ready(p)) },
-  { id: "bottom sheet", vp: "phone", route: "/bookings", warm: true, watch: ["[data-slot=sheet-content]", "[data-slot=sheet-overlay]"], on: CLICK, act: (p) => p.locator(tid("filters-open")).tap(), undo: (p) => p.keyboard.press("Escape") },
+  { id: "dialog", vp: "desktop", route: "/admin/rooms?tab=rooms", warm: true, watch: ["[data-slot=dialog-content]", "[data-slot=dialog-overlay]"], on: CLICK, act: (p) => vis(p, "room-new").click(), undo: (p) => p.keyboard.press("Escape") },
+  { id: "dialog close", vp: "desktop", route: "/admin/rooms?tab=rooms", watch: ["[data-slot=dialog-content]"], on: KEY, prep: (p) => vis(p, "room-new").click(), act: (p) => p.keyboard.press("Escape") },
+  { id: "switch", vp: "desktop", route: "/admin/rooms?tab=rooms", watch: ["[data-slot=dialog-content] [data-slot=switch-thumb]"], on: CLICK, prep: async (p) => { if (!(await p.locator("[data-slot=dialog-content]").count())) await vis(p, "room-new").click(); }, act: (p) => p.locator("[data-slot=dialog-content] [data-slot=switch]").click() },
+  { id: "route change", vp: "desktop", route: "/settings", watch: ["main h1"], on: CLICK, ms: 2500, act: (p) => vis(p, "nav-hub-overview").click(), undo: (p) => p.goto(a.base + "/settings").then(() => ready(p)) },
+  { id: "bottom sheet", vp: "phone", route: "/bookings", warm: true, watch: ["[data-slot=sheet-content]", "[data-slot=sheet-overlay]"], on: CLICK, act: (p) => vis(p, "filters-open").tap(), undo: (p) => p.keyboard.press("Escape") },
   { id: "segmented", vp: "phone", route: "/dashboard", watch: ["[data-slot=segmented-control] [data-slot=segmented-thumb]"], on: CLICK, prep: (p) => p.locator("[data-slot=segmented-control]").last().scrollIntoViewIfNeeded(), act: async (p) => { const l = p.locator("[data-slot=segmented-control]").last().locator("[role=tab],[role=radio],button"); const n = await l.count(); for (let i = 0; i < n; i += 1) if ((await l.nth(i).getAttribute("aria-selected")) !== "true" && (await l.nth(i).getAttribute("aria-checked")) !== "true") return l.nth(i).tap(); } },
   { id: "sheet drag, snap back", vp: "phone", route: "/bookings", watch: ["[data-slot=sheet-content]"], on: UP, prep: openSheet, act: (p, c) => drag(p, c, 0.15) },
   { id: "sheet drag, dismiss", vp: "phone", route: "/bookings", watch: ["[data-slot=sheet-content]"], on: UP, prep: openSheet, act: (p, c) => drag(p, c, 0.45) },
 ];
-async function openSheet(p) { if (!(await p.locator("[data-slot=sheet-content]").count())) { await p.locator(tid("filters-open")).tap(); await p.waitForTimeout(700); } }
+async function openSheet(p) { if (!(await p.locator("[data-slot=sheet-content]").count())) { await vis(p, "filters-open").tap(); await p.waitForTimeout(700); } }
 /** A finger on the grabber, moved `part` of the sheet height in 16 steps, then lifted. The samples start at the lift. */
 async function drag(p, c, part) {
   const g = await p.locator("[data-slot=sheet-grabber]").boundingBox(), h = (await p.locator("[data-slot=sheet-content]").boundingBox()).height;
@@ -304,7 +317,7 @@ async function timingPart() {
   const rows = [];
   for (const motion of ["normal", "reduced"]) {
     let cur = null;
-    for (const it of INTERACTIONS.filter((x) => !a.only || x.id.includes(a.only))) {
+    for (const it of INTERACTIONS.filter((x) => !a.only || a.only.split(",").some((o) => x.id.includes(o)))) {
       const key = it.vp + it.route;
       if (cur?.key !== key) {
         await cur?.ctx.close();
