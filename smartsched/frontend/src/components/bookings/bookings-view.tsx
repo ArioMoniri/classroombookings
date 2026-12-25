@@ -46,7 +46,7 @@ import { CancelManyDialog } from "./cancel-many-dialog";
 import { DepartmentBar, useDepartmentLens } from "./department-lens";
 import { FreeSlotsList, matchesElsewhere, type GroupMatch } from "./free-slots-list";
 import { focusAfter } from "./focus-after";
-import { ClosedDayNextButton, ClosedDayNotice, holidayOf, isClosedDay, nextOpenDate } from "./closed-day";
+import { ClosedDayNextButton, ClosedDayNotice, holidayOf, isClosedDay } from "./closed-day";
 import { addDays } from "./date-format";
 import { freeSlotsByRoom } from "./reserve-model";
 import { EntityIcon } from "@/components/admin/icons";
@@ -362,9 +362,10 @@ export function BookingsView() {
     focusAfter(m.rooms.map((r) => `[data-testid="free-room-${r.code}"] button`), 50, 5000);
   };
   // #89: a holiday or a day without periods is a closed day on the grid and the free lens (a week of free slots still
-  // lists the other days); the next bookable day is the grid's own (it skips holidays and weekdays without periods)
+  // lists the other days); the next bookable day is the grid's `nav.next`: it skips holidays and weekdays without
+  // periods, which `DateInfo.open` does not know (a Friday holiday led to the closed Saturday); null = none left in the term
   const closedDay = !!g && isClosedDay(g) && !(lens === "free" && scope === "week");
-  const nextDay = closedDay ? (g.nav.next ?? nextOpenDate(dates.data?.dates, g.date)) : null;
+  const nextDay = closedDay ? (g.nav.next ?? null) : null;
   const goNextDay = (d: string) => {
     setParams({ date: d });
     focusAfter(["#free-title", '[data-testid="booking-grid"] button[data-tone="available"]'], 50, 5000);

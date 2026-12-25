@@ -12,7 +12,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 import type { Grid } from "@/lib/api/crbs";
-import { ClosedDayNotice, holidayOf, isClosedDay, nextOpenDate } from "./closed-day";
+import { ClosedDayNotice, holidayOf, isClosedDay } from "./closed-day";
 
 const state = vi.hoisted(() => ({ rows: [] as unknown[], perms: ["book_single.create"], toasts: { ok: [] as string[], err: [] as string[] }, fetches: [] as string[], status: 200, search: "", compact: false, grid: null as unknown, replaced: [] as string[] }));
 vi.mock("sonner", () => ({ toast: { success: (s: string) => state.toasts.ok.push(s), error: (s: string) => state.toasts.err.push(s), message: vi.fn() } }));
@@ -108,19 +108,6 @@ describe("#89 a holiday is a closed day", () => {
     expect(isClosedDay({ ...holidayGrid(), display: "room" } as Grid)).toBe(false);
   });
 
-  it("nextOpenDate: the first open date after the shown day from /bookings/dates (the weekend is skipped)", () => {
-    const dates = [
-      { date: "2027-04-22", open: true },
-      { date: "2027-04-23", open: false },
-      { date: "2027-04-24", open: false },
-      { date: "2027-04-25", open: false },
-      { date: "2027-04-26", open: true },
-    ];
-    expect(nextOpenDate(dates, "2027-04-23")).toBe("2027-04-26");
-    expect(nextOpenDate(dates, "2027-04-26")).toBeNull();
-    expect(nextOpenDate(undefined, "2027-04-23")).toBeNull();
-  });
-
   it("the notice names the holiday and offers the next open day", async () => {
     const onGo = vi.fn();
     render(
@@ -171,6 +158,13 @@ describe("/bookings · round 6", () => {
     expect(document.querySelectorAll("[data-status]")).toHaveLength(0);
     await userEvent.click(next);
     expect(state.replaced.at(-1)).toContain("date=2027-04-26");
+  });
+
+  it("#89: no later bookable day in the term: the notice offers none, although /bookings/dates calls the Saturday open", async () => {
+    state.grid = { ...holiday(), nav: { prev: "2027-04-22", next: null } } as Grid;
+    tr(<BookingsView />);
+    expect(await screen.findByTestId("grid-closed-day")).toHaveTextContent(HOLIDAY);
+    expect(screen.queryByTestId("grid-closed-day-next")).toBeNull();
   });
 
   it("#89: below lg the button sits in the page capsule above the tab bar, not beside the notice (M-05)", async () => {

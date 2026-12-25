@@ -37,16 +37,6 @@ export function isClosedDay(g: Grid | undefined): boolean {
   return slots.length > 0 && slots.every((s) => s.status === "unavailable" && CLOSED_REASONS.has(s.reason ?? ""));
 }
 
-/**
- * The first open date after `after` in the term's date list (from `/bookings/dates`), else null. `open` knows the term's
- * range, holidays and timetable weeks but not the weekdays without periods, so the grid's own `nav.next` (which skips
- * both) goes first and this is the fallback (#89, FL-R6-NAI-004: a Friday holiday led to the closed Saturday).
- */
-export function nextOpenDate(dates: readonly Pick<DateInfo, "date" | "open">[] | undefined, after: string): string | null {
-  if (!dates) return null;
-  return [...dates].filter((d) => d.date > after && d.open).sort((a, b) => (a.date < b.date ? -1 : 1))[0]?.date ?? null;
-}
-
 /** "… gününe git": beside the notice on desktop; below lg in the page's capsule above the tab bar (MOBILE.md M-05). */
 export function ClosedDayNextButton({ next, long, onGo, size = "sm", className }: { next: string; long: (day: string) => string; onGo: (day: string) => void; size?: "sm" | "md"; className?: string }) {
   const { t } = useI18n();
