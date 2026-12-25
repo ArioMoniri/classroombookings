@@ -1,4 +1,4 @@
-/* Source: https://transitions.dev — free transitions "Modal open / close", "Panel reveal",
+/* Source: https://transitions.dev — free transitions "Modal open / close",
  * "Error state shake" (CSS snippets copied 2026-10-08 from transitions.dev/transitions/<slug>/).
  * Licence: Transitions.dev License, Copyright (c) 2026 Jakub Antalik / Transitions.dev —
  * "you may use the transitions … in unlimited personal and commercial projects, modify them freely,
@@ -92,73 +92,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .t-modal { transition: none !important; }
-}
-
-/* Transitions.dev — Panel reveal */
-:root {
-  /* retuned: upstream 400/350 ms and half-panel travel; popovers here travel 6 px in ≤ 200 ms */
-  --panel-open-dur: 200ms;
-  --panel-close-dur: 140ms;
-  --panel-translate-y: -6px;
-  --panel-blur: 2px;
-  --panel-ease: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.t-panel-slide {
-  transform: translateY(var(--panel-translate-y));
-  opacity: 0;
-  filter: blur(var(--panel-blur));
-  pointer-events: none;
-  transition:
-    transform var(--panel-close-dur) var(--panel-ease),
-    opacity   var(--panel-close-dur) var(--panel-ease),
-    filter    var(--panel-close-dur) var(--panel-ease);
-  will-change: transform, opacity, filter;
-}
-.t-panel-slide[data-open="true"] {
-  transform: translateY(0);
-  opacity: 1;
-  filter: blur(0);
-  pointer-events: auto;
-  transition:
-    transform var(--panel-open-dur) var(--panel-ease),
-    opacity   var(--panel-open-dur) var(--panel-ease),
-    filter    var(--panel-open-dur) var(--panel-ease);
-}
-
-/* SmartSched mapping for Base UI popups (Popover, Select, Menu, Tooltip). These popups ARE the glass
-   (backdrop-filter), so the upstream blur is not used here: transform + opacity only. The popup side flips
-   the travel direction so panels always grow out of their trigger. */
-/* every SmartSched popup has data-slot; the attribute selector out-ranks the upstream base rule in all states */
-.t-panel-slide[data-slot] {
-  filter: none;
-  will-change: auto;
-}
-.t-panel-slide[data-open]:not([data-open="false"]) {
-  transform: translateY(0);
-  opacity: 1;
-  pointer-events: auto;
-  transform-origin: var(--transform-origin, top center);
-  transition:
-    transform var(--spring-glass-morph-ms) var(--spring-glass-morph),
-    opacity   var(--dur-base) var(--ease-out);
-}
-.t-panel-slide[data-side="top"] { --panel-translate-y: 6px; }
-.t-panel-slide[data-starting-style] {
-  transform: translateY(var(--panel-translate-y)) scale(0.97);
-  opacity: 0;
-}
-.t-panel-slide[data-ending-style] {
-  transform: scale(0.98);
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    transform var(--dur-fast) var(--ease-in),
-    opacity   var(--dur-fast) var(--ease-in);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .t-panel-slide { transition: none !important; filter: none !important; }
 }
 
 /* Transitions.dev — Error state shake */

@@ -74,7 +74,7 @@ Each table row is one moment: trigger → animation → token → reduced motion
 
 | Moment | Trigger | Animation | Token | Reduced motion | RT | Pattern |
 |---|---|---|---|---|---|---|
-| Route change | navigation | content rises 6 px. A veil (`app-backdrop`) fades 1 → 0. The old page leaves instantly | `smooth` + 180 ms veil | 100 ms veil fade, no rise | same | §13 |
+| Route change | navigation | the new page renders at once, in place. A veil of `--scene` above it clears from 70 %. No rise, no remount, none on the first load. `/admin/*` pages veil only the page, the section rail stays (`ui/transitions/route-fade.tsx`) | `--dur-base` `--ease-out` | no veil | same | §13 |
 | Sidebar active item | navigation | `glass-tint` pill morphs to the new row (`layoutId="nav-pill"`) | `glassMorph` | jump | pill is `--mat-thick-solid` | §2/§3 |
 | Sidebar collapse 272 → 56 px | `⌘\` / button | labels fade out (120 ms), then `aside` FLIPs to its new width with icons at `layout="position"`. Content area FLIPs too (`LayoutGroup`) | fade 120 + `glassMorph` | instant | same | §3 |
 | Capsule condense ("chrome-condense") | canvas scrolls > 24 px down. Expands on scroll up or at the top | capsules shrink 44 → 36 px, text labels fade, icons stay. One layout morph per state change, not scroll-linked | `glassMorph` | no condense | same | §3 |
@@ -551,6 +551,26 @@ Blur budget: shell bar + helper sheet = 2 surfaces; nothing new blurs. The /impo
 musunuz?") uses the same instant OS-drag tint. Audit (queued for the e2e lane): add "drop → card", "chooser pick" and "hand-over" to
 `e2e/motion-audit.spec.ts`: ≤ 3 dropped frames, nothing over 300 ms except the reading shimmer, reduced motion = end
 state, reduced transparency opaque.
+
+### 3.23 Surfaces: enter, leave, hand over (glisse sprint 2026-12; `components/ui/glisse/{transitions.css,sheet-gesture.ts}`)
+
+Purpose: "this came from what you pressed, and it goes back there." One family: in = `--spring-glass-morph` (transform) with
+`--dur-base` (opacity), out = `--dur-fast` `--ease-in`. All are transitions, so closing or re-opening half way turns back from the
+current position. Ideas from 0kzh/glisse (MIT), re-implemented on our tokens.
+
+| Moment | Animation | Token | Reduced motion | Reduced transparency |
+|---|---|---|---|---|
+| Menu, select, popover, tooltip open | grows from the trigger (`--transform-origin`): scale .90 / .90 / .94 / .96 → 1 | in | in place, no fade | opaque |
+| … close | scale → .96 and fade | out | next frame | same |
+| One tooltip to the next | nothing moves (`data-instant`) | — | same | same |
+| ⌘K palette open (≥ 640 px) | grows down from its search field (origin top) | in | next frame | opaque |
+| Bottom sheet pulled (grabber; or a finger on content that is at its top) | 1:1 with the finger, the backdrop fades along; past its top it stretches ≤ 24 px from the bottom edge | — | 1:1, no stretch | same |
+| … let go | home on `--spring-sheet` started at the finger's speed; closes past 30 % or on a flick (> .5 px/ms) and leaves in 180 ms; a flick up keeps it; an owner that refuses to close gets it back | sampled `linear()` | next frame | same |
+| Content goes on past an edge (menus, sheet and dialog bodies, ⌘K list) | 20 px fade on the scroller's own scroll timeline, in place of the hairline; no mask when nothing scrolls | scroll-linked | same (it is not movement) | same |
+| Toasts | front toast only is glass, those behind it are solid | `smooth` in, `--dur-fast` out | cut | all solid |
+
+Not adopted: a sheet at half height (it would push the footer's primary action under the screen edge, MOBILE.md M-04, or animate
+height), glisse's 20-point menu morph with a lean (decoration, per-frame script), its progressive blur at edges (blur per scroller).
 
 ## 4. Key flows end to end
 
