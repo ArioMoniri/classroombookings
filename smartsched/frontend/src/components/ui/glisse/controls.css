@@ -20,6 +20,11 @@
   [data-press-tone="destructive"] {
     --press-light: color-mix(in srgb, var(--specular) 60%, transparent);
   }
+  /* dark: any light behind the pale label breaks AA (3.4:1), so the surround darkens instead */
+  .dark [data-press-tone="destructive"] {
+    --press-light: transparent;
+    --press-edge: rgba(0, 0, 0, 0.3);
+  }
   /* over the fill, under the label: a light on top of the label washes it out (destructive: 1.2:1) */
   [data-lit] {
     isolation: isolate;
