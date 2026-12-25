@@ -13,18 +13,24 @@
 // Enter and Space (Base UI `focusableWhenDisabled`), keeps the element focusable and dims it like disabled. The label
 // stays the caller's (motion T1 gerund via `BusyLabel`); `busyProps()` in ui/busy-label spreads to this prop.
 import * as React from "react"
-import { Button as ButtonPrimitive } from "@base-ui/react/button"
+import type { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
+import { PressButton } from "@/components/ui/glisse/press-button"
+import type { PressFeel } from "@/components/ui/glisse/press"
 import { coarseHitArea } from "@/components/ui/hit-area"
 
-/* Press = 0.97 scale on the snappy spring curve (CSS linear() mirror of springs.snappy; motion skill §5 press),
-   removed under reduced motion by the global rule. Only transform/opacity/colour transition — never box-shadow. */
+/* Press (glisse sprint 2026-12-25, glisse/press.ts): light under the pointer; default / outline / secondary also grow by
+   about 4 px (8 on touch), stretch along a drag and spring back on --spring-glass-morph. Ghost, destructive and icon
+   buttons, menu triggers and anything in a table or toolbar get the light only (`feelOf`, DENSE in press.ts); link and
+   bare nothing. `data-press` on the element overrides it. Elements styled with buttonVariants() alone (links) have no
+   `data-press` and keep the CSS 0.97 press. Reduced motion: the light only, no change of shape.
+   Only scale/translate/opacity/colour transition — never box-shadow. */
 /* Touch: xs/sm stay 32/36 px tall (the coarse control scale) but their hit area is at least 44 × 44 (HIG);
    md/lg are already 44/48 on coarse pointers, so the ::after adds nothing there (ui/hit-area.ts). */
 const buttonVariants = cva(
-  "group/button relative inline-flex shrink-0 items-center justify-center bg-clip-padding font-medium tracking-[-0.003em] whitespace-nowrap select-none transition-[background-color,color,transform,opacity] duration-(--dur-fast) ease-(--spring-snappy) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 aria-disabled:opacity-45 aria-busy:cursor-progress aria-busy:active:scale-100 aria-invalid:outline-2 aria-invalid:outline-(--status-infeasible-border) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:stroke-[1.75] " + coarseHitArea,
+  "group/button relative inline-flex shrink-0 items-center justify-center bg-clip-padding font-medium tracking-[-0.003em] whitespace-nowrap select-none transition-[background-color,color,scale,translate,opacity] duration-(--press-ms,var(--dur-fast)) ease-(--press-ease,var(--spring-snappy)) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) not-data-press:active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 aria-disabled:opacity-45 aria-busy:cursor-progress aria-invalid:outline-2 aria-invalid:outline-(--status-infeasible-border) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:stroke-[1.75] " + coarseHitArea,
   {
     variants: {
       variant: {
@@ -39,9 +45,9 @@ const buttonVariants = cva(
         ghost: "text-label-1 hover:bg-fill-2 aria-expanded:bg-fill-2",
         destructive:
           "bg-status-infeasible text-status-infeasible-fg hover:bg-[color-mix(in_oklab,var(--status-infeasible-bg),var(--status-infeasible-fg)_8%)]",
-        link: "h-auto! rounded-sm px-0! text-tint-text underline-offset-4 hover:underline active:scale-100",
+        link: "h-auto! rounded-sm px-0! text-tint-text underline-offset-4 hover:underline not-data-press:active:not-aria-[haspopup]:scale-100",
         /** no fill, height, padding or pill: for controls that draw their own surface (see `BareButton`) */
-        bare: "inline-block shrink items-stretch justify-normal whitespace-normal active:not-aria-[haspopup]:scale-100",
+        bare: "inline-block shrink items-stretch justify-normal whitespace-normal not-data-press:active:not-aria-[haspopup]:scale-100",
       },
       size: {
         /* mobile audit B/A (2026-10-17): on touch the small sizes are a real 44 px box too; the ::after hit area alone was
@@ -95,6 +101,16 @@ function busyState(busy: boolean | undefined, disabled: boolean | undefined, foc
     : ({ disabled, focusableWhenDisabled } as const)
 }
 
+/** The press of each variant: calm by default, a change of shape only for the filled and outlined text buttons. */
+function feelOf(variant: ButtonProps["variant"], icon = false): { "data-press": PressFeel; "data-press-tone"?: string } {
+  if (variant === "bare" || variant === "link") return { "data-press": "none" }
+  const light = icon || variant === "ghost" || variant === "destructive"
+  return {
+    "data-press": light ? "light" : "full",
+    "data-press-tone": variant === "destructive" ? "destructive" : !variant || variant === "default" ? "tint" : undefined,
+  }
+}
+
 /** a font-weight utility (any variants) in the caller's classes: `bare` then keeps it instead of inheriting */
 const WEIGHT = /(^|\s)(?:[\w-]+:)*font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)(?=\s|$)/
 
@@ -122,8 +138,9 @@ function Button({
     const compose = (extra: string | undefined) =>
       cn(buttonVariants({ variant, size, shape }), !WEIGHT.test(extra ?? "") && "[font-weight:inherit]", extra)
     return (
-      <ButtonPrimitive
+      <PressButton
         data-slot="bare-button"
+        {...feelOf(variant)}
         data-size={size ?? undefined}
         data-shape={shape ?? undefined}
         className={typeof className === "function" ? (state) => compose(className(state)) : compose(className)}
@@ -132,8 +149,9 @@ function Button({
     )
   }
   return (
-    <ButtonPrimitive
+    <PressButton
       data-slot="button"
+      {...feelOf(variant, !!size?.startsWith("icon"))}
       data-size={size}
       data-shape={shape}
       className={cn(buttonVariants({ variant, size, shape, className }))}
@@ -169,8 +187,9 @@ type IconButtonProps = Omit<ButtonPrimitive.Props, "aria-label" | "children"> &
 /** A square control with an icon only. `label` is required and becomes `aria-label` + `title`. */
 function IconButton({ className, label, size = "md", variant = "ghost", shape = "pill", title, children, busy, disabled, focusableWhenDisabled, ...props }: IconButtonProps) {
   return (
-    <ButtonPrimitive
+    <PressButton
       data-slot="icon-button"
+      {...feelOf(variant, true)}
       aria-label={label}
       title={title ?? label}
       className={cn(buttonVariants({ variant, shape }), "p-0", iconButtonSize[size], className)}
@@ -178,7 +197,7 @@ function IconButton({ className, label, size = "md", variant = "ghost", shape = 
       {...props}
     >
       {children}
-    </ButtonPrimitive>
+    </PressButton>
   )
 }
 
