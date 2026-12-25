@@ -6320,6 +6320,60 @@
       "ledger": "E2E-LOCAL: reproduce pod e2e shard failures",
       "resumed": false,
       "status": "running"
+    },
+    {
+      "id": "ae6706a07611eff5c",
+      "description": "Strings lane: wire asked TR/EN keys",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-24 09:59",
+      "scope": "",
+      "goal": "You are lane STRINGS-6 (frontend, sole owner of messages/{tr,en}.json right now). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and BUILDER.md (slug strings-6; PR title \"fix(i18n): message keys asked by the round-4/5 lanes\"). Work from origin/claude/gracious-cerf-w1598m HEAD (c2b83828 or lat…",
+      "ledger": "Strings lane: wire asked TR/EN keys",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-24 10:07",
+      "left_off": "PR #135 https://github.com/ArioMoniri/classroombookings/pull/135 (branch claude/strings-6 from c2b83828, label flow-loop, worktree removed). Keys added (TR+EN, appended in-namespace, no reformat): myClasses.todayNoClasses, calendar.exporting, crbs.admin.pageCount, crbs.export.mine, crbs.mine.emptyPastHint, crbs.mine.openBookings, moderation.changes.saves (\"{n} kayıt\"/\"{n} saves\"), moderation.chang…"
+    },
+    {
+      "id": "afcccd2194b90762b",
+      "description": "R06 tester: academician (keyboard)",
+      "subagent_type": "user-tester",
+      "isolation": null,
+      "started_at": "2026-12-24 10:13",
+      "scope": "",
+      "goal": "You are the round-6 ACADEMICIAN tester (persona ACA: instructor id 157, PSY 278 / PSY 277; own classes and wishes; phone first). Read /tmp/claude-0/s/763982244560/scratchpad/round-6/TESTER-academician.md fully and follow it, including \"Re-test duty\". Verify on your screens in this build (c2b83828): …",
+      "ledger": "R06 tester: academician (keyboard)",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a08e4bb9d6f56ae30",
+      "description": "R06 tester: naive user (keyboard)",
+      "subagent_type": "user-tester",
+      "isolation": null,
+      "started_at": "2026-12-24 10:13",
+      "scope": "",
+      "goal": "You are the round-6 NAIVE USER tester (persona USR: confused non-technical staff member). Read /tmp/claude-0/s/763982244560/scratchpad/round-6/TESTER-naive.md fully and follow it, including \"Re-test duty\". Many fixes landed in this build (c2b83828): on your screens verify #85/#88 own-bookings CSV ex…",
+      "ledger": "R06 tester: naive user (keyboard)",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-24 10:34",
+      "left_off": "Branch `claude/r06-naive` (commit c0a3fd82, pushed; worktree /tmp/claude-0/s/763982244560/scratchpad/wt-r06-naive kept, no PR). Report: docs/testing/flows/rounds/r06-naive.md (130 lines). Evidence: /tmp/claude-0/s/763982244560/scratchpad/round-6/naive/ (shots, curl, logs, scripts). Counts: case rows 11 PASS / 0 FAIL / 0 BLOCKED / 0 SKIP (7 desktop keyboard-only + 4 phone); 8 M-all phone screens al…"
+    },
+    {
+      "id": "a8a9c4ed70b9aefcd",
+      "description": "R06 tester: admin (keyboard)",
+      "subagent_type": "user-tester",
+      "isolation": null,
+      "started_at": "2026-12-24 10:13",
+      "scope": "",
+      "goal": "You are the round-6 ADMIN tester (persona ADM: planning officer and system administrator, approver for every room). Read /tmp/claude-0/s/763982244560/scratchpad/round-6/TESTER-admin.md fully and follow it, including \"Re-test duty\". First action: decide the pending staff booking requests left by earl…",
+      "ledger": "R06 tester: admin (keyboard)",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-24 10:36",
+      "left_off": "Branch `claude/r06-admin` pushed (commit 6bfcae85, report /tmp/claude-0/s/763982244560/scratchpad/wt-r06-admin/docs/testing/flows/rounds/r06-admin.md → repo path docs/testing/flows/rounds/r06-admin.md, 134 lines; worktree left at /tmp/claude-0/s/763982244560/scratchpad/wt-r06-admin, no PR). Evidence: /tmp/claude-0/s/763982244560/scratchpad/round-6/admin/ (35 shots, curl/, logs/results.jsonl, scrip…"
     }
   ]
 }
