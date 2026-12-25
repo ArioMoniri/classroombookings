@@ -6772,6 +6772,22 @@
       "ledger": "Roadmap lane: security and roles",
       "resumed": false,
       "status": "running"
+    },
+    {
+      "id": "acdb80c28b2f1acb1",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 23:25",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (\"Lane RM-SEC of SmartSched\"), launched by a coordinator agent. Role (system prompt): senior Python backend engineer (FastAPI, SQLAlchemy 2, Alembic, pytest); TDD on real fixture rows; Turkish text normalisation mandatory (İ/ı, NBSP, comma decimals, dotted times); never modify `app/solver` internals; append to docs/PROGRESS.md at start/mil…"
+    },
+    {
+      "id": "adb7cb9a2e8bcd26d",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 23:25",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (\"Lane RM-UI of SmartSched\"), launched by a coordinator agent. My system role: senior React/Next.js engineer (TypeScript strict, Tailwind 4, motion, TanStack Query, dnd-kit, responsive 360px→4K, dark mode, TR/EN i18n, accessible). **Task prompt (verbatim essentials):** \"Lane RM-UI of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad…"
     }
   ]
 }
