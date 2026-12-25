@@ -26,7 +26,7 @@
  *     npx playwright test e2e/approval-first.spec.ts
  */
 import { expect, request as pwRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, TERM_CODE, ackPrivacyNotice, pickSegment } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, TERM_CODE, ackPrivacyNotice, dismissWelcomeSheet, pickSegment } from "./helpers";
 import { pinLanguage } from "./language";
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
@@ -110,6 +110,7 @@ async function login(page: Page, identifier: string, password: string): Promise<
   await page.getByTestId("login-submit").click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 120_000 });
   await ackPrivacyNotice(page); // a notice published by wave2.spec.ts would cover the app
+  await dismissWelcomeSheet(page); // a new account's welcome sheet would too, a moment after the page settles
 }
 const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
 async function phonePage(browser: Browser, who: { id: string; password: string }): Promise<Page> {
@@ -407,7 +408,8 @@ test("approval-first 7. Profile › Bildirimler saves an event × channel switch
   const general = p.getByTestId("tab-kisisel");
   await expect(general).toBeVisible({ timeout: 30_000 });
   await expect(p.getByTestId("tab-gorunum")).toBeVisible();
-  await expect(p.locator('[data-testid^="tab-"]')).toHaveCount(2);
+  // in the page: the shell's own tab bar uses the same prefix (#4)
+  await expect(p.locator('main [data-testid^="tab-"]')).toHaveCount(2);
   expect((await general.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await p.context().close();
 });
