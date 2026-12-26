@@ -20,14 +20,15 @@ import { CreateTermDialog, useCanCreateTerm } from "@/components/common/term-cre
 
 /**
  * The term every page works on: the one picked in this session, else the one this user last used
- * (workspace memory), else the **current term by date** (not the last imported, usability M1).
+ * (workspace memory), else the one they last planned on any computer (`is_last_worked`), else the **current term by
+ * date** (not the last imported, usability M1).
  */
 export function useActiveTerm(opts: { enabled?: boolean } = {}) {
   const terms = useTerms({ enabled: opts.enabled });
   const termId = useUiStore((s) => s.termId);
   const [remembered] = useRememberedTermId();
   const list = terms.data ?? [];
-  const active = list.find((t) => t.id === termId) ?? list.find((t) => t.id === remembered) ?? currentTermByDate(list) ?? list.find((t) => t.is_active) ?? list[0];
+  const active = list.find((t) => t.id === termId) ?? list.find((t) => t.id === remembered) ?? list.find((t) => t.is_last_worked) ?? currentTermByDate(list) ?? list.find((t) => t.is_active) ?? list[0];
   return { term: active, terms: list, isLoading: terms.isLoading };
 }
 

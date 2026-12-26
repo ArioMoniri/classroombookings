@@ -65,6 +65,8 @@ class TermOut(ORMModel):
     periods_json: list[Any] | None
     is_active: bool
     is_current: bool = False  # the term the app should open (app/services/terms.py)
+    #: the term the caller last planned (their newest Studio draft or run): a new browser opens there
+    is_last_worked: bool = False
 
 
 #: kinds of a term week (``weeks.kind``) and the Turkish words admins type for them (RF-09)
