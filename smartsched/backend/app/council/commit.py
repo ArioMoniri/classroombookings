@@ -53,6 +53,7 @@ from app.council.dryrun import ChangeRecorder, summarize
 from app.council.memory import legacy_merge_item_id, merge_item_id
 from app.council.reconcile import rid, room_key
 from app.council.review import build_items, decisions, effective_plan
+from app.importers.adopt import HandMadeSections, is_hand_made
 from app.importers.catalog import Catalog
 from app.importers.identity import meeting_identity, occurrences, plain, time_sort_key
 from app.importers.normalize import PERIODS, non_person_reason, parse_section_label, parse_weeks
@@ -201,6 +202,8 @@ class Writer:
         #: the term's committed meeting requests matched by content in this commit (T-R1-25: one row each)
         self.claimed: set[int] = set()
         self.created: set[int] = set()
+        #: the term's hand-made sections, read when a record has no section yet
+        self.hand_made: HandMadeSections | None = None
 
     def key(self, fi: int, i: int) -> str:
         """The key rows had before natural keys (job / file sha + record index): looked up to re-key them."""
@@ -514,6 +517,14 @@ class Writer:
             ).scalar_one_or_none()
             if section is not None:
                 break
+        if section is None:  # typed by hand before the file came: the same class, not a twin (L740)
+            if self.hand_made is None:
+                self.hand_made = await HandMadeSections.load(self.s, self.term.id)
+            section = self.hand_made.take(r["course_code"], program.id if program else None, label)
+            if section is not None:
+                section.source_key = skey
+                section.program_id = program.id if program else None
+                self.counts["sections_adopted"] += 1
         mode = r.get("mode") if r.get("mode") in SECTION_MODES else "F2F"
         years = planned.class_years or list(r.get("class_years") or [])
         enrolment = planned.enrolment if planned.enrolment is not None else r.get("enrolment")
@@ -595,6 +606,8 @@ class Writer:
             if repeated:
                 self.counts["duplicates_skipped"] += 1
                 return
+            if mr is not None and is_hand_made(mr.source_key):
+                mr.source_key = planned.key  # the next upload finds it by its key
         if mr is None:
             new = MeetingRequest(**fields)
             self.s.add(new)
