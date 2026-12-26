@@ -94,6 +94,12 @@ async function openBookings(page: Page, query: string) {
   await expect(page.getByTestId(query.includes("lens=free") ? "free-slots" : "booking-grid")).toBeVisible({ timeout: 30_000 });
 }
 
+/** GLISSE-6: on desktop the department, sync, print and multi-select are in the sheet behind "Diğer". */
+async function openMore(page: Page) {
+  await page.getByTestId("toolbar-more").click();
+  await expect(page.getByTestId("filters-sheet")).toBeVisible();
+}
+
 test.beforeAll(async () => {
   ctx.api = await pwRequest.newContext();
   ctx.token = await loginToken(ADMIN_EMAIL, ADMIN_PASSWORD);
@@ -254,6 +260,7 @@ test("6. department view: the user's department by default, colour legend, muted
   await api("POST", "/bookings", { room_id: slot!.room_id, date: TUESDAY, period_id: slot!.period_id, department_id: ctx.other.id, notes: "Başka bölüm" });
   await login(page, TEACHER.username, TEACHER.password);
   await openBookings(page, `date=${TUESDAY}&group=${ctx.groupA}&lens=grid`);
+  await openMore(page);
   const select = page.getByTestId("department-select");
   await expect(select).toHaveValue(String(ctx.psychology.id));
   await expect(page.getByTestId("department-filtering")).toContainText(ctx.psychology.name);
@@ -267,6 +274,7 @@ test("6. department view: the user's department by default, colour legend, muted
   await select.selectOption("all");
   await expect(cell(page, slot!)).not.toHaveAttribute("data-muted", "true");
   await page.reload();
+  await openMore(page);
   await expect(page.getByTestId("department-select")).toHaveValue("all");
   await page.getByTestId("department-select").selectOption(String(ctx.psychology.id));
 });
@@ -285,6 +293,7 @@ test("7. calendar sync: private links for me, a room and a department, copy, Goo
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await login(page, TEACHER.username, TEACHER.password);
   await openBookings(page, `date=${TUESDAY}&group=${ctx.groupA}`);
+  await openMore(page);
   await page.getByTestId("sync-open").click();
   const panel = page.getByTestId("sync-sheet");
   await panel.getByTestId("sync-create").click();
@@ -364,7 +373,9 @@ test("10. administrators bulk-cancel other people's bookings from the grid (CRBS
   const b = await api<{ id: number }>("POST", "/bookings", { room_id: slot!.room_id, date: TUESDAY, period_id: slot!.period_id, notes: "Toplu iptal" }, ctx.teacherToken);
   await login(page, ADMIN.username, ADMIN.password);
   await openBookings(page, `date=${TUESDAY}&group=${ctx.groupA}&lens=grid`);
-  await page.getByTestId("multi-toggle").click();
+  await openMore(page);
+  await page.getByTestId("multi-toggle").click(); // closes the sheet
+  await expect(page.getByTestId("multi-active")).toBeVisible();
   await cell(page, slot!).click();
   await expect(cell(page, slot!)).toHaveAttribute("aria-pressed", "true");
   await page.getByTestId("multi-cancel").click();
@@ -406,7 +417,9 @@ test("12. multi-booking: include per row and details per slot with copy-down", a
   const span = run(g, 2);
   await login(page, ADMIN.username, ADMIN.password);
   await openBookings(page, `date=${WEDNESDAY}&group=${ctx.groupA}&lens=grid`);
-  await page.getByTestId("multi-toggle").click();
+  await openMore(page);
+  await page.getByTestId("multi-toggle").click(); // closes the sheet
+  await expect(page.getByTestId("multi-active")).toBeVisible();
   for (const s of span) await cell(page, s).click();
   await page.getByTestId("multi-book").click();
   const dialog = page.getByTestId("multi-dialog");

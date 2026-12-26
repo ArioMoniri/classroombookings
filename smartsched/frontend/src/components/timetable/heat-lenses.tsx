@@ -123,7 +123,7 @@ function TermHeatImpl(p: HeatLensProps & { onBrush: (weeks: [number, number] | n
                 <BareButton
                   key={d}
                   role="gridcell"
-                  className={cn("cal-heat flex items-center justify-center rounded-[6px] type-caption font-semibold tabular-nums outline-offset-1", brushed && "outline-2 outline-(--accent)", w === p.currentWeek && !bld && "ring-1 ring-(--hairline-strong)")}
+                  className={cn("cal-heat flex items-center justify-center rounded-sm type-caption font-semibold tabular-nums outline-offset-1", brushed && "outline-2 outline-(--accent)", w === p.currentWeek && !bld && "ring-1 ring-(--hairline-strong)")}
                   data-step={s}
                   data-holiday={kind === "holiday" ? "true" : undefined}
                   data-week={bld ? undefined : w}
@@ -224,7 +224,7 @@ function HeatLegend({ metric, max }: { metric: HeatMetric; max: number }) {
     <div className="mt-3 flex flex-wrap items-center gap-1.5 type-caption text-label-2" aria-label={t("calendar.heat.legend")}>
       {labels.map((l, i) => (
         <span key={l + i} className="flex items-center gap-1">
-          <span className="cal-heat inline-block size-3.5 rounded-[4px] edge-hairline" data-step={i} />
+          <span className="cal-heat inline-block size-3.5 rounded-xs edge-hairline" data-step={i} />
           {l}
         </span>
       ))}
@@ -281,7 +281,7 @@ function MonthHeatImpl(p: HeatLensProps & { month: string; onMonth: (m: string) 
                     aria-current={today ? "date" : undefined}
                     aria-label={inTerm && pos ? `${formatDate(iso, locale, { day: "numeric", month: "long" })}, ${t("calendar.heat.cell", { w: pos.week, date: "", p: Math.round((v?.occupancy ?? 0) * 100), occ: (v?.occupied ?? 0) + (v?.blocked ?? 0), cap: v?.capacity ?? 0, c: v?.conflicts ?? 0 })}` : `${formatDate(iso, locale, { day: "numeric", month: "long" })}, ${t("calendar.heat.outOfTerm")}`}
                     disabled={!inTerm}
-                    className={cn("cal-heat relative flex flex-col items-start justify-between rounded-[8px] p-2 text-left", outMonth && "opacity-60")}
+                    className={cn("cal-heat relative flex flex-col items-start justify-between rounded-md p-2 text-left", outMonth && "opacity-60")}
                     data-step={s}
                     data-out={!inTerm ? "true" : undefined}
                     data-holiday={kind === "holiday" ? "true" : undefined}

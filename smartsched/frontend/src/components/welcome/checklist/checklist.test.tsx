@@ -115,7 +115,10 @@ describe("checklist pill dismiss (#128)", () => {
     renderWelcome(<ChecklistPill />, { state: state() });
     const hide = screen.getByTestId("checklist-pill-hide");
     expect(hide).toHaveAccessibleName("Başlangıç rozetini gizle");
-    expect(hide.className).toMatch(/size-11/);
+    // a 28 px control of the scale on a fine pointer (44 px through ::after), a real 44 px box on touch
+    expect(hide.className).not.toMatch(/(^| )size-11/);
+    expect(hide.className).toMatch(/after:-inset-2/);
+    expect(hide.className).toMatch(/pointer-coarse:min-h-11/);
     fireEvent.click(hide);
     await waitFor(() => expect(api.events).toContainEqual({ guide_key: "checklist", event: "hidden" }));
     expect(useWelcomeStore.getState().checklistOpen).toBe(false);

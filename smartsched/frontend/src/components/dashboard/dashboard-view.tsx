@@ -182,7 +182,7 @@ export function DashboardView() {
       />
 
       {/* One hero insight (A2): this week's room use and what still needs a room. */}
-      <GlassPanel material="regular" radius="2xl" className="p-5 sm:p-6" render={<section aria-labelledby="hero-title" data-testid="dashboard-hero" />}>
+      <GlassPanel material="regular" radius="lg" className="p-5 sm:p-6" render={<section aria-labelledby="hero-title" data-testid="dashboard-hero" />}>
         <div className="@container/hero grid gap-6 @min-[52rem]/dash:grid-cols-[minmax(0,1fr)_minmax(300px,440px)]">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">

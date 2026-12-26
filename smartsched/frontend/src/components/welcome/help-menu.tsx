@@ -123,7 +123,7 @@ export function DrawerWelcomeRows({ onNavigate, assistant, part = "all" }: { onN
     window.setTimeout(fn, 180);
   };
   // the same row as the navigation above it (SidebarGlassItem in the drawer): 44 px, px-2.5, gap-2.5, 16 px glyphs
-  const row = "flex min-h-11 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left type-callout font-medium text-label-1 outline-hidden hover:bg-fill-3 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.75] [&_svg]:text-label-2";
+  const row = "flex min-h-11 w-full items-center gap-2.5 rounded-md px-2.5 text-left type-callout font-medium text-label-1 outline-hidden hover:bg-fill-3 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.75] [&_svg]:text-label-2";
   const checklist =
       model && !model.hidden ? (
         <BareButton onClick={run(actions.openChecklist)} className={cn(row, "min-h-[92px] flex-col items-stretch justify-center gap-1.5 rounded-xl bg-fill-3 px-3")} data-testid="drawer-checklist" aria-label={t("welcome.check.pillLabel", { done: model.done, total: model.total })}>

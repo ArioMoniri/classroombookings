@@ -125,7 +125,7 @@ function PromptComposer({
               disabled={!canSend}
               onClick={send}
               className={cn(
-                "flex size-8 items-center justify-center rounded-full transition-[background-color,color,transform] duration-(--dur-base) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) enabled:active:scale-95",
+                "flex size-8 items-center justify-center rounded-full transition-[background-color,color,scale] duration-(--dur-base) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) enabled:active:scale-95",
                 canSend ? "bg-tint text-tint-foreground" : "bg-fill-1 text-label-3"
               )}
             >
