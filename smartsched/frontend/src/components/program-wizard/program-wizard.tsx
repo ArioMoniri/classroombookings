@@ -362,7 +362,7 @@ function WizardBody({ initial }: { initial: DraftOut }) {
 
   const props = { p, update, v, termId: draft.termId };
   const body =
-    step === "program" ? <ProgramStep {...props} termCode={termCode} />
+    step === "program" ? <ProgramStep {...props} termCode={termCode} draftId={draft.id} />
     : step === "courses" ? <CoursesStep {...props} draftId={draft.id} />
     : step === "sections" ? <SectionsStep {...props} />
     : step === "instructors" ? <InstructorsStep {...props} />

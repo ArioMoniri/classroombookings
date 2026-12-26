@@ -7,9 +7,9 @@
  * apply. Data entry has no motion (motion.md §3.11); on phones the grids are cards and every control is 44 px.
  */
 import { useQuery } from "@tanstack/react-query";
-import { ClipboardPaste, History, Link2, Minus, Plus, Trash2, UserPlus, Users, X } from "lucide-react";
+import { ClipboardPaste, Copy, History, Link2, Minus, Plus, Trash2, UserPlus, Users, X } from "lucide-react";
 import { toast } from "sonner";
-import { useId, useMemo, useState } from "react";
+import { useDeferredValue, useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,7 @@ import { ResponsiveDialog } from "@/components/moderation/responsive-dialog";
 import { usePhone } from "@/components/moderation/use-media";
 import { catalogApi } from "@/lib/api/catalog-admin";
 import { useRooms } from "@/lib/api/hooks";
-import { draftsApi, useInstructorLoads, useInstructorSearch, useRoomsFit, useSectionSearch, type DraftIssue, type DraftPrecheck, type PasteOut, type Validation } from "@/lib/api/program-drafts";
+import { draftsApi, useCopySources, useInstructorLoads, useInstructorSearch, useRoomsFit, useSectionSearch, type CopySource, type DraftIssue, type DraftPrecheck, type PasteOut, type Validation } from "@/lib/api/program-drafts";
 import type { Room } from "@/lib/api/schemas";
 import { useI18n } from "@/lib/i18n/provider";
 import { PERIODS, dayName } from "@/lib/time";
@@ -39,6 +39,7 @@ import {
   issuesUnder,
   jointKey,
   jointTotal,
+  mergeCopied,
   neededCapacity,
   newCohortLabel,
   newCourse,
@@ -108,8 +109,79 @@ const num = (v: number | null) => (v === null || Number.isNaN(v) ? "" : String(v
 
 /* ------------------------------------------------------------------ 1 program */
 
-export function ProgramStep({ p, update, v, termCode }: StepProps & { termCode: string }) {
+/** "Önceki programdan kopyala": pick an earlier programme and its courses, classes, people and weekly patterns join
+ * the draft; every step stays editable and "Geri al" takes the copied courses out again */
+function CopyDialog({ draftId, open, onOpenChange, update }: { draftId: number; open: boolean; onOpenChange: (v: boolean) => void; update: Update }) {
+  const { t, n, locale } = useI18n();
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const found = useCopySources(useDeferredValue(q), open);
+  const items = found.data?.items ?? [];
+  const close = (o: boolean) => {
+    onOpenChange(o);
+    if (!o) {
+      setQ("");
+      setError(null);
+    }
+  };
+  const copy = async (s: CopySource) => {
+    setBusy(`${s.program_id}-${s.term_id}`);
+    setError(null);
+    try {
+      const out = await draftsApi.copy(draftId, s);
+      const done: { r?: ReturnType<typeof mergeCopied> } = {};
+      update((x) => {
+        done.r = mergeCopied(x, out);
+        return done.r.payload;
+      });
+      const added = new Set(done.r?.added);
+      const skipped = done.r?.skipped ?? 0;
+      close(false);
+      toast.success(t(skipped ? "programWizard.copy.doneSkipped" : "programWizard.copy.done", { n: n(added.size), k: n(skipped) }), {
+        action: added.size ? { label: t("common.undo"), onClick: () => update((x) => ({ ...x, courses: x.courses.filter((c) => !added.has(c.key)) })) } : undefined,
+      });
+    } catch (e) {
+      setError(errorText(e, locale === "tr" ? "tr" : "en"));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={close}
+      title={t("programWizard.copy.title")}
+      description={t("programWizard.copy.hint")}
+      testId="copy-dialog"
+      footer={<Button variant="ghost" onClick={() => close(false)}>{t("common.cancel")}</Button>}
+    >
+      <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("programWizard.copy.search")} aria-label={t("programWizard.copy.search")} data-testid="copy-search" />
+      {error || found.isError ? <p role="alert" className="type-footnote text-status-infeasible-fg">{error ?? errorText(found.error, locale === "tr" ? "tr" : "en")}</p> : null}
+      {found.isPending ? <p className="type-footnote text-label-2">{t("busy.searching")}</p> : null}
+      {found.data && !items.length ? <p className="type-footnote text-label-2" data-testid="copy-none">{t("programWizard.copy.none")}</p> : null}
+      {items.length ? (
+        <ul className="flex max-h-72 flex-col overflow-auto rounded-lg border border-hairline p-1" aria-label={t("programWizard.copy.title")} data-testid="copy-sources">
+          {items.map((s) => {
+            const key = `${s.program_id}-${s.term_id}`;
+            return (
+              <li key={key}>
+                <Button variant="ghost" size="sm" className="h-auto min-h-11 w-full flex-col items-start justify-start gap-0 whitespace-normal py-1.5 text-left" busy={busy === key} disabled={busy !== null} onClick={() => void copy(s)} data-testid="copy-option">
+                  <span className="font-semibold">{s.program_name}</span>
+                  <span className="type-caption text-label-2">{t("programWizard.copy.counts", { term: s.term_code, courses: n(s.courses), sections: n(s.sections) })}</span>
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </ResponsiveDialog>
+  );
+}
+
+export function ProgramStep({ p, update, v, termCode, draftId }: StepProps & { termCode: string; draftId: number }) {
   const { t } = useI18n();
+  const [copying, setCopying] = useState(false);
   const faculties = useQuery({ queryKey: ["wizard", "faculties"], queryFn: () => catalogApi.faculties(), staleTime: 60_000 });
   const pr = p.program;
   const set = (patch: Partial<Payload["program"]>) => update((x) => ({ ...x, program: { ...x.program, ...patch } }));
@@ -120,6 +192,10 @@ export function ProgramStep({ p, update, v, termCode }: StepProps & { termCode: 
         <span className="font-semibold">{t("programWizard.term.label")}:</span> {termCode}
         <span className="block type-footnote text-label-2">{t("programWizard.term.fixed")}</span>
       </p>
+      <Button variant="outline" className="self-start max-md:h-11" onClick={() => setCopying(true)} data-testid="wizard-copy">
+        <Copy aria-hidden /> {t("programWizard.copy.open")}
+      </Button>
+      <CopyDialog draftId={draftId} open={copying} onOpenChange={setCopying} update={update} />
       <label className="flex flex-col gap-1">
         <span className="type-callout font-semibold">{t("programWizard.program.faculty")}</span>
         <Input
@@ -463,7 +539,7 @@ export function SectionsStep({ p, update, v, termId }: StepProps) {
                   </label>
                   <label className="flex flex-col gap-0.5">
                     <span className="type-caption text-label-2">{t("programWizard.sections.enrolment")}</span>
-                    <Input inputMode="numeric" className="w-28" value={s.enrolment ?? ""} onChange={(e) => patchSection(update, c.key, s.key, (x) => ({ ...x, enrolment: e.target.value ? Math.max(0, Number(e.target.value) || 0) : null }))} data-path={`${sp}.enrolment`} aria-invalid={hasError(v, `${sp}.enrolment`) || undefined} aria-describedby={`e-${s.key}-en`} data-testid="section-enrolment" />
+                    <Input inputMode="numeric" className="w-28" value={s.enrolment ?? ""} onChange={(e) => patchSection(update, c.key, s.key, (x) => ({ ...x, enrolment_estimated: undefined, enrolment: e.target.value ? Math.max(0, Number(e.target.value) || 0) : null }))} data-path={`${sp}.enrolment`} aria-invalid={hasError(v, `${sp}.enrolment`) || undefined} aria-describedby={`e-${s.key}-en`} data-testid="section-enrolment" />
                   </label>
                   {s.joint_section_ids.length ? (
                     <p className="self-end pb-2 type-callout" data-testid="joint-total">{t("programWizard.sections.jointTotal", { n: n(total) })}</p>
