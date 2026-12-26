@@ -79,6 +79,20 @@ class ImportJob(Base):
     actor: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
 
+class ImportUndo(Base):
+    """The journal of the last workbook import (alembic 0052_import_undo; ``app/services/import_undo.py``): one row at
+    most, replaced by the next import and removed by an undo. ``changes`` carries names from the workbook (KVKK)."""
+
+    __tablename__ = "import_undo"
+
+    job_id: Mapped[int] = mapped_column(ForeignKey("import_jobs.id", ondelete="CASCADE"), primary_key=True)
+    created: Mapped[int] = mapped_column(Integer)
+    updated: Mapped[int] = mapped_column(Integer)
+    deleted: Mapped[int] = mapped_column(Integer)
+    changes: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class CatalogAlias(Base):
     """RF-06: the old canonical name of a renamed programme / faculty / instructor (alembic 0047_rf_import_safety);
     the importers' catalogue maps the file's old spelling to the renamed row (``app.importers.catalog``)."""

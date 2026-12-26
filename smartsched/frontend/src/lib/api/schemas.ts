@@ -256,6 +256,8 @@ export const ImportJob = z.object({
     /** RF-06: the job that applied this preview (once), and on that job the preview it came from */
     applied_job_id: z.number().nullable().optional(),
     preview_of: z.number().nullable().optional(),
+    /** the import was taken back (`POST /imports/{id}/undo`) */
+    undone_at: z.string().optional(),
     /** RF-06: `summary.diff` of a preview, parsed by `importDiff` (lib/api/rf-admin.ts) */
     diff: z.unknown().optional(),
     /** RF-C: previous-import values of exams imported before RF-06, rebuilt from the audit log (`summary.extra`) */
@@ -270,6 +272,8 @@ export const ImportJob = z.object({
   source: z.string().nullable().optional(),
   created_by_id: z.number().nullable().optional(),
   created_by_name: z.string().nullable().optional(),
+  /** only on the one import that can be undone: the rows it created / updated / deleted */
+  undo: z.object({ created: z.number(), updated: z.number(), deleted: z.number() }).nullable().optional(),
 });
 export type ImportJob = z.infer<typeof ImportJob>;
 

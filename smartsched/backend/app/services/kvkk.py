@@ -61,6 +61,7 @@ from app.models import (
     BookingSlot,
     CalendarConnection,
     CalendarFeedToken,
+    ImportUndo,
     InAppNotification,
     Instructor,
     MultiBooking,
@@ -252,7 +253,7 @@ DATA_CLASSES: dict[str, dict[str, Any]] = {
         "sihirbazı dosyaları (ad ve öğrenci sayısı içerebilir)",
         "en": "Uploaded source files: imported workbooks, classroombookings dumps, setup-wizard files (may hold names "
         "and enrolments)",
-        "tables": [],
+        "tables": ["import_undo"],
         "files": ["uploads/imports", "uploads/council"],
         "legal_basis": "KVKK m.5/2(c) sözleşmenin ifası, (ç) hukuki yükümlülük, (f) meşru menfaat (dönem planlaması)",
         "retention": None,
@@ -632,6 +633,8 @@ async def purge_once() -> dict[str, Any]:
 
     async with get_session_factory()() as session:
         out = await purge_expired(session)
+        # the undo journal holds names from the workbook: it goes with the uploaded file (UPLOAD_RETENTION_DAYS)
+        await session.execute(delete(ImportUndo).where(ImportUndo.created_at < utcnow() - timedelta(days=30)))
         await session.commit()
     return out
 
@@ -2289,6 +2292,7 @@ async def erase_user(session: AsyncSession, admin: User, subject: User) -> dict[
     staged = helper_files.clear(uid)  # HB-23b: a file the person staged for the helper goes at once
     if staged:
         counts["helper_file_stages"] = staged
+    await session.execute(delete(ImportUndo))  # the undo of the last import may hold the person's name
     # 0. push calendars first, while nothing is written yet: pushed events removed, grants revoked at the provider
     n_conns, calendar_out, failures = await _erase_calendars(session, uid)
     today = await bsvc.today(session)
