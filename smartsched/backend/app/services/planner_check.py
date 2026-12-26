@@ -155,6 +155,8 @@ class CheckData:
     fixed_waiver: bool = True  # fixed_conflicts_as_warnings (D2)
     #: the run's relaxation policy (``stats.relaxation_policy.policy``; runs before 2026-10-15: lock_first)
     policy: str = "lock_first"
+    #: (week, weekday) of the dated holidays the run planned around: no class meets then (``stats.holiday_dates``)
+    closed: frozenset[tuple[int, int]] = frozenset()
 
 
 @dataclass
@@ -659,7 +661,7 @@ def check(data: CheckData) -> PlannerCheck:
     for rid, r in sorted(reqs.items()):
         covered: set[int] = set()
         for a in by_req.get(rid, []):
-            covered |= a.weeks
+            covered |= a.weeks | {w for w in r.weeks if (w, a.day) in data.closed}
         missing = r.weeks - covered
         if not missing:
             placed += 1
@@ -719,13 +721,14 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
     """The run's rows, the requests in its scope (the bridge's filters), rooms, blocks and diagnoses."""
     from app.services.bookings_solver import booking_blocks
     from app.services.calendar import week_index_for_date
-    from app.services.solver_bridge import horizon_weeks, run_mode
+    from app.services.solver_bridge import closed_dates, horizon_weeks, run_mode
 
     term = await session.get(Term, run.term_id)
     assert term is not None
     weeks_rows = list((await session.execute(select(Week).where(Week.term_id == term.id))).scalars())
     horizon = horizon_weeks(run, term)
     week_set = set(horizon)
+    closed = closed_dates(run)
     params = run.params or {}
     exam = run.kind == "EXAM"
     room_rows = list((await session.execute(select(Room))).scalars())
@@ -799,6 +802,9 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
             sec = mr.section
             days = [int(d) for d in (mr.days or [])] or ([mr.day] if mr.day else [])
             day = mr.day if mr.day else (days[0] if len(days) == 1 else None)
+            weeks = frozenset(w for w in weeks if (w, day) not in closed)
+            if not weeks:
+                continue  # every date is a holiday (the run names the class in its ``holiday_dates`` note)
             size = int(sec.enrolment or mr.requested_capacity or 0)
             prog = sec.program.canonical_name if sec.program else None
             reqs[mr.id] = Req(
@@ -883,6 +889,7 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
         trust=bool(run_mode(params, "trust_locked_rooms")),
         fixed_waiver=bool(run_mode(params, "fixed_conflicts_as_warnings")),
         policy=str((stats.get("relaxation_policy") or {}).get("policy") or "lock_first"),
+        closed=frozenset(closed),
     )
 
 

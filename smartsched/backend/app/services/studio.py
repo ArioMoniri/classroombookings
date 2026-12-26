@@ -1017,6 +1017,21 @@ async def summary(session: AsyncSession, draft: StudioDraft) -> dict[str, Any]:
                 },
             }
         )
+    lost_dates = [d for d in (din.stats or {}).get("bridge_diagnoses") or [] if d.get("code") == "holiday_dates"]
+    if lost_dates:
+        n_lost = len({int(i) for d in lost_dates for i in d.get("event_ids") or []})
+        nd = len(lost_dates)
+        warnings.append(
+            {
+                "code": "holiday_dates",
+                "count": n_lost,
+                "message": {
+                    "tr": f"{nd} tatil gününe denk gelen {_n(n_lost, 'tr')} ders o tarihte yapılmaz.",
+                    "en": f"{_en(n_lost, 'class does', 'classes do')} not meet on "
+                    f"{'a holiday' if nd == 1 else f'{nd} holidays'} inside these weeks.",
+                },
+            }
+        )
     dropped_rooms = int((din.stats or {}).get("rooms_without_capacity_count") or 0)
     if dropped_rooms:
         warnings.append(

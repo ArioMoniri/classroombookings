@@ -19,6 +19,7 @@ import io
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 from openpyxl import Workbook
@@ -299,6 +300,15 @@ GROUPS: tuple[GroupSpec, ...] = (
         "tarihini değiştirin.",
         "A published exam uses this class's room on the same day and time; move the class or the exam date.",
     ),
+    # classes that lose a date to a dated holiday inside a lecture week (roadmap: partial-week holidays)
+    GroupSpec(
+        "holiday_dates",
+        "Tatil günleri - Holidays",
+        "Tatile denk gelen dersler",
+        "Classes that fall on a holiday",
+        "Bu dersler o tarihte yapılmaz, derslikleri boş kalır; gerekiyorsa telafi tarihi planlayın.",
+        "These classes do not meet on that date and their rooms stay free; plan a make-up date where needed.",
+    ),
     GroupSpec(
         "other",
         "Diğer - Other",
@@ -359,6 +369,8 @@ def classify(d: dict[str, Any]) -> list[str]:
         return ["locked_room_blocked"]
     if code == "week_split":
         return ["week_room_changes"]
+    if code == "holiday_dates":
+        return ["holiday_dates"]
     if d.get("severity") in ("error", "warning"):
         return ["other"]
     return []
@@ -941,6 +953,21 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
             "(ayrıntı aşağıda).",
             "en": "Internal solver error: the result could not be validated against the rules. Please report "
             "this run (details below).",
+        }
+    elif code == "holiday_dates":
+        day_no = int(p.get("day") or 1)
+        try:
+            shown = f"{date.fromisoformat(str(p.get('date'))):%d.%m.%Y}"
+        except ValueError:
+            shown = str(p.get("date") or "")
+        name = str(p.get("name") or "").strip()
+        more = f" (+{len(ids) - 6})" if len(ids) > 6 else ""
+        who = ", ".join(lab(i) for i in ids[:6]) + more
+        out = {
+            "tr": f"{shown} {DAY_TR[day_no]} tatil{f' ({name})' if name else ''}: {len(ids)} ders bu tarihte "
+            f"yapılmaz: {who}.",
+            "en": f"{DAY_EN[day_no]} {shown} is a holiday{f' ({name})' if name else ''}: {len(ids)} class(es) do not "
+            f"meet on that date: {who}.",
         }
     elif code in ("outside_room_pool", "room_without_capacity"):
         names = ", ".join(lab(i) for i in ids[:6]) or humanize(str(d.get("message") or "").split(":", 1)[-1], ctx)
@@ -1988,7 +2015,7 @@ EXAM_TIME_TITLE = (
     "Exams that cover periods partly (info)",
 )
 #: groups that list rows for the planner to check, not errors (``totals.to_review``)
-REVIEW_GROUPS = frozenset({"time_snapped", "preference_review", "unparsed_preference"})
+REVIEW_GROUPS = frozenset({"time_snapped", "preference_review", "unparsed_preference", "holiday_dates"})
 
 
 async def time_snaps(session: AsyncSession, run: ScheduleRun) -> dict[str, list[dict[str, Any]]]:

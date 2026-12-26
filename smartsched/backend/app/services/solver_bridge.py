@@ -25,6 +25,7 @@ from app.models import (
     Block,
     ConstraintRow,
     ExamRequest,
+    Holiday,
     Instructor,
     MeetingRequest,
     Room,
@@ -211,6 +212,31 @@ def _raw_horizon(run: ScheduleRun, term: Term) -> list[int]:
     if hp.get("weeks"):
         return [int(w) for w in hp["weeks"]]
     return list(range(1, (term.week_count or 14) + 1))
+
+
+#: ``run.stats`` key of the dated holidays inside the planned weeks: ``[[week, weekday, "2026-04-23", name], ...]``. A
+#: class does not meet on them: the bridge takes the week out of a fixed-day class's weeks, :func:`persist_result` out
+#: of the row of a class whose day the solver chose; every class that loses a date is named (``holiday_dates``)
+HOLIDAY_STATS_KEY = "holiday_dates"
+
+
+def closed_dates(run: ScheduleRun) -> set[tuple[int, int]]:
+    """(week, weekday) pairs of the dated holidays ``run`` planned around (empty for runs stored before)."""
+    raw = (run.stats or {}).get(HOLIDAY_STATS_KEY)
+    return {(int(x[0]), int(x[1])) for x in raw} if isinstance(raw, list) else set()
+
+
+def _holiday_diag(week: int, day: int, date_iso: str, name: str, event_ids: list[int]) -> dict[str, Any]:
+    n = len(event_ids)
+    return _bridge_diag(
+        event_ids,
+        f"{date_iso} (week {week}, day {day}) is a holiday ({name}): {n} class(es) do not meet on that date",
+        ["plan a make-up date for these classes, or correct the holiday in the calendar"],
+        "holiday_dates",
+        [],
+        {"week": week, "day": day, "date": date_iso, "name": name},
+        severity="info",
+    )
 
 
 #: ``run.stats`` key of the weeks the bridge planned (AS-02): the horizon after the week-kind filter
@@ -638,6 +664,15 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
         **({"horizon_skipped_weeks": skipped} if skipped else {}),
     }
 
+    holiday_rows = list((await session.execute(select(Holiday).where(Holiday.term_id == term.id))).scalars())
+    closed = {
+        k: v for k, v in sorted(seasons.holiday_dates(term, weeks_rows, holiday_rows).items()) if k[0] in week_set
+    }
+    run.stats = {k: v for k, v in run.stats.items() if k != HOLIDAY_STATS_KEY}
+    if closed and not exam:
+        run.stats[HOLIDAY_STATS_KEY] = [[w, d, dt.isoformat(), name] for (w, d), (dt, name) in closed.items()]
+    holiday_lost: dict[tuple[int, int], list[int]] = {k: [] for k in closed}  # requests that lose that date
+
     rooms_db = (
         (await session.execute(select(Room).where(Room.is_bookable.is_(True)).order_by(Room.code))).scalars().all()
     )
@@ -747,6 +782,12 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
             sec = mr.section
             days = [int(d) for d in (mr.days or [])] or ([mr.day] if mr.day else [])
             fixed_day = mr.day if mr.day else (days[0] if len(days) == 1 else None)
+            off = {w for w in ev_weeks if (w, fixed_day) in closed}
+            for w in off:
+                holiday_lost[(w, fixed_day or 0)].append(mr.id)
+            ev_weeks -= off
+            if not ev_weeks:
+                continue  # every date of the class in this run is a holiday (named in the ``holiday_dates`` note)
             tags = {str(t) for t in (mr.requested_tags or [])}
             if "TIP" in tags:
                 tip_requested.add(mr.id)
@@ -1086,6 +1127,13 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                 severity="info",
             )
         )
+
+    if not exam:
+        for (w, d), rids in holiday_lost.items():
+            if rids:
+                dt, name = closed[(w, d)]
+                lost_ids = sorted({head_of.get(r, r) for r in rids})
+                bridge_diags.append(_holiday_diag(w, d, dt.isoformat(), name, lost_ids))
 
     if outside_slots:
         bridge_diags.extend(_outside_pool_overlaps(outside_slots, head_of, labels, all_rooms, exam))
@@ -1825,6 +1873,8 @@ async def persist_result(
     outside = {int(k): [int(r) for r in v] for k, v in (stats_in.get("outside_pool_rooms") or {}).items()}
     merged_ids = {m for a in result.assignments for m in members.get(a.event_id, []) if len(members[a.event_id]) > 1}
     info = await _member_rows(session, exam, merged_ids)
+    off_dates = closed_dates(run)
+    off_events: dict[tuple[int, int], set[int]] = defaultdict(set)
     for a in result.assignments:
         if not a.room_ids and a.event_id in outside:
             # the planner's room outside the pool (kept, not checked by the solver)
@@ -1832,7 +1882,12 @@ async def persist_result(
         for req_id, start, end, rooms, req_weeks in _member_placements(
             a, members.get(a.event_id, [a.event_id]), info, outside
         ):
-            weeks = sorted(req_weeks)
+            off = {w for w in req_weeks if (w, a.day) in off_dates}
+            for w in off:  # a class whose day the solver chose: it does not meet on a holiday
+                off_events[(w, a.day)].add(a.event_id)
+            weeks = sorted(req_weeks - off)
+            if not weeks:
+                continue
             session.add(
                 Assignment(
                     run_id=run.id,
@@ -1854,6 +1909,17 @@ async def persist_result(
     run.soft_score = result.soft_score
     run.objective_value = float(sum(result.objective_breakdown.values())) if result.objective_breakdown else None
     bridge_diags = list(stats_in.pop("bridge_diagnoses", None) or [])
+    for w, dy, date_iso, name in stats_in.get(HOLIDAY_STATS_KEY) or []:
+        moved_off = off_events.get((int(w), int(dy)))
+        if not moved_off:
+            continue
+        for i, bd in enumerate(bridge_diags):
+            if bd.get("code") == "holiday_dates" and (bd["params"]["week"], bd["params"]["day"]) == (w, dy):
+                ids_all = sorted({*(int(x) for x in bd["event_ids"]), *moved_off})
+                bridge_diags[i] = _holiday_diag(w, dy, date_iso, name, ids_all)
+                break
+        else:
+            bridge_diags.append(_holiday_diag(w, dy, date_iso, name, sorted(moved_off)))
     run.stats = {
         **stats_in,
         **result.stats,
