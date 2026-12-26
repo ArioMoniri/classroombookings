@@ -569,6 +569,8 @@ export const DashboardSummary = z.object({
   active_run_id: z.number().nullable().optional(),
   utilisation_run_id: z.number().nullable().optional(),
   conflicts: z.number(),
+  /** the published plan minus the one published before it, in the shown week; null = nothing was published before */
+  since_previous: z.object({ run_id: z.number(), conflicts: z.number(), utilisation: z.number() }).nullable().optional(),
   last_runs: z.array(ScheduleRun),
 });
 export type DashboardSummary = z.infer<typeof DashboardSummary>;

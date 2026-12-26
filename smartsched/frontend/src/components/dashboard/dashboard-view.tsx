@@ -81,6 +81,18 @@ export function HeroStatus({ plan }: { plan: ScheduleRun | undefined }) {
   );
 }
 
+/** "▲ 3 · önceki yayına (#12) göre": the change against the run that was published before this one. */
+export function SincePrevious({ delta, format, runId, better }: { delta: number; format: (abs: number) => string; runId: number; better?: "less" }) {
+  const { t } = useI18n();
+  const text = delta === 0 ? t("glass.dashboard.sameAsPrevious", { id: runId }) : t(delta > 0 ? "glass.dashboard.moreThanPrevious" : "glass.dashboard.lessThanPrevious", { d: format(Math.abs(delta)), id: runId });
+  return (
+    <span className={cn("block type-footnote tabular-nums", better && delta !== 0 ? (delta < 0 ? "text-status-feasible-fg" : "text-status-infeasible-fg") : "text-label-2")} data-testid="since-previous">
+      {delta !== 0 ? <span aria-hidden>{delta > 0 ? "▲ " : "▼ "}</span> : null}
+      {text}
+    </span>
+  );
+}
+
 /**
  * The four quiet numbers under the hero. Without data (F-MB-1, fix-b-2026-10-18) the same rows render with the labels
  * and a line-high placeholder per number and hint, so the hero does not grow by 110 px at 390 when the summary lands.
@@ -92,7 +104,7 @@ export function QuietNumbers({ d }: { d?: DashboardSummary }) {
     { label: t("glass.dashboard.toReview"), value: d?.requests_needs_review, href: "/requests?status=NEEDS_REVIEW", hint: d ? t("glass.dashboard.ofRequests", { n: n(d.requests_total) }) : true },
     { label: t("dashboard.sections"), value: d?.sections_total, href: "/requests" },
     { label: t("glass.dashboard.bookable"), value: d?.rooms_bookable, href: "/rooms", hint: d ? t("glass.dashboard.ofRooms", { n: n(d.rooms_total) }) : true },
-    { label: t("glass.dashboard.conflicts"), value: d?.conflicts, href: "/timetable" },
+    { label: t("glass.dashboard.conflicts"), value: d?.conflicts, href: "/timetable", since: d?.since_previous ? { delta: d.since_previous.conflicts, runId: d.since_previous.run_id } : null },
   ];
   return (
     // container-relative: the KPI labels collided at 1024 with viewport breakpoints (review §3 Dashboard 1024)
@@ -119,6 +131,7 @@ export function QuietNumbers({ d }: { d?: DashboardSummary }) {
             ) : i.hint ? (
               <span className="block type-footnote text-label-2">{i.hint}</span>
             ) : null}
+            {i.since ? <SincePrevious delta={i.since.delta} runId={i.since.runId} format={fmt} better="less" /> : null}
           </dd>
         </div>
       ))}
@@ -213,6 +226,7 @@ export function DashboardView() {
                 </Skeleton>
               )}
             </h2>
+            {d?.since_previous ? <SincePrevious delta={Math.round(d.since_previous.utilisation * 100)} runId={d.since_previous.run_id} format={(v) => t("glass.dashboard.points", { n: n(v) })} /> : null}
             {/* mobile-b phase 2 (CLS 0.11) reserved two title-3 lines on a phone; perf round 1 (2026-12-23) measured the
                 settled sentence at one line (22 px) at 390, so the two-line skeleton itself shifted the hero by 21 px */}
             <div className="mt-2">{runs.data ? <HeroStatus plan={plan} /> : <Skeleton className="h-[1lh] w-80 max-w-full type-title-3" data-testid="dashboard-plan-loading" />}</div>

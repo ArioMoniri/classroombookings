@@ -10,6 +10,7 @@ from app.core.db import get_session_factory
 from app.core.security import hash_password
 from app.models import (
     Assignment,
+    AuditEvent,
     Block,
     Building,
     Course,
@@ -553,3 +554,56 @@ async def test_joint_lecture_needs_seats_for_every_group(client):
     ).json()
     caps = [i["text"]["tr"] for it in r["items"] for i in it["hard"] if i["code"] == "capacity"]
     assert caps == ["132 öğrenci 126 kişilik C 201'e sığmaz"]
+
+
+async def test_dashboard_change_against_the_previously_published_run(client):
+    h = await login(client)
+    ids = await _seed()
+    dash = f"/api/v1/dashboard?term_id={ids['term']}&week=3"
+    # a second plan: BME 419 sits in ENG 102's room at the same time (a clash), the lab is missing
+    async with get_session_factory()() as s:
+        old = await s.get(ScheduleRun, ids["run"])
+        assert old is not None
+        run2 = ScheduleRun(term_id=old.term_id, kind="COURSE", horizon="TERM", status="FEASIBLE", params={}, stats={})
+        s.add(run2)
+        old.is_active = True
+        await s.flush()
+        for aid in ("bme", "eng"):
+            a = await s.get(Assignment, ids[aid])
+            assert a is not None
+            s.add(
+                Assignment(
+                    run_id=run2.id,
+                    meeting_request_id=a.meeting_request_id,
+                    weeks=ALL,
+                    day=a.day,
+                    start_period=a.start_period,
+                    end_period=a.end_period,
+                    room_ids=[ids["A101"]],
+                )  # fmt: skip
+            )
+        await s.commit()
+        new_id = run2.id
+    first = (await client.get(dash, headers=h)).json()
+    assert first["since_previous"] is None  # nothing was published before the first plan
+    async with get_session_factory()() as s:
+        old, new = await s.get(ScheduleRun, ids["run"]), await s.get(ScheduleRun, new_id)
+        assert old is not None and new is not None
+        old.is_active = False
+        await s.flush()
+        new.is_active = True
+        s.add(
+            AuditEvent(
+                action="run.activate",
+                entity_type="run",
+                entity_id=str(new_id),
+                term_id=ids["term"],
+                before={"active_run_id": ids["run"]},
+                after={"active_run_id": new_id},
+            )  # fmt: skip
+        )
+        await s.commit()
+    d = (await client.get(dash, headers=h)).json()
+    assert d["since_previous"]["run_id"] == ids["run"]
+    assert d["since_previous"]["conflicts"] == d["conflicts"] - first["conflicts"] > 0
+    assert d["since_previous"]["utilisation"] < 0
