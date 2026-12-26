@@ -4,10 +4,12 @@ import { MoreHorizontal, Search } from "lucide-react";
 import { motion, useMotionValueEvent, useScroll, useTransform } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { WhatsNewIndicator } from "@/components/admin/whats-new";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Button } from "@/components/ui/button";
+import "@/components/ui/glisse/material.css";
+import { useGlassRefraction } from "@/components/ui/glisse/use-glass-refraction";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress, ProgressIndicator, ProgressTrack } from "@/components/ui/progress";
 import { useRuns } from "@/lib/api/hooks";
@@ -52,10 +54,11 @@ export function useThickening() {
   const solid = useReducedTransparency();
   const { scrollY } = useScroll();
   const tint = useTransform(scrollY, [0, 48], [0.35, 1]);
+  const appear = useTransform(scrollY, [0, 48], [0, 1]);
   const titleOpacity = useTransform(scrollY, [24, 56], [0, 1]);
   const [scrolled, setScrolled] = useState(false);
   useMotionValueEvent(scrollY, "change", (y) => setScrolled(y > 8));
-  return { reduce, solid, tint, titleOpacity, scrolled };
+  return { reduce, solid, tint, appear, titleOpacity, scrolled };
 }
 
 /** Backdrop pass of a shell bar; tint-only (blur-budget.ts) keeps the edge and ambient but drops the blur. */
@@ -64,19 +67,25 @@ const BACKDROP = "[backdrop-filter:var(--mat-chrome-filter)] [-webkit-backdrop-f
 /**
  * A floating capsule whose material thickens with scroll. Decorative layers are aria-hidden and inert.
  * `tintOnly`: no blur pass; the tint layer is the chrome solid, so content scrolling under it stays hidden.
+ * glisse sprint 2026-12 (docs/design/v3/glisse-sprint-2026-12.md):
+ * `bare`: a title, not a control group, so it has no glass at rest; the whole capsule fades in as content comes under it.
+ * `refract`: its rim bends the page behind it where that is allowed (Chromium, fine pointer, one capsule on screen).
  */
-export function ThickeningCapsule({ children, className, label, tintOnly = false }: { children: ReactNode; className?: string; label?: string; tintOnly?: boolean }) {
-  const { reduce, solid, tint, scrolled } = useThickening();
+export function ThickeningCapsule({ children, className, label, tintOnly = false, bare = false, refract = false }: { children: ReactNode; className?: string; label?: string; tintOnly?: boolean; bare?: boolean; refract?: boolean }) {
+  const { reduce, solid, tint, appear, scrolled } = useThickening();
+  const glass = useRef<HTMLSpanElement>(null);
+  useGlassRefraction(glass, refract && !tintOnly);
+  // each layer fades itself: an opacity on the capsule would strip the blur from inside it (motion_designer §4)
+  const fade = (scrollLinked: typeof tint, rest: number) =>
+    solid
+      ? { style: { opacity: 1 } }
+      : reduce
+        ? { animate: { opacity: scrolled ? 1 : rest }, initial: false as const, transition: tween.fadeIn }
+        : { style: { opacity: scrollLinked } };
   return (
     <div role={label ? "toolbar" : undefined} aria-label={label} data-scrolled={scrolled} data-chrome={tintOnly ? "tint" : "glass"} className={cn("relative isolate flex items-center gap-0.5 rounded-full p-1", className)}>
-      <span aria-hidden className={cn("pointer-events-none absolute inset-0 -z-20 rounded-[inherit] shadow-elev-1", !tintOnly && BACKDROP)} />
-      <motion.span
-        aria-hidden
-        className={cn("pointer-events-none absolute inset-0 -z-10 rounded-[inherit]", tintOnly ? "bg-(--mat-chrome-solid)" : "bg-(--mat-chrome)")}
-        style={{ opacity: solid ? 1 : reduce ? undefined : tint }}
-        animate={reduce && !solid ? { opacity: scrolled ? 1 : 0.35 } : undefined}
-        transition={tween.fadeIn}
-      />
+      <motion.span ref={glass} aria-hidden className={cn("pointer-events-none absolute inset-0 -z-20 rounded-[inherit] shadow-elev-1", !tintOnly && (refract ? "glass-refract" : BACKDROP))} {...(bare ? fade(appear, 0) : null)} />
+      <motion.span aria-hidden className={cn("pointer-events-none absolute inset-0 -z-10 rounded-[inherit]", tintOnly ? "bg-(--mat-chrome-solid)" : "bg-(--mat-chrome)")} {...(bare ? fade(appear, 0) : fade(tint, 0.35))} />
       {children}
     </div>
   );
@@ -126,7 +135,7 @@ function RunIsland({ run }: { run: ScheduleRun }) {
   );
 }
 
-/** Desktop and tablet: two floating capsules (where am I · what can I do) that thicken on scroll. */
+/** Desktop and tablet: the trail (bare text until content scrolls under it) and one floating action capsule. */
 export function TopBar() {
   const { t } = useI18n();
   const crumbs = useBreadcrumbs();
@@ -144,7 +153,8 @@ export function TopBar() {
     <header className="pointer-events-none sticky top-0 z-30 hidden px-4 pt-2 pb-1 sm:px-6 lg:block lg:px-8">
       <div className="mx-auto flex w-full max-w-[1600px] items-center gap-3">
       {trail ? (
-      <ThickeningCapsule className="pointer-events-auto min-w-0 px-3" tintOnly={tintOnly}>
+      // -ml-3: at rest the first crumb stands on the page column, above the H1; the capsule overhangs it by its padding
+      <ThickeningCapsule className="pointer-events-auto -ml-3 min-w-0 px-3" tintOnly={tintOnly} bare>
         <nav aria-label={t("glass.shell.breadcrumb")} className="min-w-0">
           <ol className="flex h-8 items-center gap-1 type-callout">
             {crumbs.map((c, i) => (
@@ -173,7 +183,7 @@ export function TopBar() {
       </ThickeningCapsule>
       ) : null}
       <div className="flex-1" />
-      <ThickeningCapsule className="pointer-events-auto" label={t("glass.shell.toolbar")} tintOnly={tintOnly}>
+      <ThickeningCapsule className="pointer-events-auto" label={t("glass.shell.toolbar")} tintOnly={tintOnly} refract>
         {running ? <RunIsland run={running} /> : null}
         {/* HX-02: "Ara veya sor… ⌘K" (opens the palette; the helper is a row there) */}
         <HelperTrigger />

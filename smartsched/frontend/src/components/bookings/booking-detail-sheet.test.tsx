@@ -4,14 +4,15 @@
  * (after a one-date cancel the focus lands on the freed grid cell, never on <body>).
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { dateFormatter } from "./date-format";
 
-const state = vi.hoisted(() => ({ posts: [] as { path: string; body: unknown }[], status: "BOOKED", reason: null as string | null, toasts: [] as string[], extra: {} as Record<string, unknown> }));
+const state = vi.hoisted(() => ({ posts: [] as { path: string; body: unknown }[], status: "BOOKED", reason: null as string | null, toasts: [] as string[], extra: {} as Record<string, unknown>, requests: [] as { id: number; bookings: { id: number }[] }[] }));
+vi.mock("@/lib/api/wave1", async (orig) => ({ ...(await orig<typeof import("@/lib/api/wave1")>()), useMyRequests: (enabled = true) => ({ data: enabled ? state.requests : undefined }) }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), usePathname: () => "/bookings", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: (text: string) => state.toasts.push(text), message: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/api/client", async (orig) => ({
@@ -70,6 +71,7 @@ describe("booking detail sheet · flow-loop round 2", () => {
     state.status = "BOOKED";
     state.reason = null;
     state.extra = {};
+    state.requests = [];
     document.body.innerHTML = "";
   });
 
@@ -123,6 +125,32 @@ describe("booking detail sheet · flow-loop round 2", () => {
     // #43 (reopened in R4): the sheet closes and its own close puts the focus on the freed cell — no timer involved
     await waitFor(() => expect(screen.queryByTestId("booking-sheet")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(cell));
+  });
+
+  // round 6, ask of the P19 lane (PR #149): the withdrawal lives in the request's row, so the link opens that row
+  it("a waiting booking links to its own request, where it can be withdrawn, and the sheet gets out of the way", async () => {
+    state.status = "PENDING";
+    state.extra = { is_owner: true };
+    state.requests = [{ id: 11, bookings: [{ id: 4 }] }, { id: 12, bookings: [{ id: 5 }] }];
+    renderSheet();
+    const link = within(await screen.findByTestId("booking-pending")).getByRole("link", { name: "Talebi Rezervasyonlarım'da görün" });
+    expect(link).toHaveAttribute("href", "/my-bookings?request=12");
+    link.addEventListener("click", (e) => e.preventDefault()); // jsdom does not navigate
+    await userEvent.click(link);
+    // already on /my-bookings only the address changes: an open sheet would cover the row
+    await waitFor(() => expect(screen.queryByTestId("booking-sheet")).toBeNull());
+  });
+
+  it("a waiting booking without a known request links to the page; someone else's goes to the inbox", async () => {
+    state.status = "PENDING";
+    state.extra = { is_owner: true };
+    renderSheet();
+    expect(within(await screen.findByTestId("booking-pending")).getByRole("link")).toHaveAttribute("href", "/my-bookings");
+    cleanup();
+    state.extra = { is_owner: false };
+    state.requests = [{ id: 12, bookings: [{ id: 5 }] }];
+    renderSheet();
+    expect(within(await screen.findByTestId("booking-pending")).getByRole("link")).toHaveAttribute("href", "/approvals");
   });
 
   it("#44: a cancelled booking's notice is title + reason, with a boundary a screen reader hears", async () => {

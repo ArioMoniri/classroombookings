@@ -10,6 +10,8 @@ import * as React from "react"
 import { CheckIcon, XIcon } from "lucide-react"
 import { cn } from "cn"
 
+import { pressProps } from "@/components/ui/glisse/press"
+import "@/components/ui/glisse/controls.css"
 import { coarseHitArea } from "@/components/ui/hit-area"
 
 type ChipProps = Omit<React.ComponentProps<"button">, "onChange"> & {
@@ -23,7 +25,10 @@ type ChipProps = Omit<React.ComponentProps<"button">, "onChange"> & {
   size?: "sm" | "md"
 }
 
-function Chip({ className, selected, onSelectedChange, icon, removeLabel, onRemove, size = "md", children, onClick, ...props }: ChipProps) {
+function Chip({ className, selected, onSelectedChange, icon, removeLabel, onRemove, size = "md", children, onClick, onPointerDown, onKeyDown, ...props }: ChipProps) {
+  // Press (glisse sprint 2026-12-25): light, grow and stretch; a chip with a remove button is two joined halves, so only
+  // the light there (glisse/press.ts)
+  const feel = onRemove ? "light" : "full"
   const toggle = typeof selected === "boolean"
   // HX12B-F13 / PER-F15 (fix-h-2026-10-18): on touch the chip itself is 44 px tall (MOBILE.md M-02 measures the box,
   // not the ::after), so no screen needs its own `pointer-coarse:min-h-11` any more
@@ -32,13 +37,14 @@ function Chip({ className, selected, onSelectedChange, icon, removeLabel, onRemo
     <span data-slot="chip" className="inline-flex shrink-0 items-center">
       <button
         type="button"
+        data-press={feel}
         aria-pressed={toggle ? selected : undefined}
         onClick={(event) => {
           onClick?.(event)
           if (!event.defaultPrevented && toggle) onSelectedChange?.(!selected)
         }}
         className={cn(
-          "relative inline-flex items-center gap-1.5 rounded-full font-medium whitespace-nowrap select-none transition-[background-color,color,transform] duration-(--dur-fast) ease-(--spring-snappy) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-3.5 [&_svg]:shrink-0",
+          "relative inline-flex items-center gap-1.5 rounded-full font-medium whitespace-nowrap select-none transition-[background-color,color,scale,translate] duration-(--press-ms,var(--dur-fast)) ease-(--press-ease,var(--spring-snappy)) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-3.5 [&_svg]:shrink-0",
           coarseHitArea,
           height,
           selected
@@ -48,6 +54,7 @@ function Chip({ className, selected, onSelectedChange, icon, removeLabel, onRemo
           className
         )}
         {...props}
+        {...pressProps(feel, { onPointerDown, onKeyDown })}
       >
         {toggle ? (
           selected ? (

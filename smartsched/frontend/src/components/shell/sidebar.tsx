@@ -22,7 +22,6 @@ import { tween, useReduce } from "@/lib/motion";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui";
-import { TINT_ONLY_OVER_SCENE, useTintOnlyChrome } from "./blur-budget";
 import { homeHref, visibleNavGroups, type NavGroup, type NavHub, type NavItem } from "./nav-config";
 import { TermSwitcher, useActiveTerm } from "./term-switcher";
 import { ThemeToggle } from "./theme-toggle";
@@ -295,7 +294,7 @@ export function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavig
   );
 }
 
-/** Desktop sidebar: floating chrome glass inset 8 px from the window (liquid-glass.md §16.1). */
+/** Desktop sidebar: a tinted panel inset 8 px from the window (liquid-glass.md §16.1; no blur, glisse-sprint-2026-12.md §1). */
 const NARROW = "(max-width: 1279.98px)";
 function subscribeNarrow(onChange: () => void) {
   if (typeof window === "undefined" || !window.matchMedia) return () => undefined;
@@ -315,7 +314,6 @@ export function Sidebar() {
   const toggle = useUiStore((s) => s.toggleSidebar);
   const { t } = useI18n();
   const toggleLabel = collapsed ? t("nav.expand") : t("nav.collapse");
-  const tintOnly = useTintOnlyChrome();
   // the home: planners /dashboard, anyone who may book /reserve, otherwise the bookings grid (§3.1)
   const { can, me } = usePermissions();
   const hydrated = useHydrated();
@@ -348,7 +346,7 @@ export function Sidebar() {
     };
   }, [pathname, hydrated, collapsed, me]);
   return (
-    <aside aria-label={t("glass.shell.sidebar")} data-collapsed={collapsed} data-chrome={tintOnly ? "tint" : "glass"} className={cn("sticky top-0 hidden h-dvh shrink-0 flex-col lg:flex", collapsed ? "w-[72px]" : "w-[264px]", tintOnly && TINT_ONLY_OVER_SCENE)}>
+    <aside aria-label={t("glass.shell.sidebar")} data-collapsed={collapsed} data-chrome="tint" className={cn("sticky top-0 hidden h-dvh shrink-0 flex-col lg:flex", collapsed ? "w-[72px]" : "w-[264px]")}>
       <SidebarGlass aria-label={t("glass.shell.primary")} className="flex-1">
         <SidebarGlassHeader className={cn(collapsed && "flex-col px-2")}>
           <Link href={home} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)" aria-label={t("app.name")}>

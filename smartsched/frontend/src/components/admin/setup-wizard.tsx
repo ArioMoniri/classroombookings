@@ -135,7 +135,7 @@ export function SetupWizard() {
           </Button>
         ) : (
           <Button
-            disabled={m.isPending}
+            busy={m.isPending}
             onClick={() => {
               if (!admin.email.includes("@")) return fail(t("crbs.setup.needEmail"), "su-email");
               if (admin.password.length < 8) return fail(t("crbs.reset.tooShort"), "su-pw");
@@ -159,7 +159,7 @@ export function SetupWizard() {
                 },
               });
             }}
-           aria-busy={m.isPending || undefined}>
+          >
             <BusyLabel busy={m.isPending} label={t("busy.working")}>
             {t("crbs.setup.finish")}</BusyLabel>
           </Button>

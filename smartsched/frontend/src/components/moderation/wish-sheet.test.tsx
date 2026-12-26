@@ -118,6 +118,37 @@ describe("Tercih ekle sheet", () => {
     expect(screen.getByText(/Koordinatör onaylarsa bir sonraki çözümde/)).toBeInTheDocument();
   });
 
+  // #140 (FL-R6-ACA-001): the refresh after the 201 asked for the preview of the wish just sent, and the server's
+  // `duplicate_pending` was read out as a refusal before the receipt
+  it("never asks about a wish again once it is sent: no refusal before the receipt, nor on 'Bir tercih daha'", async () => {
+    const user = userEvent.setup();
+    const duplicate = refuse(409, "duplicate_pending", "Bu tercih zaten gönderildi ve koordinatörün kararını bekliyor.", "dup");
+    state.preview = (b) => (state.posted.length ? duplicate() : previewOf(b));
+    const refused: string[] = [];
+    const watch = new MutationObserver(() => {
+      const el = document.querySelector('[data-testid="wish-preview-error"]');
+      if (el) refused.push(el.textContent ?? "");
+    });
+    renderSheet();
+    await user.click(await screen.findByRole("checkbox", { name: /C 301/ }));
+    await waitFor(() => expect(screen.getByTestId("wish-summary")).toHaveAttribute("data-source", "server"));
+    const asked = state.previewed.length;
+    watch.observe(document.body, { childList: true, subtree: true });
+    await user.click(screen.getByTestId("wish-submit"));
+    await screen.findByTestId("wish-sent");
+    // coming back to the tab refetches stale queries: the sent form is not one of them
+    window.dispatchEvent(new Event("visibilitychange"));
+    await user.click(screen.getByTestId("wish-another"));
+    await new Promise((r) => setTimeout(r, 600));
+    expect(state.previewed).toHaveLength(asked);
+    expect(refused).toEqual([]);
+    // the same wish written again is a real duplicate: asked afresh (not the cached "yes") and refused
+    await user.click(await screen.findByRole("checkbox", { name: /C 301/ }));
+    expect(await screen.findByTestId("wish-preview-error")).toHaveTextContent("Bu tercih zaten gönderildi");
+    expect(state.previewed).toHaveLength(asked + 1);
+    watch.disconnect();
+  });
+
   it("refuses an empty wish without calling the server: the send is disabled with the reason (T-R1-16)", async () => {
     const user = userEvent.setup();
     renderSheet("en", []);

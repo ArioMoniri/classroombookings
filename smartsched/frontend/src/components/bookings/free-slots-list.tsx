@@ -6,8 +6,9 @@
  * Data list, so no glass (A8): opaque rows on the thick material colour.
  */
 import { Hourglass, Info } from "lucide-react";
-import type { GridSlot } from "@/lib/api/crbs";
+import type { GridRoom, GridSlot, RoomInfo } from "@/lib/api/crbs";
 import { useI18n } from "@/lib/i18n/provider";
+import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/admin/kit";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { BookTarget } from "./book-sheet";
@@ -18,7 +19,28 @@ import Link from "next/link";
 import { BareButton } from "@/components/shell/bare-button";
 import { DEFAULT_SLOT_DISPLAY, slotLabel, type SlotDisplay } from "./slot-display";
 
-export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve, onRoomInfo, approvalFirst = false, requestFor, slotDisplay = DEFAULT_SLOT_DISPLAY, restricted = [], filter = "" }: { rooms: FreeRoom[]; loading: boolean; week: boolean; fmt: DateFormatter; deptFirst: boolean; onReserve: (target: BookTarget) => void; onRoomInfo: (roomId: number, date: string) => void; approvalFirst?: boolean; requestFor?: (bookingId: number) => number | null; slotDisplay?: SlotDisplay; /** R1 #11: rooms the viewer may not book at all (left out of the list; the summary says so) */ restricted?: readonly { name: string }[]; /** R1 #24: a room search ("606" finds C 606) */ filter?: string }) {
+/** #125: the rooms of another room group (block) that match the room search */
+export interface GroupMatch {
+  groupId: number;
+  group: string;
+  rooms: { id: number; code: string; name: string }[];
+}
+
+/** #125: the search matches in the whole building: every matching room outside the shown list, under its group (0 = ungrouped). */
+export function matchesElsewhere(all: readonly Pick<RoomInfo, "id" | "code" | "name" | "room_group_id">[], groups: readonly { id: number; name: string }[], shown: readonly { id: number }[], query: string, ungrouped: string): GroupMatch[] {
+  if (!query.trim()) return [];
+  const here = new Set(shown.map((r) => r.id));
+  const found = all.filter((r) => !here.has(r.id) && roomMatches(r, query));
+  return groups
+    .map((g) => ({ groupId: g.id, group: g.id === 0 ? ungrouped : g.name, rooms: found.filter((r) => (r.room_group_id ?? 0) === g.id).map(({ id, code, name }) => ({ id, code, name })) }))
+    .filter((m) => m.rooms.length > 0);
+}
+
+const NAMED_ROOMS = 3;
+/** "C 606", "C 601, C 602, C 603 +4" */
+const roomNames = (rooms: readonly { name: string }[]) => rooms.slice(0, NAMED_ROOMS).map((r) => r.name).join(", ") + (rooms.length > NAMED_ROOMS ? ` +${rooms.length - NAMED_ROOMS}` : "");
+
+export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve, onRoomInfo, approvalFirst = false, requestFor, slotDisplay = DEFAULT_SLOT_DISPLAY, restricted = [], filter = "", groupRooms = [], elsewhere = [], searching = false, onOpenMatch }: { rooms: FreeRoom[]; loading: boolean; week: boolean; fmt: DateFormatter; deptFirst: boolean; onReserve: (target: BookTarget) => void; onRoomInfo: (roomId: number, date: string) => void; approvalFirst?: boolean; requestFor?: (bookingId: number) => number | null; slotDisplay?: SlotDisplay; /** R1 #11: rooms the viewer may not book at all (left out of the list; the summary says so) */ restricted?: readonly { name: string }[]; /** R1 #24: a room search ("606" finds C 606) */ filter?: string; /** #125: every room of the shown group, free or not */ groupRooms?: readonly GridRoom[]; /** #125: matches in the other groups */ elsewhere?: readonly GroupMatch[]; /** #125: the building's rooms are still loading */ searching?: boolean; onOpenMatch?: (match: GroupMatch) => void }) {
   const { t } = useI18n();
   if (loading && !rooms.length) return <Loading label={t("reserve.free.loading")} />;
   const total = rooms.reduce((n, r) => n + r.count, 0);
@@ -28,14 +50,38 @@ export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve,
       {t("reserve.free.hiddenRestricted", { n: restricted.length, rooms: restricted.map((r) => r.name).join(", ") })}
     </p>
   ) : null;
+  const q = filter.trim();
+  const shown = q ? rooms.filter((r) => roomMatches(r.room, q)) : rooms;
+  // #125: "no room matches" is said only when none in the building does; a match without a free period says that instead
+  const inGroup = q ? groupRooms.filter((r) => roomMatches(r, q)) : [];
+  const full = inGroup.filter((r) => !rooms.some((x) => x.room.id === r.id) && !restricted.some((x) => x.name === r.name));
+  const searchNotes = q ? (
+    <>
+      {full.length ? (
+        <p className="type-callout text-label-2" data-testid="free-slots-full">
+          {t(week ? "reserve.free.matchFullWeek" : "reserve.free.matchFull", { rooms: roomNames(full) })}
+        </p>
+      ) : null}
+      {elsewhere.length ? (
+        <div className="flex flex-wrap items-center gap-2" data-testid="free-slots-elsewhere">
+          <span className="type-callout text-label-2">{t("reserve.free.elsewhere")}</span>
+          {elsewhere.map((m) => (
+            <Button key={m.groupId} variant="outline" size="sm" className="max-w-full pointer-coarse:min-h-11" onClick={() => onOpenMatch?.(m)} data-testid={`free-match-${m.groupId}`}>
+              <span className="truncate">{`${roomNames(m.rooms)} · ${m.group}`}</span>
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      {!shown.length && !inGroup.length && !elsewhere.length ? searching ? <Loading label={t("reserve.free.loading")} /> : <EmptyState title={t("reserve.free.noMatch", { q })} size="sm" data-testid="free-slots-no-match" /> : null}
+    </>
+  ) : null;
   if (!rooms.length)
     return (
       <div className="flex flex-col gap-3">
-        <EmptyState title={week ? t("reserve.free.emptyWeek") : t("reserve.free.empty")} size="sm" />
+        {searchNotes ?? <EmptyState title={week ? t("reserve.free.emptyWeek") : t("reserve.free.empty")} size="sm" />}
         {restrictedNote}
       </div>
     );
-  const shown = filter.trim() ? rooms.filter((r) => roomMatches(r.room, filter)) : rooms;
   return (
     <section aria-labelledby="free-title" className="flex flex-col gap-3" data-testid="free-slots">
       {/* T-R1-12: where focus returns after a booking from this list when the slot left it */}
@@ -45,7 +91,8 @@ export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve,
         {approvalFirst ? ` · ${t("reserve.free.approvalFirst")}` : ""}
       </p>
       {restrictedNote}
-      {shown.length === 0 ? <EmptyState title={t("reserve.free.noMatch", { q: filter.trim() })} size="sm" data-testid="free-slots-no-match" /> : null}
+      {searchNotes}
+      {shown.length ? (
       <ul className="flex flex-col overflow-hidden rounded-xl bg-(--mat-thick-solid) edge-hairline">
         {shown.map((r) => (
           <li key={r.room.id} className="flex flex-col gap-2 px-3 py-3 not-last:edge-hairline-b [contain-intrinsic-size:auto_320px] [content-visibility:auto] sm:flex-row sm:items-start sm:gap-4" data-testid={`free-room-${r.room.code}`}>
@@ -83,6 +130,7 @@ export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve,
           </li>
         ))}
       </ul>
+      ) : null}
     </section>
   );
 }

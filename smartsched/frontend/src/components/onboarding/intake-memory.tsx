@@ -204,7 +204,7 @@ export function IntakeMemoryPanel({ compact = false }: { compact?: boolean }) {
             <Button variant="ghost" onClick={() => setPending(null)} disabled={forget.isPending}>
               {t("common.cancel")}
             </Button>
-            <Button variant="destructive" onClick={() => pending && forget.mutate(pending)} disabled={forget.isPending} aria-busy={forget.isPending || undefined} data-testid="intake-memory-confirm-button">
+            <Button variant="destructive" onClick={() => pending && forget.mutate(pending)} busy={forget.isPending} data-testid="intake-memory-confirm-button">
               <BusyLabel busy={forget.isPending} label={t("busy.working")}>{pending?.kind === "group" ? t("intakeMemory.forgetAll") : t("intakeMemory.forget")}</BusyLabel>
             </Button>
           </DialogFooter>
