@@ -26,7 +26,7 @@ type T = ReturnType<typeof useI18n>["t"];
 export function backendText(e: unknown, locale: string): string {
   const w = wave1Error(e);
   if (locale === "tr" && w.messageTr) return w.messageTr;
-  if (typeof w.data.message_en === "string") return w.data.message_en;
+  if (locale !== "tr" && typeof w.data.message_en === "string") return w.data.message_en;
   const text = errorText(w, locale);
   // a response that failed its schema carries zod issues, not FastAPI `{msg}` items: never show "[object Object]"
   return text.includes("[object Object]") && e instanceof Error ? e.message : text;

@@ -187,7 +187,7 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
         })}
       </div>
       <AiUsageBanner />
-      <AiNotice />
+      <AiNotice feature="rules" />
       {keyMissing ? (
         // AI lives under Kurulum › Yapay zekâ (/admin/ai) since PR #5: the notice names the live nav words and links
         // administrators there (#72); `studio.write.noKeyOpen` wraps the link (round-4 strings)

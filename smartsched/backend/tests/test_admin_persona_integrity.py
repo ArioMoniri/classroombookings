@@ -213,7 +213,7 @@ async def test_request_edit_pinning_too_many_students_is_refused(env):  # noqa: 
                 )
             )
         ).scalar_one()
-    assert ev.reason and "yarısı uzaktan" in ev.reason
+    assert ev.reason == f"Dönem sonu, yarısı uzaktan (yine de sabitlendi: {size} öğrenci 30 kişilik B 201'e sığmaz)"
 
 
 async def test_board_summary_counts_its_data_issues(env):  # noqa: F811

@@ -2025,6 +2025,7 @@ async def grid(
     from app.services import room_faculty
 
     faculty_blocked = await room_faculty.restricted_room_ids(session, access, rooms)
+    faculty_names = await room_faculty.owner_names(session, rooms)
     # audit B13: every room uses its own applied schedule (rooms of several groups share the grid when room
     # groups are off); the period columns are the union, a period outside a room's schedule is "schedule"
     by_group: dict[int, BookingSchedule | None] = {}
@@ -2180,6 +2181,8 @@ async def grid(
                 "code": r.code,
                 "room_group_id": r.room_group_id,
                 "capacity": r.capacity,
+                # #11: the faculty the room belongs to, so the grid can say whom it is reserved for
+                "owner_faculty": faculty_names.get(r.owner_faculty_id or 0),
             }
             for r in rooms
         ],

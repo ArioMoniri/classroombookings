@@ -9,6 +9,9 @@ import { focusAfter } from "./focus-after";
  * notes, department and user (with `set_department` / `set_user`) with "copy to the rows below", and for
  * recurring bookings the start / end of the series plus a per-date book / skip / replace choice from the
  * dry-run preview.
+ *
+ * A week without a published timetable: the server refuses the first press with `timetable_unpublished` (A-24). Its
+ * words are shown and the next press says "yes" to them (`confirm_unpublished`); nothing was booked in between.
  */
 import { ArrowDownToLine, CalendarCheck, Repeat } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -78,7 +81,7 @@ export function MultiBookDialog({
 }
 
 function MultiBody({ slotKeys, termId, termEnd, fmt, onClose, onBooked }: { slotKeys: string[]; termId: number | undefined; termEnd?: string; fmt: DateFormatter; onClose: () => void; onBooked: () => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const me = useCrbsMe();
   const caps = bookingCapabilities(me.data?.permissions);
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -93,6 +96,8 @@ function MultiBody({ slotKeys, termId, termEnd, fmt, onClose, onBooked }: { slot
   const [start, setStart] = useState<{ mode: "session" | "custom"; date: string }>({ mode: "session", date: "" });
   const [end, setEnd] = useState<{ mode: "session" | "custom"; date: string }>({ mode: "session", date: "" });
   const [error, setError] = useState<string | null>(null);
+  /** the server's question about a week without a published timetable; the next press answers yes */
+  const [unpublished, setUnpublished] = useState<string | null>(null);
   const created = useRef(false);
   const selRef = useRef<number | null>(null);
   const canDept = kind === "single" ? caps.setDepartment.single : caps.setDepartment.recurring;
@@ -123,6 +128,7 @@ function MultiBody({ slotKeys, termId, termEnd, fmt, onClose, onBooked }: { slot
   const row = (id: number): Row => rows[id] ?? EMPTY;
   const patch = (id: number, p: Partial<Row>) => {
     setRows((cur) => ({ ...cur, [id]: { ...(cur[id] ?? EMPTY), ...p } }));
+    setUnpublished(null);
     setProblems(null);
     setWouldCreate(null);
   };
@@ -153,9 +159,10 @@ function MultiBody({ slotKeys, termId, termEnd, fmt, onClose, onBooked }: { slot
       return c;
     });
   const dry = useCrbsMutation(() => crbs.bookings.multiDryRun(selection?.id ?? 0, kind, choices()));
-  const create = useCrbsMutation(() => crbs.bookings.multiCreate(selection?.id ?? 0, kind, choices()), BOOKING_KEYS);
+  const create = useCrbsMutation(() => crbs.bookings.multiCreate(selection?.id ?? 0, kind, choices(), unpublished !== null), BOOKING_KEYS);
 
   const resetCheck = () => {
+    setUnpublished(null);
     setProblems(null);
     setWouldCreate(null);
     setPreviews([]);
@@ -196,6 +203,11 @@ function MultiBody({ slotKeys, termId, termEnd, fmt, onClose, onBooked }: { slot
       },
       onError: (e) => {
         const err = crbsError(e);
+        if (err.code === "timetable_unpublished") {
+          const own = locale === "tr" ? err.data.message_tr : err.data.message_en;
+          setUnpublished(typeof own === "string" && own ? own : t("quickReserve.unpublished"));
+          return;
+        }
         const p = (err.data.problems as Problem[] | undefined) ?? null;
         if (p) setProblems(p);
         setError(bookingErrorMessage(err, t, { formatDate: fmt.short }));
@@ -353,6 +365,11 @@ function MultiBody({ slotKeys, termId, termEnd, fmt, onClose, onBooked }: { slot
         </div>
       ) : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
+      {unpublished ? (
+        <Alert tone="warning" testId="multi-unpublished">
+          {unpublished}
+        </Alert>
+      ) : null}
       <DialogFooter>
         <Button variant="ghost" onClick={onClose}>
           {t("crbs.common.cancel")}
@@ -365,7 +382,7 @@ function MultiBody({ slotKeys, termId, termEnd, fmt, onClose, onBooked }: { slot
         ) : (
           <Button onClick={confirm} disabled={!included.length} busy={create.isPending} data-testid="multi-confirm">
             <BusyLabel busy={create.isPending} label={t("busy.saving")}>
-            {t("crbs.multi.confirm", { n: wouldCreate ?? included.length })}</BusyLabel>
+            {t(unpublished ? "crbs.multi.confirmAnyway" : "crbs.multi.confirm", { n: wouldCreate ?? included.length })}</BusyLabel>
           </Button>
         )}
       </DialogFooter>

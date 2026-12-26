@@ -29,6 +29,8 @@ let sessions = [BAHAR, GUZ];
 let current = 2;
 let gridDown = false;
 let gridDays: string[] = [];
+/** periods the published history marks as a peak on Wednesdays (AS-17) */
+let peakAt: number[] = [];
 
 function answer(u: URL): [number, unknown] {
   const q = u.searchParams;
@@ -48,6 +50,10 @@ function answer(u: URL): [number, unknown] {
     if (!term || d < term.start || d > term.end) return [409, { detail: { code: "calendar", message: `${d} is outside term`, message_tr: `${d} dönemin dışında.`, message_en: `${d} is outside the term.` } }];
     const shown = weekday(d) > 5 ? [] : periods;
     return [200, { display: "day", term, date: d, dates: [{ date: d, weekday: weekday(d), open: true }], periods: shown, rooms: [{ id: 1, name: "A 101", code: "A101" }], slots: shown.map((p) => ({ date: d, period_id: p.id, room_id: 1, status: "available", allow_single: true })), nav: {}, limits: {}, problems: [] }];
+  }
+  if (path.endsWith("/analytics/peaks/campus")) {
+    const cells = [3, 4, 5].map((n) => ({ day: 3, period: n, group: "*", value: peakAt.includes(n) ? 92 : 50, lo80: 40, hi80: 97, n_weeks: 12, rooms: 80, peak: peakAt.includes(n), label: { tr: "x", en: "x" } }));
+    return [200, { term_id: 2, term_code: "B", period_kind: "LECTURE", group_by: "campus", threshold_pct: 85, weeks: [], rooms: 80, cells, peaks: [], period_profile: [], method: "shrunk_weekly_mean", confidence: "medium" }];
   }
   if (path.endsWith("/auth/me")) return [200, { id: 1, email: "a@example.test", display_name: "A.", roles: [], permissions: ["book_single.create"] }];
   if (path.endsWith("/rooms/find")) return [200, { term_id: term?.id ?? 2, slots: [], closed_dates: [], results: [], alternatives: [] }];
@@ -72,6 +78,7 @@ beforeEach(() => {
   current = 2;
   gridDown = false;
   gridDays = [];
+  peakAt = [];
   url.search = "";
   vi.stubGlobal("fetch", vi.fn(async (u: string) => {
     const [status, body] = answer(new URL(String(u), "http://localhost"));
@@ -165,5 +172,21 @@ describe("#152 between two terms and on a failure", () => {
     gridDown = false;
     await user.click(within(failed).getByRole("button", { name: "Tekrar dene" }));
     expect(await screen.findByTestId("qr-days")).toBeInTheDocument();
+  });
+});
+
+describe("AS-17 the peak hint in step 1", () => {
+  it("marks a peak hour, names a calmer one and leaves the choice alone", async () => {
+    today = "2026-10-21"; // a Wednesday
+    peakAt = [3];
+    const user = mount("en");
+    const chip = await screen.findByTestId("fr-peak");
+    expect(chip).toHaveTextContent("Peak hour");
+    expect(chip).toHaveTextContent("92%");
+    expect(within(chip).getByTestId("fr-peak-alt")).toHaveTextContent("period 4");
+    const chosen = () => within(screen.getByTestId("qr-slots")).getByRole("radio", { checked: true });
+    expect(chosen()).toHaveAccessibleName(/P3|3/);
+    await user.click(within(screen.getByTestId("qr-slots")).getAllByRole("radio")[1]!);
+    await waitFor(() => expect(screen.queryByTestId("fr-peak")).toBeNull());
   });
 });

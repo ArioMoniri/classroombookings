@@ -6,6 +6,7 @@
  * - PUBLIC: pages that must work without a session, signed in or not: the password reset
  *   (`/reset-password`, a forgotten password), the first-run wizard (`/setup`, before any user exists) and the
  *   Microsoft sign-in landing page (`/login/sso?ticket=…`, it creates the session)
+ *   and the accessibility statement (`/accessibility`: people who cannot sign in need it too)
  * - PUBLIC_PREFIX: the V2 public day view (`/public`, `/public/rooms/A101`, `/public/buildings/A`): a wall screen with
  *   no session; the backend answers 404 while an administrator has it off
  * - everything else, including `/login/change-password` (it calls the authenticated
@@ -26,7 +27,7 @@ import { stripCredentialParams } from "@/components/auth/credential-form";
 const AUTH_COOKIE = "smartsched_token";
 const SIGNED_OUT_ONLY = new Set(["/login"]);
 // AUX-04: the second step and the enrolment the policy forces run before (or without) a session
-const PUBLIC = new Set(["/reset-password", "/setup", "/login/sso", "/login/verify", "/login/setup-2fa"]);
+const PUBLIC = new Set(["/reset-password", "/setup", "/login/sso", "/login/verify", "/login/setup-2fa", "/accessibility"]);
 const PUBLIC_PREFIX = "/public";
 
 /** 128 random bits, base64 (a CSP nonce must be unguessable and new for every response). */

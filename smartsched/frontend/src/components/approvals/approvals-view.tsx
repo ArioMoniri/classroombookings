@@ -308,7 +308,7 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
   const openSiblings = siblings.filter(isOpen);
   const [groupBusy, setGroupBusy] = useState<"approve" | "reject" | null>(null);
   // the reject dialog: this period, the whole submission, or "reject and suggest" another room
-  const [rejecting, setRejecting] = useState<{ scope: "one" | "group"; alternative?: NonNullable<DecideIn["alternative"]>; suggestion?: string } | null>(pendingKey === "d" ? { scope: "one" } : null);
+  const [rejecting, setRejecting] = useState<{ scope: "one" | "group"; alternative?: NonNullable<DecideIn["alternative"]>; suggestion?: string; date?: string } | null>(pendingKey === "d" ? { scope: "one" } : null);
   const [rejectError, setRejectError] = useState<string | null>(null);
   const askReject = (scope: "one" | "group", alternative?: NonNullable<DecideIn["alternative"]>, suggestion?: string) => {
     setRejectError(null);
@@ -364,6 +364,24 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
         await Promise.all(APPROVAL_KEYS.map((k) => qc.invalidateQueries({ queryKey: k })));
       }
       setError({ text: errorText(err, locale), alternatives: err.status === 409 ? conflictAlternatives(err.data) : [] });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** W3E-17: refuse one date of a series; the drawer stays open, the other dates still wait */
+  const refuseDate = async (date: string, reason: RejectReason) => {
+    if (!r || busy || !ready) return;
+    setBusy("reject");
+    try {
+      await wave1.approvals.decide(r.id, { decision: "reject", reason: reason.reason, reason_code: reason.reason_code, instances: [date] });
+      setInstances((cur) => (cur ? new Set([...cur].filter((d) => d !== date)) : cur));
+      await Promise.all(APPROVAL_KEYS.map((k) => qc.invalidateQueries({ queryKey: k })));
+      toast.success(t("wave1.approvals.rejected", { room: r.room_name ?? "", when: fmt.short(date) }));
+      setRejecting(null);
+      focusAfter(["[data-testid=approval-instances] input, [data-testid=approval-instances] [role=checkbox]", "[data-approval-title]"]);
+    } catch (e) {
+      setRejectError(errorText(wave1Error(e), locale));
     } finally {
       setBusy(null);
     }
@@ -538,7 +556,8 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
             <p className="type-footnote text-label-2">{t("wave1.approvals.instancesHint", { n: chosen.size, of: pending.length })}</p>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
               {pending.map((d) => (
-                <label key={d} className="flex items-center gap-2 type-callout text-label-1 tabular-nums">
+                <div key={d} className="flex items-center justify-between gap-1">
+                <label className="flex min-h-11 min-w-0 items-center gap-2 type-callout text-label-1 tabular-nums pointer-fine:min-h-8">
                   <Checkbox
                     checked={chosen.has(d)}
                     onCheckedChange={(v) => {
@@ -550,6 +569,21 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
                   />
                   {fmt.short(d)}
                 </label>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  className="text-status-infeasible-fg pointer-coarse:size-11"
+                  aria-label={t("wave1.approvals.rejectDate", { date: fmt.short(d) })}
+                  title={t("wave1.approvals.rejectDate", { date: fmt.short(d) })}
+                  onClick={() => {
+                    setRejectError(null);
+                    setRejecting({ scope: "one", date: d });
+                  }}
+                  data-testid={`approval-reject-${d}`}
+                >
+                  <XCircle aria-hidden />
+                </Button>
+                </div>
               ))}
             </div>
           </fieldset>
@@ -620,12 +654,14 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
         room={r.room_name ?? ""}
         count={rejecting?.scope === "group" ? openSiblings.length : 1}
         suggestion={rejecting?.suggestion ?? null}
+        date={rejecting?.date ? fmt.short(rejecting.date) : null}
         initialText={note}
         busy={rejecting?.scope === "group" ? groupBusy === "reject" : busy === "reject"}
         error={rejectError}
         onConfirm={(reason) => {
           setRejectError(null);
           if (rejecting?.scope === "group") void decideAll("reject", reason);
+          else if (rejecting?.date) void refuseDate(rejecting.date, reason);
           else void decide("reject", rejecting?.alternative, reason);
         }}
       />

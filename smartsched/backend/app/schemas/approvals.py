@@ -96,7 +96,7 @@ class DecideIn(BaseModel):
     reason_code: str | None = Field(default=None, max_length=32)
     #: approve: "approve in another room / time"; reject: the suggestion shown to the requester
     alternative: AlternativeIn | None = None
-    #: recurring requests: approve only these dates (the others are declined)
+    #: recurring requests: approve only these dates (the others are declined), or reject only these (the others wait on)
     instances: list[dt.date] | None = Field(default=None, max_length=200)
 
 

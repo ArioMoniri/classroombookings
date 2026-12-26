@@ -101,7 +101,7 @@ describe("fix 6 · timetable: closing the inspector with Escape keeps focus on t
 });
 
 describe("fix 16 · drag-to-reorder has visible buttons on touch (MOBILE.md M-11: a gesture is only a shortcut)", () => {
-  it("'Aşağı taşı' moves a row one step, the ends are disabled, the buttons show only on a coarse pointer", async () => {
+  it("'Aşağı taşı' moves a row one step, the ends are disabled, the buttons are always there and wait for hover or focus with a mouse", async () => {
     const onReorder = vi.fn();
     render(
       <I18nProvider initialLocale="tr">
@@ -109,7 +109,8 @@ describe("fix 16 · drag-to-reorder has visible buttons on touch (MOBILE.md M-11
       </I18nProvider>,
     );
     const down = screen.getByRole("button", { name: "A Blok aşağı taşı" });
-    expect(down.className).toContain("pointer-coarse:inline-flex");
+    expect(down.className).toContain("pointer-fine:opacity-0");
+    expect(down.className).toContain("pointer-fine:group-focus-within/sort:opacity-100");
     expect(screen.getByRole("button", { name: "A Blok yukarı taşı" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "B Blok aşağı taşı" })).toBeDisabled();
     await userEvent.click(down);

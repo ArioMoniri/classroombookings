@@ -4,7 +4,7 @@
  */
 import type { Grid, GridSlot } from "@/lib/api/crbs";
 import type { EffectiveQuery } from "@/lib/api/booking-policies";
-import { errorText, type ApprovalRequest, type Feature, type FeatureFilter, type FindAlternative, type FindQuery, type FindRow, type Wave1Error } from "@/lib/api/wave1";
+import { errorText, type ApprovalRequest, type Feature, type FeatureFilter, type FindAlternative, type FindQuery, type FindResponse, type FindRow, type LargestRoom, type Wave1Error } from "@/lib/api/wave1";
 import { isSelectable } from "@/components/bookings/grid-model";
 import { periodVisible, slotLabel, type LabelFormat, type SlotDisplay } from "@/components/bookings/slot-display";
 import { PERIODS } from "@/lib/time";
@@ -305,6 +305,13 @@ export function largestTooSmall<R extends Pick<FindRow, "status" | "capacity">>(
     .filter((r) => r.status === "too_small" && typeof r.capacity === "number" && r.capacity > 0)
     .sort((a, b) => (b.capacity ?? 0) - (a.capacity ?? 0))
     .slice(0, n);
+}
+
+/** #129: the server's own `largest` list as result rows (it holds the rooms the search left out of `results`), else the
+ * largest `too_small` rows of an older server. */
+export function largestRooms(res: Pick<FindResponse, "results"> & { largest?: readonly LargestRoom[] }): FindRow[] {
+  if (!res.largest?.length) return largestTooSmall(res.results);
+  return res.largest.map((r) => ({ ...r, features: [], action: "none", start_period: 0, end_period: 0, reasons: [], free_dates: 0, open_dates: 0, period_ids: [], period_id: null }));
 }
 
 /* --------------------------------------------------------------------------------- reserve target */

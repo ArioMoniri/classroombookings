@@ -43,7 +43,7 @@ export function AiDefaultEditor() {
       onError: (e) => {
         const err = wave1Error(e);
         const en = typeof err.data.message_en === "string" ? err.data.message_en : err.message;
-        setError(locale === "tr" ? (err.messageTr ?? en) : en);
+        setError(locale === "tr" ? (err.messageTr ?? err.message) : en);
       },
     });
   };

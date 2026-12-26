@@ -10,7 +10,7 @@
  */
 import { useInfiniteQuery, useQuery, type QueryKey } from "@tanstack/react-query";
 import { z } from "zod";
-import { request, type Query } from "./client";
+import { HttpError, request, type Query } from "./client";
 import { BookingOut, crbsError, FindResult, type CrbsError } from "./crbs";
 
 /* ------------------------------------------------------------------------------------------ errors */
@@ -25,7 +25,7 @@ export function wave1Error(err: unknown): Wave1Error {
   const base = crbsError(err);
   const tr = base.data.message_tr;
   const impact = base.data.impact as { message_tr?: unknown } | undefined;
-  return { ...base, messageTr: typeof tr === "string" ? tr : typeof impact?.message_tr === "string" ? impact.message_tr : null };
+  return { ...base, messageTr: typeof tr === "string" ? tr : typeof impact?.message_tr === "string" ? impact.message_tr : err instanceof HttpError ? err.messageTr : null };
 }
 
 /** The backend's own sentence in the user's language (Turkish when it sent one, else English). */
@@ -141,6 +141,20 @@ export const FindAlternative = z.object({
 });
 export type FindAlternative = z.infer<typeof FindAlternative>;
 
+/** `FindOut.largest`: the campus maximum when no room seats the head count (too small, largest first, at most 3) */
+export const LargestRoom = z.object({
+  room_id: z.number(),
+  code: z.string(),
+  name: z.string(),
+  building: z.string().nullish(),
+  capacity: z.number(),
+  exam_capacity: z.number().nullish(),
+  tags: z.array(z.string()).default([]),
+  status: z.string().default("too_small"),
+  reason: Bilingual.nullish(),
+});
+export type LargestRoom = z.infer<typeof LargestRoom>;
+
 export const FindResponse = z.object({
   query_echo: z.record(z.string(), z.unknown()).optional(),
   term_id: z.number().nullish(),
@@ -153,6 +167,7 @@ export const FindResponse = z.object({
   summary: z.object({ rooms: z.number(), free: z.number(), dates: z.number(), open_dates: z.number(), text_tr: z.string(), text_en: z.string() }).nullish(),
   results: z.array(FindRow).default([]),
   alternatives: z.array(FindAlternative).default([]),
+  largest: z.array(LargestRoom).default([]),
   timing_ms: z.number().nullish(),
 });
 export type FindResponse = z.infer<typeof FindResponse>;

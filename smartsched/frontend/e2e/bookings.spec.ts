@@ -292,7 +292,7 @@ test("9. grid orientation (display type × columns), room card and print view", 
     await api("PUT", "/org/settings", { displaytype: "day", d_columns: "periods" });
   }
   await page.goto(`/bookings?date=${MONDAY}&group=${ctx.groupA}`);
-  await expect(page.getByTestId("booking-grid").locator("thead th").first()).toHaveText("Salon");
+  await expect(page.getByTestId("booking-grid").locator("thead th").first()).toHaveText("Derslik");
   // room card from the grid header
   await page.getByTestId("room-info-A101").click();
   await expect(page.getByTestId("room-info")).toContainText("A 101");

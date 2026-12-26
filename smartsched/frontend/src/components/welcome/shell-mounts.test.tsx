@@ -128,6 +128,26 @@ describe("welcome guide in the shell", () => {
     expect(screen.getByTestId("drawer-welcome")).toContainElement(screen.getAllByTestId("help-restart-tour")[0]!);
   }, 30_000);
 
+  it("#128: the phone 'Daha' card has its own 44 px 'Gizle' ×; the focus goes to the Yardım row that brings it back", async () => {
+    mockMedia((q) => q.includes("max-width") || q.includes("coarse"));
+    stubFetch(TEACHER);
+    renderShell();
+    await screen.findByRole("heading", { name: "Hızlı rezervasyon" }, { timeout: 15_000 });
+    act(() => useUiStore.getState().setDrawerOpen(true));
+    const hide = await screen.findByTestId("drawer-checklist-hide", {}, { timeout: 15_000 });
+    expect(hide).toHaveAccessibleName("Başlangıç rozetini gizle");
+    expect(hide.className).toMatch(/size-11/);
+    welcome = makeState({ checklist: { ...checklist, hidden: true }, hints: [] });
+    // the opening sheet takes the focus first; then the × is pressed with the keyboard on it
+    await waitFor(() => expect(document.querySelector("[data-slot=sheet-close]")).toHaveFocus(), { timeout: 5_000 });
+    hide.focus();
+    fireEvent.click(hide);
+    await waitFor(() => expect(screen.queryByTestId("drawer-checklist")).toBeNull(), { timeout: 10_000 });
+    expect(useUiStore.getState().drawerOpen).toBe(true);
+    const back = within(screen.getByTestId("drawer-welcome")).getByTestId("help-checklist");
+    await waitFor(() => expect(back).toHaveFocus());
+  }, 30_000);
+
   it("while a tour runs, the global shortcuts and ⌘K are paused", async () => {
     stubFetch(TEACHER);
     renderShell();

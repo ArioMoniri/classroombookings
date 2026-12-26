@@ -18,7 +18,7 @@ import { AgendaLens } from "./agenda-lens";
 import { SubjectPicker } from "./capsule-toolbar";
 import { EventMenu, eventIn, useEventMenu } from "./event-menu";
 import { MonthHeat, TermHeat } from "./heat-lenses";
-import { MoveDialog } from "./move-dialog";
+import { MoveDialog, scopedRoomName } from "./move-dialog";
 import { TimeGrid, type GridColumn } from "./time-grid";
 import { eventsOf, blocksOf, roomCap, roomSeats, type CalEvent, type CalendarModel } from "./model/index-model";
 import type { HeatMetric, HeatValue } from "./model/heat";
@@ -232,7 +232,7 @@ export function MobileCalendar(p: MobileCalendarProps) {
         onConfirm={async (target, scope, forceReason) => {
           if (!moving) return false;
           const items = [{ aid: moving.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: [target.room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week, together: !scope.alone }];
-          const roomName = p.model.roomById.get(target.room)?.name ?? "";
+          const roomName = scopedRoomName(p.model, target.room, scope, t, locale);
           const res = forceReason ? await p.actions.move(items, moving.a.label, roomName, true, forceReason) : await p.actions.move(items, moving.a.label, roomName);
           return res.applied;
         }}
