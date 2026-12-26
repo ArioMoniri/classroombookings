@@ -72,19 +72,19 @@ function useRefusalText() {
   };
 }
 
-export function WishSheet({ open, onOpenChange, classes, initial }: { open: boolean; onOpenChange: (v: boolean) => void; classes: readonly Matching[]; initial: readonly number[] }) {
+export function WishSheet({ open, onOpenChange, classes, initial, department = false }: { open: boolean; onOpenChange: (v: boolean) => void; classes: readonly Matching[]; initial: readonly number[]; /** a secretary proposes for the department's classes */ department?: boolean }) {
   const phone = usePhone();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={phone ? "bottom" : "right"} className="gap-4 overflow-y-auto p-5 sm:max-w-lg md:p-6" data-testid="wish-sheet" data-variant={phone ? "sheet" : "side"}>
         {/* a fresh form each time the sheet opens on a row (the row's class preselected) */}
-        {open ? <WishFormBody key={initial.join(",")} classes={classes} initial={initial} onClose={() => onOpenChange(false)} /> : null}
+        {open ? <WishFormBody key={initial.join(",")} classes={classes} initial={initial} department={department} onClose={() => onOpenChange(false)} /> : null}
       </SheetContent>
     </Sheet>
   );
 }
 
-function WishFormBody({ classes, initial, onClose }: { classes: readonly Matching[]; initial: readonly number[]; onClose: () => void }) {
+function WishFormBody({ classes, initial, department, onClose }: { classes: readonly Matching[]; initial: readonly number[]; department: boolean; onClose: () => void }) {
   const { t, locale, n } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const [form, setForm] = useState<WishForm>(() => emptyWish(initial));
@@ -215,7 +215,7 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
           <span className="min-w-0 flex-1">{t("moderation.wish.classes")}</span>
           <span className="type-footnote font-normal text-label-2">{t("moderation.wish.classesCount", { n: n(selected.length) })}</span>
         </legend>
-        <p id={`${ids}-classes-hint`} className="type-footnote text-label-2">{t("moderation.wish.classesHint")}</p>
+        <p id={`${ids}-classes-hint`} className="type-footnote text-label-2">{t(department ? "moderation.wish.classesHintDept" : "moderation.wish.classesHint")}</p>
         <div className="flex flex-wrap gap-2 py-1">
           <Button type="button" size="sm" variant="outline" className="max-md:h-11" onClick={() => set({ requestIds: classes.map((m) => m.request_id) })}>{t("moderation.wish.selectAll")}</Button>
           {form.requestIds.length ? <Button type="button" size="sm" variant="ghost" className="max-md:h-11" onClick={() => set({ requestIds: [] })}>{t("moderation.wish.clear")}</Button> : null}

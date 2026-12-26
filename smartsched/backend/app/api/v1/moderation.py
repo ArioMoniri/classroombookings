@@ -19,7 +19,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import DB, CurrentAccess, CurrentUser, Planner, Viewer
+from app.api.deps import DB, CurrentAccess, CurrentUser, Planner, Viewer, forbidden
+from app.core import rls
 from app.core.db import get_session_factory
 from app.models import ScheduleRun, Term
 from app.schemas.moderation import (
@@ -33,6 +34,7 @@ from app.schemas.moderation import (
 from app.services import moderation as mod
 from app.services import teacher_preferences as tp
 from app.services.bookings_perms import load_access
+from app.services.department_scope import department_ids
 
 router = APIRouter(tags=["moderation"])
 
@@ -72,12 +74,29 @@ async def _scope(db: AsyncSession, access: Any) -> mod.Scope:
         raise _raise(exc) from exc
 
 
+async def _wishes(db: AsyncSession, term_id: int, scope: mod.Scope) -> dict[int, list[dict[str, Any]]]:
+    """The wishes per request. A secretary reads other people's rows (owner-scoped by RLS) of the classes the caller
+    of this function has already limited to the secretary's departments."""
+    if not scope.program_ids:
+        return await tp.by_request(db, term_id)
+    async with rls.system_scope(db):
+        return await tp.by_request(db, term_id)
+
+
+def _published_only(scope: mod.Scope, run: ScheduleRun | None) -> None:
+    """A draft timetable is the planning office's: a secretary sees the published one."""
+    if scope.program_ids and run is not None and not run.is_active:
+        raise HTTPException(403, "only the published timetable is open to your department")
+
+
 @router.get("/terms/{term_id}/moderation/people")
 async def moderation_people(term_id: int, db: DB, access: CurrentAccess, q: str | None = None) -> dict[str, Any]:
     """Kişiler tab: per academician sections, requests, match rate, preferences, learned priors, the
     "N dönemdir karşılanmadı" badge; accessibility as yes / no only."""
     term = await _term(db, term_id)
     scope = await _scope(db, access)
+    if scope.program_ids and not scope.instructor_ids:
+        raise forbidden("planning.view")  # a person's record spans departments: not a secretary's
     out = await mod.people(db, term, scope, q)
     if q and q.strip():
         # T-R1-20 (R1-S-25): a course code finds the people who teach it ("PSY 277"), not only a name
@@ -204,6 +223,7 @@ async def moderation_matchings(
         run = await mod.run_for(db, term, run_id)
     except mod.ModerationError as exc:
         raise _raise(exc) from exc
+    _published_only(scope, run)
     _td, items = await mod.term_matchings(db, term, run, scope)
     counts = mod.counts_of(items)
     if verdict:
@@ -216,16 +236,18 @@ async def moderation_matchings(
             for it in items
             if needle in tr_fold(it["label"])
             or needle in tr_fold(it.get("course_name") or "")
-            or (scope.all and any(needle in tr_fold(i["name"]) for i in it["instructors"]))
+            or ((scope.all or scope.program_ids) and any(needle in tr_fold(i["name"]) for i in it["instructors"]))
         ]
     total = len(items)
     page = items[offset : offset + limit]
-    issues = await _issues(db, term, run)
+    # the term-wide checks name classes of other departments: they stay with the planning office
+    check = check and not scope.program_ids
+    issues = {} if scope.program_ids else await _issues(db, term, run)
     findings: dict[int, list[dict[str, Any]]] = {}
     summary = None
     if check and run is not None:
         findings, summary = await _findings(db, run)
-    wishes = await tp.by_request(db, term.id)
+    wishes = await _wishes(db, term.id, scope)
     for it in page:
         extra = issues.get(int(it["request_id"])) or {}
         it["placement_status"] = extra.get("placement_status")
@@ -236,7 +258,7 @@ async def moderation_matchings(
         "term_id": term.id,
         "run_id": run.id if run else None,
         "source": "run" if run else "planner",
-        "visibility": "all" if scope.all else "own",
+        "visibility": scope.visibility,
         "counts": counts,
         "match_rate": mod.match_rate(counts),
         "planner_check": summary,
@@ -259,19 +281,23 @@ async def moderation_matching_detail(
         run = await mod.run_for(db, term, run_id)
     except mod.ModerationError as exc:
         raise _raise(exc) from exc
+    _published_only(scope, run)
     td = await mod.load_term(db, term, run, request_ids=[request_id])
     if not td.meetings:
         raise HTTPException(404, "meeting request not found in this term")
     mr = td.meetings[0]
-    if not scope.allows(si.instructor_id for si in mr.section.instructors):
+    if not scope.allows_section(mr.section):
         raise HTTPException(403, "you can see only your own requests")
     item = mod.match_one(td, mr)
     try:
         detail = await class_detail(db, term, request_id, kind="meetings", run=run)
     except CalendarError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
-    wishes = (await tp.by_request(db, term.id)).get(request_id, [])
-    return {**item, "teacher_preferences": wishes, "detail": detail.model_dump(mode="json")}
+    wishes = (await _wishes(db, term.id, scope)).get(request_id, [])
+    shown = detail.model_dump(mode="json")
+    if scope.program_ids:  # no drafts, and no checks that name another department's class
+        shown |= {"checks": [], "history": [], "row": {**shown["row"], "issues": []}}
+    return {**item, "teacher_preferences": wishes, "detail": shown}
 
 
 @router.put("/moderation/sections/{section_id}/priority")
@@ -368,13 +394,14 @@ async def my_matchings(db: DB, user: CurrentUser, term_id: int | None = None) ->
     """Taleplerim (T-R1-11): only the caller's own requests (the instructor records linked to the account, also
     for a coordinator who teaches), in ``term_id`` or the current term, with their wishes. No class issues and no
     planner check (the term-wide views behind them are what made the page wait); 403 ``not_linked`` without a
-    link."""
+    link. A department secretary (``planning.department``) gets the classes of their departments."""
     from sqlalchemy import select
 
     from app.models import Instructor
 
     ids = frozenset((await db.execute(select(Instructor.id).where(Instructor.user_id == user.id))).scalars().all())
-    if not ids:
+    programs = await department_ids(db, await load_access(db, user))
+    if not ids and not programs:
         raise HTTPException(
             403,
             {
@@ -384,6 +411,7 @@ async def my_matchings(db: DB, user: CurrentUser, term_id: int | None = None) ->
                 "message_tr": "Hesabınız bir öğretim elemanı kaydına bağlı değil.",
             },
         )
+    scope = mod.Scope(False, ids, "department" if programs else "own", programs)
     if term_id is None:
         brief = await mod.current_term_brief(db)
         if brief is None:
@@ -394,8 +422,8 @@ async def my_matchings(db: DB, user: CurrentUser, term_id: int | None = None) ->
         run = await mod.run_for(db, term, None)
     except mod.ModerationError as exc:
         raise _raise(exc) from exc
-    _td, items = await mod.term_matchings(db, term, run, mod.Scope(all=False, instructor_ids=ids, basis="own"))
-    wishes = await tp.by_request(db, term.id)
+    _td, items = await mod.term_matchings(db, term, run, scope)
+    wishes = await _wishes(db, term.id, scope)
     for it in items:
         it["placement_status"] = None
         it["issues"] = []
@@ -406,7 +434,7 @@ async def my_matchings(db: DB, user: CurrentUser, term_id: int | None = None) ->
         "term_id": term.id,
         "run_id": run.id if run else None,
         "source": "run" if run else "planner",
-        "visibility": "own",
+        "visibility": scope.visibility,
         "counts": counts,
         "match_rate": mod.match_rate(counts),
         "planner_check": None,
@@ -523,7 +551,8 @@ async def add_my_preference(
     else's class; 422 (TR/EN) for a hard / untargeted / structural wish or a time wish on a fixed class.
     ``?dry_run=1``: the same checks and answer (``effective``, ``items[].text``) with 200, nothing stored."""
     try:
-        out = await tp.submit(db, user, body.model_dump(), dry_run=dry_run)
+        programs = await department_ids(db, await load_access(db, user))
+        out = await tp.submit(db, user, body.model_dump(), dry_run=dry_run, programs=programs)
     except tp.PreferenceError as exc:
         await db.rollback()
         raise _tp_raise(exc) from exc
@@ -539,7 +568,8 @@ async def my_wishable_rooms(db: DB, user: CurrentUser) -> dict[str, Any]:
     account linked to an instructor, or anyone with ``planning.view``; 403 ``not_linked`` (TR/EN) otherwise."""
     access = await load_access(db, user)
     try:
-        return await tp.wishable_rooms(db, user, may_view_all="planning.view" in access.perms)
+        may = "planning.view" in access.perms or bool(await department_ids(db, access))
+        return await tp.wishable_rooms(db, user, may_view_all=may)
     except tp.PreferenceError as exc:
         raise _tp_raise(exc) from exc
 
@@ -567,7 +597,10 @@ async def term_teacher_preferences(
     ``planning.view`` only the caller's own (Q11)."""
     term = await _term(db, term_id)
     scope = await _scope(db, access)
-    return await tp.term_list(db, term, None if scope.all else scope.instructor_ids, status)
+    if scope.all or not scope.program_ids:
+        return await tp.term_list(db, term, None if scope.all else scope.instructor_ids, status)
+    async with rls.system_scope(db):  # other people's wishes, limited to the secretary's departments in term_list
+        return await tp.term_list(db, term, scope.instructor_ids, status, scope.program_ids)
 
 
 @router.post("/moderation/preferences/{constraint_id}/decide")

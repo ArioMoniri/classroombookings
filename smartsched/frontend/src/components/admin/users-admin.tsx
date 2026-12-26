@@ -642,6 +642,7 @@ function UserForm({ user, onClose, canListRoles, identity, prefill = null }: { u
     ext: user?.ext ?? "",
     role: user?.role_id ? `id:${user.role_id}` : "",
     department: user?.department_id ? String(user.department_id) : (prefill?.department ?? ""),
+    extraDepartments: user?.extra_department_ids ?? [],
     is_active: user?.is_active ?? true,
     force_password_reset: user?.force_password_reset ?? false,
     password: "",
@@ -654,8 +655,10 @@ function UserForm({ user, onClose, canListRoles, identity, prefill = null }: { u
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((prev) => ({ ...prev, [k]: v }));
   // PER-F03: the "approves for" picker only for a role that holds approvals.decide (the backend refuses the rest);
   // otherwise one sentence with the next step. Unknown role list: the picker stays (the backend still checks)
-  const designRoles = useRoles(canDesignate && canListRoles);
+  const designRoles = useRoles(canListRoles);
   const pickedRole = f.role.startsWith("id:") ? designRoles.data?.find((r) => `id:${r.id}` === f.role) : f.role.startsWith("code:") ? designRoles.data?.find((r) => r.code === f.role.slice(5)) : undefined;
+  // a department secretary may work for more than one department (the account's own one is always among them)
+  const secretary = !!pickedRole?.permissions.includes("planning.department");
   const targetMayApprove = !pickedRole || pickedRole.permissions.includes("approvals.decide");
   // the hand-over's role once the role list is known, only one this admin may grant (RoleSelect's rule)
   const prefillRoles = useRoles(canListRoles && !!prefill?.role);
@@ -678,6 +681,7 @@ function UserForm({ user, onClose, canListRoles, identity, prefill = null }: { u
     force_password_reset: f.force_password_reset,
     ...(f.password ? { password: f.password } : {}),
     ...roleBody(f.role),
+    ...(secretary ? { extra_department_ids: f.extraDepartments.filter((id) => String(id) !== f.department) } : {}),
     ...(canDesignate && approvesDirty ? { approves_for: normaliseScopes(approves) } : {}),
   });
   const save = useCrbsMutation(() => (user ? crbs.users.update(user.id, body()) : crbs.users.create(body())), [["crbs", "users"]]);
@@ -746,6 +750,21 @@ function UserForm({ user, onClose, canListRoles, identity, prefill = null }: { u
             </SelectField>
           </Field>
         </div>
+        {secretary ? (
+          <fieldset className="flex flex-col gap-1 rounded-xl bg-fill-3 px-3 py-2" data-testid="user-extra-departments">
+            <legend className="sr-only">{t("crbs.users.extraDepartments")}</legend>
+            <p className="type-callout font-medium text-label-1" aria-hidden>{t("crbs.users.extraDepartments")}</p>
+            <p className="type-footnote text-label-3">{t("crbs.users.extraDepartmentsHint")}</p>
+            <div className="grid max-h-56 gap-x-3 overflow-y-auto sm:grid-cols-2">
+              {(departments.data ?? []).filter((d) => String(d.id) !== f.department).map((d) => (
+                <label key={d.id} className="flex min-h-9 items-center gap-2 type-callout text-label-1 pointer-coarse:min-h-11">
+                  <Checkbox checked={f.extraDepartments.includes(d.id)} onCheckedChange={(v) => set("extraDepartments", v ? [...f.extraDepartments, d.id] : f.extraDepartments.filter((x) => x !== d.id))} />
+                  {d.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
         {/* HX12B-F09: e-mail, name, role and department first; the rest of CRBS's form waits behind "Gelişmiş" */}
         <details className="group rounded-xl bg-fill-3 px-3 py-2" open={advOpen} onToggle={(e) => setAdvOpen(e.currentTarget.open)} data-testid="user-advanced">
           <summary className="cursor-pointer list-none type-callout font-medium text-label-1 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:flex-col pointer-coarse:justify-center">

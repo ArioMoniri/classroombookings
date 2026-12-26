@@ -73,6 +73,7 @@ from app.models import (
     Setting,
     User,
     UserConstraint,
+    UserDepartment,
 )
 from app.models.base import utcnow
 from app.models.booking import BOOKED, CANCELLED, PENDING
@@ -106,7 +107,7 @@ DATA_CLASSES: dict[str, dict[str, Any]] = {
     "account": {
         "tr": "Hesap: ad, kullanıcı adı, e-posta, rol, bölüm, dil, son giriş",
         "en": "Account: name, username, e-mail, role, department, language, last sign-in",
-        "tables": ["users", "user_identities", "sso_invites"],
+        "tables": ["users", "user_departments", "user_identities", "sso_invites"],
         "legal_basis": "KVKK m.5/2(c) sözleşmenin ifası, (ç) hukuki yükümlülük (kurumun kamu görevi)",
         "retention": None,
         "kept": "hesap silme talebine ya da kurumdan ayrılışa kadar",
@@ -2378,6 +2379,7 @@ async def erase_user(session: AsyncSession, admin: User, subject: User) -> dict[
         ("settings", delete(Setting).where(Setting.key.like(f"user.{uid}.%"))),
         ("consents", delete(Consent).where(Consent.user_id == uid)),
         ("notice_acks", delete(NoticeAck).where(NoticeAck.user_id == uid)),
+        ("user_departments", delete(UserDepartment).where(UserDepartment.user_id == uid)),
         ("approver_scopes", delete(ApproverScope).where(ApproverScope.user_id == uid)),
         ("user_constraints", delete(UserConstraint).where(UserConstraint.user_id == uid)),
         ("room_acl", delete(RoomAcl).where(RoomAcl.context_type == "user", RoomAcl.context_id == uid)),

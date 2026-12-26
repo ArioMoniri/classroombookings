@@ -179,7 +179,11 @@ def _meetings_query() -> Any:
 
 
 async def _own_requests(
-    session: AsyncSession, linked: list[Instructor], request_ids: list[int], section_id: int | None
+    session: AsyncSession,
+    linked: list[Instructor],
+    request_ids: list[int],
+    section_id: int | None,
+    programs: frozenset[int] = frozenset(),
 ) -> list[MeetingRequest]:
     ids = list(dict.fromkeys(request_ids))
     q = _meetings_query().where(MeetingRequest.archived.is_(False))
@@ -207,7 +211,19 @@ async def _own_requests(
             f"Bir tercih en çok {MAX_REQUESTS} dersi kapsar",
         )
     mine = {i.id for i in linked}
-    others = [m for m in rows if not mine & {si.instructor_id for si in m.section.instructors}]
+    others = [
+        m
+        for m in rows
+        if m.section.program_id not in programs and not mine & {si.instructor_id for si in m.section.instructors}
+    ]
+    if others and programs:
+        raise PreferenceError(
+            403,
+            "not_your_department",
+            "you can propose only for the classes of your own departments",
+            "Yalnızca kendi bölümlerinizin dersleri için öneri gönderebilirsiniz",
+            request_ids=[m.id for m in others][:20],
+        )
     if others:
         raise PreferenceError(
             403,
@@ -442,17 +458,23 @@ EFFECTIVE = _t(
 
 
 async def submit(
-    session: AsyncSession, user: User, body: Mapping[str, Any], *, dry_run: bool = False
+    session: AsyncSession,
+    user: User,
+    body: Mapping[str, Any],
+    *,
+    dry_run: bool = False,
+    programs: frozenset[int] = frozenset(),
 ) -> dict[str, Any]:
     """``POST /moderation/me/preferences``: store the wish as switched-off soft rules waiting for review.
 
     ``dry_run``: every check of a real submit (link, own classes, kind, rooms / buildings, fixed times, the
     department's ask, the pending cap, the rule guard) and the same ``items`` / ``effective`` answer, but nothing is
-    stored or audited (``dry_run: true``, ``status: "preview"``, ``submission`` and item ids null)."""
-    linked = await _require_link(session, user)
+    stored or audited (``dry_run: true``, ``status: "preview"``, ``submission`` and item ids null).
+    ``programs``: the departments a secretary proposes for (``department_scope.department_ids``)."""
+    linked = await linked_instructors(session, user) if programs else await _require_link(session, user)
     _soft_only(body)
     kind = _kind(body.get("kind"))
-    mrs = await _own_requests(session, linked, _ints(body.get("request_ids")), body.get("section_id"))
+    mrs = await _own_requests(session, linked, _ints(body.get("request_ids")), body.get("section_id"), programs)
     term_id = mrs[0].section.term_id
     note = n.clean_text(body.get("note"))
     if note and len(note) > NOTE_MAX:
@@ -520,9 +542,12 @@ async def submit(
     submission = uuid.uuid4().hex[:12]
     labels = {m.id: _label(m) for m in mrs}
     mine = {i.id for i in linked}
-    instructor_id = next(
-        (si.instructor_id for m in mrs for si in m.section.instructors if si.instructor_id in mine), linked[0].id
-    )
+    teaching = [si for m in mrs for si in m.section.instructors]
+    instructor_id = next((si.instructor_id for si in teaching if si.instructor_id in mine), None)
+    by_department = instructor_id is None  # a secretary's proposal: it concerns the person who teaches the class
+    if by_department:
+        teaching.sort(key=lambda si: si.role != "PRIMARY")
+        instructor_id = teaching[0].instructor_id if teaching else None
     created: list[ConstraintRow] = []
     for rule in rules:
         params = rule["params"]
@@ -545,6 +570,7 @@ async def submit(
                 "submission": submission,
                 "user_id": user.id,
                 "instructor_id": instructor_id,
+                "by": "department" if by_department else "instructor",
                 "request_ids": rids,
                 "section_ids": sorted({m.section_id for m in mrs if m.id in set(rids)}),
                 "wish": wish,
@@ -671,6 +697,7 @@ def item_out(
         "labels": [labels[i] for i in rids if i in labels],
         "instructor": {"id": iid, "name": names.get(iid or 0)} if iid else None,
         "user_id": ref.get("user_id"),
+        "by": ref.get("by") or "instructor",
         "wish": wish,
         "department": dept_out,
         "rank": "below_department",
@@ -890,13 +917,27 @@ async def _notify(
 
 
 async def term_list(
-    session: AsyncSession, term: Term, instructor_ids: frozenset[int] | None, status: str | None = None
+    session: AsyncSession,
+    term: Term,
+    instructor_ids: frozenset[int] | None,
+    status: str | None = None,
+    program_ids: frozenset[int] = frozenset(),
 ) -> dict[str, Any]:
     """``GET /terms/{id}/moderation/teacher-preferences``: the term's academician wishes, newest first;
-    ``instructor_ids`` limits them to those people (Q11: an academician sees their own)."""
+    ``instructor_ids`` limits them to those people (Q11: an academician sees their own), ``program_ids`` adds the
+    wishes whose classes all belong to those departments (a secretary)."""
     rows = await _rows(session, ConstraintRow.term_id == term.id)
     if instructor_ids is not None:
-        rows = [r for r in rows if int(_ref(r).get("instructor_id") or 0) in instructor_ids]
+        q = select(MeetingRequest.id).join(Section, Section.id == MeetingRequest.section_id)
+        own = (
+            set((await session.execute(q.where(Section.program_id.in_(program_ids)))).scalars()) if program_ids else {}
+        )
+
+        def theirs(r: ConstraintRow) -> bool:
+            rids = _ints(_ref(r).get("request_ids") or (r.params or {}).get("event_ids"))
+            return int(_ref(r).get("instructor_id") or 0) in instructor_ids or (bool(rids) and own.issuperset(rids))
+
+        rows = [r for r in rows if theirs(r)]
     counts = {s: sum(1 for r in rows if status_of(r) == s) for s in STATUSES}
     wanted = {s.strip() for s in (status or "").split(",") if s.strip() and s.strip() != "all"}
     if wanted:

@@ -184,6 +184,7 @@ export function classOrder(labels: Iterable<string>): string[] {
 export const KNOWN_ERRORS = [
   "not_linked",
   "not_yours",
+  "not_your_department",
   "hard",
   "weight",
   "kind",
