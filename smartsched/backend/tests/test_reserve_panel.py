@@ -119,7 +119,7 @@ async def test_booking_users_needs_set_user_not_setup_users(env):  # noqa: F811
     role = (
         await env.client.post(
             "/api/v1/roles",
-            json={"name": "Bölüm sekreteri", "permissions": ["book_single.create", "book_single.set_user"]},
+            json={"name": "Bölüm asistanı", "permissions": ["book_single.create", "book_single.set_user"]},
             headers=env.admin,
         )
     ).json()
