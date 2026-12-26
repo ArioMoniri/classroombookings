@@ -464,6 +464,10 @@ async function destinations(page: Page): Promise<string[]> {
   if (sidebar.includes("/admin") || gotos.includes("/admin")) {
     await page.goto("/admin");
     await expect(page.locator("main a[href^='/admin/']").first()).toBeVisible({ timeout: 30_000 });
+    // #107: only the first sections start open; "Tümünü göster" unfolds the others
+    const all = page.getByTestId("setup-show-all");
+    if (await all.count()) await all.click();
+    await expect(all).toHaveCount(0);
     setup.push(...(await page.locator("main a[href^='/admin/']").evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))));
   }
   return [...new Set([...sidebar, ...gotos, ...actions, ...setup].filter(Boolean))];

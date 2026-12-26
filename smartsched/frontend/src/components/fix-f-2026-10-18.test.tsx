@@ -184,10 +184,10 @@ describe("CH12-F03 · the peaks profile chart always has its summary", () => {
 describe("AS20-F10 · the focus stays on the button that started the work", () => {
   it("Öğrenmeyi yenile and Düzenlemelerden ağırlık öner are not disabled while busy (a disabled button drops focus to <body>)", () => {
     const lv = src("components/learning/learning-versions.tsx");
-    expect(lv).toContain('disabled={termId === null} aria-busy={act.refresh.isPending || undefined} data-testid="learning-refresh"');
+    expect(lv).toContain('disabled={termId === null} busy={act.refresh.isPending} data-testid="learning-refresh"');
     expect(lv).toContain("if (termId === null || act.refresh.isPending) return;");
     const sp = src("components/seasons/season-profiles.tsx");
-    expect(sp).toContain('disabled={termId === null} aria-busy={act.propose.isPending || undefined} data-testid="profile-propose"');
+    expect(sp).toContain('disabled={termId === null} busy={act.propose.isPending} data-testid="profile-propose"');
     expect(sp).toContain("if (termId === null || act.propose.isPending) return;");
   });
 });
