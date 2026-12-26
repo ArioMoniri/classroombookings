@@ -298,7 +298,7 @@ describe("fix 10 · 200 % text: controls shrink or stack instead of pushing the 
   it("/analytics/heatmap: the selects are full width on a phone and the segments scroll in their own row", () => {
     const src = read("analytics/heatmap-view.tsx");
     for (const id of ["heat-group", "heat-week"]) expect(lineOf("analytics/heatmap-view.tsx", id)).toContain("max-sm:w-full");
-    expect(src.match(/<div className="max-w-full overflow-x-auto \[scrollbar-width:none\]">\s*<SegmentedControl/g)).toHaveLength(2);
+    expect(src.match(/<div className="max-w-full overflow-x-auto \[scrollbar-width:none\]">\s*<SegmentedControl/g)).toHaveLength(3);
   });
   it("Studio step 1: the kind and horizon fields may shrink, so the segment falls back to its select", () => {
     const src = read("studio/scope-step.tsx");
