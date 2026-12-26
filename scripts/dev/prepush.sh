@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The fast checks of the pod's first gate (pod-ci/gates/validate.sh) before a push to a deploy branch: one stale
-# generated file there stops the whole run after half a minute. Regenerates, then checks. About 40 s.
+# The fast checks of the pod's first gates (pod-ci/gates/validate.sh, the lint step of backend.sh) before a push to a deploy branch: one stale
+# generated file or type error there stops the whole run after half a minute. Regenerates, then checks. About 1 minute.
 #   scripts/dev/prepush.sh          regenerate and check; exit 1 when something is left to commit or red
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 2
@@ -12,6 +12,8 @@ step() { echo "== $1"; shift; "$@" > /tmp/prepush.$$ 2>&1 || { rc=1; tail -n 15 
 python3 -I scripts/docs/sync_docs.py --check >/dev/null 2>&1 || step "generated docs" python3 -I scripts/docs/sync_docs.py
 step "generated docs, check" python3 -I scripts/docs/sync_docs.py --check
 step "docs generator tests" python3 -I -m unittest discover -s scripts/docs/tests
+# the pod's own command: `mypy app` checks other files together and misses errors that `make type` finds
+[ -x "$py" ] && step "backend lint and types (make lint type)" env PATH="$PWD/smartsched/backend/.venv/bin:$PATH" make -C smartsched/backend lint type
 step "README links and media" python3 -I scripts/record/check_readme.py
 step "deploy/validate.sh" bash smartsched/deploy/validate.sh
 rm -f /tmp/prepush.$$
