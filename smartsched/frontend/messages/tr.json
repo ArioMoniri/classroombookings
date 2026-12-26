@@ -5340,6 +5340,7 @@
     "lead": "Servislerin durumu, hatalar, istek grafiği, Grafana panoları ve günlükler.",
     "noAccess": "Bu sayfa için \"Kurum ayarları\" ya da \"Planlama yönetimi\" izni gerekiyor.",
     "loadError": "Operasyon bilgileri alınamadı. Biraz sonra yeniden deneyin.",
+    "ai": {"title": "Bu ayki yapay zekâ harcaması", "none": "Bu ay kayıtlı yapay zekâ kullanımı yok.", "noCost": "Kayıtlı maliyet yok", "error": "Yapay zekâ kullanımı alınamadı.", "open": "Kullanım ayrıntıları ve sınırlar"},
     "cardsTitle": "Servis durumu",
     "status": {
       "ok": "Çalışıyor",

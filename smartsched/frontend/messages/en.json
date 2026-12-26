@@ -5341,6 +5341,7 @@
     "lead": "Service status, errors, request chart, Grafana dashboards and logs.",
     "noAccess": "This page needs the \"Organisation settings\" or \"Planning administration\" permission.",
     "loadError": "Could not load the operations data. Try again shortly.",
+    "ai": {"title": "AI spend this month", "none": "No AI use recorded this month.", "noCost": "No cost recorded", "error": "Couldn't load the AI usage.", "open": "Usage details and limits"},
     "cardsTitle": "Service status",
     "status": {
       "ok": "OK",
