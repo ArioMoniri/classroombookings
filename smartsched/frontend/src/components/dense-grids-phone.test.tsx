@@ -10,7 +10,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 import type { DashboardSummary } from "@/lib/api/schemas";
 
-const media = vi.hoisted(() => ({ phone: true }));
+const media = vi.hoisted(() => ({ phone: true, coarse: false }));
+vi.mock("@/components/ui/use-media-query", async (orig) => ({ ...(await orig<typeof import("@/components/ui/use-media-query")>()), useMediaQuery: (q: string) => q === "(pointer: coarse)" && media.coarse }));
 vi.mock("@/components/bookings/use-is-phone", () => ({ useIsPhone: () => media.phone, useIsCompact: () => media.phone }));
 
 const painter = vi.hoisted(() => ({
@@ -46,6 +47,7 @@ const wrap = (ui: ReactNode, locale: "tr" | "en" = "tr") => render(<I18nProvider
 
 beforeEach(() => {
   media.phone = true;
+  media.coarse = false;
 });
 
 /** Monday: a class P1–P2, a block P5; the rest free. Other days free. */
@@ -127,6 +129,22 @@ describe("/admin/sessions calendar (phones)", () => {
     expect(cell).not.toHaveClass("touch-none");
     expect(cell.closest("[role=row]")).toHaveClass("grid-cols-7");
     expect(screen.getByTestId("painter-howto")).toHaveTextContent("dokunun");
+  });
+
+  it("a tablet keeps the week numbers, paints by tap and scrolls under a finger; a mouse still drags (L2378)", () => {
+    media.phone = false;
+    media.coarse = true;
+    const view = wrap(<DatePainter session={session} />);
+    const cell = () => screen.getByRole("button", { name: /^2026-02-16/ });
+    expect(cell()).not.toHaveClass("touch-none");
+    expect(screen.getAllByRole("button", { name: /haftasını boya/ }).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("painter-howto")).toHaveTextContent("dokunun");
+    fireEvent.pointerDown(cell()); // the start of a scroll paints nothing
+    expect(screen.getByTestId("painter-save")).toBeDisabled();
+    view.unmount();
+    media.coarse = false;
+    wrap(<DatePainter session={session} />);
+    expect(cell()).toHaveClass("touch-none");
   });
 
   it("Gün paints one date, Hafta the whole week, Aralık the dates between two taps", async () => {
