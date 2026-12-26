@@ -101,10 +101,11 @@ export function useClassEdit() {
     retry.current = send;
   }, [send]);
 
-  const edit = useCallback(
-    async (rows: ClassRow[], patch: MeetingPatch, label?: string) => {
-      const items = rows.map((r) => ({ id: r.id, patch }));
-      const undoItems = rows.map((r) => ({ id: r.id, patch: inverse(r, patch) }));
+  /** one change per class (a pasted column), saved and undone together */
+  const editMany = useCallback(
+    async (changes: { row: ClassRow; patch: MeetingPatch }[], label?: string) => {
+      const items = changes.map((c) => ({ id: c.row.id, patch: c.patch }));
+      const undoItems = changes.map((c) => ({ id: c.row.id, patch: inverse(c.row, c.patch) }));
       const ok = await send(items);
       if (ok)
         store.getState().record({
@@ -116,6 +117,7 @@ export function useClassEdit() {
     },
     [send, store, t],
   );
+  const edit = useCallback((rows: ClassRow[], patch: MeetingPatch, label?: string) => editMany(rows.map((row) => ({ row, patch })), label), [editMany]);
 
   const revert = useCallback(
     async (row: ClassRow, fields?: readonly string[]) => {
@@ -138,5 +140,5 @@ export function useClassEdit() {
     [patchCache, store, t],
   );
 
-  return { edit, revert, revertAll, warnings };
+  return { edit, editMany, revert, revertAll, warnings };
 }
