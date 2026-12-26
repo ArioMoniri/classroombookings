@@ -56,7 +56,7 @@ export function drawerSections(groups: readonly NavGroup[], tabHrefs: ReadonlySe
 }
 
 /** 44 px rows (MOBILE.md M-02), the sidebar's grammar: icon, label, count */
-const ROW = "flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2.5 type-callout font-medium text-label-1 transition-colors duration-(--dur-fast) hover:bg-fill-3 aria-[current=page]:font-semibold aria-[current=page]:text-tint-text aria-[current=page]:bg-tint-soft outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-(--focus) [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.75] [&_svg]:text-label-2";
+const ROW = "flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 type-callout font-medium text-label-1 transition-colors duration-(--dur-fast) hover:bg-fill-3 aria-[current=page]:font-semibold aria-[current=page]:text-tint-text aria-[current=page]:bg-tint-soft outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-(--focus) [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.75] [&_svg]:text-label-2";
 const CAPTION = "px-2.5 pt-2 pb-1 type-caption font-semibold tracking-[0.02em] text-label-3";
 const slug = (href: string) => navTestId(href).replace(/^nav-/, "");
 
@@ -134,7 +134,7 @@ function DrawerNav({ onNavigate }: { onNavigate: () => void }) {
                     <span className="min-w-0 flex-1 truncate">{label}</span>
                     {count(s.hub) > 0 ? <span className="type-footnote font-normal text-label-3 tabular-nums">{count(s.hub)}</span> : null}
                   </Link>
-                  <BareButton type="button" aria-expanded={open} aria-controls={listId} aria-label={t("nav.children", { hub: label })} onClick={toggle} data-testid={`drawer-toggle-${s.hub.id}`} className="flex size-11 shrink-0 items-center justify-center rounded-[10px] text-label-3 hover:bg-fill-3 hover:text-label-1 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-(--focus)">
+                  <BareButton type="button" aria-expanded={open} aria-controls={listId} aria-label={t("nav.children", { hub: label })} onClick={toggle} data-testid={`drawer-toggle-${s.hub.id}`} className="flex size-11 shrink-0 items-center justify-center rounded-md text-label-3 hover:bg-fill-3 hover:text-label-1 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-(--focus)">
                     {chevron}
                   </BareButton>
                 </>

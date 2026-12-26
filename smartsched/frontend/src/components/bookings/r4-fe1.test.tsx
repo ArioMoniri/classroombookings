@@ -200,6 +200,49 @@ describe("/bookings · round 6", () => {
     expect(screen.queryByTestId("group-tabs")).toBeNull();
   });
 
+  // GLISSE-6: a planner had five rows of controls above the grid; now one row, everything else behind "Diğer"
+  it("GLISSE-6: a planner's page shows one short toolbar and the sheet holds every other control", async () => {
+    state.perms = ["planning.view", "planning.admin", "book_single.create", "book_recur.create"];
+    tr(<BookingsView />);
+    const bar = await screen.findByTestId("bookings-toolbar");
+    expect(bar).toHaveAttribute("data-mode", "full");
+    // the lens (2 tabs), previous, date, next, Diğer
+    expect(bar.querySelectorAll("button")).toHaveLength(6);
+    const moved = ["multi-toggle", "sync-open", "print", "slot-display-open", "department-open"];
+    for (const id of moved) expect(screen.queryByTestId(id)).toBeNull();
+    await userEvent.click(screen.getByTestId("toolbar-more"));
+    const sheet = within(await screen.findByTestId("filters-sheet"));
+    for (const id of moved) expect(sheet.getByTestId(id)).toBeInTheDocument();
+    expect(sheet.getByRole("tab", { name: "Salona göre" })).toBeInTheDocument();
+  });
+
+  it("GLISSE-6: Görünüm (slot display) stays an administrator's control", async () => {
+    tr(<BookingsView />);
+    await userEvent.click(await screen.findByTestId("toolbar-more"));
+    expect(within(await screen.findByTestId("filters-sheet")).queryByTestId("slot-display-open")).toBeNull();
+  });
+
+  it("GLISSE-6: Çoklu seçim closes the sheet and leaves a chip on the page that ends it", async () => {
+    tr(<BookingsView />);
+    await userEvent.click(await screen.findByTestId("toolbar-more"));
+    await userEvent.click(await screen.findByTestId("multi-toggle"));
+    await waitFor(() => expect(screen.queryByTestId("filters-sheet")).toBeNull());
+    await userEvent.click(screen.getByTestId("multi-active"));
+    expect(screen.queryByTestId("multi-active")).toBeNull();
+  });
+
+  it("GLISSE-6: on a phone multi-select shows its tray at once, above the tab bar, with a way out", async () => {
+    state.compact = true;
+    state.search = "lens=grid"; // a phone opens on the free slots, which have no multi-select
+    tr(<BookingsView />);
+    await userEvent.click(await screen.findByTestId("filters-open"));
+    await userEvent.click(await screen.findByTestId("multi-toggle"));
+    const tray = await screen.findByTestId("multi-tray");
+    expect(tray.className).toContain("max-lg:bottom-[calc(var(--shell-bottom-h)+0.75rem)]");
+    await userEvent.click(within(tray).getByRole("button", { name: "Temizle" }));
+    expect(screen.queryByTestId("multi-tray")).toBeNull();
+  });
+
   it("#125: 605 typed in A Blok offers C 605 in C Blok; a tap opens that block and keeps the search", async () => {
     state.compact = true;
     state.search = "date=2027-02-04&q=605&lens=free";

@@ -968,7 +968,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       {!embedded && model ? (skipSlot ? createPortal(skipLink, skipSlot) : skipLink) : null}
       {sidebarOpen ? sidebar(cn("w-[272px] shrink-0", !wide && "absolute bottom-0 left-0 z-40 shadow-elev-3"), false, !wide ? { top: overlayTop } : undefined) : null}
 
-      <section className="cal-canvas relative flex min-w-0 flex-1 flex-col overflow-hidden" aria-label={t("calendar.lens.label")} onScrollCapture={(e) => {
+      <section className="cal-canvas relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl" aria-label={t("calendar.lens.label")} onScrollCapture={(e) => {
         const top = (e.target as HTMLElement).scrollTop ?? 0;
         const next = top > 24;
         if (next !== condensed) setCondensed(next);

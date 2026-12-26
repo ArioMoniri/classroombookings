@@ -256,7 +256,7 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
         {/* R3-M-03 / MOBILE M-05: on a phone the page is long (review, rows, diff); "Yaz" floats above the tab bar
             with the number of decisions still open, and opens the same confirm as the button in the card */}
         {!result ? (
-          <div className="fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-full p-1.5 pl-4 glass-chrome lg:hidden" data-testid="onboarding-commit-capsule">
+          <div className="fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-full p-1.5 pl-4 glass-chrome [--mat-chrome-filter:none] [--mat-chrome:var(--mat-chrome-solid)] lg:hidden" data-testid="onboarding-commit-capsule">
             <span className="min-w-0 truncate type-callout text-label-1" aria-live="polite">{blocking ? c.capsulePending(blocking) : c.capsuleReady}</span>
             <BusyButton busy={busy || diffBusy} busyLabel={diffBusy ? c.commitPreparing : t("onboarding.commitButton")} className="min-h-11" data-testid="onboarding-commit-capsule-button" data-action={diffLeads ? "diff" : "write"} disabled={disabled || diffBusy} onClick={() => void (diffLeads ? runDiff() : askWrite())}>
               {diffLeads ? diffLabel : t("onboarding.commitButton")}

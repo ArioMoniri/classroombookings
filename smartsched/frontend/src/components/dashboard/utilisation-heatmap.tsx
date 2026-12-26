@@ -164,7 +164,7 @@ export function UtilisationHeatmap({ data, week }: { data: DashboardSummary; wee
                       <Tooltip>
                         <TooltipTrigger
                           render={
-                            <Link href={href} aria-label={label} data-empty={empty || undefined} className={cn("flex h-8 items-center justify-center rounded-[6px] type-caption font-medium tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) pointer-coarse:h-11 pointer-coarse:w-11", mode === "day" ? "w-10" : "w-[18px] sm:w-6", empty && !table && "bg-fill-3 bg-[radial-gradient(var(--hairline-strong)_0.75px,transparent_0.75px)] bg-[length:5px_5px] font-normal text-label-3")} style={table || empty ? undefined : { background: bg, color: fg }}>
+                            <Link href={href} aria-label={label} data-empty={empty || undefined} className={cn("flex h-8 items-center justify-center rounded-sm type-caption font-medium tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) pointer-coarse:h-11 pointer-coarse:w-11", mode === "day" ? "w-10" : "w-[18px] sm:w-6", empty && !table && "bg-fill-3 bg-[radial-gradient(var(--hairline-strong)_0.75px,transparent_0.75px)] bg-[length:5px_5px] font-normal text-label-3")} style={table || empty ? undefined : { background: bg, color: fg }}>
                               {mode === "day" || table ? pct : ""}
                             </Link>
                           }

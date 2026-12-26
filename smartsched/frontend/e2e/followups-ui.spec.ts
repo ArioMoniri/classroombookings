@@ -33,7 +33,7 @@
  *     npx playwright test e2e/followups-ui.spec.ts
  */
 import { expect, request as pwRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, TERM_CODE, login, pinTermCode } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, TERM_CODE, login, pickSegmentById, pinTermCode } from "./helpers";
 import { pinLanguage } from "./language";
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
@@ -68,6 +68,17 @@ async function loginToken(email: string, password: string): Promise<string> {
   const res = await ctx.api.post(`${API}/auth/login`, { data: { email, password } });
   expect(res.ok(), await res.text()).toBeTruthy();
   return ((await res.json()) as { access_token: string }).access_token;
+}
+/**
+ * Taleplerim on TERM_CODE: the page opens on the person's own default term (#81: the term covering today when they
+ * teach in it), so the term is picked in its switcher, as the person would.
+ */
+async function openMine(page: Page): Promise<void> {
+  await page.goto("/moderation/me");
+  const pick = page.getByTestId("mine-term");
+  await expect(pick).toBeVisible();
+  await pickSegmentById(pick, `mine-term-${ctx.termId}`, String(ctx.termId));
+  await expect(page.getByTestId("mine-table").locator(`[data-row-id="${ctx.ptl102.request_id}"]`)).toBeVisible();
 }
 const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
 async function phone(browser: Browser, email: string, password: string): Promise<Page> {
@@ -151,13 +162,14 @@ test.afterAll(async () => {
 
 test("1 · academician: Tercih ekle from the class row, time refused as fixed by the department, room and building sent", async ({ page }) => {
   await login(page, TEACHER.email, TEACHER.password);
-  await page.goto("/moderation/me");
+  await openMine(page);
   await expect(page.getByTestId("my-requests")).toBeVisible();
   await expect(page.getByTestId("wish-open")).toHaveText(/Tercih ekle/);
   await expect(page.getByTestId("my-wishes-empty")).toBeVisible();
 
   // the class row opens the sheet with that class preselected
-  await page.locator(`[data-testid="mine-table"] [data-row-id="${ctx.ptl102.request_id}"]`).click();
+  // (on its name: since #127 the row also carries an "Aç" link, which ended up under the row's centre)
+  await page.locator(`[data-testid="mine-table"] [data-row-id="${ctx.ptl102.request_id}"]`).getByText("PTL 102", { exact: false }).first().click();
   const sheet = page.getByTestId("wish-sheet");
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("checkbox", { name: /PTL 102 §1/ })).toBeChecked();
@@ -232,7 +244,7 @@ test("2 · academician: withdraw a pending wish after a confirmation", async ({ 
   const other = ctx.rows.find((r) => r.label !== "PTL 102 §1") ?? ctx.ptl102;
   await api("POST", "/moderation/me/preferences", { kind: "room_preference", request_ids: [other.request_id], rooms: ["C 302"] }, ctx.teacherToken);
   await login(page, TEACHER.email, TEACHER.password);
-  await page.goto("/moderation/me");
+  await openMine(page);
   const card = page.getByTestId("my-wish").filter({ hasText: "C 302" });
   await expect(card).toHaveCount(1);
   await card.getByTestId("wish-withdraw").click();
@@ -290,7 +302,7 @@ test("3 · coordinator: person badge, accept the room wish (soft rule after the 
 
 test("4 · academician: Kabul edildi / Kabul edilmedi with the reason; the notices arrived; Profil › Bildirimler lists the events", async ({ page }) => {
   await login(page, TEACHER.email, TEACHER.password);
-  await page.goto("/moderation/me");
+  await openMine(page);
   await expect(page.getByTestId("my-wishes-counts")).toHaveText("0 bekliyor · 1 kabul · 1 ret");
   const rejected = page.getByTestId("my-wish").filter({ hasText: "A blok tercihi" });
   await expect(rejected.getByTestId("wish-status")).toHaveText("Kabul edilmedi");
@@ -314,7 +326,7 @@ test("4 · academician: Kabul edildi / Kabul edilmedi with the reason; the notic
 
 test("5 · phone 390: the sheet is a bottom sheet with 44 px targets, the reject dialog too, nothing scrolls sideways", async ({ browser }) => {
   const p = await phone(browser, TEACHER.email, TEACHER.password);
-  await p.goto("/moderation/me");
+  await openMine(p);
   await expect(p.getByTestId("mine-table")).toBeVisible();
   expect(await noSidewaysScroll(p)).toBe(true);
   await p.getByTestId("mine-table").getByTestId("mod-row").first().click();

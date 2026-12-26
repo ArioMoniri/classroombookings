@@ -306,8 +306,8 @@ test("T-R2-07 with reduced motion the book sheet and the bell sheet do not slide
       if (base === DESKTOP) expect(book.transform).toMatch(/^(none|matrix\(1, 0, 0, 1, )/);
       await page.keyboard.press("Escape");
       await expect(page.locator("[data-slot=sheet-content]")).toHaveCount(0);
-      // the bell is a bottom sheet below md only (T-R1-04); on the desktop the sync panel is the second popup
-      const opener = base === PHONE ? page.getByTestId("notification-bell").locator("visible=true").first() : page.getByTestId("sync-open").locator("visible=true").first();
+      // the bell is a bottom sheet below md only (T-R1-04); on the desktop the "Diğer" sheet is the second popup
+      const opener = base === PHONE ? page.getByTestId("notification-bell").locator("visible=true").first() : page.getByTestId("toolbar-more").locator("visible=true").first();
       if (await opener.count()) {
         await opener.click();
         await expect(page.locator("[data-slot=sheet-content],[data-slot=dialog-content]").last()).toBeVisible();

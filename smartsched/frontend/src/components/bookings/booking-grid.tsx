@@ -432,7 +432,7 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
   const blocks = slotDisplay.unit === "blocks";
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} className="relative isolate">
       <div
         className="booking-grid-scroll max-h-[calc(100dvh-15rem)] overflow-auto overscroll-x-contain rounded-xl bg-(--mat-thick-solid) edge-hairline scrollbar-thin print:max-h-none print:overflow-visible print:shadow-none"
         data-testid="booking-grid"

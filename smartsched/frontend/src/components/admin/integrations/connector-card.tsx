@@ -110,7 +110,7 @@ export const ConnectorCardView = forwardRef<HTMLButtonElement, Props>(function C
       <BareButton
         ref={ref}
         onClick={() => onPrimary(card)}
-        className={cn("flex min-h-16 w-full items-center gap-3 rounded-2xl bg-(--mat-thick) px-3 py-2 text-left shadow-(--edge-control)", card.status === "error" && "ring-2 ring-status-infeasible-solid")}
+        className={cn("flex min-h-16 w-full items-center gap-3 rounded-2xl bg-(--mat-thick) px-3 py-2 text-left edge-hairline", card.status === "error" && "ring-2 ring-status-infeasible-solid")}
         data-status={card.status}
         data-testid={`connector-${card.key}`}
         aria-label={t("integrations.card.rowName", { name, status: statusWord })}
@@ -128,7 +128,7 @@ export const ConnectorCardView = forwardRef<HTMLButtonElement, Props>(function C
   const reason = !canEdit || !card.toggle ? null : card.toggle.enable_in_setup && !sw.checked ? t("integrations.switch.enableInSetup") : null;
   return (
     <article
-      className={cn("flex h-full flex-col gap-2 rounded-2xl bg-(--mat-thick) px-4 py-4 shadow-(--edge-control)", card.status === "error" && "ring-2 ring-status-infeasible-solid")}
+      className={cn("flex h-full flex-col gap-2 rounded-2xl bg-(--mat-thick) px-4 py-4 edge-hairline", card.status === "error" && "ring-2 ring-status-infeasible-solid")}
       data-testid={`connector-${card.key}`}
       data-status={card.status}
       aria-labelledby={headingId}

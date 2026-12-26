@@ -237,7 +237,7 @@ export function MyBookingsView() {
       {/* T-R2-11 (R2-S-04, MOBILE M-05): on a phone the bulk action is a capsule fixed above the tab bar, not a button at
           the top of the page that scrolls away */}
       {tab === "upcoming" && selected.size > 0 && phone ? (
-        <div className="fixed inset-x-4 bottom-[calc(var(--shell-bottom-h)+0.75rem)] z-20 flex items-center justify-between gap-3 rounded-2xl glass-chrome px-4 py-2 shadow-elev-2" data-testid="cancel-selected-capsule">
+        <div className="fixed inset-x-4 bottom-[calc(var(--shell-bottom-h)+0.75rem)] z-20 flex items-center justify-between gap-3 rounded-3xl glass-chrome [--mat-chrome-filter:none] [--mat-chrome:var(--mat-chrome-solid)] py-1.5 pr-1.5 pl-4 shadow-elev-2" data-testid="cancel-selected-capsule">
           <span className="type-callout text-label-1">{t("crbs.mine.selectedN", { n: selected.size })}</span>
           <Button variant="outline" className="text-status-infeasible-fg" onClick={() => (noteRows([...selected]), setCancelOpen(true))} data-testid="cancel-selected" data-tour="my-bookings-cancel">
             <Trash2 aria-hidden />
