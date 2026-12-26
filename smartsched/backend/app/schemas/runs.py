@@ -233,6 +233,8 @@ class ImportJobOut(ORMModel):
     created_by_id: int | None = None
     created_by_name: str | None = None
     source: str | None = None
+    #: only on the one import that can be undone (``POST /imports/{id}/undo``): the rows it created / updated / deleted
+    undo: dict[str, int] | None = None
 
     @field_validator("kind", mode="before")
     @classmethod

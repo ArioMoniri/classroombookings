@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -9,6 +10,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import DB, CurrentAccess, Planner, forbidden, require_permission
 from app.core import kvkk_guard, safe_files
@@ -18,10 +20,11 @@ from app.importers.report import ImportReport
 from app.models import ImportJob, User
 from app.schemas.messages import problem
 from app.schemas.runs import ImportJobOut
-from app.services import audit, import_jobs, term_lock
+from app.services import audit, import_jobs, import_undo, term_lock
 from app.workers.queue import JobState, get_queue, worker_id
 
 router = APIRouter(prefix="/imports", tags=["imports"])
+log = logging.getLogger(__name__)
 
 
 def _job_files(job_id: int) -> list[Path]:
@@ -100,6 +103,29 @@ async def _refuse_if_locked(term_code: str) -> None:
         raise locked_409(exc) from exc
 
 
+async def _run_recorded(session: AsyncSession, job: ImportJob, run: Any) -> ImportReport:
+    """The real import, with the journal ``POST /imports/{id}/undo`` needs. A journal that cannot be kept never fails
+    the import: that import then has no undo."""
+    if job.kind not in import_undo.WORKBOOK_KINDS:
+        report: ImportReport = await run(session)
+        await import_undo.forget(session)
+        await session.commit()
+        return report
+    journal = import_undo.Journal().attach(session)
+    try:
+        report = await run(session)
+    finally:
+        journal.detach(session)
+    try:
+        await import_undo.store(session, job.id, journal)
+    except Exception:
+        log.exception("import job %s: the undo journal could not be stored", job.id)
+        await session.rollback()
+        await import_undo.forget(session)
+        await session.commit()
+    return report
+
+
 async def _start_job(
     db: DB,
     job: ImportJob,
@@ -130,7 +156,7 @@ async def _start_job(
                     return out
             if term_code is None:
                 async with factory() as session:
-                    report: ImportReport = await run(session)
+                    report: ImportReport = await _run_recorded(session, job, run)
             else:
                 progress("waiting for the term lock", 5)
                 async with term_lock.term_write_lock(
@@ -138,7 +164,7 @@ async def _start_job(
                 ):
                     progress("importing", 10)
                     async with factory() as session:
-                        report = await run(session)
+                        report = await _run_recorded(session, job, run)
         except WrongFileError as exc:
             _cleanup(job.id)
             async with factory() as session:  # the "import it as ..." offer of the import screen (M-20)
@@ -473,6 +499,51 @@ async def apply_preview(job_id: int, body: ApplyIn, db: DB, access: CurrentAcces
     return _out(job, access, await _names(db, [job]))
 
 
+UNDO_REFUSALS = {
+    "not_last_import": (
+        "Yalnızca son içe aktarma geri alınabilir.",
+        "Only the last import can be undone.",
+    ),
+    "import_running": (
+        "Bir içe aktarma sürüyor; bitince yeniden deneyin.",
+        "An import is running; try again when it has finished.",
+    ),
+    "bookings_moved": (
+        "Bu içe aktarma rezervasyonları başka odaya taşıdı; geri alınamaz. Rezervasyonları takvimden düzenleyin.",
+        "This import moved bookings to another room, so it cannot be undone. Edit the bookings in the calendar.",
+    ),
+    "later_edits": (
+        "İçe aktarmadan sonra bu veriler üzerinde çalışılmış; geri alınırsa bu değişiklikler kaybolur.",
+        "Somebody worked on this data after the import; undoing it would lose those changes.",
+    ),
+}
+
+
+@router.post("/{job_id}/undo", response_model=ImportJobOut)
+async def undo_import(job_id: int, db: DB, access: CurrentAccess) -> ImportJobOut:
+    """Take the last workbook import back: its new rows go, changed and deleted rows get their old values. Refused
+    with 409 and nothing changed when later work would be lost (``code=later_edits``; ``blocked`` lists the rows with
+    ``reason`` changed / removed / in_use). Same permissions as the import."""
+    job = await db.get(ImportJob, job_id)
+    if job is None:
+        raise HTTPException(404, "import job not found")
+    if not ("planning.edit" in access.perms or (job.kind == "room-master" and "setup.rooms" in access.perms)):
+        raise forbidden("planning.edit")
+    try:
+        if job.term_code is None:
+            await import_undo.undo(db, job, access.user)
+        else:
+            async with term_lock.term_write_lock(term_lock.term_key(job.term_code), f"import undo:{job.id}"):
+                await import_undo.undo(db, job, access.user)
+    except term_lock.TermLocked as exc:
+        raise locked_409(exc) from exc
+    except import_undo.UndoBlocked as exc:
+        tr, en = UNDO_REFUSALS[exc.code]
+        raise problem(409, exc.code, tr, en, blocked=exc.blocked, blocked_total=exc.total) from exc
+    await db.refresh(job)
+    return _out(job, access, await _names(db, [job]))
+
+
 @router.post("/crbs", response_model=ImportJobOut, status_code=202)
 async def import_crbs_endpoint(
     request: Request,
@@ -539,11 +610,18 @@ _COUNT_KEYS = frozenset(
         "dry_run",
         "applied_job_id",
         "preview_of",
+        "undone_at",
+        "undone",
     }
 )
 
 
-def _out(job: ImportJob, access: Any, names: dict[int, str] | None = None) -> ImportJobOut:
+def _out(
+    job: ImportJob,
+    access: Any,
+    names: dict[int, str] | None = None,
+    undoable: tuple[int, dict[str, int]] | None = None,
+) -> ImportJobOut:
     """The job as the caller may see it: parsed rows, warnings and the report's ``extra`` (instructor names,
     notes, conflicts) need ``planning.edit`` - or ``setup.rooms`` for a room-master job; others get counts.
     ``actor`` / ``created_by_id`` / ``created_by_name`` / ``source`` say who imported (RF-08)."""
@@ -552,6 +630,8 @@ def _out(job: ImportJob, access: Any, names: dict[int, str] | None = None) -> Im
     if job.created_by_id is not None:
         out.created_by_name = (names or {}).get(job.created_by_id)
     full = "planning.edit" in access.perms or (job.kind == "room-master" and "setup.rooms" in access.perms)
+    if full and undoable is not None and undoable[0] == job.id:
+        out.undo = undoable[1]
     if not full:
         out.summary = {k: v for k, v in out.summary.items() if k in _COUNT_KEYS} | {"redacted": True}
     return out
@@ -581,7 +661,8 @@ async def list_jobs(
         q = q.where(ImportJob.kind == kind)
     jobs = list((await db.execute(q.order_by(ImportJob.id.desc()).limit(max(1, min(limit, 500))))).scalars())
     names = await _names(db, jobs)
-    return [_out(j, access, names) for j in jobs]
+    undoable = await import_undo.available(db)
+    return [_out(j, access, names, undoable) for j in jobs]
 
 
 @router.get("/{job_id}", response_model=ImportJobOut)
@@ -595,7 +676,7 @@ async def get_job(job_id: int, db: DB, access: CurrentAccess) -> ImportJobOut:
         raise HTTPException(404, "import job not found")
     if job is None:
         raise HTTPException(404, "import job not found")
-    out = _out(job, access, await _names(db, [job]))
+    out = _out(job, access, await _names(db, [job]), await import_undo.available(db))
     st = get_queue().state(f"import:{job.id}")
     if st and job.status in {"QUEUED", "RUNNING"}:
         out.summary = {**out.summary, "progress": st.progress, "phase": st.phase}

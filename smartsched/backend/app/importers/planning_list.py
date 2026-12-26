@@ -15,6 +15,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.safe_files import open_workbook, run_isolated
 from app.importers import normalize as n
+from app.importers.adopt import (
+    HandMadeSections,
+    is_hand_made,
+    match_meetings,
+    meeting_values,
+    section_values,
+    seed_snapshot,
+)
 from app.importers.catalog import Catalog
 from app.importers.identity import (
     COUPLED,
@@ -27,7 +35,7 @@ from app.importers.identity import (
     section_snapshot_fp,
     time_sort_key,
 )
-from app.importers.preference_rules import TextCell, sync_text_preferences
+from app.importers.preference_rules import RoomMate, TextCell, same_room_rules, sync_text_preferences
 from app.importers.report import ImportReport
 from app.importers.settings import importer_settings
 from app.importers.xlsx import iter_sheet_rows, map_headers, row_dict, sheet_title
@@ -374,6 +382,15 @@ async def import_planning_list(
     seen_section_keys: set[str] = set()
     with_periods = 0
     with_day_time = 0
+    # a hand-made section / meeting that a row of the file names takes the file's identity (app.importers.adopt)
+    hand_made = await HandMadeSections.load(session, term.id)
+    rows_of: dict[str, list[tuple[str, tuple[int, ...], int | None]]] = {}
+    for i in kept:
+        sk, days, _ = keyed[i]
+        rows_of.setdefault(sk, []).append(
+            (meeting_identity(term_code, sk, days, occ[i]), days, parsed.rows[i].periods.start_period)
+        )
+    adopted: list[dict[str, Any]] = []
 
     venue_rows = 0
     non_person: Counter[str] = Counter()
@@ -417,6 +434,26 @@ async def import_planning_list(
         section_key = f"{r.course_code}|{_program_key(r.program, program)}|{r.label or ''}"
         section = existing_sections.get(section_key)
         class_year = r.class_years[0] if r.class_years else None
+        if section is None:
+            section = hand_made.take(r.course_code, program.id if program else None, r.label)
+            if section is not None:
+                seed_snapshot(session, snaps, "section", section.id, section_values(section))
+                existing_sections.pop(section.source_key, None)
+                existing_sections[section_key] = section
+                section.source_key = section_key
+                section.program_id = program.id if program else None
+                section.enrolment_estimated = section.enrolment_estimated and r.enrolment is None
+                adopted.append({"section_id": section.id, "course": r.course_code, "section": r.label, "row": r.row})
+        if section is not None and section_key not in seen_section_keys:
+            typed = [m for m in term_meetings if m.section_id == section.id and _typed(m)]
+            open_rows = [w for w in rows_of.get(section_key, []) if w[0] not in existing_meetings] if typed else []
+            for file_key, typed_mr in match_meetings(typed, open_rows).items():
+                typed_values = meeting_values(typed_mr, int(term.week_count or week_count), section.enrolment)
+                seed_snapshot(session, snaps, "meeting", typed_mr.id, typed_values)
+                existing_meetings.pop(typed_mr.source_key, None)
+                existing_meetings[file_key] = typed_mr
+                typed_mr.source_key = file_key
+                report.extra["adopted_meetings"] = report.extra.get("adopted_meetings", 0) + 1
         if section is None:
             section = Section(
                 term_id=term.id,
@@ -569,9 +606,22 @@ async def import_planning_list(
         i = cols.get(key)
         return str(parsed.headers[i]) if i is not None and i < len(parsed.headers) and parsed.headers[i] else default
 
+    sections_now = {sec.id: sec for sec in existing_sections.values()}
     notes_col, venue_col = _header("notes", "Derse Özel Açıklama"), _header("request", "Derslik Talebi")
     cells: list[TextCell] = []
+    classes: list[RoomMate] = []
+    wishes: list[tuple[TextCell, RoomMate, list[str]]] = []  # "NUT 470 ile aynı derslikte" (L84)
     for mr, r in text_rows:
+        mate = RoomMate(
+            mr.id,
+            r.course_code,
+            sections_now[mr.section_id].program_id,
+            tuple(mr.days or []),
+            mr.start_period,
+            mr.end_period,
+        )
+        if mr.needs_room and not mr.archived:
+            classes.append(mate)
         if r.notes:
             cells.append(TextCell(mr.id, mr.source_key or str(mr.id), r.row, notes_col, r.notes, True))
         if r.venue.raw:
@@ -588,6 +638,13 @@ async def import_planning_list(
                     tuple(r.venue.tags),
                 )
             )
+            if r.venue.same_room_as and mr.needs_room and not mr.archived:
+                wishes.append((cells[-1], mate, r.venue.same_room_as))
+    known_courses = {n.course_key(c.course_code or "") for c in classes}
+    for cell, _mate, codes in wishes:
+        for code in codes:
+            if n.course_key(code) not in known_courses:
+                report.note(f"same room as {code}: the list has no class of this course with a room", cell.row)
     prefs = await sync_text_preferences(
         session,
         term,
@@ -597,6 +654,7 @@ async def import_planning_list(
         kind="course",
         filename=report.filename,
         sheet=parsed.sheet_name,
+        same_room=same_room_rules(wishes, classes, origin="planning-list", kind="course"),
     )
     report.extra["preferences"] = prefs
     if prefs["pending_review"]:
@@ -620,10 +678,16 @@ async def import_planning_list(
         )
     for key, sec in existing_sections.items():
         # hand-made sections (``MAN:<uuid>``, from-scratch API) are never in a file: a list import keeps them
-        if key not in seen_section_keys and not sec.archived and not (key or "").startswith("MAN:"):
+        if key not in seen_section_keys and not sec.archived and not is_hand_made(key):
             sec.archived = True
             report.updated["sections_archived"] += 1
 
+    if adopted:
+        report.extra["adopted_sections"] = adopted
+        report.warn(
+            f"{len(adopted)} class(es) typed by hand are in the file too; they were joined with the file's row "
+            "(typed values kept unless the file's were asked for)"
+        )
     report.extra["non_room_venues"] = venue_rows
     report.extra["non_person_instructors"] = dict(non_person.most_common())
     if pc_from_text:
@@ -644,6 +708,10 @@ async def import_planning_list(
     report.extra["relinked_assignments"] = relink.as_dict()
     await session.commit()
     return report
+
+
+def _typed(m: MeetingRequest) -> bool:
+    return not m.archived and is_hand_made(m.source_key)
 
 
 #: columns written by every import that are bookkeeping, not content (a change alone is "unchanged")

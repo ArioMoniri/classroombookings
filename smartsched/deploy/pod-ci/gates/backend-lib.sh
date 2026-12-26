@@ -22,6 +22,9 @@ start_postgres() {
   [[ -n "$PG_IMAGE" ]] || { echo "no postgres image in $COMPOSE_FILE"; exit 1; }
   trap 'docker rm -f "$pg" >/dev/null 2>&1 || true; docker network rm "$net" >/dev/null 2>&1 || true' EXIT
   section "postgres service ($PG_IMAGE)"
+  # left by an interrupted first attempt of the same run (same names)
+  docker rm -f "$pg" >/dev/null 2>&1 || true
+  docker network rm "$net" >/dev/null 2>&1 || true
   docker network create --label "smartsched-ci.run=${RUN_TAG}" "$net" >/dev/null
   # the postgres entrypoint starts as root and drops to the postgres user itself, so no --user here
   docker run -d --rm --label "smartsched-ci.run=${RUN_TAG}" --name "$pg" --network "$net" --network-alias postgres \

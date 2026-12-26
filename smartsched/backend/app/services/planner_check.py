@@ -35,8 +35,9 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
+from datetime import date as date_
 from itertools import combinations
 from typing import Any
 
@@ -92,10 +93,14 @@ class Req:
     tags: frozenset[str]
     cohort: frozenset[str]
     instructors: frozenset[str]
+    #: the request gives a length only, the run chose the start (``start`` = 1, ``end`` = the length)
+    free_start: bool = False
+    #: an exam whose date the run chose: the dates it could take (``app/services/exam_windows.py``)
+    dates: frozenset[date_] = frozenset()
 
     @property
     def fixed(self) -> bool:
-        return self.day is not None
+        return self.day is not None and not self.free_start and not self.dates
 
 
 @dataclass(frozen=True)
@@ -155,6 +160,8 @@ class CheckData:
     fixed_waiver: bool = True  # fixed_conflicts_as_warnings (D2)
     #: the run's relaxation policy (``stats.relaxation_policy.policy``; runs before 2026-10-15: lock_first)
     policy: str = "lock_first"
+    #: (week, weekday) of the dated holidays the run planned around: no class meets then (``stats.holiday_dates``)
+    closed: frozenset[tuple[int, int]] = frozenset()
 
 
 @dataclass
@@ -409,7 +416,10 @@ def check(data: CheckData) -> PlannerCheck:
                 f"{r.label}: weeks {sorted(a.weeks)} outside its weeks {sorted(r.weeks)}",
                 *imported_cause(a),
             )
-        if data.exam:
+        if r.dates:
+            wrong = a.date not in r.dates or a.end - a.start != r.end - r.start
+            wrong = wrong or (not r.free_start and a.start != r.start)
+        elif data.exam:
             wrong = a.date != r.date or (a.start, a.end) != (r.start, r.end)
         elif r.fixed:
             wrong = (a.day, a.start, a.end) != (r.day, r.start, r.end)
@@ -659,7 +669,7 @@ def check(data: CheckData) -> PlannerCheck:
     for rid, r in sorted(reqs.items()):
         covered: set[int] = set()
         for a in by_req.get(rid, []):
-            covered |= a.weeks
+            covered |= a.weeks | {w for w in r.weeks if (w, a.day) in data.closed}
         missing = r.weeks - covered
         if not missing:
             placed += 1
@@ -719,13 +729,15 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
     """The run's rows, the requests in its scope (the bridge's filters), rooms, blocks and diagnoses."""
     from app.services.bookings_solver import booking_blocks
     from app.services.calendar import week_index_for_date
-    from app.services.solver_bridge import horizon_weeks, run_mode
+    from app.services.exam_windows import STATS_KEY as EXAM_WINDOWS_KEY
+    from app.services.solver_bridge import FLEXIBLE_STATS_KEY, closed_dates, horizon_weeks, run_mode
 
     term = await session.get(Term, run.term_id)
     assert term is not None
     weeks_rows = list((await session.execute(select(Week).where(Week.term_id == term.id))).scalars())
     horizon = horizon_weeks(run, term)
     week_set = set(horizon)
+    closed = closed_dates(run)
     params = run.params or {}
     exam = run.kind == "EXAM"
     room_rows = list((await session.execute(select(Room))).scalars())
@@ -746,10 +758,14 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
             .where(ExamRequest.term_id == term.id, ExamRequest.archived.is_(False), ExamRequest.needs_room.is_(True))
             .options(selectinload(ExamRequest.program))
         )
+        windows = (run.stats or {}).get(EXAM_WINDOWS_KEY) or {}
         for ex in (await session.execute(q)).scalars():
-            if ex.date is None or ex.start_period is None or ex.end_period is None:
+            win = windows.get(str(ex.id))
+            if win is None and (ex.date is None or ex.start_period is None or ex.end_period is None):
                 continue
-            week = week_index_for_date(term, ex.date, weeks_rows)
+            on: date | None = date.fromisoformat(win["dates"][0][1]) if win else ex.date
+            assert on is not None
+            week = int(win["dates"][0][0]) if win else week_index_for_date(term, on, weeks_rows)
             if week is None:
                 week = horizon[0]
             if week not in week_set and run.horizon != "TERM" and params.get("strict_horizon", True):
@@ -758,11 +774,13 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
             reqs[ex.id] = Req(
                 id=ex.id,
                 label=ex.course_code,
-                day=ex.date.isoweekday(),
-                days=frozenset({ex.date.isoweekday()}),
-                start=ex.start_period,
-                end=ex.end_period,
-                date=ex.date,
+                day=on.isoweekday(),
+                days=frozenset({on.isoweekday()}),
+                start=int(win["start"] or 1) if win else int(ex.start_period or 1),
+                end=int(win["start"] or 1) + int(win["duration"]) - 1 if win else int(ex.end_period or 1),
+                date=on,
+                free_start=win is not None and win["start"] is None,
+                dates=frozenset(date.fromisoformat(d) for _w, d in win["dates"]) if win else frozenset(),
                 weeks=frozenset({week}),
                 size=int(ex.enrolment) if ex.enrolment else None,
                 locked=ex.status == "LOCKED",
@@ -780,6 +798,8 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
             for i, name in (await session.execute(select(Instructor.id, Instructor.full_name))).all()
             if non_person_reason(name) is not None
         }
+        #: requests without a start time that this run placed (runs from before the solver could: none)
+        chosen = {int(x) for x in (run.stats or {}).get(FLEXIBLE_STATS_KEY) or []}
         qm = (
             select(MeetingRequest)
             .join(Section, Section.id == MeetingRequest.section_id)
@@ -791,7 +811,11 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
             )
         )
         for mr in (await session.execute(qm)).scalars():
-            if mr.start_period is None or mr.end_period is None:
+            start, end = mr.start_period, mr.end_period
+            free_start = (start is None or end is None) and mr.id in chosen
+            if free_start and mr.duration_periods:
+                start, end = 1, int(mr.duration_periods)
+            if start is None or end is None:
                 continue
             weeks = frozenset(int(w) for w in (mr.weeks or horizon) if int(w) in week_set)
             if not weeks:
@@ -799,6 +823,9 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
             sec = mr.section
             days = [int(d) for d in (mr.days or [])] or ([mr.day] if mr.day else [])
             day = mr.day if mr.day else (days[0] if len(days) == 1 else None)
+            weeks = frozenset(w for w in weeks if (w, day) not in closed)
+            if not weeks:
+                continue  # every date is a holiday (the run names the class in its ``holiday_dates`` note)
             size = int(sec.enrolment or mr.requested_capacity or 0)
             prog = sec.program.canonical_name if sec.program else None
             reqs[mr.id] = Req(
@@ -806,8 +833,8 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
                 label=f"{sec.course.display_code}{' §' + sec.label if sec.label else ''}",
                 day=day,
                 days=frozenset(days or [1, 2, 3, 4, 5]),
-                start=mr.start_period,
-                end=mr.end_period,
+                start=start,
+                end=end,
                 date=None,
                 weeks=weeks,
                 size=size or None,
@@ -818,6 +845,7 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
                 instructors=frozenset(
                     str(si.instructor_id) for si in sec.instructors if si.instructor_id not in not_person
                 ),
+                free_start=free_start,
             )
     if assignments is None:
         assignments = list(
@@ -851,6 +879,10 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
                 is_locked=bool(a.is_locked),
             )
         )
+    for row in rows:  # an exam sits in the week the run chose for it
+        r = reqs.get(row.req)
+        if r is not None and r.dates and row.date in r.dates:
+            reqs[row.req] = replace(r, weeks=row.weeks, day=row.day, days=frozenset({row.day}))
     blocks: list[BlockInfo] = []
     for b in (
         await session.execute(select(Block).where(Block.term_id == term.id, Block.archived.is_(False)))
@@ -883,6 +915,7 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
         trust=bool(run_mode(params, "trust_locked_rooms")),
         fixed_waiver=bool(run_mode(params, "fixed_conflicts_as_warnings")),
         policy=str((stats.get("relaxation_policy") or {}).get("policy") or "lock_first"),
+        closed=frozenset(closed),
     )
 
 

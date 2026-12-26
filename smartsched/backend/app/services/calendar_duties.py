@@ -131,7 +131,11 @@ async def _owners(session: AsyncSession, exams: dict[int, ExamRequest]) -> dict[
         return {}
     instructors = list((await session.execute(select(Instructor).where(Instructor.archived.is_(False)))).scalars())
     found = inv_svc.match_exam_people(owners, instructors)
-    return {key: iid for iid, key in found.key_of.items()}
+    out = {key: iid for iid, key in found.key_of.items()}
+    by_name = {i.canonical_name: i.id for i in instructors}
+    # a name linked by hand (or a renamed instructor) wins over the matching tiers
+    linked = await inv_svc.linked_names(session)
+    return out | {k: by_name[linked[k]] for k in owners if linked.get(k) in by_name}
 
 
 def _fp(item: dict[str, Any], kind: str) -> str:

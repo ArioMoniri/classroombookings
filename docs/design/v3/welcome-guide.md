@@ -379,7 +379,7 @@ and per-step state need columns.
 | Rehberli tur | on | Off: no "Kısa turu başlat" button; checklist rows only navigate |
 | Başlarken listesi | on | Off: no pill, no home card, no Daha row |
 | Yeni özellik ipuçları | on | Off: no hints and no "Yeni" badges |
-| Herkese ipucu göster | off | On: hints ignore earlier `seen` states once (for a big release) |
+| Herkese ipucu göster | off | On: hints ignore earlier `seen` states once (for a big release) and show for 60 days from the switch-on, also when they had expired |
 | Texts per audience | product copy | Overrides per field and locale; "Varsayılana dön" |
 | Show again | – | Per audience, on save |
 | Completion | – | Per audience, k ≥ 5 |

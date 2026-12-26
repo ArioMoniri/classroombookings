@@ -54,6 +54,8 @@ TERM_NAMES: dict[str, tuple[str, str]] = {
     "max_exams_per_day": ("günlük sınav sınırı", "exams per day"),
     "evening_programs_in_buildings": ("ikinci öğretim binaları", "evening programme buildings"),
     "peak_smoothing": ("yoğun saat", "peak hours"),
+    "exam_spread": ("sınavların günlere yayılması", "the spread of exams"),
+    "seat_peak": ("en yoğun sınav günü", "the busiest exam day"),
     "capacity": ("kapasite", "capacity"),
     "fixed_time": ("sabit saat", "the fixed time"),
     "room_tags": ("derslik etiketi", "room tags"),

@@ -14,7 +14,7 @@ import { useStudio } from "./studio-context";
 export const FIELD_GROUPS = {
   students: ["enrolment"],
   mode: ["mode"],
-  dayTime: ["day", "days", "start_period", "end_period", "flexible_day"],
+  dayTime: ["day", "days", "start_period", "end_period", "duration_periods", "flexible_day"],
   weeks: ["weeks"],
   rooms: ["requested_room_ids", "requested_building", "requested_tags"],
 } as const;

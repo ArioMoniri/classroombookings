@@ -68,6 +68,7 @@ async def test_wednesday_1010_1230_for_90_matches_the_planners_hand_count(env, p
     # busy rooms carry what holds them (the published course), too-small rooms come after
     by_code = {x["code"]: x for x in out["results"]}
     assert by_code["A204"]["status"] == "busy" and by_code["A204"]["busy_with"] == "PHY 102"
+    assert by_code["A204"]["busy_label"] == {"tr": "PHY 102", "en": "PHY 102"}
     assert by_code["A101"]["status"] == "too_small"
     statuses = [x["status"] for x in out["results"]]
     assert statuses.index("busy") > max(i for i, s in enumerate(statuses) if s == "free")
@@ -152,6 +153,8 @@ async def test_recurring_partial_results_and_holidays(env):  # noqa: F811
     assert f"{a102['free_dates']}/{a102['open_dates']} tarih boş" in a102["reason"]["tr"]
     # the caller sees their own booking as the holder
     assert "Rezervasyon" in a102["busy_with"]
+    # L242: the holder is a TR/EN pair like the reasons
+    assert a102["busy_label"]["tr"] == a102["busy_with"] and a102["busy_label"]["en"].startswith("Booking")
     # performance: ~60 rooms x every Thursday of the term. Deterministic, not wall-clock (a `timing_ms < 3000`
     # check failed under a load average > 30): the search issues (nearly) as many SQL statements for every
     # Thursday of the term as for one date, so the per-date work stays in memory (no query per date or per room).
@@ -186,6 +189,24 @@ async def test_acl_hides_rooms_and_alternatives_when_few_are_free(env):  # noqa:
         await c.post(FIND, json={"date": "2026-02-16", "start": 2, "headcount": 50, "text": "A 101"}, headers=env.admin)
     ).json()
     assert [x["status"] for x in out["results"]] == ["busy"] and "Rezervasyon" in out["results"][0]["busy_with"]
+    assert out["results"][0]["reason"]["tr"].startswith("Dolu: Rezervasyon")
+    assert out["results"][0]["reason"]["en"].startswith("Busy: Booking")
     times = sorted((a["start_period"], a["code"]) for a in out["alternatives"] if a["kind"] == "time")
     assert times == [(1, "A101"), (3, "A101")]
     assert all(a["reason"]["tr"] and a["reason"]["en"] for a in out["alternatives"])
+
+
+async def test_unlabelled_holders_are_named_in_both_languages(session):
+    """L242: a class or a block without a label, and a booking that is gone, still get a TR/EN word."""
+    from typing import Any, cast
+
+    from app.services import bookings as bsvc
+    from app.services.find_room import _busy_label
+
+    async def label(kind: str) -> dict[str, str]:
+        held = bsvc.Held(cast(Any, kind), 1, WED, 1, 2, "", 999_999)
+        return await _busy_label(session, cast(Any, None), held, cast(Any, None))
+
+    assert await label("timetable") == {"tr": "Ders", "en": "Class"}
+    assert await label("block") == {"tr": "Blok", "en": "Block"}
+    assert await label("booking") == {"tr": "Rezervasyon", "en": "Booking"}

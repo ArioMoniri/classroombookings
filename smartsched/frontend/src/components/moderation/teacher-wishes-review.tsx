@@ -183,7 +183,7 @@ export function WishCard({ group, canEdit }: { group: WishGroup; canEdit: boolea
         <WishStatusBadge status={group.status} />
       </div>
       <span className="type-footnote text-label-2">
-        {[head.instructor?.name ? `${t("moderation.review.who")}: ${head.instructor.name}` : null, pairText(head.kind_label, lang), group.submittedAt ? t("moderation.wish.submittedAt", { date: date(group.submittedAt) }) : null].filter(Boolean).join(" · ")}
+        {[head.by === "department" ? t("moderation.review.byDepartment") : null, head.instructor?.name ? `${t("moderation.review.who")}: ${head.instructor.name}` : null, pairText(head.kind_label, lang), group.submittedAt ? t("moderation.wish.submittedAt", { date: date(group.submittedAt) }) : null].filter(Boolean).join(" · ")}
       </span>
       {group.items.map((it: TeacherPref) => (
         <p key={it.id} className="type-callout">

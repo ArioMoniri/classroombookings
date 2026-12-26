@@ -221,6 +221,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "POST /api/v1/imports/crbs": (J, "import_jobs"),
     # RF-06: apply a previewed import (dry_run); the job records who, the finished import writes import.run
     "POST /api/v1/imports/{job_id}/apply": (J, "import_jobs (created_by, preview_of) + import.run"),
+    "POST /api/v1/imports/{job_id}/undo": (E, "app.services.import_undo"),
     # RF-09: the period grid (clock times of P1-P18)
     "PUT /api/v1/period-grid": (E, "app.services.period_grid"),
     "DELETE /api/v1/period-grid": (E, "app.services.period_grid"),
@@ -410,6 +411,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "POST /api/v1/invigilation/pool": (E, "app.services.invigilation"),
     "PUT /api/v1/invigilation/pool/{member_id}": (E, "app.services.invigilation"),
     "DELETE /api/v1/invigilation/pool/{member_id}": (E, "app.services.invigilation"),
+    "POST /api/v1/invigilation/unmatched/link": (E, "app.services.invigilation"),
     "POST /api/v1/invigilation/plans": (E, "app.services.invigilation"),
     "POST /api/v1/invigilation/plans/{plan_id}/rerun": (E, "app.services.invigilation"),
     "POST /api/v1/invigilation/plans/{plan_id}/activate": (E, "app.services.invigilation"),

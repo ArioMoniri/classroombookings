@@ -19,6 +19,7 @@ import io
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 from openpyxl import Workbook
@@ -300,6 +301,15 @@ GROUPS: tuple[GroupSpec, ...] = (
         "tarihini değiştirin.",
         "A published exam uses this class's room on the same day and time; move the class or the exam date.",
     ),
+    # classes that lose a date to a dated holiday inside a lecture week (roadmap: partial-week holidays)
+    GroupSpec(
+        "holiday_dates",
+        "Tatil günleri - Holidays",
+        "Tatile denk gelen dersler",
+        "Classes that fall on a holiday",
+        "Bu dersler o tarihte yapılmaz, derslikleri boş kalır; gerekiyorsa telafi tarihi planlayın.",
+        "These classes do not meet on that date and their rooms stay free; plan a make-up date where needed.",
+    ),
     GroupSpec(
         "other",
         "Diğer - Other",
@@ -360,6 +370,8 @@ def classify(d: dict[str, Any]) -> list[str]:
         return ["locked_room_blocked"]
     if code == "week_split":
         return ["week_room_changes"]
+    if code == "holiday_dates":
+        return ["holiday_dates"]
     if d.get("severity") in ("error", "warning"):
         return ["other"]
     return []
@@ -437,6 +449,8 @@ def _key_text(lang: str, key: str, ctx: TextContext) -> str:
         return f"{prog} {m.group(2)}. sınıf" if lang == "tr" else f"{prog} year {m.group(2)}"
     if key.startswith("INS:"):
         return key[4:]
+    if key.startswith("SEC:"):
+        return "aynı şubenin diğer dersi" if lang == "tr" else "the section's other meeting"
     return key
 
 
@@ -912,12 +926,20 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
         }
     elif code == "core":
         names = ", ".join(lab(i) for i in ids[:6]) + (" ..." if len(ids) > 6 else "")
+        k, n_sets = int(p.get("set") or 1), int(p.get("sets") or 1)
+        enough = [lab(int(i)) for i in _as_list(p.get("enough_event_ids"))[:4]]
         out = {
             "tr": f"Bu dersler birlikte yerleştirilemiyor: {names}. Birinin saatini, dersliğini veya kilidini "
             "değiştirin.",
             "en": f"These classes cannot all be placed together: {names}. Change the time, room or lock of one "
             "of them.",
         }
+        if n_sets > 1:  # several minimal conflict sets: every one needs a change, a shared class solves all
+            out["tr"] = f"Çakışma grubu {k}/{n_sets}. {out['tr']}"
+            out["en"] = f"Conflict group {k} of {n_sets}. {out['en']}"
+        if enough:
+            out["tr"] += f" Yalnız birini değiştirmek yeter: {', '.join(enough)}."
+            out["en"] += f" Changing just one of these is enough: {', '.join(enough)}."
     elif code == "no_core":
         out = {
             "tr": "Çizelge çıkmıyor ve çakışan dersler süre içinde ayrıştırılamadı. Süreyi uzatın veya daha kısa "
@@ -942,6 +964,43 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
             "(ayrıntı aşağıda).",
             "en": "Internal solver error: the result could not be validated against the rules. Please report "
             "this run (details below).",
+        }
+    elif code == "exam_dates":
+        n = len(p.get("request_ids") or ids)
+        out = {
+            "tr": f"{n} sınavın tarihini veya saatini çözücü seçer. Süresi yazılmayan sınav {p.get('usual')} ders "
+            "saati sayılır.",
+            "en": f"The solver chooses the date or time of {n} exam(s). An exam without a length takes "
+            f"{p.get('usual')} periods.",
+        }
+    elif code == "exam_no_window":
+        names = ", ".join(lab(i) for i in ids[:6]) + (f" (+{len(ids) - 6})" if len(ids) > 6 else "")
+        out = {
+            "tr": f"{len(ids)} sınavın tarihi yok, plana alınmadı: {names}. Üretim adımında sınav dönemini seçin veya "
+            "listeye tarih yazın.",
+            "en": f"{len(ids)} exam(s) have no date and were not planned: {names}. Set the exam period in the generate "
+            "step, or write a date in the list.",
+        }
+    elif code == "flexible_start":
+        names = ", ".join(lab(i) for i in ids[:6]) + (f" (+{len(ids) - 6})" if len(ids) > 6 else "")
+        out = {
+            "tr": f"Başlangıç saati olmayan {len(ids)} dersin gün ve saatini çözücü seçer: {names}.",
+            "en": f"{len(ids)} class(es) have no start time, the solver chooses their slot: {names}.",
+        }
+    elif code == "holiday_dates":
+        day_no = int(p.get("day") or 1)
+        try:
+            shown = f"{date.fromisoformat(str(p.get('date'))):%d.%m.%Y}"
+        except ValueError:
+            shown = str(p.get("date") or "")
+        name = str(p.get("name") or "").strip()
+        more = f" (+{len(ids) - 6})" if len(ids) > 6 else ""
+        who = ", ".join(lab(i) for i in ids[:6]) + more
+        out = {
+            "tr": f"{shown} {DAY_TR[day_no]} tatil{f' ({name})' if name else ''}: {len(ids)} ders bu tarihte "
+            f"yapılmaz: {who}.",
+            "en": f"{DAY_EN[day_no]} {shown} is a holiday{f' ({name})' if name else ''}: {len(ids)} class(es) do not "
+            f"meet on that date: {who}.",
         }
     elif code in ("outside_room_pool", "room_without_capacity"):
         names = ", ".join(lab(i) for i in ids[:6]) or humanize(str(d.get("message") or "").split(":", 1)[-1], ctx)
@@ -2022,7 +2081,7 @@ EXAM_TIME_TITLE = (
     "Exams that cover periods partly (info)",
 )
 #: groups that list rows for the planner to check, not errors (``totals.to_review``)
-REVIEW_GROUPS = frozenset({"time_snapped", "preference_review", "unparsed_preference"})
+REVIEW_GROUPS = frozenset({"time_snapped", "preference_review", "unparsed_preference", "holiday_dates"})
 
 
 async def time_snaps(session: AsyncSession, run: ScheduleRun) -> dict[str, list[dict[str, Any]]]:
@@ -2347,6 +2406,45 @@ async def build_data_issues(session: AsyncSession, run: ScheduleRun) -> dict[str
     }
 
 
+async def unplaced_rows(
+    session: AsyncSession, run: ScheduleRun, weeks: Iterable[int] | None = None
+) -> list[dict[str, Any]]:
+    """Every request the run could not place completely (``run_truth.unplaced_list``: the count of the run card and
+    the report), with its facts and the planner's text of the run's own diagnosis. ``missing_weeks`` is empty for a
+    class that was never placed; ``weeks`` keeps the classes missing in one of those weeks (a one-week export)."""
+    from app.services.run_truth import run_truth
+
+    items = (await run_truth(session, run)).get("unplaced_list") or []
+    ids = {int(r) for it in items for r in it["request_ids"]}
+    rows = await _class_rows(session, run, ids)
+    weeks_of: dict[int, list[int]] = {}
+    if ids and run.kind != "EXAM":
+        q = select(MeetingRequest.id, MeetingRequest.weeks).where(MeetingRequest.id.in_(ids))
+        weeks_of = {int(i): [int(w) for w in ws or []] for i, ws in (await session.execute(q)).all()}
+    diag_of: dict[int, dict[str, Any]] = {}
+    for d in run.diagnosis or []:
+        if isinstance(d, dict) and d.get("severity") == "error" and str(d.get("code") or "") not in SKIP_CODES:
+            for e in d.get("event_ids") or []:
+                diag_of.setdefault(int(e), d)
+    why = {int(it["id"]): diag_of[int(it["id"])] for it in items if int(it["id"]) in diag_of}
+    ctx = await text_context(session, run, list(why.values()))
+    asked = {int(w) for w in weeks} if weeks else None
+    out: list[dict[str, Any]] = []
+    for it in items:
+        text = planner_text(why[int(it["id"])], ctx) if int(it["id"]) in why else {"tr": "", "en": ""}
+        for rid in it["request_ids"]:
+            row = rows.get(int(rid))
+            if row is None:
+                continue
+            gone = {int(w) for w in it["weeks"] or weeks_of.get(int(rid), [])}
+            if asked is not None and gone and not gone & asked:
+                continue
+            out.append(
+                {**row, "missing_weeks": _weeks_text(it["weeks"] or []), "why_tr": text["tr"], "why_en": text["en"]}
+            )
+    return out
+
+
 # --------------------------------------------------------------------------- xlsx
 
 ISSUE_COLUMNS: tuple[tuple[str, str], ...] = (
@@ -2445,4 +2543,4 @@ def to_xlsx(report: dict[str, Any]) -> bytes:
     return buf.getvalue()
 
 
-__all__ = ["GROUPS", "build_data_issues", "classify", "message_tr", "to_xlsx"]
+__all__ = ["GROUPS", "build_data_issues", "classify", "message_tr", "to_xlsx", "unplaced_rows"]

@@ -29,6 +29,8 @@ class KindSpec:
     placeholders: tuple[str, ...] = ("name", "org")
     #: the panel path of the button when the sender gives only a relative link or none
     path: str | None = None
+    #: a second, quiet link under the button (text ``<kind>.link``): a panel path, never a token
+    link_path: str | None = None
     sender: str = "wired"
     owner: str = "W3-MAIL"
     #: the subject / intro of a wired send already passed through the translations (``bookings_i18n.text``), so the
@@ -60,6 +62,7 @@ class KindSpec:
             "cta": f"{self.kind}.cta",
             "preheader": f"{self.kind}.preheader",
             "note": f"{self.kind}.note",
+            "link": f"{self.kind}.link",
         }
 
 
@@ -286,6 +289,7 @@ KINDS: dict[str, KindSpec] = {
             "Academicians whose classes changed",
             placeholders=("term", "items"),
             path="/timetable",
+            link_path="/profile?calendar=1",  # CAL-12: opens the "Takvimime ekle" sheet (CAL-08)
         ),
         _K(
             "booking_displaced",

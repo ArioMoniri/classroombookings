@@ -187,6 +187,7 @@ export function importJob(v: unknown): unknown {
       ...(typeof summary.dry_run === "boolean" ? { dry_run: summary.dry_run } : {}),
       ...(num(summary.applied_job_id) !== null ? { applied_job_id: num(summary.applied_job_id) } : {}),
       ...(num(summary.preview_of) !== null ? { preview_of: num(summary.preview_of) } : {}),
+      ...(str(summary.undone_at) ? { undone_at: str(summary.undone_at) } : {}),
       ...(isRec(summary.diff) ? { diff: summary.diff } : {}),
       ...(isRec(summary.extra) && isRec(summary.extra.rebuilt_import_values)
         ? { rebuilt_import_values: { from_audit: num(summary.extra.rebuilt_import_values.from_audit, 0) ?? 0, edited_unknown: num(summary.extra.rebuilt_import_values.edited_unknown, 0) ?? 0 } }

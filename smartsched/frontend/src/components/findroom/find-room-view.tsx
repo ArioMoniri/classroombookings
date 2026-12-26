@@ -824,6 +824,7 @@ function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, hr
   const reason = pickLang(r.reason, locale);
   const extra = r.reasons.map((x) => pickLang(x, locale)).filter((x) => x && x !== reason);
   const request = r.action === "request";
+  const holder = pickLang(r.busy_label, locale) || r.busy_with;
   return (
     <li className="flex flex-col gap-2 px-4 py-3 [contain-intrinsic-size:auto_6rem] [content-visibility:auto] not-last:edge-hairline-b sm:flex-row sm:items-start sm:gap-4" data-testid={`fr-room-${r.code}`} data-status={r.status} data-action={r.action}>
       <span className="hidden w-5 pt-0.5 text-right type-footnote text-label-3 tabular-nums sm:block" aria-hidden>
@@ -841,7 +842,7 @@ function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, hr
         </p>
         {reason ? <p className="mt-1 type-callout text-label-1">{reason}</p> : null}
         {extra.length ? <p className="type-footnote text-label-3">{extra.join(" · ")}</p> : null}
-        {r.busy_with ? <p className="type-footnote text-label-2">{t("wave1.find.busyWith", { what: r.busy_with })}</p> : null}
+        {holder ? <p className="type-footnote text-label-2">{t("wave1.find.busyWith", { what: holder })}</p> : null}
         {request ? <p className="mt-1 type-footnote text-tint-text">{t("wave1.find.needsApproval")}</p> : null}
         {/* P8 "Neden?": the booking policies that refuse this room or turn it into a request (full verdict with the slot's period_id) */}
         {why && (r.status === "policy" || r.status === "requestable") ? <PolicyWhy className="mt-1" query={why} violation={r.status === "policy" ? { effect: "refuse", message_tr: r.reason?.tr ?? "", message_en: r.reason?.en ?? "" } : null} /> : null}

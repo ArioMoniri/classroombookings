@@ -31,6 +31,13 @@ timetable is published, sent by :func:`app.services.moderation.publish_digest`).
 as the outbox ``kind`` with ``_`` for ``.`` (``booking_created``, ``approval_requested``, ``timetable_published``), so
 the outbox screen and its filters keep their names.
 
+Quiet hours
+-----------
+A person may set quiet hours (:class:`QuietHours`, e.g. 22:00-07:00 institution time) next to the switches. A notice
+raised inside them lands in the app at once, but its e-mail and its messages to the person's linked addresses are
+queued for the end of the quiet hours (``Notice.not_before``). :data:`URGENT` events and mandatory ones go out as
+always, and so does a post in a department channel, which belongs to nobody's night.
+
 Extension point: a third channel
 --------------------------------
 An external integration provider (chosen after the research in docs/product/2026-10-15-integrations-options.md) is
@@ -60,12 +67,15 @@ import json
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, time, timedelta
 from typing import Any, ClassVar
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.importers import normalize as n
 from app.models import InAppNotification, NotificationDelivery, User
 from app.models.base import utcnow
 from app.services import bookings_notify as mail
@@ -146,6 +156,8 @@ MANDATORY: dict[str, tuple[str, str]] = {
     ),
 }
 MANDATORY_CHANNELS = ("in_app", "email")
+#: sent during quiet hours too: a system alert is acted on now, a reminder is worthless after its booking
+URGENT = frozenset({"ops.alert", "booking.reminder"})
 
 
 def is_mandatory(event: str) -> bool:
@@ -183,6 +195,8 @@ class Notice:
     #: the in-app row's ``kind`` when it is finer than the preference event (#38: ``booking.created_for_you`` under
     #: the ``booking.created`` switch); the e-mail keeps the event's outbox kind and template
     kind: str | None = None
+    #: set by :func:`dispatch` during the recipient's quiet hours (naive UTC): a channel that rings holds until then
+    not_before: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -258,6 +272,9 @@ class EmailChannel(ChannelAdapter):
             link=notice.link,
             locale=await mail._language(session, user),
         )
+        if notice.not_before is not None and row.status == mail.QUEUED:
+            row.next_attempt_at = notice.not_before
+            await session.flush()
         # the outbox row is the e-mail's own record (PENDING -> SENT / FAILED, or UNSENT without SMTP / address)
         return Delivery(self.name, "sent", ref_id=row.id, detail=row.status)
 
@@ -294,13 +311,56 @@ def unregister_channel(name: str) -> None:
 # --------------------------------------------------------------------------------------------------
 
 
+@dataclass(frozen=True)
+class QuietHours:
+    """``start`` to ``end`` as ``HH:MM`` in the institution's time zone; past midnight when ``end`` is earlier."""
+
+    enabled: bool = False
+    start: str = "22:00"
+    end: str = "07:00"
+
+    @classmethod
+    def parse(cls, raw: Any) -> QuietHours:
+        if not isinstance(raw, Mapping):
+            return cls()
+        start, end = _clock(raw.get("start")), _clock(raw.get("end"))
+        if start is None or end is None or start == end:
+            return cls()
+        return cls(bool(raw.get("enabled")), start, end)
+
+    def dump(self) -> dict[str, Any]:
+        return {"enabled": self.enabled, "start": self.start, "end": self.end}
+
+    def ends_at(self, now: datetime, tz: ZoneInfo) -> datetime | None:
+        """When the quiet hours that hold at ``now`` end (both naive UTC); ``None`` outside them."""
+        if not self.enabled:
+            return None
+        local = now.replace(tzinfo=UTC).astimezone(tz)
+        start, end, at = time.fromisoformat(self.start), time.fromisoformat(self.end), local.time()
+        if start < end:
+            inside, days = start <= at < end, 0
+        else:
+            inside, days = at >= start or at < end, 1 if at >= start else 0
+        if not inside:
+            return None
+        until = datetime.combine(local.date() + timedelta(days=days), end, tzinfo=tz)
+        return until.astimezone(UTC).replace(tzinfo=None)
+
+
+def _clock(value: Any) -> str | None:
+    """``22:00``, ``22.00`` or ``7.30`` as ``HH:MM``; ``None`` when it is not a time of day."""
+    parsed = n.parse_time(value) if value not in (None, "") else None
+    return parsed.strftime("%H:%M") if parsed is not None else None
+
+
 @dataclass
 class Preferences:
     """``channels``: a master switch per channel (off = off for every event); ``events``: event -> channel -> on.
-    Anything not chosen: the channel's ``default_enabled``."""
+    Anything not chosen: the channel's ``default_enabled``. ``quiet``: the quiet hours, off by default."""
 
     channels: dict[str, bool] = field(default_factory=dict)
     events: dict[str, dict[str, bool]] = field(default_factory=dict)
+    quiet: QuietHours = field(default_factory=QuietHours)
 
     @classmethod
     def parse(cls, raw: str | None) -> Preferences:
@@ -315,10 +375,11 @@ class Preferences:
         for ev, per in (data.get("events") or {}).items():
             if isinstance(per, dict):
                 events[str(ev)] = {str(k): bool(v) for k, v in per.items() if isinstance(v, bool)}
-        return cls(chans, events)
+        return cls(chans, events, QuietHours.parse(data.get("quiet")))
 
     def dump(self) -> str:
-        return json.dumps({"channels": self.channels, "events": self.events}, ensure_ascii=False, sort_keys=True)
+        data = {"channels": self.channels, "events": self.events, "quiet": self.quiet.dump()}
+        return json.dumps(data, ensure_ascii=False, sort_keys=True)
 
     def channel_on(self, adapter: ChannelAdapter) -> bool:
         return self.channels.get(adapter.name, True)
@@ -339,6 +400,7 @@ async def update_preferences(
     user_id: int,
     channels_in: Mapping[str, bool] | None = None,
     events_in: Mapping[str, Mapping[str, bool]] | None = None,
+    quiet_in: Mapping[str, Any] | None = None,
 ) -> Preferences:
     """Merge the given switches into the stored preferences (what is not named keeps its value)."""
     names = {a.name for a in _CHANNELS}
@@ -365,6 +427,16 @@ async def update_preferences(
         for name, on in per.items():
             check_channel(name)
             prefs.events.setdefault(event, {})[name] = bool(on)
+    if quiet_in is not None:
+        wanted = {**prefs.quiet.dump(), **{k: v for k, v in quiet_in.items() if v is not None}}
+        start, end = _clock(wanted["start"]), _clock(wanted["end"])
+        if start is None or end is None or start == end:
+            raise DispatchError(
+                "quiet_hours",
+                "quiet hours need a start and an end time that differ, e.g. 22:00 and 07:00",
+                "Sessiz saatler için birbirinden farklı bir başlangıç ve bitiş saati girin (ör. 22.00 ve 07.00)",
+            )
+        prefs.quiet = QuietHours(bool(wanted["enabled"]), start, end)
     await set_user_value(session, user_id, PREFS_KEY, prefs.dump())
     return prefs
 
@@ -372,6 +444,7 @@ async def update_preferences(
 async def preferences_out(session: AsyncSession, user: User) -> dict[str, Any]:
     prefs = await load_preferences(session, user.id)
     return {
+        "quiet": prefs.quiet.dump(),
         "channels": [
             {
                 "name": a.name,
@@ -400,6 +473,15 @@ async def preferences_out(session: AsyncSession, user: User) -> dict[str, Any]:
 # --------------------------------------------------------------------------------------------------
 
 
+async def _zone(session: AsyncSession) -> ZoneInfo:
+    from app.services import settings_service
+
+    try:
+        return ZoneInfo(str(await settings_service.get_value(session, "timezone") or "Europe/Istanbul"))
+    except (ZoneInfoNotFoundError, ValueError):
+        return ZoneInfo("Europe/Istanbul")
+
+
 async def _delivered(session: AsyncSession, key: str, user_id: int, name: str) -> bool:
     q = select(NotificationDelivery.id).where(
         NotificationDelivery.event_key == key,
@@ -415,6 +497,10 @@ async def dispatch(session: AsyncSession, user: User, notice: Notice) -> list[De
         raise ValueError(f"unknown notification event {notice.event!r}")
     mandatory = notice.mandatory or is_mandatory(notice.event)
     prefs = await load_preferences(session, user.id)
+    if prefs.quiet.enabled and not mandatory and notice.event not in URGENT:
+        until = prefs.quiet.ends_at(utcnow(), await _zone(session))
+        if until is not None:
+            notice = replace(notice, not_before=until)
     out: list[Delivery] = []
     for adapter in list(_CHANNELS):
         forced = mandatory and adapter.name in MANDATORY_CHANNELS

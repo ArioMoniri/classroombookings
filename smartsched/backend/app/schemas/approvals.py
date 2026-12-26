@@ -149,9 +149,24 @@ class EventPrefOut(BaseModel):
     channels: dict[str, bool]
 
 
+class QuietHoursOut(BaseModel):
+    enabled: bool
+    start: str
+    end: str
+
+
 class NotificationPrefsOut(BaseModel):
+    quiet: QuietHoursOut
     channels: list[ChannelPrefOut]
     events: list[EventPrefOut]
+
+
+class QuietHoursIn(BaseModel):
+    """Omitted fields keep their value; times as ``22:00`` or ``22.00`` (institution time)."""
+
+    enabled: bool | None = None
+    start: str | None = Field(default=None, max_length=8)
+    end: str | None = Field(default=None, max_length=8)
 
 
 class NotificationPrefsIn(BaseModel):
@@ -160,3 +175,4 @@ class NotificationPrefsIn(BaseModel):
 
     channels: dict[str, bool] = Field(default_factory=dict, max_length=20)
     events: dict[str, dict[str, bool]] = Field(default_factory=dict, max_length=50)
+    quiet: QuietHoursIn | None = None

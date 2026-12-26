@@ -15,11 +15,13 @@ from typing import Any
 import pytest
 from app.core import db as dbmod
 from app.core.config import get_settings
-from app.models import Block, Booking, BookingPeriod, BookingSchedule, ScheduleRun
+from app.models import Block, Booking, BookingPeriod, BookingSchedule, ScheduleRun, Term, Week
+from app.services.calendar import date_for
 from app.services.seed import seed_admin
-from app.services.utilisation import capacity_band_of, day_profile, room_type_of
+from app.services.utilisation import build_scope, capacity_band_of, day_profile, room_type_of
 from app.workers import queue as qmod
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
 
 from tests.api_fixtures import login
 from tests.planning_analytics_support import build_bahar, build_final, copy_db
@@ -412,3 +414,76 @@ async def test_instructor_heatmap_needs_a_course_run(final):
     c = final["client"]
     r = await c.get("/api/v1/analytics/heatmap/instructors", params={"run_id": final["exam_run"]})
     assert r.status_code == 409 and r.json()["detail"]["tr"]
+
+
+# ------------------------------------------------------------------------------------------- term report (W3E-13)
+
+
+async def test_term_report_counts_booked_used_and_empty_hours(bahar):
+    """The report's rooms add up to the buildings and the term, agree with the heatmap of the same scope, and a
+    booking adds booked and used hours of its room only."""
+    c = bahar["client"]
+    term = bahar["term_id"]
+    url = "/api/v1/analytics/utilisation"
+    r = await c.get(url, params={"term_id": term})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    heat = (await c.get("/api/v1/analytics/heatmap/rooms", params={"term_id": term, "scope": "term"})).json()
+    total = d["total"]
+    assert total["used"] == heat["overall"]["total"]["occupied"] > 0
+    assert total["empty"] == total["open"] - total["used"] and 0 <= total["empty_day"] <= total["empty"]
+    for key in ("open", "classes", "booked", "used", "empty", "empty_day"):
+        assert total[key] == sum(b[key] for b in d["buildings"])
+        for b in d["buildings"]:
+            assert b[key] == sum(x[key] for x in b["rooms"])
+    assert d["definitions"]["attendance"]["tr"] and d["definitions"]["attendance"]["en"]
+
+    room = max((x for b in d["buildings"] for x in b["rooms"]), key=lambda x: x["empty_day"])
+    async with dbmod.get_session_factory()() as s:
+        w = d["weeks"][0]
+        cells = {
+            (k[2], k[3])
+            for k in (await build_scope(s, term_id=term, scope="term")).occ.cells
+            if k[:2] == (room["room_id"], w)
+        }
+        day, start = next((x, p) for x in range(1, 6) for p in range(1, 12) if not {(x, p), (x, p + 1)} & cells)
+        t = await s.get(Term, term)
+        t.start_date = t.start_date or dt.date(2026, 2, 16)  # the imported term has no dates
+        when = date_for(t, w, day, list((await s.execute(select(Week).where(Week.term_id == term))).scalars()))
+        assert when is not None
+        sched = BookingSchedule(name="Gün")
+        s.add(sched)
+        await s.flush()
+        per = BookingPeriod(
+            schedule_id=sched.id,
+            name="1",
+            time_start=dt.time(8, 30),
+            time_end=dt.time(9, 10),
+            start_period=start,
+            end_period=start + 1,
+        )
+        s.add(per)
+        await s.flush()
+        s.add(
+            Booking(
+                term_id=term,
+                period_id=per.id,
+                room_id=room["room_id"],
+                date=when,
+                start_period=start,
+                end_period=start + 1,
+                status="BOOKED",
+            )
+        )
+        await s.commit()
+    after = (await c.get(url, params={"term_id": term})).json()
+    now = next(x for b in after["buildings"] for x in b["rooms"] if x["room_id"] == room["room_id"])
+    assert (now["booked"], now["used"], now["empty"]) == (room["booked"] + 2, room["used"] + 2, room["empty"] - 2)
+    assert after["total"]["used"] == total["used"] + 2
+
+    out = await c.get(url, params={"term_id": term, "format": "csv"})
+    assert out.headers["content-type"].startswith("text/csv")
+    rows = _rows(out.text)
+    assert [x["used_hours"] for x in rows if x["level"] == "term"] == [str(after["total"]["used"])]
+    assert sum(int(x["empty_hours"]) for x in rows if x["level"] == "room") == after["total"]["empty"]
+    assert (await c.get(url, params={"term_id": 999999})).status_code == 404
