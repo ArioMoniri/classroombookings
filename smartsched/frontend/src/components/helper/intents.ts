@@ -66,7 +66,22 @@ export const WEEKDAYS: readonly (readonly [string, number])[] = [
   ["pazartesi", 1], ["cumartesi", 6], ["carsamba", 3], ["persembe", 4], ["pazar", 0], ["sali", 2], ["cuma", 5],
   ["monday", 1], ["tuesday", 2], ["wednesday", 3], ["thursday", 4], ["friday", 5], ["saturday", 6], ["sunday", 0],
 ];
-const WEEKDAY_RE = new RegExp(`(?:\\b(gelecek|haftaya|next)\\s+)?\\b(${WEEKDAYS.map(([w]) => w).join("|")})`);
+const WEEKDAY_RE = new RegExp(`(?:\\b(gelecek hafta|next week|haftaya|gelecek|next)\\s+)?\\b(${WEEKDAYS.map(([w]) => w).join("|")})`);
+
+/**
+ * The days a named weekday can mean, as days from today; weekdays are ISO (Monday = 1). More than one = the words are
+ * ambiguous today. /reserve asks then (components/quick-reserve/reserve-text.ts); this reader has to pick one.
+ * A number is a whole week: 0 "bu (hafta)", 1 "haftaya" (Monday to Friday the next calendar week; said on a weekend it
+ * can mean either of two weeks), 2 "2 hafta sonra".
+ */
+export function weekdayAhead(said: number | "bare" | "next" | "coming", today: number, want: number): number[] {
+  const gap = (want - today + 7) % 7;
+  const soon = gap || 7;
+  if (typeof said === "number") return said === 1 && today > 5 ? [soon, soon + 7] : [said * 7 + want - today];
+  if (said === "coming") return [soon];
+  if (said === "next") return today <= 5 && soon >= 8 - today ? [soon] : [soon, soon + 7];
+  return gap ? [soon] : [0, 7];
+}
 
 interface Found<T> {
   value: T;
@@ -113,10 +128,11 @@ function readDate(s: string, now: Date): Found<string> | null {
     }
   }
   if ((m = WEEKDAY_RE.exec(s))) {
-    const want = WEEKDAYS.find(([w]) => w === m![2])![1];
-    let ahead = (want - today.getDay() + 7) % 7;
-    if (m[1]) ahead += 7;
-    return { value: iso(addDays(today, ahead)), rest: cut(s, m) };
+    const want = WEEKDAYS.find(([w]) => w === m![2])![1] || 7;
+    const said = !m[1] ? "bare" : m[1] === "gelecek" || m[1] === "next" ? "next" : 1;
+    const days = weekdayAhead(said, today.getDay() || 7, want);
+    // two readings: today for a bare name, the later week for "gelecek / haftaya"; the card shows the date to confirm
+    return { value: iso(addDays(today, said === "bare" ? days[0]! : days.at(-1)!)), rest: cut(s, m) };
   }
   return null;
 }
