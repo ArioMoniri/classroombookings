@@ -1233,6 +1233,7 @@
       "problems": "{n} slot(s) cannot be booked, so nothing will be booked:",
       "ready": "All clear: {n} booking(s) will be created.",
       "check": "Check",
+      "confirmAnyway": "Make all {n} bookings anyway",
       "confirm": "Book all {n}",
       "done": "{n} bookings created"
     },
@@ -1726,6 +1727,10 @@
       "tabAcl": "Access",
       "groupsLead": "Rooms are booked by group. {n} room(s) have no group and are hidden from the booking grid unless Organisation → “Show rooms without a group” is on.",
       "fromBuildings": "One group per building",
+      "fromBuildingsAsk": "Create one group per building?",
+      "fromBuildingsBody": "Rooms without a group go into their building's group: {list}. Rooms that already have a group stay where they are.",
+      "fromBuildingsNothing": "No room with a building is missing a group; nothing would change.",
+      "fromBuildingsYes": "Create the groups",
       "fromBuildingsDone": "{n} group(s) created or filled",
       "newGroup": "New group",
       "noGroups": "No room groups yet. “One group per building” creates A/B/C/D Blok from the room master.",

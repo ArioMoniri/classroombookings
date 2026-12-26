@@ -1232,6 +1232,7 @@
       "problems": "{n} saat rezerve edilemiyor, bu yüzden hiçbiri rezerve edilmeyecek:",
       "ready": "Engel yok: {n} rezervasyon oluşturulacak.",
       "check": "Denetle",
+      "confirmAnyway": "Yine de {n} rezervasyonu yap",
       "confirm": "{n} rezervasyonun hepsini yap",
       "done": "{n} rezervasyon oluşturuldu"
     },
@@ -1725,6 +1726,10 @@
       "tabAcl": "Erişim",
       "groupsLead": "Salonlar grup halinde rezerve edilir. {n} salonun grubu yok; Kurum ayarlarında “Grubu olmayan salonları göster” açılmadıkça rezervasyon tablosunda görünmezler.",
       "fromBuildings": "Her bina için bir grup",
+      "fromBuildingsAsk": "Her bina için bir grup oluşturulsun mu?",
+      "fromBuildingsBody": "Grubu olmayan derslikler binalarının grubuna eklenir: {list}. Grubu olan dersliklere dokunulmaz.",
+      "fromBuildingsNothing": "Grubu olmayan ve binası belli derslik yok; hiçbir şey değişmez.",
+      "fromBuildingsYes": "Grupları oluştur",
       "fromBuildingsDone": "{n} grup oluşturuldu ya da dolduruldu",
       "newGroup": "Yeni grup",
       "noGroups": "Henüz salon grubu yok. “Her bina için bir grup” salon listesinden A/B/C/D Blok gruplarını oluşturur.",
