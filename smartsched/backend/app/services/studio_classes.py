@@ -435,6 +435,7 @@ async def _exam_page(
                 "definitive_room_ids": def_rooms,
                 "definitive_room_codes": [rooms.get(r, f"#{r}") for r in def_rooms],
                 "requested_room_count": ex.requested_room_count,
+                "requested_venue_text": ex.requested_venue_text,
                 "status": ex.status,
                 "locked": ex.status == "LOCKED",
                 "instructors": [ex.instructor_text] if ex.instructor_text else [],
@@ -616,8 +617,8 @@ async def bulk_edit(session: AsyncSession, body: Any, user: User) -> dict[str, A
     room_ids = {r.id for r in rooms}
     caps = {r.id: (r.display_name, int(r.capacity or 0)) for r in rooms}
     buildings = {r.code[:1] for r in rooms if r.code}
-    terms: dict[int, Term] = {}
     need_tags = frozenset(x.tag for x in await room_needs.needs(session)) | room_needs.ACCESS_TAGS
+    terms: dict[int, Term] = {}
     snaps = await load_snapshots(session, meetings.values())
     results: list[dict[str, Any]] = []
     touched: list[int] = []

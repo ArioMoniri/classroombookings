@@ -153,6 +153,7 @@ export const ClassRow = z.object({
   definitive_room_ids: z.array(z.number()).default([]),
   definitive_room_codes: z.array(z.string()).default([]),
   requested_room_count: z.number().nullable().optional(),
+  requested_venue_text: z.string().nullable().optional(),
   status: z.string(),
   locked: z.boolean().default(false),
   instructors: z.array(z.string()).default([]),

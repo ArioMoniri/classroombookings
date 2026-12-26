@@ -120,6 +120,7 @@ class ClassRow(BaseModel):
     definitive_room_ids: list[int] = []
     definitive_room_codes: list[str] = []
     requested_room_count: int | None = None  # exams
+    requested_venue_text: str | None = None  # exams: the venue cell as written in the list
     status: str
     locked: bool = False
     instructors: list[str] = []
