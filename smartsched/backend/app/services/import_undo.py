@@ -29,6 +29,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import ORMExecuteState, Session
 
+from app.core import rls
 from app.models import ImportJob, User
 from app.models.base import Base, utcnow
 from app.models.system import ImportUndo
@@ -397,17 +398,21 @@ async def undo(session: AsyncSession, job: ImportJob, actor: User | None) -> dic
         by_table[entry["t"]].append(entry)
     if BOOKING_TABLES & by_table.keys():
         raise UndoBlocked("bookings_moved")
-    conn = await session.connection()
-    in_the_way = await conn.run_sync(lambda c: _later_edits(c, by_table) + _later_uses(c, by_table))
-    if in_the_way:
-        unique = {(b["entity"], b["id"], b["reason"], b.get("used_by")): b for b in in_the_way}
-        raise UndoBlocked("later_edits", list(unique.values()))
     counts = {"removed": row.created, "restored": row.updated + row.deleted}
-    try:
-        await conn.run_sync(lambda c: _apply(c, by_table))
-    except IntegrityError as exc:
-        await session.rollback()
-        raise UndoBlocked("later_edits") from exc
+    # As system: row security hides other people's rows from the check (a room selection, a wish), but not from the
+    # foreign keys, so the delete would take them along unseen. The caller checked the permission; the refusal names
+    # the imported row and the kind of thing that uses it, never the person.
+    async with rls.system_scope(session):
+        conn = await session.connection()
+        in_the_way = await conn.run_sync(lambda c: _later_edits(c, by_table) + _later_uses(c, by_table))
+        if in_the_way:
+            unique = {(b["entity"], b["id"], b["reason"], b.get("used_by")): b for b in in_the_way}
+            raise UndoBlocked("later_edits", list(unique.values()))
+        try:
+            await conn.run_sync(lambda c: _apply(c, by_table))
+        except IntegrityError as exc:
+            await session.rollback()
+            raise UndoBlocked("later_edits") from exc
     await session.delete(row)
     job.summary = {**(job.summary or {}), "undone_at": utcnow().isoformat(timespec="seconds"), "undone": counts}
     await audit.record(
