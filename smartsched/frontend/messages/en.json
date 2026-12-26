@@ -9,7 +9,7 @@
     "adminApprovalRules": "Approval rules", "adminBookingRules": "Booking rules", "myClasses": "My classes", "adminHolidays": "Holidays", "adminCatalog": "Catalogue", "adminEmail": "E-mail", "adminDepartments": "Departments",
     "adminRoles": "Roles", "adminConflicts": "Booking conflicts", "adminAuthentication": "Authentication",
     "adminWeeks": "Timetable weeks", "adminPlanning": "Planning settings", "adminSchedules": "Schedules", "login": "Sign in", "changePassword": "Change password",
-    "resetPassword": "Reset password", "setup": "Setup", "notFound": "Page not found", "timetable": "Timetable",
+    "resetPassword": "Reset password", "setup": "Setup", "accessibility": "Accessibility statement", "notFound": "Page not found", "timetable": "Timetable",
     "classes": "Classes", "generate": "Generator Studio", "runs": "Runs", "run": "Run", "onboarding": "Set up from files",
     "requests": "Requests"
   },
@@ -2309,7 +2309,7 @@
     "state": {"placed": "Placed", "conflict": "Conflict", "warning": "Warning", "locked": "Locked", "partial": "Partial", "unplaced": "Unplaced", "preoccupied": "Pre-occupied", "booking": "Booking", "selected": "selected", "ghost": "In run #{run}", "onlyHere": "only in this run", "evening": "Evening", "saving": "saving"},
     "issues": {"conflictsWeek": "{n} conflicts this week", "warningsWeek": "{n} warnings this week", "conflicts": "{n} conflicts", "warnings": "{n} warnings", "unplaced": "{n} unplaced"},
     "drag": {"ok": "{room} · {when} · {cap} seats", "free": "Free: {range}", "multi": "{n} classes · {ok} fit · {bad} clash", "pickedUp": "{label} picked up. Arrow keys move it, Space drops, Escape cancels.", "over": "{label} over {room}, {when}: {state}.", "fits": "fits", "cancelled": "Move cancelled.", "resize": "{range} · {delta} periods"},
-    "move": {"title": "Move {label}", "room": "Room", "day": "Day", "start": "Start", "end": "End", "scope": "Which weeks", "scopeAll": "All weeks ({weeks})", "scopeWeek": "Week {n} only ({date})", "scopeFrom": "From {date} on (week {n})", "fromWeek": "Starting week", "finder": "Free rooms for this slot", "groupFree": "Free and fits", "groupSmall": "Too small", "groupBusy": "Taken", "groupOther": "Not usable", "confirm": "Move", "moving": "Moving…", "checking": "Checking…", "cannot": "Couldn't move: {reason}", "force": "Move anyway", "forceAdmin": "Only an admin can move despite a conflict", "seats": "{n} seats", "examSeats": "{n} exam seats", "serverOk": "Server check: fits", "split": "Earlier weeks stay in {room}", "nothing": "Nothing changes", "useRoom": "Use {room}", "current": "Current room", "fit": "{p}% full", "dialogHint": "Reasons come from the same checks as dragging.", "forceTitle": "This move breaks a hard rule. As an administrator you may move it anyway; the reason is listed in the run report and the audit log.", "draftCreated": "The published plan did not change: draft #{id} was created", "draftOpen": "Open draft #{id}", "forceReason": "Reason (required)", "forcePlaceholder": "e.g. approved by the head of department, one time only", "fromWeekOn": "from week {n}"},
+    "move": {"title": "Move {label}", "room": "Room", "day": "Day", "start": "Start", "length": "Length", "periods": "{n, plural, one {# period} other {# periods}}", "end": "End", "scope": "Which weeks", "scopeAll": "All weeks ({weeks})", "scopeWeek": "Week {n} only ({date})", "scopeFrom": "From {date} on (week {n})", "fromWeek": "Starting week", "finder": "Free rooms for this slot", "groupFree": "Free and fits", "groupSmall": "Too small", "groupBusy": "Taken", "groupOther": "Not usable", "confirm": "Move", "moving": "Moving…", "checking": "Checking…", "cannot": "Couldn't move: {reason}", "force": "Move anyway", "forceAdmin": "Only an admin can move despite a conflict", "seats": "{n} seats", "examSeats": "{n} exam seats", "serverOk": "Server check: fits", "split": "Earlier weeks stay in {room}", "nothing": "Nothing changes", "useRoom": "Use {room}", "current": "Current room", "fit": "{p}% full", "dialogHint": "Reasons come from the same checks as dragging.", "forceTitle": "This move breaks a hard rule. As an administrator you may move it anyway; the reason is listed in the run report and the audit log.", "draftCreated": "The published plan did not change: draft #{id} was created", "draftOpen": "Open draft #{id}", "forceReason": "Reason (required)", "forcePlaceholder": "e.g. approved by the head of department, one time only", "fromWeekOn": "from week {n}"},
     "toast": {"moved": "{code} → {room} moved", "movedMany": "{n} classes moved", "undo": "Undo", "redo": "Redo", "undone": "Undone: {label}", "redone": "Redone: {label}", "undoFailed": "Couldn't undo: {reason}", "locked": "{code} locked", "unlocked": "{code} unlocked", "lockedMany": "{n} locked", "lockFailed": "Couldn't change the lock: {reason}", "skipped": "{a} moved, {b} skipped ({reason})"},
     "insp": {"label": "Class inspector", "whenWhere": "When & where", "who": "Who", "why": "Why here", "source": "Source", "history": "History", "explain": "Explain placement", "explaining": "Looking at this placement…", "explainError": "Couldn't get an explanation", "regenerate": "Regenerate", "cancel": "Cancel", "copy": "Copy", "copied": "Copied", "sourceModel": "Source: model", "sourceTemplate": "Source: template", "openClasses": "Show in all classes", "openCalendar": "Open in calendar", "lock": "Lock", "unlock": "Unlock", "move": "Move…", "close": "Close", "students": "{size} / {cap}", "studentsLine": "{size} students · {cap} seats ({fit}%)", "weeks": "Weeks {weeks}", "sourceLine": "{file} · {sheet} · row {row}", "planningList": "Planning list", "examList": "Exam list", "board": "Published board (weekly grid)", "download": "Download file", "showRow": "Show row", "hideRow": "Hide row", "requested": "Requested", "definitive": "Definitive room", "placement": "Placement", "noHistory": "No other runs place this class", "instructors": "Instructors", "selection": "{n} classes selected · {students} students · {buildings} buildings", "clearSelection": "Clear selection", "origin": {"SOLVER": "Solver", "MANUAL": "By hand", "IMPORT": "Import", "AI_EDIT": "Chat"}, "booking": "Booking", "blockLabel": "Pre-occupied: {label}", "matchedBoard": "Matched to the request by course code and time", "more": "More actions", "copyLink": "Copy link", "linkCopied": "Link copied", "openChat": "Open in chat", "saving": "Saving…", "saved": "Saved", "saveFailed": "Not saved", "originLine": "Placed by: {origin}"},
     "create": {"booking": "Booking", "request": "Class request", "title": "Title", "repeat": "Repeat", "thisWeek": "This week only", "wholeTerm": "Every week of the term", "note": "Note", "book": "Book", "place": "Place", "later": "Place in the next run", "search": "Search classes…", "unplacedFirst": "Unplaced ({n})", "allClasses": "All classes", "noPeriods": "No booking periods are set for this room. An admin sets them under Settings › Bookings.", "free": "{cap} seats · free", "busy": "Part of this range is taken", "booked": "{room} booked {when}", "bookFailed": "Couldn't book: {reason}", "pinRoom": "Pin to this room", "pinTime": "Pin to this time", "pinned": "{code} will be placed in {room} {when} in the next run", "placed": "{code} placed in {room} {when}", "slot": "{room} · {when} ({n} periods)", "label": "New on {room}", "moveHere": "Move the unplaced class here", "noMatch": "No class matches"},
@@ -6937,7 +6937,7 @@
       "restart": "Restart the tour",
       "checklist": "Getting started list",
       "checklistCount": "Getting started list ({done} / {total})",
-      "whatsNew": "What's new",
+      "whatsNew": "What's new", "accessibility": "Accessibility statement",
       "shortcuts": "Keyboard shortcuts",
       "restartWords": "guide tour welcome help onboarding",
       "checklistWords": "getting started checklist help"
@@ -7399,5 +7399,98 @@
   "rf": {"preview": {"start": "Preview", "reading": "Reading the file…", "title": "Preview: {name}", "lead": "Nothing has been saved yet. Check the changes below and press Apply if they look right.", "nothing": "This file changes nothing.", "noDiff": "This preview has no list of changes.", "created": "{n} new records will be added", "updated": "{n} records will change", "kept": "{n} of your edits will be kept", "taken": "{n} of your edits will be replaced by the file", "unchanged": "{n} records stay the same", "entityLine": "{created} new · {updated} changing · {conflict} conflicts · {unchanged} same", "conflictsTitle": "Your edit and the file differ", "conflictsLead": "You changed these records and so did the file. By default your value is kept.", "mine": "Your value", "file": "In the file", "previous": "Previous import", "keptTag": "Your edit is kept", "takenTag": "The file's value is written", "showChanges": "Show the changes ({n})", "hideChanges": "Hide the changes", "more": "and {n} more rows", "changeCreate": "Added", "changeUpdate": "Changes", "showWarnings": "Show the warnings ({n})", "hideWarnings": "Hide the warnings", "advanced": "Advanced", "conflictChoice": "On conflicts", "keep": "Keep my edits", "keepHint": "Recommended. The changes you made by hand stay.", "take": "Take the file's values", "takeHint": "The file's value replaces your edit.", "apply": "Apply", "applying": "Applying…", "cancel": "Cancel", "applied": "This preview has been applied.", "open": "Open the preview", "yes": "Yes", "no": "No", "empty": "empty", "otherField": "Another field", "unknown": "unknown", "rebuilt": "The previous import's values were rebuilt from the audit log ({n} rows).", "rebuiltUnknown": "{n} rows have no known previous value.", "entity": {"exam_requests": "Exam requests", "meeting_requests": "Course requests", "sections": "Sections", "rooms": "Rooms", "programs": "Programmes", "courses": "Courses", "instructors": "Instructors", "constraints": "Rules", "weeks": "Weeks", "blocks": "Calendar blocks", "faculties": "Faculties", "other": "Other records"}, "field": {"enrolment": "Students", "capacity": "Capacity", "exam_capacity": "Exam capacity", "archived": "Archived", "name": "Name", "full_name": "Full name", "title": "Title", "email": "Email", "label": "Label", "kind": "Kind", "start_date": "Start date", "date": "Date", "duration": "Duration", "duration_min": "Duration (min)", "instructor_id": "Instructor", "room_id": "Room", "tags": "Features", "hardness": "Strictness", "params": "Details", "nl_text": "Rule text", "code": "Code", "weekly_hours": "Weekly hours", "class_year": "Year", "program_id": "Programme", "course_id": "Course", "section_id": "Section", "period": "Period", "start_period": "Start period", "building_id": "Building", "floor": "Floor", "is_bookable": "Bookable", "enabled": "On", "weight": "Weight", "faculty_id": "Faculty", "is_evening": "Evening programme", "t_hours": "Theory hours", "u_hours": "Practice hours", "l_hours": "Lab hours", "credits": "Credits", "ects": "ECTS", "status": "Status", "notes": "Note", "day": "Day", "week": "Week", "group": "Group"}, "termMismatch": "This file looks like {file}; the target term is {target}.", "termMismatchUnknown": "The file name points to another term; the target term is {target}.", "termMismatchHint": "For the right term, press Cancel and change the target term.", "termConfirm": "Yes, apply to {target}", "archived": "{n} records are not in the file and will be archived", "entityArchive": "{n} to archive", "changeArchive": "Archived", "archiveConfirmTitle": "This file archives a large part of the term", "archiveConfirmLead": "Records missing from the file are archived and leave the schedules. It may be the wrong file or sheet.", "archiveConfirmLine": "{entity}: {n} records ({pct}%) are not in the file and will be archived", "archiveConfirm": "Apply anyway", "termMismatchSeason": "This file looks like a {season} term; the target term is {target}.", "season": {"spring": "spring", "fall": "fall", "summer": "summer"}}, "history": {"title": "Recent imports", "seed": "Initial setup (system)", "cli": "System (command line)", "system": "System", "by": "Uploaded by {name}", "unknown": "Uploader unknown", "preview": "Preview", "previewApplied": "Preview · applied", "fromPreview": "Applied from a preview", "failed": "Failed", "running": "Running", "download": "Download", "report": "Report", "reportNamed": "{name} report", "rows": "{n} rows", "counts": "{rows} rows · {created} added · {updated} updated · {skipped} skipped", "noWarnings": "No warnings.", "error": "Reason: {error}", "more": "Show older imports ({n})"}, "grid": {"title": "Class periods", "lead": "The university's 18 periods. You can change their times; the number of periods is fixed. Type a time as 08.30 or 08:30.", "sourceDefault": "Default times", "sourceSetting": "Your institution's times", "period": "Period", "start": "Start", "end": "End", "startNamed": "P{n} start", "endNamed": "P{n} end", "save": "Save", "saved": "Class periods saved.", "savedFollow": "Class periods saved; {n} booking periods were updated too.", "advanced": "Advanced", "reset": "Back to the defaults", "resetTitle": "Go back to the default class periods?", "resetBody": "The 18 periods go back to the default times 08:30–22:50. Booking periods made from these times follow them.", "resetDone": "Back to the default class periods.", "already": "The default times are already in use."}, "weeks": {"title": "Term weeks", "lead": "The kind of each week: lectures, exams, holiday or make-up exams. Weeks you change by hand are kept by the next import.", "term": "Term", "none": "This term has no weeks. Weeks are created when the room board is imported.", "week": "Week {n}", "kindNamed": "Week {n} kind", "edited": "Changed by hand", "saved": "Week {n}: {kind}", "kind": {"LECTURE": "Lectures", "EXAM": "Exams", "HOLIDAY": "Holiday", "MAKEUP": "Make-up exams"}, "noDate": "No date", "advanced": "Advanced", "addTitle": "Add a week", "index": "Week number", "startDate": "Start date", "label": "Label", "kindLabel": "Kind", "add": "Add", "added": "Week {n} added."}},
   "termCreate": {"action": "Create a new term…", "pick": "Choose a term", "title": "New term", "lead": "The term you create is selected in this list right away. Edit its weeks and settings later in Admin › Sessions.", "code": "Code", "codeHint": "Short and unique, e.g. 2027-SPRING.", "name": "Name", "nameHint": "Empty = the code.", "namePlaceholder": "e.g. 2027 Spring term", "kind": "Kind", "kindCourse": "Classes", "kindExam": "Exams", "start": "Start date", "end": "End date", "endBeforeStart": "The end date is before the start date.", "cancel": "Cancel", "create": "Create", "created": "{name} created and selected.", "codeTaken": "A term with this code already exists.", "failed": "The term could not be created."},
   "cizelge": {"roomSort": {"label": "Room order", "codeAsc": "Code A→Z", "codeDesc": "Code Z→A", "capDesc": "Capacity: high to low", "capAsc": "Capacity: low to high"}, "colSeats": "{cap} · exam {exam}", "colSeatsExam": "exam {exam} · {cap}", "roomAria": "{room}, {cap} seats, exam capacity {exam}", "roomHeader": "{room} · {cap} seats · exam capacity {exam}", "roomSeats": "Capacity {cap} · Exam capacity {exam}", "freeSlot": "Free, select to reserve", "addHere": "Add here"},
-  "invigBoard": {"linked": "Runs linked to the exam list", "switch": "Switch to this run", "switchName": "Switch to {run}", "none": "No run in {term} seats the exam list in rooms yet.", "start": "Create an exam timetable", "startHint": "Opens Generate › Exam with {term}.", "viewer": "A planner can solve an exam timetable for this term in Generate › Exam."}
+  "invigBoard": {"linked": "Runs linked to the exam list", "switch": "Switch to this run", "switchName": "Switch to {run}", "none": "No run in {term} seats the exam list in rooms yet.", "start": "Create an exam timetable", "startHint": "Opens Generate › Exam with {term}.", "viewer": "A planner can solve an exam timetable for this term in Generate › Exam."},
+  "accessibility": {
+    "title": "Accessibility statement",
+    "lead": "This page says what the SmartSched web interface supports, what is still missing, and what you can do if something gets in your way.",
+    "reviewed": "Last reviewed: 25 December 2026",
+    "back": "Back to SmartSched",
+    "standard": {
+      "title": "Conformance",
+      "body": "We aim for the Web Content Accessibility Guidelines (WCAG) 2.2, level AA. The interface conforms in part: the known gaps are listed below. The development team made this assessment; there has been no independent audit."
+    },
+    "works": {
+      "title": "What is there?",
+      "keyboard": "Menus, forms, tables and dialogs work with the keyboard, and the focused item has a visible outline.",
+      "screenReader": "Buttons and fields have names for screen readers; saving, errors and loading are announced.",
+      "contrast": "The contrast of text and control colours is measured automatically before every release, in the light and dark themes.",
+      "motion": "You can reduce motion and transparency in the appearance settings; your operating system's motion setting is followed too.",
+      "touch": "On touch screens buttons are at least 44 pixels high, and pages fit a phone without sideways scrolling.",
+      "charts": "The numbers of a chart can also be read as a table.",
+      "language": "The interface is in Turkish and English, and you can switch at any time."
+    },
+    "drag": {
+      "title": "How to do it without dragging",
+      "lead": "Everything you can drag can also be done with a tap or the keyboard.",
+      "action": "By dragging",
+      "other": "Without dragging",
+      "move": {
+        "a": "Move a class in the timetable",
+        "b": "Select the class and choose Move, then pick the day, time and room from lists. With the keyboard, Space picks it up, the arrows move it and Enter drops it."
+      },
+      "resize": {
+        "a": "Change how long a class runs",
+        "b": "Pick the length in the Move dialog, or press Shift with the up and down arrows."
+      },
+      "create": {
+        "a": "Add a class or booking on empty space in the timetable",
+        "b": "Click the free time or press N."
+      },
+      "select": {
+        "a": "Select several classes in the timetable",
+        "b": "Click with Ctrl or ⌘, or press X; the All classes page has checkboxes."
+      },
+      "weeks": {
+        "a": "Move between weeks",
+        "b": "Click a week, use the previous and next buttons, or press the left and right arrows."
+      },
+      "span": {
+        "a": "Select several periods for a booking",
+        "b": "Click the first period and choose the length in the panel that opens."
+      },
+      "paint": {
+        "a": "Paint calendar weeks",
+        "b": "Click the days one by one, or click the week number."
+      },
+      "sort": {
+        "a": "Reorder a list",
+        "b": "Use the up and down buttons on the row, or Alt with the arrows."
+      },
+      "columns": {
+        "a": "Widen or move a table column",
+        "b": "Tab to the column edge and use the arrows; a double click fits the column to its content. In the View menu, Space picks a column up and the arrows move it."
+      },
+      "swipe": {
+        "a": "Swipe a class card",
+        "b": "The ⋯ menu on the card has the same actions."
+      },
+      "sheet": {
+        "a": "Pull a bottom panel down to close it",
+        "b": "Tap the close button or press Esc."
+      },
+      "file": {
+        "a": "Drop a file on the page",
+        "b": "Use the button that chooses a file."
+      },
+      "voice": {
+        "a": "Hold and slide on the microphone",
+        "b": "Tap the microphone once, then tap Done."
+      },
+      "slider": {
+        "a": "Set a slider",
+        "b": "Tap where you want it on the line, or use the arrows."
+      }
+    },
+    "gaps": {
+      "title": "Known gaps",
+      "dayView": "In the timetable's day timeline you cannot move between classes with the keyboard. The same classes open with the keyboard in the week view and on the All classes page.",
+      "files": "Exported Excel, PDF and calendar files have not been checked for accessibility.",
+      "screenReader": "The whole interface has not been tested with screen readers; your reports help us find problems."
+    },
+    "help": {
+      "title": "If something gets in your way",
+      "body": "Write to your organisation's SmartSched administrator and say which page you were on and what you wanted to do. They can do the task for you and pass the problem on to the development team.",
+      "website": "{org} website"
+    }
+  }
 }

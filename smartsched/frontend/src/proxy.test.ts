@@ -18,7 +18,7 @@ function target(path: string, token?: string): string | null {
 }
 
 describe("route guard (src/proxy.ts)", () => {
-  it.each(["/reset-password", "/setup", "/login/sso?ticket=abc"])("lets a signed-out visitor open %s", (path) => {
+  it.each(["/reset-password", "/accessibility", "/setup", "/login/sso?ticket=abc"])("lets a signed-out visitor open %s", (path) => {
     expect(target(path)).toBeNull();
   });
 

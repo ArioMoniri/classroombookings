@@ -9,7 +9,7 @@
     "adminHolidays": "Tatiller", "adminCatalog": "Katalog", "adminEmail": "E-posta", "adminDepartments": "Bölümler", "adminRoles": "Roller",
     "adminConflicts": "Rezervasyon çakışmaları", "adminAuthentication": "Kimlik doğrulama", "adminWeeks": "Takvim haftaları",
     "adminPlanning": "Planlama ayarları", "adminSchedules": "Ders saati planları", "login": "Giriş yap", "changePassword": "Parola değiştir", "resetPassword": "Parola sıfırlama",
-    "setup": "Kurulum", "notFound": "Sayfa bulunamadı", "timetable": "Çizelge", "classes": "Dersler", "generate": "Program oluşturucu",
+    "setup": "Kurulum", "accessibility": "Erişilebilirlik bildirimi", "notFound": "Sayfa bulunamadı", "timetable": "Çizelge", "classes": "Dersler", "generate": "Program oluşturucu",
     "runs": "Çalıştırmalar", "run": "Çalıştırma", "onboarding": "Dosyalardan kur", "requests": "Talepler"
   },
   "nav": {
@@ -2308,7 +2308,7 @@
     "state": {"placed": "Yerleşti", "conflict": "Çakışma", "warning": "Uyarı", "locked": "Kilitli", "partial": "Kısmi", "unplaced": "Yerleşmedi", "preoccupied": "Önceden dolu", "booking": "Rezervasyon", "selected": "seçili", "ghost": "#{run} numaralı çalıştırmada", "onlyHere": "yalnız bu çalıştırmada", "evening": "Akşam", "saving": "kaydediliyor"},
     "issues": {"conflictsWeek": "Bu hafta {n} çakışma", "warningsWeek": "Bu hafta {n} uyarı", "conflicts": "{n} çakışma", "warnings": "{n} uyarı", "unplaced": "{n} yerleşmedi"},
     "drag": {"ok": "{room} · {when} · {cap} koltuk", "free": "Boş: {range}", "multi": "{n} ders · {ok} uygun · {bad} çakışma", "pickedUp": "{label} alındı. Ok tuşları taşır, Boşluk bırakır, Esc iptal eder.", "over": "{label} {room}, {when} üzerinde: {state}.", "fits": "uygun", "cancelled": "Taşıma iptal edildi.", "resize": "{range} · {delta} ders saati"},
-    "move": {"title": "{label} taşı", "room": "Derslik", "day": "Gün", "start": "Başlangıç", "end": "Bitiş", "scope": "Hangi haftalar", "scopeAll": "Tüm haftalar ({weeks})", "scopeWeek": "Sadece {n}. hafta ({date})", "scopeFrom": "{date} tarihinden itibaren ({n}. hafta)", "fromWeek": "Başlangıç haftası", "finder": "Bu saat için boş derslikler", "groupFree": "Boş ve sığar", "groupSmall": "Sığmaz", "groupBusy": "Dolu", "groupOther": "Uygun değil", "confirm": "Taşı", "moving": "Taşınıyor…", "checking": "Kontrol ediliyor…", "cannot": "Taşınamadı: {reason}", "force": "Yine de taşı", "forceAdmin": "Çakışmaya rağmen taşımayı yalnızca yönetici yapabilir", "seats": "{n} koltuk", "examSeats": "{n} sınav koltuğu", "serverOk": "Sunucu kontrolü: uygun", "split": "Önceki haftalar {room} dersliğinde kalır", "nothing": "Değişiklik yok", "useRoom": "{room} seç", "current": "Şu anki oda", "fit": "%{p} dolu", "dialogHint": "Gerekçeler sürüklerken yapılan kontrollerle aynıdır.", "forceTitle": "Bu taşıma kesin bir kuralı bozuyor. Yönetici olarak yine de taşıyabilirsiniz; gerekçe çalıştırma raporunda ve denetim kaydında listelenir.", "draftCreated": "Yayındaki plan değişmedi: taslak #{id} oluşturuldu", "draftOpen": "Taslak #{id} aç", "forceReason": "Gerekçe (zorunlu)", "forcePlaceholder": "Ör. bölüm başkanı onayladı, tek seferlik", "fromWeekOn": "{n}. haftadan itibaren"},
+    "move": {"title": "{label} taşı", "room": "Derslik", "day": "Gün", "start": "Başlangıç", "length": "Ders süresi", "periods": "{n} ders saati", "end": "Bitiş", "scope": "Hangi haftalar", "scopeAll": "Tüm haftalar ({weeks})", "scopeWeek": "Sadece {n}. hafta ({date})", "scopeFrom": "{date} tarihinden itibaren ({n}. hafta)", "fromWeek": "Başlangıç haftası", "finder": "Bu saat için boş derslikler", "groupFree": "Boş ve sığar", "groupSmall": "Sığmaz", "groupBusy": "Dolu", "groupOther": "Uygun değil", "confirm": "Taşı", "moving": "Taşınıyor…", "checking": "Kontrol ediliyor…", "cannot": "Taşınamadı: {reason}", "force": "Yine de taşı", "forceAdmin": "Çakışmaya rağmen taşımayı yalnızca yönetici yapabilir", "seats": "{n} koltuk", "examSeats": "{n} sınav koltuğu", "serverOk": "Sunucu kontrolü: uygun", "split": "Önceki haftalar {room} dersliğinde kalır", "nothing": "Değişiklik yok", "useRoom": "{room} seç", "current": "Şu anki oda", "fit": "%{p} dolu", "dialogHint": "Gerekçeler sürüklerken yapılan kontrollerle aynıdır.", "forceTitle": "Bu taşıma kesin bir kuralı bozuyor. Yönetici olarak yine de taşıyabilirsiniz; gerekçe çalıştırma raporunda ve denetim kaydında listelenir.", "draftCreated": "Yayındaki plan değişmedi: taslak #{id} oluşturuldu", "draftOpen": "Taslak #{id} aç", "forceReason": "Gerekçe (zorunlu)", "forcePlaceholder": "Ör. bölüm başkanı onayladı, tek seferlik", "fromWeekOn": "{n}. haftadan itibaren"},
     "toast": {"moved": "{code} → {room} taşındı", "movedMany": "{n} ders taşındı", "undo": "Geri al", "redo": "Yinele", "undone": "Geri alındı: {label}", "redone": "Yinelendi: {label}", "undoFailed": "Geri alınamadı: {reason}", "locked": "{code} kilitlendi", "unlocked": "{code} kilidi açıldı", "lockedMany": "{n} ders kilitlendi", "lockFailed": "Kilit değiştirilemedi: {reason}", "skipped": "{a} taşındı, {b} atlandı ({reason})"},
     "insp": {"label": "Ders denetçisi", "whenWhere": "Ne zaman, nerede", "who": "Kim", "why": "Neden burada", "source": "Kaynak", "history": "Geçmiş", "explain": "Yerleşimi açıkla", "explaining": "Yerleşim inceleniyor…", "explainError": "Açıklama alınamadı", "regenerate": "Yeniden oluştur", "cancel": "İptal", "copy": "Kopyala", "copied": "Kopyalandı", "sourceModel": "Kaynak: model", "sourceTemplate": "Kaynak: şablon", "openClasses": "Tüm derslerde göster", "openCalendar": "Takvimde aç", "lock": "Kilitle", "unlock": "Kilidi aç", "move": "Taşı…", "close": "Kapat", "students": "{size} / {cap}", "studentsLine": "{size} öğrenci · {cap} koltuk (%{fit})", "weeks": "Haftalar {weeks}", "sourceLine": "{file} · {sheet} · satır {row}", "planningList": "Planlama listesi", "examList": "Sınav listesi", "board": "Yayımlanan pano (haftalık çizelge)", "download": "Dosyayı indir", "showRow": "Satırı göster", "hideRow": "Satırı gizle", "requested": "İstenen", "definitive": "Kesinleşen derslik", "placement": "Yerleşim", "noHistory": "Diğer çalıştırmalarda bu ders yok", "instructors": "Öğretim elemanları", "selection": "{n} ders seçili · {students} öğrenci · {buildings} bina", "clearSelection": "Seçimi temizle", "origin": {"SOLVER": "Çözücü", "MANUAL": "Elle", "IMPORT": "İçe aktarım", "AI_EDIT": "Sohbet"}, "booking": "Rezervasyon", "blockLabel": "Önceden dolu: {label}", "matchedBoard": "Talebe ders kodu ve saatle eşleştirildi", "more": "Diğer işlemler", "copyLink": "Bağlantıyı kopyala", "linkCopied": "Bağlantı kopyalandı", "openChat": "Sohbette aç", "saving": "Kaydediliyor…", "saved": "Kaydedildi", "saveFailed": "Kaydedilemedi", "originLine": "Yerleştiren: {origin}"},
     "create": {"booking": "Rezervasyon", "request": "Ders talebi", "title": "Başlık", "repeat": "Tekrar", "thisWeek": "Yalnız bu hafta", "wholeTerm": "Dönemin her haftası", "note": "Not", "book": "Rezerve et", "place": "Yerleştir", "later": "Sonraki çalıştırmada yerleştir", "search": "Ders ara…", "unplacedFirst": "Yerleşmeyenler ({n})", "allClasses": "Tüm dersler", "noPeriods": "Bu derslik için rezervasyon saatleri tanımlı değil. Yönetici Ayarlar › Rezervasyon bölümünden tanımlar.", "free": "{cap} koltuk · boş", "busy": "Bu aralığın bir kısmı dolu", "booked": "{room} {when} için rezerve edildi", "bookFailed": "Rezerve edilemedi: {reason}", "pinRoom": "Bu odaya sabitle", "pinTime": "Bu saate sabitle", "pinned": "{code} sonraki çalıştırmada {room} {when} yerleşecek", "placed": "{code} {room} {when} yerleştirildi", "slot": "{room} · {when} ({n} ders saati)", "label": "{room} için yeni", "moveHere": "Yerleşmeyen dersi buraya taşı", "noMatch": "Eşleşen ders yok"},
@@ -6936,7 +6936,7 @@
       "restart": "Turu yeniden başlat",
       "checklist": "Başlarken listesi",
       "checklistCount": "Başlarken listesi ({done} / {total})",
-      "whatsNew": "Yenilikler",
+      "whatsNew": "Yenilikler", "accessibility": "Erişilebilirlik bildirimi",
       "shortcuts": "Klavye kısayolları",
       "restartWords": "rehber tur karşılama yardım başlarken",
       "checklistWords": "başlarken liste kontrol yardım"
@@ -7398,5 +7398,98 @@
   "rf": {"preview": {"start": "Önizle", "reading": "Dosya okunuyor…", "title": "Önizleme: {name}", "lead": "Henüz hiçbir şey kaydedilmedi. Aşağıdakileri kontrol edin, uygunsa Uygula'ya basın.", "nothing": "Bu dosya hiçbir şeyi değiştirmiyor.", "noDiff": "Bu önizlemede değişiklik listesi yok.", "created": "{n} yeni kayıt eklenecek", "updated": "{n} kayıt değişecek", "kept": "{n} düzenlemeniz korunacak", "taken": "{n} düzenlemenizin yerine dosyadaki yazılacak", "unchanged": "{n} kayıt aynı kalacak", "entityLine": "{created} yeni · {updated} değişecek · {conflict} çakışma · {unchanged} aynı", "conflictsTitle": "Sizin düzenlemeniz ile dosya farklı", "conflictsLead": "Bu kayıtları siz değiştirdiniz, dosya da değiştirmiş. Varsayılan olarak sizin değeriniz korunur.", "mine": "Sizin değeriniz", "file": "Dosyadaki", "previous": "Önceki içe aktarma", "keptTag": "Düzenlemeniz korunacak", "takenTag": "Dosyadaki değer yazılacak", "showChanges": "Değişiklikleri göster ({n})", "hideChanges": "Değişiklikleri gizle", "more": "ve {n} satır daha", "changeCreate": "Eklenecek", "changeUpdate": "Değişecek", "showWarnings": "Uyarıları göster ({n})", "hideWarnings": "Uyarıları gizle", "advanced": "Gelişmiş", "conflictChoice": "Çakışmalarda", "keep": "Düzenlemelerimi koru", "keepHint": "Önerilen. Sizin elle yaptığınız değişiklikler kalır.", "take": "Dosyadakini al", "takeHint": "Dosyadaki değer, sizin düzenlemenizin yerine yazılır.", "apply": "Uygula", "applying": "Uygulanıyor…", "cancel": "Vazgeç", "applied": "Bu önizleme uygulandı.", "open": "Önizlemeyi aç", "yes": "Evet", "no": "Hayır", "empty": "boş", "otherField": "Başka bir alan", "unknown": "bilinmiyor", "rebuilt": "Önceki içe aktarmanın değerleri denetim kaydından yeniden kuruldu ({n} satır).", "rebuiltUnknown": "{n} satırda önceki değer bilinmiyor.", "entity": {"exam_requests": "Sınav talepleri", "meeting_requests": "Ders talepleri", "sections": "Şubeler", "rooms": "Derslikler", "programs": "Bölümler", "courses": "Dersler", "instructors": "Öğretim elemanları", "constraints": "Kurallar", "weeks": "Haftalar", "blocks": "Takvim blokları", "faculties": "Fakülteler", "other": "Diğer kayıtlar"}, "field": {"enrolment": "Öğrenci sayısı", "capacity": "Kapasite", "exam_capacity": "Sınav kapasitesi", "archived": "Arşivde", "name": "Ad", "full_name": "Ad soyad", "title": "Unvan", "email": "E-posta", "label": "Etiket", "kind": "Tür", "start_date": "Başlangıç tarihi", "date": "Tarih", "duration": "Süre", "duration_min": "Süre (dk)", "instructor_id": "Öğretim elemanı", "room_id": "Derslik", "tags": "Özellikler", "hardness": "Zorunluluk", "params": "Ayrıntılar", "nl_text": "Kural metni", "code": "Kod", "weekly_hours": "Haftalık saat", "class_year": "Sınıf", "program_id": "Bölüm", "course_id": "Ders", "section_id": "Şube", "period": "Ders saati", "start_period": "Başlangıç saati", "building_id": "Bina", "floor": "Kat", "is_bookable": "Rezerve edilebilir", "enabled": "Açık", "weight": "Ağırlık", "faculty_id": "Fakülte", "is_evening": "İkinci öğretim", "t_hours": "Teorik saat", "u_hours": "Uygulama saati", "l_hours": "Laboratuvar saati", "credits": "Kredi", "ects": "AKTS", "status": "Durum", "notes": "Not", "day": "Gün", "week": "Hafta", "group": "Grup"}, "termMismatch": "Bu dosya {file} dönemine benziyor; hedef dönem {target}.", "termMismatchUnknown": "Dosyanın adı başka bir döneme benziyor; hedef dönem {target}.", "termMismatchHint": "Doğru dönem için Vazgeç'e basın ve hedef dönemi değiştirin.", "termConfirm": "Evet, {target} dönemine uygula", "archived": "{n} kayıt dosyada yok; arşivlenecek", "entityArchive": "{n} arşivlenecek", "changeArchive": "Arşivlenecek", "archiveConfirmTitle": "Bu dosya dönemin büyük bir kısmını arşivleyecek", "archiveConfirmLead": "Dosyada olmayan kayıtlar arşive kaldırılır ve çizelgelerden çıkar. Yanlış dosya ya da sekme seçilmiş olabilir.", "archiveConfirmLine": "{entity}: {n} kayıt (%{pct}) dosyada yok ve arşivlenecek", "archiveConfirm": "Yine de uygula", "termMismatchSeason": "Bu dosya bir {season} dönemine benziyor; hedef dönem {target}.", "season": {"spring": "Bahar", "fall": "Güz", "summer": "Yaz"}}, "history": {"title": "Son içe aktarmalar", "seed": "İlk kurulum (sistem)", "cli": "Sistem (komut satırı)", "system": "Sistem", "by": "Yükleyen: {name}", "unknown": "Yükleyen bilinmiyor", "preview": "Önizleme", "previewApplied": "Önizleme · uygulandı", "fromPreview": "Önizlemeden uygulandı", "failed": "Başarısız", "running": "Sürüyor", "download": "İndir", "report": "Rapor", "reportNamed": "{name} raporu", "rows": "{n} satır", "counts": "{rows} satır · {created} eklendi · {updated} güncellendi · {skipped} atlandı", "noWarnings": "Uyarı yok.", "error": "Neden: {error}", "more": "Daha eski içe aktarmaları göster ({n})"}, "grid": {"title": "Ders saatleri", "lead": "Üniversitenin 18 ders saati. Saatleri değiştirebilirsiniz; ders saati sayısı sabittir. Saat 08.30 ya da 08:30 biçiminde yazılabilir.", "sourceDefault": "Varsayılan saatler", "sourceSetting": "Kurumunuzun saatleri", "period": "Ders saati", "start": "Başlangıç", "end": "Bitiş", "startNamed": "P{n} başlangıç", "endNamed": "P{n} bitiş", "save": "Kaydet", "saved": "Ders saatleri kaydedildi.", "savedFollow": "Ders saatleri kaydedildi; {n} rezervasyon saati de güncellendi.", "advanced": "Gelişmiş", "reset": "Varsayılana dön", "resetTitle": "Varsayılan ders saatlerine dönülsün mü?", "resetBody": "18 ders saati 08:30–22:50 varsayılan saatlerine döner. Bu saatlerden yapılmış rezervasyon saatleri de onlara uyar.", "resetDone": "Varsayılan ders saatlerine dönüldü.", "already": "Zaten varsayılan saatler kullanılıyor."}, "weeks": {"title": "Dönem haftaları", "lead": "Her haftanın türü: ders, sınav, tatil ya da bütünleme. Elle değiştirdiğiniz haftalar sonraki içe aktarmada korunur.", "term": "Dönem", "none": "Bu dönemde hafta yok. Haftalar derslik takvimi içe aktarılınca oluşur.", "week": "{n}. hafta", "kindNamed": "{n}. hafta türü", "edited": "Elle değiştirildi", "saved": "{n}. hafta: {kind}", "kind": {"LECTURE": "Ders", "EXAM": "Sınav", "HOLIDAY": "Tatil", "MAKEUP": "Bütünleme"}, "noDate": "Tarih yok", "advanced": "Gelişmiş", "addTitle": "Hafta ekle", "index": "Hafta numarası", "startDate": "Başlangıç tarihi", "label": "Etiket", "kindLabel": "Tür", "add": "Ekle", "added": "{n}. hafta eklendi."}},
   "termCreate": {"action": "Yeni dönem oluştur…", "pick": "Dönem seçin", "title": "Yeni dönem", "lead": "Oluşturduğunuz dönem bu listede hemen seçilir. Haftalarını ve ayarlarını sonra Yönetim › Dönemler'den düzenleyebilirsiniz.", "code": "Kod", "codeHint": "Kısa ve benzersiz, ör. 2027-BAHAR.", "name": "Ad", "nameHint": "Boş bırakılırsa kod kullanılır.", "namePlaceholder": "ör. 2027 Bahar Dönemi", "kind": "Tür", "kindCourse": "Ders", "kindExam": "Sınav", "start": "Başlangıç tarihi", "end": "Bitiş tarihi", "endBeforeStart": "Bitiş tarihi başlangıç tarihinden önce.", "cancel": "Vazgeç", "create": "Oluştur", "created": "{name} oluşturuldu ve seçildi.", "codeTaken": "Bu kodla bir dönem zaten var.", "failed": "Dönem oluşturulamadı."},
   "cizelge": {"roomSort": {"label": "Derslik sırası", "codeAsc": "Kod A→Z", "codeDesc": "Kod Z→A", "capDesc": "Kapasite: çoktan aza", "capAsc": "Kapasite: azdan çoğa"}, "colSeats": "{cap} · sınav {exam}", "colSeatsExam": "sınav {exam} · {cap}", "roomAria": "{room}, {cap} koltuk, sınav kapasitesi {exam}", "roomHeader": "{room} · {cap} koltuk · sınav kapasitesi {exam}", "roomSeats": "Kapasite {cap} · Sınav kapasitesi {exam}", "freeSlot": "Boş, rezerve etmek için seçin", "addHere": "Buraya ekle"},
-  "invigBoard": {"linked": "Sınav listesine bağlı çalıştırmalar", "switch": "Bu çalıştırmaya geç", "switchName": "{run} çalıştırmasına geç", "none": "{term} döneminde sınav listesini salonlara yerleştiren bir çalıştırma yok.", "start": "Sınav programı oluştur", "startHint": "Oluştur › Sınav, {term} dönemiyle açılır.", "viewer": "Bir planlamacı Oluştur › Sınav'dan bu dönem için bir sınav programı çözebilir."}
+  "invigBoard": {"linked": "Sınav listesine bağlı çalıştırmalar", "switch": "Bu çalıştırmaya geç", "switchName": "{run} çalıştırmasına geç", "none": "{term} döneminde sınav listesini salonlara yerleştiren bir çalıştırma yok.", "start": "Sınav programı oluştur", "startHint": "Oluştur › Sınav, {term} dönemiyle açılır.", "viewer": "Bir planlamacı Oluştur › Sınav'dan bu dönem için bir sınav programı çözebilir."},
+  "accessibility": {
+    "title": "Erişilebilirlik bildirimi",
+    "lead": "Bu sayfa SmartSched'in web arayüzünün neyi desteklediğini, nelerin eksik olduğunu ve bir engelle karşılaşırsanız ne yapabileceğinizi anlatır.",
+    "reviewed": "Son gözden geçirme: 25 Aralık 2026",
+    "back": "SmartSched'e dön",
+    "standard": {
+      "title": "Uyum durumu",
+      "body": "Hedefimiz Web İçeriği Erişilebilirlik Kılavuzu'nun (WCAG) 2.2 sürümü, AA düzeyi. Arayüz bu düzeye kısmen uyumludur: bilinen eksikler aşağıda yazılıdır. Değerlendirmeyi geliştirme ekibi yaptı; bağımsız bir denetim yapılmadı."
+    },
+    "works": {
+      "title": "Neler var?",
+      "keyboard": "Menüler, formlar, tablolar ve pencereler klavyeyle kullanılır; seçili öğenin çevresinde görünür bir çerçeve vardır.",
+      "screenReader": "Düğmelerin ve alanların ekran okuyucular için adı vardır; kaydetme, hata ve yükleme sonuçları sesli bildirilir.",
+      "contrast": "Yazı ve denetim renklerinin karşıtlığı açık ve koyu temada her sürümden önce otomatik ölçülür.",
+      "motion": "Görünüm ayarlarından hareketi ve saydamlığı azaltabilirsiniz; işletim sisteminizdeki hareket ayarı da dikkate alınır.",
+      "touch": "Dokunmatik ekranda düğmeler en az 44 piksel yüksekliğindedir; sayfalar telefonda yana kaydırmadan kullanılır.",
+      "charts": "Grafiklerin sayıları tablo olarak da okunur.",
+      "language": "Arayüz Türkçe ve İngilizcedir; dili istediğiniz zaman değiştirebilirsiniz."
+    },
+    "drag": {
+      "title": "Sürüklemeden nasıl yapılır?",
+      "lead": "Sürükleyerek yapılan her işin dokunarak ya da klavyeyle yapılan bir karşılığı vardır.",
+      "action": "Sürükleyerek",
+      "other": "Sürüklemeden",
+      "move": {
+        "a": "Çizelgede dersi taşımak",
+        "b": "Dersi seçip Taşı deyin; gün, saat ve dersliği listeden seçin. Klavyede boşluk tuşu dersi kaldırır, oklar taşır, Enter bırakır."
+      },
+      "resize": {
+        "a": "Dersin süresini değiştirmek",
+        "b": "Taşı penceresinde uzunluğu seçin ya da Shift ile yukarı ve aşağı oklarını kullanın."
+      },
+      "create": {
+        "a": "Çizelgede boş yere ders ya da rezervasyon eklemek",
+        "b": "Boş saate tıklayın ya da N tuşuna basın."
+      },
+      "select": {
+        "a": "Çizelgede birden çok dersi seçmek",
+        "b": "Ctrl ya da ⌘ ile tıklayın veya X tuşuna basın; Tüm dersler sayfasında onay kutularını kullanın."
+      },
+      "weeks": {
+        "a": "Haftalar arasında gezinmek",
+        "b": "Haftaya tıklayın, önceki ve sonraki düğmelerini ya da sağ ve sol okları kullanın."
+      },
+      "span": {
+        "a": "Rezervasyonda birkaç saati birlikte seçmek",
+        "b": "İlk saate tıklayın, süreyi açılan pencerede seçin."
+      },
+      "paint": {
+        "a": "Takvim haftalarını boyamak",
+        "b": "Günlere tek tek ya da hafta numarasına tıklayın."
+      },
+      "sort": {
+        "a": "Listelerin sırasını değiştirmek",
+        "b": "Satırdaki yukarı ve aşağı düğmelerini ya da Alt ile okları kullanın."
+      },
+      "columns": {
+        "a": "Tablo sütununu genişletmek ya da taşımak",
+        "b": "Sütun kenarını sekme tuşuyla seçip okları kullanın; çift tıklama genişliği içeriğe uydurur. Görünüm menüsünde boşluk tuşu sütunu kaldırır, oklar taşır."
+      },
+      "swipe": {
+        "a": "Ders kartını yana kaydırmak",
+        "b": "Karttaki ⋯ menüsünde aynı işlemler vardır."
+      },
+      "sheet": {
+        "a": "Alttan açılan paneli aşağı çekip kapatmak",
+        "b": "Kapat düğmesine dokunun ya da Esc tuşuna basın."
+      },
+      "file": {
+        "a": "Dosyayı sayfaya bırakmak",
+        "b": "Dosya seç düğmesini kullanın."
+      },
+      "voice": {
+        "a": "Mikrofonu basılı tutup kaydırmak",
+        "b": "Mikrofona bir kez dokunun, bitince Bitti deyin."
+      },
+      "slider": {
+        "a": "Kaydırıcıları ayarlamak",
+        "b": "Çizgide istediğiniz yere dokunun ya da okları kullanın."
+      }
+    },
+    "gaps": {
+      "title": "Bilinen eksikler",
+      "dayView": "Çizelgenin gün zaman çizgisinde dersler arasında klavyeyle gezilemez. Aynı dersler hafta görünümünde ve Tüm dersler sayfasında klavyeyle açılır.",
+      "files": "Dışa aktarılan Excel, PDF ve takvim dosyaları erişilebilirlik için denetlenmedi.",
+      "screenReader": "Arayüz ekran okuyucularla bütün olarak denenmedi; sorun bildirmeniz bize yol gösterir."
+    },
+    "help": {
+      "title": "Bir engelle karşılaşırsanız",
+      "body": "Kurumunuzun SmartSched yöneticisine hangi sayfada ne yapmak istediğinizi yazın. Yöneticiniz aynı işi sizin için yapabilir ve sorunu geliştirme ekibine iletebilir.",
+      "website": "{org} web sitesi"
+    }
+  }
 }

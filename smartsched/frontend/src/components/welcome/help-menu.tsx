@@ -6,7 +6,8 @@
  *
  * `assistant`: a slot at the top of the group for the AI helper's "Yardımcıya sor" row (components/shell/ask-helper.tsx).
  */
-import { ListChecks, Megaphone, RotateCcw } from "lucide-react";
+import { Accessibility, ListChecks, Megaphone, RotateCcw } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { BareButton } from "@/components/ui/button";
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -75,6 +76,9 @@ export function HelpMenuGroup({ assistant, whatsNew = true }: { assistant?: Reac
             <Megaphone /> {t("welcome.help.whatsNew")}
           </DropdownMenuItem>
         ) : null}
+        <DropdownMenuItem render={<Link href="/accessibility" />} data-testid="help-accessibility">
+          <Accessibility /> {t("welcome.help.accessibility")}
+        </DropdownMenuItem>
       </DropdownMenuGroup>
     </>
   );
@@ -158,6 +162,9 @@ export function DrawerWelcomeRows({ onNavigate, assistant, part = "all" }: { onN
       <BareButton onClick={run(openWhatsNew)} className={row} data-testid="help-whats-new">
         <Megaphone aria-hidden /> {t("welcome.help.whatsNew")}
       </BareButton>
+      <Link href="/accessibility" onClick={onNavigate} className={row} data-testid="help-accessibility">
+        <Accessibility aria-hidden /> {t("welcome.help.accessibility")}
+      </Link>
     </div>
   );
 }

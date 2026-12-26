@@ -150,6 +150,8 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
   const [room, setRoom] = useState<number>(ev?.room ?? 0);
   const [day, setDay] = useState<number>(ev?.day ?? 1);
   const [sp, setSp] = useState<number>(ev?.sp ?? 1);
+  /** periods the class runs: the way to lengthen or shorten it without dragging its edge (WCAG 2.5.7) */
+  const [length, setLength] = useState<number>(ev ? ev.ep - ev.sp + 1 : 1);
   const [scope, setScope] = useState<ScopeValue>(() => (ev ? initialScope(model, ev, week) : { scope: "all", week }));
   const [busy, setBusy] = useState(false);
   const [server, setServer] = useState<{ ok: boolean; hard: CheckIssue[]; soft: CheckIssue[] } | null>(null);
@@ -164,13 +166,14 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
     setRoom(initialTarget?.room ?? ev.room);
     setDay(initialTarget?.day ?? ev.day);
     setSp(initialTarget?.sp ?? ev.sp);
+    setLength(ev.ep - ev.sp + 1);
     setForceReason("");
     setScope(initialScope(model, ev, week));
     setServer(null);
     /* eslint-enable react-hooks/set-state-in-effect */
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tKey stands for initialTarget; the model only changes with ev
   }, [evKey, ev, week, tKey]);
-  const span = ev ? ev.ep - ev.sp : 0;
+  const span = length - 1;
   const ep = Math.min(PERIODS_PER_DAY, sp + span);
   const mask = ev ? scopeMask(model, ev, scope) : 0;
   const weeks = weeksOfMask(mask);
@@ -211,7 +214,7 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
   const tooSmall = capacityIssue(ev.a.size, target, model.exam);
   const shown = base && tooSmall && !base.hard.some((h) => h.code === "capacity" || h.code === "seats") ? { ...base, ok: false, hard: [...base.hard, tooSmall] } : base;
   const ok = !!shown && shown.hard.length === 0;
-  const changed = room !== ev.room || day !== ev.day || sp !== ev.sp;
+  const changed = room !== ev.room || day !== ev.day || sp !== ev.sp || ep !== ev.ep;
   const fromRoom = model.roomById.get(ev.room)?.name ?? "";
 
   return (
@@ -271,6 +274,14 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
               <NativeSelect size="sm" className="pointer-coarse:[--control-h-sm:var(--control-h-md)]" selectClassName="type-callout font-normal text-label-1" value={sp} onChange={(e) => setSp(Number(e.target.value))} data-testid="move-start">
                 {PERIODS.filter((p) => p.index + span <= PERIODS_PER_DAY).map((p) => (
                   <option key={p.index} value={p.index}>P{p.index} · {p.start}–{PERIODS[p.index + span - 1].end}</option>
+                ))}
+              </NativeSelect>
+            </label>
+            <label className="flex flex-col gap-1 type-footnote font-semibold text-label-2">
+              {t("calendar.move.length")}
+              <NativeSelect size="sm" className="pointer-coarse:[--control-h-sm:var(--control-h-md)]" selectClassName="type-callout font-normal text-label-1" value={length} onChange={(e) => setLength(Number(e.target.value))} data-testid="move-length">
+                {Array.from({ length: Math.max(1, PERIODS_PER_DAY - sp + 1) }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>{t("calendar.move.periods", { n })}</option>
                 ))}
               </NativeSelect>
             </label>
