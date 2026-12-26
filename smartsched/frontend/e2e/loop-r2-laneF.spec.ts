@@ -166,7 +166,8 @@ async function undoFromAudit(page: Page, created: AuditRow, bookingId: number): 
   const dialog = page.locator('[role="alertdialog"], [role="dialog"]').last(); // kit's ConfirmDialog is an alertdialog
   await expect(dialog).toContainText("geri alınsın mı?");
   await dialog.getByRole("button", { name: "Geri al" }).click();
-  await expect(page.getByText(/1 rezervasyon geri getirildi/)).toBeVisible();
+  // one booking is named in the toast (#43, PR #77): "Geri alındı: rezervasyon #6"
+  await expect(page.getByText(`Geri alındı: rezervasyon #${bookingId}`, { exact: true })).toBeVisible();
   // motion T4 / U-07: the focus is on the undone row, not <body>
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-audit-id") ?? document.activeElement?.tagName), { timeout: 5_000 }).toBe(String(created.id));
   await expect(row).toContainText("geri alındı");
