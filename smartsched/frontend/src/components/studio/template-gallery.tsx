@@ -190,7 +190,7 @@ function Builder({ template, eventIds, prefill, onBack, onDone }: { template: Ru
     try {
       // the rule came from a template, so the list says "Şablon", not "Yönetici" (round-1 R1-S-08): `_source_ref` is
       // the metadata param the backend keeps out of the solver and returns as the rule's `source_ref`
-      const id = await actions.create({ kind: template.kind, params: { ...params, _source_ref: { via: "template", template: template.id } }, hardness, weight, nl_text: plainSentence(tokens(template, params, sentence)), source: "ADMIN", reason: tooSmall.length && isAdmin ? reason.trim() : undefined });
+      const id = await actions.create({ kind: template.kind, params: { ...params, _source_ref: { via: "template", template: template.id } }, hardness, weight, nl_text: plainSentence(tokens(template, params, sentence)), source: "ADMIN", reason: tooSmall.length && isAdmin ? reason.trim() : undefined }, undefined, { wait: false });
       store.getState().setPendingId(pendingKey, id);
       actions.undoToast(t("studio.builder.added"));
       onDone();
