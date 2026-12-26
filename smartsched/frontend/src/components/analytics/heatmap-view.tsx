@@ -21,6 +21,7 @@ import { readHeatUrl, type HeatTab, type HeatUrlState } from "./heat-model";
 import { InstructorsHeat } from "./instructors-heat";
 import { PeaksView } from "./peaks-view";
 import { RoomsHeat } from "./rooms-heat";
+import { TermReport } from "./term-report";
 
 export function HeatmapView() {
   const { t } = useI18n();
@@ -58,21 +59,29 @@ export function HeatmapView() {
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="heatmap-page">
       <PageHeader title={t("analytics.title")} subtitle={term ? `${term.name} · ${t("analytics.subtitle")}` : t("analytics.subtitle")} />
+      {/* four tabs are wider than a phone: the row scrolls, not the page */}
+      <div className="max-w-full overflow-x-auto [scrollbar-width:none]">
       <SegmentedControl<HeatTab>
         aria-label={t("analytics.tabs")}
         options={[
           { value: "rooms", label: t("analytics.tab.rooms"), controls: "heat-panel-rooms", testId: "heat-tab-rooms" },
           { value: "instructors", label: t("analytics.tab.instructors"), controls: "heat-panel-instructors", testId: "heat-tab-instructors" },
           { value: "peaks", label: t("adaptive.peaks.tab"), controls: "heat-panel-peaks", testId: "heat-tab-peaks" },
+          { value: "report", label: t("analytics.tab.report"), controls: "heat-panel-report", testId: "heat-tab-report" },
         ]}
         value={s.tab}
         onValueChange={(v) => set({ tab: v === "rooms" ? null : v, g: null })}
         className="self-start"
       />
+      </div>
       {s.tab === "peaks" ? (
         // AS-16 Yoğun saatler: its own controls (group, period kind, term), no source / week / bookings switches
         <div id="heat-panel-peaks" role="tabpanel" aria-label={t("adaptive.peaks.tab")} className="flex min-w-0 flex-col gap-4">
           <PeaksView />
+        </div>
+      ) : s.tab === "report" ? (
+        <div id="heat-panel-report" role="tabpanel" aria-label={t("analytics.tab.report")} className="flex min-w-0 flex-col gap-4">
+          {term ? <TermReport termId={term.id} /> : <p className="type-callout text-label-2">{t("analytics.noTerm")}</p>}
         </div>
       ) : (
       <>

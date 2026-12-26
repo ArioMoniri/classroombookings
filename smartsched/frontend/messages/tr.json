@@ -3961,11 +3961,11 @@
       }
     }
   },
-  "analytics": {
+  "analytics": {"report": {"loading": "Dönem raporu yükleniyor", "error": "Dönem raporu yüklenemedi.", "empty": "Bu dönemde henüz ders, sınav veya rezervasyon yok.", "summary": "Açık derslik saatlerinin {pct} kadarı kullanılıyor; {empty} saat boş.", "detail": "{rooms} derslik, {days} ders günü. Boş saatlerin {day} kadarı 18:00’e dek bitiyor.", "caption": "Blok ve dersliğe göre rezervasyon, kullanılan ve boş saatler", "place": "Blok / derslik", "open": "Açık", "classes": "Ders ve sınav", "booked": "Rezervasyon", "used": "Kullanılan", "share": "Kullanım oranı", "unused": "Boş", "unusedDay": "18:00’e dek boş", "total": "Tüm derslikler", "showRooms": "{name} dersliklerini göster", "hideRooms": "{name} dersliklerini gizle"}, 
     "title": "Doluluk ısı haritası",
     "subtitle": "derslik doluluğu ve eğitmen yükü",
     "tabs": "Isı haritası türü",
-    "tab": {
+    "tab": {"report": "Dönem raporu", 
       "rooms": "Derslikler",
       "instructors": "Eğitmenler"
     },
