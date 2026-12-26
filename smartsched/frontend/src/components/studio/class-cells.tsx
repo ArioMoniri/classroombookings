@@ -1,7 +1,7 @@
 "use client";
 
 import { Lock, LockOpen, RotateCcw } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { NativeSelect } from "@/components/common/native-select";
 import { Button, IconButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -243,6 +243,11 @@ export function PinCell({ row, pin, unlocked, roomCode, rooms, onPin, onUnpin, o
   const hidden = bookable.filter((r) => r.capacity < seats).sort((a, b) => b.capacity - a.capacity);
   const fit = showSmall && isAdmin ? [...bookable].sort((a, b) => b.capacity - a.capacity) : bookable.filter((r) => r.capacity >= seats);
   const smallHint = hidden.length ? t("studio.pin.smallHidden", { n: n(seats), room: hidden[0].display_name, cap: n(hidden[0].capacity) }) : null;
+  // a room that is too small needs a written reason (#76), like every other forced placement; it stays on the pin
+  const [reason, setReason] = useState(pin?.reason ?? "");
+  const small = room !== null && hidden.some((r) => r.id === room) && !row.definitive_room_ids.includes(room);
+  const why = small ? reason.trim() : "";
+  const reasonId = useId();
   const label = pin ? (pin.room_ids.length ? pin.room_ids.map(roomCode).join(", ") : pin.day ? `${dayName(pin.day, locale, "short")} P${pin.start_period ?? ""}` : t("studio.pin.pinned")) : null;
   return (
     <AdaptivePopover open={open} onOpenChange={onOpenChange}>
@@ -277,7 +282,13 @@ export function PinCell({ row, pin, unlocked, roomCode, rooms, onPin, onUnpin, o
               ) : null}
             </p>
           ) : null}
-          <Button size="sm" disabled={room === null} onClick={() => room !== null && onPin({ event_id: row.id, room_ids: [room], day: null, start_period: null })} data-testid="pin-room">
+          {small && isAdmin ? (
+            <div className="grid gap-1">
+              <label htmlFor={reasonId}>{t("studio.pin.whySmall")}</label>
+              <Input id={reasonId} value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} data-testid="pin-reason" />
+            </div>
+          ) : null}
+          <Button size="sm" disabled={room === null || (small && isAdmin && why.length < 3)} onClick={() => room !== null && onPin({ event_id: row.id, room_ids: [room], day: null, start_period: null, ...(why ? { reason: why } : {}) })} data-testid="pin-room">
             {t("studio.pin.room")}
           </Button>
           <Button size="sm" variant="outline" disabled={row.start_period === null} onClick={() => onPin({ event_id: row.id, room_ids: [], day: row.day ?? row.days[0] ?? null, start_period: row.start_period })}>
