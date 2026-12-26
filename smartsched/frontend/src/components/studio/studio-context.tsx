@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { useStore } from "zustand";
 import { useMe, usePrograms, useRooms, useWeeks } from "@/lib/api/hooks";
 import { api } from "@/lib/api/endpoints";
@@ -17,7 +18,8 @@ import type { RowState } from "./class-filters";
 import type { SentenceContext } from "./rule-sentence";
 import { deriveSummary, isPlacementPin, type DraftLocal, type StudioAction, type StudioState, type SummaryView } from "./studio-reducer";
 import { StudioDataContext, type StudioData } from "./studio-data";
-import { createStudioStore, type StudioStore, type StudioStoreState } from "./studio-store";
+import { keepHistory, readHistory, runOps, type Op } from "./studio-history";
+import { createStudioStore, type HistoryEntry, type StudioStore, type StudioStoreState } from "./studio-store";
 import { createDraftSaver } from "./draft-saver";
 
 export const ADVANCED_KEY = "smartsched.studio.advanced";
@@ -30,6 +32,9 @@ interface StudioContextValue {
   state: StudioState;
   local: DraftLocal;
   dispatch: (a: StudioAction) => void;
+  /** an action that already happened, with the steps that undo and redo it (kept over a reload). `live` replaces them
+   *  while this page is open; a step without a redo as data can be undone but not redone after a reload. */
+  record: (label: string, undo: Op[], redo: Op[] | null, live?: Partial<Pick<HistoryEntry, "undo" | "redo">>) => void;
   /** wait until every local change is saved (pre-check / generate read the server draft) */
   flush: () => Promise<boolean>;
   meta: StudioMeta | undefined;
@@ -103,7 +108,7 @@ export function StudioProvider({ termId, kind, term, children }: { termId: numbe
     if (draft.data && hydratedFor.current !== key) {
       hydratedFor.current = key;
       store.getState().dispatch({ type: "hydrate", draft: draft.data });
-      store.setState({ past: [], future: [], precheck: null });
+      store.setState({ past: [], future: [], ruleIds: {}, precheck: null });
     }
   }, [draft.data, termId, kind, store]);
 
@@ -283,6 +288,35 @@ export function StudioProvider({ termId, kind, term, children }: { termId: numbe
     [qc, termId, kind, store],
   );
 
+  /* -------------------------------------------------------------------- history */
+  const perform = useCallback(
+    async (ops: Op[]) => {
+      let what: Awaited<ReturnType<typeof runOps>> = ["rules", "classes", "summary"];
+      try {
+        what = await runOps(store, ops);
+      } catch (e) {
+        toast.error(t("studio.classes.saveFailed", { reason: e instanceof Error ? e.message : String(e) }));
+      }
+      if (what.length) await refresh(what);
+    },
+    [store, refresh, t],
+  );
+  const entryOf = useCallback(
+    (label: string, undo: Op[], redo: Op[] | null | undefined, live?: Partial<Pick<HistoryEntry, "undo" | "redo">>): HistoryEntry => ({ label, undo: live?.undo ?? (() => perform(undo)), redo: live?.redo ?? (redo ? () => perform(redo) : undefined), ops: { undo, redo: redo ?? undefined } }),
+    [perform],
+  );
+  const record = useCallback<StudioContextValue["record"]>((label, undo, redo, live) => store.getState().record(entryOf(label, undo, redo, live)), [store, entryOf]);
+  const who = me.data ? `${me.data.id}:${termId}:${kind}` : null;
+  useEffect(() => {
+    if (!who || !hydrated) return;
+    const s = store.getState();
+    const kept = s.past.length || s.future.length ? null : readHistory(who, s.studio.server?.version);
+    if (kept) store.setState({ past: kept.past.map((e) => entryOf(e.label, e.undo, e.redo)), future: kept.future.map((e) => entryOf(e.label, e.undo, e.redo)), ruleIds: kept.ruleIds });
+    return store.subscribe((now, prev) => {
+      if (now.past !== prev.past || now.future !== prev.future || now.ruleIds !== prev.ruleIds || now.studio.server?.version !== prev.studio.server?.version || now.studio.dirty.length !== prev.studio.dirty.length) keepHistory(who, store);
+    });
+  }, [who, hydrated, store, entryOf]);
+
   const value: StudioContextValue = {
     termId,
     kind,
@@ -291,6 +325,7 @@ export function StudioProvider({ termId, kind, term, children }: { termId: numbe
     state,
     local: state.local,
     dispatch: store.getState().dispatch,
+    record,
     flush,
     meta: meta.data,
     summaryData: summaryQ.data,

@@ -32,7 +32,7 @@ export function ScopeStep({ onKind }: { onKind: (k: "COURSE" | "EXAM") => void }
   const { t, n, locale } = useI18n();
   const { terms } = useActiveTerm();
   const setTermId = useUiStore((s) => s.setTermId);
-  const { termId, kind, local, dispatch, store, termWeeks, summary, summaryData, classes, classesLoading } = useStudio();
+  const { termId, kind, local, dispatch, termWeeks, summary, summaryData, classes, classesLoading, record } = useStudio();
   const isAdmin = useStudio().isAdmin;
 
   const lecture = termWeeks.filter((w) => w.kind !== "EXAM" || kind === "EXAM");
@@ -43,7 +43,7 @@ export function ScopeStep({ onKind }: { onKind: (k: "COURSE" | "EXAM") => void }
     const before = { horizon: local.horizon, horizon_params: local.horizon_params };
     const hp = horizon === "TERM" ? {} : horizon === "MONTH" ? { start_week: start ?? chosen[0] ?? selectable[0]?.index ?? 1 } : { weeks: weeks ?? chosen };
     dispatch({ type: "setScope", horizon, horizon_params: hp });
-    store.getState().record({ label: t("studio.history.scope"), undo: () => dispatch({ type: "setScope", ...before }), redo: () => dispatch({ type: "setScope", horizon, horizon_params: hp }) });
+    record(t("studio.history.scope"), [{ type: "setScope", ...before }], [{ type: "setScope", horizon, horizon_params: hp }]);
   };
   /** Plain click/Enter **replaces** the selection (usability M10: W1 stayed selected and W3 was added);
    *  ⌘/Ctrl/⇧ + click adds or removes one week, like selecting files in Finder or Explorer. */

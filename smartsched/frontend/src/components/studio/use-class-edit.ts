@@ -48,7 +48,7 @@ function inverse(row: ClassRow, patch: MeetingPatch): MeetingPatch {
 export function useClassEdit() {
   const { t } = useI18n();
   const qc = useQueryClient();
-  const { termId, kind, store } = useStudio();
+  const { termId, kind, store, record } = useStudio();
   const key = sk.classes(termId, kind);
   const [warnings, setWarnings] = useState<Record<number, string[]>>({});
   const retry = useRef<((items: { id: number; patch: MeetingPatch }[]) => Promise<boolean>) | null>(null);
@@ -108,14 +108,10 @@ export function useClassEdit() {
       const undoItems = changes.map((c) => ({ id: c.row.id, patch: inverse(c.row, c.patch) }));
       const ok = await send(items);
       if (ok)
-        store.getState().record({
-          label: label ?? t("studio.history.classEdited"),
-          undo: () => send(undoItems),
-          redo: () => send(items),
-        });
+        record(label ?? t("studio.history.classEdited"), [{ type: "classes", items: undoItems }], [{ type: "classes", items }], { undo: () => send(undoItems), redo: () => send(items) });
       return ok;
     },
-    [send, store, t],
+    [send, record, store, t],
   );
   const edit = useCallback((rows: ClassRow[], patch: MeetingPatch, label?: string) => editMany(rows.map((row) => ({ row, patch })), label), [editMany]);
 
@@ -124,9 +120,9 @@ export function useClassEdit() {
       const current = Object.fromEntries((fields ?? row.changed_fields.map((c) => c.field)).map((f) => [f, (row as unknown as Record<string, unknown>)[f]])) as MeetingPatch;
       const fresh = await api.studio.revert(row.id, fields ? [...fields] : undefined);
       patchCache((rows) => rows.map((r) => (r.id === row.id ? fresh : r)));
-      store.getState().record({ label: t("studio.history.reverted"), undo: () => send([{ id: row.id, patch: current }]), redo: () => api.studio.revert(row.id, fields ? [...fields] : undefined).then((r) => patchCache((rows) => rows.map((x) => (x.id === r.id ? r : x)))) });
+      record(t("studio.history.reverted"), [{ type: "classes", items: [{ id: row.id, patch: current }] }], null, { undo: () => send([{ id: row.id, patch: current }]), redo: () => api.studio.revert(row.id, fields ? [...fields] : undefined).then((r) => patchCache((rows) => rows.map((x) => (x.id === r.id ? r : x)))) });
     },
-    [patchCache, send, store, t],
+    [patchCache, send, record, store, t],
   );
 
   const revertAll = useCallback(

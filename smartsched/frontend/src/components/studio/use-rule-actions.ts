@@ -6,6 +6,7 @@ import { api } from "@/lib/api/endpoints";
 import type { Constraint, ProposedConstraint } from "@/lib/api/schemas";
 import type { ProposedSectionEdit, StudioRule } from "@/lib/api/studio-schemas";
 import { useI18n } from "@/lib/i18n/provider";
+import { renumber, runOps } from "./studio-history";
 import { useStudio } from "./studio-context";
 import type { TrayItem } from "./studio-store";
 import { travelPairs } from "./tray-travel";
@@ -27,7 +28,7 @@ export interface NewRule {
 /** Every rule mutation in the studio, each recorded on the undo stack with its inverse. */
 export function useRuleActions() {
   const { t } = useI18n();
-  const { termId, store, dispatch, refresh, local } = useStudio();
+  const { termId, store, dispatch, refresh, local, record } = useStudio();
 
   const undoToast = useCallback(
     (message: string) =>
@@ -50,25 +51,17 @@ export function useRuleActions() {
       // an override equal to the stored rule is no override
       const clean = { hardness: merged.hardness === rule.hardness ? null : merged.hardness, weight: merged.weight === rule.weight ? null : merged.weight };
       dispatch({ type: "setOverride", ruleId: rule.id, override: clean });
-      store.getState().record({
-        label: t("studio.history.ruleChanged"),
-        undo: () => dispatch({ type: "setOverride", ruleId: rule.id, override: prev }),
-        redo: () => dispatch({ type: "setOverride", ruleId: rule.id, override: clean }),
-      });
+      record(t("studio.history.ruleChanged"), [{ type: "setOverride", ruleId: rule.id, override: prev }], [{ type: "setOverride", ruleId: rule.id, override: clean }]);
     },
-    [dispatch, store, t],
+    [dispatch, record, t],
   );
 
   const setInPlay = useCallback(
     (rule: StudioRule, inPlay: boolean) => {
       dispatch({ type: "setRuleInPlay", ruleId: rule.id, inPlay });
-      store.getState().record({
-        label: inPlay ? t("studio.history.ruleOn") : t("studio.history.ruleOff"),
-        undo: () => dispatch({ type: "setRuleInPlay", ruleId: rule.id, inPlay: !inPlay }),
-        redo: () => dispatch({ type: "setRuleInPlay", ruleId: rule.id, inPlay }),
-      });
+      record(inPlay ? t("studio.history.ruleOn") : t("studio.history.ruleOff"), [{ type: "setRuleInPlay", ruleId: rule.id, inPlay: !inPlay }], [{ type: "setRuleInPlay", ruleId: rule.id, inPlay }]);
     },
-    [dispatch, store, t],
+    [dispatch, record, t],
   );
 
   const updateParams = useCallback(
@@ -76,63 +69,32 @@ export function useRuleActions() {
       const before = { params: rule.params, nl_text: rule.nl_text };
       await api.constraints.update(rule.id, { params, ...(nlText !== undefined ? { nl_text: nlText } : {}) });
       await refresh(["rules", "classes"]);
-      store.getState().record({
-        label: t("studio.history.ruleChanged"),
-        undo: async () => {
-          await api.constraints.update(rule.id, before);
-          await refresh(["rules", "classes"]);
-        },
-        redo: async () => {
-          await api.constraints.update(rule.id, { params });
-          await refresh(["rules", "classes"]);
-        },
-      });
+      record(t("studio.history.ruleChanged"), [{ type: "updateRule", id: rule.id, body: before }], [{ type: "updateRule", id: rule.id, body: { params } }]);
     },
-    [refresh, store, t],
+    [refresh, record, t],
   );
 
   const create = useCallback(
     async (r: NewRule, label?: string): Promise<number> => {
       // `reason`: the pin guard's override text for an administrator (round-2 T-R2-30); the API ignores it otherwise
       const body = { term_id: termId, run_id: null, kind: r.kind, params: r.params, hardness: r.hardness, weight: r.weight, source: r.source ?? "ADMIN", nl_text: r.nl_text, enabled: true, ...(r.reason ? { reason: r.reason } : {}) } as const;
-      let created = await api.constraints.create(body);
+      const created = await api.constraints.create(body);
       await refresh(["rules", "classes", "summary"]);
-      store.getState().record({
-        label: label ?? t("studio.history.ruleAdded"),
-        undo: async () => {
-          await api.constraints.remove(created.id);
-          await refresh(["rules", "classes", "summary"]);
-        },
-        redo: async () => {
-          created = await api.constraints.create(body);
-          await refresh(["rules", "classes", "summary"]);
-        },
-      });
+      record(label ?? t("studio.history.ruleAdded"), [{ type: "dropRules", ids: [created.id] }], [{ type: "addRule", id: created.id, body }]);
       return created.id;
     },
-    [termId, refresh, store, t],
+    [termId, refresh, record, store, t],
   );
 
   const remove = useCallback(
     async (rule: StudioRule) => {
       await api.constraints.remove(rule.id);
       await refresh(["rules", "classes", "summary"]);
-      let id = rule.id;
       const body = { term_id: termId, run_id: null, kind: rule.kind, params: rule.params, hardness: rule.hardness, weight: rule.weight, source: (["FILE", "ADMIN", "AI", "UPLOAD"].includes(rule.source) ? rule.source : "ADMIN") as Constraint["source"], nl_text: rule.nl_text, enabled: rule.enabled };
-      store.getState().record({
-        label: t("studio.history.ruleDeleted"),
-        undo: async () => {
-          id = (await api.constraints.create(body)).id;
-          await refresh(["rules", "classes", "summary"]);
-        },
-        redo: async () => {
-          await api.constraints.remove(id);
-          await refresh(["rules", "classes", "summary"]);
-        },
-      });
+      record(t("studio.history.ruleDeleted"), [{ type: "addRule", id: rule.id, body }], [{ type: "dropRules", ids: [rule.id] }]);
       undoToast(t("studio.rules.deleted"));
     },
-    [termId, refresh, store, t, undoToast],
+    [termId, refresh, record, store, t, undoToast],
   );
 
   const duplicate = useCallback(
@@ -162,15 +124,15 @@ export function useRuleActions() {
       store.getState().setTrayState(keys, "accepted", res.created);
       window.setTimeout(() => store.getState().setTravel({}), TRAVEL_CLEAR_MS);
       const added = res.created.length + edits.length;
-      store.getState().record({
-        label: t("studio.history.accepted", { n: added }),
+      record(t("studio.history.accepted", { n: added }), [{ type: "dropRules", ids: res.created }], null, {
         undo: async () => {
-          await Promise.all(res.created.map((id) => api.constraints.remove(id)));
+          await runOps(store, [{ type: "dropRules", ids: res.created }]);
           store.getState().setTrayState(keys, "pending");
           await refresh(["rules", "classes", "summary"]);
         },
         redo: async () => {
           const again = await api.studio.accept(termId, proposals, edits);
+          renumber(store, res.created, again.created);
           store.getState().setTrayState(keys, "accepted", again.created);
           await refresh(["rules", "classes", "summary"]);
         },
@@ -178,7 +140,7 @@ export function useRuleActions() {
       if (res.rejected.length) toast.warning(t("studio.tray.someRejected", { n: res.rejected.length }), { description: res.rejected.map((r) => String(r.reason ?? r.error ?? "")).filter(Boolean).join("; ") });
       return added;
     },
-    [termId, refresh, store, t],
+    [termId, refresh, record, store, t],
   );
 
   return { setOverride, setInPlay, updateParams, create, remove, duplicate, accept, undoToast, local };

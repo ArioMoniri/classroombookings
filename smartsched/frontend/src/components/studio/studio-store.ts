@@ -8,12 +8,16 @@
 import { createStore } from "zustand/vanilla";
 import type { ProposedConstraint } from "@/lib/api/schemas";
 import type { Precheck, ProposedSectionEdit, Unparsed } from "@/lib/api/studio-schemas";
+import type { Op } from "./studio-history";
 import { initialStudioState, studioReducer, type StudioAction, type StudioState } from "./studio-reducer";
 
 export interface HistoryEntry {
   label: string;
   undo: () => Promise<unknown> | unknown;
-  redo: () => Promise<unknown> | unknown;
+  /** absent for a step read back after a reload whose redo needs the page it was done on */
+  redo?: () => Promise<unknown> | unknown;
+  /** the same as data, kept over a reload (./studio-history.ts) */
+  ops?: { undo: Op[]; redo?: Op[] };
 }
 
 /** One suggestion waiting in the review tray (NL text, an uploaded file row, a pasted e-mail). */
@@ -59,6 +63,8 @@ export interface StudioStoreState {
   record: (e: HistoryEntry) => void;
   undo: () => Promise<string | null>;
   redo: () => Promise<string | null>;
+  /** rule id → the id it got when an undo or redo made it again */
+  ruleIds: Record<number, number>;
   precheck: Precheck | null;
   checking: boolean;
   precheckError: string | null;
@@ -94,18 +100,19 @@ export function createStudioStore() {
     dispatch: (a) => set((s) => ({ studio: studioReducer(s.studio, a), changeTick: isEdit(a) ? s.changeTick + 1 : s.changeTick })),
     past: [],
     future: [],
+    ruleIds: {},
     record: (e) => set((s) => ({ past: [...s.past.slice(-HISTORY_LIMIT + 1), e], future: [], changeTick: s.changeTick + 1 })),
     undo: async () => {
       const e = get().past.at(-1);
       if (!e) return null;
-      set((s) => ({ past: s.past.slice(0, -1), future: [...s.future, e] }));
+      set((s) => ({ past: s.past.slice(0, -1), future: e.redo ? [...s.future, e] : [] }));
       await e.undo();
       set((s) => ({ changeTick: s.changeTick + 1 }));
       return e.label;
     },
     redo: async () => {
       const e = get().future.at(-1);
-      if (!e) return null;
+      if (!e?.redo) return null;
       set((s) => ({ future: s.future.slice(0, -1), past: [...s.past, e] }));
       await e.redo();
       set((s) => ({ changeTick: s.changeTick + 1 }));
