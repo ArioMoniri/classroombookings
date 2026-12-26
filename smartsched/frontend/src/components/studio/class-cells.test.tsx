@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClassRow } from "@/lib/api/studio-schemas";
 import { I18nProvider } from "@/lib/i18n/provider";
-import { PinCell, StudentsCell } from "./class-cells";
+import { DayTimeCell, PinCell, StudentsCell } from "./class-cells";
 
 let role = "PLANNER";
 vi.mock("@/lib/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/lib/api/hooks")>()), useMe: () => ({ data: { role } }) }));
@@ -107,5 +107,20 @@ describe("PinCell says why small rooms are missing (#76)", () => {
   it("no line when every bookable room fits", () => {
     wrap(<PinCell row={{ ...row, enrolment: 10 } as ClassRow} pin={undefined} roomCode={(id) => `R${id}`} rooms={rooms} onPin={vi.fn()} onUnpin={vi.fn()} open />);
     expect(screen.queryByTestId("pin-small-hidden")).toBeNull();
+  });
+});
+
+describe("DayTimeCell without a start time (roadmap: duration-only classes)", () => {
+  it("asks the solver for a slot of the class's length, and shows it", async () => {
+    const onSave = vi.fn();
+    const { unmount } = wrap(<DayTimeCell row={{ ...row, duration_periods: null, flexible_day: false }} onSave={onSave} />, "en");
+    await userEvent.click(screen.getByRole("button", { name: /P3–P5/ }));
+    await userEvent.click(await screen.findByTestId("any-time"));
+    expect(screen.getByTestId("class-length")).toHaveValue("3"); // P3-P5 is three periods
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith({ day: 1, start_period: null, end_period: null, duration_periods: 3, flexible_day: false });
+    unmount();
+    wrap(<DayTimeCell row={{ ...row, start_period: null, end_period: null, duration_periods: 3, flexible_day: false }} onSave={onSave} />, "en");
+    expect(screen.getByText(/Any time, 3 periods/)).toBeInTheDocument();
   });
 });
