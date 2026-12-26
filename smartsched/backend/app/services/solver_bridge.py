@@ -1142,6 +1142,10 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
         .scalars()
         .all()
     )
+    # "same room as" names request ids only: a course list's rule never reaches the term's exam run (its ids may be
+    # exam ids there); the other kinds filter ``kinds`` themselves (``select_events``)
+    run_kind = "exam" if exam else "course"
+    cons = [c for c in cons if c.kind != "same_room_group" or run_kind in ((c.params or {}).get("kinds") or [run_kind])]
     inherited_rules = await inherited_run_rules(session, run)
     if inherited_rules:
         cons.extend(inherited_rules)
@@ -1955,11 +1959,12 @@ async def persist_result(
     # round-1 R1-M-04: one verdict for the card, the report and the API, from the planner-level check of the rows
     # just stored (never a sentence the numbers contradict); a planner-level violation lowers the hard score
     try:
-        from app.services import run_truth
+        from app.services import publish_guard, run_truth
         from app.services.planner_check import check_run
 
         await session.flush()
         check = await check_run(session, run)
+        await publish_guard.inherit_overrides(session, run, check)
         truth = run_truth.build(run, check, status=new_status)
         run.stats["planner_check"] = check.summary()
         run.stats["truth"] = truth

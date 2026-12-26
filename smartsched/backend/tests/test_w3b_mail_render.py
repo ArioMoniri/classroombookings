@@ -301,3 +301,21 @@ def test_composed_mode_never_shows_an_unfillable_shipped_part() -> None:
 def test_logo_is_shipped_for_cid() -> None:
     data = emails.logo_png()
     assert data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) < 20_000
+
+
+def test_publish_mail_links_to_the_add_to_calendar_sheet() -> None:
+    """CAL-12: a panel path that opens the calendar sheet, never a feed address (its token would be in the mail)."""
+    from app.emails.render import Brand
+
+    brand = Brand(org_name="Test", base_url="https://plan.example.edu")
+    for locale, label in (("tr", "Programımı takvimime ekle"), ("en", "Add my timetable to my calendar")):
+        out = render("timetable_published", locale, brand=brand, **sample_context("timetable_published", locale))
+        url = "https://plan.example.edu/profile?calendar=1"
+        assert f"{label}: {url}" in out.text and f'href="{url}"' in out.html
+        assert ".ics" not in out.html and "token" not in out.html
+        # queued in the outbox and rendered again at send time: the link is there once
+        assert label not in out.content
+        again = render("timetable_published", locale, brand=brand, subject=out.subject, body=out.content)
+        assert again.text.count(url) == 1 and again.html.count(f'href="{url}"') == 1
+    other = render("booking_created", "tr", brand=brand, **sample_context("booking_created", "tr"))
+    assert "calendar=1" not in other.text

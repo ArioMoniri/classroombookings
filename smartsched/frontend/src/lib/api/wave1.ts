@@ -114,6 +114,8 @@ export type FindStatus = (typeof FindStatus)[number];
 export const FindRow = FindResult.extend({
   reasons: z.array(Bilingual).default([]),
   busy_with: z.string().nullish(),
+  /** what holds the room, in both languages (`busy_with` is the Turkish text) */
+  busy_label: Bilingual.nullish(),
   free_dates: z.number().default(0),
   open_dates: z.number().default(0),
   per_date: z.array(z.object({ date: z.string(), status: z.string(), reason: z.string().nullish() })).nullish(),

@@ -215,6 +215,21 @@ export type FitRoom = z.infer<typeof FitRoom>;
 export const RoomsFitOut = z.object({ capacity: z.number(), count: z.number(), items: z.array(FitRoom) });
 export type RoomsFitOut = z.infer<typeof RoomsFitOut>;
 
+/** "Önceki programdan kopyala": a programme with classes in one term */
+export const CopySource = z.object({ program_id: z.number(), program_name: z.string(), term_id: z.number(), term_code: z.string(), courses: z.number(), sections: z.number() });
+export type CopySource = z.infer<typeof CopySource>;
+export const CopySourcesOut = z.object({ total: z.number(), items: z.array(CopySource) });
+/** its courses in the draft payload's own shape (read with `readPayload`); nothing is stored by asking */
+export const CopyOut = z.object({
+  program_id: z.number(),
+  program_name: z.string(),
+  term_id: z.number(),
+  term_code: z.string(),
+  program: z.object({ faculty_id: z.number().nullable().default(null), faculty_name: z.string().default(""), prefix: z.string().default(""), years: z.number().default(1) }),
+  courses: z.array(z.record(z.string(), z.unknown())),
+});
+export type CopyOut = z.infer<typeof CopyOut>;
+
 /* ------------------------------------------------------------------ endpoints */
 
 export interface DraftOp {
@@ -235,6 +250,8 @@ export const draftsApi = {
   validate: (id: number, step?: string, precheck = false) => request(`/program-drafts/${id}/validate`, { method: "POST", query: { step, precheck }, schema: Validation, silent: true }),
   precheck: (id: number) => request(`/program-drafts/${id}/precheck`, { method: "POST", schema: DraftPrecheck, silent: true }),
   paste: (id: number, tsv: string, step: "courses" | "sections" = "courses") => request(`/program-drafts/${id}/paste`, { method: "POST", body: { step, tsv }, schema: PasteOut, silent: true }),
+  copySources: (q: string) => request(`/program-drafts/copy-sources`, { query: { q: q || undefined, limit: 30 }, schema: CopySourcesOut, silent: true }),
+  copy: (id: number, s: Pick<CopySource, "program_id" | "term_id">) => request(`/program-drafts/${id}/copy`, { query: { program_id: s.program_id, term_id: s.term_id }, schema: CopyOut, silent: true }),
   commit: (id: number, solve: "none" | "minimal") => request(`/program-drafts/${id}/commit`, { method: "POST", body: { solve }, schema: CommitOut, silent: true }),
   undoCheck: (id: number) => request(`/program-drafts/${id}/undo`, { schema: UndoCheck, silent: true }),
   undo: (id: number) => request(`/program-drafts/${id}/undo`, { method: "POST", schema: UndoOut, silent: true }),
@@ -254,6 +271,7 @@ export const dk = {
   load: (termId: number, key: string) => ["program-drafts", "load", termId, key] as const,
   fit: (termId: number, cap: number, tags: string, building: string) => ["program-drafts", "fit", termId, cap, tags, building] as const,
   sections: (termId: number, q: string) => ["program-drafts", "sections", termId, q] as const,
+  copySources: (q: string) => ["program-drafts", "copy-sources", q] as const,
 };
 
 const noRetry = (n: number, e: unknown) => !(e instanceof HttpError && [401, 403, 404, 409, 422].includes(e.status)) && n < 2;
@@ -276,6 +294,10 @@ export function useInstructorSearch(termId: number | null, q: string) {
 export function useSectionSearch(termId: number | null, q: string) {
   const v = q.trim();
   return useQuery({ queryKey: dk.sections(termId ?? 0, v), queryFn: () => draftsApi.sections(termId ?? 0, v), enabled: termId !== null && v.length >= 2, retry: noRetry, staleTime: 30_000 });
+}
+export function useCopySources(q: string, enabled: boolean) {
+  const v = q.trim();
+  return useQuery({ queryKey: dk.copySources(v), queryFn: () => draftsApi.copySources(v), enabled, retry: noRetry, staleTime: 60_000, placeholderData: keepPreviousData });
 }
 /** the live "sığan odalar" line of a course (rooms/fit, smallest first) */
 export function useRoomsFit(termId: number | null, capacity: number, tags: readonly string[], building: string) {
