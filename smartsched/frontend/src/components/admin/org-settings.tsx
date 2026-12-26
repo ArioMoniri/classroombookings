@@ -288,7 +288,7 @@ function OrgForm({ data }: { data: OrgSettings & { grid_highlight?: boolean } })
       {error ? <Alert tone="error">{error}</Alert> : null}
       {/* phones: the capsule sits above the tab bar (--shell-bottom-h = bar + safe area, globals.css), not behind "Diğer" */}
       {dirty ? (
-        <div className="glass-chrome fixed bottom-[calc(var(--shell-bottom-h,0px)+max(1rem,env(safe-area-inset-bottom)))] left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full py-1.5 pr-1.5 pl-4" role="region" aria-label={t("crbs.org.unsaved")} data-testid="org-unsaved">
+        <div className="glass-chrome max-lg:[--mat-chrome-filter:none] max-lg:[--mat-chrome:var(--mat-chrome-solid)] fixed bottom-[calc(var(--shell-bottom-h,0px)+max(1rem,env(safe-area-inset-bottom)))] left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full py-1.5 pr-1.5 pl-4" role="region" aria-label={t("crbs.org.unsaved")} data-testid="org-unsaved">
           <span className="type-callout text-label-1">{t("crbs.org.unsaved")}</span>
           <Button variant="ghost" size="sm" className="pointer-coarse:h-11" onClick={() => setD({})}>
             {t("crbs.common.cancel")}

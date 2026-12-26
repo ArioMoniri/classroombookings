@@ -112,7 +112,7 @@ export function NotificationBell({ className }: { className?: string }) {
       {t("wave1.bell.readAll")}
     </Button>
   ) : null;
-  const ROW = "flex w-full min-h-11 items-start gap-2.5 rounded-[10px] px-2.5 py-2 text-left outline-hidden hover:bg-fill-2 focus-visible:bg-fill-2 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)";
+  const ROW = "flex w-full min-h-11 items-start gap-2.5 rounded-md px-2.5 py-2 text-left outline-hidden hover:bg-fill-2 focus-visible:bg-fill-2 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)";
   const body = (
     <>
       {items.length === 0 ? (

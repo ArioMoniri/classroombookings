@@ -92,7 +92,7 @@ function SidebarGlassItem({ className, active = false, icon, count, hint, childr
     props: mergeProps<"a">(
       {
         className: cn(
-          "group/sidebar-item relative flex h-8 items-center gap-2.5 rounded-[10px] px-2.5 type-callout font-medium text-label-1 transition-colors duration-(--dur-fast) hover:bg-fill-3 pointer-coarse:min-h-11 aria-[current=page]:font-semibold aria-[current=page]:text-tint-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) aria-[current=page]:hover:bg-transparent [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.75]",
+          "group/sidebar-item relative flex h-8 items-center gap-2.5 rounded-md px-2.5 type-callout font-medium text-label-1 transition-colors duration-(--dur-fast) hover:bg-fill-3 pointer-coarse:min-h-11 aria-[current=page]:font-semibold aria-[current=page]:text-tint-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) aria-[current=page]:hover:bg-transparent [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.75]",
           className
         ),
         "aria-current": active ? "page" : undefined,

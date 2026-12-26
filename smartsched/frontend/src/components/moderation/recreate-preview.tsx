@@ -292,7 +292,7 @@ export function RecreatePreview({ runId }: { runId: number }) {
         </section>
       ) : null}
 
-      <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-2xl glass-chrome px-3 py-2">
+      <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-3xl glass-chrome p-1.5 max-lg:bottom-[calc(var(--shell-bottom-h)+0.75rem)] max-lg:[--mat-chrome-filter:none] max-lg:[--mat-chrome:var(--mat-chrome-solid)]">
         <Button variant="ghost" render={<Link href="/moderation?tab=matchings" />} nativeButton={false}>{t("moderation.preview.discard")}</Button>
         {draft ? (
           <Button variant="outline" onClick={() => void rerun()} disabled={editedIds.length === 0} busy={rerunning} data-testid="preview-rerun">

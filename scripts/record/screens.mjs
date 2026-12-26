@@ -137,6 +137,7 @@ const SHOTS = {
     go: async (page, c) => {
       await page.goto(`/bookings?date=${c.nextDay}&group=${c.groupA}&lens=grid`);
       await visible(page, "booking-grid");
+      await page.getByTestId("toolbar-more").click();
       await page.getByTestId("sync-open").click();
       await visible(page, "sync-sheet");
       const create = page.getByTestId("sync-create");

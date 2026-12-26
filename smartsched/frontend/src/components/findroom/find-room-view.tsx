@@ -644,7 +644,7 @@ export function FindRoomView() {
       {/* T-R2-10 (R2-A-04, MOBILE M-05): on phones and tablets "Ara" is a capsule fixed above the tab bar, so it stays in
           thumb reach while the form and the results scroll (the sticky wrapper inside the form card left with the card) */}
       {compact ? (
-        <div className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(var(--shell-bottom-h)+0.75rem)] left-[max(1rem,env(safe-area-inset-left))] z-20 rounded-2xl glass-chrome p-1.5 shadow-elev-2" data-testid="fr-search-capsule">
+        <div className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(var(--shell-bottom-h)+0.75rem)] left-[max(1rem,env(safe-area-inset-left))] z-20 rounded-3xl glass-chrome [--mat-chrome-filter:none] [--mat-chrome:var(--mat-chrome-solid)] p-1.5 shadow-elev-2" data-testid="fr-search-capsule">
           <Button type="submit" form="fr-form" {...busyProps(busy, waiting)} className="w-full" data-testid="fr-search">
             <BusyLabel busy={busy} label={t("busy.searching")} icon={<Search aria-hidden />}>
             {busy ? t("wave1.find.searching") : t("wave1.find.search")}</BusyLabel>
