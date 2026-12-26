@@ -214,6 +214,7 @@ class SolverInput:
     # (trusted locks, then Event.priority, then most requests/weeks) or "most_classes_first"; bridge: run param
     # relaxation_policy > settings key term.<id>.relaxation_policy > lock_first
     relaxation_policy: Literal["lock_first","most_classes_first"] = "lock_first"
+    calendar: bool = False                # days are calendar days of an exam period (set by app/solver/datewindow.py)
 @dataclass(frozen=True)
 class Assignment:   event_id: int; day: int; start: int; end: int; room_ids: tuple[int, ...]; weeks: frozenset[int]; date: date | None = None
 @dataclass
