@@ -545,7 +545,7 @@ export function refusal(e: unknown, lang: "tr" | "en"): { message: string; issue
   if (typeof body === "string") return { message: lang === "tr" ? (e.messageTr ?? e.message) : body, issues: [], scopeReduction: false };
   if (body && typeof body === "object" && !Array.isArray(body)) {
     const b = body as Record<string, unknown>;
-    const own = lang === "tr" && Array.isArray(b.issues_tr) ? b.issues_tr : lang === "tr" && e.messageTr ? [] : b.issues;
+    const own = lang === "tr" ? b.issues_tr : b.issues; // L197: English reasons never on a Turkish page
     const issues = Array.isArray(own) ? own.map((i) => (typeof i === "string" ? i : JSON.stringify(i))) : [];
     const msg = lang === "tr" ? (e.messageTr ?? e.message) : typeof b.message === "string" ? b.message : e.message;
     return { message: msg, issues, scopeReduction: b.code === "scope_reduction" || "active" in b && "new" in b };

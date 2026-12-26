@@ -46,7 +46,11 @@ describe("validation issues (round-1 R1-M-17, T-R1-31)", () => {
     const e = new HttpError(400, "400", { detail: { code: "image_not_image", message: "the file is not a png", message_tr: "Dosya bir görsel değil." } });
     expect(problemText(e, "tr")).toBe("Dosya bir görsel değil.");
     expect(problemDetail(e, "tr")).toBe("the file is not a png");
-    expect(problemText(new HttpError(422, "x", { detail: "Value error, URL too long" }), "tr")).toBe("URL too long");
+    expect(problemText(new HttpError(422, "x", { detail: "Value error, URL too long" }), "en")).toBe("URL too long");
+    // L197: on a Turkish page an English-only refusal reads as a plain Turkish line
+    document.documentElement.lang = "tr";
+    expect(problemText(new HttpError(422, "x", { detail: "Value error, URL too long" }), "tr")).toBe("Girilen bilgiler kabul edilmedi. Denetleyip yeniden deneyin.");
+    document.documentElement.lang = "";
     expect(problemText(new Error("boom"), "tr")).toBeNull();
     expect(validationIssues(new HttpError(409, "x", { detail: { code: "stale" } }), "tr")).toEqual([]);
   });

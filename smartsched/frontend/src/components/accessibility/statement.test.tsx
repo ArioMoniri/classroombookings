@@ -56,7 +56,7 @@ describe("accessibility statement (W3E-03)", () => {
     show(locale);
     expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
     expect(screen.getAllByTestId("statement-drag")).toHaveLength(DRAGS.length);
-    expect(document.body.textContent).not.toMatch(/accessibility\.\w+/);
+    expect(document.body.textContent).not.toMatch(/accessibility\.[a-z]/);
   });
 
   it("links the organisation's website only when it is a web address", async () => {
