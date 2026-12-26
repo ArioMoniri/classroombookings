@@ -6647,7 +6647,9 @@
       "goal": "Lane FU-6 of SmartSched: clear the recorded follow-ups. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md first (rules, worktree setup, PR format, Speed section, cached static checks) and follow it. Then read /tmp/claude-0/s/763982244560/scratchpad/FOLLOWUPS.md in full. Many entries were done by…",
       "ledger": "Clear recorded follow-ups",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-26 08:52",
+      "left_off": "FU-6: PR #167 now merges cleanly. https://github.com/ArioMoniri/classroombookings/pull/167 (base claude/gracious-cerf-w1598m, head f65be061, 58 files, not behind the base). GitHub showed no check runs or statuses for this head when I looked, so CI has not confirmed it. **This round** - Merged the base at 93127dff, then again at a828b590 because it had moved on. - The only conflict was `mobile-cale…"
     },
     {
       "id": "aedbbae0713704cd6",
@@ -6901,7 +6903,9 @@
       "goal": "You are lane RM-BOOK of the SmartSched project (FastAPI + Next.js room booking and timetabling, repo /home/user/classroombookings). Read first, in this order, and follow them: /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md, then /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md. Differences…",
       "ledger": "Roadmap lane: natural-language booking",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-26 08:49",
+      "left_off": "RM-BOOK: both items are done in PR #170, https://github.com/ArioMoniri/classroombookings/pull/170 (branch claude/rm-booking, from integration/wave-b; no migration). Not seen in a browser yet. **ROADMAP 2539, booking line on /reserve: done** (b74b8135) - One input fills day, hour, length, people, building and features, and selects a named room if it is free. Below it the page shows what it understo…"
     },
     {
       "id": "a4e84cb3a8b881333",
@@ -6946,6 +6950,22 @@
       "status": "finished",
       "finished_at": "2026-12-26 08:34",
       "left_off": "<summary> 1. Primary Request and Intent: **Overall goal (unchanged):** SmartSched (FastAPI, Next.js, CP-SAT, Claude API) as a superset of classroombookings: AI scheduler 100/100 on hard rules or explained infeasibility, Liquid Glass UI, import from the current system, one-click AWS pod deploy ($100 budget, alerts to umutk@getvivax.com, closed when unused, CI on the pod), no demo/test/placeholder d…"
+    },
+    {
+      "id": "a522928016cc2580e",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-26 08:48",
+      "left_off": "<summary> 1. **Primary Request and Intent** I am lane **RM-BOOK** of SmartSched (FastAPI + Next.js, repo /home/user/classroombookings), a sub-agent. Two roadmap items, one commit each, in this order, in worktree `/tmp/claude-0/s/763982244560/scratchpad/wt-rm-book`, branch `claude/rm-booking` (started from LOCAL `integration/wave-b`; PR base `claude/gracious-cerf-w1598m`): 1. ROADMAP line 2539 (W3E…"
+    },
+    {
+      "id": "ad007dbbe95f8f3a1",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-26 08:50",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am lane **RM-BOOK** of SmartSched (FastAPI + Next.js room booking and timetabling, repo `/home/user/classroombookings`), a subagent. My caller is the coordinator/orchestrator. My final report goes only through `SubagentHandback({message})`, which ends the run, so it must be the last step. **Batch 1 is done and handed back**: PR #170, ROADMAP 2539 and 25…"
     }
   ]
 }
