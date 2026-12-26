@@ -14,7 +14,7 @@ from __future__ import annotations
 from datetime import date
 
 from app.core import db as dbmod
-from app.models import CalendarClassRevision, ScheduleRun, Term, User
+from app.models import CalendarClassRevision, ScheduleRun, Section, SectionInstructor, Term, User
 from app.services import calendar_classes as cc
 from sqlalchemy import func, select
 
@@ -84,3 +84,38 @@ async def test_lost_race_only_covers_the_race():  # noqa: D103
     assert cc.lost_race(IntegrityError("INSERT", {}, Exception("UNIQUE constraint failed")))
     assert cc.lost_race(OperationalError("INSERT", {}, Exception("database is locked")))
     assert not cc.lost_race(OperationalError("SELECT", {}, Exception("no such table: x")))
+
+
+async def test_the_export_options_read_the_published_classes_once(env, monkeypatch):  # noqa: F811
+    """The options preview "Derslerim" and "Bölümümün dersleri" from one read of the term: reading every occurrence
+    and revision once per scope took 4 s on the full Bahar term (e2e cal-export.spec.ts, 2026-12-25)."""
+    from app.models import Instructor
+
+    p = await env.user("ayse.yilmaz@uni.edu.tr")
+    async with dbmod.get_session_factory()() as s:
+        me = (await s.execute(select(User).where(User.email == "ayse.yilmaz@uni.edu.tr"))).scalar_one()
+        who = (
+            await s.execute(
+                select(Instructor)
+                .join(SectionInstructor, SectionInstructor.instructor_id == Instructor.id)
+                .join(Section, Section.id == SectionInstructor.section_id)
+                .where(Section.term_id == env.term_id, Section.program_id.is_not(None))
+                .limit(1)
+            )
+        ).scalar_one()
+        who.user_id = me.id
+        await s.commit()
+    reads: list[int] = []
+    real = cc.snapshots
+
+    async def counted(session, d_from, d_to):  # type: ignore[no-untyped-def]
+        reads.append(1)
+        return await real(session, d_from, d_to)
+
+    monkeypatch.setattr(cc, "snapshots", counted)
+    r = await env.client.get("/api/v1/calendar/export/options", headers=p[1])
+    assert r.status_code == 200, r.text
+    scopes = {x["kind"]: x for x in r.json()["scopes"]}
+    assert scopes["my_classes"]["available"] and scopes["department_classes"]["available"]
+    assert "preview" in scopes["my_classes"] and "preview" in scopes["department_classes"]
+    assert len(reads) == 1

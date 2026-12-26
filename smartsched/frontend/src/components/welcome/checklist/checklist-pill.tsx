@@ -78,7 +78,8 @@ export function ChecklistPill({ collapsed }: { collapsed?: boolean }) {
       <IconButton
         label={t("welcome.check.dismiss")}
         size="sm"
-        className="absolute top-0 right-0 size-11 text-label-3 hover:text-label-1"
+        // the design scale's small control (28 px) on a fine pointer, its ::after keeps the 44 px hit area; 44 px on touch
+        className="absolute top-2 right-2 text-label-3 after:absolute after:-inset-2 hover:text-label-1 pointer-coarse:top-0 pointer-coarse:right-0"
         onClick={actions.hide}
         data-testid="checklist-pill-hide"
       >

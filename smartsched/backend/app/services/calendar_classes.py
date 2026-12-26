@@ -28,6 +28,7 @@ a department of a section they teach, or holders of ``calendar.department_feed``
 from __future__ import annotations
 
 import asyncio
+import functools
 import hashlib
 import json
 from collections import defaultdict
@@ -207,6 +208,7 @@ async def _period_clock(session: AsyncSession, term_id: int) -> Any:
             starts.setdefault(p.start_period, p.time_start)
             ends.setdefault(p.end_period, p.time_end)
 
+    @functools.cache  # a term has a handful of spans and thousands of occurrences
     def clock(sp: int, ep: int) -> tuple[time, time]:
         if sp in starts and ep in ends:
             return starts[sp], ends[ep]
@@ -285,13 +287,8 @@ async def term_occurrences(session: AsyncSession, term: Term, run: ScheduleRun) 
     room_names = dict((await session.execute(select(Room.id, Room.display_name))).all())
     clock = await _period_clock(session, term.id)
 
-    raw: list[dict[str, Any]] = []
-    for (aid, d), g in grouped.items():
-        a = assigns.get(aid)
-        if a is None:
-            continue
-        order = [int(r) for r in (a.room_ids or [])]
-        rids = tuple([r for r in order if r in g["rooms"]] + sorted(g["rooms"] - set(order)))
+    def class_values(aid: int, a: Assignment) -> dict[str, Any]:
+        """What every date of one class shares: key, codes, section, title, departments, teachers."""
         sec_ids: list[int] = []
         if a.meeting_request_id and a.meeting_request_id in mr_section:
             key = f"r:{a.meeting_request_id}"
@@ -310,15 +307,37 @@ async def term_occurrences(session: AsyncSession, term: Term, run: ScheduleRun) 
         titles = {names[k] for k in course_keys if k in names}
         title = next(iter(titles)) if len(titles) == 1 else None
         pids = tuple(sorted({int(s["program_id"]) for s in secs if s["program_id"]}))
-        iids = tuple(sorted({i for s in sec_ids for i in teachers.get(s, set())}))
+        return {
+            "key": key,
+            "codes": codes,
+            "section": section,
+            "title": title,
+            "program_ids": pids,
+            "departments": tuple(programs[p] for p in pids if p in programs),
+            "instructor_ids": tuple(sorted({i for s in sec_ids for i in teachers.get(s, set())})),
+        }
+
+    shared: dict[int, dict[str, Any]] = {}
+    weeks: dict[date, int | None] = {}
+    raw: list[dict[str, Any]] = []
+    for (aid, d), g in grouped.items():
+        a = assigns.get(aid)
+        if a is None:
+            continue
+        if aid not in shared:
+            shared[aid] = class_values(aid, a)
+        order = [int(r) for r in (a.room_ids or [])]
+        rids = tuple([r for r in order if r in g["rooms"]] + sorted(g["rooms"] - set(order)))
         t0, t1 = clock(g["start"], g["end"])
         start, end = datetime.combine(d, t0), datetime.combine(d, t1)
         if end <= start:
             end = start + timedelta(minutes=40)
-        week = week_index_for_date(term, d, info.weeks)
+        if d not in weeks:
+            weeks[d] = week_index_for_date(term, d, info.weeks)
+        week = weeks[d]
         raw.append(
             {
-                "key": key,
+                **shared[aid],
                 "week": week if week is not None else d.isoformat(),
                 "sort": (d, g["start"], aid),
                 "a": a,
@@ -327,12 +346,6 @@ async def term_occurrences(session: AsyncSession, term: Term, run: ScheduleRun) 
                 "end": end,
                 "room_ids": rids,
                 "rooms": tuple(room_names.get(r, f"#{r}") for r in rids),
-                "codes": codes,
-                "section": section,
-                "title": title,
-                "program_ids": pids,
-                "departments": tuple(programs[p] for p in pids if p in programs),
-                "instructor_ids": iids,
             }
         )
     ordinal: dict[tuple[str, Any], int] = defaultdict(int)
