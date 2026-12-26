@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { HttpError } from "@/lib/api/client";
 import { Validation } from "@/lib/api/program-drafts";
@@ -36,19 +36,18 @@ const copied = {
   courses: [{ key: "c1x", course_id: 11, code: "MBG 534", name: "Proteomiks", t: 3, year: 1, sections: [{ key: "s1x", label: "1", enrolment: 75, enrolment_estimated: true }] }],
 };
 
-let current: Payload;
+let current = newPayload();
 function Host() {
-  const local = useRef(newPayload());
-  const [p, setP] = useState(local.current);
+  const [p, setP] = useState(newPayload);
   // like useWizard: the updater runs at once on the latest payload
   const update = (fn: (x: Payload) => Payload) => {
-    local.current = fn(local.current);
-    current = local.current;
-    setP(local.current);
+    current = fn(current);
+    setP(current);
   };
   return <ProgramStep p={p} update={update} v={Validation.parse({ draft_id: 7, version: 1, can_commit: false, summary: {}, counts: {} })} termId={3} termCode="2027-BAHAR" draftId={7} />;
 }
 function mount(locale: "tr" | "en" = "tr") {
+  current = newPayload();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={qc}><I18nProvider initialLocale={locale}><Host /></I18nProvider></QueryClientProvider>);
 }

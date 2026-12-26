@@ -133,12 +133,13 @@ async def inherit_overrides(session: AsyncSession, run: ScheduleRun, check: Any)
         exam = run.kind == "EXAM"
 
         def request_of(a: Any) -> int | None:
-            return a.exam_request_id if exam else a.meeting_request_id
+            rid: int | None = a.exam_request_id if exam else a.meeting_request_id
+            return rid
 
         rows: dict[int, list[Any]] = {parent.id: [], run.id: []}
         q = select(Assignment).where(Assignment.run_id.in_(list(rows)), Assignment.archived.is_(False))
-        for a in (await session.execute(q.order_by(Assignment.id))).scalars():
-            rows[a.run_id].append(a)
+        for row in (await session.execute(q.order_by(Assignment.id))).scalars():
+            rows[row.run_id].append(row)
         by_id = {a.id: a for a in rows[parent.id]}
         standing = {
             (f.rule, tuple(sorted(int(r) for r in f.request_ids)))

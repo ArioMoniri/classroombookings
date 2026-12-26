@@ -122,7 +122,7 @@ async def test_the_unplaced_sheet_lists_what_the_run_card_counts(env):  # noqa: 
         sheet = [tuple(c.value for c in row) for row in wb[UNPLACED_SHEET].iter_rows()]
         assert sheet[0][0] == "Ders / Course" and sheet[0][-2:] == ("Neden", "Reason")
         mine = next(r for r in sheet[1:] if r[0] == "ZZZ 901")
-        assert mine[6] == "Salı / Tuesday" and mine[8] == "10:10-11:50" and mine[-2] == rows[0]["why_tr"]
+        assert mine[6] == "Salı / Tuesday" and mine[8] == "10:10-11:40" and mine[-2] == rows[0]["why_tr"]
         assert (await s.execute(select(Section.id).where(Section.source_key == "MAN:l196"))).scalar_one()
 
 

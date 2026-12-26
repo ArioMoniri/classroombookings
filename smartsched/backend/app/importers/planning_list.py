@@ -445,12 +445,12 @@ async def import_planning_list(
         if section is not None and section_key not in seen_section_keys:
             typed = [m for m in term_meetings if m.section_id == section.id and _typed(m)]
             open_rows = [w for w in rows_of.get(section_key, []) if w[0] not in existing_meetings] if typed else []
-            for key, mr in match_meetings(typed, open_rows).items():
-                typed_values = meeting_values(mr, int(term.week_count or week_count), section.enrolment)
-                seed_snapshot(session, snaps, "meeting", mr.id, typed_values)
-                existing_meetings.pop(mr.source_key, None)
-                existing_meetings[key] = mr
-                mr.source_key = key
+            for file_key, typed_mr in match_meetings(typed, open_rows).items():
+                typed_values = meeting_values(typed_mr, int(term.week_count or week_count), section.enrolment)
+                seed_snapshot(session, snaps, "meeting", typed_mr.id, typed_values)
+                existing_meetings.pop(typed_mr.source_key, None)
+                existing_meetings[file_key] = typed_mr
+                typed_mr.source_key = file_key
                 report.extra["adopted_meetings"] = report.extra.get("adopted_meetings", 0) + 1
         if section is None:
             section = Section(
