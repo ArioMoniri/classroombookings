@@ -139,6 +139,20 @@ export const FindAlternative = z.object({
 });
 export type FindAlternative = z.infer<typeof FindAlternative>;
 
+/** `FindOut.largest`: the campus maximum when no room seats the head count (too small, largest first, at most 3) */
+export const LargestRoom = z.object({
+  room_id: z.number(),
+  code: z.string(),
+  name: z.string(),
+  building: z.string().nullish(),
+  capacity: z.number(),
+  exam_capacity: z.number().nullish(),
+  tags: z.array(z.string()).default([]),
+  status: z.string().default("too_small"),
+  reason: Bilingual.nullish(),
+});
+export type LargestRoom = z.infer<typeof LargestRoom>;
+
 export const FindResponse = z.object({
   query_echo: z.record(z.string(), z.unknown()).optional(),
   term_id: z.number().nullish(),
@@ -151,6 +165,7 @@ export const FindResponse = z.object({
   summary: z.object({ rooms: z.number(), free: z.number(), dates: z.number(), open_dates: z.number(), text_tr: z.string(), text_en: z.string() }).nullish(),
   results: z.array(FindRow).default([]),
   alternatives: z.array(FindAlternative).default([]),
+  largest: z.array(LargestRoom).default([]),
   timing_ms: z.number().nullish(),
 });
 export type FindResponse = z.infer<typeof FindResponse>;

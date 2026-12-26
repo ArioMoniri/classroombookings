@@ -251,7 +251,7 @@ describe("Rezervasyonlarım · round 4", () => {
     const button = screen.getByTestId("export-csv");
     expect(button.className).toContain("pointer-coarse:min-h-11");
     await userEvent.click(button);
-    await waitFor(() => expect(state.fetches.filter((u) => u.includes("export.csv"))).toEqual(["/api/v1/bookings/export.csv?mine=1"]));
+    await waitFor(() => expect(state.fetches.filter((u) => u.includes("export.csv"))).toEqual(["/api/v1/bookings/export.csv?mine=1&lang=tr"]));
     await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1));
     expect(state.toasts.err).toEqual([]);
   });

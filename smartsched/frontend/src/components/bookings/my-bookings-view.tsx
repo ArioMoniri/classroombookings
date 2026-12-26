@@ -362,12 +362,12 @@ function BookingList({
  *  a refusal (403 before the permission lands, 404 before the backend deploys) shows the server's sentence, never a
  *  fake success or a JSON page. 44 px on touch (M-02). */
 function OwnExportButton() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
   const run = async () => {
     setBusy(true);
     try {
-      await downloadCsv(exportCsvUrl({ mine: true }), "rezervasyonlarim.csv");
+      await downloadCsv(exportCsvUrl({ mine: true, lang: locale === "tr" ? "tr" : "en" }), "rezervasyonlarim.csv");
     } catch (e) {
       toast.error(bookingErrorMessage(crbsError(e), t));
     } finally {

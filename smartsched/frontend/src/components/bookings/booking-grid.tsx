@@ -140,6 +140,8 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
   const layout = useMemo(() => layoutGrid(grid, columns), [grid, columns]);
   // R1 #11: rooms the viewer may not book at all; the header names the restriction (not only the cells' tooltip)
   const restricted = useMemo(() => new Set(restrictedRooms(grid).map((r) => r.id)), [grid]);
+  // #11: another faculty's room says whose it is; any other refusal keeps the plain sentence
+  const restrictionOf = (r: { id: number; owner_faculty?: string | null } | undefined) => (!r || !restricted.has(r.id) ? null : r.owner_faculty ? t("reserve.grid.restrictedTo", { faculty: r.owner_faculty }) : t("reserve.grid.restricted"));
   // the roving tab stop lives in a ref: moving focus swaps tabIndex on two cells instead of re-rendering the
   // whole grid (persona U-18: every pointerdown ran a 39-120 ms focus handler)
   const focusRef = useRef({ r: 0, c: 0 });
@@ -473,7 +475,7 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
                     scope="col"
                     className={cn("sticky top-0 z-20 bg-(--mat-thick-solid) px-1.5 py-1.5 text-left align-bottom font-semibold text-label-1 edge-hairline-b", closed && "text-label-3")}
                   >
-                    <HeaderLabel item={col} title={h.title} sub={h.sub} icon={col.room ? roomIcons?.get(col.room.id) : undefined} onRoomInfo={onRoomInfo} note={col.room && restricted.has(col.room.id) ? t("reserve.grid.restricted") : null} />
+                    <HeaderLabel item={col} title={h.title} sub={h.sub} icon={col.room ? roomIcons?.get(col.room.id) : undefined} onRoomInfo={onRoomInfo} note={restrictionOf(col.room)} />
                     {blocks && col.period ? <BlockTicks n={blockCount(col.period, slotDisplay.block_minutes)} /> : null}
                   </th>
                 );
@@ -488,7 +490,7 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
               return (
                 <tr key={row.key} data-r={r}>
                   <th scope="row" className="sticky left-0 z-10 bg-(--mat-thick-solid) px-2 py-1 text-left align-middle font-semibold whitespace-nowrap text-label-1 border-r border-b border-hairline">
-                    <HeaderLabel item={row} title={h.title} sub={h.sub} icon={row.room ? roomIcons?.get(row.room.id) : undefined} onRoomInfo={onRoomInfo} note={row.room && restricted.has(row.room.id) ? t("reserve.grid.restricted") : null} />
+                    <HeaderLabel item={row} title={h.title} sub={h.sub} icon={row.room ? roomIcons?.get(row.room.id) : undefined} onRoomInfo={onRoomInfo} note={restrictionOf(row.room)} />
                   </th>
                   {layout.cols.map((col, c) => {
                     const slot = layout.slot(row, col);
