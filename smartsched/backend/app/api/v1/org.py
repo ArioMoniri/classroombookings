@@ -46,7 +46,7 @@ from app.schemas.crbs import (
 from app.services import bookings_events as events
 from app.services import bookings_i18n, bookings_ldap, bookings_setup, settings_service, sso
 from app.services import mfa as _mfa
-from app.services.bookings_notify import notify
+from app.services.bookings_notify import _language, notify
 from app.services.bookings_perms import (
     ensure_permissions_and_roles,
     grouped_permissions,
@@ -372,12 +372,14 @@ async def test_smtp(body: SmtpTestIn, db: DB, me: SettingsAdmin) -> dict[str, An
         to = clean_email(body.to)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    lang = await _language(db, me)  # L197: the test e-mail in the administrator's language
+    host = str((await get_group(db, "smtp"))["host"] or "")
     row = await notify(
         db,
         kind="smtp_test",
         to_email=to,
-        subject="SmartSched SMTP test",
-        body="Bu bir deneme iletisidir. / This is a test message.\n",
+        subject=await bookings_i18n.text(db, lang, "smtp_test.subject"),
+        body=await bookings_i18n.text(db, lang, "smtp_test.intro", host=host),
         user_id=me.id,
         deliver_now=True,  # the administrator waits for the SMTP server's answer
     )
@@ -659,12 +661,17 @@ async def reset_request(body: ResetRequestIn, db: DB, request: Request) -> dict[
         if user.email and await smtp_configured(db):
             await issue_reset_token(db, user, None, revoke_others=False)
         else:
+            lang, who = await _language(db, None), user.username or user.email
             await notify(
                 db,
                 kind="password_reset_request",
                 to_email=None,
-                subject=f"Password reset requested by {user.username or user.email}",
-                body="Issue a one-time code under Users → reset password; SMTP is not configured.",
+                subject=messages.pick(lang, f"Parola sıfırlama isteği: {who}", f"Password reset requested by {who}"),
+                body=messages.pick(
+                    lang,
+                    "E-posta gönderimi ayarlı değil. Kullanıcılar sayfasından tek kullanımlık bir kod oluşturun.",
+                    "E-mail is not set up. Issue a one-time code on the Users page.",
+                ),
                 user_id=user.id,
             )
         await db.commit()

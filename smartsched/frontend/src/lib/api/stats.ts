@@ -60,7 +60,7 @@ export type MyLoad = z.infer<typeof MyLoad>;
 export function isMissingRoute(e: unknown): boolean {
   if (!(e instanceof HttpError)) return false;
   if (e.status === 405 || e.status === 501) return true;
-  return e.status === 404 && (e.detail === "Not Found" || e.detail === undefined || e.message === "Not Found");
+  return e.status === 404 && (e.detail === "Not Found" || e.detail === undefined || e.raw === "Not Found");
 }
 
 const noRetry = (n: number, e: unknown) => !(e instanceof HttpError && e.status >= 400 && e.status < 500) && n < 2;

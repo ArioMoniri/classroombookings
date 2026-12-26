@@ -22,6 +22,8 @@ type PromptComposerProps = {
   label?: string
   sendLabel?: string
   stopLabel?: string
+  /** names the row of suggestion chips for screen readers */
+  suggestionsLabel?: string
   suggestions?: string[]
   onSuggestion?: (text: string) => void
   /** e.g. an attach button */
@@ -44,6 +46,7 @@ function PromptComposer({
   label = "Prompt",
   sendLabel = "Send",
   stopLabel = "Stop",
+  suggestionsLabel,
   suggestions,
   onSuggestion,
   leading,
@@ -71,7 +74,7 @@ function PromptComposer({
   return (
     <div data-slot="prompt-composer" className={cn("flex flex-col gap-2", className)}>
       {suggestions?.length ? (
-        <div className="flex flex-wrap gap-1.5" role="list" aria-label="Suggestions">
+        <div className="flex flex-wrap gap-1.5" role="list" aria-label={suggestionsLabel}>
           {suggestions.map((s) => (
             <span role="listitem" key={s}>
               <Chip size="sm" onClick={() => (onSuggestion ? onSuggestion(s) : setDraft(s))}>

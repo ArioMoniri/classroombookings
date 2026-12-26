@@ -38,7 +38,7 @@ export function softRuleKey(kind: string): MessageKey {
 function decideText(e: unknown, t: (k: MessageKey) => string, lang: "tr" | "en"): string {
   const err = wishError(e);
   if (err && isKnownError(err.code)) return t(`moderation.wish.err.${err.code}` as MessageKey);
-  if (err) return (lang === "tr" ? err.message_tr : err.message) || err.message;
+  if (err) return (lang === "tr" ? err.message_tr : err.message) || (e as Error).message;
   return e instanceof Error ? e.message : String(e);
 }
 

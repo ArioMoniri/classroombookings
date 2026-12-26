@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import DB, Planner, Viewer
+from app.core import error_texts
 from app.core.db import get_session_factory
 from app.models import Assignment, ExamRequest, MeetingRequest, Room, ScheduleRun, Section, Term
 from app.schemas.runs import (
@@ -26,7 +27,7 @@ from app.schemas.runs import (
     RunCreated,
     RunOut,
 )
-from app.services import audit
+from app.services import audit, run_truth
 from app.services import settings_service as ss
 from app.services.calendar import day_label
 from app.services.conflicts import check_room_conflicts
@@ -360,7 +361,9 @@ async def activate_run(
     run = await _run(db, run_id)
     blockers = await publish_blockers(db, run)
     if blockers:
-        raise HTTPException(409, {"message": "run cannot be published", "issues": blockers})
+        issues_tr = [error_texts.turkish(b) or run_truth.message_tr(b.partition(": ")[2] or b) for b in blockers]
+        detail = {"message": "run cannot be published", "issues": blockers, "issues_tr": issues_tr}
+        raise HTTPException(409, {**detail, "message_tr": "Bu çalıştırma yayımlanamaz."})
     if run.is_active:
         return ActivateOut(**(await runs_out(db, [run]))[0].model_dump())
     scope = (ScheduleRun.term_id == run.term_id, ScheduleRun.kind == run.kind)
@@ -887,8 +890,6 @@ async def _rescore(db: AsyncSession, run: ScheduleRun) -> Any:
         },
         "manual_edits": int((run.stats or {}).get("manual_edits") or 0) + 1,
     }
-    from app.services import run_truth
-
     run.stats = {**run.stats, "truth": run_truth.build(run, check)}
     if before_hard != run.hard_score:
         # the score change is an audited fact with its cause (published or not)
@@ -1044,8 +1045,6 @@ async def run_summary(run_id: int, db: DB, _: Viewer) -> dict[str, Any]:
     placed, total, partial = placement(run)
     # round-1 R1-M-04: the verdict comes from the planner-level check of the stored rows (``run_truth``), the same
     # object the run card and GET /runs/{id} (``stats.truth``) show
-    from app.services import run_truth
-
     truth = await run_truth.run_truth(db, run)
     if truth["verdict"] == "none":
         headline = {"tr": f"Durum: {run.status}", "en": f"Status: {run.status}"}

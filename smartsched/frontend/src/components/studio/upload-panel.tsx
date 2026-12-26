@@ -110,7 +110,7 @@ export function UploadPanel({ onClose }: { onClose: () => void }) {
           else patch(id, { stage: "error", message: t("studio.upload.needsAi") });
           return;
         }
-        const scan = e instanceof HttpError && /no text|scan/i.test(e.message);
+        const scan = e instanceof HttpError && /no text|scan/i.test(e.raw);
         patch(id, { stage: "error", message: scan ? t("studio.upload.scanned") : e instanceof Error ? e.message : String(e) });
       }
     },

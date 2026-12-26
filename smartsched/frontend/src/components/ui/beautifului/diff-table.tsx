@@ -26,6 +26,8 @@ export type DiffTableRow = {
 
 export type DiffTableLabels = {
   hint: string
+  /** the check-mark column, read by screen readers */
+  include: string
   summary: (removals: number, additions: number) => string
   apply: (count: number) => string
   applied: (count: number) => string
@@ -33,6 +35,7 @@ export type DiffTableLabels = {
 
 const DEFAULT_LABELS: DiffTableLabels = {
   hint: "Click a changed row to include or exclude it",
+  include: "Include",
   summary: (r, a) => `${r} ${r === 1 ? "removal" : "removals"} · ${a} ${a === 1 ? "addition" : "additions"}`,
   apply: (n) => `Apply ${n} ${n === 1 ? "change" : "changes"}`,
   applied: (n) => `${n} ${n === 1 ? "change" : "changes"} applied`,
@@ -107,7 +110,7 @@ function DiffTable({ title, columns, rows, included, onIncludedChange, onApply, 
               </th>
             ))}
             <th scope="col" className="sr-only">
-              Include
+              {copy.include}
             </th>
           </tr>
         </thead>

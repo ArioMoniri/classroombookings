@@ -244,7 +244,7 @@ export function CapsuleToolbar(p: CapsuleToolbarProps) {
                 <DropdownMenuRadioGroup value={p.compare === null ? "" : String(p.compare)} onValueChange={(v) => p.onCompare(v ? Number(v) : null)}>
                   <DropdownMenuRadioItem value="">{t("calendar.sidebar.compareNone")}</DropdownMenuRadioItem>
                   {p.runs.filter((r) => r.id !== p.model.index.run.id).slice(0, 8).map((r) => (
-                    <DropdownMenuRadioItem key={r.id} value={String(r.id)}>Run #{r.id} · {r.kind === "EXAM" ? t("classes.kind.exams") : t("classes.kind.meetings")}</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem key={r.id} value={String(r.id)}>{t("glass.shell.runShort", { id: r.id })} · {r.kind === "EXAM" ? t("classes.kind.exams") : t("classes.kind.meetings")}</DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>
               </DropdownMenuGroup>

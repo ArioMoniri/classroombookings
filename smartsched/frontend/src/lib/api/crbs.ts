@@ -10,7 +10,7 @@
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { z } from "zod";
-import { HttpError, request, type Query } from "./client";
+import { HttpError, pageIsTurkish, request, type Query } from "./client";
 import { changePassword as changePasswordKeepSession } from "./shell-extra";
 import { Violation } from "./booking-policies";
 
@@ -52,16 +52,16 @@ export function crbsError(err: unknown): CrbsError {
     return {
       status: err.status,
       code: typeof d.code === "string" ? d.code : null,
-      message: typeof d.message === "string" ? d.message : err.message,
+      message: typeof d.message === "string" && !pageIsTurkish() ? d.message : err.message,
       conflict: held.success ? held.data : null,
       data: d,
     };
   }
   if (Array.isArray(detail)) {
     const msg = detail.map((x) => (x && typeof x === "object" && "msg" in x ? String((x as { msg: unknown }).msg) : String(x))).join("; ");
-    return { status: err.status, code: "validation", message: msg || err.message, conflict: null, data: {} };
+    return { status: err.status, code: "validation", message: (pageIsTurkish() ? null : msg) || err.message, conflict: null, data: {} };
   }
-  return { status: err.status, code: err.status === 503 ? "maintenance" : null, message: typeof detail === "string" ? detail : err.message, conflict: null, data: {} };
+  return { status: err.status, code: err.status === 503 ? "maintenance" : null, message: typeof detail === "string" && !pageIsTurkish() ? detail : err.message, conflict: null, data: {} };
 }
 
 /* ------------------------------------------------------------------------------------- shared bits */
@@ -1226,7 +1226,7 @@ export async function downloadCsv(url: string, fallbackName = "bookings.csv"): P
     }
     const outer = detail && typeof detail === "object" ? (detail as Record<string, unknown>) : {};
     const inner = outer.detail && typeof outer.detail === "object" ? (outer.detail as Record<string, unknown>) : outer;
-    const message = typeof inner.message_tr === "string" ? inner.message_tr : typeof inner.message === "string" ? inner.message : res.statusText || `HTTP ${res.status}`;
+    const message = typeof inner.message === "string" ? inner.message : res.statusText || `HTTP ${res.status}`;
     throw new HttpError(res.status, message, detail);
   }
   const name = /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(res.headers.get("content-disposition") ?? "")?.[1];

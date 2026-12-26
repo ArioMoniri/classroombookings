@@ -10,7 +10,7 @@
  */
 import { useInfiniteQuery, useQuery, type QueryKey } from "@tanstack/react-query";
 import { z } from "zod";
-import { request, type Query } from "./client";
+import { HttpError, request, type Query } from "./client";
 import { BookingOut, crbsError, FindResult, type CrbsError } from "./crbs";
 
 /* ------------------------------------------------------------------------------------------ errors */
@@ -25,7 +25,7 @@ export function wave1Error(err: unknown): Wave1Error {
   const base = crbsError(err);
   const tr = base.data.message_tr;
   const impact = base.data.impact as { message_tr?: unknown } | undefined;
-  return { ...base, messageTr: typeof tr === "string" ? tr : typeof impact?.message_tr === "string" ? impact.message_tr : null };
+  return { ...base, messageTr: typeof tr === "string" ? tr : typeof impact?.message_tr === "string" ? impact.message_tr : err instanceof HttpError ? err.messageTr : null };
 }
 
 /** The backend's own sentence in the user's language (Turkish when it sent one, else English). */

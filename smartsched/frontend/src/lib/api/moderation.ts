@@ -542,11 +542,12 @@ export function refusal(e: unknown, lang: "tr" | "en"): { message: string; issue
   if (isResponseShapeError(e)) return { message: responseShapeText(lang), issues: [], scopeReduction: false };
   const raw = e.detail as unknown;
   const body = raw && typeof raw === "object" && "detail" in (raw as Record<string, unknown>) ? (raw as Record<string, unknown>).detail : raw;
-  if (typeof body === "string") return { message: body, issues: [], scopeReduction: false };
+  if (typeof body === "string") return { message: lang === "tr" ? (e.messageTr ?? e.message) : body, issues: [], scopeReduction: false };
   if (body && typeof body === "object" && !Array.isArray(body)) {
     const b = body as Record<string, unknown>;
-    const issues = Array.isArray(b.issues) ? b.issues.map((i) => (typeof i === "string" ? i : JSON.stringify(i))) : [];
-    const msg = (lang === "tr" && typeof b.message_tr === "string" ? b.message_tr : null) ?? (typeof b.message === "string" ? b.message : e.message);
+    const own = lang === "tr" && Array.isArray(b.issues_tr) ? b.issues_tr : lang === "tr" && e.messageTr ? [] : b.issues;
+    const issues = Array.isArray(own) ? own.map((i) => (typeof i === "string" ? i : JSON.stringify(i))) : [];
+    const msg = lang === "tr" ? (e.messageTr ?? e.message) : typeof b.message === "string" ? b.message : e.message;
     return { message: msg, issues, scopeReduction: b.code === "scope_reduction" || "active" in b && "new" in b };
   }
   return { message: e.message, issues: [], scopeReduction: false };

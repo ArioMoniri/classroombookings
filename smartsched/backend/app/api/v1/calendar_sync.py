@@ -18,6 +18,7 @@ from sqlalchemy import func, select
 
 from app.api.deps import DB, CurrentAccess, require_permission
 from app.core import throttle
+from app.core.error_texts import refusal
 from app.importers import normalize as n
 from app.models import AuditEvent, CalendarConnection, CalendarSyncJob, User
 from app.models.base import utcnow
@@ -561,7 +562,9 @@ async def list_calendars(provider: str, db: DB, access: CurrentAccess) -> list[d
         out = await conn_svc.list_calendars(db, row)
     except conn_svc.ProviderError as exc:
         await db.commit()
-        raise HTTPException(502, f"{_provider(provider).label}: {exc.public}") from exc
+        label = _provider(provider).label
+        tr = f"{label} yanıt vermedi. Biraz sonra yeniden deneyin ya da takviminizi yeniden bağlayın."
+        raise refusal(502, f"{label}: {exc.public}", tr) from exc
     await db.commit()
     return out
 
