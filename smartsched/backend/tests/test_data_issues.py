@@ -42,6 +42,7 @@ def test_classify_maps_every_named_group() -> None:
         "missing_enrolment": {"code": "missing_enrolment"},
         "instructor_not_person": {"code": "instructor_not_person", "severity": "info"},
         "same_lecture_twice": {"code": "input_conflict", "params": {"same_lecture": True}},
+        "holiday_dates": {"code": "holiday_dates", "severity": "info"},
         "other": {"code": "timeout", "severity": "warning"},
     }
     board_only = {  # filled from the published board, not from diagnoses (planner comparison §7)
