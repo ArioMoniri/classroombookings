@@ -50,6 +50,7 @@ export function isPinned(r: ClassRow, s: RowState): boolean {
   return s.pinned.has(r.id);
 }
 export function hasDayTime(r: ClassRow): boolean {
+  if (r.start_period === null && r.duration_periods) return true; // the solver chooses the slot
   return r.start_period !== null && r.end_period !== null && (r.day !== null || r.days.length > 0 || r.flexible_day);
 }
 

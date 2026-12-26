@@ -31,10 +31,12 @@ import { CalendarSidebar } from "./calendar-sidebar";
 import { CapsuleToolbar } from "./capsule-toolbar";
 import { DayTimeline } from "./day-timeline";
 import { MonthHeat, TermHeat } from "./heat-lenses";
+import { EventMenu, eventIn, useEventMenu } from "./event-menu";
 import { MobileCalendar } from "./mobile-calendar";
 import { TimetableNoAccess } from "./no-access";
 import { MoveDialog, MovePopover, type PendingMove, type ScopeValue } from "./move-dialog";
 import { BrokenRulesBanner } from "@/components/runs/broken-banner";
+import { ConflictBanner } from "@/components/conflicts/conflict-banner";
 import { QuickCreate, type CreateRequest } from "./quick-create";
 import { ShortcutsSheet } from "./shortcuts-sheet";
 import { ForceReasonHost } from "./force-reason";
@@ -353,8 +355,8 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       const scopeText = scope.scope === "week" ? ordinalWeek(scope.week, locale === "tr" ? "tr" : "en") : scope.scope === "from" ? t("calendar.move.fromWeekOn", { n: scope.week }) : "";
       const roomName = `${model?.roomById.get(target.room)?.name ?? ""}${scopeText ? `, ${scopeText}` : ""}`;
       const items = [
-        { aid: ev.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: ev.a.rooms.length > 1 && target.room === ev.room ? ev.a.rooms : [target.room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week },
-        ...extra.map((x) => ({ aid: x.ev.a.id, day: x.target.day, start_period: x.target.sp, end_period: x.target.ep, room_ids: [x.target.room], scope: "all" as const })),
+        { aid: ev.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: ev.a.rooms.length > 1 && target.room === ev.room ? ev.a.rooms : [target.room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week, together: !scope.alone },
+        ...extra.map((x) => ({ aid: x.ev.a.id, day: x.target.day, start_period: x.target.sp, end_period: x.target.ep, room_ids: [x.target.room], scope: "all" as const, together: true })),
       ];
       const res = forceReason ? await actions.move(items, ev.a.label, roomName, true, forceReason) : await actions.move(items, ev.a.label, roomName);
       if (res.applied) {
@@ -506,6 +508,11 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [overlayOpen, setSidebarOpen]);
+
+  // ------------------------------------------------------------------ class menu (right-click, long-press, menu key)
+  const findEvent = useCallback((aid: number, room: number) => eventIn(model, aid, room), [model]);
+  const menuSelects = useCallback((ev: CalEvent) => setSelection((s) => (s.has(ev.a.id) ? s : new Set([ev.a.id]))), []);
+  const { menu, openAt: openMenu, close: closeMenu, handlers: menuHandlers } = useEventMenu(findEvent, menuSelects);
 
   // ------------------------------------------------------------------ keyboard map (calendar.md §12)
   useEffect(() => {
@@ -760,6 +767,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
           onResize={onResize}
           onZoom={(d) => zoomBy(d)}
           onAnnounce={setAnnounce}
+          onMenu={openMenu}
           readOnly={readOnly}
           nowMin={isTodayWeek && todayPos?.day === day ? now.minutes : null}
           nowCols={isTodayWeek && todayPos?.day === day ? rooms.map((_, i) => i) : []}
@@ -805,6 +813,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
           onResize={onResize}
           onZoom={(d) => zoomBy(d)}
           onAnnounce={setAnnounce}
+          onMenu={openMenu}
           readOnly={readOnly}
           nowMin={isTodayWeek ? now.minutes : null}
           nowCols={isTodayWeek && todayPos ? [dayIndex.get(todayPos.day) ?? -1].filter((x) => x >= 0) : []}
@@ -930,6 +939,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       <>
         {/* round-3 #69: one collapsed line above the phone board, the board itself stays in the first viewport */}
         <BrokenRulesBanner runId={runId} className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-status-infeasible px-3 py-1.5 type-callout text-status-infeasible-fg" compact />
+        <ConflictBanner className="mb-3" />
         <MobileCalendar model={model} week={liveWeek} day={liveDay} dates={liveDates} onDay={(d) => update({ day: d })} onWeek={setWeek} heat={heat} now={now} selection={selection} onSelect={onSelect} subject={vs.subject} onSubject={(s) => update({ subject: s })} runId={runId} termId={data.term?.id ?? null} actions={actions} readOnly={readOnly} canForce={isAdmin} lens={vs.lens} onLens={setLens} onOpenFilters={runId !== null ? () => setSidebarOpen(true) : undefined} keep={phoneKeep} filterCount={activeFilterCount(filters)} unplacedByDay={unplacedByDay} />
         {/* round-3 R3-M-05: the filters as a full-width bottom sheet with 44 px rows, a 16 px search and a sticky
             "show" action (MOBILE M-04 / M-02 / M-03 / M-05), not the desktop sidebar in a 293 px side panel */}
@@ -977,6 +987,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       }}>
         <div className="px-3 pt-3">
           <BrokenRulesBanner runId={runId} />
+          {embedded ? null : <ConflictBanner className="mb-3" />}
           {model ? (
             <CapsuleToolbar
               model={model}
@@ -1061,7 +1072,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
             <Button size="xs" variant="secondary" onClick={() => setWeek(runWeeks[0])}>{t("calendar.empty.goToRunWeek", { n: runWeeks[0] })}</Button>
           </div>
         ) : null}
-        <div className="relative min-h-0 flex-1" aria-busy={stale || undefined} data-stale={stale ? "" : undefined} data-testid="calendar-canvas">
+        <div className="relative min-h-0 flex-1" {...menuHandlers} aria-busy={stale || undefined} data-stale={stale ? "" : undefined} data-testid="calendar-canvas">
           {data.loading && !model ? (
             <p className="flex h-full items-start gap-2 px-6 py-6 type-callout text-label-2" role="status"><BusyGlyph className="size-3.5 text-label-2" />{t("calendar.loading")}</p>
           ) : data.error && !model ? (
@@ -1136,6 +1147,21 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
 
       {model ? (
         <>
+          <EventMenu
+            menu={menu}
+            onClose={closeMenu}
+            selected={selectedEvents}
+            runId={runId}
+            readOnly={readOnly}
+            onDetails={(ev) => onSelect(ev.a.id, "replace")}
+            onWhy={(ev) => {
+              onSelect(ev.a.id, "replace");
+              setExplainSignal((x) => x + 1);
+            }}
+            onMove={setMoveFor}
+            onLock={(evs, locked) => void actions.lock(evs.map((e) => e.a.id), locked, evs[0].a.label)}
+            onSubject={(kind, id) => update({ lens: "week", subject: { kind, id: String(id) } })}
+          />
           <MovePopover
             model={model}
             pending={pending}

@@ -246,7 +246,8 @@ def _meeting_row(
     prog = sec.program
     req_rooms = [int(r) for r in mr.requested_room_ids or []]
     def_rooms = [int(r) for r in mr.definitive_room_ids or []]
-    schedulable = bool(mr.needs_room and mr.start_period and mr.end_period)
+    free = int(mr.duration_periods or 0) if mr.start_period is None else 0  # the solver chooses the start
+    schedulable = bool(mr.needs_room and ((mr.start_period and mr.end_period) or free))
     return {
         "id": mr.id,
         "kind": "COURSE",
@@ -265,6 +266,7 @@ def _meeting_row(
         "days": [int(d) for d in mr.days or []],
         "start_period": mr.start_period,
         "end_period": mr.end_period,
+        "duration_periods": free or None,
         "time_label": time_label(mr.start_period, mr.end_period),
         "weeks": [int(w) for w in mr.weeks or []],
         "enrolment": sec.enrolment,
@@ -516,7 +518,10 @@ def _validate(
         if p["flexible_day"] and "day" not in p:
             w["day"] = None
             w.setdefault("days", [int(d) for d in mr.days or []] or ([mr.day] if mr.day else []))
-    if "start_period" in p or "end_period" in p:
+    if p.get("duration_periods"):
+        w.update(start_period=None, end_period=None, start_time=None, end_time=None)
+        w["duration_periods"] = int(p["duration_periods"])
+    elif "start_period" in p or "end_period" in p:
         old_s, old_e = mr.start_period, mr.end_period
         dur = (old_e - old_s) if old_s and old_e else 0
         s = p.get("start_period") or old_s
@@ -526,7 +531,7 @@ def _validate(
         elif not 1 <= s <= e <= len(PERIODS):
             errors.append(f"periods must satisfy 1 <= start <= end <= {len(PERIODS)} (got P{s}-P{e})")
         else:
-            w["start_period"], w["end_period"] = s, e
+            w["start_period"], w["end_period"], w["duration_periods"] = s, e, None
             w["start_time"], w["end_time"] = PERIODS[s - 1].start, PERIODS[e - 1].end
     if "weeks" in p and p["weeks"] is not None:
         weeks = sorted({int(x) for x in p["weeks"]})
@@ -703,6 +708,7 @@ async def revert(session: AsyncSession, ids: list[int], fields: list[str] | None
             if f in want and f in ms.values:
                 setattr(mr, f, ms.values[f])
         if want & {"start_period", "end_period"}:
+            mr.duration_periods = None  # back to the imported time (a chosen length is an edit of it)
             for f, key in (("start_time", "_start_time"), ("end_time", "_end_time")):
                 raw = ms.values.get(key)
                 setattr(mr, f, time.fromisoformat(raw) if raw else None)

@@ -741,6 +741,8 @@ def to_original(split: WeekSplit, result: SolverResult) -> SolverResult:
                 out[key] = [
                     {**x, "holders": map_ids(x.get("holders") or [])} if isinstance(x, dict) else x for x in out[key]
                 ]
+        if isinstance(out.get("enough_event_ids"), list):  # conflict sets
+            out["enough_event_ids"] = map_ids(out["enough_event_ids"])
         if isinstance(out.get("clash_ids"), list):
             out["clash_ids"] = map_ids(out["clash_ids"])
         if isinstance(out.get("policy"), dict) and isinstance(out["policy"].get("winners"), list):
@@ -748,6 +750,7 @@ def to_original(split: WeekSplit, result: SolverResult) -> SolverResult:
         return out
 
     diags = [replace(d, event_ids=map_ids(d.event_ids), params=map_params(d.params)) for d in result.diagnoses]
+    diags = _distinct_conflict_sets(diags)
     kept_notes: list[Diagnosis] = []
     for d in split.diagnoses:
         root = d.event_ids[0] if d.event_ids else None
@@ -809,6 +812,22 @@ def to_original(split: WeekSplit, result: SolverResult) -> SolverResult:
     if split.segments and not stats.get("partial") and partial_ids:
         stats["partial"] = True
     return replace(result, assignments=merged, diagnoses=[*diags, *kept_notes, *extra], stats=stats)
+
+
+def _distinct_conflict_sets(diags: list[Diagnosis]) -> list[Diagnosis]:
+    """Conflict sets that differ only in the week segment read the same for the planner: one of them is kept."""
+    cores: dict[tuple[tuple[int, ...], tuple[str, ...]], Diagnosis] = {}
+    for d in diags:
+        if d.code == "core":
+            cores.setdefault((tuple(sorted(d.event_ids)), tuple(d.constraint_kinds)), d)
+    if len(cores) == sum(1 for d in diags if d.code == "core"):
+        return diags
+    kept = {id(d): k for k, d in enumerate(cores.values(), start=1)}
+    return [
+        replace(d, params={**d.params, "set": kept[id(d)], "sets": len(kept)}) if id(d) in kept else d
+        for d in diags
+        if d.code != "core" or id(d) in kept
+    ]
 
 
 def missing_weeks(split: WeekSplit, assignments: Iterable[Assignment], roots: Iterable[int]) -> dict[int, list[int]]:

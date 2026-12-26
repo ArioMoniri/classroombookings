@@ -28,6 +28,7 @@ import { DiagnosisList } from "./diagnosis-list";
 import { allInstructorsParams, knownPhase, planIsEmpty, planStatusKey, planTone, poolEmptyDiag, progressView } from "./invigilation-model";
 import { PeopleView } from "./people-view";
 import { PostsView } from "./posts-view";
+import { UnmatchedPeople } from "./unmatched-people";
 
 function useElapsed(since: string | null, running: boolean): number | null {
   const [now, setNow] = useState(() => Date.now());
@@ -296,6 +297,7 @@ function Result({ p, canEdit, onOpenPlan }: { p: PlanDetail; canEdit: boolean; o
       ) : null}
       {p.headline ? <p className="type-title-3" data-testid="invig-headline">{pairOf(p.headline, lang)}</p> : null}
       {poolLine ? <p className="type-footnote text-label-2 tnum" data-testid="invig-pool-line">{poolLine}</p> : null}
+      {canEdit && pool && pool.ambiguous + pool.unmatched > 0 ? <UnmatchedPeople examRunId={p.exam_run_id} /> : null}
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5" data-testid="invig-counts">
         {tiles.map((x) => (
           <li key={x.key} className="flex min-w-0 flex-col gap-0.5 rounded-xl bg-card p-3 edge-hairline" data-key={x.key}>

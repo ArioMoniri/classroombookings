@@ -103,7 +103,12 @@ RoomLookup = Callable[[list[str]], Awaitable[list[int]]]
 
 
 async def read_cells(
-    session: AsyncSession, cells: Sequence[TextCell], *, origin: str, kind: str, room_ids: RoomLookup
+    session: AsyncSession,
+    cells: Sequence[TextCell],
+    *,
+    origin: str,
+    kind: str,
+    room_ids: RoomLookup,
 ) -> tuple[list[_Rule], list[dict[str, Any]]]:
     """Classify every wish of ``cells``: the soft rules to write, and the unparsed wishes (no structure, a
     feature no room has, rooms not in the room list). Writes nothing (``data_issues`` re-reads with it)."""
@@ -155,6 +160,65 @@ async def read_cells(
     return rules, unparsed
 
 
+@dataclass
+class RoomMate:
+    """One request with the facts that decide whether it is the class another request wants to share a room with."""
+
+    request_id: int
+    course_code: str | None
+    program_id: int | None
+    days: tuple[int, ...]
+    start: int | None
+    end: int | None
+
+
+def same_room_rules(
+    wishes: Sequence[tuple[TextCell, RoomMate, Sequence[str]]], classes: Sequence[RoomMate], *, origin: str, kind: str
+) -> list[_Rule]:
+    """ "NUT 470 ile aynı derslikte" -> a soft ``same_room_group`` rule over the request and the named course's classes
+    (L84). A course with several classes: the ones at the same time, else on the same day, else of the same programme,
+    else all. Two rows that name each other are one rule; a course the list does not have gives none."""
+    by_course: dict[str, list[RoomMate]] = {}
+    for c in classes:
+        by_course.setdefault(n.course_key(c.course_code or ""), []).append(c)
+
+    def narrow(me: RoomMate, found: list[RoomMate]) -> list[RoomMate]:
+        def same_day(c: RoomMate) -> bool:
+            return bool(set(c.days) & set(me.days))
+
+        def same_time(c: RoomMate) -> bool:
+            return (
+                same_day(c)
+                and None not in (c.start, c.end, me.start, me.end)
+                and bool(
+                    c.start <= me.end and me.start <= c.end  # type: ignore[operator]
+                )
+            )
+
+        for close in (same_time, same_day, lambda c: c.program_id == me.program_id):
+            if hits := [c for c in found if close(c)]:
+                return hits
+        return found
+
+    out: list[_Rule] = []
+    groups: set[frozenset[int]] = set()
+    for cell, me, codes in wishes:
+        mates = {
+            c.request_id
+            for code in codes
+            if n.course_key(code) != n.course_key(me.course_code or "")  # "BME 326-MEG 314 ile" in BME 326's own row
+            for c in narrow(me, by_course.get(n.course_key(code), []))
+        } - {me.request_id}
+        group = frozenset({me.request_id, *mates})
+        if not mates or group in groups:
+            continue
+        groups.add(group)
+        params = {"event_ids": [me.request_id, *sorted(mates)], "kinds": [kind]}
+        key = f"{origin}|{cell.request_key}|{cell.column}|same_room"
+        out.append(_Rule(key, "same_room_group", params, WEIGHT_STRONG, cell.text, cell))
+    return out
+
+
 async def sync_text_preferences(
     session: AsyncSession,
     term: Term,
@@ -165,6 +229,7 @@ async def sync_text_preferences(
     kind: str,
     filename: str | None,
     sheet: str | None,
+    same_room: Sequence[_Rule] = (),
 ) -> dict[str, Any]:
     """Create / update the soft rules of ``cells`` for ``term``; ``origin`` (``planning-list`` /
     ``exam-list``) scopes the re-import identity, ``kind`` (``course`` / ``exam``) the solver events.
@@ -174,6 +239,7 @@ async def sync_text_preferences(
         return await cat.room_ids(codes, create=False)
 
     rules, unparsed = await read_cells(session, cells, origin=origin, kind=kind, room_ids=lookup)
+    rules.extend(same_room)
     notes_rows = sum(1 for c in cells if c.from_notes)
     prefix = f"{origin}|"
     existing = {
@@ -284,7 +350,15 @@ def _unparsed(
     }
 
 
-__all__ = ["TextCell", "edited_by_person", "read_cells", "request_cells", "sync_text_preferences"]
+__all__ = [
+    "RoomMate",
+    "TextCell",
+    "edited_by_person",
+    "read_cells",
+    "request_cells",
+    "same_room_rules",
+    "sync_text_preferences",
+]
 
 
 NOTES_COLUMN = "Derse Özel Açıklama"

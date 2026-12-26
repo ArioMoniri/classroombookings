@@ -32,7 +32,7 @@ const T = {
   timetable: { href: "/timetable", labelKey: "nav.tab.timetable", icon: CalendarDays, permission: "planning.view" },
   reserve: { href: "/reserve", labelKey: "nav.tab.reserve", icon: Zap, permission: "book_single.create" },
   approvals: { href: "/approvals", labelKey: "nav.tab.approvals", icon: Stamp, badge: "approvals", permission: "approvals.decide" },
-  myRequests: { href: "/moderation/me", labelKey: "nav.tab.myRequests", icon: ClipboardList, permission: ["book_single.create", "book_recur.create"] },
+  myRequests: { href: "/moderation/me", labelKey: "nav.tab.myRequests", icon: ClipboardList, permission: ["book_single.create", "book_recur.create", "planning.department"] },
   myClasses: { href: "/my-classes", labelKey: "nav.tab.myClasses", icon: CalendarDays, permission: ["book_single.create", "book_recur.create"] },
   // a staff account without an instructor link: the bookings grid where Derslerim would be
   calendar: { href: "/bookings", labelKey: "nav.child.calendar", icon: CalendarRange },
@@ -58,7 +58,9 @@ export function tabsFor(can: Can, opts: { linked?: boolean } = {}): Tab[] {
       ? [T.reserve, T.approvals, T.myRequests, T.findRoom]
       : can("book_single.create")
         ? [T.reserve, T.myRequests, classes, T.findRoom]
-        : [];
+        : can("planning.department")
+          ? [T.myRequests]
+          : [];
   const fill: Tab[] = [T.bookings, T.myBookings, T.findRoom, T.setup, T.profile];
   const out: Tab[] = [];
   for (const tab of [...wanted, ...fill]) {

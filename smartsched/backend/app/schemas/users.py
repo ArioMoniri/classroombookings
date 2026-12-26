@@ -35,6 +35,8 @@ class _UserFields(BaseModel):
     ext: str | None = Field(default=None, max_length=32)
     role_id: int | None = None
     department_id: int | None = None
+    #: the further departments of a department secretary (``planning.department``); omitted leaves them unchanged
+    extra_department_ids: list[int] | None = Field(default=None, max_length=100)
     force_password_reset: bool | None = None
     #: P1: designate an administrator as approver ("approves for": all / room / room_group / tag scopes);
     #: ``[]`` removes the designation, omitted leaves it unchanged
@@ -103,6 +105,7 @@ class UserAdminOut(ORMModel):
     role_name: str | None = None
     department_id: int | None = None
     department_name: str | None = None
+    extra_department_ids: list[int] = Field(default_factory=list)
     last_login_at: dt.datetime | None = None
     force_password_reset: bool = False
     auth_source: str = "local"

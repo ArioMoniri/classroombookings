@@ -30,6 +30,9 @@
     "classes": {
       "col": {
         "weeks": "Wythnosau"
+      },
+      "change": {
+        "weeks": "Wythnosau"
       }
     },
     "mapping": {
@@ -81,6 +84,12 @@
     },
     "col": {
       "weeks": "Wythnosau"
+    },
+    "history": {
+      "field": {
+        "day": "Dydd",
+        "weeks": "Wythnosau"
+      }
     }
   },
   "roomsV2": {

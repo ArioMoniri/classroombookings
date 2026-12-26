@@ -23,6 +23,8 @@ const DiffConflict = z.object({
   file: z.unknown().optional(),
   previous_import: z.unknown().optional(),
   resolution: z.string().nullable().optional(),
+  /** answers this conflict on its own at apply (fields that belong together, day and times, share one) */
+  choice: z.string().nullable().optional(),
 });
 /** a composite primary key (section_instructors) arrives as one "a:b" string; older previews sent an array (E2EA-F03) */
 const DiffId = z.preprocess((v) => (Array.isArray(v) ? v.map(String).join(":") : v), z.union([z.number(), z.string()]).nullable().optional());
@@ -90,13 +92,26 @@ export function largeArchives(diff: ImportDiff): { entity: string; archive: numb
 export const importPreviewApi = {
   get: (id: number) => request(`/imports/${id}`, { schema: ImportOne, silent: true }),
   /** `POST /imports/{id}/apply` once, then wait for the new job to finish (its report). Refusals are thrown. */
-  apply: async (previewId: number, onConflict: OnConflict | null, signal?: AbortSignal) => {
-    const job = await request(`/imports/${previewId}/apply`, { method: "POST", body: { on_conflict: onConflict }, schema: ImportOne, silent: true, signal });
+  apply: async (previewId: number, onConflict: OnConflict | null, choices: Record<string, OnConflict> = {}, signal?: AbortSignal) => {
+    const job = await request(`/imports/${previewId}/apply`, { method: "POST", body: { on_conflict: onConflict, ...(Object.keys(choices).length ? { choices } : {}) }, schema: ImportOne, silent: true, signal });
     return waitForImport(job, signal);
   },
+  /** `POST /imports/{id}/undo`: take the last workbook import back. 409 `later_edits` lists the rows in `blocked`. */
+  undo: (id: number) => request(`/imports/${id}/undo`, { method: "POST", schema: ImportOne, silent: true }),
   /** the workbook of an import (upload, CLI or seed); planners only */
   fileUrl: (id: number) => `${API_PREFIX}/imports/${id}/file`,
 };
+
+/** Rows that stop an undo (`blocked` of the 409), as many as the server names, and how many there are in all. */
+const UndoBlocked = z.object({
+  blocked: z.array(z.object({ entity: z.string(), id: z.union([z.string(), z.number()]).nullish(), label: z.string().nullish(), reason: z.enum(["changed", "removed", "in_use"]).catch("changed") })),
+  blocked_total: z.number(),
+});
+export type UndoBlocked = z.infer<typeof UndoBlocked>;
+export function undoBlocked(data: Record<string, unknown>): UndoBlocked {
+  const parsed = UndoBlocked.safeParse(data);
+  return parsed.success ? parsed.data : { blocked: [], blocked_total: 0 };
+}
 
 /* ------------------------------------------------------------------ period grid (RF-09) */
 

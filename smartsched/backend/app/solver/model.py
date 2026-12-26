@@ -56,6 +56,9 @@ class Event:
     earliest_start: int = 1
     latest_end: int = 18
     fixed_date: date | None = None  # exams
+    #: an exam with a window instead of a date: the (week, date) pairs the solver may choose (AS-19,
+    #: ``app/solver/datewindow.py``); ``weeks`` / ``allowed_days`` then describe the first of those weeks
+    allowed_dates: tuple[tuple[int, date], ...] = ()
     required_tags: frozenset[str] = frozenset()  # e.g. {"PC"}
     forbidden_tags: frozenset[str] = frozenset()  # e.g. {"TIP"}
     required_room_ids: frozenset[int] = frozenset()  # hard pin

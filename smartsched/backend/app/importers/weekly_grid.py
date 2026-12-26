@@ -96,6 +96,11 @@ class ParsedGrid:
 _CAP_DISAGREE = re.compile(r"room \S+ has capacity \d+ and \d+ in sheet ")
 
 
+#: the sheets our own Excel export adds after the weeks (``services/exports.py``); skipped when the file is read back
+LEGEND_SHEET = "Renkler - Legend"
+UNPLACED_SHEET = "Yerleşmeyen - Unplaced"
+
+
 def sheet_kind(name: str, default: str = "LECTURE") -> str:
     low = n.tr_casefold(name)
     if "final" in low:
@@ -329,7 +334,7 @@ def parse_weekly_grid(
     rooms: dict[str, n.RoomHeader] = {}
     warnings: list[str] = []
     for idx, ws in enumerate(wb.worksheets, start=1):
-        if sheets and ws.title not in sheets:
+        if (sheets and ws.title not in sheets) or ws.title in (LEGEND_SHEET, UNPLACED_SHEET):
             continue
         gs = parse_sheet(ws, idx, year, default_kind)
         out.append(gs)

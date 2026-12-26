@@ -147,6 +147,10 @@ export interface PoolMatch {
   ambiguous: number;
   /** not on the instructor list */
   unmatched: number;
+  /** of the unmatched and ambiguous people, in the pool by name (absent on plans made before 2026-12) */
+  pooled?: number;
+  /** still neither matched nor in the pool when the plan was made */
+  missing?: number;
   instructors: number;
   /** people in the plan's pool (instructors found + the Pool tab's rows) */
   size: number;
@@ -245,6 +249,14 @@ export interface PlanLoad {
   per_date: { date: string; duties: number; people: number }[];
 }
 
+/** `GET /invigilation/unmatched`: people of the exam list with no instructor record and no pool row */
+export interface UnmatchedPeople {
+  exam_run_id: number;
+  term_id: number | null;
+  total: number;
+  items: { key: string; name: string; reason: "unmatched" | "ambiguous"; exams: number; candidates: { id: number; name: string; title: string | null }[] }[];
+}
+
 const P = "/invigilation";
 
 export const invigilationApi = {
@@ -252,6 +264,8 @@ export const invigilationApi = {
   createMember: (body: PoolIn) => request<PoolMember>(`${P}/pool`, { method: "POST", body, silent: true }),
   updateMember: (id: number, body: PoolIn) => request<PoolMember>(`${P}/pool/${id}`, { method: "PUT", body, silent: true }),
   deleteMember: (id: number) => request<void>(`${P}/pool/${id}`, { method: "DELETE", silent: true }),
+  unmatched: (examRunId: number) => request<UnmatchedPeople>(`${P}/unmatched`, { query: { exam_run_id: examRunId }, silent: true }),
+  linkUnmatched: (body: { name: string; instructor_id: number }) => request<{ key: string; instructor: string }>(`${P}/unmatched/link`, { method: "POST", body, silent: true }),
   plans: (q: { exam_run_id?: number; term_id?: number }) => request<PlanBrief[]>(`${P}/plans`, { query: q, silent: true }),
   plan: (id: number, person?: string | null) => request<PlanDetail>(`${P}/plans/${id}`, { query: { person: person ?? undefined }, silent: true }),
   create: (body: { exam_run_id: number; label?: string; params: PlanParams }) => request<{ plan_id: number; status: PlanStatus }>(`${P}/plans`, { method: "POST", body, silent: true }),
@@ -273,6 +287,7 @@ export const invigilationCsv = {
 export const ik = {
   all: ["invigilation"] as const,
   pool: (termId: number | null) => ["invigilation", "pool", termId] as const,
+  unmatched: (examRunId: number) => ["invigilation", "unmatched", examRunId] as const,
   plans: (examRunId: number | null) => ["invigilation", "plans", examRunId] as const,
   plan: (id: number, person: string | null) => ["invigilation", "plan", id, person] as const,
   candidates: (id: number, postKey: string) => ["invigilation", "candidates", id, postKey] as const,

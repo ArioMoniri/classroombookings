@@ -11,6 +11,8 @@ Route                                                              Permission   
 ``POST /program-drafts/{id}/validate?step=&precheck=``             planning.edit   field / step / pre-check issues
 ``POST /program-drafts/{id}/precheck``                             planning.edit   program-scoped Studio pre-check
 ``POST /program-drafts/{id}/paste`` {step, tsv}                    planning.edit   TSV preview, nothing stored
+``GET /program-drafts/copy-sources?q=``                            planning.edit   programmes with classes, per term
+``GET /program-drafts/{id}/copy?program_id=&term_id=``             planning.edit   its courses, draft-shaped (P19-C6)
 ``POST /program-drafts/{id}/commit`` {solve: none | minimal}       planning.edit   one transaction, 30-day undo
 ``GET /program-drafts/{id}/undo``                                  planning.edit   can it be undone, and why not
 ``POST /program-drafts/{id}/undo``                                 planning.edit   archive what the commit created
@@ -33,6 +35,7 @@ from app.api.deps import DB, Planner, Viewer
 from app.importers import normalize as n
 from app.models import Instructor, ProgramDraft, Room, Term
 from app.schemas.program_drafts import CommitIn, DraftCreateIn, DraftPatchIn, PasteIn
+from app.services import program_copy
 from app.services import program_drafts as svc
 from app.services.bookings_perms import load_access
 
@@ -72,6 +75,14 @@ async def list_drafts(
 ) -> dict[str, Any]:
     items = await svc.list_drafts(db, user, mine=mine, term_id=term_id, status=status or None)
     return {"items": items, "total": len(items)}
+
+
+@router.get("/program-drafts/copy-sources")
+async def copy_sources(
+    db: DB, _user: Planner, q: str | None = None, limit: int = Query(default=30, ge=1, le=200)
+) -> dict[str, Any]:
+    """The programmes a draft can start from (P19-C6), newest term first."""
+    return await program_copy.sources(db, q, limit)
 
 
 @router.get("/program-drafts/{draft_id}")
@@ -129,6 +140,16 @@ async def precheck_draft(draft_id: int, db: DB, _user: Planner) -> dict[str, Any
 async def paste(draft_id: int, body: PasteIn, db: DB, _user: Planner) -> dict[str, Any]:
     await _draft(db, draft_id)
     return svc.paste_preview(body.tsv)
+
+
+@router.get("/program-drafts/{draft_id}/copy")
+async def copy_program(draft_id: int, program_id: int, term_id: int, db: DB, _user: Planner) -> dict[str, Any]:
+    """An earlier programme's courses in the draft's own shape. Nothing is stored: the wizard adds and saves them."""
+    d = await _draft(db, draft_id)
+    try:
+        return await program_copy.copy_payload(db, await _term(db, d.term_id), program_id, term_id)
+    except svc.DraftError as exc:
+        raise _raise(exc) from exc
 
 
 @router.post("/program-drafts/{draft_id}/commit", status_code=201)

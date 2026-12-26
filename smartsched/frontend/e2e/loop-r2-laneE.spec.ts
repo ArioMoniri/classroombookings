@@ -21,7 +21,7 @@
  *     npx playwright test e2e/loop-r2-laneE.spec.ts
  */
 import { expect, request as pwRequest, test, type APIRequestContext, type Page } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, login } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, login, settled } from "./helpers";
 import { pinLanguage } from "./language";
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
@@ -45,6 +45,7 @@ interface Run {
 interface Truth {
   broken_count: number;
   exceptions_total: number;
+  exceptions: { cause: string; classes: number }[];
   unplaced: number;
   unplaced_count: number;
   unplaced_list: { id: number; label: string }[];
@@ -147,7 +148,10 @@ test("T-R2-26 · Sorun = broken + accepted exceptions at 1440 and 390; Veri notl
   test.skip(!ctx.termRun, "no finished Bahar term run on this stack (stack.sh runs)");
   const r = ctx.termRun!;
   const summary = await api<{ truth: Truth; data_issues: { issues: number } }>("GET", `/runs/${r.id}/summary`);
-  const want = summary.truth.broken_count + summary.truth.exceptions_total;
+  // round-3 #70 (PR #78): the count shown is the sum of the exception groups listed under it; the backend's
+  // exceptions_total (the rule groups only) stands in only when a stored truth has no groups
+  const groups = summary.truth.exceptions;
+  const want = summary.truth.broken_count + (groups.length ? groups.reduce((a, g) => a + g.classes, 0) : summary.truth.exceptions_total);
   expect(summary.truth.unplaced_list.length).toBe(summary.truth.unplaced_count);
   expect(summary.truth.unplaced_list.length).toBe(summary.truth.unplaced);
   const errors = trackErrors(page);
@@ -375,6 +379,7 @@ test("T-R2-28 · phone timetable: M-02 clean, Taşı… / Kilitle in the sheet f
   await phone.evaluate(() => window.scrollTo(0, 0));
   await phone.getByTestId("calendar-event").first().click();
   await expect(phone.getByTestId("class-inspector")).toBeVisible({ timeout: 20_000 });
+  await settled(phone);
   const vh = phone.viewportSize()!.height;
   for (const tid of ["inspector-move", "inspector-lock"]) {
     const b = (await phone.getByTestId(tid).boundingBox())!;
@@ -605,6 +610,7 @@ test("R2-S-08 · /classes view tabs and the inspector's Yerleşimi açıkla are 
   await phone.locator('[data-testid="calendar-mobile"] [data-testid="calendar-event"]').first().click();
   const why = phone.getByTestId("explain-placement");
   await expect(why).toBeVisible({ timeout: 20_000 });
+  await settled(phone);
   expect((await why.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   // the solver save: in the bottom 40 % and free at every scroll (M-05)
   await phone.goto("/admin/planning#solver");

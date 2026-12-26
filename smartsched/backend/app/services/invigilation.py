@@ -43,6 +43,7 @@ from app.importers import normalize as n
 from app.models import (
     Assignment,
     Booking,
+    CatalogAlias,
     ExamRequest,
     Instructor,
     InvigilationDuty,
@@ -220,6 +221,96 @@ def match_exam_people(owners: Mapping[str, str], instructors: Iterable[Instructo
         key_of.setdefault(hit, key)
     matched = len(owners) - len(unmatched) - len(ambiguous)
     return PeopleMatch(key_of, len(owners), matched, dict(by), unmatched, ambiguous)
+
+
+# ------------------------------------------------------------------------------------- people no instructor answers to
+
+
+async def linked_names(session: AsyncSession) -> dict[str, str]:
+    """Exam-list name -> the canonical name of the instructor it was linked to: :func:`link_person`, and the
+    instructors an admin renamed (``catalog_aliases``, the table the importers read)."""
+    q = (
+        select(CatalogAlias.alias, Instructor.canonical_name)
+        .join(Instructor, Instructor.id == CatalogAlias.target_id)
+        .where(CatalogAlias.entity == "instructor", Instructor.archived.is_(False))
+    )
+    return {str(a): str(c) for a, c in (await session.execute(q)).all()}
+
+
+def _pooled_names(rows: Iterable[InvigilatorPoolMember]) -> set[str]:
+    return {r.canonical_name for r in rows if r.instructor_id is None and r.active}
+
+
+async def unmatched_people(session: AsyncSession, exam_run_id: int) -> dict[str, Any]:
+    """``GET /invigilation/unmatched``: the people the run's exam list names who are neither an instructor record nor
+    in the pool, most exams first, each with the records that share a name word (a suggestion, never applied)."""
+    run = await _exam_run(session, exam_run_id)
+    placed = select(Assignment.exam_request_id).where(Assignment.run_id == run.id, Assignment.archived.is_(False))
+    cells = (await session.execute(select(ExamRequest.instructor_text).where(ExamRequest.id.in_(placed)))).scalars()
+    alias = await linked_names(session)
+    shown: dict[str, str] = {}
+    exams: dict[str, int] = defaultdict(int)
+    for cell in cells:
+        for key, name in person_keys(cell):
+            if key not in alias:
+                shown.setdefault(key, name)
+                exams[key] += 1
+    q = select(Instructor).where(Instructor.archived.is_(False)).order_by(Instructor.canonical_name)
+    instructors = list((await session.execute(q)).scalars())
+    found = match_exam_people({k: k for k in shown}, instructors)
+    pool_q = select(InvigilatorPoolMember).where(
+        (InvigilatorPoolMember.term_id == run.term_id) | (InvigilatorPoolMember.term_id.is_(None))
+    )
+    pooled = _pooled_names((await session.execute(pool_q)).scalars())
+    tokens = [(i, set(name_tokens(i.full_name))) for i in instructors]
+    items: list[dict[str, Any]] = []
+    for reason, keys in (("unmatched", found.unmatched), ("ambiguous", found.ambiguous)):
+        for key in keys:
+            if key in pooled:
+                continue
+            words = {w for w in name_tokens(key) if len(w) > 1}
+            near = sorted(((len(words & t), i) for i, t in tokens if words & t), key=lambda x: (-x[0], x[1].id))
+            items.append(
+                {
+                    "key": key,
+                    "name": shown[key],
+                    "reason": reason,
+                    "exams": exams[key],
+                    "candidates": [{"id": i.id, "name": i.full_name, "title": i.title} for _n, i in near[:5]],
+                }
+            )
+    items.sort(key=lambda x: (-x["exams"], x["key"]))
+    return {"exam_run_id": run.id, "term_id": run.term_id, "total": len(items), "items": items}
+
+
+async def link_person(session: AsyncSession, name: str, instructor_id: int, actor: User) -> dict[str, Any]:
+    """``POST /invigilation/unmatched/link``: the exam list's ``name`` is ``instructor_id`` from now on: for the next
+    plan, the duty calendar and the importers. Audited ``invigilator.link``; linking again moves it."""
+    from app.importers.catalog import remember_alias
+
+    ins = await session.get(Instructor, instructor_id)
+    if ins is None or ins.archived:
+        raise PlanError(404, _t("Öğretim elemanı bulunamadı", f"instructor {instructor_id} not found"))
+    parsed = n.canon_person_name(name)
+    if parsed is None or not parsed.canonical:
+        raise PlanError(422, _t("Bu bir kişi adı değil", "this is not a person's name"))
+    key = parsed.canonical
+    other = (
+        await session.execute(select(Instructor).where(Instructor.canonical_name == key, Instructor.id != ins.id))
+    ).scalar_one_or_none()
+    if other is not None:
+        raise PlanError(
+            409,
+            _t(
+                f"{other.full_name} adıyla bir öğretim elemanı kaydı zaten var",
+                f"there already is an instructor record named {other.full_name}",
+            ),
+        )
+    await remember_alias(session, "instructor", key, ins.id)
+    out = {"key": key, "name": parsed.full_name, "instructor_id": ins.id, "instructor": ins.full_name}
+    await audit.record(session, "invigilator.link", "instructor", ins.id, after=out, actor=actor)
+    await session.commit()
+    return out
 
 
 # ------------------------------------------------------------------------------------------- params
@@ -446,7 +537,10 @@ async def _exam_run(session: AsyncSession, run_id: int) -> ScheduleRun:
 
 
 def _slots(
-    rows: list[Assignment], exams: Mapping[int, ExamRequest], labels: Mapping[int, str]
+    rows: list[Assignment],
+    exams: Mapping[int, ExamRequest],
+    labels: Mapping[int, str],
+    alias: Mapping[str, str],
 ) -> tuple[list[inv.ExamSlot], list[int]]:
     by_exam: dict[int, list[Assignment]] = defaultdict(list)
     for a in rows:
@@ -473,7 +567,7 @@ def _slots(
                     room_ids=tuple(_ints(a.room_ids)),
                     size=int(er.enrolment or 0),
                     invigilators=er.invigilators_requested,
-                    owner_keys=frozenset(k for k, _ in person_keys(er.instructor_text)),
+                    owner_keys=frozenset(alias.get(k, k) for k, _ in person_keys(er.instructor_text)),
                 )
             )
     return out, sorted(set(undated))
@@ -626,10 +720,12 @@ async def build_input(
     }
     rule = inv.StaffingRule(int(p["students_per_invigilator"]), int(p["min_per_room"]), p["max_per_room"])
 
+    alias = await linked_names(session)
+
     def slots_and_posts() -> tuple[list[inv.ExamSlot], list[int], list[inv.Post], list[int]]:
         # CPU only (name normalisation, seat splits) on rows already loaded: off the event loop
         labels = {eid: exam_label(er) for eid, er in exams.items()}
-        slots, undated = _slots(rows, exams, labels)
+        slots, undated = _slots(rows, exams, labels, alias)
         posts, no_room = inv.build_posts(slots, exam_rooms, rule)
         return slots, undated, posts, no_room
 
@@ -687,8 +783,10 @@ async def build_input(
         chosen = [i for i in all_ins if i.id in found.key_of]
     else:
         chosen = []
-    if p["instructor_pool"] == "exam_instructors" and found.exam_people and found.matched < found.exam_people:
-        missed = found.exam_people - found.matched
+    # a person added to the pool by name is in it without an instructor record
+    pooled = len(_pooled_names(rule_rows.values()) & {*found.unmatched, *found.ambiguous})
+    missed = found.exam_people - found.matched - pooled
+    if p["instructor_pool"] == "exam_instructors" and found.exam_people and missed:
         warnings.append(
             {
                 "code": "pool_match",
@@ -807,6 +905,8 @@ async def build_input(
         "matched": found.matched,
         "ambiguous": len(found.ambiguous),
         "unmatched": len(found.unmatched),
+        "pooled": pooled,
+        "missing": missed,
         "by": dict(found.by),
         "instructors": len(all_ins),
         "size": len(people),

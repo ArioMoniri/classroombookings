@@ -3,6 +3,8 @@
 * ``GET /analytics/compare?a=&b=`` - two runs of one term and kind side by side (``app/services/scenario_compare``);
 * ``GET /analytics/heatmap/rooms`` - room x day x period occupancy of a run or the live board
   (``app/services/utilisation``);
+* ``GET /analytics/utilisation`` - booked, used and empty hours of a term per building and room
+  (``app/services/utilisation_report``);
 * ``GET /analytics/heatmap/instructors`` - instructor load of a course run or the published course run.
 
 Every view answers JSON, or CSV with ``format=csv`` (a download with a file name).
@@ -21,6 +23,7 @@ from app.api.deps import DB, CurrentUser, Planner, Viewer
 from app.models import ScheduleRun, Term
 from app.services import scenario_compare as sc
 from app.services import utilisation as util
+from app.services import utilisation_report as report
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -143,6 +146,23 @@ async def room_heatmap(
     if format == "csv":
         src = f"run-{run_id}" if run_id else f"term-{data['term_id']}"
         return _csv(util.room_heatmap_csv(data), f"doluluk-{src}-{group_by}.csv")
+    return data
+
+
+@router.get("/utilisation", response_model=None)
+async def utilisation_report(
+    db: DB,
+    _: Viewer,
+    term_id: int,
+    format: Fmt = "json",  # noqa: A002
+) -> dict[str, Any] | Response:
+    """W3E-13: booked and used hours and empty-room hours of a term per building and room."""
+    try:
+        data = await report.term_report(db, term_id)
+    except util.UtilisationError as exc:
+        raise HTTPException(exc.status, exc.detail) from exc
+    if format == "csv":
+        return _csv(report.report_csv(data), f"derslik-kullanimi-{term_id}.csv")
     return data
 
 

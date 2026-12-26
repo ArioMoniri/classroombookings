@@ -559,6 +559,8 @@ export const AdminUser = z.object({
   role_name: z.string().nullish(),
   department_id: z.number().nullish(),
   department_name: z.string().nullish(),
+  /** further departments of a secretary (`planning.department`), next to `department_id` */
+  extra_department_ids: z.array(z.number()).default([]),
   last_login_at: z.string().nullish(),
   force_password_reset: z.boolean().default(false),
   auth_source: z.string().default("local"),
@@ -578,6 +580,8 @@ export interface UserIn {
   ext?: string | null;
   role_id?: number | null;
   department_id?: number | null;
+  /** omit to leave them unchanged */
+  extra_department_ids?: number[];
   force_password_reset?: boolean;
   password?: string | null;
   is_active?: boolean;

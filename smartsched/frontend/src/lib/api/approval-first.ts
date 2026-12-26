@@ -51,10 +51,15 @@ export const EventPref = z.object({
 });
 export type EventPref = z.infer<typeof EventPref>;
 
-export const NotificationPrefs = z.object({ channels: z.array(ChannelPref), events: z.array(EventPref) });
+/** quiet hours, "HH:MM" institution time (past midnight when `end` is earlier); absent on an older backend */
+export const QuietHours = z.object({ enabled: z.boolean(), start: z.string(), end: z.string() });
+export type QuietHours = z.infer<typeof QuietHours>;
+
+export const NotificationPrefs = z.object({ channels: z.array(ChannelPref), events: z.array(EventPref), quiet: QuietHours.optional() });
 export type NotificationPrefs = z.infer<typeof NotificationPrefs>;
 
 export interface NotificationPrefsIn {
+  quiet?: Partial<QuietHours>;
   channels?: Record<string, boolean>;
   events?: Record<string, Record<string, boolean>>;
 }

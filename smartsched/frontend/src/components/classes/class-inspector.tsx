@@ -19,7 +19,9 @@ import { PERIODS, dayName } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { chipVars } from "@/components/timetable/event-chip";
 import { spanText } from "@/components/timetable/model/check";
+import { ClassEdits } from "./class-edits";
 import { EnrolmentField } from "./enrolment-field";
+import { PreferredRoomsField } from "./preferred-rooms-field";
 import { NotesSection } from "./notes-section";
 
 export interface InspectorProps {
@@ -285,8 +287,9 @@ export function ClassInspector(p: InspectorProps) {
 
         {/* E2EA-F11 / E2EA2-F07: the only "Öğrenci sayısı" editor on a phone and for exams */}
         {mr !== null && !p.readOnly ? (
-          <div className="py-3 hairline-t">
+          <div className="flex flex-col gap-3 py-3 hairline-t">
             <EnrolmentField key={`${p.kind}-${mr}`} kind={p.kind} requestId={mr} value={row?.enrolment ?? a?.size ?? null} />
+            {p.kind === "meetings" && row ? <PreferredRoomsField key={mr} requestId={mr} value={row.req.room_ids} codes={row.req.room_codes} size={size} /> : null}
           </div>
         ) : null}
         {mr !== null ? <NotesSection requestId={mr} notes={row?.req.notes} termId={p.termId} runId={p.runId} /> : null}
@@ -398,13 +401,15 @@ export function ClassInspector(p: InspectorProps) {
           </SectionBlock>
         ) : null}
 
-        {detail.data && !detail.data.history.length && p.runId !== null ? (
+        {detail.data && !detail.data.history.length && !detail.data.edits.length && p.runId !== null ? (
           <SectionBlock title={t("calendar.insp.history")}>
             <p className="type-footnote text-label-2">{t("calendar.insp.noHistory")}</p>
           </SectionBlock>
         ) : null}
-        {detail.data?.history.length ? (
+        {detail.data?.history.length || detail.data?.edits.length ? (
           <SectionBlock title={t("calendar.insp.history")}>
+            {detail.data.edits.length ? <ClassEdits edits={detail.data.edits} runId={p.runId} requestId={mr} readOnly={p.readOnly} /> : null}
+            {detail.data.edits.length && detail.data.history.length ? <p className="type-caption text-label-3">{t("classes.insp.acrossRuns")}</p> : null}
             <ul className="flex flex-col gap-1 type-footnote tabular-nums">
               {detail.data.history.map((h) => (
                 <li key={h.run_id} className={cn("flex items-baseline gap-2", h.run_id === p.runId && "font-semibold")}>

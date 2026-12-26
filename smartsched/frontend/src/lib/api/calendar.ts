@@ -69,6 +69,8 @@ export const IndexAssignment = z.object({
   reasons: z.array(z.string()).default([]),
   tags: z.array(z.string()).default([]),
   needs_pc: z.boolean().default(false),
+  /** the other groups of the same joint lecture (same rooms and time): they move along by default */
+  joint: z.array(z.number()).optional(),
 });
 export type IndexAssignment = z.infer<typeof IndexAssignment>;
 
@@ -193,6 +195,8 @@ export interface MoveItem {
   room_ids?: number[];
   scope?: MoveScope;
   week?: number | null;
+  /** take the other groups of the same joint lecture along (one action, one undo) */
+  together?: boolean;
 }
 
 export const Snapshot = z.object({
@@ -274,9 +278,9 @@ export const calendarApi = {
   index: (runId: number) => request(`/runs/${runId}/calendar-index`, { schema: CalendarIndex }),
   heat: (runId: number, opts: { scale?: "term" | "month"; month?: string; roomId?: number } = {}) =>
     request(`/runs/${runId}/heat`, { query: { scale: opts.scale ?? "term", month: opts.month, room_id: opts.roomId }, schema: Heat }),
-  freeRooms: (runId: number, q: { day: number; start_period: number; end_period: number; weeks?: number[]; min_capacity?: number; tags?: string[]; exclude_assignment_id?: number }) =>
+  freeRooms: (runId: number, q: { day: number; start_period: number; end_period: number; weeks?: number[]; min_capacity?: number; tags?: string[]; exclude_assignment_id?: number; together?: boolean }) =>
     request(`/runs/${runId}/free-rooms`, {
-      query: { day: q.day, start_period: q.start_period, end_period: q.end_period, weeks: q.weeks?.join(","), min_capacity: q.min_capacity, tags: q.tags?.join(","), exclude_assignment_id: q.exclude_assignment_id },
+      query: { day: q.day, start_period: q.start_period, end_period: q.end_period, weeks: q.weeks?.join(","), min_capacity: q.min_capacity, tags: q.tags?.join(","), exclude_assignment_id: q.exclude_assignment_id, together: q.together || undefined },
       schema: FreeRooms,
     }),
   movePreview: (runId: number, aid: number, body: Omit<MoveItem, "aid">) =>

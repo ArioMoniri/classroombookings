@@ -12,7 +12,6 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { AdaptiveContent, AdaptivePopover, AdaptiveTrigger } from "./adaptive-popover";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -23,7 +22,8 @@ import { springs, tween, useReduce } from "@/lib/motion";
 import { dayName } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { coarseHitArea } from "@/components/ui/hit-area";
-import { ChangedMark, DayTimeCell, ModeCell, PinCell, RoomsCell, StudentsCell } from "./class-cells";
+import { ChangedMark, DayTimeCell, ModeCell, PinCell, RoomsCell, StudentsCell, WeeksCell } from "./class-cells";
+import { BulkEdit } from "./bulk-edit";
 import { isPlacementPin } from "./studio-reducer";
 import { EMPTY_FILTERS, QUICK_FILTERS, activeFilterCount, filterClasses, filterOptions, quickCounts, type ClassFilters, type QuickFilter } from "./class-filters";
 import { ConfirmDialog } from "./confirm-dialog";
@@ -62,7 +62,7 @@ export function useIsNarrow(): boolean {
 export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) => void }) {
   const { t, n, locale } = useI18n();
   const params = useSearchParams();
-  const { classes, classesLoading, classesError, rowState, dispatch, store, local, rooms, sentence, rules, meta, refresh, kind } = useStudio();
+  const { classes, classesLoading, classesError, rowState, dispatch, store, local, rooms, sentence, rules, meta, refresh, kind, termWeeks } = useStudio();
   const edits = useClassEdit();
   const reduce = useReduce();
   const narrow = useIsNarrow();
@@ -73,7 +73,8 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [confirmRevertAll, setConfirmRevertAll] = useState(false);
   const [pinOpen, setPinOpen] = useState<number | null>(null);
-  const [setStudents, setSetStudents] = useState("");
+  const [changeOpen, setChangeOpen] = useState(false);
+  const [pasted, setPasted] = useState<string | null>(null);
   const lastClicked = useRef<number | null>(null);
   const search = useRef<HTMLInputElement>(null);
 
@@ -90,6 +91,9 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
   const pinByEvent = useMemo(() => new Map(local.pins.map((p) => [p.event_id, p])), [local.pins]);
   const placedByEvent = useMemo(() => new Map(local.pins.filter(isPlacementPin).map((p) => [p.event_id, p])), [local.pins]);
   const unlockedIds = useMemo(() => new Set(local.pins.filter((p) => p.unlock && !isPlacementPin(p)).map((p) => p.event_id)), [local.pins]);
+  // in the order of the list: a pasted column fills it from the top
+  const sel = [...shown.filter((r) => selected.has(r.id)), ...(shown.length < rows.length ? rows.filter((r) => selected.has(r.id) && !shown.includes(r)) : [])];
+  const bulkContext = useMemo(() => ({ termWeeks: termWeeks.map((w) => w.index), buildings: [...new Set(rooms.map((r) => r.building_code).filter(Boolean))].sort() }), [termWeeks, rooms]);
   const changedRows = rows.filter((r) => r.changed_fields.length > 0);
   const inPlan = rows.filter((r) => r.schedulable && !rowState.excluded.has(r.id)).length;
   const ruleFilter = filters.ruleId !== null ? rules?.rules.find((r) => r.id === filters.ruleId) : undefined;
@@ -120,6 +124,14 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
     dispatch({ type: "setPin", pin: p });
     store.getState().record({ label: t("studio.history.pinned"), undo: () => (prev ? dispatch({ type: "setPin", pin: prev }) : dispatch({ type: "unpin", eventId: p.event_id })), redo: () => dispatch({ type: "setPin", pin: p }) });
     setPinOpen(null);
+  };
+  /** the selected classes in one room, as one undo step; a pinned time stays */
+  const pinAll = (roomId: number) => {
+    const prev = sel.map((r) => ({ id: r.id, pin: pinByEvent.get(r.id) }));
+    const next: Pin[] = prev.map(({ id, pin: p }) => ({ event_id: id, day: p?.day ?? null, start_period: p?.start_period ?? null, room_ids: [roomId] }));
+    const redo = () => next.forEach((p) => dispatch({ type: "setPin", pin: p }));
+    redo();
+    store.getState().record({ label: t("studio.classes.change.done", { n: next.length }), undo: () => prev.forEach(({ id, pin: p }) => dispatch(p ? { type: "setPin", pin: p } : { type: "unpin", eventId: id })), redo });
   };
   const unpin = (id: number) => {
     const prev = pinByEvent.get(id);
@@ -214,11 +226,12 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
       {
         id: "weeks",
         header: () => t("studio.classes.col.weeks"),
-        cell: ({ row }) => {
-          const w = row.original.weeks;
-          return <span className="tabular-nums text-xs">{w.length ? (w.every((x, i) => i === 0 || x === w[i - 1] + 1) ? `${w[0]}–${w[w.length - 1]}` : w.join(",")) : "—"}</span>;
-        },
-        size: 72,
+        cell: ({ row }) => (
+          <ChangedMark row={row.original} group="weeks" onRevert={(f) => void edits.revert(row.original, f)}>
+            <WeeksCell row={row.original} termWeeks={bulkContext.termWeeks} onSave={(p) => save(row.original, p)} />
+          </ChangedMark>
+        ),
+        size: 84,
       },
       {
         id: "students",
@@ -273,7 +286,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shown, selected, rowState, edits.warnings, pinByEvent, placedByEvent, unlockedIds, pinOpen, rooms, sentence, t, locale],
+    [shown, selected, rowState, edits.warnings, pinByEvent, placedByEvent, unlockedIds, pinOpen, rooms, bulkContext, sentence, t, locale],
   );
 
   const table = useReactTable({ data: shown, columns, getCoreRowModel: getCoreRowModel(), getRowId: (r) => String(r.id) });
@@ -332,7 +345,21 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const sel = rows.filter((r) => selected.has(r.id));
+  // Ctrl/⌘+V on the list with classes selected: the column lands in the "Change…" panel for a look first
+  const hasSelection = selected.size > 0;
+  useEffect(() => {
+    if (!hasSelection) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const el = document.activeElement;
+      const text = e.clipboardData?.getData("text/plain") ?? "";
+      if (!text.trim() || (el && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+      e.preventDefault();
+      setPasted(text);
+      setChangeOpen(true);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [hasSelection]);
 
   const filterControls = (
     <>
@@ -597,18 +624,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
           <Button size="sm" variant="outline" onClick={() => include([...selected], t("studio.history.putBack"))}>
             {t("studio.classes.putBack")}
           </Button>
-          <AdaptivePopover>
-            <AdaptiveTrigger render={<Button size="sm" variant="outline" />}>{t("studio.classes.setStudents")}</AdaptiveTrigger>
-            <AdaptiveContent title={t("studio.classes.setStudents")} className="w-56">
-              <label className="grid gap-1 text-sm">
-                <span>{t("studio.classes.col.students")}</span>
-                <Input type="number" min={0} value={setStudents} onChange={(e) => setSetStudents(e.target.value)} />
-              </label>
-              <Button size="sm" disabled={!setStudents} onClick={() => void edits.edit(sel, { enrolment: Number(setStudents) }, t("studio.classes.setStudents"))}>
-                {t("common.apply")}
-              </Button>
-            </AdaptiveContent>
-          </AdaptivePopover>
+          <BulkEdit rows={sel} rooms={rooms} context={bulkContext} open={changeOpen} onOpenChange={(o) => { setChangeOpen(o); if (!o) setPasted(null); }} pasted={pasted} onApply={(items) => edits.editMany(items, t("studio.classes.change.done", { n: items.length }))} onPin={pinAll} />
           <Button size="sm" variant="outline" onClick={() => onMakeRule([...selected])} data-testid="bulk-make-rule">
             {t("studio.classes.makeRule")}
           </Button>
