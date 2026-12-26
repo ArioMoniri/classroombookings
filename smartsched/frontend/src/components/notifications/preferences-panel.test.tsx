@@ -123,8 +123,8 @@ describe("eventGroup", () => {
     state.prefs = { ...base(), quiet: { enabled: false, start: "22:00", end: "07:00" } };
     state.put.mockImplementation(async (b: { quiet?: object }) => {
       const p = state.prefs as NotificationPrefs;
-      p.quiet = { ...p.quiet!, ...b.quiet };
-      return structuredClone(p);
+      state.prefs = { ...p, quiet: { ...p.quiet!, ...b.quiet } }; // a new object: the cache holds the old one
+      return structuredClone(state.prefs);
     });
     renderPanel();
     expect(screen.queryByTestId("pref-quiet-start")).toBeNull();
