@@ -542,7 +542,7 @@ export function BookingsView() {
   ) : null;
 
   return (
-    <div className="flex flex-col gap-4 pb-24 max-lg:has-[[data-testid=multi-tray]]:[&_[data-slot=page-actions]]:hidden print:gap-2 print:pb-0" data-print-area>
+    <div className="flex flex-col gap-4 lg:has-[[data-testid=multi-tray]]:pb-24 max-lg:has-[[data-testid=multi-tray]]:[&_[data-slot=page-actions]]:hidden print:gap-2 print:pb-0" data-print-area>
       <style>{PRINT_CSS}</style>
       <div className="hidden print:block">
         <p className="type-headline">{org.data?.name ?? ""}</p>
@@ -586,8 +586,9 @@ export function BookingsView() {
       <ConflictBanner />
 
       {/* one row: the time and the view in the capsule, the block tabs beside it (they scroll sideways when the row is
-          short). Below lg the capsule is alone and tint-only: the page keeps two blurred bars (blur-budget.ts) */}
-      <div className="sticky top-2 z-30 flex min-w-0 items-center gap-3 print:static" data-testid="bookings-controls">
+          short). Below lg the capsule is alone and tint-only: the page keeps two blurred bars (blur-budget.ts).
+          It rests under the top bar: at top-2 it covered the search and the notifications of a scrolled page */}
+      <div className="sticky top-[calc(var(--shell-top-h)+0.25rem)] z-30 flex min-w-0 items-center gap-3 print:static" data-testid="bookings-controls">
         {compact ? (
           <Toolbar placement="inline" data-print-hide className={cn("h-auto w-full flex-nowrap gap-1 p-1", TINT_ONLY_OVER_CONTENT)} aria-label={t("crbs.toolbar.label")} data-testid="bookings-toolbar">
             {navPrev}

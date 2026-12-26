@@ -27,8 +27,8 @@ describe("phone: at most three blurred surfaces", () => {
 });
 
 describe("phone: whole words and whole targets", () => {
-  it("a tab column is at least its longest word at the default text size", () => {
-    expect(classOf("components/shell/tab-bar.tsx", "grid-flow-col")).toContain("@min-[18rem]:auto-cols-[minmax(min-content,1fr)]");
+  it("a tab column is at least as wide as its label at the default text size", () => {
+    expect(classOf("components/shell/tab-bar.tsx", "grid-flow-col")).toContain("@min-[18rem]:auto-cols-[minmax(max-content,1fr)]");
     expect(classOf("components/shell/tab-bar.tsx", "line-clamp-2")).toContain("@min-[18rem]:[overflow-wrap:normal]");
   });
   it("calendar days are 44 px tall and seven columns fit 44 px each on touch", () => {
@@ -38,6 +38,14 @@ describe("phone: whole words and whole targets", () => {
   });
   it("the wish sheet's two actions share one row on a phone", () => {
     expect(classOf("components/moderation/wish-sheet.tsx", "-bottom-5")).toMatch(/(^| )flex-row flex-wrap /);
+  });
+});
+
+describe("/bookings: the sticky row", () => {
+  // at top-2 it covered the search and the notifications; the sticky header cells of the grid stay below it
+  it("rests under the top bar, above the grid's own sticky cells", () => {
+    expect(classOf("components/bookings/bookings-view.tsx", "sticky top-")).toContain("top-[calc(var(--shell-top-h)+0.25rem)] z-30");
+    expect(read("components/bookings/booking-grid.tsx")).toContain('ref={wrapRef} className="relative isolate"');
   });
 });
 
@@ -63,6 +71,14 @@ describe("sidebar rhythm", () => {
     const src = read("components/shell/sidebar.tsx");
     expect(src).toContain('cn(ROW, "h-7 flex-none pl-9 font-normal text-label-2")');
     expect(src).toContain('collapsed ? "items-center gap-1" : "gap-1"');
+  });
+});
+
+describe("sidebar: the active label in dark", () => {
+  it("the pill is lighter through its colour: motion overwrites an opacity class on a layoutId element", () => {
+    const pill = read("components/shell/sidebar.tsx").split("\n").find((x) => x.includes('layoutId="sidebar-glass-active"')) ?? "";
+    expect(pill).toContain("dark:bg-tint-soft/65");
+    expect(pill).not.toMatch(/opacity-\d/);
   });
 });
 

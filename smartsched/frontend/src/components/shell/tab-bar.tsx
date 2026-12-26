@@ -81,7 +81,7 @@ const ITEM = "relative isolate flex min-h-12 w-full min-w-[min(2.75rem,44px)] fl
  *  off either (MOBILE.md M-09: no ellipsis at 320 or 390): a two-word label takes two centred lines, a long word breaks
  *  (hyphenated where the browser can) instead of ending in "…"; the tab-only words are ≤ 8 letters.
  *  GLISSE-6: "Rezervasyon" broke into "Rezervasy / on" at 390 px. From a 18 rem bar up (a phone at the default text size) a
- *  column is at least as wide as its longest word and no word breaks; larger text keeps the breaking rule above. */
+ *  column is at least as wide as its label, so no word breaks; larger text keeps the breaking rule above. */
 const LABEL = "type-caption min-w-0 max-w-full text-center line-clamp-2 [overflow-wrap:anywhere] hyphens-auto @min-[18rem]:[overflow-wrap:normal] @min-[18rem]:hyphens-none";
 /** the glyph box: 20 px icons (tokens §A3) on one line for every tab, the detached search included */
 const ICON = "relative flex [&_svg]:size-5 [&_svg]:stroke-[1.75]";
@@ -161,7 +161,7 @@ export function TabBar() {
     <div data-slot="tab-bar" className="@container pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] [@media(max-height:500px)]:bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 flex items-center justify-center gap-2 pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] lg:hidden">
       <LayoutGroup id="tab-bar">
         <nav aria-label={t("glass.shell.tabs")} data-glass="chrome" className={cn("glass-chrome [--mat-chrome:var(--mat-thick)] pointer-events-auto min-w-0 flex-1 rounded-full p-1 sm:max-w-md sm:flex-none [@media(max-height:500px)]:p-0", tintOnly && TINT_ONLY_OVER_CONTENT)}>
-          <ul className="grid grid-flow-col auto-cols-[minmax(0,1fr)] items-center gap-0.5 @min-[18rem]:auto-cols-[minmax(min-content,1fr)]">
+          <ul className="grid grid-flow-col auto-cols-[minmax(0,1fr)] items-center gap-0.5 @min-[18rem]:auto-cols-[minmax(max-content,1fr)]">
             {tabs.map((tab) => item(tab.href, t(tab.labelKey), <tab.icon />, tab.href === activeHref, { href: tab.href, count: tab.badge ? badges[tab.badge] : undefined, badge: tab.badge, testId: `tab-${navTestId(tab.href)}` }))}
             {item("more", t("glass.shell.more"), <MoreHorizontal />, moreActive, { onClick: () => setDrawerOpen(true), testId: "open-drawer" })}
           </ul>
