@@ -231,7 +231,7 @@ export const GridPeriod = z.object({
 });
 export type GridPeriod = z.infer<typeof GridPeriod>;
 
-export const GridRoom = z.object({ id: z.number(), name: z.string(), code: z.string(), room_group_id: z.number().nullish(), capacity: z.number().nullish(), owner: z.string().nullish() });
+export const GridRoom = z.object({ id: z.number(), name: z.string(), code: z.string(), room_group_id: z.number().nullish(), capacity: z.number().nullish(), owner: z.string().nullish(), /** #11: the faculty the room is reserved for */ owner_faculty: z.string().nullish() });
 export type GridRoom = z.infer<typeof GridRoom>;
 
 export const Grid = z.object({
@@ -1204,12 +1204,14 @@ export type Me = z.infer<typeof Me>;
 
 /** Same-origin URL for the CSV export (the Next proxy attaches the JWT from the cookie).
  *  FLT R4 #88 / #85: `mine` asks for the caller's own bookings only (no `system.export_bookings` needed). */
-export function exportCsvUrl(q: { term_id?: number; room_group_id?: number; include_cancelled?: boolean; mine?: boolean }): string {
+export function exportCsvUrl(q: { term_id?: number; room_group_id?: number; include_cancelled?: boolean; mine?: boolean; lang?: "tr" | "en" }): string {
   const p = new URLSearchParams();
   if (q.mine) p.set("mine", "1");
   if (q.term_id) p.set("term_id", String(q.term_id));
   if (q.room_group_id != null) p.set("room_group_id", String(q.room_group_id));
   if (q.include_cancelled) p.set("include_cancelled", "true");
+  // #129: the header row and the cells in the language on the screen, not the one saved on the profile
+  if (q.lang) p.set("lang", q.lang);
   const qs = p.toString();
   return `/api/v1/bookings/export.csv${qs ? `?${qs}` : ""}`;
 }
@@ -1313,7 +1315,7 @@ export const useUserSearch = (q: Parameters<typeof crbs.users.search>[0], enable
 export const useUserConstraints = (id: number | null) =>
   useQuery({ queryKey: crbsKeys.constraints(id ?? 0), queryFn: () => crbs.users.constraints(id ?? 0), enabled: id !== null, retry: false });
 export const useDepartments = (enabled = true) => useQuery({ queryKey: crbsKeys.departments, queryFn: () => crbs.departments.list(), enabled, staleTime: 5 * 60_000, retry: false });
-export const useHolidays = (termId?: number) => useQuery({ queryKey: crbsKeys.holidays(termId), queryFn: () => crbs.holidays.list(termId), retry: false });
+export const useHolidays = (termId?: number, enabled = true) => useQuery({ queryKey: crbsKeys.holidays(termId), queryFn: () => crbs.holidays.list(termId), enabled, retry: false });
 export const useRoomGroups = (enabled = true) => useQuery({ queryKey: crbsKeys.groups, queryFn: crbs.roomAdmin.groups, enabled, retry: false });
 export const useAdminRooms = (enabled = true) => useQuery({ queryKey: crbsKeys.adminRooms, queryFn: () => crbs.roomAdmin.rooms(), enabled, retry: false });
 export const useCustomFields = (enabled = true) => useQuery({ queryKey: crbsKeys.fields, queryFn: crbs.roomAdmin.fields, enabled, retry: false });

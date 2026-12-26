@@ -31,7 +31,9 @@ export function HolidaysAdmin() {
   const [termPick, setTermPick] = useState<number | null>(null);
   const termId = termPick ?? sessions.data?.find((s) => s.is_selectable)?.term_id ?? sessions.data?.[0]?.term_id ?? null;
   const term = sessions.data?.find((s) => s.term_id === termId);
-  const list = useHolidays(termId ?? undefined);
+  // the list waits for the term: asked for without one, it showed every term's holidays (each with its "sil") and was
+  // rebuilt when the terms arrived, under an open confirm too, whose focus return then had no button left (T-R2-02)
+  const list = useHolidays(termId ?? undefined, !sessions.isPending);
   const [name, setName] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -57,7 +59,7 @@ export function HolidaysAdmin() {
         </Field>
       </div>
       <Card className="py-0">
-        {list.isLoading ? (
+        {list.isPending ? (
           <Loading className="px-4" />
         ) : (list.data ?? []).length === 0 ? (
           <p className="px-4 py-5 type-callout text-label-2">{t("crbs.holidays.none")}</p>

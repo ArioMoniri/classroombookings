@@ -6,19 +6,20 @@
  *
  * `assistant`: a slot at the top of the group for the AI helper's "Yardımcıya sor" row (components/shell/ask-helper.tsx).
  */
-import { Accessibility, ListChecks, Megaphone, RotateCcw } from "lucide-react";
+import { Accessibility, ListChecks, Megaphone, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { BareButton } from "@/components/ui/button";
+import { useEffect, useRef, type ReactNode } from "react";
+import { BareButton, IconButton } from "@/components/ui/button";
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useWelcomeRestart } from "@/lib/api/welcome";
 import { useI18n } from "@/lib/i18n/provider";
+import { focusWhenSettled } from "@/lib/focus-when-settled";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui";
 import { itemKey } from "./content";
 import { buildSteps } from "./model";
-import { useChecklistModel, useWelcomeData } from "./checklist/checklist-list";
+import { useChecklistActions, useChecklistModel, useWelcomeData } from "./checklist/checklist-list";
 import { openWhatsNew, useWelcomeStore } from "./welcome-store";
 
 /** Restart (POST /welcome/restart, then the sheet; the tour alone when the sheet is switched off) and open the checklist. */
@@ -115,6 +116,16 @@ export function DrawerWelcomeRows({ onNavigate, assistant, part = "all" }: { onN
   const hydrated = useHydrated();
   const actions = useWelcomeActions();
   const model = useChecklistModel();
+  const { hide } = useChecklistActions();
+  // #128: once the server has hidden the list, the card and its × are gone; the focus goes to the Yardım row that
+  // brings the list back, never to <body>
+  const hiding = useRef(false);
+  const hidden = !!model?.hidden;
+  useEffect(() => {
+    if (!hiding.current || !hidden) return;
+    hiding.current = false;
+    focusWhenSettled(() => document.querySelector<HTMLElement>("[data-checklist-return]"));
+  }, [hidden]);
   // the helper row (`assistant`) keeps the Yardım group even when the guide is off
   if (!hydrated || (!model && !actions.available && !assistant)) return null;
   const run = (fn: () => void) => () => {
@@ -126,10 +137,11 @@ export function DrawerWelcomeRows({ onNavigate, assistant, part = "all" }: { onN
   const row = "flex min-h-11 w-full items-center gap-2.5 rounded-md px-2.5 text-left type-callout font-medium text-label-1 outline-hidden hover:bg-fill-3 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.75] [&_svg]:text-label-2";
   const checklist =
       model && !model.hidden ? (
+        <div className="relative">
         <BareButton onClick={run(actions.openChecklist)} className={cn(row, "min-h-[92px] flex-col items-stretch justify-center gap-1.5 rounded-xl bg-fill-3 px-3")} data-testid="drawer-checklist" aria-label={t("welcome.check.pillLabel", { done: model.done, total: model.total })}>
           <span aria-hidden className="flex items-center justify-between type-headline">
             <span>{t("welcome.check.title")}</span>
-            <span className="tabular-nums">
+            <span className="mr-8 tabular-nums">
               {model.done} / {model.total}
             </span>
           </span>
@@ -142,6 +154,19 @@ export function DrawerWelcomeRows({ onNavigate, assistant, part = "all" }: { onN
             </span>
           ) : null}
         </BareButton>
+        <IconButton
+          label={t("welcome.check.dismiss")}
+          size="sm"
+          className="absolute top-0 right-0 size-11 text-label-3 hover:text-label-1"
+          onClick={() => {
+            hiding.current = true;
+            hide();
+          }}
+          data-testid="drawer-checklist-hide"
+        >
+          <X className="size-3.5" aria-hidden />
+        </IconButton>
+        </div>
       ) : null;
   if (part === "checklist") return checklist ? <div className="flex flex-col px-2 pb-2" data-testid="drawer-welcome-checklist">{checklist}</div> : null;
   return (
@@ -155,7 +180,7 @@ export function DrawerWelcomeRows({ onNavigate, assistant, part = "all" }: { onN
         </BareButton>
       ) : null}
       {model && model.hidden ? (
-        <BareButton onClick={run(actions.openChecklist)} className={row} data-testid="help-checklist">
+        <BareButton onClick={run(actions.openChecklist)} className={row} data-checklist-return="" data-testid="help-checklist">
           <ListChecks aria-hidden /> {t("welcome.help.checklistCount", { done: model.done, total: model.total })}
         </BareButton>
       ) : null}

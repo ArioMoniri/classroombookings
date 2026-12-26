@@ -262,6 +262,20 @@ describe("#37 a head count above every room", () => {
   });
 });
 
+describe("#129 the server's own list of the largest rooms", () => {
+  it("shows it although the search left every too_small row out of the results", async () => {
+    const big = (code: string, name: string, room_id: number, capacity: number) => ({ room_id, code, name, building: "A", capacity, exam_capacity: 0, tags: [], status: "too_small", reason: { tr: `${capacity} kişilik`, en: `${capacity} seats` } });
+    api.search.mockResolvedValue(ok([], { largest: [big("A204", "A 204", 11, 156), big("C201", "C 201", 12, 126)] }));
+    const user = mount();
+    await pickBaharDate();
+    fireEvent.change(screen.getByTestId("fr-headcount"), { target: { value: "200" } });
+    await user.click(screen.getByTestId("fr-search"));
+    const rows = within(await screen.findByTestId("fr-largest")).getAllByRole("listitem");
+    expect(rows.map((r) => r.getAttribute("data-testid"))).toEqual(["fr-room-A204", "fr-room-C201"]);
+    expect(rows[0]).toHaveTextContent("156 kişilik");
+  });
+});
+
 describe("#91 the room link is a 44 × 44 target on touch (MOBILE.md M-02)", () => {
   it("carries the coarse-pointer min width as well as the min height; the text stays left-aligned", async () => {
     const { ROOM_LINK_CLASS } = await import("./find-room-view");

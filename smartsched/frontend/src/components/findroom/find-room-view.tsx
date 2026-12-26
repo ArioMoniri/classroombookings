@@ -37,7 +37,7 @@ import { errorText, pickLang, useFacets, useMyRequests, useRecentSearches, w1Key
 import { intlLocale, type MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
-import { altWhyQuery, asRequestable, buildQuery, calendarRefusal, clockDefaults, emptyForm, regridForm, firstFreeDate, formFromRecent, isFeatureMiss, largestTooSmall, ownRequestFor, buildingLabel, periodOptions, recentParts, roomHref, SHOWN, slotsFor, spanRefusal, whyQuery, wholeSpan, type FindForm, type FormError, type TimeMode, type WhenMode } from "./find-room-model";
+import { altWhyQuery, asRequestable, buildQuery, calendarRefusal, clockDefaults, emptyForm, regridForm, firstFreeDate, formFromRecent, isFeatureMiss, largestRooms, ownRequestFor, buildingLabel, periodOptions, recentParts, roomHref, SHOWN, slotsFor, spanRefusal, whyQuery, wholeSpan, type FindForm, type FormError, type TimeMode, type WhenMode } from "./find-room-model";
 import { BareButton } from "@/components/shell/bare-button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -579,7 +579,7 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
   // FLT R2 #33: the term the result was found in (the API resolves it from the date); the current term until then
   const resultTerm = result.term_id ?? termId;
   // FLT R2 #37 (F-03 S08): nothing fits the head count: the three largest rooms and a split hint instead of a bare "none"
-  const largest = !free.length && headcount > 0 ? largestTooSmall(results) : [];
+  const largest = !free.length && headcount > 0 ? largestRooms(result) : [];
   // FLT R2 #35: the room page on the searched date (the result's first date)
   const roomDate = result.slots[0]?.date ?? null;
   const linkFor = (roomId: number, date: string | null) => (canViewRoom ? roomHref(roomId, date) : null);
@@ -634,7 +634,7 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
               <Card variant="plain" className="w-full gap-0 overflow-hidden py-0">
                 <ul data-testid="fr-largest">
                   {largest.map((r, i) => (
-                    <ResultRow key={r.room_id} row={r} rank={i + 1} multi={multi} headcount={headcount} opening={false} href={linkFor(r.room_id, roomDate)} />
+                    <ResultRow key={r.room_id} row={r} rank={i + 1} multi={false} headcount={headcount} opening={false} href={linkFor(r.room_id, roomDate)} />
                   ))}
                 </ul>
               </Card>

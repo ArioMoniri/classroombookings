@@ -509,7 +509,7 @@ UNDO_REFUSALS = {
         "An import is running; try again when it has finished.",
     ),
     "bookings_moved": (
-        "Bu içe aktarma rezervasyonları başka odaya taşıdı; geri alınamaz. Rezervasyonları takvimden düzenleyin.",
+        "Bu içe aktarma rezervasyonları başka dersliğe taşıdı; geri alınamaz. Rezervasyonları takvimden düzenleyin.",
         "This import moved bookings to another room, so it cannot be undone. Edit the bookings in the calendar.",
     ),
     "later_edits": (

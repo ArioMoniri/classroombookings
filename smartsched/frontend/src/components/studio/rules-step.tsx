@@ -268,7 +268,7 @@ export function RulesStep({ builderPrefill, onBuilderConsumed }: { builderPrefil
                       tokens={null}
                       fallback={t("studio.pin.sentence", { cls: classLabel(p.event_id), where })}
                       source="ADMIN"
-                      subLabel={t("studio.pin.fromClassList")}
+                      subLabel={p.reason ? `${t("studio.pin.fromClassList")} · “${p.reason}”` : t("studio.pin.fromClassList")}
                       hardness="hard"
                       weight={5}
                       readOnly

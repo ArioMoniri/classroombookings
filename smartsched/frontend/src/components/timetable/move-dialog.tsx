@@ -16,6 +16,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { calendarApi, useFreeRooms, type FreeRoom, type MoveScope } from "@/lib/api/calendar";
 import { useI18n } from "@/lib/i18n/provider";
+import { ordinalWeek } from "@/lib/i18n/turkish";
 import { PERIODS, PERIODS_PER_DAY, dayName, formatDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { FloatingPanel } from "./floating-panel";
@@ -29,6 +30,14 @@ export interface ScopeValue {
   week: number;
   /** leave the other groups of the joint lecture where they are (default: they move along) */
   alone?: boolean;
+}
+
+/** The room of a move's toast, with the weeks the move touched (round-3 #67: "D 105, 3. hafta", "D 105, 3. haftadan
+ * itibaren"); the desktop calendar and the phone say the same. */
+export function scopedRoomName(model: Pick<CalendarModel, "roomById">, room: number, scope: ScopeValue, t: ReturnType<typeof useI18n>["t"], locale: string): string {
+  const name = model.roomById.get(room)?.name ?? "";
+  if (scope.scope === "week") return `${name}, ${ordinalWeek(scope.week, locale === "tr" ? "tr" : "en")}`;
+  return scope.scope === "from" ? `${name}, ${t("calendar.move.fromWeekOn", { n: scope.week })}` : name;
 }
 
 /**

@@ -34,7 +34,7 @@ import { MonthHeat, TermHeat } from "./heat-lenses";
 import { EventMenu, eventIn, useEventMenu } from "./event-menu";
 import { MobileCalendar } from "./mobile-calendar";
 import { TimetableNoAccess } from "./no-access";
-import { MoveDialog, MovePopover, type PendingMove, type ScopeValue } from "./move-dialog";
+import { MoveDialog, MovePopover, scopedRoomName, type PendingMove, type ScopeValue } from "./move-dialog";
 import { BrokenRulesBanner } from "@/components/runs/broken-banner";
 import { ConflictBanner } from "@/components/conflicts/conflict-banner";
 import { QuickCreate, type CreateRequest } from "./quick-create";
@@ -63,7 +63,6 @@ import { StaleVeil, useDeferredView } from "./stale-veil";
 import { WeekScrubber } from "./week-scrubber";
 import { BareButton } from "@/components/shell/bare-button";
 import { focusClassChip } from "./focus-chip";
-import { ordinalWeek } from "@/lib/i18n/turkish";
 
 const ALLDAY_H = 22;
 const ROOM_SORT_LABEL = { "code-asc": "cizelge.roomSort.codeAsc", "code-desc": "cizelge.roomSort.codeDesc", "cap-desc": "cizelge.roomSort.capDesc", "cap-asc": "cizelge.roomSort.capAsc" } as const satisfies Record<RoomSort, string>;
@@ -352,8 +351,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   const commit = useCallback(
     async (ev: CalEvent, target: { room: number; day: number; sp: number; ep: number }, scope: ScopeValue, extra: PendingMove["extra"] = [], forceReason?: string) => {
       // the toast names the weeks a scoped move touched (round-3 #67: "PHAR 240 §1 → B 406, 3. hafta taşındı")
-      const scopeText = scope.scope === "week" ? ordinalWeek(scope.week, locale === "tr" ? "tr" : "en") : scope.scope === "from" ? t("calendar.move.fromWeekOn", { n: scope.week }) : "";
-      const roomName = `${model?.roomById.get(target.room)?.name ?? ""}${scopeText ? `, ${scopeText}` : ""}`;
+      const roomName = model ? scopedRoomName(model, target.room, scope, t, locale) : "";
       const items = [
         { aid: ev.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: ev.a.rooms.length > 1 && target.room === ev.room ? ev.a.rooms : [target.room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week, together: !scope.alone },
         ...extra.map((x) => ({ aid: x.ev.a.id, day: x.target.day, start_period: x.target.sp, end_period: x.target.ep, room_ids: [x.target.room], scope: "all" as const, together: true })),
