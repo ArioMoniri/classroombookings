@@ -923,12 +923,20 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
         }
     elif code == "core":
         names = ", ".join(lab(i) for i in ids[:6]) + (" ..." if len(ids) > 6 else "")
+        k, n_sets = int(p.get("set") or 1), int(p.get("sets") or 1)
+        enough = [lab(int(i)) for i in _as_list(p.get("enough_event_ids"))[:4]]
         out = {
             "tr": f"Bu dersler birlikte yerleştirilemiyor: {names}. Birinin saatini, dersliğini veya kilidini "
             "değiştirin.",
             "en": f"These classes cannot all be placed together: {names}. Change the time, room or lock of one "
             "of them.",
         }
+        if n_sets > 1:  # several minimal conflict sets: every one needs a change, a shared class solves all
+            out["tr"] = f"Çakışma grubu {k}/{n_sets}. {out['tr']}"
+            out["en"] = f"Conflict group {k} of {n_sets}. {out['en']}"
+        if enough:
+            out["tr"] += f" Yalnız birini değiştirmek yeter: {', '.join(enough)}."
+            out["en"] += f" Changing just one of these is enough: {', '.join(enough)}."
     elif code == "no_core":
         out = {
             "tr": "Çizelge çıkmıyor ve çakışan dersler süre içinde ayrıştırılamadı. Süreyi uzatın veya daha kısa "
