@@ -1333,6 +1333,16 @@ POD_DIAG = (
     + POD_STATUS_PY.lstrip("\n") + "PODCI_STATUS\necho\n"
     + f"python3 - /var/lib/smartsched-ci {FAILED_GATE_TAIL} <<'PODCI_PY' 2>&1 | head -c 12500\n"
     + POD_FAILED_GATES_PY.lstrip("\n") + "PODCI_PY\necho\n"
+    # why the CI worker ended (run #256 was "requeued after an interrupted worker"; the [pod-ci] lines below never say
+    # why): systemd's own lines about the unit, what the worker wrote outside its log format (a traceback), the kernel's
+    # out-of-memory kills and the memory now
+    "echo '==== CI worker'; "
+    "journalctl _PID=1 UNIT=smartsched-ci-worker.service -n 12 --no-pager -o short-iso 2>&1 | cut -c1-220 | tail -12; "
+    "journalctl _SYSTEMD_UNIT=smartsched-ci-worker.service -n 300 --no-pager -o cat 2>&1 | grep -v '\\[pod-ci\\]' "
+    "| cut -c1-220 | tail -12; "
+    "journalctl -k --since '-6h' --no-pager -o short-iso 2>&1 "
+    "| grep -iE 'out of memory|oom-kill|killed process' | cut -c1-260 | tail -6; "
+    "free -m 2>&1 | cut -c1-90; "
     # owners/modes of the deploy checkout (git refuses a checkout owned by another user) and its .env
     "stat -c '%U %a %n' /opt/smartsched/src /opt/smartsched/src/.git /opt/smartsched/src/smartsched/deploy/.env 2>&1; "
     "systemctl list-timers 'smartsched-*' --no-pager 2>&1 | head -8; "
