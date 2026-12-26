@@ -61,6 +61,7 @@ Licences: pattern references only; no code copied. Components are from `componen
 | `booking.slot_display.default_view_desktop` | str | `grid_day` | `grid_day`, `grid_room_week`, `free_slots`, `quick` | what `/bookings` opens on at ≥ 1024 px |
 | `booking.slot_display.default_view_phone` | str | `free_slots` | `free_slots`, `room_day`, `quick` | what `/bookings` opens on at < 640 px (never a multi-room grid, M-08) |
 | `booking.slot_display.quick_span` | int | `1` | 1–3 | max periods one quick reservation may cover (quick-reserve.md §4.1 "Süre") |
+| `booking.slot_display.min_length` | int | `1` | 1–8, in the unit | the shortest booking. Not only a display choice: `POST /bookings`, series and selections refuse a shorter span (409 `min_length`); planners (`planning.edit`), imports and moves are not held to it. 1 = no minimum |
 | `booking.slot_display.user_override` | bool | `true` | | users may change density and their default view in Görünüm (their own, localStorage + profile) |
 
 Resolution (one pure function `resolveSlotDisplay(org, user, viewport)`, unit-tested): user override (if allowed) →
