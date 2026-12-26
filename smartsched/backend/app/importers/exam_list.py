@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass, field
 from datetime import date as date_
 from datetime import datetime, time
@@ -14,9 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.safe_files import run_isolated
 from app.importers import normalize as n
+from app.importers.adopt import is_hand_made, seed_snapshot
 from app.importers.catalog import Catalog
+from app.importers.exam_identity import ExamKeys, facts, match_exams, needs_new_key, rekey_file_rules
 from app.importers.identity import TIME_SHADOW, plain
-from app.importers.planning_list import _META, _merge
+from app.importers.planning_list import _META, _merge, _program_key
 from app.importers.preference_rules import TextCell, sync_text_preferences
 from app.importers.report import ImportReport
 from app.importers.settings import importer_settings
@@ -72,19 +73,6 @@ class ExamRow:
         # zeros typed inconsistently)
         code = n.course_key(self.course_code)
         return f"{code}:{self.date.isoformat()}:{self.start_time:%H%M}"
-
-    @property
-    def fingerprint(self) -> str:
-        parts = [
-            self.course_code or "",
-            n.tr_casefold(self.program or ""),
-            ",".join(map(str, self.class_years)),
-            str(self.date),
-            str(self.start_time),
-            str(self.end_time),
-            n.tr_casefold(self.instructor or ""),
-        ]
-        return hashlib.sha1("|".join(parts).encode("utf-8")).hexdigest()[:16]
 
 
 @dataclass
@@ -196,7 +184,8 @@ async def import_exam_list(
     term_kind: str = "FINAL",
     on_conflict: str = "keep",
 ) -> ImportReport:
-    """Import / re-import an exam list. Rows are matched by ``source_key``; what an admin edited since the previous
+    """Import / re-import an exam list. Rows are matched by course, programme, date and
+    occurrence (:mod:`app.importers.exam_identity`); what an admin edited since the previous
     import (an ``imported_snapshots`` row ``entity = exam`` holds the imported values, written by every import) is
     kept, also an archived row. A field the file changed too is a conflict: kept (``on_conflict="keep"``) or taken
     (``"take"``), listed in ``extra.conflicts`` with the admin's, the file's and the previous import's value (RF-06,
@@ -214,30 +203,54 @@ async def import_exam_list(
         report.skip(row, reason, detail)
     cat = Catalog(session, report)
     term = await cat.term(term_code, name=term_name, kind=term_kind, week_count=3)
-    existing = {
-        e.source_key: e
-        for e in (await session.execute(select(ExamRequest).where(ExamRequest.term_id == term.id))).scalars()
-    }
+    existing = list((await session.execute(select(ExamRequest).where(ExamRequest.term_id == term.id))).scalars())
     for r in parsed.rows:
         # rooms named only in a later row's definitive column must exist before earlier rows resolve their
         # requested venue, or a second import of the same file "changes" those rows (as the planning list does)
         await cat.room_ids(r.definitive.room_codes, create=True)
-    snaps = await _exam_snapshots(session, [e.id for e in existing.values()])
+    snaps = await _exam_snapshots(session, [e.id for e in existing])
     # RF-15: rows imported before RF-06 have no (or only partial) stored import values: rebuilt from the audit log
-    evidence = await _edit_evidence(
-        session, term_code, [e.id for e in existing.values() if not _complete(snaps.get(e.id))]
-    )
+    evidence = await _edit_evidence(session, term_code, [e.id for e in existing if not _complete(snaps.get(e.id))])
     rebuilt = {"from_audit": 0, "edited_unknown": 0}
     conflicts: list[dict[str, Any]] = []
     unchanged = 0
     to_snapshot: list[tuple[ExamRequest, dict[str, Any]]] = []
-    seen_fp: dict[str, int] = {}
-    seen_keys: set[str] = set()
+    # which stored exam each row is: course, programme, date and occurrence (app.importers.exam_identity)
+    program_keys: list[str] = []
+    row_facts = []
+    for r in parsed.rows:
+        prog = await cat.program(r.program, await cat.faculty(r.faculty))
+        program_keys.append(_program_key(r.program, prog))
+        row_facts.append(
+            facts(
+                {
+                    "course_code": r.course_code,
+                    "program_id": prog.id if prog else None,
+                    "date": r.date,
+                    "_start_time": plain(r.start_time),
+                    "_end_time": plain(r.end_time),
+                    "class_years": r.class_years,
+                    "instructor_text": r.instructor,
+                },
+                row=r.row,
+            )
+        )
+    matched = match_exams(
+        [
+            (e, facts(_imported_values(e, snaps.get(e.id), evidence.get(e.id)), archived=e.archived, row=e.id))
+            for e in existing
+        ],
+        row_facts,
+    )
+    keys = ExamKeys(term_code, {e.source_key for e in existing if e.source_key})
+    renamed: dict[str, str] = {}
+    seen_ids: set[int] = set()
+    exam_snaps = {("exam", k): v for k, v in snaps.items()}
     merge_groups: dict[str, int] = {}
     venue_rows = 0
     text_rows: list[tuple[ExamRequest, ExamRow]] = []
     partial_rows = 0
-    for r in parsed.rows:
+    for i_row, r in enumerate(parsed.rows):
         for w in r.warnings:
             # owner report 2026-11-02 item 5: an exam's written time that covers a period only partly is expected
             # (exam lists are not on the period grid; the exam keeps its time and occupies every period it touches):
@@ -258,10 +271,12 @@ async def import_exam_list(
         for person in n.split_person_names(r.instructor):
             if n.non_person_reason(person) is None:
                 await cat.instructor(person)
-        occ = seen_fp.get(r.fingerprint, 0)
-        seen_fp[r.fingerprint] = occ + 1
-        key = f"EX:{term_code}:{r.fingerprint}#{occ}"
-        seen_keys.add(key)
+        ex = matched.get(i_row)
+        key = ex.source_key if ex is not None else None
+        if key is None or needs_new_key(key):
+            key = keys.new(r.course_code or "", program_keys[i_row], r.date.isoformat() if r.date else None)
+            if ex is not None and ex.source_key:
+                renamed[ex.source_key] = key
         mk = f"{term_code}:{r.merge_key}" if r.merge_key else None
         if mk:
             merge_groups[mk] = merge_groups.get(mk, 0) + 1
@@ -308,18 +323,20 @@ async def import_exam_list(
             source_row_index=r.row,
             archived=False,
         )
-        ex = existing.get(key)
         if ex is None:
             ex = ExamRequest(**fields)
             session.add(ex)
-            existing[key] = ex
             report.created["exam_requests"] += 1
             to_snapshot.append((ex, fields))
         else:
+            seen_ids.add(ex.id)
             if ex.status == "LOCKED" and status != "LOCKED":
                 fields.pop("status")  # never downgrade a planner lock
             snap = snaps.get(ex.id)
-            if ex.id in evidence:
+            if is_hand_made(ex.source_key):  # typed by hand: what was typed counts as the planner's edit (L740)
+                seed_snapshot(session, exam_snaps, "exam", ex.id, _typed_values(ex, fields))
+                snap = snaps[ex.id] = exam_snaps[("exam", ex.id)]
+            elif ex.id in evidence:
                 snap = _rebuild_snapshot(session, ex, fields, snap, evidence.pop(ex.id), rebuilt)
                 if snap is not None:
                     snaps[ex.id] = snap
@@ -336,8 +353,9 @@ async def import_exam_list(
                 unchanged += 1
         report.rows_imported += 1
         text_rows.append((ex, r))
-    for skey, ex in existing.items():
-        if skey and skey not in seen_keys and not ex.archived:
+    for ex in existing:
+        # an exam typed by hand is never in a file: a list import keeps it, as the planning list keeps sections
+        if ex.source_key and ex.id not in seen_ids and not ex.archived and not is_hand_made(ex.source_key):
             ex.archived = True
             report.updated["exam_requests_archived"] += 1
             snap = snaps.get(ex.id)
@@ -380,6 +398,7 @@ async def import_exam_list(
         for ex, r in text_rows
         if r.venue.raw
     ]
+    await rekey_file_rules(session, term.id, "exam-list", renamed)
     report.extra["preferences"] = await sync_text_preferences(
         session, term, cat, cells, origin="exam-list", kind="exam", filename=report.filename, sheet=parsed.sheet_name
     )
@@ -405,6 +424,29 @@ def _snapshot_values(fields: dict[str, Any]) -> dict[str, Any]:
     """The imported content of one exam row as ``imported_snapshots.values`` (times under ``_start_time`` /
     ``_end_time``, as the planning list keeps them)."""
     return {TIME_SHADOW.get(k, k): plain(v) for k, v in fields.items() if k not in _SNAPSHOT_SKIP}
+
+
+def _imported_values(ex: ExamRequest, snap: ImportedSnapshot | None, evidence: dict[str, Any] | None) -> dict[str, Any]:
+    """What the last import said about a stored exam: its snapshot, else the audit log's old values, else the row."""
+    keys = ("course_code", "program_id", "date", "start_time", "end_time", "class_years", "instructor_text")
+    current = {TIME_SHADOW.get(k, k): plain(getattr(ex, k)) for k in keys}
+    logged = {k: v for k, v in (evidence or {}).items() if v != _UNKNOWN}
+    return {**current, **logged, **((snap.values or {}) if snap is not None else {})}
+
+
+def _typed_values(ex: ExamRequest, fields: dict[str, Any]) -> dict[str, Any]:
+    """Snapshot values that know nothing a person typed into a hand-made exam: a blank or default stays as it is (the
+    file fills it), anything else counts as edited."""
+    defaults = {"needs_room": True}
+    follows_file = {"status", "course_code"}
+    out: dict[str, Any] = {}
+    for k in fields:
+        if k in _SNAPSHOT_SKIP:
+            continue
+        cur = plain(getattr(ex, k))
+        blank = cur in (None, "", [], False) or defaults.get(k) == cur or k in follows_file
+        out[TIME_SHADOW.get(k, k)] = cur if blank else None
+    return out
 
 
 #: RF-15: the import value of a field an admin edited without the old value in the audit log (never equal to a

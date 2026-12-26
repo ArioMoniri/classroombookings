@@ -806,7 +806,7 @@ async def _import_fast(
         )
     from app.importers.exam_list import import_exam_list
 
-    return await import_exam_list(session, path, term_code, filename=name)
+    return await import_exam_list(session, path, term_code, filename=name, on_conflict=on_conflict)
 
 
 async def commit(
