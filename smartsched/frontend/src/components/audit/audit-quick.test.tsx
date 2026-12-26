@@ -19,7 +19,7 @@ vi.mock("@/lib/api/client", async (orig) => ({
       state.queries.push(Object.fromEntries(Object.entries(opts.query ?? {}).filter(([k, v]) => ["from", "to", "action"].includes(k) && v !== undefined)));
       return { items: [], next_cursor: null };
     }
-    if (path === "/users") return [];
+    if (path === "/users") return { items: [], total: 0 };
     return { terms: [], room_groups: [], display: {}, date_patterns: {} };
   },
 }));

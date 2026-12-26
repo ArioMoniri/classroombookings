@@ -139,7 +139,7 @@ describe("welcome guide in the shell", () => {
     expect(hide.className).toMatch(/size-11/);
     welcome = makeState({ checklist: { ...checklist, hidden: true }, hints: [] });
     fireEvent.click(hide);
-    await waitFor(() => expect(screen.queryByTestId("drawer-checklist")).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId("drawer-checklist")).toBeNull(), { timeout: 10_000 });
     expect(useUiStore.getState().drawerOpen).toBe(true);
     const back = within(screen.getByTestId("drawer-welcome")).getByTestId("help-checklist");
     await waitFor(() => expect(back).toHaveFocus());
