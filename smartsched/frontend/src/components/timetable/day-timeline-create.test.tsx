@@ -56,3 +56,59 @@ describe("DayTimeline: a click on a free slot opens quick-create", () => {
     expect(ro.onCreate).not.toHaveBeenCalled();
   });
 });
+
+describe("DayTimeline: the keyboard does what the pointer does", () => {
+  const row = model.rooms.findIndex((r) => r.id === 3);
+  const name = () => {
+    const id = screen.getByTestId("day-timeline").getAttribute("aria-activedescendant")!;
+    return document.getElementById(id)?.getAttribute("aria-label");
+  };
+  const press = (key: string, extra: Record<string, unknown> = {}) => fireEvent.keyDown(screen.getByTestId("day-timeline"), { key, ...extra });
+
+  it("starts on the first class, steps over a class, and Enter opens a class or creates on a free slot", () => {
+    const p = renderTimeline();
+    expect(name()).toBe("MAT 101 §2");
+    press("Enter");
+    expect(p.onOpen).toHaveBeenCalledWith(expect.objectContaining({ room: 3, sp: 7 }));
+    press("ArrowRight");
+    expect(name()).toContain(model.rooms[row]!.name);
+    press("Enter");
+    expect(p.onCreate).toHaveBeenCalledWith(expect.objectContaining({ column: expect.objectContaining({ room: 3 }), sp: 10, ep: 10 }));
+    press("ArrowLeft");
+    expect(name()).toBe("MAT 101 §2");
+  });
+
+  it("Space picks a class up, the arrows carry it with the live check read out, Space puts it down", () => {
+    const p = renderTimeline();
+    press(" ");
+    press("ArrowLeft");
+    press("ArrowLeft");
+    expect(p.onAnnounce).toHaveBeenLastCalledWith(expect.stringContaining("MAT 101 §2"));
+    expect(p.onMove).not.toHaveBeenCalled();
+    press(" ");
+    expect(p.onMove).toHaveBeenCalledTimes(1);
+    expect(p.onMove.mock.calls[0]![0].target).toEqual({ room: 3, day: 1, sp: 5, ep: 7 });
+  });
+
+  it("Esc puts it back and stays inside the grid; a read-only timetable cannot pick up or create", () => {
+    const p = renderTimeline();
+    const outside = vi.fn();
+    window.addEventListener("keydown", outside);
+    press(" ");
+    press("ArrowLeft");
+    outside.mockClear();
+    press("Escape");
+    window.removeEventListener("keydown", outside);
+    expect(outside).not.toHaveBeenCalled();
+    press("Enter"); // on the class again, nothing in hand
+    expect(p.onMove).not.toHaveBeenCalled();
+    expect(p.onOpen).toHaveBeenCalledTimes(1);
+    cleanup();
+    const ro = renderTimeline(true);
+    press(" ");
+    press("ArrowRight");
+    press("Enter");
+    expect(ro.onMove).not.toHaveBeenCalled();
+    expect(ro.onCreate).not.toHaveBeenCalled();
+  });
+});

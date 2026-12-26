@@ -7539,7 +7539,6 @@
     },
     "gaps": {
       "title": "Bilinen eksikler",
-      "dayView": "Çizelgenin gün zaman çizgisinde dersler arasında klavyeyle gezilemez. Aynı dersler hafta görünümünde ve Tüm dersler sayfasında klavyeyle açılır.",
       "files": "Dışa aktarılan Excel, PDF ve takvim dosyaları erişilebilirlik için denetlenmedi.",
       "screenReader": "Arayüz ekran okuyucularla bütün olarak denenmedi; sorun bildirmeniz bize yol gösterir."
     },

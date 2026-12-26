@@ -7540,7 +7540,6 @@
     },
     "gaps": {
       "title": "Known gaps",
-      "dayView": "In the timetable's day timeline you cannot move between classes with the keyboard. The same classes open with the keyboard in the week view and on the All classes page.",
       "files": "Exported Excel, PDF and calendar files have not been checked for accessibility.",
       "screenReader": "The whole interface has not been tested with screen readers; your reports help us find problems."
     },
