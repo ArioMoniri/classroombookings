@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
-import { ResetDialog } from "./reset-dialog";
+import { ResetDialog, resetToastId } from "./reset-dialog";
 
 const sonner = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast: sonner }));
@@ -46,6 +46,14 @@ describe("ResetDialog · the typed word reaches the server (FLT R5 #111)", () =>
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toEqual({ scope: "all", value: null, reason: "round 5 check", confirm_word: "sıfırla" });
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  it("the 'Geri al' toast has an id made of the reset's own id, so undoing it elsewhere can take it away", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(row, 201)));
+    renderAll();
+    fireEvent.change(screen.getByTestId("reset-word"), { target: { value: "SIFIRLA" } });
+    fireEvent.click(screen.getByTestId("reset-confirm"));
+    await waitFor(() => expect(sonner.success).toHaveBeenCalledWith("Sıfırlandı", expect.objectContaining({ id: resetToastId(row.id) })));
   });
 
   it("a 422 reset_word_mismatch reads under the field, keeps the dialog open and the focus on the word; no toast", async () => {
