@@ -7,7 +7,7 @@
  */
 import { createStore } from "zustand/vanilla";
 import type { ProposedConstraint } from "@/lib/api/schemas";
-import type { Precheck, ProposedSectionEdit, Unparsed } from "@/lib/api/studio-schemas";
+import type { ClassRow, MeetingPatch, Precheck, ProposedSectionEdit, Unparsed } from "@/lib/api/studio-schemas";
 import type { Op } from "./studio-history";
 import { initialStudioState, studioReducer, type StudioAction, type StudioState } from "./studio-reducer";
 
@@ -65,6 +65,8 @@ export interface StudioStoreState {
   redo: () => Promise<string | null>;
   /** rule id → the id it got when an undo or redo made it again */
   ruleIds: Record<number, number>;
+  /** a class change a fix made in this draft, offered for the term's data (./fix-for-everyone.tsx) */
+  fixOffer: { rows: ClassRow[]; patch: MeetingPatch; label: string } | null;
   precheck: Precheck | null;
   checking: boolean;
   precheckError: string | null;
@@ -101,6 +103,7 @@ export function createStudioStore() {
     past: [],
     future: [],
     ruleIds: {},
+    fixOffer: null,
     record: (e) => set((s) => ({ past: [...s.past.slice(-HISTORY_LIMIT + 1), e], future: [], changeTick: s.changeTick + 1 })),
     undo: async () => {
       const e = get().past.at(-1);

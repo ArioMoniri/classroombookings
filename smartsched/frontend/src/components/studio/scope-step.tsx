@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveTerm } from "@/components/shell/term-switcher";
+import { pairLang } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { formatDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -178,8 +179,9 @@ export function ScopeStep({ onKind }: { onKind: (k: "COURSE" | "EXAM") => void }
         <div className="rounded-xl bg-fill-3 p-4 edge-hairline">
           {/* one loading signal, no zero counts while counting (review 2026-10-15 §2 "Loading states") */}
           <p className="type-body text-label-1" aria-live="polite" data-testid="scope-sentence">
+            {/* one exam can hold several requests: the server's sentence says both */}
             {/* the selected term's summary is not in yet (a term switch): count, never "0 derslikte" (round-1 R1-S-21) */}
-            {(classesLoading && !classes) || summary.rooms === null ? t("studio.scope.counting") : t("studio.scope.sentence", { n: summary.classesIn, rooms: summary.rooms, weeks: summary.weekCount })}
+            {(classesLoading && !classes) || summary.rooms === null ? t("studio.scope.counting") : kind === "EXAM" && summaryData ? summaryData.sentence[pairLang(locale)] : t("studio.scope.sentence", { n: summary.classesIn, rooms: summary.rooms, weeks: summary.weekCount })}
           </p>
           {(classesLoading && !classes) || summary.rooms === null ? (
             <Skeleton className="mt-1.5 h-3.5 w-2/3 rounded-sm" />

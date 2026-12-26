@@ -873,6 +873,9 @@
     },
     "check": {
       "scopeDraft": "Applied to this draft only; the term's data is unchanged.",
+      "everyone": "For everyone too",
+      "everyoneAsk": "The term's data changes for {n, plural, one {# class} other {# classes}}; every draft sees it.",
+      "everyoneDo": "Write to the term's data",
       "scopeTerm": "Saved to the term's data (every draft sees it).",
       "fixStale": "The draft changed meanwhile, so the list was checked again. Pick the fix again if it is still needed.",
       "applying": "Applying…",
@@ -1010,6 +1013,7 @@
       "must": "Must",
       "try": "Try to",
       "weeks": "Weeks",
+      "examPill": "{n, plural, one {# exam} other {# exams}} ({r, plural, one {# request} other {# requests}})",
       "pill": "{n, plural, one {# class} other {# classes}}",
       "shortcut": "Ctrl/⌘ + Enter",
       "h": {

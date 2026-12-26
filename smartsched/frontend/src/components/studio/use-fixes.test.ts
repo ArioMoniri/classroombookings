@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api/endpoints";
-import { fixScopeKey } from "./use-fixes";
+import type { ClassRow, Fix } from "@/lib/api/studio-schemas";
+import { classChange, fixScopeKey } from "./use-fixes";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -19,5 +20,13 @@ describe("pre-check fixes (Review follow-ups: version guard, applied.scope)", ()
     expect(fixScopeKey({ scope: "draft" })).toBe("studio.check.scopeDraft");
     expect(fixScopeKey({ scope: "term" })).toBe("studio.check.scopeTerm");
     expect(fixScopeKey({})).toBe("studio.check.scopeDraft");
+  });
+
+  it("offers the term's data only what the fix changed on classes, never an unlock (L320)", () => {
+    const rows = [{ id: 1 }, { id: 2 }, { id: 3 }] as ClassRow[];
+    const fix = (type: string, payload: Record<string, unknown>) => ({ option: "x", label: { tr: "x", en: "x" }, action: { type, payload } }) as unknown as Fix;
+    expect(classChange(fix("meeting_update", { request_ids: [1, 3], patch: { enrolment: 40, locked: false } }), rows)).toEqual({ rows: [rows[0], rows[2]], patch: { enrolment: 40 } });
+    expect(classChange(fix("meeting_update", { request_ids: [1], patch: { locked: false } }), rows)).toBeNull();
+    expect(classChange(fix("exclude", { request_ids: [1] }), rows)).toBeNull();
   });
 });

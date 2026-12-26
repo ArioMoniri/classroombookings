@@ -111,7 +111,7 @@ export function useClassEdit() {
         record(label ?? t("studio.history.classEdited"), [{ type: "classes", items: undoItems }], [{ type: "classes", items }], { undo: () => send(undoItems), redo: () => send(items) });
       return ok;
     },
-    [send, record, store, t],
+    [send, record, t],
   );
   const edit = useCallback((rows: ClassRow[], patch: MeetingPatch, label?: string) => editMany(rows.map((row) => ({ row, patch })), label), [editMany]);
 
@@ -122,7 +122,7 @@ export function useClassEdit() {
       patchCache((rows) => rows.map((r) => (r.id === row.id ? fresh : r)));
       record(t("studio.history.reverted"), [{ type: "classes", items: [{ id: row.id, patch: current }] }], null, { undo: () => send([{ id: row.id, patch: current }]), redo: () => api.studio.revert(row.id, fields ? [...fields] : undefined).then((r) => patchCache((rows) => rows.map((x) => (x.id === r.id ? r : x)))) });
     },
-    [patchCache, send, record, store, t],
+    [patchCache, send, record, t],
   );
 
   const revertAll = useCallback(

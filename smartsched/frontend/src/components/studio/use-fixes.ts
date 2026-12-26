@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { HttpError } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
 import { sk } from "@/lib/api/studio-hooks";
-import type { Fix, PrecheckItem } from "@/lib/api/studio-schemas";
+import type { ClassRow, Fix, MeetingPatch, PrecheckItem } from "@/lib/api/studio-schemas";
 import { useI18n } from "@/lib/i18n/provider";
 import { restoreDraft } from "./studio-history";
 import { localFromDraft } from "./studio-reducer";
@@ -18,11 +18,21 @@ export function fixScopeKey(applied: Record<string, unknown>): "studio.check.sco
   return applied.scope === "term" ? "studio.check.scopeTerm" : "studio.check.scopeDraft";
 }
 
+/** What a fix changed on the classes themselves (their dersliks, tags, seats), for the "everyone too" offer; unlocking
+ *  stays in the draft, as the server keeps it. */
+export function classChange(fix: Fix, classes: readonly ClassRow[]): { rows: ClassRow[]; patch: MeetingPatch } | null {
+  if (fix.action.type !== "meeting_update") return null;
+  const { patch = {}, request_ids: ids } = fix.action.payload as { patch?: Record<string, unknown>; request_ids?: unknown };
+  const kept = Object.fromEntries(Object.entries(patch).filter(([k]) => k !== "locked" && k !== "status")) as MeetingPatch;
+  const rows = Array.isArray(ids) ? classes.filter((c) => ids.map(Number).includes(c.id)) : [];
+  return rows.length && Object.keys(kept).length ? { rows, patch: kept } : null;
+}
+
 /** Apply a pre-check fix into the draft (exclusion, class edit, per-draft rule switch) and undo it. */
 export function useApplyFix() {
   const { t, locale } = useI18n();
   const qc = useQueryClient();
-  const { termId, kind, store, dispatch, flush, refresh, record } = useStudio();
+  const { termId, kind, store, dispatch, flush, refresh, classes, record } = useStudio();
   const [busy, setBusy] = useState<string | null>(null);
 
   const apply = useCallback(
@@ -53,7 +63,8 @@ export function useApplyFix() {
             }
           },
         });
-        toast.success(t("studio.check.fixed", { label }), { description: t(fixScopeKey(res.applied)), action: { label: t("common.undo"), onClick: () => void store.getState().undo() }, duration: 8000 });
+        const change = classChange(fix, classes ?? []);
+        toast.success(t("studio.check.fixed", { label }), { description: t(fixScopeKey(res.applied)), cancel: change ? { label: t("studio.check.everyone"), onClick: () => store.setState({ fixOffer: { ...change, label } }) } : undefined, action: { label: t("common.undo"), onClick: () => void store.getState().undo() }, duration: 8000 });
         return true;
       } catch (e) {
         if (e instanceof HttpError && e.status === 409) {
@@ -68,7 +79,7 @@ export function useApplyFix() {
         setBusy(null);
       }
     },
-    [flush, store, record, termId, kind, dispatch, qc, refresh, locale, t],
+    [flush, store, classes, record, termId, kind, dispatch, qc, refresh, locale, t],
   );
 
   return { apply, busy };
