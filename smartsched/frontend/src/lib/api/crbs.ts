@@ -1315,7 +1315,7 @@ export const useUserSearch = (q: Parameters<typeof crbs.users.search>[0], enable
 export const useUserConstraints = (id: number | null) =>
   useQuery({ queryKey: crbsKeys.constraints(id ?? 0), queryFn: () => crbs.users.constraints(id ?? 0), enabled: id !== null, retry: false });
 export const useDepartments = (enabled = true) => useQuery({ queryKey: crbsKeys.departments, queryFn: () => crbs.departments.list(), enabled, staleTime: 5 * 60_000, retry: false });
-export const useHolidays = (termId?: number) => useQuery({ queryKey: crbsKeys.holidays(termId), queryFn: () => crbs.holidays.list(termId), retry: false });
+export const useHolidays = (termId?: number, enabled = true) => useQuery({ queryKey: crbsKeys.holidays(termId), queryFn: () => crbs.holidays.list(termId), enabled, retry: false });
 export const useRoomGroups = (enabled = true) => useQuery({ queryKey: crbsKeys.groups, queryFn: crbs.roomAdmin.groups, enabled, retry: false });
 export const useAdminRooms = (enabled = true) => useQuery({ queryKey: crbsKeys.adminRooms, queryFn: () => crbs.roomAdmin.rooms(), enabled, retry: false });
 export const useCustomFields = (enabled = true) => useQuery({ queryKey: crbsKeys.fields, queryFn: crbs.roomAdmin.fields, enabled, retry: false });

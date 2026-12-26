@@ -444,7 +444,9 @@ test("T-R2-29 · Studio steps 2–3 and the solver tab on the phone: M-02 clean,
   await phone.waitForTimeout(1000);
   await assertTouch(phone);
   expect(await m02All(phone)).toEqual([]);
-  const inputs = await phone.evaluate(() => [...document.querySelectorAll<HTMLInputElement>("main input")].filter((i) => i.checkVisibility()).map((i) => ({ id: i.id || i.type, fs: parseFloat(getComputedStyle(i).fontSize) })));
+  // MOBILE M-03 is about fields one types into: the page holds all planning cards since #5, and their switches carry a
+  // hidden 1 x 1 px checkbox
+  const inputs = await phone.evaluate(() => [...document.querySelectorAll<HTMLInputElement>("main input:not([type=checkbox]):not([type=radio]):not([type=hidden])")].filter((i) => i.checkVisibility()).map((i) => ({ id: i.id || i.type, fs: parseFloat(getComputedStyle(i).fontSize) })));
   expect(inputs.length).toBeGreaterThanOrEqual(3);
   expect(inputs.filter((i) => i.fs < 16)).toEqual([]);
   const weights = await phone.locator('[data-testid^="weight-"]').allInnerTexts();

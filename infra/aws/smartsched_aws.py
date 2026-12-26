@@ -1337,7 +1337,13 @@ POD_DIAG = (
     # why): systemd's own lines about the unit, what the worker wrote outside its log format (a traceback), the kernel's
     # out-of-memory kills and the memory now
     "echo '==== CI worker'; "
-    "journalctl _PID=1 UNIT=smartsched-ci-worker.service -n 12 --no-pager -o short-iso 2>&1 | cut -c1-220 | tail -12; "
+    # (the worker's timer starts an idle worker every 5 minutes: its three lines per start are left out)
+    "journalctl _PID=1 UNIT=smartsched-ci-worker.service --since '-36h' --no-pager -o short-iso 2>&1 "
+    "| grep -vE 'Starting |Finished |Deactivated successfully' | cut -c1-220 | tail -12; "
+    # what the system's automatic updates did (run #256's worker got a SIGTERM at 06:35, no memory kill)
+    "journalctl -u apt-daily-upgrade.service --since '-36h' --no-pager -o short-iso 2>&1 | cut -c1-200 | tail -6; "
+    "grep -E '^(Start-Date|Upgrade|Install)' /var/log/apt/history.log 2>&1 | cut -c1-260 | tail -6; "
+    "command -v needrestart 2>&1 || echo 'needrestart: not installed'; "
     "journalctl _SYSTEMD_UNIT=smartsched-ci-worker.service -n 300 --no-pager -o cat 2>&1 | grep -v '\\[pod-ci\\]' "
     "| cut -c1-220 | tail -12; "
     "journalctl -k --since '-6h' --no-pager -o short-iso 2>&1 "

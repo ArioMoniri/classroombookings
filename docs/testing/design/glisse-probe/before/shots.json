@@ -1,0 +1,762 @@
+[
+ {
+  "name": "01-login-anon-desktop-dark.png",
+  "route": "/login",
+  "settled": true,
+  "path": "/login",
+  "dark": true,
+  "load": 17.57
+ },
+ {
+  "name": "01-login-anon-desktop-light.png",
+  "route": "/login",
+  "settled": true,
+  "path": "/login",
+  "dark": false,
+  "load": 17.36
+ },
+ {
+  "name": "01-login-anon-phone-dark.png",
+  "route": "/login",
+  "settled": true,
+  "path": "/login",
+  "dark": true,
+  "load": 18.17
+ },
+ {
+  "name": "01-login-anon-phone-light.png",
+  "route": "/login",
+  "settled": true,
+  "path": "/login",
+  "dark": false,
+  "load": 16.61
+ },
+ {
+  "name": "02-dashboard-admin-desktop-dark.png",
+  "route": "/dashboard",
+  "settled": true,
+  "path": "/dashboard",
+  "dark": true,
+  "load": 19.03
+ },
+ {
+  "name": "02-dashboard-admin-desktop-light.png",
+  "route": "/dashboard",
+  "settled": true,
+  "path": "/dashboard",
+  "dark": false,
+  "load": 19.93
+ },
+ {
+  "name": "02-dashboard-admin-phone-dark.png",
+  "route": "/dashboard",
+  "settled": true,
+  "path": "/dashboard",
+  "dark": true,
+  "load": 19.47
+ },
+ {
+  "name": "02-dashboard-admin-phone-light.png",
+  "route": "/dashboard",
+  "settled": true,
+  "path": "/dashboard",
+  "dark": false,
+  "load": 19.38
+ },
+ {
+  "name": "02-my-bookings-academician-desktop-dark.png",
+  "route": "/my-bookings",
+  "settled": true,
+  "path": "/my-bookings",
+  "dark": true,
+  "load": 18.95
+ },
+ {
+  "name": "02-my-bookings-academician-desktop-light.png",
+  "route": "/my-bookings",
+  "settled": true,
+  "path": "/my-bookings",
+  "dark": false,
+  "load": 19.47
+ },
+ {
+  "name": "02-my-bookings-academician-phone-dark.png",
+  "route": "/my-bookings",
+  "settled": true,
+  "path": "/my-bookings",
+  "dark": true,
+  "load": 19.28
+ },
+ {
+  "name": "02-my-bookings-academician-phone-light.png",
+  "route": "/my-bookings",
+  "settled": true,
+  "path": "/my-bookings",
+  "dark": false,
+  "load": 19.22
+ },
+ {
+  "name": "03-reserve-academician-desktop-dark.png",
+  "route": "/reserve",
+  "settled": false,
+  "path": "/reserve",
+  "dark": true,
+  "load": 19.11
+ },
+ {
+  "name": "03-reserve-academician-desktop-light.png",
+  "route": "/reserve",
+  "settled": false,
+  "path": "/reserve",
+  "dark": false,
+  "load": 19.12
+ },
+ {
+  "name": "03-reserve-academician-phone-dark.png",
+  "route": "/reserve",
+  "settled": false,
+  "path": "/reserve",
+  "dark": true,
+  "load": 18.79
+ },
+ {
+  "name": "03-reserve-academician-phone-light.png",
+  "route": "/reserve",
+  "settled": false,
+  "path": "/reserve",
+  "dark": false,
+  "load": 19.02
+ },
+ {
+  "name": "03-reserve-admin-desktop-dark.png",
+  "route": "/reserve",
+  "settled": false,
+  "path": "/reserve",
+  "dark": true,
+  "load": 19.51
+ },
+ {
+  "name": "03-reserve-admin-desktop-light.png",
+  "route": "/reserve",
+  "settled": false,
+  "path": "/reserve",
+  "dark": false,
+  "load": 19.21
+ },
+ {
+  "name": "03-reserve-admin-phone-dark.png",
+  "route": "/reserve",
+  "settled": false,
+  "path": "/reserve",
+  "dark": true,
+  "load": 18.99
+ },
+ {
+  "name": "03-reserve-admin-phone-light.png",
+  "route": "/reserve",
+  "settled": false,
+  "path": "/reserve",
+  "dark": false,
+  "load": 19.51
+ },
+ {
+  "name": "04-bookings-academician-desktop-dark.png",
+  "route": "/bookings",
+  "settled": true,
+  "path": "/bookings",
+  "dark": true,
+  "load": 18.88
+ },
+ {
+  "name": "04-bookings-academician-desktop-light.png",
+  "route": "/bookings",
+  "settled": true,
+  "path": "/bookings",
+  "dark": false,
+  "load": 18.42
+ },
+ {
+  "name": "04-bookings-academician-phone-dark.png",
+  "route": "/bookings",
+  "settled": true,
+  "path": "/bookings",
+  "dark": true,
+  "load": 18.73
+ },
+ {
+  "name": "04-bookings-academician-phone-light.png",
+  "route": "/bookings",
+  "settled": true,
+  "path": "/bookings",
+  "dark": false,
+  "load": 18.79
+ },
+ {
+  "name": "04-bookings-admin-desktop-dark.png",
+  "route": "/bookings",
+  "settled": true,
+  "path": "/bookings",
+  "dark": true,
+  "load": 18.49
+ },
+ {
+  "name": "04-bookings-admin-desktop-light.png",
+  "route": "/bookings",
+  "settled": true,
+  "path": "/bookings",
+  "dark": false,
+  "load": 18.86
+ },
+ {
+  "name": "04-bookings-admin-phone-dark.png",
+  "route": "/bookings",
+  "settled": true,
+  "path": "/bookings",
+  "dark": true,
+  "load": 18.55
+ },
+ {
+  "name": "04-bookings-admin-phone-light.png",
+  "route": "/bookings",
+  "settled": true,
+  "path": "/bookings",
+  "dark": false,
+  "load": 18.77
+ },
+ {
+  "name": "05-my-classes-academician-desktop-dark.png",
+  "route": "/my-classes",
+  "settled": true,
+  "path": "/my-classes",
+  "dark": true,
+  "load": 18.72
+ },
+ {
+  "name": "05-my-classes-academician-desktop-light.png",
+  "route": "/my-classes",
+  "settled": true,
+  "path": "/my-classes",
+  "dark": false,
+  "load": 19.45
+ },
+ {
+  "name": "05-my-classes-academician-phone-dark.png",
+  "route": "/my-classes",
+  "settled": true,
+  "path": "/my-classes",
+  "dark": true,
+  "load": 18.63
+ },
+ {
+  "name": "05-my-classes-academician-phone-light.png",
+  "route": "/my-classes",
+  "settled": true,
+  "path": "/my-classes",
+  "dark": false,
+  "load": 18.72
+ },
+ {
+  "name": "05-timetable-admin-desktop-dark.png",
+  "route": "/timetable",
+  "settled": true,
+  "path": "/timetable",
+  "dark": true,
+  "load": 19.4
+ },
+ {
+  "name": "05-timetable-admin-desktop-light.png",
+  "route": "/timetable",
+  "settled": true,
+  "path": "/timetable",
+  "dark": false,
+  "load": 19
+ },
+ {
+  "name": "05-timetable-admin-phone-dark.png",
+  "route": "/timetable",
+  "settled": true,
+  "path": "/timetable",
+  "dark": true,
+  "load": 19.45
+ },
+ {
+  "name": "05-timetable-admin-phone-light.png",
+  "route": "/timetable",
+  "settled": true,
+  "path": "/timetable",
+  "dark": false,
+  "load": 19.4
+ },
+ {
+  "name": "06-moderation-me-academician-desktop-dark.png",
+  "route": "/moderation/me",
+  "settled": true,
+  "path": "/moderation/me",
+  "dark": true,
+  "load": 19.38
+ },
+ {
+  "name": "06-moderation-me-academician-desktop-light.png",
+  "route": "/moderation/me",
+  "settled": true,
+  "path": "/moderation/me",
+  "dark": false,
+  "load": 24.18
+ },
+ {
+  "name": "06-moderation-me-academician-phone-dark.png",
+  "route": "/moderation/me",
+  "settled": true,
+  "path": "/moderation/me",
+  "dark": true,
+  "load": 22.9
+ },
+ {
+  "name": "06-moderation-me-academician-phone-light.png",
+  "route": "/moderation/me",
+  "settled": true,
+  "path": "/moderation/me",
+  "dark": false,
+  "load": 23.44
+ },
+ {
+  "name": "06-moderation-me-admin-desktop-dark.png",
+  "route": "/moderation/me",
+  "settled": true,
+  "path": "/moderation/me",
+  "dark": true,
+  "load": 23.67
+ },
+ {
+  "name": "06-moderation-me-admin-desktop-light.png",
+  "route": "/moderation/me",
+  "settled": true,
+  "path": "/moderation/me",
+  "dark": false,
+  "load": 23.27
+ },
+ {
+  "name": "06-moderation-me-admin-phone-dark.png",
+  "route": "/moderation/me",
+  "settled": true,
+  "path": "/moderation/me",
+  "dark": true,
+  "load": 23.61
+ },
+ {
+  "name": "06-moderation-me-admin-phone-light.png",
+  "route": "/moderation/me",
+  "settled": true,
+  "path": "/moderation/me",
+  "dark": false,
+  "load": 23.61
+ },
+ {
+  "name": "07-profile-academician-desktop-dark.png",
+  "route": "/profile",
+  "settled": true,
+  "path": "/profile",
+  "dark": true,
+  "load": 20.03
+ },
+ {
+  "name": "07-profile-academician-desktop-light.png",
+  "route": "/profile",
+  "settled": true,
+  "path": "/profile",
+  "dark": false,
+  "load": 19.58
+ },
+ {
+  "name": "07-profile-academician-phone-dark.png",
+  "route": "/profile",
+  "settled": true,
+  "path": "/profile",
+  "dark": true,
+  "load": 19.29
+ },
+ {
+  "name": "07-profile-academician-phone-light.png",
+  "route": "/profile",
+  "settled": true,
+  "path": "/profile",
+  "dark": false,
+  "load": 20.39
+ },
+ {
+  "name": "07-setup-admin-desktop-dark.png",
+  "route": "/admin",
+  "settled": true,
+  "path": "/admin",
+  "dark": true,
+  "load": 23.37
+ },
+ {
+  "name": "07-setup-admin-desktop-light.png",
+  "route": "/admin",
+  "settled": true,
+  "path": "/admin",
+  "dark": false,
+  "load": 23.14
+ },
+ {
+  "name": "07-setup-admin-phone-dark.png",
+  "route": "/admin",
+  "settled": true,
+  "path": "/admin",
+  "dark": true,
+  "load": 21.86
+ },
+ {
+  "name": "07-setup-admin-phone-light.png",
+  "route": "/admin",
+  "settled": true,
+  "path": "/admin",
+  "dark": false,
+  "load": 22.38
+ },
+ {
+  "name": "08-admin-ai-admin-desktop-dark.png",
+  "route": "/admin/ai",
+  "settled": true,
+  "path": "/admin/ai",
+  "dark": true,
+  "load": 19.18
+ },
+ {
+  "name": "08-admin-ai-admin-desktop-light.png",
+  "route": "/admin/ai",
+  "settled": true,
+  "path": "/admin/ai",
+  "dark": false,
+  "load": 19.18
+ },
+ {
+  "name": "08-admin-ai-admin-phone-dark.png",
+  "route": "/admin/ai",
+  "settled": true,
+  "path": "/admin/ai",
+  "dark": true,
+  "load": 19.83
+ },
+ {
+  "name": "08-admin-ai-admin-phone-light.png",
+  "route": "/admin/ai",
+  "settled": true,
+  "path": "/admin/ai",
+  "dark": false,
+  "load": 19.77
+ },
+ {
+  "name": "08-find-room-academician-desktop-dark.png",
+  "route": "/find-room",
+  "settled": true,
+  "path": "/find-room",
+  "dark": true,
+  "load": 19.61
+ },
+ {
+  "name": "08-find-room-academician-desktop-light.png",
+  "route": "/find-room",
+  "settled": true,
+  "path": "/find-room",
+  "dark": false,
+  "load": 19.38
+ },
+ {
+  "name": "08-find-room-academician-phone-dark.png",
+  "route": "/find-room",
+  "settled": true,
+  "path": "/find-room",
+  "dark": true,
+  "load": 19.74
+ },
+ {
+  "name": "08-find-room-academician-phone-light.png",
+  "route": "/find-room",
+  "settled": true,
+  "path": "/find-room",
+  "dark": false,
+  "load": 19.72
+ },
+ {
+  "name": "09-catalog-courses-admin-desktop-dark.png",
+  "route": "/admin/catalog/courses",
+  "settled": true,
+  "path": "/admin/catalog/courses",
+  "dark": true,
+  "load": 19.99
+ },
+ {
+  "name": "09-catalog-courses-admin-desktop-light.png",
+  "route": "/admin/catalog/courses",
+  "settled": true,
+  "path": "/admin/catalog/courses",
+  "dark": false,
+  "load": 20.34
+ },
+ {
+  "name": "09-catalog-courses-admin-phone-dark.png",
+  "route": "/admin/catalog/courses",
+  "settled": true,
+  "path": "/admin/catalog/courses",
+  "dark": true,
+  "load": 20.24
+ },
+ {
+  "name": "09-catalog-courses-admin-phone-light.png",
+  "route": "/admin/catalog/courses",
+  "settled": true,
+  "path": "/admin/catalog/courses",
+  "dark": false,
+  "load": 19.99
+ },
+ {
+  "name": "09-rooms-academician-desktop-dark.png",
+  "route": "/rooms",
+  "settled": true,
+  "path": "/rooms",
+  "dark": true,
+  "load": 20.22
+ },
+ {
+  "name": "09-rooms-academician-desktop-light.png",
+  "route": "/rooms",
+  "settled": true,
+  "path": "/rooms",
+  "dark": false,
+  "load": 20.06
+ },
+ {
+  "name": "09-rooms-academician-phone-dark.png",
+  "route": "/rooms",
+  "settled": true,
+  "path": "/rooms",
+  "dark": true,
+  "load": 20.18
+ },
+ {
+  "name": "09-rooms-academician-phone-light.png",
+  "route": "/rooms",
+  "settled": true,
+  "path": "/rooms",
+  "dark": false,
+  "load": 20.28
+ },
+ {
+  "name": "10-date-popover-academician-desktop-dark.png",
+  "route": "/bookings",
+  "settled": true,
+  "overlay": true,
+  "path": "/bookings",
+  "dark": true,
+  "load": 19.42
+ },
+ {
+  "name": "10-date-popover-academician-desktop-light.png",
+  "route": "/bookings",
+  "settled": true,
+  "overlay": true,
+  "path": "/bookings",
+  "dark": false,
+  "load": 19.63
+ },
+ {
+  "name": "10-date-popover-academician-phone-dark.png",
+  "route": "/bookings",
+  "settled": true,
+  "overlay": true,
+  "path": "/bookings",
+  "dark": true,
+  "load": 20.53
+ },
+ {
+  "name": "10-date-popover-academician-phone-light.png",
+  "route": "/bookings",
+  "settled": true,
+  "overlay": true,
+  "path": "/bookings",
+  "dark": false,
+  "load": 20.53
+ },
+ {
+  "name": "10-dialog-admin-desktop-dark.png",
+  "route": "/admin/rooms?tab=rooms",
+  "settled": true,
+  "overlay": true,
+  "path": "/admin/rooms",
+  "dark": true,
+  "load": 18.73
+ },
+ {
+  "name": "10-dialog-admin-desktop-light.png",
+  "route": "/admin/rooms?tab=rooms",
+  "settled": true,
+  "overlay": true,
+  "path": "/admin/rooms",
+  "dark": false,
+  "load": 19.4
+ },
+ {
+  "name": "10-dialog-admin-phone-dark.png",
+  "route": "/admin/rooms?tab=rooms",
+  "settled": true,
+  "overlay": true,
+  "path": "/admin/rooms",
+  "dark": true,
+  "load": 20.39
+ },
+ {
+  "name": "10-dialog-admin-phone-light.png",
+  "route": "/admin/rooms?tab=rooms",
+  "settled": true,
+  "overlay": true,
+  "path": "/admin/rooms",
+  "dark": false,
+  "load": 19.31
+ },
+ {
+  "name": "11-sheet-academician-desktop-dark.png",
+  "route": "/moderation/me",
+  "settled": true,
+  "overlay": true,
+  "path": "/moderation/me",
+  "dark": true,
+  "load": 20.13
+ },
+ {
+  "name": "11-sheet-academician-desktop-light.png",
+  "route": "/moderation/me",
+  "settled": true,
+  "overlay": true,
+  "path": "/moderation/me",
+  "dark": false,
+  "load": 20.92
+ },
+ {
+  "name": "11-sheet-academician-phone-dark.png",
+  "route": "/moderation/me",
+  "settled": true,
+  "overlay": true,
+  "path": "/moderation/me",
+  "dark": true,
+  "load": 20.67
+ },
+ {
+  "name": "11-sheet-academician-phone-light.png",
+  "route": "/moderation/me",
+  "settled": true,
+  "overlay": true,
+  "path": "/moderation/me",
+  "dark": false,
+  "load": 20.93
+ },
+ {
+  "name": "11-sheet-admin-desktop-dark.png",
+  "route": "/admin/catalog/courses",
+  "settled": true,
+  "overlay": true,
+  "path": "/admin/catalog/courses",
+  "dark": true,
+  "load": 20.86
+ },
+ {
+  "name": "11-sheet-admin-desktop-light.png",
+  "route": "/admin/catalog/courses",
+  "settled": true,
+  "overlay": true,
+  "path": "/admin/catalog/courses",
+  "dark": false,
+  "load": 21.02
+ },
+ {
+  "name": "11-sheet-admin-phone-dark.png",
+  "route": "/bookings",
+  "settled": true,
+  "overlay": true,
+  "path": "/bookings",
+  "dark": true,
+  "load": 21.02
+ },
+ {
+  "name": "11-sheet-admin-phone-light.png",
+  "route": "/bookings",
+  "settled": true,
+  "overlay": true,
+  "path": "/bookings",
+  "dark": false,
+  "load": 20.68
+ },
+ {
+  "name": "12-palette-academician-desktop-dark.png",
+  "route": "/bookings",
+  "settled": true,
+  "overlay": true,
+  "path": "/bookings",
+  "dark": true,
+  "load": 19.51
+ },
+ {
+  "name": "12-palette-academician-desktop-light.png",
+  "route": "/bookings",
+  "settled": true,
+  "overlay": true,
+  "path": "/bookings",
+  "dark": false,
+  "load": 19.95
+ },
+ {
+  "name": "12-palette-academician-phone-dark.png",
+  "route": "/bookings",
+  "settled": true,
+  "overlay": true,
+  "path": "/bookings",
+  "dark": true,
+  "load": 19.43
+ },
+ {
+  "name": "12-palette-academician-phone-light.png",
+  "route": "/bookings",
+  "settled": true,
+  "overlay": true,
+  "path": "/bookings",
+  "dark": false,
+  "load": 19.43
+ },
+ {
+  "name": "12-palette-admin-desktop-dark.png",
+  "route": "/bookings",
+  "settled": true,
+  "overlay": true,
+  "path": "/bookings",
+  "dark": true,
+  "load": 19.35
+ },
+ {
+  "name": "12-palette-admin-desktop-light.png",
+  "route": "/bookings",
+  "settled": true,
+  "overlay": true,
+  "path": "/bookings",
+  "dark": false,
+  "load": 19.35
+ },
+ {
+  "name": "12-palette-admin-phone-dark.png",
+  "route": "/bookings",
+  "settled": true,
+  "overlay": true,
+  "path": "/bookings",
+  "dark": true,
+  "load": 20.16
+ },
+ {
+  "name": "12-palette-admin-phone-light.png",
+  "route": "/bookings",
+  "settled": true,
+  "overlay": true,
+  "path": "/bookings",
+  "dark": false,
+  "load": 20.29
+ }
+]
