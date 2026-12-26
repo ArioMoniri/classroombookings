@@ -14,11 +14,11 @@ import { PolicyWhy } from "@/components/policies/policy-why";
 import { PeakChip } from "./peak-chip";
 import { useApprovalFirst, type EffectiveQuery } from "@/lib/api/booking-policies";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { BusyLabel, busyProps } from "@/components/ui/busy-label";
+import { BusyLabel, busyProps, useBusyDelay } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { DateField } from "@/components/ui/date-field";
@@ -142,9 +142,14 @@ export function FindRoomView() {
   const [formError, setFormError] = useState<FormError | null>(null);
   // FLT R2 #33: the API's 409 `calendar` (the date is in no open term) is shown on the date field, not in the results
   const [dateError, setDateError] = useState<string | null>(null);
-  const [result, setResult] = useState<FindResponse | null>(null);
+  const [found, setFound] = useState<Found | null>(null);
+  // T3: a new answer renders in slices, so a tap or a key is answered in between; the button stays busy until it shows
+  const [applying, startApply] = useTransition();
   const [searchError, setSearchError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const busy = asking || applying;
+  // T2: while searching again the old answer dims (after 120 ms, like the booking grid)
+  const stale = useBusyDelay(busy && found !== null, 120);
   const lastQuery = useRef<ReturnType<typeof buildQuery> | null>(null);
   const resultsRef = useRef<HTMLElement>(null);
 
@@ -157,11 +162,11 @@ export function FindRoomView() {
     setFormError(null);
     setSearchError(null);
     setDateError(null);
-    setBusy(true);
+    setAsking(true);
     lastQuery.current = built;
     try {
       const res = await wave1.find.search(built.query);
-      setResult(res);
+      startApply(() => setFound({ res, headcount: Number(next.headcount) || 0, text: next.text.trim() }));
       void qc.invalidateQueries({ queryKey: w1Keys.recent });
       if (scroll && window.matchMedia("(max-width: 1023px)").matches) resultsRef.current?.scrollIntoView({ block: "start" });
       // T-R1-12 (R1-A-15): the result summary takes the focus (its role=status announces the count); a quiet
@@ -176,7 +181,7 @@ export function FindRoomView() {
       } else if (err.status === 429) setSearchError(t("wave1.find.rateLimited"));
       else setSearchError(errorText(err, locale));
     } finally {
-      setBusy(false);
+      setAsking(false);
     }
   };
 
@@ -188,7 +193,7 @@ export function FindRoomView() {
     try {
       const info = rooms.data?.find((r) => r.id === roomId) ?? (await crbs.bookings.room(roomId));
       // FLT R2 #33: the grid of the term the result was found in (a spring date searched in autumn)
-      const q: GridQuery = { display: "day", date, term_id: result?.term_id ?? termId, room_group_id: info.room_group_id ?? undefined };
+      const q: GridQuery = { display: "day", date, term_id: found?.res.term_id ?? termId, room_group_id: info.room_group_id ?? undefined };
       const fetched = await qc.fetchQuery({ queryKey: crbsKeys.grid(q), queryFn: () => crbs.bookings.grid(q), staleTime: 0 });
       const grid = request ? asRequestable(fetched, roomId, date, start, end) : fetched;
       // T-R2-14: the whole promised window or nothing (a stale card never opens a trimmed sheet)
@@ -208,30 +213,25 @@ export function FindRoomView() {
     }
   };
 
+  // stable handlers for the memoised results: they always run the newest closure
+  const clearText = () => {
+    const next = { ...f, text: "" };
+    setForm(next);
+    void run(next, false, true);
+  };
+  const latest = useRef({ reserve, clearText });
+  useEffect(() => {
+    latest.current = { reserve, clearText };
+  });
+  const onReserve = useCallback<Reserve>((...a) => void latest.current.reserve(...a), []);
+  const onClearText = useCallback(() => latest.current.clearText(), []);
+
   const days = useWeekdayNames();
   const compact = useIsCompact();
   // the search waits for the clock; when that request failed a typed date is enough
   const waiting = !dated && !dates.isError;
   const phone = useIsPhone();
   const [moreOpen, setMoreOpen] = useState(false);
-  const results = result?.results ?? [];
-  const free = results.filter((r) => SHOWN.has(r.status));
-  const others = results.filter((r) => !SHOWN.has(r.status));
-  // FLT R2 #33: the term the result was found in (the API resolves it from the date); the current term until then
-  const resultTerm = result?.term_id ?? termId;
-  const headcount = Number(f.headcount) || 0;
-  // FLT R2 #37 (F-03 S08): nothing fits the head count: the three largest rooms and a split hint instead of a bare "none"
-  const largest = result && !free.length && headcount > 0 ? largestTooSmall(results) : [];
-  // FLT R2 #35: the room page on the searched date (the result's first date)
-  const roomDate = result?.slots[0]?.date ?? null;
-  const linkFor = (roomId: number, date: string | null) => (canViewRoom ? roomHref(roomId, date) : null);
-  // T-R1-14: the own open requests behind "Talebiniz bekliyor" rows (a link to the request)
-  const mine = useMyRequests(results.some((r) => r.status === "mine_pending"));
-  const ownRequest = (r: FindRow) => ownRequestFor(r.room_id, result?.slots.map((x) => x.date) ?? [], r.start_period, r.end_period, mine.data ?? []);
-  const alts = result?.alternatives ?? [];
-  const nearAlts = alts.filter((a) => !isFeatureMiss(a));
-  const featureMiss = alts.filter(isFeatureMiss);
-  const multi = (result?.slots.length ?? 0) > 1;
   // the form starts from the backend's booking clock and the user's facets: client-only (no #418 mismatch)
   const hydrated = useHydrated();
   if (!hydrated) return <Loading />;
@@ -493,8 +493,8 @@ export function FindRoomView() {
             {t("wave1.find.results")}
           </h2>
           {searchError ? <Alert tone="error">{searchError}</Alert> : null}
-          {!result && !searchError && !busy ? <p className="py-6 type-callout text-label-2">{t("wave1.find.empty")}</p> : null}
-          {!result && busy ? (
+          {!found && !searchError && !busy ? <p className="py-6 type-callout text-label-2">{t("wave1.find.empty")}</p> : null}
+          {!found && busy ? (
             <div className="flex flex-col gap-2" aria-hidden data-testid="fr-results-loading">
               <Skeleton className="h-7 w-2/3 rounded-md" />
               {Array.from({ length: 4 }, (_, i) => (
@@ -502,122 +502,10 @@ export function FindRoomView() {
               ))}
             </div>
           ) : null}
-          {result ? (
-            <>
-              <div className="flex flex-wrap items-baseline justify-between gap-2" role="status" aria-live="polite">
-                <p className="type-title-3 text-label-1 outline-hidden" data-testid="fr-summary" tabIndex={-1} data-focus-fallback>
-                  {result.summary ? (locale === "tr" ? result.summary.text_tr : result.summary.text_en) : t("wave1.find.count", { n: results.length })}
-                </p>
-                {/* the search window only: the server timing is no end-user fact (R1-A-08) */}
-                {result.time ? (
-                  <p className="type-footnote text-label-3 tabular-nums">
-                    {fmt.time(result.time.start)}–{fmt.time(result.time.end)}
-                  </p>
-                ) : null}
-              </div>
-              {/* AS-17: a hint when the searched time is a peak hour (the results are unchanged) */}
-              <PeakChip termId={resultTerm} slot={result.slots[0]} />
-              {result.closed_dates.length ? (
-                <Alert tone="warning" title={t("wave1.find.closedTitle", { n: result.closed_dates.length })}>
-                  {result.closed_dates
-                    .slice(0, 6)
-                    .map((c) => `${fmt.short(c.date)}${c.label ? ` (${pickLang(c.label, locale)})` : c.holiday ? ` (${c.holiday})` : ""}`)
-                    .join(", ")}
-                </Alert>
-              ) : null}
-              {free.length ? (
-                <Card className="gap-0 overflow-hidden py-0">
-                  <ul data-testid="fr-results">
-                    {free.map((r, i) => (
-                      <ResultRow key={r.room_id} row={r} rank={i + 1} multi={multi} headcount={headcount} opening={opening === `r${r.room_id}`} why={whyQuery(r, result.slots, resultTerm)} href={linkFor(r.room_id, firstFreeDate(r, result.slots) ?? roomDate)} ownRequest={r.status === "mine_pending" ? ownRequest(r) : null} onReserve={() => {
-                        const date = firstFreeDate(r, result.slots);
-                        if (date) void reserve(`r${r.room_id}`, r.room_id, date, r.start_period, r.end_period, r.action === "request");
-                      }} />
-                    ))}
-                  </ul>
-                </Card>
-              ) : (
-                <div className="flex w-full flex-col items-start gap-2" data-testid="fr-none">
-                  <p className="type-callout text-label-2">{f.text.trim() ? t("wave1.find.noneText", { text: f.text.trim() }) : t("wave1.find.noneFree")}</p>
-                  {largest.length ? (
-                    <>
-                      <p className="type-callout text-label-1">{t("wave1.find.splitHint", { n: headcount })}</p>
-                      <h3 className="mt-1 type-headline text-label-1">{t("wave1.find.largest")}</h3>
-                      <Card variant="plain" className="w-full gap-0 overflow-hidden py-0">
-                        <ul data-testid="fr-largest">
-                          {largest.map((r, i) => (
-                            <ResultRow key={r.room_id} row={r} rank={i + 1} multi={multi} headcount={headcount} opening={false} href={linkFor(r.room_id, roomDate)} />
-                          ))}
-                        </ul>
-                      </Card>
-                    </>
-                  ) : null}
-                  {f.text.trim() ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        const next = { ...f, text: "" };
-                        setForm(next);
-                        void run(next, false, true);
-                      }}
-                      data-testid="fr-clear-text"
-                    >
-                      {t("wave1.find.clearText")}
-                    </Button>
-                  ) : null}
-                </div>
-              )}
-              {alts.length ? (
-                <section aria-labelledby="fr-alts" className="flex flex-col gap-2">
-                  <h3 id="fr-alts" className="type-headline text-label-1">
-                    {t("wave1.find.alternatives")}
-                  </h3>
-                  <p className="type-footnote text-label-2">{t("wave1.find.alternativesLead")}</p>
-                  <Card variant="plain" className="gap-0 overflow-hidden py-0">
-                    <ul data-testid="fr-alternatives">
-                      {nearAlts.map((a, i) => (
-                        <AlternativeRow key={`${a.kind}-${a.room_id}-${i}`} alt={a} termId={resultTerm} request={approvalFirst} opening={opening === `a${i}`} href={linkFor(a.room_id, a.dates[0] ?? a.date ?? roomDate)} onReserve={() => {
-                          const date = a.dates[0] ?? a.date ?? result.slots[0]?.date;
-                          if (date) void reserve(`a${i}`, a.room_id, date, a.start_period, a.end_period);
-                        }} />
-                      ))}
-                    </ul>
-                  </Card>
-                  {/* T-R1-14 (R1-A-07): rooms lacking the one asked feature are not near fits: folded away */}
-                  {featureMiss.length ? (
-                    <details className="group rounded-xl" data-testid="fr-feature-missing">
-                      <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg py-1 type-callout text-label-2 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) pointer-coarse:min-h-11">
-                        <ChevronDown className="size-4 transition-transform duration-(--dur-fast) group-open:rotate-180" aria-hidden />
-                        {t("wave1.find.featureMissingN", { n: featureMiss.length })}
-                      </summary>
-                      <Card variant="plain" className="mt-2 gap-0 overflow-hidden py-0">
-                        <ul>
-                          {featureMiss.map((a, i) => (
-                            <AlternativeRow key={`fm-${a.room_id}-${i}`} alt={a} termId={resultTerm} request={approvalFirst} opening={false} href={linkFor(a.room_id, a.dates[0] ?? a.date ?? roomDate)} onReserve={() => undefined} />
-                          ))}
-                        </ul>
-                      </Card>
-                    </details>
-                  ) : null}
-                </section>
-              ) : null}
-              {others.length ? (
-                <details className="group rounded-xl">
-                  <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg py-1 type-callout text-label-2 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">
-                    <ChevronDown className="size-4 transition-transform duration-(--dur-fast) group-open:rotate-180" aria-hidden />
-                    {t("wave1.find.othersN", { n: others.length })}
-                  </summary>
-                  <Card variant="plain" className="mt-2 gap-0 overflow-hidden py-0">
-                    <ul>
-                      {others.map((r, i) => (
-                        <ResultRow key={r.room_id} row={r} rank={free.length + i + 1} multi={multi} headcount={headcount} opening={false} why={whyQuery(r, result.slots, resultTerm)} href={linkFor(r.room_id, roomDate)} />
-                      ))}
-                    </ul>
-                  </Card>
-                </details>
-              ) : null}
-            </>
+          {found ? (
+            <div data-stale={stale ? "true" : undefined} className="flex min-w-0 flex-col gap-3 transition-opacity duration-(--dur-fast) data-[stale=true]:opacity-60" data-testid="fr-results-wrap">
+              <FindResults found={found} termId={termId} canViewRoom={canViewRoom} approvalFirst={approvalFirst} opening={opening} onReserve={onReserve} onClearText={onClearText} />
+            </div>
           ) : null}
         </section>
       </div>
@@ -658,13 +546,164 @@ export function FindRoomView() {
           if (o) return;
           setTarget(null);
           // the slot may now be booked or requested: refresh the ranking quietly
-          if (result) void run(f, false);
+          if (found) void run(f, false);
         }}
       />
     </div>
   );
 }
 
+
+/* -------------------------------------------------------------------------------------- results */
+
+/** One answer and the search it belongs to: the rows keep the searched head count while the form changes. */
+interface Found {
+  res: FindResponse;
+  headcount: number;
+  text: string;
+}
+type Reserve = (key: string, roomId: number, date: string, start: number, end: number, request?: boolean) => void;
+
+/**
+ * The answer. Memoised (motion audit T3): typing in the form, a switch or the filters sheet no longer renders up to a
+ * hundred rows again; a new answer is applied in a transition, and the folded rooms are rendered when they are opened.
+ */
+const FindResults = memo(function FindResults({ found, termId, canViewRoom, approvalFirst, opening, onReserve, onClearText }: { found: Found; termId: number | undefined; canViewRoom: boolean; approvalFirst: boolean; opening: string | null; onReserve: Reserve; onClearText: () => void }) {
+  const { t, locale } = useI18n();
+  const fmt = useBookingFormat();
+  const [othersOpen, setOthersOpen] = useState(false);
+  const { res: result, headcount, text } = found;
+  const results = result.results;
+  const free = results.filter((r) => SHOWN.has(r.status));
+  const others = results.filter((r) => !SHOWN.has(r.status));
+  // FLT R2 #33: the term the result was found in (the API resolves it from the date); the current term until then
+  const resultTerm = result.term_id ?? termId;
+  // FLT R2 #37 (F-03 S08): nothing fits the head count: the three largest rooms and a split hint instead of a bare "none"
+  const largest = !free.length && headcount > 0 ? largestTooSmall(results) : [];
+  // FLT R2 #35: the room page on the searched date (the result's first date)
+  const roomDate = result.slots[0]?.date ?? null;
+  const linkFor = (roomId: number, date: string | null) => (canViewRoom ? roomHref(roomId, date) : null);
+  // T-R1-14: the own open requests behind "Talebiniz bekliyor" rows (a link to the request)
+  const mine = useMyRequests(results.some((r) => r.status === "mine_pending"));
+  const ownRequest = (r: FindRow) => ownRequestFor(r.room_id, result.slots.map((x) => x.date), r.start_period, r.end_period, mine.data ?? []);
+  const alts = result.alternatives;
+  const nearAlts = alts.filter((a) => !isFeatureMiss(a));
+  const featureMiss = alts.filter(isFeatureMiss);
+  const multi = result.slots.length > 1;
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline justify-between gap-2" role="status" aria-live="polite">
+        <p className="type-title-3 text-label-1 outline-hidden" data-testid="fr-summary" tabIndex={-1} data-focus-fallback>
+          {result.summary ? (locale === "tr" ? result.summary.text_tr : result.summary.text_en) : t("wave1.find.count", { n: results.length })}
+        </p>
+        {/* the search window only: the server timing is no end-user fact (R1-A-08) */}
+        {result.time ? (
+          <p className="type-footnote text-label-3 tabular-nums">
+            {fmt.time(result.time.start)}–{fmt.time(result.time.end)}
+          </p>
+        ) : null}
+      </div>
+      {/* AS-17: a hint when the searched time is a peak hour (the results are unchanged) */}
+      <PeakChip termId={resultTerm} slot={result.slots[0]} />
+      {result.closed_dates.length ? (
+        <Alert tone="warning" title={t("wave1.find.closedTitle", { n: result.closed_dates.length })}>
+          {result.closed_dates
+            .slice(0, 6)
+            .map((c) => `${fmt.short(c.date)}${c.label ? ` (${pickLang(c.label, locale)})` : c.holiday ? ` (${c.holiday})` : ""}`)
+            .join(", ")}
+        </Alert>
+      ) : null}
+      {free.length ? (
+        <Card className="gap-0 overflow-hidden py-0">
+          <ul data-testid="fr-results">
+            {free.map((r, i) => (
+              <ResultRow key={r.room_id} row={r} rank={i + 1} multi={multi} headcount={headcount} opening={opening === `r${r.room_id}`} why={whyQuery(r, result.slots, resultTerm)} href={linkFor(r.room_id, firstFreeDate(r, result.slots) ?? roomDate)} ownRequest={r.status === "mine_pending" ? ownRequest(r) : null} onReserve={() => {
+                const date = firstFreeDate(r, result.slots);
+                if (date) onReserve(`r${r.room_id}`, r.room_id, date, r.start_period, r.end_period, r.action === "request");
+              }} />
+            ))}
+          </ul>
+        </Card>
+      ) : (
+        <div className="flex w-full flex-col items-start gap-2" data-testid="fr-none">
+          <p className="type-callout text-label-2">{text ? t("wave1.find.noneText", { text: text }) : t("wave1.find.noneFree")}</p>
+          {largest.length ? (
+            <>
+              <p className="type-callout text-label-1">{t("wave1.find.splitHint", { n: headcount })}</p>
+              <h3 className="mt-1 type-headline text-label-1">{t("wave1.find.largest")}</h3>
+              <Card variant="plain" className="w-full gap-0 overflow-hidden py-0">
+                <ul data-testid="fr-largest">
+                  {largest.map((r, i) => (
+                    <ResultRow key={r.room_id} row={r} rank={i + 1} multi={multi} headcount={headcount} opening={false} href={linkFor(r.room_id, roomDate)} />
+                  ))}
+                </ul>
+              </Card>
+            </>
+          ) : null}
+          {text ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onClearText}
+              data-testid="fr-clear-text"
+            >
+              {t("wave1.find.clearText")}
+            </Button>
+          ) : null}
+        </div>
+      )}
+      {alts.length ? (
+        <section aria-labelledby="fr-alts" className="flex flex-col gap-2">
+          <h3 id="fr-alts" className="type-headline text-label-1">
+            {t("wave1.find.alternatives")}
+          </h3>
+          <p className="type-footnote text-label-2">{t("wave1.find.alternativesLead")}</p>
+          <Card variant="plain" className="gap-0 overflow-hidden py-0">
+            <ul data-testid="fr-alternatives">
+              {nearAlts.map((a, i) => (
+                <AlternativeRow key={`${a.kind}-${a.room_id}-${i}`} alt={a} termId={resultTerm} request={approvalFirst} opening={opening === `a${i}`} href={linkFor(a.room_id, a.dates[0] ?? a.date ?? roomDate)} onReserve={() => {
+                  const date = a.dates[0] ?? a.date ?? result.slots[0]?.date;
+                  if (date) onReserve(`a${i}`, a.room_id, date, a.start_period, a.end_period);
+                }} />
+              ))}
+            </ul>
+          </Card>
+          {/* T-R1-14 (R1-A-07): rooms lacking the one asked feature are not near fits: folded away */}
+          {featureMiss.length ? (
+            <details className="group rounded-xl" data-testid="fr-feature-missing">
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg py-1 type-callout text-label-2 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) pointer-coarse:min-h-11">
+                <ChevronDown className="size-4 transition-transform duration-(--dur-fast) group-open:rotate-180" aria-hidden />
+                {t("wave1.find.featureMissingN", { n: featureMiss.length })}
+              </summary>
+              <Card variant="plain" className="mt-2 gap-0 overflow-hidden py-0">
+                <ul>
+                  {featureMiss.map((a, i) => (
+                    <AlternativeRow key={`fm-${a.room_id}-${i}`} alt={a} termId={resultTerm} request={approvalFirst} opening={false} href={linkFor(a.room_id, a.dates[0] ?? a.date ?? roomDate)} onReserve={() => undefined} />
+                  ))}
+                </ul>
+              </Card>
+            </details>
+          ) : null}
+        </section>
+      ) : null}
+      {others.length ? (
+        <details className="group rounded-xl" onToggle={(e) => setOthersOpen(e.currentTarget.open)} data-testid="fr-others">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg py-1 type-callout text-label-2 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">
+            <ChevronDown className="size-4 transition-transform duration-(--dur-fast) group-open:rotate-180" aria-hidden />
+            {t("wave1.find.othersN", { n: others.length })}
+          </summary>
+          <Card variant="plain" className="mt-2 gap-0 overflow-hidden py-0">
+            <ul>
+              {(othersOpen ? others : []).map((r, i) => (
+                <ResultRow key={r.room_id} row={r} rank={free.length + i + 1} multi={multi} headcount={headcount} opening={false} why={whyQuery(r, result.slots, resultTerm)} href={linkFor(r.room_id, roomDate)} />
+              ))}
+            </ul>
+          </Card>
+        </details>
+      ) : null}
+    </>
+  );
+});
 
 /* ------------------------------------------------------------------------------------- features */
 
@@ -786,7 +825,7 @@ function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, hr
   const extra = r.reasons.map((x) => pickLang(x, locale)).filter((x) => x && x !== reason);
   const request = r.action === "request";
   return (
-    <li className="flex flex-col gap-2 px-4 py-3 not-last:edge-hairline-b sm:flex-row sm:items-start sm:gap-4" data-testid={`fr-room-${r.code}`} data-status={r.status} data-action={r.action}>
+    <li className="flex flex-col gap-2 px-4 py-3 [contain-intrinsic-size:auto_6rem] [content-visibility:auto] not-last:edge-hairline-b sm:flex-row sm:items-start sm:gap-4" data-testid={`fr-room-${r.code}`} data-status={r.status} data-action={r.action}>
       <span className="hidden w-5 pt-0.5 text-right type-footnote text-label-3 tabular-nums sm:block" aria-hidden>
         {rank}
       </span>
