@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AiNotice } from "@/components/admin/ai/ai-kit";
+import { focusAfter } from "@/components/bookings/focus-after";
 import { AiUsageBanner } from "@/components/admin/ai/my-ai-usage";
 import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
@@ -87,6 +88,7 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
       qc.setQueryData(councilKey(created.id), created);
       setJobId(created.id);
       setResult(null);
+      focusAfter(["[data-testid='onboarding-progress']"], 0); // the pressed button is gone with the drop zone
     } catch (e) {
       // a coded AI refusal (422 / 429: quota, guard) reads in the user's words, like the Studio's (write-it.tsx).
       // FLT R4 #96: the request is silent (no generic "Sunucu bu isteği kabul etmedi" toast on top); a refusal that
