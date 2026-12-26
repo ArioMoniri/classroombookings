@@ -66,11 +66,10 @@ type Scope = "day" | "week";
  * ENH R3 #62: the toolbar for the person. Phones and tablets: one compact row and the filters sheet. Desktop bookers
  * (no planning.view): the week, the free cells and one primary action: Çizelge/Boş saatler, prev · date · next (Bugün in
  * the date popover) and one "Diğer" button that opens the same sheet (≤ 6 controls), with the block tabs above the grid
- * (#146). Planners and administrators keep the full working surface.
+ * (#146). GLISSE-6: planners and administrators ("full") get the same row. They had five rows of controls (49) above the
+ * first booking; by day / by room, the session, print, sync, multi-select, the department and the slot display are in the
+ * sheet behind "Diğer", which counts what differs from the defaults.
  */
-// glisse sprint 2026-12 (GLISSE-6): "full" draws the same one-row toolbar as "simple" now. Planners had five rows of
-// controls (49) above the first booking; by day / by room, the session, print, sync, multi-select, the department and the
-// slot display are in the sheet behind "Diğer", which counts what differs from the defaults.
 export type ToolbarMode = "compact" | "simple" | "full";
 export function toolbarMode(planner: boolean, compact: boolean): ToolbarMode {
   if (compact) return "compact";
@@ -588,51 +587,51 @@ export function BookingsView() {
 
       {/* one row: the time and the view in the capsule, the block tabs beside it (they scroll sideways when the row is
           short). Below lg the capsule is alone and tint-only: the page keeps two blurred bars (blur-budget.ts) */}
-      <div className="sticky top-2 z-30 flex min-w-0 items-center gap-3 print:static [&>nav]:min-w-0 [&>nav]:rounded-full [&>nav]:bg-(--mat-chrome-solid) [&>nav]:p-1" data-testid="bookings-controls">
-      {compact ? (
-        <Toolbar placement="inline" data-print-hide className={cn("h-auto w-full flex-nowrap gap-1 p-1", TINT_ONLY_OVER_CONTENT)} aria-label={t("crbs.toolbar.label")} data-testid="bookings-toolbar">
-          {navPrev}
-          {g ? (
-            <DatePicker {...datePickerProps(g)} compact onToday={goToday} className="flex-1" />
-          ) : (
-            <Skeleton className="h-(--control-h-md) min-w-0 flex-1 rounded-full" />
-          )}
-          {navNext}
-          <ToolbarButton size="md" onClick={openFilters} aria-haspopup="dialog" className="shrink-0" data-testid="filters-open">
-            <SlidersHorizontal aria-hidden />
-            {/* E2EB-F09: at 320 px the label took the date chip's room ("2."); below 22.5rem it is icon-only, the
-                name stays for screen readers */}
-            <span className="max-[22.5rem]:sr-only">{activeFilters ? t("reserve.filters.openCount", { n: activeFilters }) : t("reserve.filters.open")}</span>
-          </ToolbarButton>
-        </Toolbar>
-      ) : (
-        <Toolbar placement="inline" data-print-hide className="h-auto flex-none justify-start gap-2 p-1.5" aria-label={t("crbs.toolbar.label")} data-testid="bookings-toolbar" data-mode={mode}>
-          {lensControl()}
-          <div className="flex items-center gap-1">
+      <div className="sticky top-2 z-30 flex min-w-0 items-center gap-3 print:static" data-testid="bookings-controls">
+        {compact ? (
+          <Toolbar placement="inline" data-print-hide className={cn("h-auto w-full flex-nowrap gap-1 p-1", TINT_ONLY_OVER_CONTENT)} aria-label={t("crbs.toolbar.label")} data-testid="bookings-toolbar">
             {navPrev}
-            {g ? <DatePicker {...datePickerProps(g)} size="sm" onToday={goToday} /> : <Skeleton className="h-(--control-h-sm) w-48 rounded-full" />}
+            {g ? (
+              <DatePicker {...datePickerProps(g)} compact onToday={goToday} className="flex-1" />
+            ) : (
+              <Skeleton className="h-(--control-h-md) min-w-0 flex-1 rounded-full" />
+            )}
             {navNext}
-          </div>
-          {display === "room" ? <label className="flex min-w-40 items-center gap-2">{roomPicker()}</label> : null}
-          {/* the way out of multi-select stays on the page while it is on; it is switched on in the sheet */}
-          {multi ? (
-            <Chip selected onSelectedChange={endMulti} icon={<ListChecks aria-hidden />} data-testid="multi-active">
-              {t("crbs.toolbar.multi")}
-            </Chip>
-          ) : null}
-          <ToolbarButton onClick={openFilters} aria-haspopup="dialog" data-testid="toolbar-more">
-            <SlidersHorizontal aria-hidden />
-            {activeFilters ? `${t("glass.shell.more")} · ${activeFilters}` : t("glass.shell.more")}
-          </ToolbarButton>
-        </Toolbar>
-      )}
+            <ToolbarButton size="md" onClick={openFilters} aria-haspopup="dialog" className="shrink-0" data-testid="filters-open">
+              <SlidersHorizontal aria-hidden />
+              {/* E2EB-F09: at 320 px the label took the date chip's room ("2."); below 22.5rem it is icon-only, the
+                  name stays for screen readers */}
+              <span className="max-[22.5rem]:sr-only">{activeFilters ? t("reserve.filters.openCount", { n: activeFilters }) : t("reserve.filters.open")}</span>
+            </ToolbarButton>
+          </Toolbar>
+        ) : (
+          <Toolbar placement="inline" data-print-hide className="h-auto flex-none justify-start gap-2 p-1.5" aria-label={t("crbs.toolbar.label")} data-testid="bookings-toolbar" data-mode={mode}>
+            {lensControl()}
+            <div className="flex items-center gap-1">
+              {navPrev}
+              {g ? <DatePicker {...datePickerProps(g)} size="sm" onToday={goToday} /> : <Skeleton className="h-(--control-h-sm) w-48 rounded-full" />}
+              {navNext}
+            </div>
+            {display === "room" ? <label className="flex min-w-40 items-center gap-2">{roomPicker()}</label> : null}
+            {/* the way out of multi-select stays on the page while it is on; it is switched on in the sheet */}
+            {multi ? (
+              <Chip selected onSelectedChange={endMulti} icon={<ListChecks aria-hidden />} data-testid="multi-active">
+                {t("crbs.toolbar.multi")}
+              </Chip>
+            ) : null}
+            <ToolbarButton onClick={openFilters} aria-haspopup="dialog" data-testid="toolbar-more">
+              <SlidersHorizontal aria-hidden />
+              {activeFilters ? `${t("glass.shell.more")} · ${activeFilters}` : t("glass.shell.more")}
+            </ToolbarButton>
+          </Toolbar>
+        )}
 
-      {/* #146: every desktop viewer sees which blocks exist; phones and tablets switch them in the filters sheet */}
-      {mode !== "compact" && display === "day" && groups.length > 1 ? (
-        <nav aria-label={t("crbs.toolbar.groups")} data-print-hide className="-mx-1 overflow-x-auto px-1 scrollbar-thin" data-testid="group-tabs">
-          {groupControl()}
-        </nav>
-      ) : null}
+        {/* #146: every desktop viewer sees which blocks exist; phones and tablets switch them in the filters sheet */}
+        {mode !== "compact" && display === "day" && groups.length > 1 ? (
+          <nav aria-label={t("crbs.toolbar.groups")} data-print-hide className="min-w-0 overflow-x-auto rounded-full bg-(--mat-chrome-solid) p-1 scrollbar-thin" data-testid="group-tabs">
+            {groupControl()}
+          </nav>
+        ) : null}
       </div>
 
       <DepartmentBar grid={g} value={department} onChange={setDepartment} mine={myDepartment} termId={g?.term.id} onRoomInfo={(id) => openRoom(id)} part="strip" />

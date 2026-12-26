@@ -302,7 +302,7 @@ test("9. grid orientation (display type × columns), room card and print view", 
   await expect(page.locator('[data-print-hide]').first()).toBeHidden();
   await expect(page.getByTestId("booking-grid")).toBeVisible();
   await page.emulateMedia({ media: "screen" });
-  await expect(page.getByTestId("print")).toBeVisible();
+  await expect(page.getByTestId("toolbar-more")).toBeVisible();
 });
 
 test("10. maintenance mode stops bookings for staff, administrators bypass it", async ({ browser }) => {
