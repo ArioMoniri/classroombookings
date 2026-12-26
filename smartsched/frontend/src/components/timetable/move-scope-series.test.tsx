@@ -9,7 +9,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { assignment, fixtureIndex } from "@/test/fixtures/calendar-index";
 import { I18nProvider } from "@/lib/i18n/provider";
-import { MoveDialog } from "./move-dialog";
+import { translate, type MessageKey } from "@/lib/i18n";
+import { MoveDialog, scopedRoomName } from "./move-dialog";
 import { buildModel, eventsOf } from "./model/index-model";
 
 const index = fixtureIndex([
@@ -72,5 +73,14 @@ describe("move scope of a weekly series (#67)", () => {
     );
     expect((await screen.findByTestId("move-scope-all")).querySelector("input")).toBeChecked();
     expect(screen.getByTestId("move-scope-all")).toHaveTextContent("1–14");
+  });
+});
+
+describe("the toast's room names the weeks of a scoped move (desktop and phone)", () => {
+  const t = (k: MessageKey, v?: Record<string, string | number>) => translate("tr", k, v);
+  it("one week, from a week on, every week", () => {
+    expect(scopedRoomName(model, 6, { scope: "week", week: 3 }, t, "tr")).toBe("D 106, 3. hafta");
+    expect(scopedRoomName(model, 6, { scope: "from", week: 3 }, t, "tr")).toBe("D 106, 3. haftadan itibaren");
+    expect(scopedRoomName(model, 6, { scope: "all", week: 3 }, t, "tr")).toBe("D 106");
   });
 });
