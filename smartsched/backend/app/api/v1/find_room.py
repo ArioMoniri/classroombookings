@@ -53,6 +53,7 @@ def to_query(body: FindIn) -> svc.FindQuery:
         flex_periods=body.flex.periods,
         other_days=body.flex.other_days,
         limit=body.limit,
+        usual=body.usual,
     )
 
 
@@ -83,7 +84,7 @@ async def find(body: FindIn, db: DB, access: CurrentAccess) -> dict[str, Any]:
         recent = json.loads(raw) if raw else []
     except ValueError:
         recent = []
-    entry = body.model_dump(mode="json", exclude_defaults=True)
+    entry = body.model_dump(mode="json", exclude_defaults=True, exclude={"usual"})
     recent = [entry, *[r for r in recent if r != entry]][:RECENT_MAX]
     await set_user_value(db, access.user_id, RECENT_KEY, json.dumps(recent, ensure_ascii=False))
     await db.commit()
