@@ -9,6 +9,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useEffect, useMemo } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "@/lib/api/client";
+import { crbs } from "@/lib/api/crbs";
 import { helperApi } from "@/lib/api/helper";
 import { CardHostContext } from "./cards/context";
 import { formFromConfirm } from "./cards/form";
@@ -57,6 +58,27 @@ function pushForm(c: HelperCard = card("form_start")) {
     useHelperStore.getState().pushCard(c);
   });
 }
+
+describe("#162: a day outside the term next to the period dropdown", () => {
+  it("shows the server's sentence and moves the form to a day that can be booked", async () => {
+    vi.spyOn(crbs.bookings, "rooms").mockResolvedValue([]);
+    const grid = vi.spyOn(crbs.bookings, "grid").mockRejectedValue(new HttpError(409, "calendar", { detail: { code: "calendar", message: "x", message_tr: "05.01.2099 hiçbir dönemin içinde değil.", message_en: "No term covers 05.01.2099." } }));
+    vi.spyOn(crbs.bookings, "context").mockResolvedValue({
+      sessions: [
+        { id: 1, code: "G", name: "Güz 2020", start: "2020-09-01", end: "2020-12-25", is_current: false, is_selectable: true },
+        { id: 2, code: "G", name: "Güz 2098", start: "2098-09-01", end: "2098-12-26", is_current: true, is_selectable: true },
+      ],
+    } as never);
+    renderHelper(<Harness />);
+    const base = card("form_start") as Extract<HelperCard, { type: "form" }>;
+    const fields = [{ name: "period_id", label: { tr: "Ders saati", en: "Period" }, kind: "period", required: true, value: null, options_source: "periods", options: [] }, ...base.fields.filter((f) => f.name !== "start").map((f) => (f.name === "date" ? { ...f, value: "2099-01-05" } : f))];
+    pushForm({ ...base, fields } as unknown as HelperCard);
+    expect(await screen.findByTestId("grid-refused")).toHaveTextContent("05.01.2099 hiçbir dönemin içinde değil.");
+    fireEvent.click(await screen.findByRole("button", { name: "26 Aralık gününe dön" }));
+    expect(screen.getByTestId("helper-field-date")).toHaveValue("2098-12-26");
+    await waitFor(() => expect(grid).toHaveBeenLastCalledWith(expect.objectContaining({ date: "2098-12-26" })));
+  });
+});
 
 describe("create_booking with a start time", () => {
   it("asks for a time (no period dropdown) and submits start", async () => {

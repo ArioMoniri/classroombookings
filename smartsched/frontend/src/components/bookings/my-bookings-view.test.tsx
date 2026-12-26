@@ -20,6 +20,8 @@ vi.mock("./calendar-sync", () => ({ CalendarSyncPanel: () => null }));
 vi.mock("@/components/profile/my-stats", () => ({ MyStats: () => null }));
 vi.mock("@/components/approvals/my-requests", () => ({ MyRequests: () => null }));
 
+const dates = vi.hoisted(() => ({ value: { data: { today: "2026-12-23" } } as { data?: { today: string }; isPending?: boolean } }));
+const asked = vi.hoisted(() => [] as [unknown, boolean][]);
 const booking = (id: number, extra: Record<string, unknown>) => ({
   id, type: "single", status: "BOOKED", date: "2027-02-04", weekday: 4, period_id: 5, period_name: "P5", time_start: "11:50", time_end: "12:40", start_period: 5, end_period: 5,
   room_id: 11, room_name: "A 202", user_id: 2, user_name: "P. T.", user_hidden: false, notes: null, notes_hidden: false, is_owner: true, ...extra,
@@ -36,8 +38,8 @@ vi.mock("@/lib/api/crbs", async (orig) => ({
   useOrgI18n: () => ({ data: undefined }),
   useProfile: () => ({ data: undefined }),
   useBookingContext: () => ({ data: undefined }),
-  useBookingDates: () => ({ data: { today: "2026-12-23" } }),
-  useMyBookings: () => ({ data: rows, isLoading: false, isFetching: false }),
+  useBookingDates: () => dates.value,
+  useMyBookings: (q: unknown, enabled = true) => (asked.push([q, enabled]), { data: rows, isLoading: false, isFetching: false }),
   useOwnedRooms: () => ({ data: [] }),
 }));
 vi.mock("@/lib/api/wave1", async (orig) => ({ ...(await orig<typeof import("@/lib/api/wave1")>()), useMyRequests: () => ({ data: [] }) }));
@@ -101,5 +103,20 @@ describe("FLT R6 #139: CSV indir with the keyboard", () => {
     expect(download).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(button);
     download.mockRestore();
+  });
+});
+
+describe("#162: upcoming needs today before it asks", () => {
+  it("does not list past bookings as upcoming while the day is unknown", () => {
+    dates.value = { data: undefined, isPending: true };
+    asked.length = 0;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider initialLocale="tr"><MyBookingsView /></I18nProvider>
+      </QueryClientProvider>,
+    );
+    expect(asked.every(([, enabled]) => enabled === false)).toBe(true);
+    expect(screen.queryByTestId("mine-on-behalf-1")).toBeNull();
+    dates.value = { data: { today: "2026-12-23" } };
   });
 });
