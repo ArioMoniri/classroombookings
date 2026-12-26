@@ -910,9 +910,13 @@ async def notify_requester(
     *,
     group: list[ApprovalRequest] | None = None,
     group_id: int | None = None,
+    only: list[Booking] | None = None,
+    said: tuple[str | None, str | None] | None = None,
 ) -> None:
     """``approval.approved`` / ``rejected`` / ``withdrawn`` / ``expired`` to the requester: room, dates, periods,
-    the decision, the reason and who decided. ``group``: one notice for every request of a submission (A-12)."""
+    the decision, the reason and who decided. ``group``: one notice for every request of a submission (A-12).
+    ``only``: the dates of a series this decision is about (default: all of them); ``said``: its (reason code,
+    note) when the request itself stays open and carries none."""
     if not req.requested_by:
         return
     user = await session.get(User, req.requested_by)
@@ -920,21 +924,22 @@ async def notify_requester(
     if user is None or room is None:
         return
     reqs = group or [req]
-    rows = [b for r in reqs for b in await bookings_of(session, r)]
+    rows = only if only is not None else [b for r in reqs for b in await bookings_of(session, r)]
     if not rows:
         return
+    code, text = said if said is not None else (req.reason_code, req.note)
     lang = await mail._language(session, user)
     _what, base = await summary(session, room, rows, lang)
     alt_s = alt[0] if lang == "tr" else alt[1]
-    note = f" {'Not' if lang == 'tr' else 'Note'}: {req.note}" if req.note else ""
-    reason = reason_text(req.reason_code, req.note, lang) if kind == "approval.rejected" else ""
+    note = f" {'Not' if lang == 'tr' else 'Note'}: {text}" if text else ""
+    reason = reason_text(code, text, lang) if kind == "approval.rejected" else ""
     title, body, _lang = await _render(
         session,
         user,
         kind,
         facts=[base],
         who=audit.user_label(actor) or "SmartSched",
-        note=note,
+        note=note + (alt_s if kind == "approval.approved" else ""),
         alt=alt_s,
         reason=reason,
     )
@@ -944,6 +949,8 @@ async def notify_requester(
         key = f"approval_group:{group_id}:{DECISION_OF[kind]}:{digest}"
     else:
         key = f"approval_request:{req.id}:{DECISION_OF[kind]}"
+        if said is not None:  # some dates only: more of them can follow for the same request
+            key += ":" + ",".join(sorted({b.date.isoformat() for b in rows}))
     first = min(rows, key=lambda b: (b.date, b.start_period))
     await nd.dispatch(
         session,
@@ -966,9 +973,9 @@ async def notify_requester(
                 "group_id": group_id if group is not None else _group_of(req, first),
                 "decision": DECISION_OF[kind],
                 "status": req.status,
-                "reason": (req.note or reason_both(req.reason_code)) if kind == "approval.rejected" else None,
-                "reason_code": req.reason_code if kind == "approval.rejected" else None,
-                "note": req.note,
+                "reason": (text or reason_both(code)) if kind == "approval.rejected" else None,
+                "reason_code": code if kind == "approval.rejected" else None,
+                "note": text,
                 "suggestion": alt_s.strip() or None,
                 "decided_by": _person(actor),
             },
@@ -1282,6 +1289,23 @@ async def _close(
     await session.flush()
 
 
+NOT_AMONG = "Onaylanan tarihler arasında değil / not among the approved dates"
+
+
+async def _decline_dates(session: AsyncSession, rows: list[Booking], reason: str, actor: User) -> None:
+    """Refuse some dates of a series and free their slots; the request itself is not touched."""
+    now = utcnow()
+    await session.execute(delete(BookingSlot).where(BookingSlot.booking_id.in_([b.id for b in rows])))
+    for b in rows:
+        b.status, b.held_until, b.cancel_reason, b.cancelled_at = REJECTED, None, reason, now
+        b.cancelled_by = actor.id
+    await session.flush()
+
+
+def _date_list(rows: list[Booking]) -> str:
+    return ", ".join(d.strftime("%d.%m.%Y") for d in sorted({b.date for b in rows}))
+
+
 async def _load(session: AsyncSession, request_id: int) -> tuple[ApprovalRequest, Room]:
     req = await session.get(ApprovalRequest, request_id)
     if req is None:
@@ -1421,6 +1445,8 @@ async def decide(
 ) -> dict[str, Any]:
     """``approve`` (optionally in another room = ``alternative``), ``reject`` (optionally suggesting
     ``alternative``; needs a reason: ``reason_code`` and / or the free text ``note``, :func:`check_reason`).
+    ``instances``: dates of a series. An approval books only these and refuses the others, at whichever step it is
+    given; a rejection refuses only these and leaves the request open with the rest (W3E-17).
     Approval of the last step books the slot after re-checking it. ``notify=False``: the caller notifies the
     requester (group decisions send one notice per submission)."""
     await sweep(session)
@@ -1460,6 +1486,53 @@ async def decide(
     rows = await bookings_of(session, req)
     if not rows:
         raise _err(409, "no_bookings", "the request has no bookings any more", "talebin rezervasyonu kalmadı")
+    waiting = [b for b in rows if b.status == PENDING]
+    picked = [b for b in waiting if b.date in set(instances or [])]
+    if instances and not picked:
+        raise _err(
+            422,
+            "instances",
+            "none of these dates is waiting for approval",
+            "bu tarihlerin hiçbiri onay beklemiyor",
+        )
+    if decision == "reject" and picked and len(picked) < len(waiting):
+        why = note or reason_both(reason_code) or "rejected by the approver"
+        await _decline_dates(session, picked, why, access.user)
+        session.add(
+            ApprovalDecision(
+                request_id=req.id,
+                step=req.step,
+                approver_user_id=access.user_id,
+                decision=REJECTED,
+                note=f"{_date_list(picked)}: {note}" if note else _date_list(picked),
+                reason_code=reason_code,
+            )
+        )
+        await publish_event(
+            session,
+            "approval.step",
+            "approval_request",
+            req.id,
+            after={"step": req.step, "refused_dates": [b.date.isoformat() for b in picked]},
+            actor=access.user,
+            reason=why,
+        )
+        left = len(waiting) - len(picked)
+        if notify:
+            await notify_requester(
+                session,
+                req,
+                "approval.rejected",
+                access.user,
+                (
+                    f"\nTalebinizin kalan {left} tarihi hâlâ onay bekliyor.",
+                    f"\nThe other {left} date(s) of your request still await approval.",
+                ),
+                only=picked,
+                said=(reason_code, note),
+            )
+        await session.commit()
+        return await request_out(session, access, req, detail=True)
     alt_out = await _alternative_out(session, alternative, rows[0]) if alternative is not None else None
     session.add(
         ApprovalDecision(
@@ -1527,6 +1600,11 @@ async def decide(
         ).scalars()
     }
     if len(got) < need or req.step < len(steps):
+        # the dates this step leaves out are refused now: the next approver only sees the rest
+        if picked and len(picked) < len(waiting):
+            dropped = [b for b in waiting if b not in picked]
+            await _decline_dates(session, dropped, NOT_AMONG, access.user)
+            rows = [b for b in rows if b not in dropped]
         if len(got) >= need:
             req.step += 1
             if notify:  # a group decision queues the next step's notice once for the submission (_notify_group)
@@ -1610,7 +1688,14 @@ async def decide(
         )
         await notify_requester(session, other, "approval.rejected", access.user)
     if notify:
-        await notify_requester(session, req, "approval.approved", access.user)
+        after = await bookings_of(session, req) if req.series_id is not None else []
+        got_it, missed = [b for b in after if b.status == BOOKED], [b for b in after if b.status == REJECTED]
+        if got_it and missed:  # say which dates were booked and which were not
+            out = _date_list(missed)
+            alt = (f" Onaylanmayan tarihler: {out}.", f" Dates not approved: {out}.")
+            await notify_requester(session, req, "approval.approved", access.user, alt, only=got_it)
+        else:
+            await notify_requester(session, req, "approval.approved", access.user)
     await session.commit()
     return await request_out(session, access, req, detail=True)
 
@@ -1638,12 +1723,16 @@ async def _finalise(
         if b.status != PENDING:
             continue
         if req.series_id is not None and await _start_of(session, b) <= await bsvc.now_local(session):
-            b.status, b.cancel_reason, b.held_until = EXPIRED, "started before it was approved", None
+            b.status, b.cancel_reason, b.held_until = (
+                EXPIRED,
+                "Onaylanmadan başladı / started before it was approved",
+                None,
+            )
             await session.execute(delete(BookingSlot).where(BookingSlot.booking_id == b.id))
             failed.append({"date": b.date.isoformat(), "reason": "started"})
             continue
         if chosen and b.date not in chosen:
-            b.status, b.cancel_reason, b.held_until = REJECTED, "not approved (other instances were)", None
+            b.status, b.cancel_reason, b.held_until = REJECTED, NOT_AMONG, None
             await session.execute(delete(BookingSlot).where(BookingSlot.booking_id == b.id))
             failed.append({"date": b.date.isoformat(), "reason": "not_selected"})
             continue
@@ -1673,7 +1762,11 @@ async def _finalise(
         if held is not None:
             failed.append({"date": new_date.isoformat(), "reason": "conflict", "held": held.as_dict()})
             if req.series_id is not None:
-                b.status, b.cancel_reason, b.held_until = REJECTED, "slot taken before approval", None
+                b.status, b.cancel_reason, b.held_until = (
+                    REJECTED,
+                    "Onaydan önce doldu / the slot was taken before approval",
+                    None,
+                )
                 await session.execute(delete(BookingSlot).where(BookingSlot.booking_id == b.id))
             continue
         await session.execute(delete(BookingSlot).where(BookingSlot.booking_id == b.id))

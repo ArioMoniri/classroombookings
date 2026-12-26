@@ -3,9 +3,9 @@
  * come from, with a link to the rules), #25 (no decision until the inbox is known).
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 
 const state = vi.hoisted(() => ({
@@ -159,5 +159,44 @@ describe("approvals · flow-loop round 1", () => {
     expect(drawer).not.toHaveTextContent("Yükleniyor…");
     await user.click(screen.getByTestId("approval-approve"));
     await waitFor(() => expect(state.decided).toHaveLength(1));
+  });
+});
+
+describe("W3E-17: single dates of a series", () => {
+  const series = { ...request5, bookings: ["2027-02-04", "2027-02-11", "2027-02-18"].map((date, i) => ({ ...request5.bookings[0]!, id: 70 + i, date })) };
+  const plain = request5.bookings;
+  beforeEach(() => {
+    state.rows = [];
+    state.decided = [];
+    request5.bookings = series.bookings;
+  });
+  afterEach(() => {
+    request5.bookings = plain;
+  });
+
+  it("refuses one date with a reason and leaves the rest open", async () => {
+    renderView();
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("approval-reject-2027-02-11"));
+    const dialog = await screen.findByTestId("reject-dialog");
+    expect(dialog).toHaveTextContent("tarihini reddet");
+    expect(dialog).toHaveTextContent("diğerleri onay beklemeye devam eder");
+    await user.click(within(dialog).getByRole("radio", { name: "Kapasite yetersiz" }));
+    await user.type(within(dialog).getByTestId("reject-text"), "60 kişi sığmaz");
+    await user.click(within(dialog).getByTestId("reject-confirm"));
+    await waitFor(() => expect(state.decided).toHaveLength(1));
+    expect(state.decided[0]!.body).toMatchObject({ decision: "reject", instances: ["2027-02-11"], reason_code: "capacity", reason: "60 kişi sığmaz" });
+    await waitFor(() => expect(screen.queryByTestId("reject-dialog")).toBeNull());
+    expect(screen.getByTestId("approval-instances")).toBeInTheDocument();
+  });
+
+  it("approves only the ticked dates", async () => {
+    renderView();
+    const user = userEvent.setup();
+    const dates = await screen.findByTestId("approval-instances");
+    await user.click(within(dates).getAllByRole("checkbox")[2]!);
+    await user.click(screen.getByTestId("approval-approve"));
+    await waitFor(() => expect(state.decided).toHaveLength(1));
+    expect(state.decided[0]!.body).toMatchObject({ decision: "approve", instances: ["2027-02-04", "2027-02-11"] });
   });
 });
