@@ -34,7 +34,7 @@ from app.importers.identity import (
     section_snapshot_fp,
     time_sort_key,
 )
-from app.importers.preference_rules import TextCell, sync_text_preferences
+from app.importers.preference_rules import RoomMate, TextCell, same_room_rules, sync_text_preferences
 from app.importers.report import ImportReport
 from app.importers.settings import importer_settings
 from app.importers.xlsx import iter_sheet_rows, map_headers, row_dict, sheet_title
@@ -604,9 +604,22 @@ async def import_planning_list(
         i = cols.get(key)
         return str(parsed.headers[i]) if i is not None and i < len(parsed.headers) and parsed.headers[i] else default
 
+    sections_now = {sec.id: sec for sec in existing_sections.values()}
     notes_col, venue_col = _header("notes", "Derse Özel Açıklama"), _header("request", "Derslik Talebi")
     cells: list[TextCell] = []
+    classes: list[RoomMate] = []
+    wishes: list[tuple[TextCell, RoomMate, list[str]]] = []  # "NUT 470 ile aynı derslikte" (L84)
     for mr, r in text_rows:
+        mate = RoomMate(
+            mr.id,
+            r.course_code,
+            sections_now[mr.section_id].program_id,
+            tuple(mr.days or []),
+            mr.start_period,
+            mr.end_period,
+        )
+        if mr.needs_room and not mr.archived:
+            classes.append(mate)
         if r.notes:
             cells.append(TextCell(mr.id, mr.source_key or str(mr.id), r.row, notes_col, r.notes, True))
         if r.venue.raw:
@@ -623,6 +636,13 @@ async def import_planning_list(
                     tuple(r.venue.tags),
                 )
             )
+            if r.venue.same_room_as and mr.needs_room and not mr.archived:
+                wishes.append((cells[-1], mate, r.venue.same_room_as))
+    known_courses = {n.course_key(c.course_code or "") for c in classes}
+    for cell, _mate, codes in wishes:
+        for code in codes:
+            if n.course_key(code) not in known_courses:
+                report.note(f"same room as {code}: the list has no class of this course with a room", cell.row)
     prefs = await sync_text_preferences(
         session,
         term,
@@ -632,6 +652,7 @@ async def import_planning_list(
         kind="course",
         filename=report.filename,
         sheet=parsed.sheet_name,
+        same_room=same_room_rules(wishes, classes, origin="planning-list", kind="course"),
     )
     report.extra["preferences"] = prefs
     if prefs["pending_review"]:

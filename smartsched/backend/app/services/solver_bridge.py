@@ -1142,6 +1142,10 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
         .scalars()
         .all()
     )
+    # "same room as" names request ids only: a course list's rule never reaches the term's exam run (its ids may be
+    # exam ids there); the other kinds filter ``kinds`` themselves (``select_events``)
+    run_kind = "exam" if exam else "course"
+    cons = [c for c in cons if c.kind != "same_room_group" or run_kind in ((c.params or {}).get("kinds") or [run_kind])]
     inherited_rules = await inherited_run_rules(session, run)
     if inherited_rules:
         cons.extend(inherited_rules)
