@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `9ea606f` (committed 2026-12-26 08:35 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `c56c638` (committed 2026-12-26 09:42 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -186,7 +186,7 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 
 <!-- AUTO:agents check=no -->
 
-647 agents in [`docs/agents/registry.json`](agents/registry.json): running 16 · finished 613 · stopped 11 · superseded 7.
+653 agents in [`docs/agents/registry.json`](agents/registry.json): running 13 · finished 622 · stopped 11 · superseded 7.
 
 | Running ledger | Agent type | Started (UTC) |
 |---|---|---|
@@ -202,9 +202,6 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 | `CI-FIX-4` | frontend-engineer | 2026-12-25 08:10 |
 | `R06 suggester` | strict-reviewer | 2026-12-25 08:23 |
 | `E2E lane` | general-purpose | 2026-12-25 22:25 |
-| `Clear recorded follow-ups` | frontend-engineer | 2026-12-25 23:02 |
-| `Roadmap lane` | frontend-engineer | 2026-12-25 23:12 |
-| `Roadmap lane` | general-purpose | 2026-12-26 06:30 |
 | `Roadmap lane` | backend-engineer | 2026-12-26 08:30 |
 
 <!-- /AUTO:agents -->
@@ -261,7 +258,7 @@ Owner and user decisions recorded in [`docs/ROADMAP.md`](ROADMAP.md), newest fir
 
 | Language | Backend offers | Frontend offers | Message catalogue |
 |---|---|---|---|
-| Turkish (`tr`) | yes | yes | 1 keys missing |
+| Turkish (`tr`) | yes | yes | complete (a value for every English key) |
 | English (`en`) | yes | yes | source catalogue |
 
 Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de es fi fr it nl pt pt-br sv. Their catalogues stay in [`messages/`](../smartsched/frontend/messages); a stored code is kept and shown in English.
@@ -272,7 +269,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 
 <!-- AUTO:roadmap -->
 
-[`docs/ROADMAP.md`](ROADMAP.md): **683 ticked · 207 open** checkboxes in 105 sections (73 with open items).
+[`docs/ROADMAP.md`](ROADMAP.md): **692 ticked · 198 open** checkboxes in 105 sections (72 with open items).
 
 <details><summary>Per section</summary>
 
@@ -287,7 +284,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | UI polish backlog (screenshot pass, 2026-10-08) | 5 | 0 |
 | Phase 9 real-data feasibility backlog (solver-engineer, 2026-10-08) | 13 | 1 |
 | Phase 8 Generator Studio frontend backlog (frontend-engineer, 2026-10-08) | 3 | 8 |
-| Frontend UX fixes for the Liquid Glass implementation wave (from… | 9 | 1 |
+| Frontend UX fixes for the Liquid Glass implementation wave (from… | 10 | 0 |
 | Phase 11 CRBS parity backend backlog (backend-engineer, 2026-10-08) | 10 | 0 |
 | Reservation panel (user request 2026-10-08) | 4 | 0 |
 | Wave 1 frontend (backend landed 2026-10-08; contract docs/product/wave1-api.md) | 5 | 0 |
@@ -303,7 +300,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | No-placeholder audit follow-ups (docs/review/2026-10-08-no-placeholder-audit.md… | 1 | 2 |
 | Phase 18 part 1 — done 2026-10-08 (backend-engineer, CRBS superset gate) | 8 | 2 |
 | Phase 19 tickets (from docs/review/2026-10-15-phase19-engineering.md §5; full acceptance… | 23 | 1 |
-| Motion audit tickets (docs/review/2026-10-15-motion-audit.md; 35 findings, 0 blocker /… | 3 | 6 |
+| Motion audit tickets (docs/review/2026-10-15-motion-audit.md; 35 findings, 0 blocker /… | 5 | 4 |
 | Persona test loop (user request 2026-10-15: "user, academician and admin subagents test… | 5 | 3 |
 | Persona test: staff user (docs/testing/2026-10-15-persona-user.md: 0 blocker / 7 major /… | 9 | 0 |
 | Persona test: academician (docs/testing/2026-10-15-persona-academician.md: 0 blocker /… | 13 | 2 |
@@ -359,7 +356,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Batch 4 finished (2026-10-16) | 5 | 2 |
 | Flow loop round 1: academician and admin reports in (2026-10-16) | 2 | 2 |
 | Round 1 integrity fixes (2026-10-16) | 10 | 2 |
-| Wave 3 enhancements (ranked, research 2026-10-17) | 7 | 19 |
+| Wave 3 enhancements (ranked, research 2026-10-17) | 13 | 13 |
 | Wave 3 — W3-SEC (2026-10-17) | 11 | 0 |
 | Wave 3b (owner request 2026-10-17 ~20:15 UTC): identity, e-mail and integration setup | 4 | 0 |
 | Wave 3 — W3-OPS (2026-10-17) | 7 | 1 |
