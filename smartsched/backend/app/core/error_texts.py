@@ -42,6 +42,7 @@ TR: dict[str, str] = {
     "department not found": "Bölüm bulunamadı.",
     "department target not found": "Bölümün kanal ayarı bulunamadı.",
     "department {} not found": "Bölüm bulunamadı.",
+    "only the published timetable is open to your department": "Bölümünüz yalnız yayımlanan programı görebilir.",
     "diagnosis {} not found (run has {})": "Bu tanı artık yok; çalıştırmayı yenileyin.",
     "diff {} not found for run {}": "Bu öneri artık yok; yeniden isteyin.",
     "draft not found": "Taslak bulunamadı.",
