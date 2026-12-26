@@ -133,6 +133,8 @@ EVENTS: dict[str, tuple[str, str]] = {
         "My recurring booking (or a series I approved) changed",
     ),
     "approval.submitted": ("Talebim alındı", "My request was received"),
+    # W3E-23: the running offer of the waiting list (app.services.booking_waits, kind waitlist_offer)
+    "waitlist.offer": ("Beklediğim derslik boşaldı", "A room I am waiting for is free"),
 }
 
 #: Mandatory events (owner decision 2026-10-18, emails.md §8): security and legal notices. They always reach the

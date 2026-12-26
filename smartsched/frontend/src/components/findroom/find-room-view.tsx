@@ -27,13 +27,14 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
 import { Alert, Field, Loading, PageTitle, SelectField } from "@/components/admin/kit";
 import { useHydrated } from "@/lib/use-hydrated";
+import { WaitButton } from "@/components/bookings/wait-button";
 import { BookSheet, type BookTarget } from "@/components/bookings/book-sheet";
 import { focusAfter } from "@/components/bookings/focus-after";
 import { useBookingFormat, useProfileLanguage } from "@/components/bookings/use-booking-format";
 import { crbs, crbsKeys, useBookingContext, useBookingDates, useBookingGrid, type GridQuery } from "@/lib/api/crbs";
 import { useSlotDisplay } from "@/components/bookings/use-slot-display";
 import { scheduleDay } from "@/components/quick-reserve/quick-reserve-model";
-import { errorText, pickLang, useFacets, useMyRequests, useRecentSearches, w1Keys, wave1, wave1Error, type Feature, type FindAlternative, type FindResponse, type FindRow } from "@/lib/api/wave1";
+import { errorText, pickLang, useFacets, useMyRequests, useRecentSearches, w1Keys, wave1, wave1Error, type Feature, type FindAlternative, type FindQuery, type FindResponse, type FindRow, type WaitIn } from "@/lib/api/wave1";
 import { intlLocale, type MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -143,6 +144,7 @@ export function FindRoomView() {
   // FLT R2 #33: the API's 409 `calendar` (the date is in no open term) is shown on the date field, not in the results
   const [dateError, setDateError] = useState<string | null>(null);
   const [result, setResult] = useState<FindResponse | null>(null);
+  const [asked, setAsked] = useState<FindQuery | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const lastQuery = useRef<ReturnType<typeof buildQuery> | null>(null);
@@ -162,6 +164,7 @@ export function FindRoomView() {
     try {
       const res = await wave1.find.search(built.query);
       setResult(res);
+      setAsked(built.query);
       void qc.invalidateQueries({ queryKey: w1Keys.recent });
       if (scroll && window.matchMedia("(max-width: 1023px)").matches) resultsRef.current?.scrollIntoView({ block: "start" });
       // T-R1-12 (R1-A-15): the result summary takes the focus (its role=status announces the count); a quiet
@@ -232,6 +235,9 @@ export function FindRoomView() {
   const nearAlts = alts.filter((a) => !isFeatureMiss(a));
   const featureMiss = alts.filter(isFeatureMiss);
   const multi = (result?.slots.length ?? 0) > 1;
+  // W3E-23: one full slot can be waited for: one date and fixed times, not an exam or a word search
+  const one = result?.slots.length === 1 ? result.slots[0]! : null;
+  const slotIn: WaitIn | null = one && result?.duration_periods === one.end_period - one.start_period + 1 && asked && asked.purpose !== "exam" && !asked.text ? { ...one, term_id: resultTerm } : null;
   // the form starts from the backend's booking clock and the user's facets: client-only (no #418 mismatch)
   const hydrated = useHydrated();
   if (!hydrated) return <Loading />;
@@ -539,6 +545,7 @@ export function FindRoomView() {
               ) : (
                 <div className="flex w-full flex-col items-start gap-2" data-testid="fr-none">
                   <p className="type-callout text-label-2">{f.text.trim() ? t("wave1.find.noneText", { text: f.text.trim() }) : t("wave1.find.noneFree")}</p>
+                  {slotIn ? <WaitButton slot={{ ...slotIn, headcount: asked?.headcount, features: asked?.features, buildings: asked?.buildings }} /> : null}
                   {largest.length ? (
                     <>
                       <p className="type-callout text-label-1">{t("wave1.find.splitHint", { n: headcount })}</p>
@@ -611,7 +618,7 @@ export function FindRoomView() {
                   <Card variant="plain" className="mt-2 gap-0 overflow-hidden py-0">
                     <ul>
                       {others.map((r, i) => (
-                        <ResultRow key={r.room_id} row={r} rank={free.length + i + 1} multi={multi} headcount={headcount} opening={false} why={whyQuery(r, result.slots, resultTerm)} href={linkFor(r.room_id, roomDate)} />
+                        <ResultRow key={r.room_id} row={r} rank={free.length + i + 1} multi={multi} headcount={headcount} opening={false} why={whyQuery(r, result.slots, resultTerm)} href={linkFor(r.room_id, roomDate)} wait={slotIn && r.status === "busy" ? { ...slotIn, room_id: r.room_id } : null} />
                       ))}
                     </ul>
                   </Card>
@@ -779,7 +786,7 @@ function RoomLink({ href, name, code }: { href: string; name: string; code: stri
   );
 }
 
-function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, href = null, ownRequest = null }: { row: FindRow; rank: number; multi: boolean; headcount: number; opening: boolean; onReserve?: () => void; why?: EffectiveQuery; href?: string | null; ownRequest?: number | null }) {
+function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, href = null, ownRequest = null, wait = null }: { row: FindRow; rank: number; multi: boolean; headcount: number; opening: boolean; onReserve?: () => void; why?: EffectiveQuery; href?: string | null; ownRequest?: number | null; /** W3E-23: the full slot one can wait for in this room */ wait?: WaitIn | null }) {
   const { t, locale } = useI18n();
   const fmt = useBookingFormat();
   const reason = pickLang(r.reason, locale);
@@ -831,6 +838,8 @@ function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, hr
           {opening ? <Loader2 className="animate-spin" aria-hidden /> : request ? <Stamp aria-hidden /> : <CalendarClock aria-hidden />}
           {t(request ? "wave1.find.request" : "wave1.find.reserve")}
         </Button>
+      ) : wait ? (
+        <WaitButton slot={wait} roomName={r.name} />
       ) : null}
     </li>
   );

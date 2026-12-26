@@ -240,6 +240,17 @@ TR: dict[str, str] = {
     "booking_reminder.cta": "Rezervasyonu görüntüle",
     "booking_reminder.note": "Gerekmiyorsa iptal edin; derslik başkasına açılır.",
     "booking_reminder.why": 'Bu e-postayı, "Rezervasyon hatırlatmaları" bildirimi açık olduğu için aldınız.',
+    # --- 8.26 waitlist_offer (W3E-23) -------------------------------------------------------------------
+    "waitlist_offer.subject": "Boşaldı: {room} · {date} {start}",
+    "waitlist_offer.preheader": "İlk alan kazanır.",
+    "waitlist_offer.heading": "Beklediğiniz derslik boşaldı",
+    "waitlist_offer.intro": (
+        "{room}, {date} {start}-{end} için boşaldı. Derslik sizin için tutulmuyor, ilk alan kazanır. "
+        "{until} saatine kadar almazsanız sıradaki kişiye haber verilir."
+    ),
+    "waitlist_offer.cta": "Dersliği al",
+    "waitlist_offer.action.request.note": "Bu derslik onay ister: aldığınızda talebiniz onaya gider.",
+    "waitlist_offer.why": 'Bu e-postayı, "Beklediğim derslik boşaldı" bildirimi açık olduğu için aldınız.',
     # --- 8.16-8.17 series ------------------------------------------------------------------------------
     "series_created.subject": "Yinelenen rezervasyon: {room} · {pattern}",
     "series_created.preheader": "{count} tarih · seri #{series_id}",
@@ -718,6 +729,16 @@ EN: dict[str, str] = {
     "booking_reminder.cta": "View booking",
     "booking_reminder.note": "If you no longer need it, cancel it so others can book the room.",
     "booking_reminder.why": 'You received this because "Booking reminders" notifications are on.',
+    "waitlist_offer.subject": "Free now: {room} · {date} {start}",
+    "waitlist_offer.preheader": "First come, first served.",
+    "waitlist_offer.heading": "The room you were waiting for is free",
+    "waitlist_offer.intro": (
+        "{room} is free on {date}, {start}-{end}. It is not held for you: the first person to take it gets it. "
+        "If you do not take it by {until}, the next person is told."
+    ),
+    "waitlist_offer.cta": "Take the room",
+    "waitlist_offer.action.request.note": "This room needs approval: taking it sends a request.",
+    "waitlist_offer.why": 'You received this because "A room I am waiting for is free" notifications are on.',
     "series_created.subject": "Recurring booking: {room} · {pattern}",
     "series_created.preheader": "{count} dates · series #{series_id}",
     "series_created.status": "Booked",

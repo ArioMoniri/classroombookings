@@ -47,7 +47,16 @@ api_router.include_router(studio.router)
 api_router.include_router(presets.router)
 
 # CRBS parity: users, roles, rooms and bookings (docs/CRBS_PARITY.md)
-from app.api.v1 import booking_admin, bookings, departments, holidays, org, roles, room_admin  # noqa: E402
+from app.api.v1 import (  # noqa: E402
+    booking_admin,
+    booking_waits,
+    bookings,
+    departments,
+    holidays,
+    org,
+    roles,
+    room_admin,
+)
 
 for r in (
     roles.router,
@@ -55,6 +64,7 @@ for r in (
     holidays.router,
     room_admin.router,
     booking_admin.router,
+    booking_waits.router,  # before /bookings/{booking_id}
     bookings.router,
     bookings.ics_router,
     org.router,

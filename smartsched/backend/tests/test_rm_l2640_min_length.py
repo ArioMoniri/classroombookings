@@ -22,9 +22,7 @@ async def _shortest(env: Env, **values: object) -> None:  # noqa: F811
 
 
 async def _multi(env: Env, headers: dict[str, str], *periods: str, kind: str = "single", dry: bool = False):  # type: ignore[no-untyped-def]  # noqa: F811
-    slots = [
-        {"room_id": env.rooms[ROOM], "date": DAY.isoformat(), "period_id": env.periods[p]} for p in periods
-    ]
+    slots = [{"room_id": env.rooms[ROOM], "date": DAY.isoformat(), "period_id": env.periods[p]} for p in periods]
     sel = await env.client.post(f"{API}/bookings/multi", json={"slots": slots}, headers=headers)
     assert sel.status_code == 201, sel.text
     body = {"type": kind, "dry_run": dry, "slots": [{"mbs_id": s["mbs_id"]} for s in sel.json()["slots"]]}
@@ -86,6 +84,9 @@ async def test_moving_a_booking_is_not_held_to_it(env: Env, teacher: dict[str, s
     assert made.status_code in (201, 202), made.text
     await _shortest(env, min_length=2, quick_span=2)
     r = await env.client.put(
-        f"{API}/bookings/{made.json()['id']}", params={"scope": "one"}, json={"period_id": env.periods["P3"]}, headers=env.admin
+        f"{API}/bookings/{made.json()['id']}",
+        params={"scope": "one"},
+        json={"period_id": env.periods["P3"]},
+        headers=env.admin,
     )
     assert r.status_code == 200, r.text

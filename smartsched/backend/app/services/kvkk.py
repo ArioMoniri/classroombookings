@@ -59,6 +59,7 @@ from app.models import (
     BookingPeriod,
     BookingSeries,
     BookingSlot,
+    BookingWait,
     CalendarConnection,
     CalendarFeedToken,
     ImportUndo,
@@ -115,7 +116,7 @@ DATA_CLASSES: dict[str, dict[str, Any]] = {
     "booking": {
         "tr": "Rezervasyonlar ve seriler: kimin adına, oda, tarih, notlar",
         "en": "Bookings and series: for whom, room, date, notes",
-        "tables": ["bookings", "booking_series", "approval_requests", "approval_decisions"],
+        "tables": ["bookings", "booking_series", "booking_waits", "approval_requests", "approval_decisions"],
         "legal_basis": "KVKK m.5/2(c), (f) meşru menfaat (derslik kullanımının planlanması)",
         "retention": {"default_days": 1095, "floor_days": 365, "action": "anonymise"},
     },
@@ -1274,6 +1275,9 @@ async def export_data(session: AsyncSession, user: User) -> dict[str, Any]:
     from app.services import mail_senders  # RF-11: the new-device check's hashed devices
 
     data["known_devices"] = await mail_senders.dsr_rows(session, uid)
+    from app.services import booking_waits  # W3E-23: the full slots the person waits for
+
+    data["booking_waits"] = await booking_waits.export(session, uid)
     data.update(await _person_records(session, user, rooms))
     return await _scrub_others(session, user, data)
 
@@ -1933,6 +1937,10 @@ EXPORT_FILES: dict[str, tuple[str, str]] = {
         "Takvim aktarımı bağlantılarınız (Google / Microsoft) ve takvim adresleriniz (anahtarlar hariç).",
         "Your calendar sync connections (Google / Microsoft) and feed links (without the keys).",
     ),
+    "booking_waits": (
+        "Dolu olduğu için sıraya girdiğiniz saatler (derslik ya da arama) ve varsa süren teklif.",
+        "The full times you wait for (a room or a search) and the running offer, if any.",
+    ),
     "booking_limits": (
         "Size özel rezervasyon sınırları (R: rolün değeri, U: size özel, X: sınırsız).",
         "Booking limits set for you (R: the role's value, U: your own, X: unlimited).",
@@ -2376,6 +2384,7 @@ async def erase_user(session: AsyncSession, admin: User, subject: User) -> dict[
         ("oauth_states", delete(OAuthState).where(OAuthState.user_id == uid)),
         ("password_reset_tokens", delete(PasswordResetToken).where(PasswordResetToken.user_id == uid)),
         ("multi_bookings", delete(MultiBooking).where(MultiBooking.user_id == uid)),
+        ("booking_waits", delete(BookingWait).where(BookingWait.user_id == uid)),
         ("settings", delete(Setting).where(Setting.key.like(f"user.{uid}.%"))),
         ("consents", delete(Consent).where(Consent.user_id == uid)),
         ("notice_acks", delete(NoticeAck).where(NoticeAck.user_id == uid)),

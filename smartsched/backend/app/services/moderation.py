@@ -646,9 +646,7 @@ async def load_term(
 
     prios = await priority_context(session, term.id)
     joint = joint_classes(meetings, members) if request_ids is None else {}
-    return TermData(
-        term, run, rooms, meetings, rows_by_mr, diag_by_request, occupancy, labels, member_of, prios, joint
-    )
+    return TermData(term, run, rooms, meetings, rows_by_mr, diag_by_request, occupancy, labels, member_of, prios, joint)
 
 
 def _in_horizon(mr: MeetingRequest, run: ScheduleRun) -> bool:
