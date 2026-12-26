@@ -201,7 +201,7 @@
     tr: ["Rezervasyonlar › Taleplerim'i açın.", "Her talebin durumu ve kararı görünür."]
     en: ["Open Bookings › My requests.", "Each request shows its status and decision."]
   anchor: nav-my-requests
-  permission: [book_single.create, book_recur.create]
+  permission: [book_single.create, book_recur.create, planning.department]
   hide_with: planning.view
   actions: [my_requests_status, withdraw_my_request]
   since: "2026.10"
