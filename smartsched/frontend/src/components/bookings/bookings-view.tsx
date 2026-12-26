@@ -40,7 +40,9 @@ import { bookingErrorMessage } from "./booking-errors";
 import { DatePicker } from "./date-picker";
 import { groupStorageKey, isPastDay, isSelectable, mayBookStarted, rememberedGroup, restrictedRooms, slotKey, timetableMissing, type SlotTone } from "./grid-model";
 import { MultiBookDialog } from "./multi-book-dialog";
+import { GridRefused } from "./grid-refused";
 import { RoomInfoSheet, useNow, type RoomContext } from "./room-info-sheet";
+import { todayIso } from "@/components/timetable/model/dates";
 import { CalendarSyncPanel } from "./calendar-sync";
 import { CancelManyDialog } from "./cancel-many-dialog";
 import { DepartmentBar, useDepartmentLens } from "./department-lens";
@@ -591,8 +593,10 @@ export function BookingsView() {
           {navPrev}
           {g ? (
             <DatePicker {...datePickerProps(g)} compact onToday={goToday} className="flex-1" />
+          ) : grid.isError ? (
+            <span className="flex-1" />
           ) : (
-            <Skeleton className="h-(--control-h-md) min-w-0 flex-1 rounded-full" />
+            <Skeleton className="h-(--control-h-md) min-w-0 flex-1 rounded-full" data-testid="date-picker-loading" />
           )}
           {navNext}
           <ToolbarButton size="md" onClick={openFilters} aria-haspopup="dialog" className="shrink-0" data-testid="filters-open">
@@ -607,7 +611,7 @@ export function BookingsView() {
           {lensControl()}
           <div className="flex items-center gap-1">
             {navPrev}
-            {g ? <DatePicker {...datePickerProps(g)} size="sm" onToday={goToday} /> : <Skeleton className="h-(--control-h-sm) w-48 rounded-full" />}
+            {g ? <DatePicker {...datePickerProps(g)} size="sm" onToday={goToday} /> : grid.isError ? null : <Skeleton className="h-(--control-h-sm) w-48 rounded-full" data-testid="date-picker-loading" />}
             {navNext}
           </div>
           <ToolbarButton className="ml-auto" onClick={openFilters} aria-haspopup="dialog" data-testid="toolbar-more">
@@ -621,7 +625,7 @@ export function BookingsView() {
           {displayControl()}
           <div className="flex items-center gap-1">
             {navPrev}
-            {g ? <DatePicker {...datePickerProps(g)} size="sm" /> : <Skeleton className="h-(--control-h-sm) w-48 rounded-full" />}
+            {g ? <DatePicker {...datePickerProps(g)} size="sm" /> : grid.isError ? null : <Skeleton className="h-(--control-h-sm) w-48 rounded-full" data-testid="date-picker-loading" />}
             {navNext}
             <ToolbarButton onClick={goToday}>{t("crbs.toolbar.today")}</ToolbarButton>
           </div>
@@ -735,7 +739,8 @@ export function BookingsView() {
           </span>
         </Alert>
       ) : null}
-      {grid.isError ? <Alert tone="error">{bookingErrorMessage(crbsError(grid.error), t, { formatDate: fmt.short })}</Alert> : null}
+      {/* #152: a day outside the term is refused (409): the way back, since there is no grid to navigate from */}
+      {grid.isError ? <GridRefused error={grid.error} day={query.date ?? dates.data?.today ?? todayIso()} sessions={sessions} formatDate={fmt.short} onGo={(to) => setParams(to)} /> : null}
 
       <HiddenPeriodsChip count={hiddenCount} revealed={revealHidden} onToggle={toggleHidden} />
       <div aria-busy={grid.isFetching} data-stale={stale ? "true" : undefined} className="relative transition-opacity duration-(--dur-fast) data-[stale=true]:opacity-60" data-testid="booking-grid-wrap">
