@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/admin/holidays", useRou
 
 afterEach(() => vi.restoreAllMocks());
 
-it("waits for the terms, then lists the chosen term's holidays only", async () => {
+it("waits for the terms, then lists the current term's holidays only", async () => {
   let terms: (s: Session[]) => void = () => undefined;
   vi.spyOn(crbs.bookingAdmin, "sessions").mockReturnValue(new Promise<Session[]>((ok) => (terms = ok)));
   const list = vi.spyOn(crbs.holidays, "list").mockResolvedValue([{ id: 4, term_id: 7, name: "Bahar tatili", date_start: "2026-05-01", date_end: "2026-05-01" }] as Awaited<ReturnType<typeof crbs.holidays.list>>);
@@ -25,7 +25,13 @@ it("waits for the terms, then lists the chosen term's holidays only", async () =
   await act(async () => new Promise((ok) => setTimeout(ok, 30)));
   expect(list).not.toHaveBeenCalled();
   expect(screen.queryByTestId("holiday-list")).toBeNull();
-  await act(async () => terms([{ term_id: 7, name: "2026-BAHAR", is_selectable: true } as Session]));
+  // no term is open for booking yet (a fresh installation) and the current one is not the first of the list
+  await act(async () =>
+    terms([
+      { term_id: 9, name: "2026-FINAL", is_selectable: false, is_current: false },
+      { term_id: 7, name: "2026-BAHAR", is_selectable: false, is_current: true },
+    ] as Session[]),
+  );
   expect(await screen.findByRole("button", { name: "Bahar tatili sil" })).toBeTruthy();
   expect(list.mock.calls).toEqual([[7]]);
 });

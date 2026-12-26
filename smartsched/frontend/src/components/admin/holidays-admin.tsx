@@ -12,6 +12,8 @@ import { crbs, crbsError, useCrbsMutation, useHolidays, useSessions, type Holida
 import { useI18n } from "@/lib/i18n/provider";
 import { useBookingFormat } from "@/components/bookings/use-booking-format";
 import { bookingErrorMessage } from "@/components/bookings/booking-errors";
+import { todayIso } from "@/components/timetable/model/dates";
+import { defaultTerm } from "./default-term";
 import { Alert, ConfirmDialog, Field, Loading, PageTitle, SectionTitle, SelectField } from "./kit";
 import { useErrorToast } from "./admin-gate";
 import { DateField } from "@/components/ui/date-field";
@@ -29,7 +31,7 @@ export function HolidaysAdmin() {
   const fmt = useBookingFormat();
   const sessions = useSessions();
   const [termPick, setTermPick] = useState<number | null>(null);
-  const termId = termPick ?? sessions.data?.find((s) => s.is_selectable)?.term_id ?? sessions.data?.[0]?.term_id ?? null;
+  const termId = termPick ?? defaultTerm(sessions.data, todayIso())?.term_id ?? null;
   const term = sessions.data?.find((s) => s.term_id === termId);
   // the list waits for the term: asked for without one, it showed every term's holidays (each with its "sil") and was
   // rebuilt when the terms arrived, under an open confirm too, whose focus return then had no button left (T-R2-02)
