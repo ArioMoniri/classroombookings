@@ -16,7 +16,7 @@
  */
 import { expect, request as pwRequest, test, type APIRequestContext, type Page } from "@playwright/test";
 import fs from "node:fs";
-import { ackPrivacyNotice, pickSegment } from "./helpers";
+import { ackPrivacyNotice, dismissWelcomeSheet, pickSegment } from "./helpers";
 import { pinLanguage } from "./language";
 
 const REAL = process.env.E2E_REAL === "1";
@@ -70,6 +70,7 @@ async function uiLogin(page: Page, identifier: string, password: string) {
   await page.click('[data-testid="login-submit"]');
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
   await ackPrivacyNotice(page); // a notice published by wave2.spec.ts would cover the app
+  await dismissWelcomeSheet(page); // a new account's welcome sheet would too, a moment after the page settles
 }
 
 test.beforeAll(async () => {
@@ -230,9 +231,12 @@ test("6. the teacher cancels with a reason (one booking, then the whole series)"
   await page.goto("/my-bookings");
   await page.locator(`[data-booking-id="${ctx.seriesBookingId}"] button`).last().click();
   await page.getByTestId("booking-cancel").click();
-  await pickSegment(page, "Tüm seri");
+  // #50: each scope names the dates it takes and the confirm repeats the number (one date is the default)
+  await expect(page.getByRole("button", { name: "1 rezervasyonu iptal et", exact: true })).toBeVisible();
+  const booked = (await api<{ series_id: number | null; room_name: string; status: string }[]>("GET", "/bookings/mine", undefined, token)).filter((b) => b.series_id && b.room_name === "A 102" && b.status === "BOOKED").length;
+  await pickSegment(page, `Tüm seri (${booked} tarih)`);
   await page.locator("#cancel-reason").fill("Dönem planı değişti");
-  await page.getByRole("button", { name: "İptal et", exact: true }).click();
+  await page.getByRole("button", { name: `${booked} rezervasyonu iptal et`, exact: true }).click();
   await expect(page.getByTestId("booking-sheet")).toBeHidden();
   const left = await api<{ series_id: number | null; room_name: string }[]>("GET", "/bookings/mine", undefined, token);
   expect(left.filter((b) => b.series_id && b.room_name === "A 102")).toHaveLength(0);
@@ -378,8 +382,13 @@ test("13. planners see bookings the published timetable overlaps (conflicts afte
   }
   await page.goto("/admin");
   // IA lane B: the tab strip is gone; the page is a row of the "Salonlar ve kurallar" section on the index and a
-  // rail entry on its sibling pages
-  await expect(page.getByTestId("setup-section-rooms").getByTestId("setup-row-conflicts")).toBeVisible();
+  // rail entry on its sibling pages. #107: a section without an open checklist step starts folded, its header opens it
+  const rooms = page.getByTestId("setup-section-rooms");
+  const fold = rooms.getByRole("button", { name: /^Derslikler ve kurallar/ });
+  await expect(fold).toBeVisible();
+  if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
+  await expect(rooms.getByTestId("setup-row-conflicts")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Rezervasyon çakışmaları Yayımlanan/ })).toHaveAttribute("href", "/admin/conflicts");
 
   const teacher = await page.context().browser()!.newPage();
