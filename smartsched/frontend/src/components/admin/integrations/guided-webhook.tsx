@@ -132,14 +132,14 @@ export function GuidedWebhook({ initialPlatform, webhookId }: { initialPlatform:
   };
 
   const saveButton = (
-    <Button size="lg" onClick={save} disabled={saving} aria-busy={saving || undefined} className="flex-1 sm:flex-none" data-testid="guided-save">
+    <Button size="lg" onClick={save} busy={saving} className="flex-1 sm:flex-none" data-testid="guided-save">
       <BusyLabel busy={saving} label={t("integrations.guided.saving")}>
         {t("integrations.guided.save")}
       </BusyLabel>
     </Button>
   );
   const testButton = (
-    <Button size="lg" onClick={sendTest} disabled={testing || result?.state === "pending"} aria-busy={testing || undefined} className="flex-1 sm:flex-none" data-testid="guided-test">
+    <Button size="lg" onClick={sendTest} disabled={testing || result?.state === "pending"} busy={testing} className="flex-1 sm:flex-none" data-testid="guided-test">
       <Send aria-hidden />
       <BusyLabel busy={testing} label={t("integrations.guided.testing")}>
         {t("integrations.guided.test")}

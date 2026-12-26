@@ -43,8 +43,7 @@ export function KindDrop({ onFile, busy }: { onFile: (file: File) => void; busy:
         data-testid="import-kind-drop"
         aria-labelledby={titleId}
         aria-describedby={hintId}
-        aria-busy={busy || undefined}
-        disabled={busy}
+        busy={busy}
         onClick={() => input.current?.click()}
         className="flex min-h-11 w-full items-center gap-3 rounded-xl p-3 text-left font-normal whitespace-normal"
       >

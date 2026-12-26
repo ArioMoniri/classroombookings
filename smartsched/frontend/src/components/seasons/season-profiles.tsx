@@ -104,7 +104,7 @@ export function SeasonProfiles() {
           <span className="flex flex-wrap gap-2">
             {/* AS-14: a learned draft from the term's manual edits; only an admin asks for it and activates it */}
             {canActivate ? (
-              <Button variant="outline" onClick={propose} disabled={termId === null} aria-busy={act.propose.isPending || undefined} data-testid="profile-propose">
+              <Button variant="outline" onClick={propose} disabled={termId === null} busy={act.propose.isPending} data-testid="profile-propose">
                 <BusyLabel busy={act.propose.isPending} label={t("busy.working")}>{t("seasons.propose")}</BusyLabel>
               </Button>
             ) : null}

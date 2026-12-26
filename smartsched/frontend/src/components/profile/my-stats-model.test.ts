@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { translate, type MessageKey, type Vars } from "@/lib/i18n";
-import { loadRows, myTiles, quotaSentence, timetableDayHref } from "./my-stats-model";
+import type { BookingOut } from "@/lib/api/crbs";
+import { loadRows, myTiles, otherTermCounts, quotaSentence, termWords, timetableDayHref } from "./my-stats-model";
 
 const t = (k: MessageKey, v?: Vars) => translate("tr", k, v);
 
@@ -42,12 +43,30 @@ describe("FLT R2 #39: the tiles agree with the list", () => {
     expect(myTiles({ totals: { active: 3, session: 12, all: 40 } }, 2)[0]).toMatchObject({ key: "active", value: 3, label: "charts.mine.active" });
   });
   it("the term tile names the term it counts", () => {
-    const tiles = myTiles({ totals: { active: 0, session: 0, all: 1, upcoming: 1, session_term: { id: 2, code: "2026-GUZ" } } }, 0);
-    expect(tiles[1]).toMatchObject({ key: "term", value: 0, term: "2026-GUZ" });
+    const tiles = myTiles({ totals: { active: 0, session: 0, all: 1, upcoming: 1, session_term: { id: 2, code: "2026-GUZ" } } }, 0, "Güz 2026-27");
+    expect(tiles[1]).toMatchObject({ key: "term", value: 0, term: "Güz 2026-27" });
     expect(myTiles({ totals: { active: 0, session: 0, all: 0, session_term: null } }, 0)[1]!.term).toBeUndefined();
     // #53: the part of "upcoming" someone else made in the person's name rides on the first tile; 0 or absent: nothing
     expect(myTiles({ totals: { active: 0, session: 0, all: 3, upcoming: 3, upcoming_on_behalf: 2 } }, 0)[0]!.onBehalf).toBe(2);
     expect(myTiles({ totals: { active: 0, session: 0, all: 3, upcoming: 3, upcoming_on_behalf: 0 } }, 0)[0]!.onBehalf).toBeUndefined();
     expect(myTiles({ totals: { active: 1, session: 0, all: 3 } }, 0)[0]!.onBehalf).toBeUndefined();
+  });
+});
+
+describe("#147: terms in words", () => {
+  it("the stored name wins; a name that is only the code is built from its season and year; never the code", () => {
+    expect(termWords({ code: "2026-GUZ", name: "Güz 2026-27" }, "tr", t)).toBe("Güz 2026-27");
+    expect(termWords({ code: "2026-GUZ", name: "2026-GUZ" }, "tr", t)).toBe("Güz 2026-27");
+    expect(termWords({ code: "2027-BAHAR" }, "tr", t)).toBe("Bahar 2027");
+    expect(termWords({ code: "2026-GUZ" }, "en", (k, v) => translate("en", k, v))).toBe("Fall 2026-27");
+    expect(termWords({ code: "X1" }, "tr", t)).toBeNull();
+  });
+
+  it("counts the upcoming bookings of the other terms, one submission once, past and unnamed terms left out", () => {
+    const b = (id: number, term_id: number, date: string, extra: Partial<BookingOut> = {}) => ({ id, term_id, date, type: "single", status: "BOOKED", room_id: 1, start_period: id, end_period: id, ...extra }) as BookingOut;
+    const sessions = [{ id: 2, code: "2026-GUZ", name: "Güz 2026-27" }, { id: 4, code: "2027-BAHAR", name: "Bahar 2027" }];
+    const rows = [b(1, 4, "2027-02-04", { group_id: 9 }), b(2, 4, "2027-02-04", { group_id: 9 }), b(3, 4, "2027-02-11"), b(4, 2, "2026-12-28"), b(5, 4, "2026-12-01"), b(6, 8, "2027-07-01")];
+    expect(otherTermCounts(rows, "2026-12-24", 2, sessions, "tr", t)).toEqual([{ id: 4, name: "Bahar 2027", count: 2 }]);
+    expect(otherTermCounts(rows, "2026-12-24", null, sessions, "tr", t).map((x) => x.name)).toEqual(["Güz 2026-27", "Bahar 2027"]);
   });
 });

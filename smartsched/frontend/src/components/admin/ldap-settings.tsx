@@ -138,7 +138,7 @@ function LdapForm({ data }: { data: LdapSettings }) {
       </Card>
       {error ? <Alert tone="error">{error}</Alert> : null}
       <div className="flex justify-end">
-        <Button disabled={!Object.keys(d).length || save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), setD({})), onError: (e) => setError(bookingErrorMessage(crbsError(e), t)) })} aria-busy={save.isPending || undefined}>
+        <Button disabled={!Object.keys(d).length} busy={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), setD({})), onError: (e) => setError(bookingErrorMessage(crbsError(e), t)) })}>
           <BusyLabel busy={save.isPending} label={t("busy.saving")}>
           {t("crbs.common.save")}</BusyLabel>
         </Button>
@@ -160,7 +160,7 @@ function LdapForm({ data }: { data: LdapSettings }) {
           <Field label={t("crbs.users.password")} htmlFor="ldap-tp">
             <Input id="ldap-tp" type="password" autoComplete="off" value={pass} onChange={(e) => setPass(e.target.value)} />
           </Field>
-          <Button type="submit" variant="outline" disabled={!user || !pass || test.isPending} aria-busy={test.isPending || undefined}>
+          <Button type="submit" variant="outline" disabled={!user || !pass} busy={test.isPending}>
             <BusyLabel busy={test.isPending} label={t("busy.checking")} icon={<PlugZap aria-hidden />}>
             {t("crbs.ldap.runTest")}</BusyLabel>
           </Button>

@@ -125,7 +125,7 @@ export function DecideControls({ group, onDecided, compact = false }: { group: W
         footer={
           <>
             <Button variant="ghost" className="max-md:h-11" onClick={() => setRejecting(false)}>{t("common.cancel")}</Button>
-            <Button variant="destructive" className="max-md:h-11" onClick={() => void reject()} disabled={decide.isPending} aria-busy={decide.isPending || undefined} data-testid="wish-reject-confirm">
+            <Button variant="destructive" className="max-md:h-11" onClick={() => void reject()} busy={decide.isPending} data-testid="wish-reject-confirm">
               {decide.isPending ? t("busy.rejecting") : t("moderation.review.reject")}
             </Button>
           </>

@@ -130,7 +130,7 @@ export function MyWishes({ termId }: { termId: number | null }) {
         footer={
           <>
             <Button variant="ghost" className="max-md:h-11" onClick={() => setAsking(null)}>{t("common.cancel")}</Button>
-            <Button variant="destructive" className="max-md:h-11" onClick={() => void confirm()} disabled={withdraw.isPending} aria-busy={withdraw.isPending || undefined} data-testid="wish-withdraw-confirm">
+            <Button variant="destructive" className="max-md:h-11" onClick={() => void confirm()} busy={withdraw.isPending} data-testid="wish-withdraw-confirm">
               {withdraw.isPending ? t("busy.working") : t("moderation.wish.withdraw")}
             </Button>
           </>

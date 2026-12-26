@@ -6423,7 +6423,9 @@
       "goal": "You are the TRANSITION DESIGNER of the glisse design sprint. Load the `motion_designer` skill first. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/sprint-glisse/SPRINT.md fully; they define rules, file ownership, budgets and the PR workflow (branch…",
       "ledger": "Sprint transition designer: overlays, sheets",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-25 22:49",
+      "left_off": "**PR #151**, https://github.com/ArioMoniri/classroombookings/pull/151 (branch `claude/glisse-transitions`, head cfa7d430, label stream/design). It is mergeable. Merge #148 first: my file headers point to the `glisse/LICENSE` it adds. A trial merge with #148, done before my last two small commits, had no conflicts. - **Popovers, menus, selects, tooltips:** your no-animation bug is fixed. The overri…"
     },
     {
       "id": "a2907504d76acbd51",
@@ -6435,7 +6437,9 @@
       "goal": "You are the DESIGNER of the glisse design sprint. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/sprint-glisse/SPRINT.md fully; they define rules, file ownership, budgets and the PR workflow (branch claude/glisse-material, base origin/claude/graciou…",
       "ledger": "Sprint designer: glisse material",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-25 22:28",
+      "left_off": "DESIGNER: PR #148 https://github.com/ArioMoniri/classroombookings/pull/148 (branch claude/glisse-material, mergeable, label stream/design; worktree removed). Spec: docs/design/v3/glisse-sprint-2026-12.md (102 lines). **Result:** three planes: the scene and sidebar are tints without blur, content is solid, only floating chrome is glass. No screen file changed. **Adopted or adapted:** lit rim and be…"
     },
     {
       "id": "afa437914c18c1c40",
@@ -6447,7 +6451,9 @@
       "goal": "You are the MOTION DESIGNER of the glisse design sprint. Load the `motion_designer` skill first. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/sprint-glisse/SPRINT.md fully; they define rules, file ownership, budgets and the PR workflow (branch cla…",
       "ledger": "Sprint motion designer: press and lens",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-25 22:49",
+      "left_off": "**Motion lane done: PR #154**, https://github.com/ArioMoniri/classroombookings/pull/154 (`stream/design`, mergeable). It contains #148, so merge #148 first. - **Button, Chip:** light follows the pointer; default/outline/secondary buttons and chips also grow about 4 px (8 on touch), stretch along a drag and spring back. Light only for ghost, destructive and icon buttons, menu triggers, and anything…"
     },
     {
       "id": "ab600fcdd46577ce4",
@@ -6459,7 +6465,9 @@
       "goal": "You are the TESTER of the glisse design sprint. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/sprint-glisse/SPRINT.md. This first pass is the BEFORE baseline, taken while the builders work; you will be resumed for the AFTER pass on a build that has…",
       "ledger": "Sprint tester: design baseline and harness",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-25 22:45",
+      "left_off": "The BEFORE baseline is complete except interaction timings, which are marked \"to re-measure\" (host load 12-20). Pushed to `claude/glisse-test` (d1403780), no PR. Report: /tmp/claude-0/s/763982244560/scratchpad/wt-glisse-test/docs/testing/design/2026-12-25-glisse-before.md. Scripts and JSON are in `glisse-probe/` beside it; all 92 screenshots are in /tmp/claude-0/s/763982244560/scratchpad/sprint-gl…"
     },
     {
       "id": "ae50d53a771b14b42",
@@ -6490,6 +6498,296 @@
       "status": "finished",
       "finished_at": "2026-12-25 22:01",
       "left_off": "merge both PRs when tests pass and deploy"
+    },
+    {
+      "id": "a6aef1a630b36d839",
+      "description": "R06 builder BOOK-6",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 22:10",
+      "scope": "",
+      "goal": "You are round-6 builder lane BOOK-6. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/BUILDER.md and follow them (slug r6-book, branch claude/r6-book, base origin/claude/gracious-cerf-w1598m). Tickets: issues #43, #89, #139, #125, #146. Your file list…",
+      "ledger": "R06 builder BOOK-6",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-25 22:50",
+      "left_off": "BOOK-6: PR #155 is open and mergeable: https://github.com/ArioMoniri/classroombookings/pull/155 (base gracious, 5 commits, 13 files, label flow-loop). All five tickets are fixed in code. Tests are jsdom only; nothing was checked in a browser. - #43 fixed: the confirm button was `disabled` while pending, and the dialog waited for all 11 booking refetches. `kit.tsx` now uses `busy`; the toast and cl…"
+    },
+    {
+      "id": "a995c1ccaa5a9f0a8",
+      "description": "R06 builder SHELL-6",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 22:10",
+      "scope": "",
+      "goal": "You are round-6 builder lane SHELL-6. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/BUILDER.md and follow them (slug r6-shell, branch claude/r6-shell, base origin/claude/gracious-cerf-w1598m). Tickets: issues #138 first (sign-in Tab order, the roun…",
+      "ledger": "R06 builder SHELL-6",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-25 22:40",
+      "left_off": "SHELL-6: all five issues are fixed in PR #150, https://github.com/ArioMoniri/classroombookings/pull/150 (`claude/r6-shell`, one commit per ticket, merges cleanly). Not checked in a browser. - #138 fixed: the reset link came before the password in the DOM. Tab now goes e-mail, password, show, submit, reset link; a grid is meant to keep the link in the label row, 44 px on touch. - #142 fixed: the fo…"
+    },
+    {
+      "id": "ada61100e345d833e",
+      "description": "R06 builder P19-6",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 22:10",
+      "scope": "",
+      "goal": "You are round-6 builder lane P19-6. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md and /tmp/claude-0/s/763982244560/scratchpad/BUILDER.md and follow them (slug r6-p19, branch claude/r6-p19, base origin/claude/gracious-cerf-w1598m). Tickets: issues #140, #141, #144, #127. Your file list, root …",
+      "ledger": "R06 builder P19-6",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-25 22:39",
+      "left_off": "P19-6: PR https://github.com/ArioMoniri/classroombookings/pull/149 (base gracious, mergeable, 4 commits, 11 files, labels flow-loop + stream/design). All 4 tickets have fixes; none checked in a browser. - #140 fixed: the preview was cached under `[\"moderation\"]`, so the post-submit refresh asked about the wish just sent (409). It now has its own key, and a sent form is never asked about again; a r…"
+    },
+    {
+      "id": "a4fb3a04630337e6e",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 22:10",
+      "left_off": "deploy it to the pod once all checks are green"
+    },
+    {
+      "id": "ab223261074f999c2",
+      "description": "E2E lane: fix shard failures",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-25 22:25",
+      "scope": "",
+      "goal": "You are lane E2E-LOCAL: make the pod's Playwright gates (e2e-real-1/2/3) green. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md first (slug e2e-green, branch claude/e2e-green, base origin/claude/gracious-cerf-w1598m, now c871cf41). The pod's logs are behind an admin login we do not have, so re…",
+      "ledger": "E2E lane: fix shard failures",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a97882b3932021621",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 22:26",
+      "left_off": "merge the design and round 6 changes then deploy"
+    },
+    {
+      "id": "a87ce8e3d9ce38778",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 22:32",
+      "left_off": "<summary> 1. Primary Request and Intent: **Overall goal (unchanged):** SmartSched (FastAPI, Next.js, CP-SAT, Claude API) as a superset of classroombookings: AI scheduler 100/100 on hard rules or explained infeasibility, Liquid Glass UI, import from the current system, one-click AWS pod deploy ($100 budget, alerts to umutk@getvivax.com, closed when unused, CI on the pod), no demo/test/placeholder d…"
+    },
+    {
+      "id": "af7fc315085d056c1",
+      "description": "Fix reserve picker and find-room date",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 22:46",
+      "scope": "",
+      "goal": "Lane RES-6 of SmartSched: fix issues #152 and #153 (read them with `gh api repos/ariomoniri/classroombookings/issues/152` and `/153`). Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md first (rules, worktree setup, PR format, Speed section) and follow it. Worktree wt-r6-reserve, branch claude/r6…",
+      "ledger": "Fix reserve picker and find-room date",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a304a65e19fa109a9",
+      "description": "Glisse layout defects from baseline",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 22:46",
+      "scope": "",
+      "goal": "Lane GLISSE-6 of the SmartSched design sprint: fix the layout defects the sprint tester measured. Read first, in this order: /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md (rules, worktree setup, PR format, Speed section), /tmp/claude-0/s/763982244560/scratchpad/sprint-glisse/SPRINT.md (design bud…",
+      "ledger": "Glisse layout defects from baseline",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a06918b4a28bb9b01",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 22:46",
+      "left_off": "<summary> 1. Primary Request and Intent: I am a subagent: the TRANSITION DESIGNER of the glisse design sprint. The coordinator launched me. The original task: load the `motion_designer` skill (done), read BRIEF.md and SPRINT.md (done), study glisse's sheet, modal, menu and scroll sources (done), and improve how surfaces enter, leave and hand over: - (a) menus, popovers and selects grow out of thei…"
+    },
+    {
+      "id": "ae1622e282f78e8ec",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 22:53",
+      "left_off": "use lighter model for testers and triage"
+    },
+    {
+      "id": "aef9ee6c3a1c1eab4",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 22:58",
+      "left_off": "<summary> 1. Primary Request and Intent: I am the sub-agent for lane **E2E-LOCAL** (coordinator = launching agent). Task: make the pod's Playwright gates (e2e-real-1/2/3) green. Slug `e2e-green`, branch `claude/e2e-green`, base `origin/claude/gracious-cerf-w1598m` (c871cf41 = full sha c871cf4189f1a6b1d71fcabc8a60165672ded035; was still the head when last fetched). The pod's logs are not accessible…"
+    },
+    {
+      "id": "a401dd40462671488",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 22:58",
+      "left_off": "merge the pull requests and start round 7"
+    },
+    {
+      "id": "a1315009974df4dfa",
+      "description": "Clear recorded follow-ups",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 23:02",
+      "scope": "",
+      "goal": "Lane FU-6 of SmartSched: clear the recorded follow-ups. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md first (rules, worktree setup, PR format, Speed section, cached static checks) and follow it. Then read /tmp/claude-0/s/763982244560/scratchpad/FOLLOWUPS.md in full. Many entries were done by…",
+      "ledger": "Clear recorded follow-ups",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "aedbbae0713704cd6",
+      "description": "Roadmap audit part 2",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-25 23:02",
+      "scope": "",
+      "goal": "Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/AUDIT.md and follow it exactly. Input: /tmp/claude-0/s/763982244560/scratchpad/roadmap/part2.txt. Output: /tmp/claude-0/s/763982244560/scratchpad/roadmap/out2.jsonl.",
+      "ledger": "Roadmap audit part 2",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-25 23:06",
+      "left_off": "Output: /tmp/claude-0/s/763982244560/scratchpad/roadmap/out2.jsonl. It has 111 entries, one per input line, with valid JSON; the script check found no missing or extra lines and every evidence path exists. Counts: done 64, open 27, partial 14, decision 4, obsolete 2. Open or partial with value 4 or 5: - L689 (partial, 4), concise README landing page: still 414 lines, keeps a dated \"What is built /…"
+    },
+    {
+      "id": "a6c3955850e1141de",
+      "description": "Roadmap audit part 1",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-25 23:02",
+      "scope": "",
+      "goal": "Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/AUDIT.md and follow it exactly. Input: /tmp/claude-0/s/763982244560/scratchpad/roadmap/part1.txt. Output: /tmp/claude-0/s/763982244560/scratchpad/roadmap/out1.jsonl.",
+      "ledger": "Roadmap audit part 1",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-25 23:06",
+      "left_off": "Audit done: /tmp/claude-0/s/763982244560/scratchpad/roadmap/out1.jsonl has 111 objects, one per input line (the input has 111 entries). A script checked line ids, valid JSON and that evidence paths exist. I only read the code and ran no tests; \"done\" rests on code evidence. Counts: done 41, partial 30, open 24, decision 13, obsolete 3. Open or partial with value 4 or 5 (none is value 5): - L88 par…"
+    },
+    {
+      "id": "a574cd7e306d88e7b",
+      "description": "Roadmap audit part 4",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-25 23:02",
+      "scope": "",
+      "goal": "Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/AUDIT.md and follow it exactly. Input: /tmp/claude-0/s/763982244560/scratchpad/roadmap/part4.txt. Output: /tmp/claude-0/s/763982244560/scratchpad/roadmap/out4.jsonl.",
+      "ledger": "Roadmap audit part 4",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-25 23:05",
+      "left_off": "Audit of part4 is written to /tmp/claude-0/s/763982244560/scratchpad/roadmap/out4.jsonl. A script check passed: all 108 input lines have exactly one object, the JSON is valid and every evidence path exists. Counts: done 50, partial 33, open 23, obsolete 1, decision 1. Open or partial with value 4 or 5: - L4253, helper file router (partial): built and reviewed on a stack, but the owner still has to…"
+    },
+    {
+      "id": "a4eb382fa17b2d81f",
+      "description": "Roadmap audit part 3",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-25 23:02",
+      "scope": "",
+      "goal": "Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/AUDIT.md and follow it exactly. Input: /tmp/claude-0/s/763982244560/scratchpad/roadmap/part3.txt. Output: /tmp/claude-0/s/763982244560/scratchpad/roadmap/out3.jsonl.",
+      "ledger": "Roadmap audit part 3",
+      "resumed": false,
+      "status": "finished",
+      "finished_at": "2026-12-25 23:07",
+      "left_off": "Wrote /tmp/claude-0/s/763982244560/scratchpad/roadmap/out3.jsonl: 111 objects for 111 input lines. A script checked one object per line, valid JSON, and that evidence, test and file paths exist. Counts: done 42, open 25, partial 23, decision 17, obsolete 4. Open or partial with value 4 or 5: - L1043 (open, S): the committed council review fixtures under smartsched/frontend/src/lib/api/__fixtures__…"
+    },
+    {
+      "id": "aa1808546e0e9294d",
+      "description": "Roadmap lane: solver and AI chat",
+      "subagent_type": "solver-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 23:12",
+      "scope": "",
+      "goal": "Lane RM-SOLVE of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and follow it. Worktree wt-rm-solve, branch claude/rm-solver. Items, in this order: L88 (dated partial-week holidays are respected by the solver's week pattern, with a visible explanation for classes that lose…",
+      "ledger": "Roadmap lane: solver and AI chat",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "aa32820992981181c",
+      "description": "Roadmap lane: timetable and studio UI",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 23:12",
+      "scope": "",
+      "goal": "Lane RM-TT of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and follow it. Worktree wt-rm-tt, branch claude/rm-timetable. Items, in this order: L289 (moving a joint lecture moves its partner too, as one action with one undo; small backend part allowed), L68 (a right-click…",
+      "ledger": "Roadmap lane: timetable and studio UI",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a8b7322297a2a1785",
+      "description": "Roadmap lane: importer and exports",
+      "subagent_type": "backend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 23:12",
+      "scope": "",
+      "goal": "Lane RM-IMP of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and follow it. Worktree wt-rm-imp, branch claude/rm-import-export. Items, in this order: L242 (bilingual busy labels in find_room, with the frontend showing the right language), L196 (export: sheets named by dat…",
+      "ledger": "Roadmap lane: importer and exports",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a5f6f6f9faea1314e",
+      "description": "Roadmap lane: language, access, small UI",
+      "subagent_type": "frontend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 23:12",
+      "scope": "",
+      "goal": "Lane RM-UI of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and follow it. Worktree wt-rm-ui, branch claude/rm-ui. Items, in this order: L197 (find every English string that can reach the Turkish interface, including backend error texts shown as they are, toasts, aria-lab…",
+      "ledger": "Roadmap lane: language, access, small UI",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a93ac14156045b66a",
+      "description": "Replace real names in fixtures",
+      "subagent_type": "backend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 23:12",
+      "scope": "smartsched/backend/tests/fixtures/** (six real xlsx workbooks, universal/* with csv, docx, pdf, png, xlsx, and helper_files), smartsched/frontend fixtures (council_review*.json were done already), and any other tracked text file that repeats those names (tests, docs, frontend tests, recorded API fixtures, scripts). Course codes, rooms, times, sizes and departments stay. Build scripts/privacy/pseud…",
+      "goal": "Lane PRIV of SmartSched: remove real staff names from the committed test data. The repository is public. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and the BRIEF.md it names, and follow them. Worktree wt-priv, branch claude/priv-fixtures. Scope: smartsched/backend/tests/fixtures/*…",
+      "ledger": "Replace real names in fixtures",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "abdec055bef5f6d43",
+      "description": "Roadmap lane: security and roles",
+      "subagent_type": "backend-engineer",
+      "isolation": null,
+      "started_at": "2026-12-25 23:12",
+      "scope": "",
+      "goal": "Lane RM-SEC of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and follow it. Worktree wt-rm-sec, branch claude/rm-security. You may add migrations; keep one alembic head. Items, in this order: L2573 (row-level security for calendar_connections, notification channel links, …",
+      "ledger": "Roadmap lane: security and roles",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "acdb80c28b2f1acb1",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 23:25",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (\"Lane RM-SEC of SmartSched\"), launched by a coordinator agent. Role (system prompt): senior Python backend engineer (FastAPI, SQLAlchemy 2, Alembic, pytest); TDD on real fixture rows; Turkish text normalisation mandatory (İ/ı, NBSP, comma decimals, dotted times); never modify `app/solver` internals; append to docs/PROGRESS.md at start/mil…"
+    },
+    {
+      "id": "adb7cb9a2e8bcd26d",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-25 23:25",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (\"Lane RM-UI of SmartSched\"), launched by a coordinator agent. My system role: senior React/Next.js engineer (TypeScript strict, Tailwind 4, motion, TanStack Query, dnd-kit, responsive 360px→4K, dark mode, TR/EN i18n, accessible). **Task prompt (verbatim essentials):** \"Lane RM-UI of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad…"
     }
   ]
 }

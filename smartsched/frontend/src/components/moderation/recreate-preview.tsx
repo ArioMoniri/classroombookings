@@ -295,7 +295,7 @@ export function RecreatePreview({ runId }: { runId: number }) {
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-3xl glass-chrome p-1.5 max-lg:bottom-[calc(var(--shell-bottom-h)+0.75rem)] max-lg:[--mat-chrome-filter:none] max-lg:[--mat-chrome:var(--mat-chrome-solid)]">
         <Button variant="ghost" render={<Link href="/moderation?tab=matchings" />} nativeButton={false}>{t("moderation.preview.discard")}</Button>
         {draft ? (
-          <Button variant="outline" onClick={() => void rerun()} disabled={rerunning || editedIds.length === 0} data-testid="preview-rerun" aria-busy={rerunning || undefined}>
+          <Button variant="outline" onClick={() => void rerun()} disabled={editedIds.length === 0} busy={rerunning} data-testid="preview-rerun">
             <RefreshCw aria-hidden />
             {rerunning ? t("busy.working") : t("moderation.preview.rerun", { n: n(editedIds.length) })}
           </Button>
@@ -372,7 +372,7 @@ export function PublishDialog({ open, onOpenChange, diff, termId, onPublished }:
       footer={
         <>
           <Button ref={cancel} variant="ghost" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
-          <Button onClick={() => void publish()} disabled={busy || (error?.scopeReduction === true && !confirmScope) || (losses.length > 0 && !lossesOk)} data-testid="publish-confirm" aria-busy={busy || undefined}>
+          <Button onClick={() => void publish()} disabled={busy || (error?.scopeReduction === true && !confirmScope) || (losses.length > 0 && !lossesOk)} data-testid="publish-confirm" busy={busy}>
             {busy ? t("busy.working") : t("moderation.publish.go")}
           </Button>
         </>

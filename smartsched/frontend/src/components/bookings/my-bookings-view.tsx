@@ -48,6 +48,12 @@ import { cancelReasonText } from "./cancel-reason";
 import { bookingErrorMessage } from "./booking-errors";
 import { BareButton } from "@/components/shell/bare-button";
 
+/** Focus is somewhere the user put it: not lost, not on the heading that held it, not in the confirm that is closing. */
+function movedOn(): boolean {
+  const a = document.activeElement;
+  return !!a && a !== document.body && a.id !== "mine-list" && !a.closest('[role="alertdialog"]');
+}
+
 type Tab = "upcoming" | "past" | "cancelled";
 
 /** MOBILE.md M-02 (loop-r1-laneB2, lane-A2 ask): a row stacks a 16 px checkbox, the room chip and the date line; on
@@ -84,7 +90,7 @@ export function MyBookingsView() {
   // R3-S-05: after a cancel, focus the row that takes the cancelled row's place (or the heading), never <body>
   // the row index is taken when the row (or the bulk cancel) is opened: by the time the cancel's onSuccess runs, the
   // invalidated list may already have refetched without the row
-  const pendingFocus = useRef<{ index: number; ids: number[] } | null>(null);
+  const pendingFocus = useRef<{ index: number; ids: number[]; early: boolean } | null>(null);
   const openedIndex = useRef(0);
   const noteRows = (ids: number[]) => {
     openedIndex.current = ids.map(rowIndexOf).filter((i) => i >= 0).sort((a, b) => a - b)[0] ?? 0;
@@ -96,8 +102,8 @@ export function MyBookingsView() {
   // a tick, not the list: the cancel's callback closes over an older render, so the effect below decides with the
   // current list (it may already have refetched without the row)
   const [focusTick, setFocusTick] = useState(0);
-  const rememberRow = (ids: number[]) => {
-    pendingFocus.current = { index: openedIndex.current, ids };
+  const rememberRow = (ids: number[], early = false) => {
+    pendingFocus.current = { index: openedIndex.current, ids, early };
     setFocusTick((n) => n + 1);
   };
   useEffect(() => {
@@ -105,6 +111,8 @@ export function MyBookingsView() {
     if (!p || !list.data || list.isFetching) return;
     if (list.data.some((b) => p.ids.includes(b.id) && b.status !== "CANCELLED")) return; // not refetched yet
     pendingFocus.current = null;
+    // #43: the bulk cancel closes before the list has refetched; a user who has moved on meanwhile keeps her place
+    if (p.early && movedOn()) return;
     // after the sheet / dialog has closed (their exit returns focus to a trigger that is gone)
     placeFocus(p.index);
   }, [list.data, list.isFetching, focusTick]);
@@ -244,7 +252,9 @@ export function MyBookingsView() {
         open={cancelOpen}
         onOpenChange={setCancelOpen}
         onDone={() => {
-          rememberRow([...selected]);
+          rememberRow([...selected], true);
+          // the button that opened the dialog is gone: the list heading holds the focus until the list has refetched
+          focusAfter(["#mine-list"], 0);
           setSelected(new Set());
           setCancelOpen(false);
         }}
@@ -365,7 +375,7 @@ function OwnExportButton() {
     }
   };
   return (
-    <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={() => void run()} disabled={busy} aria-busy={busy || undefined} data-testid="export-csv" data-tour="bookings-export">
+    <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={() => void run()} busy={busy} data-testid="export-csv" data-tour="bookings-export">
       <Download aria-hidden />
       {t("crbs.export.mine")}
     </Button>

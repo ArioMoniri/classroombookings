@@ -44,8 +44,9 @@ import { RoomInfoSheet, useNow, type RoomContext } from "./room-info-sheet";
 import { CalendarSyncPanel } from "./calendar-sync";
 import { CancelManyDialog } from "./cancel-many-dialog";
 import { DepartmentBar, useDepartmentLens } from "./department-lens";
-import { FreeSlotsList } from "./free-slots-list";
-import { ClosedDayNotice, holidayOf, isClosedDay, nextOpenDate } from "./closed-day";
+import { FreeSlotsList, matchesElsewhere, type GroupMatch } from "./free-slots-list";
+import { focusAfter } from "./focus-after";
+import { ClosedDayNextButton, ClosedDayNotice, holidayOf, isClosedDay } from "./closed-day";
 import { addDays } from "./date-format";
 import { freeSlotsByRoom } from "./reserve-model";
 import { EntityIcon } from "@/components/admin/icons";
@@ -64,8 +65,8 @@ type Scope = "day" | "week";
 /**
  * ENH R3 #62: the toolbar for the person. Phones and tablets: one compact row and the filters sheet. Desktop bookers
  * (no planning.view): the week, the free cells and one primary action: Çizelge/Boş saatler, prev · date · next (Bugün in
- * the date popover) and one "Diğer" button that opens the same sheet (≤ 6 controls). Planners and administrators keep
- * the full working surface.
+ * the date popover) and one "Diğer" button that opens the same sheet (≤ 6 controls), with the block tabs above the grid
+ * (#146). Planners and administrators keep the full working surface.
  */
 // glisse sprint 2026-12 (GLISSE-6): "full" draws the same one-row toolbar as "simple" now. Planners had five rows of
 // controls (49) above the first booking; by day / by room, the session, print, sync, multi-select, the department and the
@@ -346,11 +347,33 @@ export function BookingsView() {
     fmt,
   });
   // the filters the sheet changes away from the defaults (the compact trigger says "Filters · n")
-  const activeFilters = [display === "room", lens === "free" && display === "day" && scope === "week", display === "day" && groups.length > 1 && params.has("group"), params.has("term"), department !== "all", roomQuery.trim() !== ""].filter(Boolean).length;
+  const activeFilters = [display === "room", lens === "free" && display === "day" && scope === "week", compact && display === "day" && groups.length > 1 && params.has("group"), params.has("term"), department !== "all", display === "day" && roomQuery.trim() !== ""].filter(Boolean).length;
   const resetFilters = () => {
     setSelected(new Set());
     setDepartment("all");
-    setParams({ display: null, scope: null, group: null, term: null, room: null, q: null });
+    // #146: on desktop the block tabs are on the page, not a filter of the sheet, so a reset keeps the chosen block
+    setParams({ display: null, scope: null, ...(compact ? { group: null } : {}), term: null, room: null, q: null });
+  };
+  const selectGroup = (v: string) => {
+    setSelected(new Set());
+    rememberGroup(v);
+    setParams({ group: v });
+  };
+  // #125: rooms of the other blocks that match the search; a tap opens that block with the search kept
+  const otherGroups = display === "day" && groups.length > 1 && roomQuery.trim() && g ? matchesElsewhere(rooms.data ?? [], groups, g.rooms, roomQuery, t("crbs.grid.ungrouped")) : [];
+  const openMatch = (m: GroupMatch) => {
+    selectGroup(String(m.groupId));
+    // the button leaves with the old block's list: the matched room takes the focus when its block has loaded
+    focusAfter(m.rooms.map((r) => `[data-testid="free-room-${r.code}"] button`), 50, 5000);
+  };
+  // #89: a holiday or a day without periods is a closed day on the grid and the free lens (a week of free slots still
+  // lists the other days); the next bookable day is the grid's `nav.next`: it skips holidays and weekdays without
+  // periods, which `DateInfo.open` does not know (a Friday holiday led to the closed Saturday); null = none left in the term
+  const closedDay = !!g && isClosedDay(g) && !(lens === "free" && scope === "week");
+  const nextDay = closedDay ? (g.nav.next ?? null) : null;
+  const goNextDay = (d: string) => {
+    setParams({ date: d });
+    focusAfter(["#free-title", '[data-testid="booking-grid"] button[data-tone="available"]'], 50, 5000);
   };
   const navPrev = (
     <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.prevDay") : t("crbs.toolbar.prevWeek")} disabled={!g?.nav.prev} onClick={() => setParams({ date: g?.nav.prev })} data-testid="nav-prev">
@@ -417,11 +440,7 @@ export function BookingsView() {
       size="sm"
       fill={!!labelledBy}
       value={String(g?.room_group_id ?? groups[0]?.id ?? "")}
-      onValueChange={(v) => {
-        setSelected(new Set());
-        rememberGroup(v);
-        setParams({ group: v });
-      }}
+      onValueChange={selectGroup}
       options={groups.map((gr) => {
         const name = gr.id === 0 ? t("crbs.grid.ungrouped") : gr.name;
         return { value: String(gr.id), label: gr.room_count != null ? t("reserve.toolbar.groupCount", { name, n: gr.room_count }) : name, icon: <Layers aria-hidden /> };
@@ -538,6 +557,11 @@ export function BookingsView() {
         title={t("crbs.bookings.title")}
         subtitle={subtitle}
         actions={
+          // #89 (M-05): on a closed day the phone's capsule carries the one useful action, the next bookable day (the
+          // quick reserve and find-a-room links would open the closed date)
+          compact && nextDay ? (
+            <ClosedDayNextButton next={nextDay} long={fmt.long} onGo={goNextDay} size="md" className="max-sm:w-full" />
+          ) : (
           <>
             {/* W3-SLOT: the simple way to book comes first */}
             {caps.single ? (
@@ -553,6 +577,7 @@ export function BookingsView() {
               <span className="max-[22.5rem]:sr-only">{t("wave1.find.title")}</span>
             </Button>
           </>
+          )
         }
         className="mb-0 print:hidden"
       />
@@ -602,7 +627,8 @@ export function BookingsView() {
         </Toolbar>
       )}
 
-      {mode === "full" && display === "day" && groups.length > 1 ? (
+      {/* #146: every desktop viewer sees which blocks exist; phones and tablets switch them in the filters sheet */}
+      {mode !== "compact" && display === "day" && groups.length > 1 ? (
         <nav aria-label={t("crbs.toolbar.groups")} data-print-hide className="-mx-1 overflow-x-auto px-1 scrollbar-thin" data-testid="group-tabs">
           {groupControl()}
         </nav>
@@ -628,8 +654,9 @@ export function BookingsView() {
               )}
             </FilterGroup>
             {display === "room" ? <FilterGroup label={t("crbs.toolbar.room")}>{() => <div className="flex items-center gap-2">{roomPicker(true)}</div>}</FilterGroup> : null}
-            {display === "day" && groups.length > 1 ? <FilterGroup label={t("crbs.toolbar.groups")}>{(id) => groupControl(id)}</FilterGroup> : null}
-            {lens === "free" ? (
+            {mode === "compact" && display === "day" && groups.length > 1 ? <FilterGroup label={t("crbs.toolbar.groups")}>{(id) => groupControl(id)}</FilterGroup> : null}
+            {/* the search filters the list of a day's rooms; "by room" has the room picker above */}
+            {lens === "free" && display === "day" ? (
               <FilterGroup label={t("reserve.filters.roomSearch")}>
                 {(id) => <Input type="search" inputMode="search" autoComplete="off" aria-labelledby={id} placeholder={t("reserve.filters.roomSearchPlaceholder")} value={roomQuery} onChange={(e) => setRoomQuery(e.target.value)} fieldSize="md" data-testid="room-search" />}
               </FilterGroup>
@@ -707,10 +734,8 @@ export function BookingsView() {
 
       <HiddenPeriodsChip count={hiddenCount} revealed={revealHidden} onToggle={toggleHidden} />
       <div aria-busy={grid.isFetching} data-stale={stale ? "true" : undefined} className="relative transition-opacity duration-(--dur-fast) data-[stale=true]:opacity-60" data-testid="booking-grid-wrap">
-        {/* #89: a holiday or a day without periods is a closed day on the grid and the free lens (a week of free slots
-            still lists the other days); the notice names the holiday and the next open day of the term */}
-        {g && isClosedDay(g) && !(lens === "free" && scope === "week") ? (
-          <ClosedDayNotice next={nextOpenDate(dates.data?.dates, g.date) ?? g.nav.next ?? null} holiday={holidayOf(g)} long={fmt.long} onGo={(d) => setParams({ date: d })} />
+        {g && closedDay ? (
+          <ClosedDayNotice next={compact ? null : nextDay} holiday={holidayOf(g)} long={fmt.long} onGo={goNextDay} />
         ) : g && lens === "free" ? (
           <FreeSlotsList
             rooms={freeRooms}
@@ -724,7 +749,11 @@ export function BookingsView() {
             requestFor={requestFor}
             slotDisplay={slotDisplay}
             restricted={restrictedRooms(g)}
-            filter={roomQuery}
+            filter={display === "day" ? roomQuery : ""}
+            groupRooms={g.rooms}
+            elsewhere={otherGroups}
+            searching={groups.length > 1 && rooms.isLoading}
+            onOpenMatch={openMatch}
           />
         ) : g ? (
           <BookingGrid

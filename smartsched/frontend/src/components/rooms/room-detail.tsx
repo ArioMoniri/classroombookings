@@ -50,7 +50,7 @@ export function RoomDetail({ id }: { id: number }) {
   const qc = useQueryClient();
   const room = useRoom(id);
   // #119: the week grid and heat come from the planning run; a room.view-only reader gets the room card alone, no 403
-  const { can } = usePermissions();
+  const { can, loading: permsLoading } = usePermissions();
   const cal = useCalendarData(Number(params.get("run") ?? "") || null, { enabled: can("planning.view") });
   const now = useRunNow(cal.model);
   const week = defaultWeek(cal.model, now, Number(params.get("week") ?? "") || null);
@@ -94,6 +94,9 @@ export function RoomDetail({ id }: { id: number }) {
   const tags = tagWords(r, t);
   const pct = grid ? Math.round(weekShare(grid) * 100) : null;
   const calHref = `/timetable?lens=week&subject=room:${id}${week !== null ? `&week=${week}` : ""}${cal.runId ? `&run=${cal.runId}` : ""}`;
+  // #145: without timetable access the week is on the booking grid (room view), on the day the reader came with
+  const fromDate = params.get("date");
+  const gridHref = `/bookings?${new URLSearchParams({ display: "room", room: String(id), ...(fromDate ? { date: fromDate } : {}) }).toString()}`;
   const bookingsOn = cal.model?.index.bookings_enabled !== false && r.is_bookable;
   const nowCell = now && grid && week === now.week ? heldAt(grid, now.day, now.period) : undefined;
 
@@ -115,11 +118,16 @@ export function RoomDetail({ id }: { id: number }) {
           </p>
           {nowCell !== undefined ? <p className={cn("type-callout", nowCell ? "text-label-1" : "text-status-feasible-fg")}>{nowLine(nowCell, t)}</p> : null}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* FLT R3 #57: /timetable is a planning page; a room.view-only reader (403 on the run index) gets no dead link */}
           {panels.timetable ? (
             <Button variant="outline" size="sm" render={<Link href={calHref} />} nativeButton={false} data-testid="room-open-calendar">
               <CalendarDays aria-hidden />{t("roomsV2.openWeek")}
+            </Button>
+          ) : !permsLoading && r.is_bookable ? (
+            // the grid lists bookable rooms only: a closed room has no week there, so no dead link
+            <Button variant="outline" size="sm" render={<Link href={gridHref} />} nativeButton={false} data-testid="room-open-grid">
+              <CalendarDays aria-hidden />{t("reserve.room.week")}
             </Button>
           ) : null}
           {bookingsOn ? (

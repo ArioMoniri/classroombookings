@@ -142,8 +142,10 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
   const body = selected.length && !localBlock ? previewBody(form) : null;
   const bodyKey = body ? JSON.stringify(body) : null;
   const askedKey = useDebounced(bodyKey, PREVIEW_MS);
-  const preview = useWishPreview(askedKey ? (JSON.parse(askedKey) as WishIn) : null);
   const current = askedKey !== null && askedKey === bodyKey;
+  // #140: only the form on screen is asked about: never a sent wish (behind the receipt, or in the moment "Bir tercih
+  // daha" clears the form), whose dry run is a refusal by then
+  const preview = useWishPreview(current && !sent ? (JSON.parse(askedKey) as WishIn) : null);
   const server = current && preview.data ? preview.data : null;
   const previewRefusal = current && preview.isError ? refusal(preview.error) : null;
   // the send waits for a preview that would refuse it (the preview's own words say why, above)

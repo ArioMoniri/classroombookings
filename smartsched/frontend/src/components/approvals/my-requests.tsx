@@ -7,6 +7,7 @@
  * A rejected request shows its reason (code label + text) and who decided, on the card itself and in the
  * expanded timeline (owner requirement 2026-10-15). Withdraw asks first (a bottom sheet on phones, M-04).
  * A submission of several periods is one row with one status and the periods inside (T-R1-13, A-12).
+ * On Taleplerim (`openInBookings`) each row also has "Aç", to its booking in My bookings (#127).
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Search, Undo2 } from "lucide-react";
@@ -14,7 +15,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { BusyLabel } from "@/components/ui/busy-label";
 import { SectionTitle } from "@/components/admin/kit";
@@ -28,7 +29,26 @@ import { groupInbox, groupStatus, isOpen, requestSlots, suggestionRooms } from "
 import { GroupSlotLine, RequestReason, RequestTimeline, SlotLine, StatusPill } from "./request-parts";
 import { ResponsiveDialog } from "./responsive-dialog";
 
-export function MyRequests({ fmt, testId = "my-requests" }: { fmt: DateFormatter; /** PER-F02: Taleplerim shows it under its own id */ testId?: string }) {
+/** The booking a request made, in My bookings (its detail sheet opens on arrival); null when the request carries none. */
+export const requestBookingHref = (r: Pick<ApprovalRequest, "bookings" | "booking_id">): string | null => {
+  const id = r.bookings[0]?.id ?? r.booking_id;
+  return id ? `/my-bookings?booking=${id}` : null;
+};
+
+/** "Aç" at the end of a request's row: a sibling of the button that expands the row, 44 px on touch (MOBILE.md M-02) */
+function OpenBooking({ req, fmt }: { req: ApprovalRequest; fmt: DateFormatter }) {
+  const { t } = useI18n();
+  const href = requestBookingHref(req);
+  if (!href) return null;
+  const date = requestSlots(req).first?.date;
+  return (
+    <Link href={href} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mr-4 pointer-coarse:min-w-11")} aria-label={`${t("common.open")}: ${[req.room_name, date ? fmt.short(date) : null].filter(Boolean).join(", ")}`} data-testid={`request-open-${req.id}`}>
+      {t("common.open")}
+    </Link>
+  );
+}
+
+export function MyRequests({ fmt, testId = "my-requests", openInBookings = false }: { fmt: DateFormatter; /** PER-F02: Taleplerim shows it under its own id */ testId?: string; /** #127: outside My bookings, each row leads to its booking there */ openInBookings?: boolean }) {
   const { t } = useI18n();
   const mine = useMyRequests();
   const params = useSearchParams();
@@ -49,9 +69,9 @@ export function MyRequests({ fmt, testId = "my-requests" }: { fmt: DateFormatter
         <ul>
           {entries.map((e) =>
             e.requests.length > 1 ? (
-              <GroupRow key={e.key} reqs={e.requests} fmt={fmt} asked={asked} initiallyOpen={e.requests.some((r) => r.id === asked)} />
+              <GroupRow key={e.key} reqs={e.requests} fmt={fmt} asked={asked} openInBookings={openInBookings} initiallyOpen={e.requests.some((r) => r.id === asked)} />
             ) : (
-              <RequestRow key={e.key} req={e.requests[0]!} fmt={fmt} asked={asked} initiallyOpen={e.requests[0]!.id === asked} />
+              <RequestRow key={e.key} req={e.requests[0]!} fmt={fmt} asked={asked} openInBookings={openInBookings} initiallyOpen={e.requests[0]!.id === asked} />
             ),
           )}
         </ul>
@@ -61,7 +81,7 @@ export function MyRequests({ fmt, testId = "my-requests" }: { fmt: DateFormatter
 }
 
 /** One submission of several periods: one status (or the periods' own when they differ), one slot line. */
-function GroupRow({ reqs, fmt, initiallyOpen, asked }: { reqs: ApprovalRequest[]; fmt: DateFormatter; initiallyOpen: boolean; asked: number | null }) {
+function GroupRow({ reqs, fmt, initiallyOpen, asked, openInBookings }: { reqs: ApprovalRequest[]; fmt: DateFormatter; initiallyOpen: boolean; asked: number | null; openInBookings: boolean }) {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(initiallyOpen);
   const [, startTransition] = useTransition();
@@ -88,31 +108,34 @@ function GroupRow({ reqs, fmt, initiallyOpen, asked }: { reqs: ApprovalRequest[]
   const periodOf = (r: ApprovalRequest) => requestSlots(r).periods;
   return (
     <li ref={ref} className={cn("hairline-b last:shadow-none", initiallyOpen && "bg-tint-soft/40")} data-request-id={r0.id} data-group-id={r0.group_id ?? undefined} data-status={status ?? "MIXED"} data-testid="my-request-group">
-      <Button
-        variant="ghost" shape="rect" className="h-auto w-full rounded-none whitespace-normal font-normal active:not-aria-[haspopup]:scale-100 focus-visible:-outline-offset-2 justify-start gap-3 px-4 py-3 text-left hover:bg-fill-3"
-        onClick={() => startTransition(() => setExpanded((x) => !x))}
-        aria-expanded={expanded}
-        aria-controls={panel}
-        data-testid={`my-request-${r0.id}`}
-      >
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="type-headline text-label-1">{r0.room_name}</span>
-            {status ? (
-              <StatusPill status={status} />
-            ) : (
-              reqs.map((r) => (
-                <span key={r.id} className="inline-flex items-center gap-1 type-caption text-label-2">
-                  {periodOf(r)} <StatusPill status={r.status} />
-                </span>
-              ))
-            )}
+      <div className="flex items-center">
+        <Button
+          variant="ghost" shape="rect" className="h-auto min-w-0 flex-1 shrink rounded-none whitespace-normal font-normal active:not-aria-[haspopup]:scale-100 focus-visible:-outline-offset-2 justify-start gap-3 px-4 py-3 text-left hover:bg-fill-3"
+          onClick={() => startTransition(() => setExpanded((x) => !x))}
+          aria-expanded={expanded}
+          aria-controls={panel}
+          data-testid={`my-request-${r0.id}`}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="type-headline text-label-1">{r0.room_name}</span>
+              {status ? (
+                <StatusPill status={status} />
+              ) : (
+                reqs.map((r) => (
+                  <span key={r.id} className="inline-flex items-center gap-1 type-caption text-label-2">
+                    {periodOf(r)} <StatusPill status={r.status} />
+                  </span>
+                ))
+              )}
+            </span>
+            <GroupSlotLine reqs={reqs} fmt={fmt} className="block type-footnote text-label-2" />
+            {!expanded ? <RequestReason req={withReason} compact className="mt-0.5" /> : null}
           </span>
-          <GroupSlotLine reqs={reqs} fmt={fmt} className="block type-footnote text-label-2" />
-          {!expanded ? <RequestReason req={withReason} compact className="mt-0.5" /> : null}
-        </span>
-        <ChevronDown className={cn("size-4 shrink-0 text-label-3 transition-transform duration-(--dur-fast)", expanded && "rotate-180")} aria-hidden />
-      </Button>
+          <ChevronDown className={cn("size-4 shrink-0 text-label-3 transition-transform duration-(--dur-fast)", expanded && "rotate-180")} aria-hidden />
+        </Button>
+        {openInBookings ? <OpenBooking req={openReqs[0] ?? r0} fmt={fmt} /> : null}
+      </div>
       {expanded ? (
         <div id={panel} className="flex flex-col gap-4 px-4 pb-4">
           {status ? <RequestReason req={withReason} /> : null}
@@ -178,7 +201,7 @@ function WithdrawButton({ reqs, label, focusTo, secondary = false }: { reqs: App
             <Button variant="ghost" onClick={() => setConfirm(false)} disabled={busy}>
               {t("crbs.common.cancel")}
             </Button>
-            <Button variant="destructive" onClick={() => void withdraw()} disabled={busy} aria-busy={busy || undefined} data-testid="withdraw-confirm-button">
+            <Button variant="destructive" onClick={() => void withdraw()} busy={busy} data-testid="withdraw-confirm-button">
               <BusyLabel busy={busy} label={t("approvals.mine.withdrawing")}>
                 {t("wave1.mine.withdraw")}
               </BusyLabel>
@@ -190,7 +213,7 @@ function WithdrawButton({ reqs, label, focusTo, secondary = false }: { reqs: App
   );
 }
 
-function RequestRow({ req: r, fmt, initiallyOpen, asked }: { req: ApprovalRequest; fmt: DateFormatter; initiallyOpen: boolean; asked: number | null }) {
+function RequestRow({ req: r, fmt, initiallyOpen, asked, openInBookings }: { req: ApprovalRequest; fmt: DateFormatter; initiallyOpen: boolean; asked: number | null; openInBookings: boolean }) {
   const { t, locale } = useI18n();
   const [expanded, setExpanded] = useState(initiallyOpen);
   // the timeline renders as a transition, so the tap answers at once (academician A-32: a 451 ms frame)
@@ -221,23 +244,26 @@ function RequestRow({ req: r, fmt, initiallyOpen, asked }: { req: ApprovalReques
   const panel = `req-panel-${r.id}`;
   return (
     <li ref={ref} className={cn("hairline-b last:shadow-none", initiallyOpen && "bg-tint-soft/40")} data-request-id={r.id} data-status={r.status}>
-      <Button
-        variant="ghost" shape="rect" className="h-auto w-full rounded-none whitespace-normal font-normal active:not-aria-[haspopup]:scale-100 focus-visible:-outline-offset-2 justify-start gap-3 px-4 py-3 text-left hover:bg-fill-3"
-        onClick={() => startTransition(() => setExpanded((x) => !x))}
-        aria-expanded={expanded}
-        aria-controls={panel}
-        data-testid={`my-request-${r.id}`}
-      >
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="type-headline text-label-1">{r.room_name}</span>
-            <StatusPill status={r.status} />
+      <div className="flex items-center">
+        <Button
+          variant="ghost" shape="rect" className="h-auto min-w-0 flex-1 shrink rounded-none whitespace-normal font-normal active:not-aria-[haspopup]:scale-100 focus-visible:-outline-offset-2 justify-start gap-3 px-4 py-3 text-left hover:bg-fill-3"
+          onClick={() => startTransition(() => setExpanded((x) => !x))}
+          aria-expanded={expanded}
+          aria-controls={panel}
+          data-testid={`my-request-${r.id}`}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="type-headline text-label-1">{r.room_name}</span>
+              <StatusPill status={r.status} />
+            </span>
+            <SlotLine req={r} fmt={fmt} className="block type-footnote text-label-2" />
+            {!expanded ? <RequestReason req={r} compact className="mt-0.5" /> : null}
           </span>
-          <SlotLine req={r} fmt={fmt} className="block type-footnote text-label-2" />
-          {!expanded ? <RequestReason req={r} compact className="mt-0.5" /> : null}
-        </span>
-        <ChevronDown className={cn("size-4 shrink-0 text-label-3 transition-transform duration-(--dur-fast)", expanded && "rotate-180")} aria-hidden />
-      </Button>
+          <ChevronDown className={cn("size-4 shrink-0 text-label-3 transition-transform duration-(--dur-fast)", expanded && "rotate-180")} aria-hidden />
+        </Button>
+        {openInBookings ? <OpenBooking req={r} fmt={fmt} /> : null}
+      </div>
       {expanded ? (
         <div id={panel} className="flex flex-col gap-3 px-4 pb-4">
           <RequestReason req={r} />

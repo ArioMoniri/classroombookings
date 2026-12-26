@@ -14,6 +14,9 @@
 // see-through tab bar). Keyboard: scroll-padding-bottom 6 rem + ui/keyboard-clearance, as in ui/sheet (T-R1-02).
 // T-R2-02 (R2-A-03, R2-S-16): every popup is modal — aria-modal="true" and its own Tab trap (ui/focus-trap), so a
 // confirm (role="alertdialog") never lets Tab out to the skip link and the logo; Esc and the focus return stay base-ui's.
+// Glisse sprint (2026-12): the body fades where it goes on: at both edges ≥ 640 px (.gl-edges), and out of the solid sticky
+// header and footer on phones, whose hairline goes (glisse/transitions.css). Timing and place unchanged.
+// There the popup is one flat colour (bg-none: no sheen or grain), so the sticky bars do not show as blocks of another shade.
 
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
@@ -24,6 +27,7 @@ import { KeyboardClearance } from "@/components/ui/keyboard-clearance"
 import { useFocusTrap } from "@/components/ui/focus-trap"
 import { XIcon } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
+import "@/components/ui/glisse/transitions.css"
 
 /** The close button's name in the user's language (T-R1-07: "Close" in the Turkish UI). */
 function DialogCloseLabel() {
@@ -93,7 +97,7 @@ function DialogContent({
           // in a 720 px window, its Başlat button below the edge where nothing could reach it); the body scrolls instead
           // phone bottom sheet (see the header): these max-sm: variants sort after callers' unprefixed classes; mobile-a
           // (2026-10-17): Chrome edge-to-edge inset pattern, and --kb-inset (ui/keyboard-clearance) lifts it above the iOS keyboard
-          "max-sm:top-auto max-sm:bottom-[calc(var(--kb-inset,0px)+env(safe-area-inset-bottom,0px)-env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px)))] max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:max-h-[calc(100dvh-3rem-var(--kb-inset,0px))] max-sm:overflow-hidden max-sm:rounded-t-3xl max-sm:rounded-b-none max-sm:border-b-[length:env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px))] max-sm:border-b-transparent max-sm:bg-(--mat-thick-solid) max-sm:backdrop-filter-none",
+          "max-sm:top-auto max-sm:bottom-[calc(var(--kb-inset,0px)+env(safe-area-inset-bottom,0px)-env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px)))] max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:max-h-[calc(100dvh-3rem-var(--kb-inset,0px))] max-sm:overflow-hidden max-sm:rounded-t-3xl max-sm:rounded-b-none max-sm:border-b-[length:env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px))] max-sm:border-b-transparent max-sm:bg-(--mat-thick-solid) max-sm:bg-none max-sm:backdrop-filter-none",
           className
         )}
         {...props}
@@ -101,7 +105,7 @@ function DialogContent({
         {/* the scrolling body: the children's grid, the popup's padding re-applied inside the scroller */}
         <div
           data-slot="dialog-body"
-          className="-m-(--dialog-pad) flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain rounded-[inherit] p-(--dialog-pad) scroll-py-6 scroll-pb-24 [&>*]:scroll-pb-24"
+          className="gl-edges -m-(--dialog-pad) flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain rounded-[inherit] p-(--dialog-pad) scroll-py-6 scroll-pb-24 [&>*]:scroll-pb-24"
         >
           {children}
           <KeyboardClearance />

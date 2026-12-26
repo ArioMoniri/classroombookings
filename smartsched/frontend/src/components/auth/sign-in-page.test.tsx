@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrgPublicAuth, PublicAuth } from "@/lib/api/identity";
 import { I18nProvider } from "@/lib/i18n/provider";
@@ -98,6 +99,26 @@ describe("SignInPage (docs/design/v2/sign-in.md)", () => {
     expect(screen.getByTestId("forgot-password")).toHaveAttribute("href", "/reset-password");
     expect(screen.getByTestId("login-submit")).not.toHaveAttribute("data-primary");
     expect(screen.getByTestId("login-identifier")).toHaveAttribute("placeholder", "ad.soyad");
+  });
+
+  it("#138: Tab goes e-mail → password → show → submit, then the reset link", async () => {
+    const user = userEvent.setup();
+    view(org(), "method=local");
+    await user.click(screen.getByTestId("login-identifier"));
+    await user.keyboard("ayilmaz");
+    await user.tab();
+    expect(screen.getByTestId("login-password")).toHaveFocus();
+    await user.keyboard("gizli");
+    expect(screen.getByTestId("login-password")).toHaveValue("gizli");
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Parolayı göster" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByTestId("login-submit")).toHaveFocus();
+    await user.tab();
+    const forgot = screen.getByTestId("forgot-password");
+    expect(forgot).toHaveFocus();
+    // drawn in the password's label row, still 44 px on touch (MOBILE.md M-02)
+    expect(forgot).toHaveClass("row-start-1", "col-start-2", "min-h-11");
   });
 
   it("?method=local opens door 2; local sign-in hidden for everyone removes the disclosure (§15 #10)", () => {
