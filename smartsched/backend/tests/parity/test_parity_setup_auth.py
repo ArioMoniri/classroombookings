@@ -46,7 +46,7 @@ async def test_setup_menu_follows_the_setup_permissions(env):
     # a custom role with one setup permission gets exactly that menu entry, and the screen behind it
     rid = (
         await c.post(
-            "/api/v1/roles", json={"name": "Bölüm sekreteri", "permissions": ["setup.departments"]}, headers=env.admin
+            "/api/v1/roles", json={"name": "Bölüm asistanı", "permissions": ["setup.departments"]}, headers=env.admin
         )
     ).json()["id"]
     _, sekreter = await env.user("menu.sekreter@uni.edu.tr", role=None, role_id=rid)

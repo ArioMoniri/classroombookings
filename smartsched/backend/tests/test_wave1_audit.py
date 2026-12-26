@@ -168,7 +168,7 @@ async def test_admin_changes_are_tracked_with_secrets_redacted(env):  # noqa: F8
         (
             "POST",
             "/api/v1/roles",
-            {"name": "Bölüm sekreteri", "permissions": ["room.view", "book_single.create"]},
+            {"name": "Bölüm asistanı", "permissions": ["room.view", "book_single.create"]},
             "role.create",
         ),
         ("PUT", f"/api/v1/room-admin/rooms/{env.rooms['A101']}", {"location": "A Blok 1. kat"}, "room.update"),
