@@ -65,6 +65,7 @@ class AddressChannel(nd.ChannelAdapter):
                 payload=payload,
                 user_id=user.id,
                 user_channel_id=ch.id,
+                not_before=notice.not_before,
             )
             first = first or row.id
             created += int(new)

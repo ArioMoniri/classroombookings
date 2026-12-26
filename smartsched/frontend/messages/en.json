@@ -3452,6 +3452,7 @@
   },
   "notifications": {
     "prefs": {
+      "quiet": "Quiet hours", "quietHint": "During these hours no e-mail and no message to your linked channels is sent; they follow when the hours end. In-app notifications show at once. Urgent messages (system alerts, booking reminders, security notices) do not wait.", "quietOn": "Use quiet hours", "quietStart": "From", "quietEnd": "To",
       "title": "Notifications",
       "lead": "Choose which events reach you on which channel. Every change is saved at once.",
       "channels": "Channels",

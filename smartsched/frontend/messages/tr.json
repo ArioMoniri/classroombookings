@@ -3450,6 +3450,7 @@
   },
   "notifications": {
     "prefs": {
+      "quiet": "Sessiz saatler", "quietHint": "Bu saatlerde e-posta ve bağlı kanallarınıza mesaj gelmez; bitince gönderilir. Uygulama içi bildirimler hemen görünür. Acil mesajlar (sistem uyarıları, rezervasyon hatırlatmaları, güvenlik bildirimleri) beklemez.", "quietOn": "Sessiz saatleri kullan", "quietStart": "Başlangıç", "quietEnd": "Bitiş",
       "title": "Bildirimler",
       "lead": "Hangi olayın size hangi kanaldan ulaşacağını seçin. Her değişiklik hemen kaydedilir.",
       "channels": "Kanallar",

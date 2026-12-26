@@ -1,6 +1,6 @@
 /** F-01 S11: Profile › Bildirimler — the event × channel matrix of /me/notification-preferences. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
@@ -117,5 +117,23 @@ describe("eventGroup", () => {
     expect(eventGroup("approval.requested")).toBe("approvals");
     expect(eventGroup("booking.cancelled")).toBe("bookings");
     expect(eventGroup("something.else")).toBe("other");
+  });
+
+  it("sets quiet hours: the switch at once, a time when its field is left", async () => {
+    state.prefs = { ...base(), quiet: { enabled: false, start: "22:00", end: "07:00" } };
+    state.put.mockImplementation(async (b: { quiet?: object }) => {
+      const p = state.prefs as NotificationPrefs;
+      p.quiet = { ...p.quiet!, ...b.quiet };
+      return structuredClone(p);
+    });
+    renderPanel();
+    expect(screen.queryByTestId("pref-quiet-start")).toBeNull();
+    await userEvent.click(await screen.findByTestId("pref-quiet"));
+    await waitFor(() => expect(state.put).toHaveBeenCalledWith({ quiet: { enabled: true } }));
+    const start = await screen.findByTestId("pref-quiet-start");
+    fireEvent.change(start, { target: { value: "21:30" } });
+    expect(state.put).toHaveBeenCalledTimes(1);
+    fireEvent.blur(start);
+    await waitFor(() => expect(state.put).toHaveBeenLastCalledWith({ quiet: { start: "21:30", end: "07:00" } }));
   });
 });
