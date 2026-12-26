@@ -2313,6 +2313,45 @@ async def build_data_issues(session: AsyncSession, run: ScheduleRun) -> dict[str
     }
 
 
+async def unplaced_rows(
+    session: AsyncSession, run: ScheduleRun, weeks: Iterable[int] | None = None
+) -> list[dict[str, Any]]:
+    """Every request the run could not place completely (``run_truth.unplaced_list``: the count of the run card and
+    the report), with its facts and the planner's text of the run's own diagnosis. ``missing_weeks`` is empty for a
+    class that was never placed; ``weeks`` keeps the classes missing in one of those weeks (a one-week export)."""
+    from app.services.run_truth import run_truth
+
+    items = (await run_truth(session, run)).get("unplaced_list") or []
+    ids = {int(r) for it in items for r in it["request_ids"]}
+    rows = await _class_rows(session, run, ids)
+    weeks_of: dict[int, list[int]] = {}
+    if ids and run.kind != "EXAM":
+        q = select(MeetingRequest.id, MeetingRequest.weeks).where(MeetingRequest.id.in_(ids))
+        weeks_of = {int(i): [int(w) for w in ws or []] for i, ws in (await session.execute(q)).all()}
+    diag_of: dict[int, dict[str, Any]] = {}
+    for d in run.diagnosis or []:
+        if isinstance(d, dict) and d.get("severity") == "error" and str(d.get("code") or "") not in SKIP_CODES:
+            for e in d.get("event_ids") or []:
+                diag_of.setdefault(int(e), d)
+    why = {int(it["id"]): diag_of[int(it["id"])] for it in items if int(it["id"]) in diag_of}
+    ctx = await text_context(session, run, list(why.values()))
+    asked = {int(w) for w in weeks} if weeks else None
+    out: list[dict[str, Any]] = []
+    for it in items:
+        text = planner_text(why[int(it["id"])], ctx) if int(it["id"]) in why else {"tr": "", "en": ""}
+        for rid in it["request_ids"]:
+            row = rows.get(int(rid))
+            if row is None:
+                continue
+            gone = {int(w) for w in it["weeks"] or weeks_of.get(int(rid), [])}
+            if asked is not None and gone and not gone & asked:
+                continue
+            out.append(
+                {**row, "missing_weeks": _weeks_text(it["weeks"] or []), "why_tr": text["tr"], "why_en": text["en"]}
+            )
+    return out
+
+
 # --------------------------------------------------------------------------- xlsx
 
 ISSUE_COLUMNS: tuple[tuple[str, str], ...] = (
@@ -2411,4 +2450,4 @@ def to_xlsx(report: dict[str, Any]) -> bytes:
     return buf.getvalue()
 
 
-__all__ = ["GROUPS", "build_data_issues", "classify", "message_tr", "to_xlsx"]
+__all__ = ["GROUPS", "build_data_issues", "classify", "message_tr", "to_xlsx", "unplaced_rows"]

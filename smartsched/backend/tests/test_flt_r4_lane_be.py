@@ -123,7 +123,7 @@ async def test_86_week_export_accepts_every_week_up_to_week_count(client):  # no
     r = await client.get(url, params={"format": "xlsx", "weeks": "3"}, headers=h)
     assert r.status_code == 200, r.text
     wb = openpyxl.load_workbook(io.BytesIO(r.content))
-    assert wb.sheetnames == ["Hafta 3"]
+    assert wb.sheetnames[0] == "12-18 Ekim 3. hafta"
     r = await client.get(url, params={"format": "xlsx", "weeks": "14"}, headers=h)
     assert r.status_code == 200, r.text
     r = await client.get(url, params={"format": "xlsx", "weeks": "15"}, headers=h)
