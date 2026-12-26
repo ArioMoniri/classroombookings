@@ -27,7 +27,7 @@ from typing import Any
 
 from app.solver.constraints._common import is_targeted, select_events
 from app.solver.context import HintView, Lit, ModelContext
-from app.solver.domains import is_input_fixed
+from app.solver.domains import is_input_fixed, weekday
 from app.solver.evaluate import Evaluation
 from app.solver.model import Constraint, Event, Room, SolverInput
 from app.solver.weights import base_weight, constraint_weight
@@ -103,6 +103,7 @@ def _cells(params: Mapping[str, Any]) -> set[tuple[int, int, str | None]] | None
 
 
 def _cell_on(cells: set[tuple[int, int, str | None]] | None, day: int, period: int, group: str) -> bool:
+    day = weekday(day)
     return cells is None or (day, period, group) in cells or (day, period, None) in cells
 
 

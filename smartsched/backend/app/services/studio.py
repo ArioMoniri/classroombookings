@@ -48,6 +48,7 @@ from app.models import (
 )
 from app.services import settings_service as ss
 from app.services import solver_bridge
+from app.services.run_params import EXAM_PERIOD_KEYS
 from app.services.tr_grammar import week_list
 from app.solver import model as sm
 from app.workers.queue import JobState, get_queue, worker_id
@@ -82,6 +83,9 @@ RUN_MODE_KEYS = (
     "fixed_conflicts_as_warnings",
     "best_effort",
     "definitive_rooms",
+    # exam drafts: the solver chooses the date of exams without one, inside this period (app/services/exam_windows.py)
+    "schedule_exam_dates",
+    *EXAM_PERIOD_KEYS,
 )
 DRAFT_PARAM_KEYS = (
     "time_limit_s",
@@ -261,7 +265,7 @@ async def scope_weeks(session: AsyncSession, term: Term, draft: StudioDraft) -> 
 
 def exam_event_weeks(inp: sm.SolverInput) -> tuple[list[int], int]:
     """(weeks the exams of ``inp`` sit in, number of exams dated outside the term's weeks)."""
-    weeks = sorted({w for e in inp.events for w in e.weeks if w >= 1})
+    weeks = sorted({w for e in inp.events for w in (*e.weeks, *(x for x, _d in e.allowed_dates)) if w >= 1})
     outside = sum(1 for e in inp.events if any(w < 1 for w in e.weeks))
     return weeks, outside
 
@@ -965,7 +969,10 @@ async def class_totals(session: AsyncSession, draft: StudioDraft) -> dict[str, i
         return {
             "total": len(rows),
             "needs_room": sum(1 for nr, _, _ in rows if nr),
-            "no_time": sum(1 for nr, d, sp in rows if nr and (d is None or sp is None)),
+            # with date choice on, the bridge names the exams it cannot plan (``exam_no_window``)
+            "no_time": 0
+            if (draft.params or {}).get("schedule_exam_dates")
+            else sum(1 for nr, d, sp in rows if nr and (d is None or sp is None)),
         }
     rows2 = (
         await session.execute(
@@ -1044,6 +1051,19 @@ async def summary(session: AsyncSession, draft: StudioDraft) -> dict[str, Any]:
                 },
             }
         )
+    for d in (din.stats or {}).get("bridge_diagnoses") or []:
+        if d.get("code") == "exam_no_window":
+            n_open = len(d.get("event_ids") or [])
+            warnings.append(
+                {
+                    "code": "exam_no_window",
+                    "count": n_open,
+                    "message": {
+                        "tr": f"{_n(n_open, 'tr')} sınavın tarihi yok ve sınav dönemi seçilmedi; plana alınamaz.",
+                        "en": f"{_n(n_open, 'en')} exams have no date and no exam period is set: not planned.",
+                    },
+                }
+            )
     lost_dates = [d for d in (din.stats or {}).get("bridge_diagnoses") or [] if d.get("code") == "holiday_dates"]
     if lost_dates:
         n_lost = len({int(i) for d in lost_dates for i in d.get("event_ids") or []})

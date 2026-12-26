@@ -57,6 +57,10 @@ export const DraftParams = z
     fixed_conflicts_as_warnings: z.boolean().nullable().optional().catch(null),
     best_effort: z.boolean().nullable().optional().catch(null),
     definitive_rooms: z.enum(["lock", "prefer", "ignore"]).nullable().optional().catch(null),
+    /** exam drafts (`exam-dates.tsx`): the solver chooses the date of exams without one, inside this period */
+    schedule_exam_dates: z.boolean().nullable().optional().catch(null),
+    exam_window_start: z.string().nullable().optional().catch(null),
+    exam_window_end: z.string().nullable().optional().catch(null),
   })
   .catchall(z.unknown());
 export type DraftParams = z.infer<typeof DraftParams>;

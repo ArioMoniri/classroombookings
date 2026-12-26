@@ -114,7 +114,7 @@ Weighted sum of penalty terms. `weight = base_weight(name) × Constraint.weight`
 (`Constraint.params["learned"]`) `learned_room_preference` 5 / `learned_building_preference` 2 (policy Q7:
 learned < explicit), `stability_room` 20,
 `stability_time` 30, `exam_gap` 10, `max_exams_per_day` 10, `day_window` 5,
-`evening_programs_in_buildings` 5, `peak_smoothing` 0 = off (see below), and 20–50 for the *softened*
+`evening_programs_in_buildings` 5, `peak_smoothing`, `exam_spread` and `seat_peak` 0 = off (see below), and 20–50 for the *softened*
 structural rules). The reported
 `objective_breakdown` and both scores are computed by `scoring.evaluate` on the extracted
 assignments, never read back from CP-SAT, so `solve()` and `validate()` agree by construction
@@ -139,6 +139,23 @@ not in the model at all (`off_at_zero_weight`), so a run without a weight is byt
 weight 10, groups `*`, `building:*`, `tag:PC`): hard 100 and 294 / 294 placed both ways, 0 classes lost, 0 fixed
 classes moved, load above the threshold 9 → 5 room-periods (full week 3: 25 → 12, 685 / 685 placed, 400 s per
 solve, so not in the unit suite).
+
+### Exam dates inside a window (`datewindow.py`, AS-19)
+
+An exam with `Event.allowed_dates` ((week, date) pairs) has no date yet; the solver chooses date and start.  The
+bridge makes such events only with the run switch `schedule_exam_dates` (off by default,
+`app/services/exam_windows.py`): exams with a date range or no start in the list, and exams without a date when the
+run has an exam period.  Exams with a date and a time, and LOCKED ones, never move.
+
+`solve_dates` rewrites the instance to a calendar axis (day `7·k + weekday` of the k-th week in use, one nominal
+week), so every rule works unchanged across weeks, solves it and translates assignments and diagnoses back.  Hard
+rules (seats, one cohort at a time, `exam_gap`, `max_exams_per_day`, closed rooms, blocks) come first; two soft rules
+choose among the rest, with the weights the bridge sets for these runs only:
+
+* `exam_spread` (10): per cohort and day one unit for each exam above the first and one more above the second.
+* `seat_peak` (2): one unit per started 25 students by which the busiest day exceeds what no plan can beat.
+
+`settle` fixes the chosen dates for everything that reads or edits the finished run.
 
 ### Classes without a start time
 

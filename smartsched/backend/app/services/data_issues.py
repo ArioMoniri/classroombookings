@@ -964,6 +964,22 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
             "en": "Internal solver error: the result could not be validated against the rules. Please report "
             "this run (details below).",
         }
+    elif code == "exam_dates":
+        n = len(p.get("request_ids") or ids)
+        out = {
+            "tr": f"{n} sınavın tarihini veya saatini çözücü seçer. Süresi yazılmayan sınav {p.get('usual')} ders "
+            "saati sayılır.",
+            "en": f"The solver chooses the date or time of {n} exam(s). An exam without a length takes "
+            f"{p.get('usual')} periods.",
+        }
+    elif code == "exam_no_window":
+        names = ", ".join(lab(i) for i in ids[:6]) + (f" (+{len(ids) - 6})" if len(ids) > 6 else "")
+        out = {
+            "tr": f"{len(ids)} sınavın tarihi yok, plana alınmadı: {names}. Üretim adımında sınav dönemini seçin veya "
+            "listeye tarih yazın.",
+            "en": f"{len(ids)} exam(s) have no date and were not planned: {names}. Set the exam period in the generate "
+            "step, or write a date in the list.",
+        }
     elif code == "flexible_start":
         names = ", ".join(lab(i) for i in ids[:6]) + (f" (+{len(ids) - 6})" if len(ids) > 6 else "")
         out = {

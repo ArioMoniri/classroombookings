@@ -14,6 +14,7 @@ import { PolicyPicker } from "@/components/runs/relaxation";
 import { useEstimateText } from "./check-step";
 import { RunCard, RunHistory } from "./run-cards";
 import { weekList } from "@/lib/i18n/turkish";
+import { ExamDates } from "./exam-dates";
 import { RunModes } from "./run-modes";
 import { useStudio, useStudioStore } from "./studio-context";
 import { useGenerate } from "./use-generate";
@@ -125,6 +126,7 @@ export function GenerateStep() {
               ))}
             </div>
             <RunModes />
+            <ExamDates />
           </div>
         ) : null}
         <GenerateButton />

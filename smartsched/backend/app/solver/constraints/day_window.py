@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from app.solver.constraints._common import int_list, select_events
 from app.solver.context import ModelContext
-from app.solver.domains import Domains, TimeOption
+from app.solver.domains import Domains, TimeOption, weekday
 from app.solver.evaluate import Evaluation
 from app.solver.model import Constraint, SolverInput
 from app.solver.weights import constraint_weight
@@ -23,11 +23,11 @@ def _allowed(inp: SolverInput, c: Constraint) -> tuple[frozenset[int], frozenset
         hi = int(c.params.get("latest", inp.periods_per_day))
         periods = list(range(lo, hi + 1))
     days = int_list(c.params, "days") or list(inp.days)
-    return frozenset(periods), frozenset(days)
+    return frozenset(periods), frozenset(weekday(d) for d in days)
 
 
 def _outside(t: TimeOption, allowed: frozenset[int], days: frozenset[int]) -> int:
-    if t.day not in days:
+    if weekday(t.day) not in days:
         return 0
     return sum(1 for p in t.periods if p not in allowed)
 

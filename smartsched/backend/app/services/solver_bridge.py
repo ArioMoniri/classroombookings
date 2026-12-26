@@ -11,7 +11,7 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import delete, select
@@ -35,9 +35,10 @@ from app.models import (
     Term,
     Week,
 )
-from app.services import seasons
+from app.services import exam_windows, seasons
 from app.services.calendar import date_for, week_index_for_date
 from app.solver import model as sm
+from app.solver.datewindow import has_windows, settle, solve_dates
 from app.workers.queue import worker_id
 
 log = logging.getLogger(__name__)
@@ -93,6 +94,15 @@ def unlocked_forbidden_tags(inp: sm.SolverInput) -> dict[int, frozenset[str]]:
 def _call_solver(
     inp: sm.SolverInput, progress: ProgressFn | None, choice: str = "auto", *, split_weeks: bool | None = None
 ) -> sm.SolverResult:
+    """Solve ``inp`` (exams with a date window on the calendar axis: ``app.solver.datewindow``)."""
+    if has_windows(inp):
+        return solve_dates(inp, lambda x: _solve(x, progress, choice, split_weeks=False))
+    return _solve(inp, progress, choice, split_weeks=split_weeks)
+
+
+def _solve(
+    inp: sm.SolverInput, progress: ProgressFn | None, choice: str = "auto", *, split_weeks: bool | None = None
+) -> sm.SolverResult:
     """Solve ``inp``.  With CP-SAT and multi-week events, term runs are solved in week segments
     (``app.solver.weeksplit``: a room blocked in some weeks only changes the room in those weeks; the
     planner's lock holds for the others); the result is translated back to the original event ids."""
@@ -133,6 +143,9 @@ MODE_DEFAULTS: dict[str, Any] = {
     # R4: a class larger than every suitable room that is free at its time may use several rooms of one
     # building (seats add up to its size); at most ``split_max_rooms`` rooms (run param, default 4)
     "split_large_classes": True,
+    # AS-19: the solver chooses the date and slot of exams that have a window instead of a date; off = they are
+    # left out as before.  Dated exams never move either way
+    "schedule_exam_dates": False,
 }
 SPLIT_MAX_ROOMS = 4
 
@@ -693,6 +706,63 @@ def merge_flexible_lectures(
     return [m for e in events if (m := merged.get(e.id, e)) is not None]
 
 
+def _open_exam_diags(found: exam_windows.OpenExams) -> list[dict[str, Any]]:
+    """What the solver chooses, and the exams it cannot plan because nobody gave them a window."""
+    out = []
+    if found.windows:
+        ids = found.request_ids()
+        out.append(
+            _bridge_diag(
+                sorted(found.windows),
+                f"{len(ids)} exam(s) have no fixed date and time: the solver chooses them (an exam without times takes "
+                f"{found.usual} periods, the usual length of the term)",
+                ["write the date and the time of an exam in the planning list to fix it"],
+                "exam_dates",
+                [],
+                {"request_ids": ids, "usual": found.usual},
+                severity="info",
+            )
+        )
+    if found.without:
+        out.append(
+            _bridge_diag(
+                found.without,
+                f"{len(found.without)} exam(s) have no date and no window with a free day: not planned",
+                ["set the exam period in the studio, or write a date or a date range in the planning list"],
+                "exam_no_window",
+                [],
+                {"request_ids": found.without},
+                severity="warning",
+            )
+        )
+    return out
+
+
+def _made_by_edit(run: ScheduleRun) -> bool:
+    """A child run of a fix button, a moderation re-solve or a chat edit: the parent's exam dates stand."""
+    return bool({"fix", "moderation", "edited_from"} & set(run.stats or {})) or "moderation" in (run.params or {})
+
+
+async def _settle_exam_dates(
+    session: AsyncSession, run: ScheduleRun, events: list[sm.Event], members: dict[int, list[int]]
+) -> list[sm.Event]:
+    """Exams whose date the solver chose keep it in everything that reads or edits the finished run."""
+    from app.schemas.runs import TERMINAL_STATUSES
+
+    source = run.id if run.status in TERMINAL_STATUSES else run.parent_run_id if _made_by_edit(run) else None
+    if source is None:
+        return events
+    q = select(Assignment).where(Assignment.run_id == source, Assignment.archived.is_(False)).order_by(Assignment.id)
+    head_of = {m: h for h, ms in members.items() for m in ms}
+    at: dict[int, sm.Assignment] = {}
+    for a in (await session.execute(q)).scalars():
+        if (head := head_of.get(a.exam_request_id or 0)) is not None and a.weeks:
+            now = sm.Assignment(head, a.day, a.start_period, a.end_period, (), frozenset(a.weeks), a.date)
+            if head not in at or a.start_period < at[head].start:
+                at[head] = now
+    return settle(events, at.values())
+
+
 async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[sm.SolverInput, dict[int, list[int]]]:
     """Return (SolverInput, event_id -> request ids) for ``run``; exam cohorts are merged by merge_key."""
     term = await session.get(Term, run.term_id)
@@ -997,19 +1067,50 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
         )
         groups: dict[str, list[ExamRequest]] = defaultdict(list)
         exam_sizes = SizeFallback()
-        for ex in (await session.execute(qe)).scalars():
+        run.stats = {k: v for k, v in (run.stats or {}).items() if k != exam_windows.STATS_KEY}
+        exam_rows = list((await session.execute(qe)).scalars())
+        open_exams = exam_windows.OpenExams()
+        if run_mode(params, "schedule_exam_dates"):
+            open_exams = exam_windows.plan(
+                exam_rows,
+                params,
+                {
+                    h.date_start + timedelta(days=i)
+                    for h in holiday_rows
+                    for i in range((h.date_end - h.date_start).days + 1)
+                },
+                lambda d: week_index_for_date(term, d, list(weeks_rows)),
+                week_set if run.horizon != "TERM" and params.get("strict_horizon", True) else None,
+                flexible_window,
+            )
+            bridge_diags.extend(_open_exam_diags(open_exams))
+        open_ids = set(open_exams.request_ids())
+        if open_ids:
+            run.stats[exam_windows.STATS_KEY] = open_exams.stats()
+        for ex in exam_rows:
             exam_sizes.add(ex.course_code, ex.program_id, _years(ex.class_years, ex.class_year), int(ex.enrolment or 0))
+            if ex.id in open_ids:
+                continue
             if ex.date is None or ex.start_period is None or ex.end_period is None:
                 continue
             groups[ex.merge_key or f"single:{ex.id}"].append(ex)
+        for head_id, rows in open_exams.groups.items():
+            groups[f"open:{head_id}"] = rows
+            extra_weeks |= {w for w, _d in open_exams.windows[head_id].dates} - week_set
         for rows in groups.values():
             head = min(rows, key=lambda r: r.id)
-            head_date, head_start = head.date, head.start_period
-            assert head_date is not None and head_start is not None
+            window = open_exams.windows.get(head.id)
+            if window is not None:
+                head_date, head_start = window.dates[0][1], window.start or window.earliest
+            else:
+                assert head.date is not None and head.start_period is not None
+                head_date, head_start = head.date, head.start_period
             # the group spans its rows' periods (the end time is the latest of the group, MINOR)
             head_end = max(int(r.end_period or head_start) for r in rows)
             first_start = min(int(r.start_period or head_start) for r in rows)
-            week = week_index_for_date(term, head_date, list(weeks_rows))
+            if window is not None:
+                first_start, head_end = head_start, head_start + window.duration - 1
+            week = week_index_for_date(term, head_date, list(weeks_rows)) if window is None else window.dates[0][0]
             if week is None:
                 week = weeks[0]
             if week not in week_set:
@@ -1028,7 +1129,7 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                 tip_requested.add(head.id)
             # the planner's rooms are those of the LOCKED rows; a mixed locked/unlocked group sits in them
             # (MINOR: the locked rooms were lost when one row of the group was not locked)
-            locked_rows = [r for r in rows if r.status == "LOCKED" and r.definitive_room_ids]
+            locked_rows = [r for r in rows if r.status == "LOCKED" and r.definitive_room_ids and window is None]
             definitive, outside = split_definitive([x for r in locked_rows for x in (r.definitive_room_ids or [])])
             locked = None
             exam_needs_room = True
@@ -1094,10 +1195,16 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                     size=size,
                     duration=head_end - first_start + 1,
                     weeks=frozenset({week}),
-                    fixed_day=head_date.isoweekday(),
-                    fixed_start=first_start,
-                    allowed_days=frozenset({head_date.isoweekday()}),
-                    fixed_date=head_date,
+                    **(
+                        window.event_fields()
+                        if window is not None
+                        else {
+                            "fixed_day": head_date.isoweekday(),
+                            "fixed_start": first_start,
+                            "allowed_days": frozenset({head_date.isoweekday()}),
+                            "fixed_date": head_date,
+                        }
+                    ),
                     required_tags=frozenset({"PC"} & tags),
                     forbidden_tags=frozenset() if "TIP" in tags or locked or tip_ok else frozenset({"TIP"}),
                     preferred_room_ids=tuple(exam_preferred),
@@ -1120,6 +1227,8 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
             for r in rows:
                 if r.instructor_text and non_person_reason(r.instructor_text) is not None:
                     not_person[r.id].append(r.instructor_text)
+        if open_ids:
+            events = await _settle_exam_dates(session, run, events, members)
 
     head_of = {m: h for h, ms in members.items() for m in ms}
     labels = {e.id: e.label for e in events}
@@ -1430,7 +1539,7 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
         time_limit_s=float(params.get("time_limit_s", 60.0)),
         seed=seed,
         workers=solver_workers(params),
-        weights=dict(eff.overrides),
+        weights={**(exam_windows.WEIGHTS if exam and exam_windows.STATS_KEY in run.stats else {}), **eff.overrides},
         trust_locked_rooms=run_mode(params, "trust_locked_rooms"),
         fixed_conflicts_as_warnings=run_mode(params, "fixed_conflicts_as_warnings"),
         best_effort=run_mode(params, "best_effort"),

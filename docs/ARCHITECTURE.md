@@ -175,6 +175,7 @@ class Event:
     allowed_days: frozenset[int]   # when day not fixed
     earliest_start: int = 1; latest_end: int = 18
     fixed_date: date | None = None # exams
+    allowed_dates: tuple[tuple[int, date], ...] = ()  # exam window: (week, date) pairs the solver may choose
     required_tags: frozenset[str] = frozenset()      # e.g. {"PC"}
     forbidden_tags: frozenset[str] = frozenset()     # e.g. {"TIP"}
     required_room_ids: frozenset[int] = frozenset()  # hard pin
@@ -231,7 +232,8 @@ Constraint kinds (v1): `capacity`, `no_room_overlap`, `no_cohort_overlap`, `no_i
 `fixed_time`, `room_tags`, `room_pin`, `room_forbid`, `building_preference`, `room_preference`,
 `same_room_across_weeks`, `same_room_group`, `min_capacity_waste`, `exam_gap(cohort, min_periods)`,
 `max_exams_per_day(cohort, n)`, `stability`, `room_closed(room, day, periods, weeks)`,
-`day_window(program, allowed periods)`, `evening_programs_in_buildings(list)`.
+`day_window(program, allowed periods)`, `evening_programs_in_buildings(list)`.  Opt-in soft kinds (weight 0 = off):
+`peak_smoothing`, and `exam_spread` / `seat_peak` for runs that choose exam dates (`schedule_exam_dates`).
 
 ## API surface (`/api/v1`, JSON, JWT bearer)
 
@@ -254,6 +256,7 @@ Constraint kinds (v1): `capacity`, `no_room_overlap`, `no_cohort_overlap`, `no_i
 | `GET /runs/{id}/grid?week=` | room × period matrix for the UI |
 | `GET /analytics/compare?a=&b=[&format=csv&part=]` | scenario comparison of two runs of one term and kind: scores, per-class moves, instructor load / gaps, room deltas, rule-by-rule soft penalties (`services/scenario_compare.py`) |
 | `GET /analytics/heatmap/rooms`, `GET /analytics/heatmap/instructors` | utilisation heatmaps of a run or the live board (published runs + blocks + bookings) by building / room type / capacity band / room; instructor load (`services/utilisation.py`); JSON or CSV |
+| `GET /analytics/utilisation?term_id=[&format=csv]` | term report: open, booked, used and empty room hours per building and room (planned use; attendance is not recorded) |
 | `/invigilation/pool*`, `/invigilation/plans*` | invigilator assignment for exam runs: staff pool, CP-SAT plans (run, view, lock, reassign, fill a short post by hand `POST …/duties`, re-run, publish), candidates (target post only, `check_post`, off the event loop), plan `progress {phase, pct}` stored by the queue job, startup sweep of plans of a dead process, roster / load CSV (`services/invigilation.py`, `solver/invigilation.py`) |
 | `GET /health`, `GET /metrics` | ops |
 | `POST /auth/logout` | revokes every token of the user (token version) |
