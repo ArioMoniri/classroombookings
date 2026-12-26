@@ -168,7 +168,8 @@ test("1 · academician: Tercih ekle from the class row, time refused as fixed by
   await expect(page.getByTestId("my-wishes-empty")).toBeVisible();
 
   // the class row opens the sheet with that class preselected
-  await page.locator(`[data-testid="mine-table"] [data-row-id="${ctx.ptl102.request_id}"]`).click();
+  // (on its name: since #127 the row also carries an "Aç" link, which ended up under the row's centre)
+  await page.locator(`[data-testid="mine-table"] [data-row-id="${ctx.ptl102.request_id}"]`).getByText("PTL 102", { exact: false }).first().click();
   const sheet = page.getByTestId("wish-sheet");
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("checkbox", { name: /PTL 102 §1/ })).toBeChecked();
