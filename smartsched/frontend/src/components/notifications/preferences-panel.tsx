@@ -15,6 +15,7 @@
  * - Events only an approver receives (`approval.requested`, approvals.decide) or only a room's designated owner
  *   receives (`room_owner.*`) are hidden from accounts that cannot receive them (T-R1-05): a teacher's panel has
  *   no "Onayımı bekleyen yeni oda talepleri" row.
+ * - "Sessiz saatler": one switch and two times; saved like the switches.
  * - Each switch saves at once (a partial PUT) and confirms with a toast; a failure puts the switch back and says so.
  *
  * Exported for the profile screen (the identity frontend mounts it): `<NotificationPreferencesPanel />`.
@@ -24,12 +25,13 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
 import { BELOW_MD, useMediaQuery } from "@/components/ui/use-media-query";
 import { usePermissions } from "@/lib/api/shell-extra";
-import { useNotificationPrefs, useSaveNotificationPrefs, type ChannelPref, type EventPref, type NotificationPrefsIn } from "@/lib/api/approval-first";
+import { useNotificationPrefs, useSaveNotificationPrefs, type ChannelPref, type EventPref, type NotificationPrefsIn, type QuietHours } from "@/lib/api/approval-first";
 import { errorText, wave1Error } from "@/lib/api/wave1";
 import { pairLang, type MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
@@ -173,6 +175,8 @@ export function NotificationPreferencesPanel({ className }: { className?: string
               <Unreachable channels={unreachable} label={label} />
             </section>
 
+            {data.quiet ? <QuietHoursSection key={`${data.quiet.start}-${data.quiet.end}`} quiet={data.quiet} /> : null}
+
             {reachable.length ? (
               <section aria-labelledby="prefs-events" className="flex flex-col gap-2">
                 <h3 id="prefs-events" className="type-headline text-label-1">
@@ -273,6 +277,60 @@ export function NotificationPreferencesPanel({ className }: { className?: string
         ) : null}
       </CardContent>
     </Card>
+  );
+}
+
+/** "Sessiz saatler": e-mail and linked addresses wait until the end; the app and urgent messages do not. */
+function QuietHoursSection({ quiet }: { quiet: QuietHours }) {
+  const { t, locale } = useI18n();
+  const save = useSaveNotificationPrefs();
+  const [times, setTimes] = useState({ start: quiet.start, end: quiet.end });
+  const [error, setError] = useState<string | null>(null);
+  const on = save.isPending ? (save.variables?.quiet?.enabled ?? quiet.enabled) : quiet.enabled;
+  const put = (body: Partial<QuietHours>) => {
+    setError(null);
+    save.mutate(
+      { quiet: body },
+      {
+        onSuccess: () => toast.success(t("notifications.prefs.saved")),
+        onError: (e) => setError(errorText(wave1Error(e), locale) || t("notifications.prefs.failed")),
+      },
+    );
+  };
+  // saved when the field is left, so a half-typed time is never sent
+  const commit = () => {
+    if (times.start && times.end && (times.start !== quiet.start || times.end !== quiet.end)) put(times);
+  };
+  return (
+    <section aria-labelledby="prefs-quiet" className="flex flex-col gap-1" data-testid="prefs-quiet">
+      <h3 id="prefs-quiet" className="type-headline text-label-1">
+        {t("notifications.prefs.quiet")}
+      </h3>
+      <p className="type-footnote text-label-2">{t("notifications.prefs.quietHint")}</p>
+      <div className="mt-1 rounded-xl bg-fill-3 px-3 py-2">
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <label htmlFor="pref-quiet" className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center type-callout font-medium text-label-1">
+            {t("notifications.prefs.quietOn")}
+          </label>
+          <Switch id="pref-quiet" checked={on} onCheckedChange={(v) => put({ enabled: v })} data-testid="pref-quiet" />
+        </div>
+        {on ? (
+          <div className="flex flex-wrap gap-3 pb-1">
+            {(["start", "end"] as const).map((k) => (
+              <label key={k} className="flex min-w-32 flex-1 flex-col gap-1 type-footnote font-medium text-label-2">
+                {t(k === "start" ? "notifications.prefs.quietStart" : "notifications.prefs.quietEnd")}
+                <Input type="time" value={times[k]} onChange={(e) => setTimes((x) => ({ ...x, [k]: e.target.value }))} onBlur={commit} className="pointer-coarse:h-11" data-testid={`pref-quiet-${k}`} />
+              </label>
+            ))}
+          </div>
+        ) : null}
+        {error ? (
+          <p role="alert" className="type-footnote text-status-infeasible-fg">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </section>
   );
 }
 

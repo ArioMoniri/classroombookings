@@ -104,7 +104,7 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 
 <!-- AUTO:migrations -->
 
-46 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0050_user_theme`**. A new migration goes on top of it (`alembic heads` must print one line).
+49 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0053_user_departments`**. A new migration goes on top of it (`alembic heads` must print one line).
 
 | # | Revision | Revises | Summary (first line of the docstring) |
 |---:|---|---|---|
@@ -154,6 +154,9 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 | 44 | `0048_helper_feedback` | `0047_rf_import_safety` | Helper feedback and unanswered queries (HB-14; docs/research/2026-10-17-ai-helper-architecture.md §5.7) |
 | 45 | `0049_room_owner_faculty` | `0048_helper_feedback` | Room owner faculty (owner report 2026-11-02 item 2: Tıp classrooms are reserved for Tıp academicians) |
 | 46 | `0050_user_theme` | `0049_room_owner_faculty` | User theme (flow-loop round 3, #54: the appearance choice follows the account) |
+| 47 | `0051_rls_links` | `0050_user_theme` | Row-level security on the link tables (ROADMAP "R4, R5"; docs/SECURITY.md §4, app/core/rls.py) |
+| 48 | `0052_import_undo` | `0051_rls_links` | Undo of the last workbook import (ROADMAP RF-13; app/services/import_undo.py) |
+| 49 | `0053_user_departments` | `0052_import_undo` | Further departments of an account (academician needs Q11; app/services/department_scope.py) |
 
 <!-- /AUTO:migrations -->
 

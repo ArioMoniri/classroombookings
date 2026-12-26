@@ -3,14 +3,19 @@
  * RF-08: the import history on /import. Each row says who imported (a person's name, "İlk kurulum (sistem)" for the
  * deploy seed, "Sistem (komut satırı)" for a CLI import), whether it was a preview and if it was applied, opens the
  * report (counts, the reason of a failed job, the skipped rows and warnings) and downloads the workbook
- * (`GET /imports/{id}/file`, planners only; a failed CLI job has no file).
+ * (`GET /imports/{id}/file`, planners only; a failed CLI job has no file). The last workbook import can be taken back
+ * from its row ("Geri al", after a confirmation); when later work would be lost the dialog names it instead.
  */
-import { ChevronDown, Download } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, Download, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { ResponsiveDialog } from "@/components/moderation/responsive-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { importPreviewApi } from "@/lib/api/rf-admin";
+import { importPreviewApi, undoBlocked } from "@/lib/api/rf-admin";
 import type { ImportJob } from "@/lib/api/schemas";
+import { errorText, wave1Error } from "@/lib/api/wave1";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -36,6 +41,7 @@ export function actorText(job: ImportJob, t: ReturnType<typeof useI18n>["t"]): s
 export function ImportHistory({ jobs, onOpenPreview, limit = 8 }: { jobs: ImportJob[]; onOpenPreview?: (job: ImportJob) => void; limit?: number }) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState<number | null>(null);
+  const [undoing, setUndoing] = useState<ImportJob | null>(null);
   // E2EA-F05: older jobs (the seed imports among them) stay reachable, one step of `limit` at a time
   const [shown, setShown] = useState(limit);
   const focusId = useRef<number | null>(null);
@@ -62,7 +68,7 @@ export function ImportHistory({ jobs, onOpenPreview, limit = 8 }: { jobs: Import
             const running = j.status === "QUEUED" || j.status === "RUNNING";
             const date = new Date(j.created_at);
             const isOpen = open === j.id;
-            const tag = failed ? t("rf.history.failed") : running ? t("rf.history.running") : preview ? (j.summary.applied_job_id ? t("rf.history.previewApplied") : t("rf.history.preview")) : j.summary.preview_of ? t("rf.history.fromPreview") : null;
+            const tag = failed ? t("rf.history.failed") : j.summary.undone_at ? t("rf.history.undone") : running ? t("rf.history.running") : preview ? (j.summary.applied_job_id ? t("rf.history.previewApplied") : t("rf.history.preview")) : j.summary.preview_of ? t("rf.history.fromPreview") : null;
             return (
               <li key={j.id} className="py-2.5 [&:not(:last-child)]:hairline-b" data-testid={`import-history-${j.id}`}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -79,6 +85,12 @@ export function ImportHistory({ jobs, onOpenPreview, limit = 8 }: { jobs: Import
                     {preview && !j.summary.applied_job_id && j.status === "DONE" && onOpenPreview ? (
                       <Button variant="outline" size="sm" className="pointer-coarse:h-11" onClick={() => onOpenPreview(j)} data-testid={`import-history-open-${j.id}`}>
                         {t("rf.preview.open")}
+                      </Button>
+                    ) : null}
+                    {j.undo ? (
+                      <Button variant="ghost" size="sm" className="pointer-coarse:h-11" aria-label={t("rf.history.undoNamed", { name: j.filename })} onClick={() => setUndoing(j)} data-testid={`import-history-undo-${j.id}`}>
+                        <Undo2 aria-hidden />
+                        {t("common.undo")}
                       </Button>
                     ) : null}
                     <Button variant="ghost" size="sm" className="pointer-coarse:h-11" aria-expanded={isOpen} aria-controls={`import-history-detail-${j.id}`} aria-label={t("rf.history.reportNamed", { name: j.filename })} onClick={() => setOpen(isOpen ? null : j.id)} data-testid={`import-history-report-${j.id}`}>
@@ -112,8 +124,67 @@ export function ImportHistory({ jobs, onOpenPreview, limit = 8 }: { jobs: Import
             {t("rf.history.more", { n: rest })}
           </Button>
         ) : null}
+        {undoing ? <UndoDialog key={undoing.id} job={undoing} onClose={() => setUndoing(null)} /> : null}
       </CardContent>
     </Card>
+  );
+}
+
+const REASON: Record<"changed" | "removed" | "in_use", MessageKey> = { changed: "rf.history.blockedChanged", removed: "rf.history.blockedRemoved", in_use: "rf.history.blockedInUse" };
+
+/** "Geri al": says how many rows go, come back or get their old values; a refusal names the work it would lose. */
+function UndoDialog({ job, onClose }: { job: ImportJob; onClose: () => void }) {
+  const { t, n, locale } = useI18n();
+  const qc = useQueryClient();
+  const undo = useMutation({
+    mutationFn: () => importPreviewApi.undo(job.id),
+    onSuccess: () => {
+      // an import touches the term's classes, exams, people and rooms: every list is stale
+      void qc.invalidateQueries();
+      toast.success(t("rf.history.undoDone", { name: job.filename }));
+      onClose();
+    },
+  });
+  const failure = undo.error ? wave1Error(undo.error) : null;
+  const lost = undoBlocked(failure?.data ?? {});
+  const rest = lost.blocked_total - lost.blocked.length;
+  return (
+    <ResponsiveDialog
+      open
+      onOpenChange={(v) => (v || undo.isPending ? undefined : onClose())}
+      alert
+      title={t("rf.history.undoTitle")}
+      description={t("rf.history.undoBody", { name: job.filename, created: n(job.undo?.created ?? 0), restored: n((job.undo?.updated ?? 0) + (job.undo?.deleted ?? 0)) })}
+      testId="import-undo-dialog"
+      footer={
+        <>
+          <Button type="button" variant="ghost" onClick={onClose} disabled={undo.isPending}>
+            {t(failure ? "common.close" : "common.cancel")}
+          </Button>
+          {failure ? null : (
+            <Button type="button" variant="destructive" busy={undo.isPending} onClick={() => undo.mutate()} data-testid="import-undo-confirm">
+              {t(undo.isPending ? "busy.working" : "common.undo")}
+            </Button>
+          )}
+        </>
+      }
+    >
+      {failure ? (
+        <div role="alert" className="flex flex-col gap-2 type-callout" data-testid="import-undo-refused">
+          <p className="text-status-infeasible-fg">{errorText(failure, locale)}</p>
+          {lost.blocked.length ? (
+            <ul className="max-h-60 overflow-y-auto rounded-xl bg-fill-3 px-3 py-2">
+              {lost.blocked.map((b, i) => (
+                <li key={`${b.entity}-${b.id ?? i}-${i}`} className="py-1 break-words text-label-1">
+                  {t(REASON[b.reason], { name: b.label || t("rf.history.blockedRow", { id: String(b.id ?? "") }) })}
+                </li>
+              ))}
+              {rest > 0 ? <li className="py-1 text-label-2">{t("rf.history.blockedMore", { n: rest })}</li> : null}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+    </ResponsiveDialog>
   );
 }
 

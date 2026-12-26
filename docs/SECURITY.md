@@ -42,6 +42,7 @@ FastAPI ── PostgreSQL (per-request RLS role + app.* settings) ; FastAPI ─�
 | SAML encrypted assertions (idp-2026-10-18, idp2-2026-10-18) | An `EncryptedAssertion` is decrypted with the provider's SP key (Fernet-encrypted, write-only; RSA-OAEP only, RSA 1.5 refused; one answer for every decryption failure). **AES-CBC only inside a signed Response** (orchestrator's decision, the safer option): CBC has no integrity of its own, so an unsigned Response around a CBC-encrypted assertion is refused before anything is decrypted (no padding oracle), even when the decrypted assertion would be signed. AES-GCM (authenticated) is accepted with or without a signed Response; the SP metadata lists GCM first. The refusal is `invalid_token` in the audit (`auth.login_refused`, detail "aes-cbc …") and the provider's check row `assertion_encryption` says "Şifreli onay AES-CBC kullanıyor; yanıt imzalı değilse kabul edilmez. IdP'de yanıt imzalamayı açın ya da AES-GCM seçin." (EN beside it; the test login shows the same hint); a passing response clears the row. | `app/services/identity/saml.py` (`CBC_UNSIGNED`), `saml_crypto.py` (`data_mode`), `errors.py` (`response_checks`), `app/services/sso.py` (`_note_saml_response`) | `tests/test_rf12_saml_security.py::test_aes_cbc_needs_a_signed_response`, `::test_cbc_refusal_happens_before_any_decryption` |
 | Two-step sign-in and passkeys (AU-B, 2026-10-18) | Authenticator app (RFC 6238, secret Fernet-encrypted, a code works once), ten argon2id recovery codes, passkeys (py_webauthn 3.0.1, RP ID = public host), trusted devices (SHA-256, 0/7/30 days). The password step answers `mfa_required` with a single-use challenge signed with its own key (never a bearer token). Lockout: 5 failures → 15 min doubling (cap 24 h), 5 tries per challenge, per-address limits `mfa_verify` / `passkey_sign_in` / `mfa_setup`, per-user `mfa_reauth`. Policy `auth.mfa_policy` off / optional / required_for_roles. SSO-only accounts get no local factor. Admin MFA reset needs a reason and an identity check; admins never see secrets; the reset link e-mails the existing token. Owner-only RLS on the five tables. | `app/services/mfa.py`, `app/services/passkeys.py`, `app/core/totp.py`, `app/api/v1/mfa.py`, alembic `0043_mfa`; docs/research/2026-10-18-auth-backend.md | `tests/test_au_b_*.py` |
 | Authorisation | `require_permission` (role ∪ room ACL); no-escalation (`may_grant_role`, `missing_permissions`); object checks in the services (booking owner or `*_other_booking`, feed token owner, DSR owner, own notifications, approver scopes) | `app/api/deps.py`, `app/services/bookings_perms.py`, `bookings.py`, `calendar_feeds.py` (`revoke_token`), `kvkk.py` (`export_zip`), `approvals.py` | `tests/test_crbs_bookings.py` (403 on others' bookings), `tests/test_calendar_feeds.py` (404 on another person's token), `tests/test_wave2_kvkk.py` (404 on another person's export) |
+| Department secretary (deny by default) | The permission `planning.department` is separate from `planning.view`: it opens the caller's own requests page and the matching lists behind it (six endpoints, listed as `OPENED` in the test), and each takes the account's departments (`users.department_id` plus `user_departments`) as its scope. Every other planning route answers 403, a published timetable only (no drafts), and a proposal for another department's class is refused (`not_your_department`). Proposals wait for the coordinator like an academician's. The role "Bölüm sekreteri" is created once with this permission and `room.view`. | `app/services/department_scope.py`, `app/services/moderation.py`, `app/services/teacher_preferences.py` | `tests/test_rm_sec_department_secretary.py` (walks every route of the API) |
 | **Row-level security** (new) | PostgreSQL policies on the per-person tables. Each signed-in request runs as the `smartsched_rls` role with `app.user_id` / `app.perms` set (§4). | `alembic/versions/0035_rls_policies.py`, `app/core/rls.py`, `app/core/db.py`, `app/api/deps.py` | `tests/test_w3_sec_rls_postgres.py`, `tests/test_w3_sec_rls_postgres_api.py` |
 | Uploads | Streaming byte caps (413); OOXML zip-bomb inspection (members, sizes, ratio, sheet extent); parsing in an isolated child process with RLIMIT_AS and a timeout; magic-byte format detection; images decoded and re-encoded (no SVG or polyglots); only `/uploads/rooms` is public (nosniff, CSP `default-src 'none'`). **New:** the backend refuses any request body above max(upload, council job) + 1 MiB before reading it, and limits uploads to 30 per user in 10 min. | `app/core/safe_files.py`, `app/core/images.py`, `app/council/formats*.py`, `app/core/security_http.py` | `tests/test_safe_files.py`, `tests/test_w3_sec_hardening.py` |
 | Path traversal | Uploads are stored under generated names; the import file download is authenticated; nginx returns 404 for `/uploads/*` except room photos | `app/api/v1/imports.py`, nginx | existing import tests |
@@ -85,6 +86,11 @@ role, plus `app.system = on` when that role is itself subject to RLS. The unauth
 token calendar feeds and the public schedule; each one is protected by its token or by its own design. A deliberate
 cross-user step inside a user's request is wrapped in `async with rls.system_scope(session):`.
 
+Two lookups are such steps. A booking or a published timetable queues calendar jobs for everybody it concerns
+(`calendar_connectors.queue_bookings` / `queue_classes`), and a notification reads the recipient's linked addresses
+(`channels/adapters.py`). Both run in the system scope, write queue rows only and return nothing to the caller; the
+workers that send the jobs are system anyway.
+
 **Fan-out inserts.** Some requests write a row for someone else, for example a notification to the requester when an
 approver decides. PostgreSQL checks `INSERT … RETURNING` against the SELECT policy, so that one INSERT into
 `inapp_notifications` / `ai_usage` runs with `app.system = on` (`FANOUT_INSERT_TABLES`). Reads, updates and deletes
@@ -93,7 +99,7 @@ of those rows stay owner-scoped.
 **Fail-closed.** If a session runs as `smartsched_rls` without the settings, it sees no rows in the per-person
 tables (`test_no_context_means_no_rows`).
 
-**Policies** (alembic `0035_rls_policies`). Each one mirrors an existing API right. None adds a right.
+**Policies** (alembic `0035_rls_policies`, `0051_rls_links`). Each one mirrors an existing API right. None adds a right.
 
 | Table | Who passes | API rule mirrored |
 |---|---|---|
@@ -101,6 +107,9 @@ tables (`test_no_context_means_no_rows`).
 | `consents` | owner; `setup.users`. SELECT also for any signed-in user on `purpose = 'ai_personal'` rows | the AI redactor of every AI call must know who withdrew (`app/ai/personal.py`) |
 | `dsr_requests` | owner; `setup.users` | `/me/data-requests`; the admin DSR queue |
 | `calendar_feed_tokens` | owner; `setup.users` | own tokens; DSR erase. The token feeds run as system and look rows up by hash |
+| `calendar_connections`, `user_channels` | owner; `setup.users`; `setup.settings` | own calendars and linked addresses on the profile; the integrations pages count, re-queue and remove them; DSR export and erase |
+| `channel_link_codes`, `notice_acks`, `multi_bookings` | owner; `setup.users` | own link codes, own dismissed notices, own room selection; DSR export and erase |
+| `multi_booking_slots` | whoever sees the selection it belongs to | same |
 | `ai_usage` | owner; `planning.admin`, `setup.settings` | per-user usage; the admin usage screens (W3-AI) |
 | `constraints` (rows with `source = 'TEACHER'` only) | author (`created_by`); `planning.view/edit/admin`; `setup.users` | Q11: academicians see only their own wishes; coordinators moderate. Every other rule source is unaffected. |
 | `bookings`, `booking_series`, `approval_requests` | owner / requester; every booking-module member (`room.view`, any `book_*` right, `planning.*`, `approvals.decide`, `audit.view`, `bookings.skip_approval`, `system.export_bookings`, `setup.rooms/settings/users`) | The booking grid shows everyone's bookings to `room.view`. Approval sweeps, conflict checks and pending-request visibility run inside any member's request, so this policy is a coarse fence: it keeps out accounts that are not members of the booking module, and the owner and `*_other_booking` checks stay in the API. |
@@ -117,9 +126,13 @@ tables (`test_no_context_means_no_rows`).
 - `system_scope` works;
 - the API paths work, and an unfiltered query injected into a route returns the caller's rows only.
 
-`tests/test_w3_sec_rls_postgres_api.py` re-runs 44 existing tests on PostgreSQL with RLS on: approvals,
-approval-first bookings, the sweeper, KVKK, calendar feeds, teacher preferences, CRBS bookings and conflicts. All 44
-pass, as they do with RLS off.
+`tests/test_rm_sec_rls_links_postgres.py` covers the 0051 tables the same way: own rows, another person's rows, the
+Administrator, a settings-only administrator, the workers, a connection with no context, and a booking and a notice for
+somebody else that still reach that person's calendar and phone.
+
+`tests/test_w3_sec_rls_postgres_api.py` re-runs NNN existing tests on PostgreSQL with RLS on: approvals,
+approval-first bookings, the sweeper, KVKK, calendar feeds, teacher preferences, CRBS bookings, conflicts, calendar
+connections and channel messages. All pass, as they do with RLS off.
 
 **How to run.** These tests use `SMARTSCHED_PG_URL` (for example
 `docker run --rm -d -p 19525:5432 -e POSTGRES_PASSWORD=pw postgres:16` →
@@ -166,6 +179,13 @@ gate now runs both audits as a report step (`smartsched/deploy/pod-ci/gates/audi
 `gates/validate.sh` with `|| true`; `pod-ci/tests/test_audit_report.py`). The lock is hash-pinned since
 sweep2-2026-10-18 (F13: `make lock`, installs with `--require-hashes`).
 
+**Bill of materials (SBOM).** `python3 -I scripts/security/sbom.py --out sbom/` writes `backend.cdx.json` and
+`frontend.cdx.json` (CycloneDX 1.5) from the two lock files: every run-time package with its version, purl, download
+hashes and, for the frontend, its licence. It needs no network and no installation, and the same locks give the same
+bytes, so the lists of two releases can be compared with `diff`. `--dev` adds the build and test tools (scope
+`excluded`). The container images are not in it; they are pinned in `smartsched/deploy/pins.py`
+(`tests/test_rm_sec_sbom.py`).
+
 ## 7. Residual risks and follow-ups
 
 | # | Risk | Severity | Status / owner |
@@ -174,11 +194,11 @@ sweep2-2026-10-18 (F13: `make lock`, installs with `--require-hashes`).
 | R2 | **Fixed (wave3-sec2)**: uvicorn ran with `--forwarded-allow-ips='*'`; now `FORWARDED_ALLOW_IPS` (default `127.0.0.1,::1,172.16.0.0/12`). The compose file declares no network, so Docker allocates the default one from its 172.16.0.0/12 pools; set the variable to the real subnet when the daemon uses other pools. | Medium | Fixed |
 | R3 | **Fixed (wave3-sec2)**: pages carry a nonce + `'strict-dynamic'` CSP from `src/proxy.ts` (Next 16's middleware). `style-src` keeps `'unsafe-inline'` (style attributes cannot take a nonce). | Medium | Fixed |
 | R4 | The RLS policies on bookings and approval requests are coarse (any booking-module member), because the services do cross-user sweeps inside members' requests. | Medium (accepted) | API object checks remain the real rule. Tightening them needs the sweeps moved into `rls.system_scope`. |
-| R5 | `calendar_connections` (encrypted OAuth tokens), `notify_channel_*` links (phone numbers), `notice_acks` and `multi_bookings` are not under RLS yet: calendar push enqueues jobs for other people inside the actor's request. | Medium | Next wave; needs `system_scope` around the enqueue. |
+| R5 | **Fixed (alembic 0051)**: `calendar_connections` (encrypted OAuth tokens), `user_channels` / `channel_link_codes` (phone numbers, chat ids), `notice_acks` and `multi_bookings` had no policy, because calendar push enqueues jobs for other people inside the actor's request. That lookup now runs in `rls.system_scope` (§4). `channel_deliveries` holds no address and stays without a policy. | Medium | Fixed |
 | R6 | If the database login can neither create `smartsched_rls` nor join it, the policies apply only to non-owner logins. The migration logs a warning. | Low | Deploy note: run migrations as the database owner with CREATEROLE (the compose default). |
 | R7 | The rate limits and lockouts are per process (2 uvicorn workers). | Low | Accepted; a shared store (PostgreSQL / Redis) if replicas grow. |
 | R8 | The JWT lifetime is 12 h with no refresh rotation. A stolen cookie stays valid until sign-out. | Low | Accepted; sign-out and password change revoke every token. |
-| R9 | Fernet key rotation is not supported: changing `APP_SECRET` invalidates the stored secrets. | Low | Documented; re-enter the secrets after a rotation. |
+| R9 | Fernet key rotation is not supported: changing `APP_SECRET` invalidates the stored secrets. | Low | Documented; the order of steps and what to enter again is in §9. |
 | R10 | The `users/import` CSV is read into memory before its 5 MB check. It is admin-only and behind the 50 MB proxy cap and the new body fence. | Low | Accepted. |
 | R11 | **Fixed (wave3-sec2)**: the contact is set in the admin panel; until then the file names `security@<host>` and the admin card warns. | Low | Fixed |
 | R12 | **Fixed (wave3-sec2)**: SSRF guard on the provider base URLs (§3 SSRF); the org-wide AI usage aggregates (budget check, budget ratio, admin reports, refusals) run in `rls.system_scope`, proven on PostgreSQL with RLS on (`tests/test_w3_sec2_ai_usage_rls.py`). | Medium | Fixed |
@@ -203,3 +223,65 @@ sweep2-2026-10-18 (F13: `make lock`, installs with `--require-hashes`).
 | F12 | The backend accepted request bodies of any size when it was reached without nginx | Low | **Fixed**: body fence |
 | F13 | `requirements.lock` carries no hashes | Low | **Fixed** (sweep2-2026-10-18): hashed `requirements.lock` / `requirements-dev.lock` / `requirements-build.lock` from `make lock` (same versions), `--require-hashes` in the Dockerfile, pod CI and GitHub CI; only the opt-in `EXTRA_PIP` build argument stays unhashed |
 | F14 | The CSP check found one violation per page: zod's JIT probe `Function("")` inside try/catch. It is harmless (zod falls back), and page rendering is identical with and without the CSP. | Info | Accepted; no `'unsafe-eval'` |
+
+## 9. Key rotation runbook
+
+When: a key may have been seen by somebody who should not have it, a person who knew it leaves, or the institution's
+own schedule asks for it. Rotate one key at a time and check the last column before the next one. Never write a key
+into a ticket, a chat, a command line argument or a commit.
+
+**Before any rotation**
+
+1. Take a backup (`smartsched/deploy/backup.sh`) and keep the current `.env` with it, offline. A database backup can only be
+   read completely with the `APP_SECRET` it was made with.
+2. Make sure one administrator can sign in with a password and a recovery code or a passkey, not only with an
+   authenticator app or single sign-on.
+3. Create a new value with `openssl rand -hex 32` directly into `.env` (mode 600). `APP_SECRET` and `JWT_SECRET` must
+   be at least 32 characters and differ from each other; the backend refuses to start otherwise.
+4. Apply a changed `.env` with `./deploy.sh --no-build`.
+
+**Keys in `.env`**
+
+| Key | What happens | Steps | Check |
+|---|---|---|---|
+| `JWT_SECRET` | Everybody is signed out. Nothing stored is lost. This is the quick answer to a stolen session or signing key. | New value, apply. | An old browser tab asks for a sign-in. |
+| `APP_SECRET` | Every secret stored in the database becomes unreadable (list below), and everybody is signed out when `JWT_SECRET` is empty. | Follow "Rotating `APP_SECRET`". | The list below is worked through. |
+| `POSTGRES_PASSWORD` | Fixed when the database volume was created; a new value in `.env` alone locks the backend out. | In `psql` (`docker compose --env-file .env exec db psql -U smartsched`) run `\password smartsched`, then put the same value into `.env` and apply. | `/api/v1/health` answers. |
+| `GRAFANA_ADMIN_PASSWORD` | Read by Grafana at its first start only. | `docker compose --env-file .env exec grafana grafana cli admin reset-admin-password --password-from-stdin`, then the same value in `.env`. | The Grafana panels load for an administrator. |
+| `METRICS_TOKEN` | The metrics scraper is refused until it has the new token. | New value in `.env` and in the scraper, apply. | The scrape target is up. |
+| `ADMIN_PASSWORD` | Used at the first start only. | Change the password on the administrator's profile page. | Other sessions of that account end. |
+| `ANTHROPIC_API_KEY` | Only used when no key is stored in the panel. | See "AI providers". | Connection test. |
+
+**Keys in the panel** (write-only; each change is in the audit log)
+
+| Key | Steps | What people notice |
+|---|---|---|
+| AI providers | Create the new key at the provider, enter it on Ayarlar › Entegrasyonlar, run the connection test, then revoke the old one at the provider. | Nothing. |
+| E-mail (SMTP) password | Change it at the mail server, enter it on Ayarlar › Entegrasyonlar, send the test message. | Queued messages are retried. |
+| Microsoft / Google / OIDC client secrets | Add a second secret at the provider, enter it, sign in once with a test account, then delete the old secret there. | Nothing, when the old secret is deleted last. |
+| SAML SP key | Enter a new RSA key (PEM) on the provider's card and send the new metadata to the identity provider. | Encrypted sign-ins fail until the identity provider has the new certificate. |
+| Webhook signing secret | "Anahtarı yenile" on the webhook, then put the new secret into the receiver at once. | Deliveries signed with the new secret are refused until the receiver has it; redeliver them afterwards. |
+| Notification channels (Telegram bot, Teams, WhatsApp) | Renew the token at the service, enter it on the channel's card, send a test. | Queued messages are retried. |
+| Browser notifications (VAPID) | "Anahtarları yenile" on the channel's card. | Every browser has to switch notifications on again. |
+| Calendar feed links | Each person renews their own link on the calendar page; the old address stops at once. | The new address has to be added to the calendar app. |
+
+**Rotating `APP_SECRET`**
+
+There is no re-encryption step (R9): what was stored with the old key has to be entered again. Plan a quiet hour.
+
+1. Do the "before" steps, and write down which cards on Ayarlar › Entegrasyonlar are connected.
+2. Set the new `APP_SECRET` (and a new `JWT_SECRET` when both may be known) and apply.
+3. Sign in with the password and a recovery code or passkey. Codes from an authenticator app no longer work, because
+   their secrets were encrypted with the old key: people use a recovery code or a passkey, and an administrator resets
+   the two-step sign-in of everybody else on Kullanıcılar.
+4. Enter again: AI provider keys, SMTP password, sign-in client secrets, the SAML SP key, calendar client secrets,
+   notification channel tokens and webhook secrets. Renew the VAPID keys and any open invites.
+5. People connect their Google / Microsoft calendars and their Telegram / WhatsApp addresses again: the stored grants
+   and addresses cannot be read. Calendar feed links, passwords, passkeys and recovery codes keep working.
+6. Expect two harmless differences: the network fingerprints in the audit log and the pseudonyms of erased people do
+   not match those from before the change, and a known browser may cause one "new device" message.
+7. If something was missed, the old `.env` from step 1 brings the old key back; secrets entered since then have to be
+   entered once more.
+
+**After a leak** rotate the leaked key first, then read the audit log for the time it was exposed, and follow the KVKK
+breach process of the institution when personal data may have been read.

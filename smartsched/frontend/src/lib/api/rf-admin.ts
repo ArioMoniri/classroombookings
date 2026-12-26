@@ -94,9 +94,22 @@ export const importPreviewApi = {
     const job = await request(`/imports/${previewId}/apply`, { method: "POST", body: { on_conflict: onConflict }, schema: ImportOne, silent: true, signal });
     return waitForImport(job, signal);
   },
+  /** `POST /imports/{id}/undo`: take the last workbook import back. 409 `later_edits` lists the rows in `blocked`. */
+  undo: (id: number) => request(`/imports/${id}/undo`, { method: "POST", schema: ImportOne, silent: true }),
   /** the workbook of an import (upload, CLI or seed); planners only */
   fileUrl: (id: number) => `${API_PREFIX}/imports/${id}/file`,
 };
+
+/** Rows that stop an undo (`blocked` of the 409), as many as the server names, and how many there are in all. */
+const UndoBlocked = z.object({
+  blocked: z.array(z.object({ entity: z.string(), id: z.union([z.string(), z.number()]).nullish(), label: z.string().nullish(), reason: z.enum(["changed", "removed", "in_use"]).catch("changed") })),
+  blocked_total: z.number(),
+});
+export type UndoBlocked = z.infer<typeof UndoBlocked>;
+export function undoBlocked(data: Record<string, unknown>): UndoBlocked {
+  const parsed = UndoBlocked.safeParse(data);
+  return parsed.success ? parsed.data : { blocked: [], blocked_total: 0 };
+}
 
 /* ------------------------------------------------------------------ period grid (RF-09) */
 

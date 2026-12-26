@@ -48,8 +48,10 @@ async def queue(
     user_channel_id: int | None = None,
     target_id: int | None = None,
     link_code_id: int | None = None,
+    not_before: datetime | None = None,
 ) -> tuple[ChannelDelivery, bool]:
-    """Insert one row unless the same (occurrence, recipient, target) is queued already: (row, created)."""
+    """Insert one row unless the same (occurrence, recipient, target) is queued already: (row, created).
+    ``not_before``: hold it until then (the recipient's quiet hours)."""
     key = dedupe_key[:255]
     existing = (
         await session.execute(select(ChannelDelivery).where(ChannelDelivery.dedupe_key == key))
@@ -66,7 +68,7 @@ async def queue(
         target_id=target_id,
         link_code_id=link_code_id,
         status=PENDING,
-        next_attempt_at=utcnow(),
+        next_attempt_at=not_before or utcnow(),
     )
     try:
         async with session.begin_nested():
@@ -123,7 +125,7 @@ def kick(session: AsyncSession) -> None:
         s.info.pop(KEY, None)
         _schedule()
 
-    def after_rollback(s: Any) -> None:
+    def after_rollback(s: Any, _previous_transaction: Any = None) -> None:  # after_soft_rollback passes both
         s.info.pop(KEY, None)
 
     event.listen(sync, "after_commit", after_commit, once=True)
