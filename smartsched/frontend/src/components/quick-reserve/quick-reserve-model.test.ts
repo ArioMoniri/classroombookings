@@ -124,6 +124,7 @@ describe("find query", () => {
       include_requestable: true,
       flex: { periods: 0 },
       limit: 60,
+      usual: true,
     });
   });
 });

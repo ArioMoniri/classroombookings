@@ -188,6 +188,7 @@ export function findQuery(q: { date: string; termId?: number; span: readonly Gri
     include_requestable: true,
     flex: { periods: 0 },
     limit: 60,
+    usual: true,
   };
 }
 
@@ -222,6 +223,15 @@ export function rankRooms(rows: readonly FindRow[], recent: ReadonlySet<number>)
       return a.r.code.localeCompare(b.r.code, "tr") || a.i - b.i;
     })
     .map((x) => x.r);
+}
+
+/**
+ * W3E-15 "Genellikle kullandığınız": the person's usual rooms (the backend names them, from their own bookings, and only
+ * when free now) move to the top of the list, most used first; the rest keeps its order. No room is listed twice.
+ */
+export function splitUsual(rooms: readonly FindRow[], usual: readonly number[]): { usual: FindRow[]; rest: FindRow[] } {
+  const top = usual.flatMap((id) => rooms.filter((r) => r.room_id === id && roomAction(r) !== "mine"));
+  return { usual: top, rest: rooms.filter((r) => !top.includes(r)) };
 }
 
 const isWeekend = (iso: string) => [0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay());

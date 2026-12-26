@@ -128,6 +128,11 @@ that still fits the "Kişi" filter, then room code. Rooms the user can see but n
 filters by permission); rooms refused by a policy are listed only under "Neden bazı derslikler yok?" (a disclosure that
 lists the refusal reasons, `policy.reason`), so the user understands a short list.
 
+**Usual rooms (W3E-15).** Up to three rooms the person books most often lead the list under "Genellikle kullandığınız";
+the others follow under "Diğer boş derslikler". `POST /rooms/find` with `usual: true` names them: the person's own live
+bookings of the last 365 days, counted in days, at least two, and only rooms that are free (or requestable) for this very
+search. Without such a history there is no heading. No room is preselected.
+
 ## 5. States
 
 Each state lists what the user sees, the copy key and the focus rule. Copy is in §7.

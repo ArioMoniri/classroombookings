@@ -153,6 +153,8 @@ export const FindResponse = z.object({
   summary: z.object({ rooms: z.number(), free: z.number(), dates: z.number(), open_dates: z.number(), text_tr: z.string(), text_en: z.string() }).nullish(),
   results: z.array(FindRow).default([]),
   alternatives: z.array(FindAlternative).default([]),
+  /** W3E-15: room ids of `results` the caller books most often (at most 3, most used first); an older backend sends none */
+  usual: z.array(z.number()).default([]),
   timing_ms: z.number().nullish(),
 });
 export type FindResponse = z.infer<typeof FindResponse>;
@@ -190,6 +192,8 @@ export interface FindQuery {
   include_requestable?: boolean;
   flex?: { periods: number; other_days?: boolean };
   limit?: number;
+  /** W3E-15: name the caller's usual rooms in the answer */
+  usual?: boolean;
 }
 
 /* ------------------------------------------------------------------------------------- P1 approvals */

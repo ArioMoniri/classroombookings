@@ -30,6 +30,7 @@ let span = 4;
 let fullPeriods: number[] = [];
 let finds: Record<string, unknown>[] = [];
 let posts: string[] = [];
+let usual: number[] = [];
 
 function answer(u: URL, init?: RequestInit): [number, unknown] {
   const path = u.pathname;
@@ -51,7 +52,7 @@ function answer(u: URL, init?: RequestInit): [number, unknown] {
   if (path.endsWith("/buildings")) return [200, [{ id: 1, code: "A", name: "A Blok" }, { id: 2, code: "B", name: "B Blok" }]];
   if (path.endsWith("/rooms/find")) {
     finds.push(JSON.parse(String(init?.body)));
-    return [200, { term_id: 2, slots: [], closed_dates: [], results: [row(1, "A 101", 40), row(2, "A 204", 60)], alternatives: [] }];
+    return [200, { term_id: 2, slots: [], closed_dates: [], results: [row(1, "A 101", 40), row(2, "A 204", 60), row(3, "B 105", 80)], alternatives: [], usual }];
   }
   return [200, []];
 }
@@ -81,6 +82,7 @@ beforeEach(() => {
   fullPeriods = [];
   finds = [];
   posts = [];
+  usual = [];
   vi.stubGlobal("fetch", vi.fn(async (u: string, init?: RequestInit) => {
     const [status, body] = answer(new URL(String(u), "http://localhost"), init);
     return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -208,5 +210,36 @@ describe("W3E-16 the line on /reserve", () => {
     await say(user, "hello world");
     expect(await screen.findByTestId("qr-text-result")).toHaveTextContent("No day, time, number of people or room found.");
     expect(screen.getByTestId("qr-text-unknown")).toHaveTextContent("Not understood: hello world");
+  });
+});
+
+describe("W3E-15 the rooms the person usually books", () => {
+  const order = () => within(screen.getByTestId("qr-rooms")).getAllByRole("radio").map((el) => el.getAttribute("data-testid"));
+
+  it("no history: no heading, the list as before", async () => {
+    mount();
+    await screen.findByTestId("qr-rooms");
+    expect(finds.at(-1)).toMatchObject({ usual: true });
+    expect(screen.queryByTestId("qr-usual")).toBeNull();
+    expect(screen.queryByTestId("qr-other")).toBeNull();
+    expect(order()).toEqual(["qr-room-A 101", "qr-room-A 204", "qr-room-B 105"]);
+  });
+
+  it("the usual rooms lead under their own heading, once each, and none is chosen for the person", async () => {
+    usual = [3, 1];
+    const user = mount();
+    expect(await screen.findByTestId("qr-usual")).toHaveTextContent("Genellikle kullandığınız");
+    expect(screen.getByTestId("qr-other")).toHaveTextContent("Diğer boş derslikler");
+    expect(order()).toEqual(["qr-room-B 105", "qr-room-A 101", "qr-room-A 204"]);
+    expect(checked("qr-rooms")).toEqual([]);
+    await user.click(screen.getByRole("radio", { name: /^B 105.*Genellikle kullandığınız/ }));
+    expect(screen.getByTestId("qr-summary")).toHaveTextContent("B 105");
+  });
+
+  it("only usual rooms are free: no second heading", async () => {
+    usual = [1, 2, 3];
+    mount();
+    await screen.findByTestId("qr-usual");
+    expect(screen.queryByTestId("qr-other")).toBeNull();
   });
 });

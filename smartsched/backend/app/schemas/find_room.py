@@ -78,6 +78,8 @@ class FindIn(BaseModel):
     include_requestable: bool = True
     flex: Flex = Field(default_factory=Flex)
     limit: int = Field(default=50, ge=1, le=200)
+    #: W3E-15: also name the caller's usual rooms that are free (``usual`` in the answer)
+    usual: bool = False
 
     @field_validator("start", "end", "window_end", mode="before")
     @classmethod
@@ -189,4 +191,6 @@ class FindOut(BaseModel):
     alternatives: list[Alternative]
     #: the largest too-small rooms (capacity descending, at most 3), whatever ``include_busy`` says (FLT #37)
     largest: list[LargestRoom] = []
+    #: room ids of ``results`` the caller books most often and that are free now (at most 3, most used first)
+    usual: list[int] = []
     timing_ms: float

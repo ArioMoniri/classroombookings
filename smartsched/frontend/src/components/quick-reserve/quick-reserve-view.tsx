@@ -15,7 +15,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { CalendarDays, Check, Hourglass, Loader2, RotateCcw, Stamp, Undo2, Zap } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Alert, PageTitle } from "@/components/admin/kit";
@@ -50,7 +50,7 @@ import { TermNotice } from "./term-notice";
 import { readReserveText, type Ask, type AskOption, type Heard } from "./reserve-text";
 import { ReserveTextBox } from "./reserve-text-box";
 import { TodayStrip } from "./today-strip";
-import { hourChoices, roomKey, wantedSlot, addDay, dayChips, lastSchoolDay, nextTerm, scheduleDay, schoolWeekdays, termForDay, defaultSlot, findQuery, lengthChoices, rankRooms, roomAction, slotOptions, spanFor, type SlotOption } from "./quick-reserve-model";
+import { splitUsual, hourChoices, roomKey, wantedSlot, addDay, dayChips, lastSchoolDay, nextTerm, scheduleDay, schoolWeekdays, termForDay, defaultSlot, findQuery, lengthChoices, rankRooms, roomAction, slotOptions, spanFor, type SlotOption } from "./quick-reserve-model";
 
 const PEOPLE = [0, 10, 20, 40, 80] as const;
 /** ia-simplify §4.4: the short list is five rooms; "Tümünü göster" opens the rest */
@@ -165,7 +165,10 @@ export function QuickReserveView() {
   const recent = useMemo(() => new Set((mine.data ?? []).map((b) => b.room_id)), [mine.data]);
   const [taken, setTaken] = useState<Set<string>>(new Set());
   const takenKey = (roomId: number) => `${day}|${span?.map((p) => p.id).join(",")}|${roomId}`;
-  const rooms = useMemo(() => rankRooms(find.data?.results ?? [], recent), [find.data, recent]);
+  // W3E-15: the person's usual rooms first, under their own small heading; without a history nothing changes
+  const split = useMemo(() => splitUsual(rankRooms(find.data?.results ?? [], recent), find.data?.usual ?? []), [find.data, recent]);
+  const rooms = useMemo(() => [...split.usual, ...split.rest], [split]);
+  const usualCount = split.usual.length;
   const [showAll, setShowAll] = useState(false);
   const [roomId, setRoomId] = useState<number | null>(null);
   const named = heard?.room ? roomKey(heard.room) : null;
@@ -659,19 +662,26 @@ export function QuickReserveView() {
           ) : rooms.length ? (
             <div role="radiogroup" aria-label={t("quickReserve.rooms.label")} data-stale={stale ? "true" : undefined} className="flex flex-col overflow-hidden rounded-xl bg-(--mat-thick-solid) edge-hairline transition-opacity duration-(--dur-fast) data-[stale=true]:opacity-60" data-testid="qr-rooms">
               {shownRooms.map((r, i) => (
-                <RoomRow
-                  key={r.room_id}
-                  row={r}
-                  selected={r.room_id === room?.room_id}
-                  tabStop={room ? r.room_id === room.room_id : i === 0}
-                  recent={recent.has(r.room_id)}
-                  taken={taken.has(takenKey(r.room_id))}
-                  onSelect={() => {
-                    setRoomId(r.room_id);
-                    setError(null);
-                  }}
-                  onCommit={() => window.requestAnimationFrame(() => primaryRef.current?.focus())}
-                />
+                <Fragment key={r.room_id}>
+                  {usualCount && (i === 0 || i === usualCount) ? (
+                    <p className="px-3 pt-2 pb-1 type-footnote font-medium text-label-2" data-testid={i === 0 ? "qr-usual" : "qr-other"}>
+                      {t(i === 0 ? "quickReserve.rooms.usual" : "quickReserve.rooms.others")}
+                    </p>
+                  ) : null}
+                  <RoomRow
+                    row={r}
+                    selected={r.room_id === room?.room_id}
+                    tabStop={room ? r.room_id === room.room_id : i === 0}
+                    usual={i < usualCount}
+                    recent={recent.has(r.room_id)}
+                    taken={taken.has(takenKey(r.room_id))}
+                    onSelect={() => {
+                      setRoomId(r.room_id);
+                      setError(null);
+                    }}
+                    onCommit={() => window.requestAnimationFrame(() => primaryRef.current?.focus())}
+                  />
+                </Fragment>
               ))}
             </div>
           ) : null}
@@ -745,7 +755,7 @@ export function QuickReserveView() {
   );
 }
 
-function RoomRow({ row, selected, tabStop, recent, taken, onSelect, onCommit }: { row: FindRow; selected: boolean; tabStop: boolean; recent: boolean; taken: boolean; onSelect: () => void; onCommit: () => void }) {
+function RoomRow({ row, selected, tabStop, usual, recent, taken, onSelect, onCommit }: { row: FindRow; selected: boolean; tabStop: boolean; usual: boolean; recent: boolean; taken: boolean; onSelect: () => void; onCommit: () => void }) {
   const { t } = useI18n();
   const act = roomAction(row);
   const title = row.code.replace(/\s/g, "") === row.name.replace(/\s/g, "") ? row.name : `${row.code} · ${row.name}`;
@@ -763,7 +773,7 @@ function RoomRow({ row, selected, tabStop, recent, taken, onSelect, onCommit }: 
       role="radio"
       aria-checked={selected}
       aria-disabled={taken || undefined}
-      aria-label={[title, details, badge, recent ? t("quickReserve.rooms.recent") : null].filter(Boolean).join(", ")}
+      aria-label={[title, details, badge, usual ? t("quickReserve.rooms.usual") : recent ? t("quickReserve.rooms.recent") : null].filter(Boolean).join(", ")}
       tabIndex={tabStop ? 0 : -1}
       data-room-row={row.room_id}
       data-testid={`qr-room-${row.code}`}
@@ -793,7 +803,7 @@ function RoomRow({ row, selected, tabStop, recent, taken, onSelect, onCommit }: 
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate type-headline text-label-1">{title}</span>
         {details ? <span className="truncate type-footnote text-label-2">{details}</span> : null}
-        {recent ? <span className="type-caption text-label-3">{t("quickReserve.rooms.recent")}</span> : null}
+        {recent && !usual ? <span className="type-caption text-label-3">{t("quickReserve.rooms.recent")}</span> : null}
       </span>
       {badge ? (
         <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 type-caption font-semibold", act === "request" || act === "mine" ? "bg-tint-soft text-tint-text" : "bg-fill-2 text-label-2")}>
