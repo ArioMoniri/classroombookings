@@ -20,7 +20,10 @@ REAL_CELLS = {
     ],
     "Doç. Dr. Tanşah Küçüksu\n&\nDoç. Dr. Gökgün Yoltürk": ["Doç. Dr. Tanşah Küçüksu", "Doç. Dr. Gökgün Yoltürk"],
     "Prof.Dr.Koçsu Oymacı,Prof.Dr.İltan Elbaş": ["Prof.Dr.Koçsu Oymacı", "Prof.Dr.İltan Elbaş"],
-    "Prof. Dr. Nil Gülten Koçyaka\n ve Öğr.Gör.Dr. Gaye Uzgun": ["Prof. Dr. Nil Gülten Koçyaka", "Öğr.Gör.Dr. Gaye Uzgun"],
+    "Prof. Dr. Nil Gülten Koçyaka\n ve Öğr.Gör.Dr. Gaye Uzgun": [
+        "Prof. Dr. Nil Gülten Koçyaka",
+        "Öğr.Gör.Dr. Gaye Uzgun",
+    ],
     "Öğr.Gör. Öznur Birgün Mahnaz Maviel;Öğr.Gör. Şadiye Karasu": [
         "Öğr.Gör. Öznur Birgün Mahnaz Maviel",
         "Öğr.Gör. Şadiye Karasu",
@@ -108,6 +111,6 @@ async def test_m12_strict_person_resolution_on_real_instructors(bahar):
         assert _status([], [ent], 0.9) == "needs_review"
     assert resolved_wrongly == []
     # one surname, ambiguous given names: not a guess
-    keskin = [i for i in ctx.instructors if i.canonical_name.endswith(" keskin")]
-    if len(keskin) >= 2:
-        assert resolve_instructor(ctx, "Dr. Keskin").resolved_id is None
+    caygol = [i for i in ctx.instructors if i.canonical_name.endswith(" çaygöl")]
+    if len(caygol) >= 2:
+        assert resolve_instructor(ctx, "Dr. Çaygöl").resolved_id is None

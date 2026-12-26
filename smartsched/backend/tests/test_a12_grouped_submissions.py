@@ -35,7 +35,9 @@ IST = ZoneInfo("Europe/Istanbul")
 
 async def _setup(env):  # type: ignore[no-untyped-def]  # noqa: F811
     c = env.client
-    _, cantan = await env.user("cantan.kuzudizen@uni.edu.tr", role="ADMIN", approves_for=[{"type": "tag", "tag": "tip"}])
+    _, cantan = await env.user(
+        "cantan.kuzudizen@uni.edu.tr", role="ADMIN", approves_for=[{"type": "tag", "tag": "tip"}]
+    )
     r = await c.post(
         "/api/v1/approval-rules",
         json={"name": "TIP derslikleri", "entity_type": "tag", "tag": "TIP"},

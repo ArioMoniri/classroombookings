@@ -197,7 +197,10 @@ async def test_a_renamed_instructor_in_a_reuploaded_planning_list_keeps_one_pers
     )
     assert text.count("Tokpınar") >= 1
     job = await upload(
-        client, h, ("bahar_listesi_noktali_virgul.csv", text.replace("Tokpınar", "Tokpınur").encode("cp1254")), ai="false"
+        client,
+        h,
+        ("bahar_listesi_noktali_virgul.csv", text.replace("Tokpınar", "Tokpınur").encode("cp1254")),
+        ai="false",
     )
     assert job["files"][0]["route"] == "fast:planning-list"
     items = await _items(client, h, job["id"])

@@ -174,8 +174,8 @@ async def test_fast_path_commit_uses_the_university_importers(client):
     assert [f["route"] for f in job["files"]] == ["fast:exam-list", "fast:weekly-grid"]
     plan = job["plan"]["groups"]
     assert len(plan) == 1 and plan[0]["code"] == "2026-FINAL" and plan[0]["kind"] == "FINAL"
-    # gracious's instructor normalisation leaves near-identical spellings across the two files (e.g. "Dr. Emel
-    # GÜR" / "Dr. Öğretim Üyesi Berke Çiğ"): the reviewer keeps them apart (reject) and accepts the rest
+    # gracious's instructor normalisation leaves near-identical spellings across the two files (one
+    # surname with and without its Turkish letters): the reviewer keeps them apart (reject) and accepts the rest
     review = (await client.get(f"/api/v1/council/jobs/{job['id']}/review", headers=h)).json()
     pending = [it for it in review["items"] if it["blocking"] and it["decision"] is None]
     decisions = [{"id": it["id"], "action": "reject" if it["kind"] == "merge" else "accept"} for it in pending]

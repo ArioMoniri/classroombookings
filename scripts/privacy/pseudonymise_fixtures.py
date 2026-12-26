@@ -17,7 +17,7 @@ What it does
 * Gives every surname one invented surname (people who shared a surname still do) and every person own invented given
   names. The choice is a keyed hash (HMAC-SHA-256 with the salt), so one salt always gives the same result.
 * Rewrites word by word: titles, separators, spaces, line breaks and upper / lower case stay. A variant spelling becomes
-  the same kind of variant of the invented name (``Şahin`` / ``Sahin``; one letter missing; two letters swapped).
+  the same kind of variant of the invented name (``Pınarlı`` / ``Pinarli``; one letter missing; two letters swapped).
 * Edits the XML parts of a workbook directly and copies every other byte (openpyxl would drop external links, pivot
   caches, printer settings and rich text runs). ``compare_workbooks.py`` checks the result.
 * Writes ``tests/fixtures/invented_names.json``: the invented words that may appear, for the guard test
@@ -93,7 +93,7 @@ def upper_tr(s: str) -> str:
 
 
 def fold(s: str) -> str:
-    """Case, Turkish letters and accents removed: ``KIRIMLI`` = ``Kırımlı`` = ``kirimli``."""
+    """Case, Turkish letters and accents removed: ``PINARLI`` = ``Pınarlı`` = ``pinarli``."""
     s = unicodedata.normalize("NFD", lower_tr(s).replace("ı", "i"))
     return "".join(c for c in s if not unicodedata.combining(c))
 
@@ -295,7 +295,7 @@ class People:
                         self.word.join(x, y)
         joined: dict[str, Name] = {}
         self.glued: dict[str, tuple[Name, int, int]] = {}
-        for n in sorted(full, key=len, reverse=True):  # "özge nur taşkın" / "özgenur taşkın"
+        for n in sorted(full, key=len, reverse=True):  # "ay su örnekoğlu" / "aysu örnekoğlu"
             key = "".join(n)
             if key in joined and joined[key] != n:
                 long = joined[key]
@@ -312,7 +312,7 @@ class People:
             for b in names if len(sets[a]) >= 2 else ():
                 if a != b and (rep[a] == rep[b] or self._part(rep[a], rep[b])):
                     self.person.join(a, b)
-        for a in names:  # "Ö. Kurt": only when one person fits
+        for a in names:  # "Ö. Örnekoğlu": only when one person fits
             if len(sets[a]) == 1:
                 fits = [b for b in names if self._part(rep[a], rep[b]) and rep[b][-1].startswith(rep[a][-1])]
                 if len({self.person.root(b) for b in fits}) == 1:
