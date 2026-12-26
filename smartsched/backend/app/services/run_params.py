@@ -16,6 +16,7 @@ import hmac
 import json
 import logging
 import re
+from datetime import date
 from typing import Any
 
 from app.core.config import get_settings
@@ -38,6 +39,8 @@ BOOL_KEYS = frozenset(
         "merge_joint_lectures",
         "split_blocked_weeks",
         "split_large_classes",
+        # AS-19: the solver chooses the date and slot of exams with a window instead of a date (default: off)
+        "schedule_exam_dates",
         "strict_horizon",
         "stability",
         PUBLISH_CANDIDATE,
@@ -45,6 +48,9 @@ BOOL_KEYS = frozenset(
         "inherit_run_rules",
     }
 )
+#: first / last day of the exam period (``app/services/exam_windows.py``)
+EXAM_PERIOD_KEYS = ("exam_window_start", "exam_window_end")
+MAX_EXAM_PERIOD_DAYS = 62
 #: run solvers a client may choose (the greedy stub is a test helper, not a run option: audit M1)
 SOLVERS = ("auto", "cpsat")
 DEFINITIVE = ("lock", "prefer", "ignore")
@@ -69,6 +75,13 @@ def _num(value: Any, key: str, lo: float, hi: float, *, integer: bool) -> int | 
     if not lo <= value <= hi:
         raise ParamError(f"params.{key} must be within {lo:g}..{hi:g}")
     return int(value) if integer else float(value)
+
+
+def _iso_day(value: Any, key: str) -> str:
+    try:
+        return date.fromisoformat(value).isoformat()
+    except (TypeError, ValueError) as exc:
+        raise ParamError(f"params.{key} must be a date (YYYY-MM-DD)") from exc
 
 
 def bounds() -> dict[str, tuple[float, float]]:
@@ -123,6 +136,8 @@ def clean_client_params(params: dict[str, Any]) -> dict[str, Any]:
                     raise ParamError("params.weights keys must be names of at most 64 characters")
                 w[wk] = int(_num(wv, f"weights.{wk}", 0, MAX_WEIGHT, integer=True))
             out[key] = w
+        elif key in EXAM_PERIOD_KEYS:  # the run's exam period, for exams without a date
+            out[key] = _iso_day(value, key)
         elif key == "relaxation_policy":
             if value not in RELAXATION_POLICIES:
                 raise ParamError(f"params.relaxation_policy must be one of {RELAXATION_POLICIES}")
@@ -139,6 +154,11 @@ def clean_client_params(params: dict[str, Any]) -> dict[str, Any]:
             out[key] = [int(_num(v, key, 1, 2**31 - 1, integer=True)) for v in value]
         else:
             raise ParamError(f"unknown run param {key!r}")
+    first, last = (out.get(k) for k in EXAM_PERIOD_KEYS)
+    if first and last and not 0 <= (date.fromisoformat(last) - date.fromisoformat(first)).days <= MAX_EXAM_PERIOD_DAYS:
+        raise ParamError(
+            f"params.exam_window_end must be on or after exam_window_start, at most {MAX_EXAM_PERIOD_DAYS} days later"
+        )
     if out.get(PUBLISH_CANDIDATE):
         out["workers"] = 1
     return out

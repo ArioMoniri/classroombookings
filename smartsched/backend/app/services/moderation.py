@@ -2248,7 +2248,7 @@ async def run_resolve(session_factory: Any, run_id: int, progress: Any = None) -
             view = segment_view(
                 inp,
                 current,
-                unlocked_forbidden_tags=solver_bridge._unlocked_forbidden_tags(inp),  # noqa: SLF001 - the bridge's own TIP rule
+                unlocked_forbidden_tags=solver_bridge.unlocked_forbidden_tags(inp),  # the bridge's own TIP rule
             )
             changed_seg = view.expand(changed)
             broken_seg = violating(view) - changed_seg
@@ -2295,7 +2295,7 @@ async def run_resolve(session_factory: Any, run_id: int, progress: Any = None) -
                 current,
                 result,
                 changed,
-                unlocked_forbidden_tags=solver_bridge._unlocked_forbidden_tags(inp),  # noqa: SLF001 - the bridge's TIP rule
+                unlocked_forbidden_tags=solver_bridge.unlocked_forbidden_tags(inp),  # the bridge's own TIP rule
             )
             if mode == "repair" and any(kept.values()):
                 rep = dict(result.stats.get("repair") or {})

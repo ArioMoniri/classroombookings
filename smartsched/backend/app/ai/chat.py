@@ -21,6 +21,7 @@ import json
 import logging
 import re
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -325,8 +326,12 @@ async def _evaluation(session: AsyncSession, state: RunState) -> tuple[sm.Solver
 
         inp, members = await _run_input(session, state.run)
         event_of = _event_map(state.run, state.rows, members)
-        current = _current_assignments(inp, state.rows, event_of)
-        state._evaluation = (inp, event_of, evaluate(inp, list(current.values())))
+        placed = _current_placements(state.run, inp, state.rows, event_of)
+        seen, rows, root_of = _solver_view(inp, placed.rows())
+        ev = evaluate(seen, rows)
+        for v in ev.violations:
+            v.event_ids = list(dict.fromkeys(root_of(i) for i in v.event_ids))
+        state._evaluation = (inp, event_of, ev)
         await session.rollback()  # build_solver_input may touch run.stats; this view is read-only
     return state._evaluation  # type: ignore[no-any-return]
 
@@ -806,28 +811,106 @@ def _event_map(run: ScheduleRun, rows: list[Assignment], members: dict[int, list
     return out
 
 
-def _current_assignments(
-    inp: sm.SolverInput, rows: list[Assignment], event_of: dict[int, int]
-) -> dict[int, sm.Assignment]:
-    events = {e.id: e for e in inp.events}
-    out: dict[int, sm.Assignment] = {}
+@dataclass
+class _Placements:
+    """Where a run's events sit, as the solver sees them: ``main`` holds one placement per event (the one covering
+    most of its weeks), ``extra`` the other rows of a class that changes room in some weeks."""
+
+    main: dict[int, sm.Assignment] = field(default_factory=dict)
+    extra: dict[int, list[sm.Assignment]] = field(default_factory=dict)
+
+    def rows(self, current: dict[int, sm.Assignment] | None = None) -> list[sm.Assignment]:
+        """Every placement of ``current`` (an edited copy of ``main``); an edited event sits in one place in all
+        of its weeks, so its other rows are dropped."""
+        out: list[sm.Assignment] = []
+        for eid, a in (self.main if current is None else current).items():
+            out.append(a)
+            if a is self.main.get(eid):
+                out += self.extra.get(eid, [])
+        return out
+
+
+def _rows_of_event(rows: list[Assignment], pool: set[int], event: sm.Event) -> list[sm.Assignment]:
+    """Placements of one event read from its stored rows (moved by hand, or a run without stored solver placements):
+    the requests of a joint lecture / exam group are one placement, rooms outside the solver's pool are left out."""
+    out: list[sm.Assignment] = []
     for a in rows:
-        eid = event_of.get(a.id)
-        if eid is None or eid not in events or eid in out:
-            continue
-        weeks = frozenset(int(w) for w in (a.weeks or ([a.week] if a.week else []))) or events[eid].weeks
-        out[eid] = sm.Assignment(
-            eid, a.day, a.start_period, a.end_period, tuple(int(r) for r in a.room_ids or []), weeks, a.date
-        )
+        weeks = frozenset(int(w) for w in (a.weeks or ([a.week] if a.week else []))) or event.weeks
+        rooms = tuple(int(r) for r in a.room_ids or [] if int(r) in pool) if event.needs_room else ()
+        new = sm.Assignment(event.id, a.day, a.start_period, a.end_period, rooms, weeks, a.date)
+        for i, old in enumerate(out):
+            if old.day == new.day and old.start <= new.end and new.start <= old.end and old.weeks & new.weeks:
+                out[i] = replace(
+                    old,
+                    start=min(old.start, new.start),
+                    end=max(old.end, new.end),
+                    room_ids=tuple(dict.fromkeys([*old.room_ids, *new.room_ids])),
+                    weeks=old.weeks | new.weeks,
+                )
+                break
+        else:
+            out.append(new)
     return out
 
 
-def _hard_keys(
-    inp: sm.SolverInput, assignments: dict[int, sm.Assignment]
-) -> tuple[set[tuple[str, frozenset[int]]], list[Any]]:
+def _current_placements(
+    run: ScheduleRun, inp: sm.SolverInput, rows: list[Assignment], event_of: dict[int, int]
+) -> _Placements:
+    """The run's placements per solver event.  The solver's own (``stats.solver_assignments``) wherever the stored
+    rows still show them: rows are per request, so a joint lecture whose requests have their own periods, or a room
+    outside the pool, read back as clashes the run does not have.  An event moved by hand since is read from its
+    rows."""
+    from app.services.solver_bridge import solver_assignments_of
+
+    events = {e.id: e for e in inp.events}
+    pool = {r.id for r in inp.rooms}
+    own: dict[int, list[Assignment]] = {}
+    for a in rows:
+        eid = event_of.get(a.id)
+        if eid is not None and eid in events:
+            own.setdefault(eid, []).append(a)
+    stored: dict[int, list[sm.Assignment]] = {}
+    for p in solver_assignments_of(run) or []:
+        if p.event_id in own and p not in stored.setdefault(p.event_id, []):
+            stored[p.event_id].append(p)
+    out = _Placements()
+    for eid, mine in own.items():
+        known = stored.get(eid, [])
+        intact = bool(known) and all(
+            a.origin != "MANUAL"
+            and any(p.day == a.day and p.start <= a.start_period and a.end_period <= p.end for p in known)
+            for a in mine
+        )
+        placed = known if intact else _rows_of_event(mine, pool, events[eid])
+        placed = sorted(placed, key=lambda p: -len(p.weeks))
+        out.main[eid] = placed[0]
+        if len(placed) > 1:
+            out.extra[eid] = placed[1:]
+    return out
+
+
+def _solver_view(
+    inp: sm.SolverInput, rows: list[sm.Assignment]
+) -> tuple[sm.SolverInput, list[sm.Assignment], Callable[[int], int]]:
+    """(input, placements, segment id -> event id) for the validator.  A class that sits elsewhere in some weeks (its
+    room is blocked then) is read as the week segments the term run planned, not as one placement in all weeks."""
+    weeks = {e.id: e.weeks for e in inp.events}
+    if len({a.event_id for a in rows}) == len(rows) and all(weeks.get(a.event_id, a.weeks) <= a.weeks for a in rows):
+        return inp, rows, lambda i: i
+    from app.services.solver_bridge import unlocked_forbidden_tags
+    from app.solver.repair import segment_view
+
+    view = segment_view(inp, rows, unlocked_forbidden_tags=unlocked_forbidden_tags(inp))
+    return view.inp, view.current, view.root_of
+
+
+def _hard_keys(inp: sm.SolverInput, rows: list[sm.Assignment]) -> tuple[set[tuple[str, frozenset[int]]], list[Any]]:
     from app.solver.repair import validate
 
-    viol = [v for v in validate(inp, list(assignments.values())) if v.hard]
+    seen, placed, root_of = _solver_view(inp, rows)
+    viol = [v for v in validate(seen, placed) if v.hard]
+    for v in viol:
+        v.event_ids = list(dict.fromkeys(root_of(i) for i in v.event_ids))
     return {(v.kind, frozenset(v.event_ids)) for v in viol}, viol
 
 
@@ -1047,10 +1130,11 @@ async def _apply_claimed(
     # 2. solver input of the child (term data + constraints as they are now, parent as `previous`)
     inp, members = await _run_input(session, child)  # keeps the draft of studio runs (B2)
     event_of = _event_map(parent, state.rows, members)
-    current = _current_assignments(inp, state.rows, event_of)
+    placed = _current_placements(parent, inp, state.rows, event_of)
+    current = dict(placed.main)
     events = {e.id: e for e in inp.events}
     room_ids_ok = {r.id for r in inp.rooms}
-    base_keys, _ = _hard_keys(inp, current)
+    base_keys, _ = _hard_keys(inp, placed.rows())
     baseline_hard = len(base_keys)
 
     # 3. moves / swaps validated one by one with the independent validator
@@ -1100,7 +1184,7 @@ async def _apply_claimed(
                     trial[oid] = replace(current[oid], room_ids=old.room_ids)
                     touched += [eid, oid]
             if not reasons:
-                keys, viol = _hard_keys(inp, trial)
+                keys, viol = _hard_keys(inp, placed.rows(trial))
                 new = [v for v in viol if (v.kind, frozenset(v.event_ids)) not in base_keys]
                 if new:
                     reasons += [f"{v.kind}: {v.message}" for v in new[:5]]
@@ -1166,7 +1250,7 @@ async def _apply_claimed(
     )
     audit = _apply_audit(diff, stored_msg, plan, user_id, baseline_hard)
     if not needs_solve:
-        await _write_patch(session, child, parent, state, event_of, current, plan, locks, inp)
+        await _write_patch(session, child, parent, state, event_of, placed, current, plan, locks, inp)
         out.mode, out.status = "patch", child.status
         out.hard_score, out.soft_score = child.hard_score, child.soft_score
         audit["verifier"].update(
@@ -1184,7 +1268,7 @@ async def _apply_claimed(
             changed = set(events)
             out.mode = "full"
         else:
-            _, viol = _hard_keys(inp, current)
+            _, viol = _hard_keys(inp, placed.rows(current))
             changed = set(plan.moved) | set(unassigned) | {e for v in viol for e in v.event_ids}
             # an edited exam (room count, enrolment) is re-placed even when it breaks no hard rule yet
             changed |= {event_of[a] for a in plan.edited_assignments if a in event_of}
@@ -1212,7 +1296,7 @@ async def _apply_claimed(
             claim_row.child_run_id = child.id
     await session.commit()
     if needs_solve:
-        job = _solve_job(child.id, current, plan.moved, locks, changed, parent)
+        job = _solve_job(child.id, current, placed.rows(current), plan.moved, locks, changed, parent)
         if enqueue:
             _enqueue(child.id, job)
         else:
@@ -1448,17 +1532,27 @@ async def _write_patch(
     parent: ScheduleRun,
     state: RunState,
     event_of: dict[int, int],
+    placed: _Placements,
     current: dict[int, sm.Assignment],
     plan: _Plan,
     locks: set[int],
     inp: sm.SolverInput,
 ) -> None:
     """Child = copy of the parent's rows with the validated edits; scores from the validator."""
-    from app.solver.repair import score, validate
+    from app.services.solver_bridge import solver_assignment_row
+    from app.solver.repair import score
 
     for a in state.rows:
         eid = event_of.get(a.id)
         edited = plan.moved.get(eid) if eid is not None else None
+        start, end, rooms = a.start_period, a.end_period, [int(r) for r in a.room_ids or []]
+        if edited is not None and eid is not None:
+            # each request of a joint lecture keeps its own periods (shifted with the group) and, when only the time
+            # changes, its own rooms (one may lie outside the solver's pool)
+            was = placed.main[eid]
+            start, end = start + edited.start - was.start, end + edited.end - was.end
+            if eid in placed.extra or set(edited.room_ids) != set(was.room_ids):
+                rooms = list(edited.room_ids)
         session.add(
             Assignment(
                 run_id=child.id,
@@ -1468,9 +1562,9 @@ async def _write_patch(
                 weeks=list(a.weeks or []),
                 day=edited.day if edited else a.day,
                 date=None if edited and edited.day != a.day else a.date,
-                start_period=edited.start if edited else a.start_period,
-                end_period=edited.end if edited else a.end_period,
-                room_ids=list(edited.room_ids) if edited else list(a.room_ids or []),
+                start_period=start,
+                end_period=max(start, end),
+                room_ids=rooms,
                 label=a.label,
                 course_codes=list(a.course_codes or []),
                 tags=list(a.tags or []),
@@ -1479,8 +1573,9 @@ async def _write_patch(
                 origin="AI_EDIT" if edited else a.origin,
             )
         )
-    hard, soft, breakdown = score(inp, list(current.values()))
-    hard_viol = [v for v in validate(inp, list(current.values())) if v.hard]
+    seen, rows, _root_of = _solver_view(inp, placed.rows(current))
+    hard, soft, breakdown = score(seen, rows)
+    _, hard_viol = _hard_keys(inp, placed.rows(current))
     child.status = "FEASIBLE" if hard == 100 else "INFEASIBLE"
     child.hard_score, child.soft_score = hard, soft
     child.objective_value = float(sum(breakdown.values())) if breakdown else 0.0
@@ -1493,6 +1588,8 @@ async def _write_patch(
         "phase": "done",
         "mode": "patch",
         "edited_events": sorted(plan.moved),
+        "solver_assignments": [solver_assignment_row(x) for x in placed.rows(current)],
+        **{k: v for k, v in (parent.stats or {}).items() if k == "event_members"},
     }
     child.diagnosis = [
         {
@@ -1510,6 +1607,7 @@ async def _write_patch(
 def _solve_job(
     child_id: int,
     current: dict[int, sm.Assignment],
+    placed: list[sm.Assignment],
     moved: dict[int, sm.Assignment],
     locks: set[int],
     changed: set[int],
@@ -1544,7 +1642,7 @@ def _solve_job(
             else:
                 evs.append(e)
         inp = replace(inp, events=tuple(evs))
-        cur = [a for eid, a in current.items() if eid in ids]
+        cur = [a for a in placed if a.event_id in ids]
         full = changed >= ids
         limit = time_limit if full else min(time_limit, 30.0)
         progress("solving", 30)

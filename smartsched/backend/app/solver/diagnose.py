@@ -35,6 +35,7 @@ from app.solver.build import (
     hint_assignments,
     make_solver,
     stable_rank,
+    status_name,
 )
 from app.solver.constraints import HANDLERS
 from app.solver.context import ModelContext
@@ -1038,65 +1039,137 @@ def _assumption_names(ctx: Any) -> dict[int, str]:
     return names
 
 
+#: conflict sets shown to the planner at most: the first one and up to two different ones
+MAX_CONFLICT_SETS = 3
+
+
+class _Cores:
+    """Infeasible subsets of the assumption literals of one "assume" model (events placed + constraint groups)."""
+
+    def __init__(self, prep: Prepared, budget_s: float, clock: Clock) -> None:
+        self.prep, self.budget_s, self.clock = prep, budget_s, clock
+        self.c0 = clock.elapsed()
+        self.probes = 0
+        ctx = build_model(prep, "assume")
+        self.model = ctx.model
+        self.names = _assumption_names(ctx)
+        self.lits: dict[str, Any] = {f"event:{eid}": lit for eid, lit in ctx.placed.items()}
+        self.lits.update(ctx.guards)
+        self.every = [f"event:{e.id}" for e in prep.inp.events] + list(ctx.guard_order)
+
+    def left(self) -> float:
+        return self.budget_s - (self.clock.elapsed() - self.c0)
+
+    def solve(self, assume: Iterable[str], limit_s: float) -> tuple[int, list[str]]:
+        """(status, core): the core names a subset of ``assume`` that is infeasible on its own."""
+        self.model.ClearAssumptions()
+        self.model.AddAssumptions([self.lits[n] for n in assume])
+        solver = make_solver(self.prep.inp, limit_s, workers=1)
+        status = solver.Solve(self.model)
+        self.clock.charge(solver)
+        self.probes += 1
+        if status != cp_model.INFEASIBLE:
+            return status, []
+        return status, [self.names[i] for i in solver.SufficientAssumptionsForInfeasibility() if i in self.names]
+
+    def shrink(self, core: list[str]) -> tuple[list[str], bool]:
+        """Deletion-based: drop an element; still infeasible -> it was not needed.  Minimal only if every element
+        was probed and every probe was decided; a probe stopped by its time limit or the budget leaves the set
+        unproven."""
+        per_probe = max(0.3, min(3.0, self.left() / max(1, len(core))))
+        minimal = True
+        for name in sorted(core, key=lambda n: (0 if n.startswith("event:") else 1, n)):
+            if len(core) <= 1:
+                break
+            if per_probe > self.left():
+                return core, False
+            trial = [n for n in core if n != name]
+            st, _sub = self.solve(trial, per_probe)
+            if st == cp_model.INFEASIBLE:
+                core = trial
+            elif st not in (cp_model.FEASIBLE, cp_model.OPTIMAL):
+                minimal = False
+        return core, minimal
+
+
+def _core_order(name: str) -> tuple[int, str]:
+    """Rules before events: leaving a rule out shows a conflict that rests on other rules."""
+    return (1 if name.startswith("event:") else 0, name)
+
+
+def _other_cores(cores: _Cores, first: list[str], limit_s: float) -> tuple[list[list[str]], list[str]]:
+    """Up to ``MAX_CONFLICT_SETS - 1`` further minimal conflict sets, and the elements that alone resolve everything.
+
+    Without one element of every set found so far the rest is solved again: still infeasible -> its core cannot
+    contain those elements, so it is a new conflict set; feasible and a single element was left out -> changing that
+    element is enough.  Breadth first over the elements to leave out (Reiter's hitting-set tree), in a fixed order."""
+    stop = max(0.0, cores.left() - limit_s)
+    found: list[list[str]] = [first]
+    alone: list[str] = []
+    seen: set[frozenset[str]] = set()
+    queue: list[frozenset[str]] = [frozenset([n]) for n in sorted(first, key=_core_order)]
+    while queue and len(found) < MAX_CONFLICT_SETS:
+        out = queue.pop(0)
+        if out in seen:
+            continue
+        seen.add(out)
+        known = next((c for c in found if not out & set(c)), None)
+        if known is None:
+            room = cores.left() - stop
+            if room < 0.3:
+                break
+            status, core = cores.solve([n for n in cores.every if n not in out], min(3.0, room))
+            if status in (cp_model.FEASIBLE, cp_model.OPTIMAL):
+                if len(out) == 1:
+                    alone.extend(out)
+                continue
+            if status != cp_model.INFEASIBLE or not core or cores.left() - stop < 0.3:
+                continue
+            known, minimal = cores.shrink(core)
+            if not minimal:
+                break
+            found.append(known)
+        queue.extend(out | {n} for n in sorted(known, key=_core_order))
+    return found[1:], alone
+
+
 def core_diagnosis(
     prep: Prepared, budget_s: float, clock: Clock | None = None
 ) -> tuple[list[Diagnosis], dict[str, Any]]:
-    """Assumption core + deletion-based shrinking (single worker, satisfaction only)."""
+    """Assumption core + deletion-based shrinking (single worker, satisfaction only), then up to two different
+    minimal conflict sets in at most half of the budget: one diagnosis per set, the smallest first."""
     t0 = time.perf_counter()
     clock = clock or Clock(prep.inp)
-    c0 = clock.elapsed()
-    stats: dict[str, Any] = {"core_probes": 0}
-    ctx = build_model(prep, "assume")
-    names = _assumption_names(ctx)
-    lit_by_name: dict[str, Any] = {f"event:{eid}": lit for eid, lit in ctx.placed.items()}
-    lit_by_name.update(ctx.guards)
-    all_lits = [ctx.placed[e.id] for e in prep.inp.events] + [ctx.guards[n] for n in ctx.guard_order]
-    model = ctx.model
-    model.AddAssumptions(all_lits)
-    solver = make_solver(prep.inp, max(0.5, budget_s * 0.4), workers=1)
-    status = solver.Solve(model)
-    clock.charge(solver)
-    stats["core_probes"] += 1
-    stats["core_first_status"] = solver.StatusName(status)
+    cores = _Cores(prep, budget_s, clock)
+    status, core = cores.solve(cores.every, max(0.5, budget_s * 0.4))
+    stats: dict[str, Any] = {"core_probes": 1, "core_first_status": status_name(cp_model.CpSolver(), status)}
     if status != cp_model.INFEASIBLE:
         stats["core_s"] = round(time.perf_counter() - t0, 3)
         return [], stats
-    core = [names[i] for i in solver.SufficientAssumptionsForInfeasibility() if i in names]
     stats["core_initial"] = len(core)
-    # deletion-based shrinking: drop an assumption; still infeasible -> it was not needed
-    remaining = budget_s - (clock.elapsed() - c0)
-    per_probe = max(0.3, min(3.0, remaining / max(1, len(core))))
-    ordered = sorted(core, key=lambda n: (0 if n.startswith("event:") else 1, n))
-    # deletion-minimal only if every element was probed and every probe was decided (INFEASIBLE: dropped,
-    # FEASIBLE: needed); a probe stopped by its time limit or the overall budget leaves the set unproven
-    minimal = True
-    for name in ordered:
-        if len(core) <= 1:
-            break
-        if clock.elapsed() - c0 + per_probe > budget_s:
-            minimal = False
-            break
-        trial = [n for n in core if n != name]
-        model.ClearAssumptions()
-        model.AddAssumptions([lit_by_name[n] for n in trial])
-        probe = make_solver(prep.inp, per_probe, workers=1)
-        st = probe.Solve(model)
-        clock.charge(probe)
-        stats["core_probes"] += 1
-        if st == cp_model.INFEASIBLE:
-            core = trial
-        elif st not in (cp_model.FEASIBLE, cp_model.OPTIMAL):
-            minimal = False
-    stats["core_final"] = len(core)
+    core, minimal = cores.shrink(core)
+    others: list[list[str]] = []
+    alone: list[str] = []
+    if minimal and core:
+        others, alone = _other_cores(cores, core, budget_s * 0.5)
+    sets = sorted([core, *others], key=len)  # stable: the first one found wins a tie
+    stats["core_probes"] = cores.probes
+    stats["core_final"] = len(sets[0])
     stats["core_minimal"] = minimal
+    stats["core_sets"] = len(sets)
     stats["core_s"] = round(time.perf_counter() - t0, 3)
+    if not core:
+        return [], stats
+    return [_core_diag(prep, c, minimal, k, len(sets), alone) for k, c in enumerate(sets, start=1)], stats
+
+
+def _core_diag(prep: Prepared, core: list[str], minimal: bool, k: int, sets: int, alone: list[str]) -> Diagnosis:
     event_ids = sorted(int(n.split(":", 1)[1]) for n in core if n.startswith("event:"))
     groups = [n for n in core if not n.startswith("event:")]
     kinds = sorted({_kind_of(n) for n in groups} | {"fixed_time" for n in groups if n.startswith("locked:")})
-    if not event_ids and not groups:
-        return [], stats
     labels = ", ".join(_label(prep.doms.events_by_id[i]) for i in event_ids[:8])
     group_txt = ", ".join(groups[:8])
+    enough = sorted(int(n.split(":", 1)[1]) for n in alone if n in core and n.startswith("event:"))
     msg = (
         ("minimal conflict set" if minimal else "conflict set (not proven minimal: shrinking stopped on its budget)")
         + f": events [{labels}]"
@@ -1104,7 +1177,11 @@ def core_diagnosis(
         + " cannot all be satisfied together"
     )
     sugg = ["relax or remove one element of the conflict set", *[_core_group_suggestion(g) for g in groups[:3]]]
-    return [Diagnosis(event_ids, kinds, msg, sugg, "error", "core", {"minimal": minimal})], stats
+    if enough:
+        names = ", ".join(_label(prep.doms.events_by_id[i]) for i in enough[:5])
+        sugg.insert(0, f"changing one of these alone is enough: {names}")
+    params = {"minimal": minimal, "set": k, "sets": sets, "groups": groups[:20], "enough_event_ids": enough}
+    return Diagnosis(event_ids, kinds, msg, sugg, "error", "core", params)
 
 
 def _core_group_suggestion(guard_name: str) -> str:
