@@ -137,7 +137,9 @@ class FindResult(BaseModel):
     end_period: int
     reason: Reason
     reasons: list[Reason]
+    #: what holds the room, in Turkish (kept for older clients); ``busy_label`` is the TR/EN pair the screens show
     busy_with: str | None
+    busy_label: Reason | None = None
     fit: Fit
     free_dates: int
     open_dates: int
