@@ -151,6 +151,23 @@ describe("preview first (RF-06)", () => {
   });
 });
 
+describe("keep or take per field", () => {
+  it("one conflict is answered on its own; fields that belong together flip together", async () => {
+    const c = (field: string, choice: string) => ({ field, planner: 2, file: 3, previous_import: 1, resolution: "kept", choice });
+    const diff = { ...DIFF, conflicts_total: 3, rows: [{ ...DIFF.rows[0], conflicts: [c("enrolment", "exam:1:enrolment"), c("start_period", "exam:1:day"), c("day", "exam:1:day")] }, ...DIFF.rows.slice(1)] };
+    up.fn.mockReset().mockResolvedValue(adaptJob({ ...PREVIEW, summary: { ...PREVIEW.summary, diff } }));
+    const card = await uploadFile();
+    fireEvent.click(within(card).getByTestId("import-conflict-switch-0-1"));
+    expect(within(card).getAllByTestId("import-conflict-0").map((x) => /Dosyadaki değer yazılacak/.test(x.textContent ?? ""))).toEqual([false, true, true]);
+    expect(within(card).getByTestId("import-preview-summary")).toHaveTextContent("1 düzenlemenizin yerine dosyadaki yazılacak");
+    // and back again: nothing special is sent for it
+    fireEvent.click(within(card).getByTestId("import-conflict-switch-0-2"));
+    fireEvent.click(within(card).getByTestId("import-conflict-switch-0-0"));
+    fireEvent.click(screen.getByTestId("import-apply"));
+    await waitFor(() => expect(calls.find((x) => x.key === "POST /api/v1/imports/41/apply")?.body).toEqual({ on_conflict: null, choices: { "exam:1:enrolment": "take" } }));
+  });
+});
+
 describe("RF-C: previous values rebuilt from the audit log", () => {
   it("shows a null previous value as 'bilinmiyor' and one plain line for the rebuilt counts", async () => {
     const diff = { ...DIFF, rows: [{ ...DIFF.rows[0], conflicts: [{ field: "enrolment", planner: 30, file: 28, previous_import: null, resolution: "kept" }] }, ...DIFF.rows.slice(1)] };
