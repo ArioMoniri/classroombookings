@@ -945,6 +945,7 @@
       "phaseQueued": "Çözücü bekleniyor…",
       "phaseSolving": "Dersler yerleştiriliyor · %{pct}",
       "mustBroken": "Bozulan kesin kural: {n}",
+      "brokenRules": "Bozulan kesin kurallar",
       "elapsed": "{s} sn",
       "resultLine": "Tercihler {soft}/100 · {placed}/{total} yerleşti",
       "allMust": "Tüm kesin kurallar sağlandı",
@@ -2074,6 +2075,10 @@
       "bookable": "Planlanabilir derslik",
       "ofRooms": "{n} derslikten",
       "conflicts": "Bu haftaki çakışma",
+      "moreThanPrevious": "{d} fazla · önceki yayına (#{id}) göre",
+      "lessThanPrevious": "{d} az · önceki yayına (#{id}) göre",
+      "sameAsPrevious": "önceki yayınla (#{id}) aynı",
+      "points": "{n} puan",
       "thisWeek": "{week}. hafta",
       "weekFrom": "{date} haftası",
       "weekPicker": "Hafta seç",
@@ -2352,7 +2357,8 @@
     "lassoHint": "⇧-sürükle seçer; boş alanda sürükle oluşturur",
     "periodRow": "P{n}, {range}",
     "transition": "30 dk geçiş",
-    "keys": {"lenses": "Görünümler", "navigate": "Gezinme", "edit": "Düzenleme", "select": "Seçim", "lens": "Pano · Hafta · Gün · Ay · Dönem · Ajanda", "toggleStrip": "Pano gün ↔ hafta şeridi", "today": "Bugün", "prevNext": "Önceki / sonraki aralık", "fourWeeks": "±4 hafta", "cells": "Hücreler arasında gezin", "open": "Aç / hızlı oluştur", "newHere": "Burada yeni", "pickUp": "Al, oklarla taşı, bırak", "resize": "Bitişi / başlangıcı uzat", "toggleSel": "Seçimi değiştir", "selectAll": "Görünenlerin tümünü seç", "lockKey": "Kilitle / aç", "explainKey": "Yerleşimi açıkla", "compareKey": "Karşılaştırma katmanı", "inspector": "Denetçiyi aç/kapat", "zoomKeys": "Yakınlaştır / uzaklaştır / sıfırla", "undoRedo": "Geri al / yinele", "escape": "Kapat, sonra seçimi temizle", "help": "Bu liste", "subject": "Konu seçici", "search": "Filtre aramasına git"},
+    "keys": {"lenses": "Görünümler", "navigate": "Gezinme", "edit": "Düzenleme", "select": "Seçim", "lens": "Pano · Hafta · Gün · Ay · Dönem · Ajanda", "toggleStrip": "Pano gün ↔ hafta şeridi", "today": "Bugün", "prevNext": "Önceki / sonraki aralık", "fourWeeks": "±4 hafta", "cells": "Hücreler arasında gezin", "open": "Aç / hızlı oluştur", "menu": "Ders menüsü (sağ tık)", "newHere": "Burada yeni", "pickUp": "Al, oklarla taşı, bırak", "resize": "Bitişi / başlangıcı uzat", "toggleSel": "Seçimi değiştir", "selectAll": "Görünenlerin tümünü seç", "lockKey": "Kilitle / aç", "explainKey": "Yerleşimi açıkla", "compareKey": "Karşılaştırma katmanı", "inspector": "Denetçiyi aç/kapat", "zoomKeys": "Yakınlaştır / uzaklaştır / sıfırla", "undoRedo": "Geri al / yinele", "escape": "Kapat, sonra seçimi temizle", "help": "Bu liste", "subject": "Konu seçici", "search": "Filtre aramasına git"},
+    "menu": {"label": "{label} menüsü", "details": "Ayrıntılar", "lockMany": "{n} dersi kilitle", "unlockMany": "{n} dersin kilidini aç", "roomWeek": "Dersliğin haftası", "instructorWeek": "Öğretim elemanının haftası"},
     "exporting": "İndiriliyor…"
   },
   "classes": {

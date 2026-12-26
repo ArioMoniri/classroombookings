@@ -31,6 +31,7 @@ import { CalendarSidebar } from "./calendar-sidebar";
 import { CapsuleToolbar } from "./capsule-toolbar";
 import { DayTimeline } from "./day-timeline";
 import { MonthHeat, TermHeat } from "./heat-lenses";
+import { EventMenu, eventIn, useEventMenu } from "./event-menu";
 import { MobileCalendar } from "./mobile-calendar";
 import { TimetableNoAccess } from "./no-access";
 import { MoveDialog, MovePopover, type PendingMove, type ScopeValue } from "./move-dialog";
@@ -507,6 +508,11 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
     return () => window.removeEventListener("keydown", onKey, true);
   }, [overlayOpen, setSidebarOpen]);
 
+  // ------------------------------------------------------------------ class menu (right-click, long-press, menu key)
+  const findEvent = useCallback((aid: number, room: number) => eventIn(model, aid, room), [model]);
+  const menuSelects = useCallback((ev: CalEvent) => setSelection((s) => (s.has(ev.a.id) ? s : new Set([ev.a.id]))), []);
+  const { menu, openAt: openMenu, close: closeMenu, handlers: menuHandlers } = useEventMenu(findEvent, menuSelects);
+
   // ------------------------------------------------------------------ keyboard map (calendar.md §12)
   useEffect(() => {
     if (embedded) return;
@@ -760,6 +766,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
           onResize={onResize}
           onZoom={(d) => zoomBy(d)}
           onAnnounce={setAnnounce}
+          onMenu={openMenu}
           readOnly={readOnly}
           nowMin={isTodayWeek && todayPos?.day === day ? now.minutes : null}
           nowCols={isTodayWeek && todayPos?.day === day ? rooms.map((_, i) => i) : []}
@@ -805,6 +812,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
           onResize={onResize}
           onZoom={(d) => zoomBy(d)}
           onAnnounce={setAnnounce}
+          onMenu={openMenu}
           readOnly={readOnly}
           nowMin={isTodayWeek ? now.minutes : null}
           nowCols={isTodayWeek && todayPos ? [dayIndex.get(todayPos.day) ?? -1].filter((x) => x >= 0) : []}
@@ -1061,7 +1069,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
             <Button size="xs" variant="secondary" onClick={() => setWeek(runWeeks[0])}>{t("calendar.empty.goToRunWeek", { n: runWeeks[0] })}</Button>
           </div>
         ) : null}
-        <div className="relative min-h-0 flex-1" aria-busy={stale || undefined} data-stale={stale ? "" : undefined} data-testid="calendar-canvas">
+        <div className="relative min-h-0 flex-1" {...menuHandlers} aria-busy={stale || undefined} data-stale={stale ? "" : undefined} data-testid="calendar-canvas">
           {data.loading && !model ? (
             <p className="flex h-full items-start gap-2 px-6 py-6 type-callout text-label-2" role="status"><BusyGlyph className="size-3.5 text-label-2" />{t("calendar.loading")}</p>
           ) : data.error && !model ? (
@@ -1136,6 +1144,21 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
 
       {model ? (
         <>
+          <EventMenu
+            menu={menu}
+            onClose={closeMenu}
+            selected={selectedEvents}
+            runId={runId}
+            readOnly={readOnly}
+            onDetails={(ev) => onSelect(ev.a.id, "replace")}
+            onWhy={(ev) => {
+              onSelect(ev.a.id, "replace");
+              setExplainSignal((x) => x + 1);
+            }}
+            onMove={setMoveFor}
+            onLock={(evs, locked) => void actions.lock(evs.map((e) => e.a.id), locked, evs[0].a.label)}
+            onSubject={(kind, id) => update({ lens: "week", subject: { kind, id: String(id) } })}
+          />
           <MovePopover
             model={model}
             pending={pending}

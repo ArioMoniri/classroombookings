@@ -947,6 +947,7 @@
       "phaseQueued": "Waiting for the solver…",
       "phaseSolving": "Placing classes · {pct} %",
       "mustBroken": "Must-rules broken: {n}",
+      "brokenRules": "Must-rules broken",
       "elapsed": "{s} s",
       "resultLine": "Preferences {soft}/100 · {placed}/{total} placed",
       "allMust": "All must-rules met",
@@ -2076,6 +2077,10 @@
       "bookable": "Bookable rooms",
       "ofRooms": "of {n} rooms",
       "conflicts": "Conflicts this week",
+      "moreThanPrevious": "{d} more than the previous published run (#{id})",
+      "lessThanPrevious": "{d} less than the previous published run (#{id})",
+      "sameAsPrevious": "same as the previous published run (#{id})",
+      "points": "{n} points",
       "thisWeek": "Week {week}",
       "weekFrom": "from {date}",
       "weekPicker": "Choose week",
@@ -2354,7 +2359,8 @@
     "lassoHint": "⇧-drag selects; drag on empty space creates",
     "periodRow": "P{n}, {range}",
     "transition": "30 min transition",
-    "keys": {"lenses": "Views", "navigate": "Navigate", "edit": "Edit", "select": "Select", "lens": "Board · Week · Day · Month · Term · Agenda", "toggleStrip": "Board day ↔ week strip", "today": "Today", "prevNext": "Previous / next range", "fourWeeks": "±4 weeks", "cells": "Move between cells", "open": "Open / quick-create", "newHere": "New here", "pickUp": "Pick up, move with arrows, drop", "resize": "Resize end / start", "toggleSel": "Toggle selection", "selectAll": "Select all visible", "lockKey": "Lock / unlock", "explainKey": "Explain placement", "compareKey": "Toggle compare overlay", "inspector": "Toggle inspector", "zoomKeys": "Zoom in / out / reset", "undoRedo": "Undo / redo", "escape": "Close, then clear selection", "help": "This sheet", "subject": "Subject picker", "search": "Focus the filter search"},
+    "keys": {"lenses": "Views", "navigate": "Navigate", "edit": "Edit", "select": "Select", "lens": "Board · Week · Day · Month · Term · Agenda", "toggleStrip": "Board day ↔ week strip", "today": "Today", "prevNext": "Previous / next range", "fourWeeks": "±4 weeks", "cells": "Move between cells", "open": "Open / quick-create", "menu": "Class menu (right-click)", "newHere": "New here", "pickUp": "Pick up, move with arrows, drop", "resize": "Resize end / start", "toggleSel": "Toggle selection", "selectAll": "Select all visible", "lockKey": "Lock / unlock", "explainKey": "Explain placement", "compareKey": "Toggle compare overlay", "inspector": "Toggle inspector", "zoomKeys": "Zoom in / out / reset", "undoRedo": "Undo / redo", "escape": "Close, then clear selection", "help": "This sheet", "subject": "Subject picker", "search": "Focus the filter search"},
+    "menu": {"label": "Menu of {label}", "details": "Details", "lockMany": "Lock {n} classes", "unlockMany": "Unlock {n} classes", "roomWeek": "This room's week", "instructorWeek": "The instructor's week"},
     "exporting": "Downloading…"
   },
   "classes": {
