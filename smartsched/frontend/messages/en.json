@@ -930,6 +930,28 @@
       "about": "about {n} minutes",
       "atMost": "(at most {n})"
     },
+    "modes": {
+      "title": "How strictly the planning list is followed",
+      "definitive_rooms": "Rooms written in the planning list",
+      "rooms": {
+        "lock": "Keep",
+        "prefer": "Prefer",
+        "ignore": "Choose again"
+      },
+      "roomsHelp": {
+        "lock": "A locked row stays in its room.",
+        "prefer": "A locked row stays in its room if that helps the rest; otherwise it may move.",
+        "ignore": "The solver chooses every room; the rooms in the list are not used."
+      },
+      "trust_locked_rooms": "Accept a locked room that is too small",
+      "fixed_conflicts_as_warnings": "Report clashes between fixed times and go on",
+      "best_effort": "Place as many classes as possible",
+      "help": {
+        "trust_locked_rooms": "Off: a locked class must fit its room, or the run names it as not placed.",
+        "fixed_conflicts_as_warnings": "Off: two fixed classes of one instructor or class year at the same time cannot both be placed.",
+        "best_effort": "Off: if one class does not fit, the run stores nothing and only explains why."
+      }
+    },
     "run": {
       "generate": "Generate timetable",
       "again": "Generate again",

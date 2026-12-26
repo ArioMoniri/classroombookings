@@ -928,6 +928,28 @@
       "about": "yaklaşık {n} dakika",
       "atMost": "(en fazla {n})"
     },
+    "modes": {
+      "title": "Planlama listesine ne kadar sıkı uyulacağı",
+      "definitive_rooms": "Planlama listesinde yazan derslikler",
+      "rooms": {
+        "lock": "Koru",
+        "prefer": "Tercih et",
+        "ignore": "Yeniden seç"
+      },
+      "roomsHelp": {
+        "lock": "Kilitli satır kendi dersliğinde kalır.",
+        "prefer": "Kilitli satır, plana uyuyorsa dersliğinde kalır; uymuyorsa taşınabilir.",
+        "ignore": "Bütün derslikleri çözücü seçer; listedeki derslikler kullanılmaz."
+      },
+      "trust_locked_rooms": "Küçük kalan kilitli dersliği kabul et",
+      "fixed_conflicts_as_warnings": "Sabit saatlerin çakışmasını bildir, devam et",
+      "best_effort": "Yerleşebilen kadar dersi yerleştir",
+      "help": {
+        "trust_locked_rooms": "Kapalıyken: kilitli ders dersliğine sığmalı; sığmazsa yerleşmeyen ders olarak yazılır.",
+        "fixed_conflicts_as_warnings": "Kapalıyken: aynı öğretim elemanının ya da sınıfın aynı saatteki iki sabit dersi birlikte yerleşemez.",
+        "best_effort": "Kapalıyken: tek ders bile sığmazsa plan kaydedilmez, yalnızca nedeni yazılır."
+      }
+    },
     "run": {
       "generate": "Planı oluştur",
       "again": "Yeniden oluştur",

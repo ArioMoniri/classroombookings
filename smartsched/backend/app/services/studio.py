@@ -77,6 +77,12 @@ BUILTIN_TEXT: dict[str, dict[str, str]] = {
 }
 #: a cohort / instructor key no event carries: the overlap kinds then check nothing
 NO_KEY = "__studio_disabled__"
+RUN_MODE_KEYS = (
+    "trust_locked_rooms",
+    "fixed_conflicts_as_warnings",
+    "best_effort",
+    "definitive_rooms",
+)
 DRAFT_PARAM_KEYS = (
     "time_limit_s",
     "seed",
@@ -87,6 +93,8 @@ DRAFT_PARAM_KEYS = (
     "parent_run_id",
     # which classes give way when not everything fits; absent = the term setting (run_params, P19-M2)
     "relaxation_policy",
+    # how strictly the planning list is followed; absent = the bridge's defaults (solver_bridge.MODE_DEFAULTS)
+    *RUN_MODE_KEYS,
 )
 _SELECTOR_KEYS = ("event_ids", "cohort", "cohorts", "program", "programs", "match", "instructor", "instructors")
 
@@ -100,6 +108,20 @@ def _check_solver(params: dict[str, Any]) -> None:
         params.pop("relaxation_policy", None)  # null = the term setting
     elif params["relaxation_policy"] not in RELAXATION_POLICIES:
         raise StudioError(422, f"params.relaxation_policy must be one of {RELAXATION_POLICIES}")
+    _check_modes(params)
+
+
+def _check_modes(params: dict[str, Any]) -> None:
+    """The run-mode switches, checked when the draft is saved (not first at Generate); null = the default."""
+    from app.services.run_params import ParamError, clean_client_params
+
+    for key in RUN_MODE_KEYS:
+        if key in params and params[key] is None:
+            params.pop(key)
+    try:
+        clean_client_params({k: params[k] for k in RUN_MODE_KEYS if k in params})
+    except ParamError as exc:
+        raise StudioError(422, str(exc)) from exc
 
 
 class StudioError(Exception):

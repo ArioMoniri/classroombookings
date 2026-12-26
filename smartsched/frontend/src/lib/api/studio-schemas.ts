@@ -52,6 +52,11 @@ export const DraftParams = z
     parent_run_id: z.number().nullable().optional(),
     /** which classes give way when not everything fits; absent / null = the term setting (backend run_params) */
     relaxation_policy: z.enum(["lock_first", "most_classes_first"]).nullable().optional().catch(null),
+    /** run modes (advanced box, `run-modes.tsx`); absent / null = the bridge's default */
+    trust_locked_rooms: z.boolean().nullable().optional().catch(null),
+    fixed_conflicts_as_warnings: z.boolean().nullable().optional().catch(null),
+    best_effort: z.boolean().nullable().optional().catch(null),
+    definitive_rooms: z.enum(["lock", "prefer", "ignore"]).nullable().optional().catch(null),
   })
   .catchall(z.unknown());
 export type DraftParams = z.infer<typeof DraftParams>;
