@@ -969,15 +969,20 @@ async def class_totals(session: AsyncSession, draft: StudioDraft) -> dict[str, i
         }
     rows2 = (
         await session.execute(
-            select(MeetingRequest.needs_room, MeetingRequest.start_period, MeetingRequest.end_period)
+            select(
+                MeetingRequest.needs_room,
+                MeetingRequest.start_period,
+                MeetingRequest.end_period,
+                MeetingRequest.duration_periods,
+            )
             .join(Section, Section.id == MeetingRequest.section_id)
             .where(Section.term_id == draft.term_id, MeetingRequest.archived.is_(False))
         )
     ).all()
     return {
         "total": len(rows2),
-        "needs_room": sum(1 for nr, _, _ in rows2 if nr),
-        "no_time": sum(1 for nr, s, e in rows2 if nr and (s is None or e is None)),
+        "needs_room": sum(1 for nr, *_ in rows2 if nr),
+        "no_time": sum(1 for nr, s, e, dur in rows2 if nr and (s is None or e is None) and not dur),
     }
 
 

@@ -30,7 +30,8 @@ export const MODE_KEY: Record<ClassMode, MessageKey> = {
 };
 const ROOMLESS = new Set(["ONLINE", "UZEM", "ASYNC", "HOSPITAL"]);
 
-export function dayTimeLabel(r: ClassRow, locale: string, noTime: string): string {
+export function dayTimeLabel(r: ClassRow, locale: string, noTime: string, anyTime = noTime): string {
+  if (r.start_period === null && r.duration_periods) return r.day ? `${dayName(r.day, locale, "short")} · ${anyTime}` : anyTime;
   if (r.start_period === null || r.end_period === null) return noTime;
   const day = r.day ?? r.days[0] ?? null;
   const a = PERIODS[r.start_period - 1];
@@ -135,8 +136,11 @@ export function DayTimeCell({ row, onSave }: { row: ClassRow; onSave: (patch: Me
   const [start, setStart] = useState<number | null>(row.start_period);
   const [end, setEnd] = useState<number | null>(row.end_period);
   const [flex, setFlex] = useState(row.flexible_day);
+  // a length instead of a time: the solver chooses the start (roadmap: duration-only requests)
+  const free = row.start_period === null ? (row.duration_periods ?? null) : null;
+  const [length, setLength] = useState<number | null>(free);
   const [open, setOpen] = useState(false);
-  const label = dayTimeLabel(row, locale, t("studio.classes.noTime"));
+  const label = dayTimeLabel(row, locale, t("studio.classes.noTime"), t("studio.classes.anyTime", { n: free ?? 0 }));
   return (
     <AdaptivePopover
       open={open}
@@ -147,10 +151,11 @@ export function DayTimeCell({ row, onSave }: { row: ClassRow; onSave: (patch: Me
           setStart(row.start_period);
           setEnd(row.end_period);
           setFlex(row.flexible_day);
+          setLength(free);
         }
       }}
     >
-      <AdaptiveTrigger render={<BareButton className={cn("rounded px-1 text-left whitespace-nowrap hover:bg-fill-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center", row.start_period === null && "text-status-warning-fg")} aria-label={t("studio.classes.editValue", { field: t("studio.classes.col.dayTime"), value: label })} data-edit="dayTime" />}>
+      <AdaptiveTrigger render={<BareButton className={cn("rounded px-1 text-left whitespace-nowrap hover:bg-fill-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center", row.start_period === null && !free && "text-status-warning-fg")} aria-label={t("studio.classes.editValue", { field: t("studio.classes.col.dayTime"), value: label })} data-edit="dayTime" />}>
         {label}
       </AdaptiveTrigger>
       <AdaptiveContent title={t("studio.classes.col.dayTime")} className="w-80" align="start">
@@ -166,6 +171,18 @@ export function DayTimeCell({ row, onSave }: { row: ClassRow; onSave: (patch: Me
               ))}
             </NativeSelect>
           </label>
+          {length !== null ? (
+            <label className="grid gap-1">
+              <span className="text-xs font-medium">{t("studio.classes.length")}</span>
+              <NativeSelect value={length} onChange={(e) => setLength(Number(e.target.value))} data-testid="class-length">
+                {PERIODS.map((p) => (
+                  <option key={p.index} value={p.index}>
+                    {t("studio.classes.lengthN", { n: p.index })}
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
+          ) : (
           <div className="grid grid-cols-2 gap-2">
             <label className="grid gap-1">
               <span className="text-xs font-medium">{t("studio.slot.from")}</span>
@@ -186,15 +203,20 @@ export function DayTimeCell({ row, onSave }: { row: ClassRow; onSave: (patch: Me
               </NativeSelect>
             </label>
           </div>
+          )}
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={length !== null} onChange={(e) => setLength(e.target.checked ? (free ?? (start && end && end >= start ? end - start + 1 : 2)) : null)} data-testid="any-time" /> {t("studio.classes.anyTimeChoose")}
+          </label>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={flex} onChange={(e) => setFlex(e.target.checked)} /> {t("studio.classes.flexible")}
           </label>
-          {start && end && end < start ? <p className="text-xs text-status-infeasible-fg">{t("studio.classes.endBeforeStart")}</p> : null}
+          {length === null && start && end && end < start ? <p className="text-xs text-status-infeasible-fg">{t("studio.classes.endBeforeStart")}</p> : null}
           <Button
             size="sm"
-            disabled={Boolean(start && end && end < start)}
+            disabled={Boolean(length === null && start && end && end < start)}
             onClick={() => {
-              onSave({ day: flex ? null : day, start_period: start, end_period: end, flexible_day: flex });
+              const time = length === null ? { start_period: start, end_period: end } : { start_period: null, end_period: null, duration_periods: length };
+              onSave({ day: flex ? null : day, ...time, flexible_day: flex });
               setOpen(false);
             }}
           >

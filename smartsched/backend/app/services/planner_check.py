@@ -92,10 +92,12 @@ class Req:
     tags: frozenset[str]
     cohort: frozenset[str]
     instructors: frozenset[str]
+    #: the request gives a length only, the run chose the start (``start`` = 1, ``end`` = the length)
+    free_start: bool = False
 
     @property
     def fixed(self) -> bool:
-        return self.day is not None
+        return self.day is not None and not self.free_start
 
 
 @dataclass(frozen=True)
@@ -721,7 +723,7 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
     """The run's rows, the requests in its scope (the bridge's filters), rooms, blocks and diagnoses."""
     from app.services.bookings_solver import booking_blocks
     from app.services.calendar import week_index_for_date
-    from app.services.solver_bridge import closed_dates, horizon_weeks, run_mode
+    from app.services.solver_bridge import FLEXIBLE_STATS_KEY, closed_dates, horizon_weeks, run_mode
 
     term = await session.get(Term, run.term_id)
     assert term is not None
@@ -783,6 +785,8 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
             for i, name in (await session.execute(select(Instructor.id, Instructor.full_name))).all()
             if non_person_reason(name) is not None
         }
+        #: requests without a start time that this run placed (runs from before the solver could: none)
+        chosen = {int(x) for x in (run.stats or {}).get(FLEXIBLE_STATS_KEY) or []}
         qm = (
             select(MeetingRequest)
             .join(Section, Section.id == MeetingRequest.section_id)
@@ -794,7 +798,11 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
             )
         )
         for mr in (await session.execute(qm)).scalars():
-            if mr.start_period is None or mr.end_period is None:
+            start, end = mr.start_period, mr.end_period
+            free_start = (start is None or end is None) and mr.id in chosen
+            if free_start and mr.duration_periods:
+                start, end = 1, int(mr.duration_periods)
+            if start is None or end is None:
                 continue
             weeks = frozenset(int(w) for w in (mr.weeks or horizon) if int(w) in week_set)
             if not weeks:
@@ -812,8 +820,8 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
                 label=f"{sec.course.display_code}{' §' + sec.label if sec.label else ''}",
                 day=day,
                 days=frozenset(days or [1, 2, 3, 4, 5]),
-                start=mr.start_period,
-                end=mr.end_period,
+                start=start,
+                end=end,
                 date=None,
                 weeks=weeks,
                 size=size or None,
@@ -824,6 +832,7 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
                 instructors=frozenset(
                     str(si.instructor_id) for si in sec.instructors if si.instructor_id not in not_person
                 ),
+                free_start=free_start,
             )
     if assignments is None:
         assignments = list(

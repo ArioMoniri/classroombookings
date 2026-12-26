@@ -133,6 +133,8 @@ export const ClassRow = z.object({
   days: z.array(z.number()).default([]),
   start_period: z.number().nullable().default(null),
   end_period: z.number().nullable().default(null),
+  /** set with no start_period: the solver chooses the time of a class this long */
+  duration_periods: z.number().nullable().default(null),
   time_label: z.string().nullable().default(null),
   date: z.string().nullable().optional(),
   weeks: z.array(z.number()).default([]),
@@ -179,6 +181,8 @@ export interface MeetingPatch {
   flexible_day?: boolean;
   start_period?: number | null;
   end_period?: number | null;
+  /** a length without a start: the solver chooses the time */
+  duration_periods?: number | null;
   weeks?: number[];
   requested_room_ids?: number[];
   requested_building?: string | null;

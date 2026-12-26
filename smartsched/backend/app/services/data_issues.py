@@ -448,6 +448,8 @@ def _key_text(lang: str, key: str, ctx: TextContext) -> str:
         return f"{prog} {m.group(2)}. sınıf" if lang == "tr" else f"{prog} year {m.group(2)}"
     if key.startswith("INS:"):
         return key[4:]
+    if key.startswith("SEC:"):
+        return "aynı şubenin diğer dersi" if lang == "tr" else "the section's other meeting"
     return key
 
 
@@ -961,6 +963,12 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
             "(ayrıntı aşağıda).",
             "en": "Internal solver error: the result could not be validated against the rules. Please report "
             "this run (details below).",
+        }
+    elif code == "flexible_start":
+        names = ", ".join(lab(i) for i in ids[:6]) + (f" (+{len(ids) - 6})" if len(ids) > 6 else "")
+        out = {
+            "tr": f"Başlangıç saati olmayan {len(ids)} dersin gün ve saatini çözücü seçer: {names}.",
+            "en": f"{len(ids)} class(es) have no start time, the solver chooses their slot: {names}.",
         }
     elif code == "holiday_dates":
         day_no = int(p.get("day") or 1)

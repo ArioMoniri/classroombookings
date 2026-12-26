@@ -140,6 +140,12 @@ weight 10, groups `*`, `building:*`, `tag:PC`): hard 100 and 294 / 294 placed bo
 classes moved, load above the threshold 9 → 5 room-periods (full week 3: 25 → 12, 685 / 685 placed, 400 s per
 solve, so not in the unit suite).
 
+### Classes without a start time
+
+A request with a length and no start is an event with `fixed_start = None` inside the teaching day of its programme
+(day programmes end by 18:00, evening programmes start at 17:00).  Rows that list one lecture per programme (same
+course, section, instructors and length) are one event; the meetings of one section never overlap.
+
 ### Shared exam rooms (`Event.share_room`)
 
 The Final plan seats several small exams in one room under one invigilator, and routinely two *split*

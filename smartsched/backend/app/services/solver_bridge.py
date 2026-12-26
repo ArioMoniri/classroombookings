@@ -11,7 +11,7 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from typing import Any
 
 from sqlalchemy import delete, select
@@ -214,6 +214,8 @@ def _raw_horizon(run: ScheduleRun, term: Term) -> list[int]:
     return list(range(1, (term.week_count or 14) + 1))
 
 
+#: ``run.stats`` key of the course requests whose start the solver chose (a duration, no start period)
+FLEXIBLE_STATS_KEY = "flexible_requests"
 #: ``run.stats`` key of the dated holidays inside the planned weeks: ``[[week, weekday, "2026-04-23", name], ...]``. A
 #: class does not meet on them: the bridge takes the week out of a fixed-day class's weeks, :func:`persist_result` out
 #: of the row of a class whose day the solver chose; every class that loses a date is named (``holiday_dates``)
@@ -642,6 +644,55 @@ def _years(values: list[Any] | None, single: Any) -> list[int]:
     return out
 
 
+#: a class without a start time is placed inside the teaching day of its programme: day programmes end by 18:00,
+#: evening programmes start at 17:00 (a class longer than that window may use the whole day)
+FLEX_DAY_END = time(18, 0)
+FLEX_EVENING_START = time(17, 0)
+
+
+def flexible_window(evening: bool, duration: int) -> tuple[int, int]:
+    """(earliest start, latest end) in periods for a class whose start the solver chooses."""
+    from app.importers.normalize import PERIODS
+
+    inside = [p.index for p in PERIODS if (p.start >= FLEX_EVENING_START if evening else p.end <= FLEX_DAY_END)]
+    if not inside or inside[-1] - inside[0] + 1 < duration:
+        return 1, len(PERIODS)
+    return inside[0], inside[-1]
+
+
+def merge_flexible_lectures(
+    events: list[sm.Event], members: dict[int, list[int]], keys: Mapping[int, tuple[Any, ...]]
+) -> list[sm.Event]:
+    """Time-flexible requests that describe one lecture (the same course, section label, instructors and length listed
+    once per programme; ``keys``) become one event, so the solver does not teach it twice.  Two weekly meetings of one
+    section have different keys and stay apart."""
+    groups: dict[tuple[Any, ...], list[sm.Event]] = defaultdict(list)
+    for e in events:
+        if e.id in keys:
+            groups[keys[e.id]].append(e)
+    merged: dict[int, sm.Event | None] = {}
+    for evs in groups.values():
+        if len(evs) < 2:
+            continue
+        evs.sort(key=lambda e: e.id)
+        head = evs[0]
+        merged.update({e.id: None for e in evs[1:]})
+        merged[head.id] = replace(
+            head,
+            size=sum(e.size for e in evs),
+            weeks=frozenset().union(*(e.weeks for e in evs)),
+            required_tags=frozenset().union(*(e.required_tags for e in evs)),
+            forbidden_tags=frozenset.intersection(*(e.forbidden_tags for e in evs)),
+            earliest_start=min(e.earliest_start for e in evs),
+            latest_end=max(e.latest_end for e in evs),
+            preferred_room_ids=tuple(dict.fromkeys(r for e in evs for r in e.preferred_room_ids)),
+            preferred_building=next((e.preferred_building for e in evs if e.preferred_building), None),
+            cohort_keys=frozenset().union(*(e.cohort_keys for e in evs)),
+        )
+        members[head.id] = [m for e in evs for m in members.pop(e.id, [e.id])]
+    return [m for e in events if (m := merged.get(e.id, e)) is not None]
+
+
 async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[sm.SolverInput, dict[int, list[int]]]:
     """Return (SolverInput, event_id -> request ids) for ``run``; exam cohorts are merged by merge_key."""
     term = await session.get(Term, run.term_id)
@@ -754,7 +805,10 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
             )
         )
         sizes = SizeFallback()
-        flexible: list[int] = []  # time-flexible requests (duration, no start): not placed yet, reported
+        flexible: list[int] = []  # time-flexible requests (a duration, no start): the solver chooses the slot
+        flexible_keys: dict[int, tuple[Any, ...]] = {}  # request id -> the lecture it lists (merge_flexible_lectures)
+        section_of: dict[int, int] = {}
+        flexible_nth: Counter[tuple[int, int]] = Counter()  # (section, duration) -> meetings seen
         for cid, pid, cy, cys, enr in (
             await session.execute(
                 select(
@@ -768,14 +822,16 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
         ).all():
             sizes.add(cid, pid, _years(cys, cy), int(enr or 0))
         for mr in (await session.execute(q)).scalars():
-            if mr.start_period is None or mr.end_period is None:
-                if mr.duration_periods:
-                    # TODO(P19-C4 time-flexible requests): a request with ``duration_periods`` and no start needs a
-                    # flexible-start event (``fixed_start=None`` + ``earliest_start`` / ``latest_end``); the joint
-                    # lecture merge, the lock carry and planner_check all assume a fixed start today. Until then it
-                    # is reported (``flexible_start``), never dropped silently.
-                    flexible.append(mr.id)
+            free_start = mr.start_period is None or mr.end_period is None
+            if mr.start_period is not None and mr.end_period is not None:
+                duration = mr.end_period - mr.start_period + 1
+            elif mr.duration_periods:
+                duration = int(mr.duration_periods)  # a length and no start: the solver chooses the slot
+            else:
                 continue
+            first = int(mr.start_period or 1)  # read only for a fixed start
+            last = first + duration - 1
+            section_of[mr.id] = mr.section_id
             ev_weeks = frozenset(int(w) for w in (mr.weeks or weeks) if int(w) in week_set)
             if not ev_weeks:
                 continue
@@ -797,7 +853,7 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                 forbidden_tags = frozenset({"TIP"})
             locked = None
             definitive, outside = split_definitive(mr.definitive_room_ids or [])
-            is_locked = mr.status == "LOCKED" and bool(definitive or outside) and bool(fixed_day)
+            is_locked = mr.status == "LOCKED" and bool(definitive or outside) and bool(fixed_day) and not free_start
             if is_locked:
                 planner_locked.add(mr.id)
                 if set(definitive) & tip_room_ids:
@@ -806,9 +862,7 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
             preferred = [int(x) for x in (mr.requested_room_ids or []) if int(x) in room_ids]
             if is_locked and definitive_mode == "lock":
                 if definitive:
-                    locked = sm.Assignment(
-                        mr.id, fixed_day or 1, mr.start_period, mr.end_period, tuple(definitive), ev_weeks
-                    )
+                    locked = sm.Assignment(mr.id, fixed_day or 1, first, last, tuple(definitive), ev_weeks)
                     forbidden_tags = frozenset()
                 else:
                     # the planner's room is outside the room pool (lab/office without capacity): the
@@ -823,7 +877,7 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                 needs_room = False
                 outside_pool[mr.id] = outside
             if is_locked and outside:
-                outside_slots.append((mr.id, outside, fixed_day, mr.start_period, mr.end_period, ev_weeks))
+                outside_slots.append((mr.id, outside, fixed_day, first, last, ev_weeks))
             size = int(sec.enrolment or mr.requested_capacity or 0)
             if size <= 0:
                 size, source = sizes.size_for(sec.course_id, sec.program_id, _years(sec.class_years, sec.class_year))
@@ -848,17 +902,28 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                 if si.instructor_id in ghost_instructors:
                     not_person[mr.id].append(ghost_instructors[si.instructor_id])
             label = f"{sec.course.display_code}{' §' + sec.label if sec.label else ''}"
+            earliest, latest = 1, 18
+            if free_start:
+                flexible.append(mr.id)
+                earliest, latest = flexible_window(bool(sec.program and sec.program.is_evening), duration)
+                nth = flexible_nth[(sec.id, duration)]
+                flexible_nth[(sec.id, duration)] += 1
+                if instr:
+                    flexible_keys[mr.id] = (sec.course_id, sec.label, instr, duration, tuple(sorted(days)), nth)
+                preferred = list(dict.fromkeys([*definitive, *preferred]))
             events.append(
                 sm.Event(
                     id=mr.id,
                     kind="course",
                     label=label,
                     size=size,
-                    duration=mr.end_period - mr.start_period + 1,
+                    duration=duration,
                     weeks=ev_weeks,
                     fixed_day=fixed_day,
-                    fixed_start=mr.start_period,
+                    fixed_start=None if free_start else mr.start_period,
                     allowed_days=frozenset(days or [1, 2, 3, 4, 5]),
+                    earliest_start=earliest,
+                    latest_end=latest,
                     required_tags=required_tags,
                     forbidden_tags=forbidden_tags,
                     preferred_room_ids=tuple(preferred),
@@ -871,7 +936,15 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                 )
             )
             members[mr.id] = [mr.id]
+        if flexible:
+            # the meetings of one section never overlap, also when it has no programme and no instructor to say so
+            loose = {section_of[r] for r in flexible}
+            events = [
+                replace(e, cohort_keys=e.cohort_keys | {f"SEC:{section_of[e.id]}"}) if section_of[e.id] in loose else e
+                for e in events
+            ]
         if run_mode(params, "merge_joint_lectures"):
+            events = merge_flexible_lectures(events, members, flexible_keys)
             events, merged = merge_joint_lectures(
                 events,
                 members,
@@ -901,17 +974,19 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                         severity="info",
                     )
                 )
+        run.stats = {k: v for k, v in (run.stats or {}).items() if k != FLEXIBLE_STATS_KEY}
         if flexible:
+            run.stats[FLEXIBLE_STATS_KEY] = sorted(flexible)
+            event_of = {m: h for h, ms in members.items() for m in ms}
             bridge_diags.append(
                 _bridge_diag(
-                    sorted(flexible),
-                    f"{len(flexible)} time-flexible request(s) (a duration, no start period) are not placed by this "
-                    "solver version",
-                    ["give them a day and a start period, or wait for flexible-start placement"],
+                    sorted({event_of.get(r, r) for r in flexible}),
+                    f"{len(flexible)} class(es) have a length but no start time: the solver chooses the slot",
+                    ["give a class a day and a start period to fix its time"],
                     "flexible_start",
                     [],
                     {"request_ids": sorted(flexible)},
-                    severity="warning",
+                    severity="info",
                 )
             )
     else:
