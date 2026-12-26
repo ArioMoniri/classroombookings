@@ -154,6 +154,15 @@ def hint_assignments(inp: SolverInput) -> list[Assignment]:
 DETERMINISTIC_WALL_FACTOR = 6.0
 
 
+#: seconds one deterministic second of a calendar model (``SolverInput.calendar``) is charged with: the seat sharing
+#: of exams runs three to five times slower than CP-SAT's accounting, so "60 s" took 400 s
+CALENDAR_SECOND = 4.0
+
+
+def _second(inp: SolverInput) -> float:
+    return CALENDAR_SECOND if inp.calendar else 1.0
+
+
 def deterministic_mode(inp: SolverInput) -> bool:
     """``workers == 1`` is the deterministic mode: every CP-SAT call gets a *deterministic* time budget
     derived from ``time_limit_s`` only, and the stages split their budgets by deterministic time, so the same
@@ -168,14 +177,17 @@ class Clock:
     def __init__(self, inp: SolverInput) -> None:
         self.det = deterministic_mode(inp)
         self.t0 = time.perf_counter()
+        self.second = _second(inp)
         self.spent = 0.0
+        self.wall_stops = 0  # deterministic mode: calls ended by the wall-clock safety net, not by their budget
 
     def elapsed(self) -> float:
         return self.spent if self.det else time.perf_counter() - self.t0
 
     def charge(self, solver: Any) -> None:
         if self.det:
-            self.spent += float(solver.deterministic_time)
+            self.wall_stops += int(solver.WallTime() >= solver.parameters.max_time_in_seconds)
+            self.spent += float(solver.deterministic_time) * self.second
 
     def charge_s(self, seconds: Any) -> None:
         if self.det and isinstance(seconds, int | float):
@@ -203,6 +215,7 @@ def make_solver(
     if deterministic_mode(inp):
         # the budget is deterministic time; the wall clock is only a safety net
         det = min(float(time_limit_s), float(deterministic_s)) if deterministic_s is not None else float(time_limit_s)
+        det /= _second(inp)
         solver.parameters.max_deterministic_time = max(0.1, det)
         solver.parameters.max_time_in_seconds = max(30.0, det * DETERMINISTIC_WALL_FACTOR)
     solver.parameters.num_workers = max(1, int(inp.workers if workers is None else workers))
@@ -217,6 +230,10 @@ def make_solver(
         # beyond the hint); one presolve pass without symmetry starts the search at 7 s (roadmap Phase 9)
         solver.parameters.symmetry_level = 0
         solver.parameters.max_presolve_iterations = 1
+    if inp.calendar:
+        # cuts over the seat intervals cost most of the time and close nothing within a run's budget: one day of the
+        # Final went from 387 to 348 in 15 s with them, to 239 without
+        solver.parameters.linearization_level = 0
     if lns_only:
         solver.parameters.use_lns_only = True
     return solver

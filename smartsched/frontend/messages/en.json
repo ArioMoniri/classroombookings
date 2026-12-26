@@ -3983,7 +3983,7 @@
       }
     }
   },
-  "analytics": {"report": {"loading": "Loading the term report", "error": "The term report could not be loaded.", "empty": "No classes, exams or bookings in this term yet.", "summary": "{pct} of the open room hours are used; {empty} hours are empty.", "detail": "{rooms} rooms, {days} teaching days. {day} of the empty hours end by 18:00.", "caption": "Booked, used and empty hours per building and room", "place": "Building / room", "open": "Open", "classes": "Classes and exams", "booked": "Booked", "used": "Used", "share": "Share used", "unused": "Empty", "unusedDay": "Empty by 18:00", "total": "All rooms", "showRooms": "Show the rooms of {name}", "hideRooms": "Hide the rooms of {name}"}, 
+  "analytics": {"report": {"loading": "Loading the term report", "error": "The term report could not be loaded.", "empty": "No classes, exams or bookings in this term yet.", "summary": "{pct} of the open room hours are used; {empty} hours are empty.", "detail": "{rooms} rooms, {days} teaching days. {day} of the empty hours end by 18:00.", "caption": "Booked, used and empty hours per building and room", "place": "Building / room", "open": "Open", "classes": "Classes and exams", "booked": "Booked", "used": "Used", "share": "Share used", "unused": "Empty", "unusedDay": "Empty by 18:00", "seatFill": "Seat fill", "peak": "Busiest hour", "busiest": "Busiest hour: {when}, with {pct} of the open rooms in use.", "fill": "Classes and exams fill {pct} of the seats of their rooms.", "total": "All rooms", "showRooms": "Show the rooms of {name}", "hideRooms": "Hide the rooms of {name}"}, 
     "title": "Utilisation heatmap",
     "subtitle": "room utilisation and instructor load",
     "tabs": "Heatmap type",

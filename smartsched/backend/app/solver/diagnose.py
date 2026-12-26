@@ -471,8 +471,29 @@ def _no_room_diagnosis(
         combos = sorted(eligible, key=lambda r: -effective_capacity(r, e))[:3]
         if sum(effective_capacity(r, e) for r in combos) >= e.size:
             sugg.append("split across " + " + ".join(f"{r.code}({effective_capacity(r, e)})" for r in combos))
+    # a split class: the most seats ``max_rooms`` of its rooms give together, and how many rooms would do
+    together = sorted((r for r in rooms if r.id in set(dom.rooms)), key=lambda r: -effective_capacity(r, e))
+    split_seats = sum(effective_capacity(r, e) for r in together[: e.max_rooms])
+    too_large = not kinds and e.max_rooms > 1 and bool(together) and not pin_set and split_seats < e.size
+    needed = next(
+        (n for n in range(1, len(together) + 1) if sum(effective_capacity(r, e) for r in together[:n]) >= e.size), None
+    )
+    if too_large:
+        kinds.append("capacity")
+        names = " + ".join(f"{r.code} ({effective_capacity(r, e)})" for r in together[: e.max_rooms])
+        sugg.append(
+            f"it may use {e.max_rooms} rooms, and the largest it may use seat {split_seats} together ({names}) < "
+            f"{e.size}; " + (f"allow {needed} rooms or split the group" if needed else "split the group")
+        )
     params: dict[str, Any] = {"size": e.size, "missing_pins": missing_pins, "missing_tags": missing_tags}
-    if "capacity" in kinds:
+    if too_large:
+        params.update(
+            split_seats=split_seats,
+            max_rooms=e.max_rooms,
+            rooms_needed=needed,
+            split_rooms=[{"room": r.code, "capacity": effective_capacity(r, e)} for r in together[: e.max_rooms]],
+        )
+    if "capacity" in kinds and not too_large:
         params.update(largest_room=best.code, largest_capacity=effective_capacity(best, e))
     by_id = {r.id: r for r in rooms}
     pinned = [by_id[r] for r in sorted(pin_set) if r in by_id]
@@ -523,6 +544,12 @@ def _no_room_diagnosis(
     )
     params["fitting_rooms"] = [{"room": r.code, "capacity": effective_capacity(r, e)} for r in fitting[:6]]
     params["excluded"] = reason_categories(dom.room_reasons.values())
+    shut = sorted(r for r in (e.locked.room_ids if e.locked is not None else ()) if r in by_id and r not in dom.rooms)
+    if not kinds and shut and all("block" in dom.room_reasons.get(r, "") for r in shut):
+        kinds.append("no_room_overlap")
+        names = ", ".join(by_id[r].code for r in shut)
+        params["locked_blocked"] = [by_id[r].code for r in shut]
+        sugg.append(f"its locked room {names} is blocked at its time; release the block or unlock the event")
     if not kinds:
         reasons = Counter(dom.room_reasons.values())
         kinds.extend(kinds_in_reasons(reasons))
@@ -537,13 +564,15 @@ def _no_room_diagnosis(
         if "capacity" in kinds
         else "pin_vs_lock"
         if params.get("pin_vs_lock")
+        else "locked_blocked"
+        if params.get("locked_blocked")
         else "rules"
     )
     return Diagnosis(
         [e.id],
         kinds or ["capacity"],
         f"{_label(e)} (size {e.size}) has no eligible room"
-        + (f": {sugg[0]}" if params["reason"] in ("capacity", "pin_vs_lock") and sugg else ""),
+        + (f": {sugg[0]}" if params["reason"] in ("capacity", "pin_vs_lock", "locked_blocked") and sugg else ""),
         sugg,
         "error",
         "no_room",
@@ -1315,7 +1344,7 @@ def relaxation_diagnosis(
         if swaps:
             stats["relax_exchanges"] = swaps
     stats["unplaced"] = len(prep.inp.events) - len(placed)
-    return explain_unplaced(prep, placed, explained), stats, placed
+    return explain_unplaced(prep, placed, explained, proven=all_optimal), stats, placed
 
 
 def _interchangeable(u: Event, p: Event, prep: Prepared, a: Assignment) -> bool:
@@ -1453,10 +1482,15 @@ def _contested(prep: Prepared, placed: dict[int, Assignment]) -> set[int]:
 
 
 def explain_unplaced(
-    prep: Prepared, placed: dict[int, Assignment], explained: set[int] | frozenset[int] = frozenset()
+    prep: Prepared,
+    placed: dict[int, Assignment],
+    explained: set[int] | frozenset[int] = frozenset(),
+    *,
+    proven: bool = True,
 ) -> list[Diagnosis]:
     """Summary + one explanation per unplaced event next to the ``placed`` ones (every one: a partial run
-    must give a reason for each class it leaves out, review M3)."""
+    must give a reason for each class it leaves out, review M3).  ``proven=False``: the search ended before it
+    was shown that no other plan places more; the texts say so instead of "cannot be placed"."""
     unplaced = [e for e in prep.inp.events if e.id not in placed]
     out: list[Diagnosis] = []
     if unplaced:
@@ -1464,17 +1498,28 @@ def explain_unplaced(
             Diagnosis(
                 [e.id for e in unplaced],
                 [],
-                f"{len(unplaced)} event(s) cannot be placed even when everything else is scheduled: "
+                (
+                    f"{len(unplaced)} event(s) cannot be placed even when everything else is scheduled: "
+                    if proven
+                    else f"{len(unplaced)} event(s) found no place in the time given: "
+                )
                 + ", ".join(_label(e) for e in unplaced[:10])
                 + (" ..." if len(unplaced) > 10 else ""),
                 ["see the per-event explanations below"],
                 "error",
                 "unplaced_summary",
+                {} if proven else {"proven": False},
             )
         )
         idx = _PlacedIndex(prep, placed)
         for e in [e for e in unplaced if e.id not in explained]:
-            out.append(explain_event(prep, e.id, placed, idx))
+            d = explain_event(prep, e.id, placed, idx)
+            if not proven:
+                d.message = d.message.replace(" cannot be placed: ", " found no place next to the others: ", 1)
+                d.message += " | not proven impossible: another plan or a longer time limit may place it"
+                d.params["proven"] = False
+                d.suggestions.append("raise the time limit")
+            out.append(d)
     return out
 
 
@@ -1570,12 +1615,13 @@ def accepted_exceptions(diagnoses: Iterable[Any], unplaced: int = 0) -> dict[str
     return {c: out[c] for c in CAUSE_ORDER if out.get(c)}
 
 
-def partial_message(placed: int, total: int, exceptions: dict[str, int]) -> str:
+def partial_message(placed: int, total: int, exceptions: dict[str, int], *, proven: bool = True) -> str:
     """The best-effort summary: placement, and the rule exceptions of the placed events by cause."""
     unplaced = total - placed
     kept = {c: n for c, n in exceptions.items() if c != "D3"}
     n = sum(kept.values())
-    text = f"best effort: {placed} of {total} events placed, {unplaced} cannot be placed (reasons below); "
+    rest = "cannot be placed" if proven else "found no place in the time given"
+    text = f"best effort: {placed} of {total} events placed, {unplaced} {rest} (reasons below); "
     if not n:
         return text + "every placed event keeps every hard rule"
     return (
