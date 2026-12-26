@@ -13,7 +13,8 @@ from typing import ClassVar
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import rls
-from app.models import User, UserChannel
+from app.models import User
+from app.models.channels import UserChannel
 from app.services import notify_dispatch as nd
 from app.services.channels import config, links, outbox, targets, text
 

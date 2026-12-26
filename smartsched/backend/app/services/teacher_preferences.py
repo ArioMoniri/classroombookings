@@ -929,9 +929,9 @@ async def term_list(
     rows = await _rows(session, ConstraintRow.term_id == term.id)
     if instructor_ids is not None:
         q = select(MeetingRequest.id).join(Section, Section.id == MeetingRequest.section_id)
-        own = (
-            set((await session.execute(q.where(Section.program_id.in_(program_ids)))).scalars()) if program_ids else {}
-        )
+        own: set[int] = set()
+        if program_ids:
+            own = set((await session.execute(q.where(Section.program_id.in_(program_ids)))).scalars())
 
         def theirs(r: ConstraintRow) -> bool:
             rids = _ints(_ref(r).get("request_ids") or (r.params or {}).get("event_ids"))
