@@ -36,6 +36,7 @@ import { MobileCalendar } from "./mobile-calendar";
 import { TimetableNoAccess } from "./no-access";
 import { MoveDialog, MovePopover, type PendingMove, type ScopeValue } from "./move-dialog";
 import { BrokenRulesBanner } from "@/components/runs/broken-banner";
+import { ConflictBanner } from "@/components/conflicts/conflict-banner";
 import { QuickCreate, type CreateRequest } from "./quick-create";
 import { ShortcutsSheet } from "./shortcuts-sheet";
 import { ForceReasonHost } from "./force-reason";
@@ -938,6 +939,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       <>
         {/* round-3 #69: one collapsed line above the phone board, the board itself stays in the first viewport */}
         <BrokenRulesBanner runId={runId} className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-status-infeasible px-3 py-1.5 type-callout text-status-infeasible-fg" compact />
+        <ConflictBanner className="mb-3" />
         <MobileCalendar model={model} week={liveWeek} day={liveDay} dates={liveDates} onDay={(d) => update({ day: d })} onWeek={setWeek} heat={heat} now={now} selection={selection} onSelect={onSelect} subject={vs.subject} onSubject={(s) => update({ subject: s })} runId={runId} termId={data.term?.id ?? null} actions={actions} readOnly={readOnly} canForce={isAdmin} lens={vs.lens} onLens={setLens} onOpenFilters={runId !== null ? () => setSidebarOpen(true) : undefined} keep={phoneKeep} filterCount={activeFilterCount(filters)} unplacedByDay={unplacedByDay} />
         {/* round-3 R3-M-05: the filters as a full-width bottom sheet with 44 px rows, a 16 px search and a sticky
             "show" action (MOBILE M-04 / M-02 / M-03 / M-05), not the desktop sidebar in a 293 px side panel */}
@@ -985,6 +987,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       }}>
         <div className="px-3 pt-3">
           <BrokenRulesBanner runId={runId} />
+          {embedded ? null : <ConflictBanner className="mb-3" />}
           {model ? (
             <CapsuleToolbar
               model={model}
