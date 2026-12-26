@@ -195,7 +195,7 @@ export function CalendarExportManage({ fallbackFocus }: { fallbackFocus: RefObje
             <Button variant="ghost" onClick={() => setConfirm(null)} disabled={busy !== null}>
               {t("crbs.common.cancel")}
             </Button>
-            <Button variant="destructive" onClick={() => confirm && void remove(confirm)} disabled={busy !== null} aria-busy={busy?.startsWith("remove-") || undefined} data-testid="cal-remove-confirm">
+            <Button variant="destructive" onClick={() => confirm && void remove(confirm)} disabled={busy !== null} busy={!!busy?.startsWith("remove-")} data-testid="cal-remove-confirm">
               <BusyLabel busy={!!busy?.startsWith("remove-")} label={t("busy.deleting")}>
                 {t("calendarExport.manage.remove")}
               </BusyLabel>
@@ -213,7 +213,7 @@ export function CalendarExportManage({ fallbackFocus }: { fallbackFocus: RefObje
             <Button variant="ghost" onClick={() => setConfirmRotate(null)} disabled={busy !== null}>
               {t("crbs.common.cancel")}
             </Button>
-            <Button onClick={() => confirmRotate && void rotate(confirmRotate)} disabled={busy !== null} aria-busy={busy?.startsWith("rotate-") || undefined} data-testid="cal-rotate-confirm">
+            <Button onClick={() => confirmRotate && void rotate(confirmRotate)} disabled={busy !== null} busy={!!busy?.startsWith("rotate-")} data-testid="cal-rotate-confirm">
               <BusyLabel busy={!!busy?.startsWith("rotate-")} label={t("busy.working")}>
                 {t("calendarExport.manage.rotate")}
               </BusyLabel>
@@ -301,7 +301,7 @@ function Account({ p, legacy, busy, onReconnect, onDisconnected }: { p: PushChan
             <Button variant="ghost" onClick={() => setAsking(false)} disabled={working}>
               {t("crbs.common.cancel")}
             </Button>
-            <Button variant="destructive" onClick={() => void disconnect()} disabled={working} aria-busy={working || undefined} data-testid={`cal-disconnect-confirm-${p.provider}`}>
+            <Button variant="destructive" onClick={() => void disconnect()} busy={working} data-testid={`cal-disconnect-confirm-${p.provider}`}>
               <BusyLabel busy={working} label={t("busy.working")}>
                 {t("calendarExport.manage.disconnect")}
               </BusyLabel>

@@ -2538,7 +2538,10 @@
       "pendingTag": "Your request",
       "startedTag": "started",
       "hiddenRestricted": "{n, plural, one {# room is} other {# rooms are}} closed to you ({rooms}): you may not book there.",
-      "noMatch": "No room matches “{q}”."
+      "noMatch": "No room matches “{q}”.",
+      "matchFull": "{rooms}: no free periods you can reserve on this day.",
+      "matchFullWeek": "{rooms}: no free periods you can reserve this week.",
+      "elsewhere": "In other room groups:"
     },
     "dept": {
       "label": "Department",

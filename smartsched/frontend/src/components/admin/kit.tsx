@@ -147,7 +147,7 @@ export function ConfirmDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t("crbs.common.cancel")}
           </Button>
-          <Button variant={destructive ? "destructive" : "default"} onClick={onConfirm} disabled={busy} aria-busy={busy || undefined}>
+          <Button variant={destructive ? "destructive" : "default"} onClick={onConfirm} busy={busy}>
             <BusyLabel busy={!!busy} label={t("busy.working")}>
             {confirmLabel}</BusyLabel>
           </Button>

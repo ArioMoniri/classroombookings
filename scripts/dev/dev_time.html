@@ -1,0 +1,92 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartSched development time</title>
+<meta name="claude:search" content="An interactive flame graph of development time on the SmartSched project. It shows hours per step, per agent and per activity such as unit tests, browser checks and builds, with pauses separated. Click a bar to zoom, switch the grouping, and read a ranked list of places to save time.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Libre+Caslon+Text&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#eef2f2);--soft:light-dark(#565c63,#a3adb0);--rule:light-dark(#d9dddf,#2a3437);--teal:light-dark(#0b5d63,#6fc3c6);--on-teal:light-dark(#fff,#0d1416);
+--step:light-dark(#c3dcdd,#24474a);--lane:light-dark(#e6eeef,#1a2b2e);
+--k0:light-dark(#257de0,#338ced);--k1:light-dark(#f47230,#e76624);--k2:light-dark(#00b894,#00a888);--k3:light-dark(#f2a600,#d28e05);--k4:light-dark(#ee7fac,#e24d8b);--k5:light-dark(#008a17,#0aac23);--k6:light-dark(#6a4ce2,#9887ef);--k7:light-dark(#b9bfc2,#5a6568)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:32px 16px 56px}
+h1,h2{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px);max-width:20ch}h2{font-size:28px;margin:48px 0 8px}
+p{max-width:68ch;margin:10px 0}.soft{color:var(--soft);font-size:14px}
+.top{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:40px;align-items:end}
+dl{margin:0;border-top:2px solid var(--teal)}dl div{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:1px solid var(--rule);padding:8px 0}
+dt{color:var(--soft);font-size:14px}dd{margin:0;font:400 26px "Libre Caslon Text",serif}
+#clock{position:relative;height:30px;background:var(--rule);margin-top:24px}#clock i{position:absolute;inset-block:0;background:var(--c)}
+#ticks{position:relative;height:22px;font-size:13px;color:var(--soft)}#ticks span{position:absolute;white-space:nowrap}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:16px 0 10px}
+.bar button,#crumb button{font:inherit;min-height:44px;padding:0 16px;border:1px solid var(--teal);background:none;color:var(--teal);cursor:pointer}
+.bar button[aria-pressed=true]{background:var(--teal);color:var(--on-teal)}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin:8px 0}.key span::before{content:"";display:inline-block;width:12px;height:12px;margin-inline-end:6px;background:var(--c)}
+#crumb{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;min-height:44px;font-size:15px}#crumb button{border:0;padding:0;text-decoration:underline}
+#flame{position:relative;user-select:none}
+#flame button{position:absolute;height:44px;border:0;border-right:2px solid var(--bg);border-bottom:2px solid var(--bg);padding:0 0 0 7px;font:13px/42px Inter,sans-serif;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;color:var(--ink);transition:left .2s,width .2s}
+#flame button:hover{filter:brightness(1.08)}#flame button:focus-visible,.bar button:focus-visible,#crumb button:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-offset:1px;z-index:2}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 12px;font-size:14px;max-width:300px;display:none}
+ol{padding:0;margin:16px 0 0;list-style:none;border-top:2px solid var(--teal)}li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 28px;padding:16px 0;border-bottom:1px solid var(--rule)}
+li b{font:400 26px/1.1 "Libre Caslon Text",serif;color:var(--teal)}li strong{display:block}li p{margin:2px 0 0}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}th,td{text-align:end;padding:7px 8px;border-bottom:1px solid var(--rule);white-space:nowrap}th:first-child,td:first-child{text-align:start;white-space:normal}
+.scroll{overflow-x:auto}.two{display:grid;grid-template-columns:1fr 1fr;gap:0 48px}summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--teal)}
+@media(max-width:760px){.top,.two{grid-template-columns:minmax(0,1fr);gap:20px}li{grid-template-columns:minmax(0,1fr)}table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){#flame button{transition:none}}
+</style></head><body><main>
+<section class="top"><div><h1 id="title"></h1><p id="lead"></p></div><dl id="figs"></dl></section>
+<div id="clock" role="img"></div><div id="ticks"></div><div id="ckey" class="key"></div>
+<h2>Where the working time went</h2>
+<p class="soft">Bar width is time. Agents run side by side, so their hours add up to more than the clock. Select a bar to zoom in. Arrow keys move between bars.</p>
+<div class="bar" role="group" aria-label="Group by"><button id="by-step" aria-pressed="true">By step</button><button id="by-kind" aria-pressed="false">By activity</button></div>
+<div id="key" class="key"></div><div id="crumb" aria-live="polite"></div><div id="flame"></div>
+<h2>Where to save time</h2><ol id="save"></ol>
+<div class="two"><section><h2>Commands run most</h2><div class="scroll"><table id="cmd"></table></div><p class="soft">A command line that runs two tools counts for both.</p></section>
+<section><h2>Tokens by step</h2><div class="scroll"><table id="tok"></table></div><p class="soft">New input plus output. Text re-read from the cache is left out.</p></section></div>
+<details><summary>All the numbers as a table</summary><div class="scroll"><table id="all"></table></div></details>
+<p class="soft" id="how"></p></main><div id="tip" role="tooltip"></div>
+<script>{
+const D=__DATA__,$=i=>document.getElementById(i),E=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
+const K=["Model thinking and writing","Browser checks","Unit tests","Type and lint checks","Reading and editing files","Builds and test stacks","Waiting on a job","Git, GitHub and other"];
+const fold=k=>K.includes(k)?k:K[7],H=m=>m>=60?(m/60).toFixed(1)+" h":m>=1?Math.round(m)+" min":"under 1 min";
+const rows=[];for(const[s,ls]of Object.entries(D.tree))for(const[l,ks]of Object.entries(ls))for(const[k,m]of Object.entries(ks))rows.push(s=="Background jobs"?[s,k,fold(l),m]:[s,l,fold(k),m]);
+const total=rows.reduce((a,r)=>a+r[3],0),sum=f=>rows.filter(f).reduce((a,r)=>a+r[3],0);
+const kid=(p,n,k)=>{let c=p.kids.get(n);if(!c){c={n,k,up:p,m:0,kids:new Map(),d:p.d+1};p.kids.set(n,c)}return c};
+const build=by=>{const r={n:"All working time",m:0,d:0,kids:new Map()};for(const[s,l,k,m]of rows){const path=by=="step"?[[s],[l],[k,k]]:[[k,k],[s,k],[l,k]];let p=r;r.m+=m;for(const[n,c]of path){p=kid(p,n,c);p.m+=m}}
+const sort=n=>{n.list=[...n.kids.values()].sort((a,b)=>by=="step"&&n.d==2||by=="kind"&&!n.d?K.indexOf(a.n)-K.indexOf(b.n):b.m-a.m);n.list.forEach(sort)};sort(r);return r};
+let by="step",root=build(by),at=root;
+const fill=n=>n.k?`var(--k${K.indexOf(n.k)})`:n.d==0?"var(--teal)":n.d==1?"var(--step)":"var(--lane)";
+const ink=n=>n.d==0?"var(--on-teal)":n.k&&[5,6].includes(K.indexOf(n.k))?"light-dark(#fff,#0d1416)":n.k?(K.indexOf(n.k)==7?"var(--ink)":"#14161a"):"var(--ink)";
+const say=n=>`${n.n}: ${H(n.m)}, ${(n.m/total*100).toFixed(n.m/total<.01?1:0)}% of working time`;
+function draw(focus){const F=$("flame"),W=F.clientWidth,up=[];for(let n=at;n;n=n.up)up.unshift(n);const out=[];
+up.forEach(n=>out.push([n,0,1]));const go=(n,x,w)=>{let o=x;for(const c of n.list){const cw=w*c.m/n.m;if(cw*W>=2.5)out.push([c,o,cw]),go(c,o,cw);o+=cw}};go(at,0,1);
+F.style.height="176px";F.replaceChildren(...out.map(([n,x,w])=>{const b=document.createElement("button");b.style.cssText=`left:${x*100}%;width:${w*100}%;top:${n.d*44}px;background:${fill(n)};color:${ink(n)}`;b.textContent=w*W>46?n.n+(w*W>150?"  "+H(n.m):""):"";b.setAttribute("aria-label",say(n));b.tabIndex=n==at?0:-1;b.node=n;n.el=b;
+b.onclick=()=>{at=n;draw(1)};b.onmousemove=e=>{const t=$("tip");t.textContent=say(n);t.style.display="block";t.style.left=Math.min(e.clientX+14,innerWidth-t.offsetWidth-8)+"px";t.style.top=Math.min(e.clientY+16,innerHeight-t.offsetHeight-8)+"px"};b.onmouseleave=()=>$("tip").style.display="none";return b}));
+$("tip").style.display="none";const c=$("crumb");c.textContent=say(at)+" ";if(at!=root){const b=document.createElement("button");b.id="reset";b.textContent="Show everything";b.onclick=()=>{at=root;draw(1)};c.append(b)}if(focus)at.el.focus()}
+$("flame").onkeydown=e=>{const n=e.target.node;if(!n)return;const s=n.up?n.up.list.filter(x=>x.el?.isConnected):[n],i=s.indexOf(n),t={ArrowUp:n.up,ArrowDown:n.list.find(x=>x.el?.isConnected),ArrowLeft:s[i-1],ArrowRight:s[i+1]}[e.key];if(e.key=="Escape"){at=root;draw(1)}else if(t){e.preventDefault();t.el.focus()}};
+for(const b of["step","kind"])$("by-"+b).onclick=()=>{by=b;$("by-step").ariaPressed=b=="step";$("by-kind").ariaPressed=b=="kind";at=root=build(b);draw()};
+$("key").innerHTML=K.map((k,i)=>`<span style="--c:var(--k${i})">${k}</span>`).join("");
+const w=D.wall_h,pc=Math.round(D.paused_h/w*100),jobs=sum(r=>r[0]=="Background jobs"),par=(total/60/D.active_h).toFixed(1);
+const PK={locked:["Account limit reached","var(--rule)"],model:["One model's limit reached","var(--k7)"],idle:["Limit over, nobody resumed","var(--k1)"]},ph=k=>D.pauses.filter(p=>p[2]==k).reduce((a,p)=>a+p[1]-p[0],0)/3600,idle=ph("idle");
+$("title").textContent=`${idle.toFixed(0)} hours were lost after limits had already reset`;
+$("lead").textContent=`In the ${w.toFixed(0)} hours since this order began, something was working for ${D.active_h.toFixed(1)} hours, so ${pc}% of the clock was pauses. Usage limits explain the start of most of them. Half of the lost time came later, when work could have continued but nothing restarted it.`;
+$("figs").innerHTML=[["Working",D.active_h.toFixed(1)+" h"],["Paused",D.paused_h.toFixed(1)+" h"],["Agents started",D.agents],["Lanes busy at once, on average",par]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join("");
+const S=D.since,U=D.until,x=t=>(t-S)/(U-S)*100;
+$("clock").style.background="var(--teal)";$("clock").innerHTML=D.pauses.map(([a,b,k])=>`<i style="--c:${PK[k][1]};left:${x(a)}%;width:${x(b)-x(a)}%"></i>`).join("");$("clock").setAttribute("aria-label","Timeline of work and pauses. The hours of each are listed below it.");
+$("ckey").innerHTML=`<span style="--c:var(--teal)">Working, ${D.active_h.toFixed(1)} h</span>`+Object.entries(PK).map(([k,[n,c]])=>`<span style="--c:${c}">${n}, ${ph(k).toFixed(1)} h</span>`).join("");
+const day=86400;for(let t=Math.ceil(S/day)*day,h=`<span style="left:0">${new Date(S*1e3).toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"})}</span>`;;t+=day){if(t<U)h+=`<span style="left:${x(t)}%">${new Date(t*1e3).toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"})}</span>`;else{$("ticks").innerHTML=h;break}}
+const suites=D.slowest.filter(r=>r.step=="Background jobs"&&/backend/.test(r.what)&&/suite|shard/.test(r.what)),C=D.commands,wait=sum(r=>r[2]=="Waiting on a job"),bt=sum(r=>r[0]=="Background jobs"&&r[2]=="Builds and test stacks"),tp=D.tree["Testing with personas"]||{},ts=Object.values(D.tokens).reduce((a,b)=>a+b,0),share=s=>Math.round((D.tokens[s]||0)/ts*100);
+$("save").innerHTML=[[idle.toFixed(0)+" h","Restart work when a limit resets","Three limits had reset, and work then stood still for 4 to 18 hours because nothing restarted it. Changed now: an automatic check-in runs every two hours, so an interrupted agent waits two hours at most."],
+[ph("model").toFixed(0)+" h","Switch models when only one model is limited","Work stood still on one model's limit while another was available. Changing the model restarted everything at once."],
+[ph("locked").toFixed(0)+" h","Make each usage window last longer",`Fixing findings used ${share("Fixing findings")}% of the tokens and persona testing ${share("Testing with personas")}%. A lighter model for testers and issue triage is the largest saving left, and it is your call.`],
+[H(suites.reduce((a,r)=>a+r.min,0)),"Full backend suite on this machine",`It ran ${suites.length} times here, on 4 shared cores. The deployment server runs the same suite in about 35 minutes. Changed now: the full suite runs there, and only failing files run here.`],
+[H(bt),"A fresh test stack for every round","Each one rebuilds the app, imports the workbooks and solves a full term again, about 13 minutes. Reusing the saved database when no migration changed would leave only the app build."],
+[H(C["tsc (type check)"].min+C.eslint.min),"Repeated type and lint checks",`The type check ran ${C["tsc (type check)"].runs} times and the linter ${C.eslint.runs} times. The linter had no cache at all, and each new worktree started the type check cold. Measured with a cache, a repeat type check takes 15 seconds instead of 112, and a repeat lint 2 seconds instead of 202. Changed now: one shared check script keeps that cache for every agent.`],
+[H(wait),"Agents waiting on their own jobs","Several agents polled a long run instead of ending their turn. Splitting runs into parallel parts and queueing heavy jobs is now in every agent's brief."]].map(([a,b,c])=>`<li><b>${a}</b><div><strong>${b}</strong><p>${E(c)}</p></div></li>`).join("");
+const tb=(h,r)=>`<thead><tr>${h.map(c=>`<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${r.map(q=>`<tr>${q.map(c=>`<td>${E(c)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+$("cmd").innerHTML=tb(["Command","Runs","Time"],Object.entries(C).sort((a,b)=>b[1].min-a[1].min).map(([k,v])=>[k,v.runs,H(v.min)]));
+$("tok").innerHTML=tb(["Step","Tokens","Share"],Object.entries(D.tokens).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k,(v/1e6).toFixed(1)+" M",Math.round(v/ts*100)+"%"]));
+$("all").innerHTML=tb(["Step","Agent or job","Activity","Minutes"],[...rows].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:a[1]<b[1]?-1:a[1]>b[1]?1:b[3]-a[3]).filter(r=>r[3]>=1).map(r=>[r[0],r[1],r[2],Math.round(r[3])]));
+$("how").textContent=`Measured from the session's own timestamps, ${new Date(S*1e3).toISOString().slice(0,16).replace("T"," ")} to ${new Date(U*1e3).toISOString().slice(0,16).replace("T"," ")} UTC. A gap of more than 20 minutes with no log entry counts as a pause, so a job that kept running through one is undercounted. The deployment server's own test time is not included.`;
+const ro=new ResizeObserver(()=>draw());ro.observe($("flame").parentElement);
+}</script></body></html>

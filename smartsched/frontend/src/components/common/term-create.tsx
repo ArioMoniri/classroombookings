@@ -146,7 +146,7 @@ function CreateTermForm({ defaultKind, onCancel, onCreated }: { defaultKind: New
       {error ? <p role="alert" className="type-footnote text-status-infeasible-fg" data-testid="term-create-error">{error}</p> : null}
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onCancel}>{t("termCreate.cancel")}</Button>
-        <Button type="submit" disabled={!ready || busy} aria-busy={busy || undefined} data-testid="term-create-save">
+        <Button type="submit" disabled={!ready} busy={busy} data-testid="term-create-save">
           <BusyLabel busy={busy} label={t("busy.saving")}>{t("termCreate.create")}</BusyLabel>
         </Button>
       </DialogFooter>

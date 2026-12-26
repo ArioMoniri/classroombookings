@@ -17,7 +17,7 @@ import { computeHeat, heatStep } from "./heat";
 import { buildModel, eventsOf, maskOf, weeksOfMask } from "./index-model";
 import { assignment, fixtureIndex } from "@/test/fixtures/calendar-index";
 import { nearestValidStart, pullFactor, snapGhost } from "./magnet";
-import { lensDirection, lensForKey, parseViewState, serializeViewState, weekInRun } from "./view-state";
+import { lensDirection, lensForKey, openingWeek, parseViewState, serializeViewState, weekInRun } from "./view-state";
 
 /* ------------------------------------------------ perf budget helpers */
 const PERF_BUDGET_MS = 1;
@@ -282,6 +282,19 @@ describe("lens switching and URL state", () => {
     expect(weekInRun([3], [1, 2, 3, 4], 7)).toBe(3);
     expect(weekInRun([], [1, 2, 3, 4], 2)).toBe(2);
     expect(weekInRun([2, 5, 9], [], 6)).toBe(5);
+  });
+  it("#143: a week from the address is clamped to the term, never to the run", () => {
+    const allWeeks = buildModel(fixtureIndex()).weeks; // 1–14
+    const open = (requested: number | null, over: Partial<Parameters<typeof openingWeek>[0]> = {}) => openingWeek({ requested, remembered: undefined, runWeeks: [], allWeeks, today: 7, ...over });
+    expect([0, 3, 15].map((w) => open(w))).toEqual([1, 3, 14]);
+    // a WEEK run keeps its "covers only week 3" notice for a real week outside it
+    expect(open(9, { runWeeks: [3] })).toBe(9);
+    // nothing asked: the remembered week, else the run's week closest to today
+    expect(open(null, { remembered: 5 })).toBe(5);
+    expect(open(null, { remembered: 15 })).toBe(7);
+    expect(open(null, { runWeeks: [3] })).toBe(3);
+    // the model is not loaded yet: the address stays
+    expect(open(15, { allWeeks: [] })).toBe(15);
   });
 });
 

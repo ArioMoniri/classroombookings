@@ -166,8 +166,9 @@ export function TabBar() {
         </nav>
       </LayoutGroup>
       {/* ui-alignment 2026-10-18: the detached search is a tab of its own (same capsule padding, ITEM box, 20 px icon and
-          label), so its glyph sits on the tabs' icon line; the 48 px circle centred a 16 px glyph 12 px below them */}
-      <BareButton aria-label={t("helper.trigger.name")} onClick={() => setPaletteOpen(true)} data-glass="chrome" className={cn("glass-chrome [--mat-chrome:var(--mat-thick)] pointer-events-auto shrink-0 rounded-full p-1 font-normal max-[22.5rem]:hidden @max-[21rem]:hidden [@media(max-height:500px)]:p-0", tintOnly && TINT_ONLY_OVER_CONTENT)} data-testid="open-palette-mobile">
+          label), so its glyph sits on the tabs' icon line; the 48 px circle centred a 16 px glyph 12 px below them 
+          glisse sprint 2026-12: always tint-only, one blurred bar at the bottom is enough (blur-budget.ts) */}
+      <BareButton aria-label={t("helper.trigger.name")} onClick={() => setPaletteOpen(true)} data-glass="chrome" className={cn("glass-chrome [--mat-chrome:var(--mat-thick)] pointer-events-auto shrink-0 rounded-full p-1 font-normal max-[22.5rem]:hidden @max-[21rem]:hidden [@media(max-height:500px)]:p-0", TINT_ONLY_OVER_CONTENT)} data-testid="open-palette-mobile">
         <span className={cn(ITEM, "px-[min(0.75rem,12px)]")}>
           <span aria-hidden className={cn(ICON, "text-label-2")}>
             <Search />

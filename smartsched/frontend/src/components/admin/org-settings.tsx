@@ -296,7 +296,7 @@ function OrgForm({ data }: { data: OrgSettings & { grid_highlight?: boolean } })
           <Button
             size="sm"
             className="pointer-coarse:h-11"
-            disabled={save.isPending}
+            busy={save.isPending}
             data-testid="org-save"
             onClick={() => {
               setError(null);
@@ -309,8 +309,7 @@ function OrgForm({ data }: { data: OrgSettings & { grid_highlight?: boolean } })
                 },
                 (e: unknown) => setError(bookingErrorMessage(crbsError(e), t)),
               );
-            }}
-           aria-busy={save.isPending || undefined}>
+            }}>
             <BusyLabel busy={save.isPending} label={t("busy.saving")}>
             {t("crbs.common.save")}</BusyLabel>
           </Button>

@@ -856,7 +856,7 @@ function AlternativeRow({ alt: a, termId, request, opening, onReserve, href = nu
         {a.period_id != null && a.kind !== "near_miss" ? <PolicyWhy query={altWhyQuery(a, termId)} label={t("wave1.find.altWhy")} /> : null}
       </div>
       {a.kind !== "near_miss" ? (
-        <Button size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={onReserve} disabled={opening} aria-label={t(request ? "wave1.find.requestRoom" : "wave1.find.reserveRoom", { room: a.name })} aria-busy={opening || undefined} data-action={request ? "request" : "book"}>
+        <Button size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={onReserve} busy={opening} aria-label={t(request ? "wave1.find.requestRoom" : "wave1.find.reserveRoom", { room: a.name })} data-action={request ? "request" : "book"}>
           <BusyLabel busy={opening} label={t("busy.opening")}>
           {t(request ? "wave1.find.request" : "wave1.find.reserve")}</BusyLabel>
         </Button>

@@ -1,7 +1,13 @@
+"use client"
 // Source: shadcn/ui slider (style base-nova, https://ui.shadcn.com) — Licence: MIT
 // Modified: yes — Liquid Glass v2: fill track, tint range, white lit thumb. API unchanged.
+// Glisse sprint (2026-12-25): the thumb box (position, focus ring, hit area) and its look are two elements, so the held
+// thumb lifts into a clear lens (glisse/controls.css) without changing the box Base UI measures for the value.
 import { Slider as SliderPrimitive } from "@base-ui/react/slider"
 import { cn } from "cn"
+
+import { holdThumb } from "@/components/ui/glisse/press"
+import "@/components/ui/glisse/controls.css"
 
 function Slider({
   className,
@@ -28,7 +34,10 @@ function Slider({
       thumbAlignment="edge"
       {...props}
     >
-      <SliderPrimitive.Control className="relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col">
+      <SliderPrimitive.Control
+        onPointerDown={holdThumb}
+        className="relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col"
+      >
         <SliderPrimitive.Track
           data-slot="slider-track"
           className="relative grow overflow-hidden rounded-full bg-fill-1 select-none data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1"
@@ -42,8 +51,10 @@ function Slider({
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"
             key={index}
-            className="relative block size-4 shrink-0 rounded-full bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_2px_5px_rgba(0,0,0,0.2)] transition-[scale,box-shadow] duration-(--dur-fast) select-none after:absolute after:-inset-2 pointer-coarse:after:-inset-3.5 active:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) disabled:pointer-events-none disabled:opacity-45"
-          />
+            className="relative block size-4 shrink-0 rounded-full select-none after:absolute after:-inset-2 pointer-coarse:after:-inset-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) disabled:pointer-events-none disabled:opacity-45"
+          >
+            <span aria-hidden data-slot="slider-knob" data-lens="knob" className="pointer-events-none absolute inset-0 rounded-full" />
+          </SliderPrimitive.Thumb>
         ))}
       </SliderPrimitive.Control>
     </SliderPrimitive.Root>

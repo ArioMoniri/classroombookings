@@ -35,7 +35,6 @@ import type { SignInStepOut } from "@/lib/api/auth-security";
 import { useI18n } from "@/lib/i18n/provider";
 import { springs, tween, useReduce } from "@/lib/motion";
 import { useHydrated } from "@/lib/use-hydrated";
-import { cn } from "@/lib/utils";
 import { CREDENTIAL_FORM } from "./credential-form";
 import { PasskeyDoor, tryConditionalCreate, usePasskeySignIn } from "./passkey-door";
 import { LAST_METHOD_COOKIE, retryMinutes } from "./signin-model";
@@ -85,7 +84,10 @@ export function LocalSignInForm({ next, primary, resetLink, lastMethodLocal, aut
   const alertRef = useRef<HTMLDivElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const idRef = useRef<HTMLInputElement>(null);
-  const { ref: shakeRef, shake } = useShake<HTMLDivElement>();
+  // #138: the field group is three boxes (the password row shares a grid with the submit and the reset link)
+  const { ref: idShakeRef, shake: shakeId } = useShake<HTMLDivElement>();
+  const { ref: labelShakeRef, shake: shakeLabel } = useShake<HTMLLabelElement>();
+  const { ref: pwShakeRef, shake: shakePw } = useShake<HTMLDivElement>();
   // HB18-F02: no native submit before hydration (the button and Enter alike)
   const hydrated = useHydrated();
 
@@ -128,7 +130,11 @@ export function LocalSignInForm({ next, primary, resetLink, lastMethodLocal, aut
     setNow(Date.now());
     setError(e);
     setPassword("");
-    if (!reduce) shake();
+    if (!reduce) {
+      shakeId();
+      shakeLabel();
+      shakePw();
+    }
     requestAnimationFrame(() => alertRef.current?.focus());
   };
 
@@ -199,55 +205,50 @@ export function LocalSignInForm({ next, primary, resetLink, lastMethodLocal, aut
           </div>
         </motion.div>
       ) : null}
-      <div ref={shakeRef} className="t-input flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="identifier" className="type-callout font-semibold text-label-1">
-            {t("signin.local.identifier")}
-          </label>
-          <Input
-            ref={idRef}
-            id="identifier"
-            name="username"
-            fieldSize="lg"
-            autoComplete={passkeySignIn ? "username webauthn" : "username"}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            inputMode="email"
-            enterKeyHint="next"
-            placeholder={t("signin.local.identifierPlaceholder")}
-            value={identifier}
-            onChange={(e) => {
-              setIdentifier(e.target.value);
-              if (missing.id && e.target.value.trim()) setMissing((m) => ({ ...m, id: false }));
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !password && identifier.trim()) {
-                e.preventDefault();
-                passwordRef.current?.focus();
-              }
-            }}
-            aria-invalid={invalid || missing.id || undefined}
-            aria-describedby={describedBy(missing.id && ids.idRequired)}
-            data-testid="login-identifier"
-          />
-          {missing.id ? (
-            <p id={ids.idRequired} className="type-footnote text-status-infeasible-fg" data-testid="login-identifier-required">
-              {t("signin.local.identifierRequired")}
-            </p>
-          ) : null}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-baseline justify-between gap-3">
-            <label htmlFor="password" className="type-callout font-semibold text-label-1">
-              {t("signin.local.password")}
-            </label>
-            {resetLink ? (
-              <Link href="/reset-password" className="-my-3 inline-flex min-h-11 items-center type-callout text-tint-text underline-offset-4 outline-hidden hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) pointer-fine:min-[600px]:min-h-0 pointer-fine:min-[600px]:my-0" data-testid="forgot-password">
-                {t("signin.local.forgot")}
-              </Link>
-            ) : null}
-          </div>
+      <div ref={idShakeRef} className="t-input flex flex-col gap-1.5">
+        <label htmlFor="identifier" className="type-callout font-semibold text-label-1">
+          {t("signin.local.identifier")}
+        </label>
+        <Input
+          ref={idRef}
+          id="identifier"
+          name="username"
+          fieldSize="lg"
+          autoComplete={passkeySignIn ? "username webauthn" : "username"}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          inputMode="email"
+          enterKeyHint="next"
+          placeholder={t("signin.local.identifierPlaceholder")}
+          value={identifier}
+          onChange={(e) => {
+            setIdentifier(e.target.value);
+            if (missing.id && e.target.value.trim()) setMissing((m) => ({ ...m, id: false }));
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !password && identifier.trim()) {
+              e.preventDefault();
+              passwordRef.current?.focus();
+            }
+          }}
+          aria-invalid={invalid || missing.id || undefined}
+          aria-describedby={describedBy(missing.id && ids.idRequired)}
+          data-testid="login-identifier"
+        />
+        {missing.id ? (
+          <p id={ids.idRequired} className="type-footnote text-status-infeasible-fg" data-testid="login-identifier-required">
+            {t("signin.local.identifierRequired")}
+          </p>
+        ) : null}
+      </div>
+      {/* #138 (WCAG 2.4.3): Tab goes e-mail → password → show → submit → reset link. The link is last in the DOM and the
+          grid draws it in the password's label row, where it has always been. */}
+      <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3">
+        <label ref={labelShakeRef} htmlFor="password" className="t-input col-start-1 row-start-1 type-callout font-semibold text-label-1">
+          {t("signin.local.password")}
+        </label>
+        <div ref={pwShakeRef} className="t-input col-span-2 row-start-2 mt-1.5 flex min-w-0 flex-col gap-1.5">
           <div className="relative">
             <Input
               ref={passwordRef}
@@ -291,21 +292,26 @@ export function LocalSignInForm({ next, primary, resetLink, lastMethodLocal, aut
             </p>
           ) : null}
         </div>
+        <BusyButton
+          type="submit"
+          size="lg"
+          shape="rect"
+          variant={primary ? "default" : "secondary"}
+          busy={busy}
+          busyLabel={t("signin.local.busy")}
+          disabled={Boolean(rate) || !hydrated}
+          className="col-span-2 row-start-3 mt-5 w-full"
+          data-testid="login-submit"
+          data-primary={primary || undefined}
+        >
+          {t("signin.local.submit")}
+        </BusyButton>
+        {resetLink ? (
+          <Link href="/reset-password" className="col-start-2 row-start-1 -my-3 inline-flex min-h-11 items-center justify-self-end type-callout text-tint-text underline-offset-4 outline-hidden hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) pointer-fine:min-[600px]:min-h-0 pointer-fine:min-[600px]:my-0" data-testid="forgot-password">
+            {t("signin.local.forgot")}
+          </Link>
+        ) : null}
       </div>
-      <BusyButton
-        type="submit"
-        size="lg"
-        shape="rect"
-        variant={primary ? "default" : "secondary"}
-        busy={busy}
-        busyLabel={t("signin.local.busy")}
-        disabled={Boolean(rate) || !hydrated}
-        className={cn("mt-5 w-full")}
-        data-testid="login-submit"
-        data-primary={primary || undefined}
-      >
-        {t("signin.local.submit")}
-      </BusyButton>
       <span role="status" className="sr-only">
         {busy ? t("signin.local.busy") : ""}
       </span>

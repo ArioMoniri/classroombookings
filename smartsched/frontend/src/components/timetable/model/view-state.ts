@@ -109,3 +109,15 @@ export function weekInRun(runWeeks: readonly number[], allWeeks: readonly number
   const target = preferred ?? pool[0];
   return [...pool].sort((a, b) => Math.abs(a - target) - Math.abs(b - target) || a - b)[0];
 }
+
+/**
+ * The week the calendar opens on. A week from the address is clamped to the term, not to the run's weeks: a real week
+ * outside a WEEK run keeps its notice, a week the term does not have (#143: `?week=15` of 14) becomes the closest one.
+ * Then the remembered week, then the week the run covers closest to today. Before the model is loaded (`allWeeks`
+ * empty) the address stays as it is.
+ */
+export function openingWeek(p: { requested: number | null; remembered: number | undefined; runWeeks: readonly number[]; allWeeks: readonly number[]; today: number | null }): number {
+  if (p.requested !== null) return weekInRun([], p.allWeeks, p.requested);
+  if (p.remembered !== undefined && p.allWeeks.includes(p.remembered)) return p.remembered;
+  return weekInRun(p.runWeeks, p.allWeeks, p.today);
+}

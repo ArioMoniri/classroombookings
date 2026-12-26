@@ -12,6 +12,7 @@ Lane W3-DES. Each spec has user goals, references with licences, information hie
 | [ops-panel.md](ops-panel.md) | W3-OPS | `/admin/ops` | `wireframes/ops-{status-1440,errors-logs-1440,390}.svg` |
 | [charts.md](charts.md) | charts (CH-01…CH-12) | `/admin/ai`, `/admin/ops`, `/dashboard`, `/runs`, `/profile` + `components/charts/**` | `wireframes/charts-{shell-1440,states,surfaces-1440,390,user-390}.svg` (`src/ch.py`) |
 | [helper-file-router.md](helper-file-router.md) | HB-23b/c/d | helper sheet (⌘J / phone), `/import`, `/onboarding`, page drop, empty states | ASCII in §8 (no SVG) |
+| [glisse-sprint-2026-12.md](glisse-sprint-2026-12.md) | glisse sprint (designer, motion, transitions, tester) | the whole app: material, shell, cards | none (before / after shots from the tester lane) |
 | [ia-simplify-2026-12.md](ia-simplify-2026-12.md) | IA-SPEC (lanes A–D in its §5) | shell nav, `/admin`, `/settings`, `/reserve` | none (tables and redlines in the spec) |
 
 Wireframes are generated: `python3 -I wireframes/src/<qr|sd|ai|ops>.py wireframes` from inside `wireframes/src`
