@@ -30,7 +30,7 @@ describe("generic proxy (AU-17)", () => {
     const res = await call("auth/login", { username: "behcet", password: "x" });
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body).toMatchObject({ status: "mfa", methods: ["totp"], masked: "fa•••" });
+    expect(body).toMatchObject({ status: "mfa", methods: ["totp"], masked: "be•••" });
     expect(JSON.stringify(body)).not.toContain("SECRET");
     expect(cookieOf(res, "ss_mfa")).toMatch(/HttpOnly/i);
     expect(sentHeaders().get("x-trusted-device")).toBe("TD1");
