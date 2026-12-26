@@ -6715,7 +6715,9 @@
       "goal": "Lane RM-SOLVE of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and follow it. Worktree wt-rm-solve, branch claude/rm-solver. Items, in this order: L88 (dated partial-week holidays are respected by the solver's week pattern, with a visible explanation for classes that lose…",
       "ledger": "Roadmap lane: solver and AI chat",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-26 08:35",
+      "left_off": "RM-SOLVE: PR #164 is open, head b8dba1aa is pushed, label stream/perf: https://github.com/ArioMoniri/classroombookings/pull/164 It merges without conflicts into the current base (892fdcb6; merge-tree check only, base not merged in, no tests on the merged result). No migration, no CRBS language files. Worktree removed, branch kept. **Finished ROADMAP lines: 88, 761, 74, 159, 763, 2859. Partly finis…"
     },
     {
       "id": "aa32820992981181c",
@@ -6936,6 +6938,14 @@
       "ledger": "Roadmap lane: studio data and room features",
       "resumed": false,
       "status": "running"
+    },
+    {
+      "id": "a8074058e6ab84788",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-26 08:34",
+      "left_off": "<summary> 1. Primary Request and Intent: **Overall goal (unchanged):** SmartSched (FastAPI, Next.js, CP-SAT, Claude API) as a superset of classroombookings: AI scheduler 100/100 on hard rules or explained infeasibility, Liquid Glass UI, import from the current system, one-click AWS pod deploy ($100 budget, alerts to umutk@getvivax.com, closed when unused, CI on the pod), no demo/test/placeholder d…"
     }
   ]
 }
