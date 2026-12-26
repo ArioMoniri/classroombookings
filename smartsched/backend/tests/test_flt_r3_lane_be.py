@@ -165,8 +165,8 @@ def test_54_migration_0050_adds_the_nullable_theme_column_on_a_fresh_sqlite(tmp_
     db = tmp_path / "fresh.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{db}")  # alembic/env.py reads it first
     heads = ScriptDirectory.from_config(cfg).get_heads()
-    assert heads == ["0050_user_theme"], heads  # one head, on top of 0049
-    command.upgrade(cfg, "head")
+    assert len(heads) == 1, heads
+    command.upgrade(cfg, "0050_user_theme")
     con = sqlite3.connect(db)
     try:
         cols = {r[1]: r for r in con.execute("pragma table_info(users)")}

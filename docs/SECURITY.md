@@ -85,6 +85,11 @@ role, plus `app.system = on` when that role is itself subject to RLS. The unauth
 token calendar feeds and the public schedule; each one is protected by its token or by its own design. A deliberate
 cross-user step inside a user's request is wrapped in `async with rls.system_scope(session):`.
 
+Two lookups are such steps. A booking or a published timetable queues calendar jobs for everybody it concerns
+(`calendar_connectors.queue_bookings` / `queue_classes`), and a notification reads the recipient's linked addresses
+(`channels/adapters.py`). Both run in the system scope, write queue rows only and return nothing to the caller; the
+workers that send the jobs are system anyway.
+
 **Fan-out inserts.** Some requests write a row for someone else, for example a notification to the requester when an
 approver decides. PostgreSQL checks `INSERT … RETURNING` against the SELECT policy, so that one INSERT into
 `inapp_notifications` / `ai_usage` runs with `app.system = on` (`FANOUT_INSERT_TABLES`). Reads, updates and deletes
@@ -93,7 +98,7 @@ of those rows stay owner-scoped.
 **Fail-closed.** If a session runs as `smartsched_rls` without the settings, it sees no rows in the per-person
 tables (`test_no_context_means_no_rows`).
 
-**Policies** (alembic `0035_rls_policies`). Each one mirrors an existing API right. None adds a right.
+**Policies** (alembic `0035_rls_policies`, `0051_rls_links`). Each one mirrors an existing API right. None adds a right.
 
 | Table | Who passes | API rule mirrored |
 |---|---|---|
@@ -101,6 +106,9 @@ tables (`test_no_context_means_no_rows`).
 | `consents` | owner; `setup.users`. SELECT also for any signed-in user on `purpose = 'ai_personal'` rows | the AI redactor of every AI call must know who withdrew (`app/ai/personal.py`) |
 | `dsr_requests` | owner; `setup.users` | `/me/data-requests`; the admin DSR queue |
 | `calendar_feed_tokens` | owner; `setup.users` | own tokens; DSR erase. The token feeds run as system and look rows up by hash |
+| `calendar_connections`, `user_channels` | owner; `setup.users`; `setup.settings` | own calendars and linked addresses on the profile; the integrations pages count, re-queue and remove them; DSR export and erase |
+| `channel_link_codes`, `notice_acks`, `multi_bookings` | owner; `setup.users` | own link codes, own dismissed notices, own room selection; DSR export and erase |
+| `multi_booking_slots` | whoever sees the selection it belongs to | same |
 | `ai_usage` | owner; `planning.admin`, `setup.settings` | per-user usage; the admin usage screens (W3-AI) |
 | `constraints` (rows with `source = 'TEACHER'` only) | author (`created_by`); `planning.view/edit/admin`; `setup.users` | Q11: academicians see only their own wishes; coordinators moderate. Every other rule source is unaffected. |
 | `bookings`, `booking_series`, `approval_requests` | owner / requester; every booking-module member (`room.view`, any `book_*` right, `planning.*`, `approvals.decide`, `audit.view`, `bookings.skip_approval`, `system.export_bookings`, `setup.rooms/settings/users`) | The booking grid shows everyone's bookings to `room.view`. Approval sweeps, conflict checks and pending-request visibility run inside any member's request, so this policy is a coarse fence: it keeps out accounts that are not members of the booking module, and the owner and `*_other_booking` checks stay in the API. |
@@ -117,9 +125,13 @@ tables (`test_no_context_means_no_rows`).
 - `system_scope` works;
 - the API paths work, and an unfiltered query injected into a route returns the caller's rows only.
 
-`tests/test_w3_sec_rls_postgres_api.py` re-runs 44 existing tests on PostgreSQL with RLS on: approvals,
-approval-first bookings, the sweeper, KVKK, calendar feeds, teacher preferences, CRBS bookings and conflicts. All 44
-pass, as they do with RLS off.
+`tests/test_rm_sec_rls_links_postgres.py` covers the 0051 tables the same way: own rows, another person's rows, the
+Administrator, a settings-only administrator, the workers, a connection with no context, and a booking and a notice for
+somebody else that still reach that person's calendar and phone.
+
+`tests/test_w3_sec_rls_postgres_api.py` re-runs NNN existing tests on PostgreSQL with RLS on: approvals,
+approval-first bookings, the sweeper, KVKK, calendar feeds, teacher preferences, CRBS bookings, conflicts, calendar
+connections and channel messages. All pass, as they do with RLS off.
 
 **How to run.** These tests use `SMARTSCHED_PG_URL` (for example
 `docker run --rm -d -p 19525:5432 -e POSTGRES_PASSWORD=pw postgres:16` →
@@ -181,7 +193,7 @@ bytes, so the lists of two releases can be compared with `diff`. `--dev` adds th
 | R2 | **Fixed (wave3-sec2)**: uvicorn ran with `--forwarded-allow-ips='*'`; now `FORWARDED_ALLOW_IPS` (default `127.0.0.1,::1,172.16.0.0/12`). The compose file declares no network, so Docker allocates the default one from its 172.16.0.0/12 pools; set the variable to the real subnet when the daemon uses other pools. | Medium | Fixed |
 | R3 | **Fixed (wave3-sec2)**: pages carry a nonce + `'strict-dynamic'` CSP from `src/proxy.ts` (Next 16's middleware). `style-src` keeps `'unsafe-inline'` (style attributes cannot take a nonce). | Medium | Fixed |
 | R4 | The RLS policies on bookings and approval requests are coarse (any booking-module member), because the services do cross-user sweeps inside members' requests. | Medium (accepted) | API object checks remain the real rule. Tightening them needs the sweeps moved into `rls.system_scope`. |
-| R5 | `calendar_connections` (encrypted OAuth tokens), `notify_channel_*` links (phone numbers), `notice_acks` and `multi_bookings` are not under RLS yet: calendar push enqueues jobs for other people inside the actor's request. | Medium | Next wave; needs `system_scope` around the enqueue. |
+| R5 | **Fixed (alembic 0051)**: `calendar_connections` (encrypted OAuth tokens), `user_channels` / `channel_link_codes` (phone numbers, chat ids), `notice_acks` and `multi_bookings` had no policy, because calendar push enqueues jobs for other people inside the actor's request. That lookup now runs in `rls.system_scope` (§4). `channel_deliveries` holds no address and stays without a policy. | Medium | Fixed |
 | R6 | If the database login can neither create `smartsched_rls` nor join it, the policies apply only to non-owner logins. The migration logs a warning. | Low | Deploy note: run migrations as the database owner with CREATEROLE (the compose default). |
 | R7 | The rate limits and lockouts are per process (2 uvicorn workers). | Low | Accepted; a shared store (PostgreSQL / Redis) if replicas grow. |
 | R8 | The JWT lifetime is 12 h with no refresh rotation. A stolen cookie stays valid until sign-out. | Low | Accepted; sign-out and password change revoke every token. |

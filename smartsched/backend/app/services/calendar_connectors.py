@@ -32,6 +32,7 @@ import httpx
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import rls
 from app.core.db import get_session_factory
 from app.core.security import decrypt_secret, encrypt_secret
 from app.models import (
@@ -1249,7 +1250,13 @@ async def queue_full_sync(session: AsyncSession, conn: CalendarConnection) -> in
 
 
 async def queue_bookings(session: AsyncSession, booking_ids: list[int]) -> int:
-    """One job per (connection, booking) for the bookings' owners and for connections that hold an event of it."""
+    """One job per (connection, booking) for the bookings' owners and for connections that hold an event of it.
+    Runs as system: the actor (an approver, a planner) enqueues other people's pushes (RLS on the connections)."""
+    async with rls.system_scope(session):
+        return await _queue_bookings(session, booking_ids)
+
+
+async def _queue_bookings(session: AsyncSession, booking_ids: list[int]) -> int:
     ids = sorted({int(i) for i in booking_ids})
     if not ids or not await feeds.sync_enabled(session):
         return 0
@@ -1553,7 +1560,15 @@ async def queue_classes(
     """One ``classes`` job per affected connection (diff-based, so a re-publish of 600 classes is one job per
     connection): every connection with a class scope, or only those of ``user_ids`` (my_classes) and ``programs``
     (department_classes:<id>) when the change is known to be narrower. ``duties_only`` (CAL-13): only the
-    connections that push ``my_duties`` (an invigilation plan was published or edited)."""
+    connections that push ``my_duties`` (an invigilation plan was published or edited). Runs as system, like
+    :func:`queue_bookings`."""
+    async with rls.system_scope(session):
+        return await _queue_classes(session, user_ids=user_ids, programs=programs, duties_only=duties_only)
+
+
+async def _queue_classes(
+    session: AsyncSession, *, user_ids: set[int] | None, programs: set[int] | None, duties_only: bool
+) -> int:
     if not await feeds.sync_enabled(session):
         return 0
     q = select(CalendarConnection).where(CalendarConnection.status == "ACTIVE")
