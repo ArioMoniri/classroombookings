@@ -83,6 +83,8 @@ class IndexAssignment(BaseModel):
     reasons: list[str] = []
     tags: list[str] = []
     needs_pc: bool = False
+    #: assignment ids of the other groups of the same joint lecture (same rooms and time, one lesson)
+    joint: list[int] = []
 
 
 class IndexBlock(BaseModel):
@@ -216,6 +218,8 @@ class MoveItemIn(BaseModel):
     room_ids: list[int] | None = None
     scope: MoveScope = "all"
     week: int | None = None
+    #: move the other groups of the same joint lecture along, in the same action (one undo token)
+    together: bool = False
 
 
 class BulkMoveIn(BaseModel):
@@ -235,6 +239,7 @@ class MovePreviewIn(BaseModel):
     room_ids: list[int] | None = None
     scope: MoveScope = "all"
     week: int | None = None
+    together: bool = False
 
 
 class Snapshot(BaseModel):

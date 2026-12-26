@@ -127,9 +127,11 @@ async def run_free_rooms(
     min_capacity: int = 0,
     tags: str | None = None,
     exclude_assignment_id: int | None = None,
+    together: bool = False,
 ) -> FreeRoomsOut:
     """Every room for one slot: free (best fit first), too small, busy (with whom), blocked. Pass
-    ``exclude_assignment_id`` to ignore the class being moved (its whole weekly series)."""
+    ``exclude_assignment_id`` to ignore the class being moved (its whole weekly series), and ``together`` to ignore
+    and seat the other groups of its joint lecture too."""
     run = await _run(db, run_id)
     ctx = await cv.load_run_context(db, run)
     exclude: set[int] = set()
@@ -142,7 +144,10 @@ async def run_free_rooms(
             raise HTTPException(404, "assignment not found")
         exclude = {a.id for a in cv.weekly_series(ctx, base)}
         meeting = ctx.meeting_of(base)
-        size = size or ctx.size_of(base)
+        partners, _ = cv.with_joint_partners(ctx, [MoveItemIn(aid=base.id, together=together)])
+        mates = [a for a in ctx.rows if a.id in {p.aid for p in partners[1:]}]
+        exclude |= {a.id for o in mates for a in cv.weekly_series(ctx, o)}
+        size = size or sum(ctx.size_of(a) for a in [base, *mates])
         week_list = week_list or sorted({w for a in cv.weekly_series(ctx, base) for w in ctx.weeks_of(a)})
     return cv.free_rooms(
         ctx,
@@ -356,7 +361,8 @@ async def bulk_move(run_id: int, body: BulkMoveIn, db: DB, user: Planner) -> Bul
     """Move one or many classes. ``scope``: ``all`` weeks of the weekly series, one ``week``, or ``from`` a week
     on (the series is split; earlier weeks stay). ``atomic`` (default): nothing is applied if any move has a
     hard conflict. ``dry_run``: validate only. Moved rows become ``MANUAL`` and locked. ``undo`` restores the
-    exact previous state through ``POST …/assignments/restore``."""
+    exact previous state through ``POST …/assignments/restore``. ``together`` on a move takes the other groups of
+    the same joint lecture along (same rooms, one undo token)."""
     return await _bulk(db, user, await _run(db, run_id), body)
 
 

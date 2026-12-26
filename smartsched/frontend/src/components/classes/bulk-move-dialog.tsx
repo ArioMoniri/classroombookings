@@ -28,7 +28,7 @@ export function BulkMoveDialog({ open, onOpenChange, rows, runId, onApply }: { o
       movable.map((r) => {
         const p = r.placement!;
         const sp = Math.min(PERIODS_PER_DAY, Math.max(1, p.start_period + shift));
-        return { aid: p.assignment_ids[0], day: day ?? p.day, start_period: sp, end_period: Math.min(PERIODS_PER_DAY, sp + (p.end_period - p.start_period)), room_ids: room !== null ? [room] : p.room_ids, scope: "all" };
+        return { aid: p.assignment_ids[0], day: day ?? p.day, start_period: sp, end_period: Math.min(PERIODS_PER_DAY, sp + (p.end_period - p.start_period)), room_ids: room !== null ? [room] : p.room_ids, scope: "all", together: true };
       }),
     [movable, shift, day, room],
   );

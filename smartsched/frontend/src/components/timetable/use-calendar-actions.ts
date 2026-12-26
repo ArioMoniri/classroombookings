@@ -113,7 +113,9 @@ export function useCalendarActions(runId: number | null, opts: { isAdmin?: boole
       setIndex((old) => patchIndex(old, res.assignments));
       refreshSoon();
       const undo = res.undo;
-      const msg = items.length === 1 ? t("calendar.toast.moved", { code: label, room: toRoom }) : t("calendar.toast.movedMany", { n: items.length });
+      // a joint lecture's other groups came along: one move, one undo, and the toast says so
+      const along = items.length === 1 ? res.items.length - 1 : 0;
+      const msg = along > 0 ? t("calendar.toast.movedTogether", { code: label, room: toRoom, n: along }) : items.length === 1 ? t("calendar.toast.moved", { code: label, room: toRoom }) : t("calendar.toast.movedMany", { n: items.length });
       let current = undo;
       push({
         label: msg,

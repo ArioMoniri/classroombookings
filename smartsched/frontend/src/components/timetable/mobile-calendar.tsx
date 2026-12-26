@@ -218,7 +218,7 @@ export function MobileCalendar(p: MobileCalendarProps) {
         onOpenChange={(o) => !o && setMoving(null)}
         onConfirm={async (target, scope, forceReason) => {
           if (!moving) return false;
-          const items = [{ aid: moving.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: [target.room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week }];
+          const items = [{ aid: moving.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: [target.room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week, together: !scope.alone }];
           const roomName = p.model.roomById.get(target.room)?.name ?? "";
           const res = forceReason ? await p.actions.move(items, moving.a.label, roomName, true, forceReason) : await p.actions.move(items, moving.a.label, roomName);
           return res.applied;
