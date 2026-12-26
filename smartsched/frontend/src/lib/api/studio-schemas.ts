@@ -155,6 +155,7 @@ export const ClassRow = z.object({
   definitive_room_ids: z.array(z.number()).default([]),
   definitive_room_codes: z.array(z.string()).default([]),
   requested_room_count: z.number().nullable().optional(),
+  requested_venue_text: z.string().nullable().optional(),
   status: z.string(),
   locked: z.boolean().default(false),
   instructors: z.array(z.string()).default([]),
@@ -257,6 +258,8 @@ export const Precheck = z.object({
   estimate_s: Estimate,
   summary: Text2,
   duration_s: z.number().default(0),
+  /** the classes, rooms and rules the check ran on; "" = not known */
+  data_version: z.string().default(""),
 });
 export type Precheck = z.infer<typeof Precheck>;
 
@@ -363,6 +366,14 @@ export const Extraction = z.object({
   detected_columns: z.record(z.string(), z.string()).default({}),
 });
 export type Extraction = z.infer<typeof Extraction>;
+
+/** `GET /terms/{id}/venue-requests/unclear`: venue requests of the lists no rule could be read from, one per text. */
+export const UnclearVenues = z.object({
+  items: z.array(z.object({ text: z.string(), row: z.number().nullable(), request_ids: z.array(z.number()), courses: z.array(z.string()) })),
+  /** the AI may read them: key, consent and switch are there */
+  ai: z.boolean(),
+});
+export type UnclearVenues = z.infer<typeof UnclearVenues>;
 
 export const AcceptOut = z.object({
   created: z.array(z.number()),
@@ -485,6 +496,8 @@ export const StudioSummary = z.object({
   weeks: z.array(z.number()).default([]),
   holiday_weeks: z.array(z.number()).default([]),
   readiness: z.string().default("unknown"),
+  /** the data as it was when this summary was made (compare with the pre-check's) */
+  data_version: z.string().default(""),
   estimate_s: Estimate,
   sentence: Text2,
   human_summary: Text2,

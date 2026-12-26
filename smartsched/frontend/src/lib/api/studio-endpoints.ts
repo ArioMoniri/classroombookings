@@ -29,6 +29,7 @@ import {
   type StudioKind,
   StudioMeta,
   StudioSummary,
+  UnclearVenues,
 } from "./studio-schemas";
 
 export class DraftConflictError extends Error {
@@ -146,6 +147,9 @@ export const studioApi = {
     return postWithProgress(`/terms/${termId}/preferences/upload`, fd, Extraction, onProgress, signal);
   },
   /** Pasted e-mail text goes through the NL reader. */
+  unclearVenues: (termId: number, kind: StudioKind) => request(`/terms/${termId}/venue-requests/unclear`, { query: { kind }, schema: UnclearVenues, silent: true }),
+  readUnclearVenues: (termId: number, kind: StudioKind, lang: "tr" | "en") =>
+    request(`/terms/${termId}/venue-requests/unclear/read`, { method: "POST", query: { kind, lang }, schema: Extraction, silent: true }),
   elicit: (termId: number, text: string, lang: "tr" | "en") =>
     request(`/terms/${termId}/elicit`, { method: "POST", body: { text, lang }, schema: Extraction, silent: true }),
   /** No-AI Excel/CSV fallback: without `mapping` → detected columns; with it → proposals. */

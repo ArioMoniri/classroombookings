@@ -17,6 +17,7 @@ import { patchFor, weeksLabel } from "./bulk-change";
 import { focusSoon } from "./focus-after";
 import { changedIn, type FieldGroup } from "./use-class-edit";
 import { useMe } from "@/lib/api/hooks";
+import type { RoomNeed } from "@/lib/api/wave1";
 import { BareButton } from "@/components/shell/bare-button";
 
 export const MODE_KEY: Record<ClassMode, MessageKey> = {
@@ -272,15 +273,27 @@ export function WeeksCell({ row, termWeeks, onSave }: { row: ClassRow; termWeeks
   );
 }
 
-export function RoomsCell({ row, onSave }: { row: ClassRow; onSave: (patch: MeetingPatch) => void }) {
-  const { t } = useI18n();
+const sameSet = (a: readonly (string | number)[], b: readonly (string | number)[]) => a.length === b.length && a.every((x) => b.includes(x));
+
+/** Preferred rooms, and below them what the room must have: the features of the catalogue that carry a solver tag. */
+export function RoomsCell({ row, needs = [], onSave }: { row: ClassRow; needs?: readonly RoomNeed[]; onSave: (patch: MeetingPatch) => void }) {
+  const { t, n } = useI18n();
   const [ids, setIds] = useState<number[]>(row.requested_room_ids);
-  const chips = row.requested_room_codes.length ? row.requested_room_codes : row.requested_building ? [t("studio.slot.block", { b: row.requested_building })] : [];
+  const [tags, setTags] = useState<string[]>(row.requested_tags);
+  const places = row.requested_room_codes.length ? row.requested_room_codes : row.requested_building ? [t("studio.slot.block", { b: row.requested_building })] : [];
+  const chips = [...places, ...needs.filter((x) => row.requested_tags.includes(x.tag)).map((x) => x.label)];
   return (
     <AdaptivePopover
       onOpenChange={(o) => {
-        if (o) setIds(row.requested_room_ids);
-        else if (JSON.stringify(ids) !== JSON.stringify(row.requested_room_ids)) onSave({ requested_room_ids: ids });
+        if (o) {
+          setIds(row.requested_room_ids);
+          setTags(row.requested_tags);
+          return;
+        }
+        const patch: MeetingPatch = {};
+        if (JSON.stringify(ids) !== JSON.stringify(row.requested_room_ids)) patch.requested_room_ids = ids;
+        if (!sameSet(tags, row.requested_tags)) patch.requested_tags = tags;
+        if (Object.keys(patch).length) onSave(patch);
       }}
     >
       <AdaptiveTrigger render={<BareButton className="flex max-w-56 flex-wrap gap-1 rounded px-1 text-left hover:bg-fill-2" aria-label={t("studio.classes.editValue", { field: t("studio.classes.col.rooms"), value: chips.join(", ") || "—" })} data-edit="rooms" />}>
@@ -291,6 +304,23 @@ export function RoomsCell({ row, onSave }: { row: ClassRow; onSave: (patch: Meet
         <p className="text-xs font-medium text-label-2">{t("studio.classes.col.rooms")}</p>
         <SlotEditor field={{ name: "rooms", type: "rooms", param: "requested_room_ids", required: false, ordered: true }} value={ids} onChange={(v) => setIds(Array.isArray(v) ? v.map(Number) : [])} />
         <p className="type-caption text-label-2">{t("studio.classes.roomsHint", { n: row.enrolment ?? 0 })}</p>
+        {needs.length ? (
+          <fieldset className="mt-2 grid gap-1 border-t pt-2" data-testid="room-needs">
+            <legend className="sr-only">{t("studio.classes.needs")}</legend>
+            <p aria-hidden className="text-xs font-medium text-label-2">
+              {t("studio.classes.needs")}
+            </p>
+            <div className="grid max-h-48 overflow-y-auto">
+              {needs.map((x) => (
+                <label key={x.tag} className="flex items-center gap-2 py-1 text-sm pointer-coarse:min-h-11">
+                  <input type="checkbox" checked={tags.includes(x.tag)} onChange={(e) => setTags((v) => (e.target.checked ? [...v, x.tag] : v.filter((y) => y !== x.tag)))} />
+                  <span className="min-w-0 flex-1">{x.label}</span>
+                  <span className={cn("type-caption tabular-nums", x.rooms ? "text-label-2" : "text-status-warning-fg")}>{t("studio.classes.needRooms", { n: n(x.rooms) })}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
       </AdaptiveContent>
     </AdaptivePopover>
   );

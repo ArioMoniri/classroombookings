@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ClassRow, MeetingPatch } from "@/lib/api/studio-schemas";
+import type { RoomNeed } from "@/lib/api/wave1";
 import { useI18n } from "@/lib/i18n/provider";
 import { AdaptiveContent, AdaptivePopover, AdaptiveTrigger } from "./adaptive-popover";
 import { patchFor, pastePlan, type BulkContext, type BulkField } from "./bulk-change";
@@ -17,31 +18,33 @@ import { patchFor, pastePlan, type BulkContext, type BulkField } from "./bulk-ch
 type Room = { id: number; display_name: string; capacity: number; is_bookable: boolean };
 const FIELDS: readonly BulkField[] = ["students", "weeks", "building"];
 
-export function BulkEdit({ rows, rooms, context, open, onOpenChange, pasted, onApply, onPin }: { rows: ClassRow[]; rooms: Room[]; context: BulkContext; open: boolean; onOpenChange: (v: boolean) => void; /** a column pasted on the list itself */ pasted: string | null; onApply: (items: { row: ClassRow; patch: MeetingPatch }[]) => Promise<boolean>; onPin: (roomId: number) => void }) {
+export function BulkEdit({ rows, rooms, needs, context, open, onOpenChange, pasted, onApply, onPin }: { rows: ClassRow[]; rooms: Room[]; /** room features a class can ask for */ needs?: readonly RoomNeed[]; context: BulkContext; open: boolean; onOpenChange: (v: boolean) => void; /** a column pasted on the list itself */ pasted: string | null; onApply: (items: { row: ClassRow; patch: MeetingPatch }[]) => Promise<boolean>; onPin: (roomId: number) => void }) {
   const { t } = useI18n();
   return (
     <AdaptivePopover open={open} onOpenChange={onOpenChange}>
       <AdaptiveTrigger render={<Button size="sm" variant="outline" data-testid="bulk-change" />}>{t("studio.classes.change.open")}</AdaptiveTrigger>
       <AdaptiveContent title={t("studio.classes.change.title", { n: rows.length })} className="w-80">
-        {open ? <BulkForm key={pasted ?? ""} rows={rows} rooms={rooms} context={context} pasted={pasted} onApply={onApply} onPin={onPin} onDone={() => onOpenChange(false)} /> : null}
+        {open ? <BulkForm key={pasted ?? ""} rows={rows} rooms={rooms} needs={needs ?? []} context={context} pasted={pasted} onApply={onApply} onPin={onPin} onDone={() => onOpenChange(false)} /> : null}
       </AdaptiveContent>
     </AdaptivePopover>
   );
 }
 
-function BulkForm({ rows, rooms, context, pasted, onApply, onPin, onDone }: { rows: ClassRow[]; rooms: Room[]; context: BulkContext; pasted: string | null; onApply: (items: { row: ClassRow; patch: MeetingPatch }[]) => Promise<boolean>; onPin: (roomId: number) => void; onDone: () => void }) {
+function BulkForm({ rows, rooms, needs, context, pasted, onApply, onPin, onDone }: { rows: ClassRow[]; rooms: Room[]; needs: readonly RoomNeed[]; context: BulkContext; pasted: string | null; onApply: (items: { row: ClassRow; patch: MeetingPatch }[]) => Promise<boolean>; onPin: (roomId: number) => void; onDone: () => void }) {
   const { t, n } = useI18n();
   const id = useId();
-  const [field, setField] = useState<BulkField | "pin">(() => (pasted !== null ? FIELDS.find((f) => pastePlan(pasted, f, rows, context).items.length) : undefined) ?? "students");
+  const [field, setField] = useState<BulkField | "pin" | "need">(() => (pasted !== null ? FIELDS.find((f) => pastePlan(pasted, f, rows, context).items.length) : undefined) ?? "students");
   const [column, setColumn] = useState(pasted !== null);
   const [value, setValue] = useState("");
   const [text, setText] = useState(pasted ?? "");
   const [busy, setBusy] = useState(false);
   const most = Math.max(0, ...rows.map((r) => r.enrolment ?? 0));
   const fit = rooms.filter((r) => r.is_bookable && r.capacity >= most);
-  const plan = field !== "pin" && column ? pastePlan(text, field, rows, context) : null;
-  const patch = field !== "pin" && !column ? patchFor(field, value, context) : null;
-  const items = plan ? plan.items : patch ? rows.map((row) => ({ row, patch })) : [];
+  const typed = field === "pin" || field === "need" ? null : field;
+  const plan = typed && column ? pastePlan(text, typed, rows, context) : null;
+  const patch = typed && !column ? patchFor(typed, value, context) : null;
+  // a need joins what the class asks for already
+  const items = field === "need" ? (value ? rows.filter((r) => !r.requested_tags.includes(value)).map((row) => ({ row, patch: { requested_tags: [...row.requested_tags, value] } })) : []) : plan ? plan.items : patch ? rows.map((row) => ({ row, patch })) : [];
   const ready = field === "pin" ? value !== "" : items.length > 0;
   const apply = async () => {
     if (field === "pin") {
@@ -68,7 +71,7 @@ function BulkForm({ rows, rooms, context, pasted, onApply, onPin, onDone }: { ro
         <NativeSelect
           value={field}
           onChange={(e) => {
-            setField(e.target.value as BulkField | "pin");
+            setField(e.target.value as BulkField | "pin" | "need");
             setValue("");
           }}
         >
@@ -77,6 +80,7 @@ function BulkForm({ rows, rooms, context, pasted, onApply, onPin, onDone }: { ro
               {t(`studio.classes.change.${f}`)}
             </option>
           ))}
+          {needs.length ? <option value="need">{t("studio.classes.needs")}</option> : null}
           <option value="pin">{t("studio.classes.change.pin")}</option>
         </NativeSelect>
       </label>
@@ -92,6 +96,18 @@ function BulkForm({ rows, rooms, context, pasted, onApply, onPin, onDone }: { ro
             ))}
           </NativeSelect>
           <span className="type-caption text-label-2">{t("studio.classes.change.pinHint", { n: n(most) })}</span>
+        </label>
+      ) : field === "need" ? (
+        <label className="grid gap-1">
+          <span className="text-xs font-medium">{t("studio.classes.needs")}</span>
+          <NativeSelect value={value} onChange={(e) => setValue(e.target.value)} data-testid="bulk-need">
+            <option value="">—</option>
+            {needs.map((x) => (
+              <option key={x.tag} value={x.tag}>
+                {x.label} · {t("studio.classes.needRooms", { n: n(x.rooms) })}
+              </option>
+            ))}
+          </NativeSelect>
         </label>
       ) : (
         <>

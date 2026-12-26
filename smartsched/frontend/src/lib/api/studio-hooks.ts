@@ -11,6 +11,7 @@ export const sk = {
   summary: (termId: number, kind: StudioKind) => ["studio", termId, kind, "summary"] as const,
   classes: (termId: number, kind: StudioKind) => ["studio", termId, kind, "classes"] as const,
   rules: (termId: number, kind: StudioKind) => ["studio", termId, kind, "rules"] as const,
+  unclearVenues: (termId: number, kind: StudioKind) => ["studio", termId, kind, "unclear-venues"] as const,
   meta: ["studio-meta"] as const,
   presets: (kind: StudioKind) => ["presets", kind] as const,
 };
@@ -27,6 +28,7 @@ export function useStudioSummary(termId: number | undefined, kind: StudioKind, v
     queryFn: () => api.studio.summary(termId ?? 0, kind),
     enabled: termId !== undefined && version !== undefined,
     placeholderData: (prev) => prev,
+    refetchOnWindowFocus: true, // back from the rooms page: shows whether the pre-check is out of date
   });
 }
 export function useStudioClasses(termId: number | undefined, kind: StudioKind) {
@@ -34,6 +36,9 @@ export function useStudioClasses(termId: number | undefined, kind: StudioKind) {
 }
 export function useStudioRules(termId: number | undefined, kind: StudioKind) {
   return useQuery({ queryKey: sk.rules(termId ?? 0, kind), queryFn: () => api.studio.rules(termId ?? 0, kind), enabled: termId !== undefined, placeholderData: (prev) => prev });
+}
+export function useUnclearVenues(termId: number, kind: StudioKind) {
+  return useQuery({ queryKey: sk.unclearVenues(termId, kind), queryFn: () => api.studio.unclearVenues(termId, kind), staleTime: 60_000, retry: false });
 }
 export function usePresets(kind: StudioKind) {
   return useQuery({ queryKey: sk.presets(kind), queryFn: () => api.presets.list(kind) });

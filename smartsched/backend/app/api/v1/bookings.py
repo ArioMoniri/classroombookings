@@ -431,6 +431,14 @@ async def room_detail(room_id: int, db: DB, access: Acc) -> dict[str, Any]:
     return await _room_info(db, room)
 
 
+async def _bookable_term(db: DB, access: Access, d: date) -> bool:
+    try:
+        await cal.resolve_term(db, d, None, view_all=access.can("system.view_all_sessions"))
+    except cal.CalendarError:
+        return False
+    return True
+
+
 @router.get("/dates")
 async def dates(
     db: DB,
@@ -442,6 +450,9 @@ async def dates(
     """Date picker data (CRBS ``Bookings::filter('date')``): each date with its timetable week (colours),
     holiday and whether it is open for bookings; at most one term's range."""
     t = await svc.today(db)
+    if term_id is None and from_ is None and to is None and not await _bookable_term(db, access, t):
+        # #162: "what day is it?" has an answer between two terms, too (my bookings, a room's booking list)
+        return {"term_id": None, "today": t.isoformat(), "next_open": None, "weeks": [], "dates": []}
     try:
         # #10: with a term_id the date (``from`` or today) is a hint clamped into the term, never a refusal; without
         # one the date must be covered by a term (409 in both languages)

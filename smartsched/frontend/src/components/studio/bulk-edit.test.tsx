@@ -95,3 +95,18 @@ describe("weeks of one class", () => {
     expect(onSave).toHaveBeenCalledWith({ weeks: [1, 2, 6] });
   });
 });
+
+describe("a room need for the selected classes", () => {
+  it("joins what each class asks for already and leaves out the classes that have it", async () => {
+    const asks = (r: ClassRow, tags: string[]) => ({ ...r, requested_tags: tags }) as ClassRow;
+    const mine = [asks(rows[0], ["PC"]), asks(rows[1], ["SOFTWARE:JASP"]), asks(rows[2], [])];
+    const p = panel({ rows: mine, needs: [{ tag: "SOFTWARE:JASP", label: "Yazılım: JASP", rooms: 1 }] });
+    await userEvent.selectOptions(screen.getByLabelText("What to change"), "need");
+    await userEvent.selectOptions(screen.getByTestId("bulk-need"), "SOFTWARE:JASP");
+    await userEvent.click(screen.getByRole("button", { name: "Apply to 2 classes" }));
+    expect(p.onApply).toHaveBeenCalledWith([
+      { row: mine[0], patch: { requested_tags: ["PC", "SOFTWARE:JASP"] } },
+      { row: mine[2], patch: { requested_tags: ["SOFTWARE:JASP"] } },
+    ]);
+  });
+});

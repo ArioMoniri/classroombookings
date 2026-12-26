@@ -15,7 +15,8 @@ turned into plain-language TR/EN items with structured fixes that apply **into t
   :func:`app.services.diagnosis_fixes.parse_option` like the run-report fixes.
 
 The last result is stored on the draft (``last_precheck``) so ``POST .../precheck/fix`` applies exactly
-the option the planner saw.
+the option the planner saw. It carries the draft version and the data version (``draft_cache``) it was
+computed on: after any other edit of the classes, rooms, rules or holidays it does not count any more.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.importers.normalize import PERIODS
 from app.models import ConstraintRow, ExamRequest, Instructor, Room, StudioDraft, User
+from app.services import room_needs
 from app.services import settings_service as ss
 from app.services import studio as st
 from app.services.diagnosis_fixes import parse_option
@@ -122,10 +124,12 @@ class _Ctx:
         instructors: dict[int, str],
         display: dict[str, str] | None = None,
         names: dict[int, str] | None = None,
+        needs: dict[str, str] | None = None,
     ) -> None:
         self.din = din
         self.display = display or {}
         self.names = names or {}  # room id -> display name (every room, also ones without capacity)
+        self.needs = needs or {}  # solver tag -> the name of the room feature
         self.events = {e.id: e for e in din.inp.events}
         self.rooms = rooms_by_id
         self.instructors = instructors
@@ -134,6 +138,9 @@ class _Ctx:
     def label(self, eid: int) -> str:
         e = self.events.get(eid)
         return e.label if e else f"#{eid}"
+
+    def need(self, tag: str) -> str:
+        return self.needs.get(tag, tag)
 
     def requests(self, eid: int) -> list[int]:
         return list(self.din.members.get(eid, [eid]))
@@ -287,12 +294,13 @@ def _from_diagnosis(ctx: _Ctx, d: sm.Diagnosis) -> dict[str, Any]:
         if reason == "tags":
             group = "room_tags"
             missing = {str(t) for t in prm.get("missing_tags") or []}
-            tags = ", ".join(sorted(missing))
+            tags = ", ".join(ctx.need(t) for t in sorted(missing))
             message = _t(
                 f"{lab} {tags} özellikli bir derslik istiyor ama hiçbir derslikte bu özellik yok.",
-                f"{lab} needs a room tagged {tags}, but no room has that tag.",
+                f"{lab} needs a room with {tags}, but no room has it.",
             )
-            if not ctx.exam:
+            # an accessibility need is no preference of the planner: leaving it out is not offered (policy Q4)
+            if not ctx.exam and not missing & room_needs.ACCESS_TAGS:
                 fixes.append(
                     _fix(
                         "drop_tag",
@@ -480,7 +488,9 @@ def _from_diagnosis(ctx: _Ctx, d: sm.Diagnosis) -> dict[str, Any]:
                 "the planner's room is kept.",
             )
         else:
-            tags = ", ".join(str(t) for t in [*(prm.get("missing_tags") or []), *(prm.get("forbidden_tags") or [])])
+            tags = ", ".join(
+                ctx.need(str(t)) for t in [*(prm.get("missing_tags") or []), *(prm.get("forbidden_tags") or [])]
+            )
             message = _t(
                 f"{lab} {rooms} dersliğine kilitli ama derslik özellikleri uymuyor ({tags}); derslik korunur.",
                 f"{lab} is locked to {rooms}, whose tags don't match ({tags}); the room is kept.",
@@ -712,7 +722,10 @@ async def run_precheck(session: AsyncSession, draft: StudioDraft) -> dict[str, A
     instructors = {i.id: i.full_name for i in (await session.execute(select(Instructor))).scalars()}
     all_rooms = list((await session.execute(select(Room))).scalars())
     display = {r.code: r.display_name for r in all_rooms}
-    ctx = _Ctx(din, {r.id: r for r in inp.rooms}, instructors, display, {r.id: r.display_name for r in all_rooms})
+    names = await room_needs.labels(session)
+    ctx = _Ctx(
+        din, {r.id: r for r in inp.rooms}, instructors, display, {r.id: r.display_name for r in all_rooms}, names
+    )
     items: list[dict[str, Any]] = []
     if inp.events:
         if has_windows(inp):  # exams with a date window: checked on the calendar they may use
@@ -776,9 +789,11 @@ async def run_precheck(session: AsyncSession, draft: StudioDraft) -> dict[str, A
         "estimate_s": est,
         "summary": summary,
         "duration_s": round(time.perf_counter() - t0, 3),
+        "data_version": din.data_version,
     }
     draft.last_precheck = {
         "version": draft.version,
+        "data": din.data_version,
         "readiness": readiness,
         "computed_at": datetime.now(UTC).isoformat(),
         "items": {it["id"]: {"fixes": it["fixes"], "group": it["group"]} for it in items},
@@ -811,15 +826,21 @@ async def apply_fix(
     if write_through and not confirm:
         raise st.StudioError(428, "write_through changes the term's data for everyone: send confirm=true")
     pre = draft.last_precheck or {}
-    if item_id not in (pre.get("items") or {}):
+    seen = _find_fix(pre, item_id, option)
+    data = (await st.build_draft_input(session, draft)).data_version
+    if item_id not in (pre.get("items") or {}) or not st.precheck_is_current(draft, data):
+        # classes, rooms, rules or holidays were edited since (elsewhere, too): the stored fixes are not offered any
+        # more; the same fix is applied only when the new pre-check still says exactly the same (MINOR 9)
         await run_precheck(session, draft)
         pre = draft.last_precheck or {}
     item = (pre.get("items") or {}).get(item_id)
     if item is None:
         raise st.StudioError(404, "pre-check item not found (the plan changed); run the pre-check again")
-    fix = next((f for f in item["fixes"] if f["option"] == option), None)
+    fix = _find_fix(pre, item_id, option)
     if fix is None:
         raise st.StudioError(404, f"option {option!r} not offered for this item")
+    if seen is not None and seen["action"] != fix["action"]:
+        raise st.StudioError(409, {"message": "the classes, rooms or rules changed since the pre-check was run"})
     if fix.get("admin_only") and user.role != "ADMIN":
         raise st.StudioError(403, "only an ADMIN can apply this fix")
     action = fix["action"]
@@ -863,6 +884,11 @@ async def apply_fix(
         "label": fix["label"],
         "scope": scope,
     }
+
+
+def _find_fix(pre: dict[str, Any], item_id: str, option: str) -> dict[str, Any] | None:
+    item = (pre.get("items") or {}).get(item_id) or {}
+    return next((f for f in item.get("fixes") or [] if f["option"] == option), None)
 
 
 def _pin_overrides(draft: StudioDraft, request_ids: list[int], patch: dict[str, Any], unlock: bool) -> None:

@@ -13,11 +13,12 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy import select
 
-from app.api.deps import DB, CurrentAccess, require_permission
+from app.api.deps import DB, CurrentAccess, Planner, require_permission
 from app.models import RoomCustomField, User
 from app.models.catalog import Room
 from app.schemas.features import BulkReport, FeatureDeleteOut, FeatureIn, FeatureOut, RoomFeaturesOut
 from app.services import bookings as booking_svc
+from app.services import room_needs as needs
 from app.services import rooms_features as feat
 
 router = APIRouter(prefix="/room-admin", tags=["room-features"])
@@ -180,3 +181,10 @@ async def facets(db: DB, access: CurrentAccess) -> list[dict[str, Any]]:
     if await feat.ensure_tag_features(db):  # A-11: imported room tags become yes/no facets
         await db.commit()
     return await feat.facets(db, rooms, include_private=admin)
+
+
+@facets_router.get("/rooms/needs")
+async def room_needs_list(db: DB, _: Planner) -> list[dict[str, Any]]:
+    """What a class can ask of its room (``requested_tags``): the features with a solver tag, one entry per option of
+    a choice feature, with the number of bookable rooms that meet each."""
+    return await needs.needs_with_rooms(db)

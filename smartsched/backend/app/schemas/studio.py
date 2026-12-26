@@ -122,6 +122,7 @@ class ClassRow(BaseModel):
     definitive_room_ids: list[int] = []
     definitive_room_codes: list[str] = []
     requested_room_count: int | None = None  # exams
+    requested_venue_text: str | None = None  # exams: the venue cell as written in the list
     status: str
     locked: bool = False
     instructors: list[str] = []
@@ -234,6 +235,8 @@ class PrecheckOut(BaseModel):
     estimate_s: dict[str, Any]
     summary: Text2
     duration_s: float
+    #: the data the check ran on (same key in the summary: different = classes, rooms or rules changed since)
+    data_version: str = ""
 
 
 class FixIn(BaseModel):

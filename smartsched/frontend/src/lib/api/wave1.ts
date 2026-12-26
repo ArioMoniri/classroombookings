@@ -45,6 +45,9 @@ export type FeatureKind = (typeof FEATURE_KINDS)[number];
 export const FEATURE_CATEGORIES = ["av", "seating", "accessibility", "lab", "other"] as const;
 export type FeatureCategory = (typeof FEATURE_CATEGORIES)[number];
 
+/** What a class can ask of its room (`requested_tags`): a catalogue feature with a solver tag, or one option of it. */
+export const RoomNeed = z.object({ tag: z.string(), label: z.string(), category: z.string().nullish(), rooms: z.number() });
+export type RoomNeed = z.infer<typeof RoomNeed>;
 export const Feature = z.object({
   id: z.number(),
   name: z.string(),
@@ -436,6 +439,7 @@ export const wave1 = {
   features: {
     list: () => get("/room-admin/features", z.array(Feature)),
     facets: () => get("/rooms/facets", z.array(Feature)),
+    needs: () => get("/rooms/needs", z.array(RoomNeed)),
     create: (body: FeatureIn) => send("POST", "/room-admin/features", body, Feature),
     update: (id: number, body: FeatureIn, confirm = false) => send("PUT", `/room-admin/features/${id}`, body, Feature, { confirm: confirm || undefined }),
     remove: (id: number, confirm = false) => send("DELETE", `/room-admin/features/${id}`, undefined, z.object({ deleted: z.number(), impact: Impact.nullish() }), { confirm: confirm || undefined }),
@@ -493,6 +497,7 @@ export const wave1 = {
 export const w1Keys = {
   features: ["w1", "features"] as const,
   facets: ["w1", "facets"] as const,
+  needs: ["w1", "features", "needs"] as const,
   roomFeatures: (id: number) => ["w1", "room-features", id] as const,
   recent: ["w1", "find-recent"] as const,
   inbox: (status: string) => ["w1", "approvals", "inbox", status] as const,
@@ -511,6 +516,7 @@ export const FEATURE_KEYS: QueryKey[] = [["w1", "features"], w1Keys.facets, ["w1
 
 export const useFeatures = (enabled = true) => useQuery({ queryKey: w1Keys.features, queryFn: wave1.features.list, enabled, retry: false });
 export const useFacets = (enabled = true) => useQuery({ queryKey: w1Keys.facets, queryFn: wave1.features.facets, enabled, retry: false, staleTime: 60_000 });
+export const useRoomNeeds = (enabled = true) => useQuery({ queryKey: w1Keys.needs, queryFn: wave1.features.needs, enabled, retry: false, staleTime: 60_000 });
 export const useRoomFeatures = (roomId: number | null) =>
   useQuery({ queryKey: w1Keys.roomFeatures(roomId ?? 0), queryFn: () => wave1.features.roomValues(roomId ?? 0), enabled: roomId !== null, retry: false });
 export const useRecentSearches = (enabled = true) => useQuery({ queryKey: w1Keys.recent, queryFn: wave1.find.recent, enabled, retry: false, staleTime: 30_000 });

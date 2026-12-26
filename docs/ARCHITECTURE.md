@@ -104,7 +104,7 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 
 <!-- AUTO:migrations -->
 
-49 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0053_user_departments`**. A new migration goes on top of it (`alembic heads` must print one line).
+50 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0054_room_option_tags`**. A new migration goes on top of it (`alembic heads` must print one line).
 
 | # | Revision | Revises | Summary (first line of the docstring) |
 |---:|---|---|---|
@@ -157,6 +157,7 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 | 47 | `0051_rls_links` | `0050_user_theme` | Row-level security on the link tables (ROADMAP "R4, R5"; docs/SECURITY.md §4, app/core/rls.py) |
 | 48 | `0052_import_undo` | `0051_rls_links` | Undo of the last workbook import (ROADMAP RF-13; app/services/import_undo.py) |
 | 49 | `0053_user_departments` | `0052_import_undo` | Further departments of an account (academician needs Q11; app/services/department_scope.py) |
+| 50 | `0054_room_option_tags` | `0053_user_departments` | One solver tag per option of a choice feature (P19-T5; app/services/room_needs.py) |
 
 <!-- /AUTO:migrations -->
 

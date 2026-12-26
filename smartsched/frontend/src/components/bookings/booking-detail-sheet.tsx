@@ -40,6 +40,7 @@ import { useMyRequests } from "@/lib/api/wave1";
 import { bookingErrorMessage } from "./booking-errors";
 import type { DateFormatter } from "./date-format";
 import { useIsPhone } from "./use-is-phone";
+import { RefusedDay } from "./refused-day";
 import { cellSelector, focusAfter } from "./focus-after";
 import { bookedOnBehalfBy } from "./my-bookings-model";
 import { DateField } from "@/components/ui/date-field";
@@ -343,7 +344,7 @@ function EditForm({ booking: b, fmt, onDone }: { booking: BookingDetail; fmt: Da
   const users = useBookingUsers(canPickUser);
   const rooms = useQuery({ queryKey: ["crbs", "booking-rooms"], queryFn: () => crbs.bookings.rooms(), enabled: f.room, retry: false });
   const periodsGrid = useBookingGrid({ display: "room", date, room_id: Number(roomId) }, f.period);
-  const periods = periodsGrid.data?.periods ?? [];
+  const periods = (!periodsGrid.isError && periodsGrid.data?.periods) || [];
 
   const body = () => {
     const out: Parameters<typeof crbs.bookings.update>[2] = {};
@@ -396,6 +397,7 @@ function EditForm({ booking: b, fmt, onDone }: { booking: BookingDetail; fmt: Da
               </option>
             ))}
           </SelectField>
+          <RefusedDay error={periodsGrid.error} day={date} onDay={f.date ? setDate : undefined} />
         </Field>
       ) : null}
       {f.room ? (
