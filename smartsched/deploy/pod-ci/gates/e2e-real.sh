@@ -121,6 +121,10 @@ try:
 except Exception:
     sys.exit(1)' >/dev/null 2>&1
 }
+# a second attempt of the same run has the same names: remove what an interrupted first attempt left (run #256: its
+# smtp container was still up, `docker run --name` refused the name and the shard ended after 2 s)
+docker rm -f "$idp" "$backend" "$empty" "$smtp" >/dev/null 2>&1 || true
+docker network rm "$net" >/dev/null 2>&1 || true
 docker network create --label "smartsched-ci.run=${RUN_TAG}" "$net" >/dev/null
 section "backend with the Bahar fixtures"
 docker run -d "${docker_common[@]}" --memory "$BACKEND_MEMORY" --memory-swap "$BACKEND_MEMORY" \
