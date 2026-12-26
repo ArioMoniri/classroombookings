@@ -44,6 +44,8 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
   const { t, n, locale } = useI18n();
   const diff = importDiff(job);
   const [choice, setChoice] = useState<OnConflict>(diff?.on_conflict === "take" ? "take" : "keep");
+  /** conflicts answered on their own, against the import's keep / take */
+  const [answers, setAnswers] = useState<Record<string, OnConflict>>({});
   const [advanced, setAdvanced] = useState(false);
   const [showRows, setShowRows] = useState(false);
   const [showWarnings, setShowWarnings] = useState(false);
@@ -69,6 +71,11 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
   const canChoose = CONFLICT_KINDS.has(job.kind) && (diff?.conflicts_total ?? 0) > 0;
   const original: OnConflict = diff?.on_conflict === "take" ? "take" : "keep";
 
+  const answer = (c: { choice?: string | null }): OnConflict => (canChoose ? ((c.choice && answers[c.choice]) || choice) : "keep");
+  // records whose every edit stays / with a value from the file; conflicts past the listed rows follow the general choice
+  const differ = conflicts.filter((r) => r.conflicts.length && r.conflicts.some((c) => answer(c) === "take") !== (choice === "take")).length;
+  const takenRows = canChoose ? (choice === "take" ? (totals?.conflict ?? 0) - differ : differ) : 0;
+
   const bigArchives = diff && !applied ? largeArchives(diff) : [];
   const apply = async () => {
     setConfirmArchive(false);
@@ -76,7 +83,7 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
     setError(null);
     try {
       // null: the preview's own choice; only a changed choice is sent
-      const out = await importPreviewApi.apply(job.id, canChoose && choice !== original ? choice : null);
+      const out = await importPreviewApi.apply(job.id, canChoose && choice !== original ? choice : null, canChoose ? answers : {});
       onApplied(out);
     } catch (e) {
       setError(serverMessage(e, locale) ?? t("glass.import.failed"));
@@ -122,7 +129,8 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
               ) : null}
               {sentence("rf.preview.created", totals.create)}
               {sentence("rf.preview.updated", totals.update)}
-              {sentence(choice === "take" && canChoose ? "rf.preview.taken" : "rf.preview.kept", totals.conflict)}
+              {sentence("rf.preview.kept", totals.conflict - takenRows)}
+              {sentence("rf.preview.taken", takenRows)}
               {sentence("rf.preview.unchanged", totals.unchanged)}
             </ul>
             <ul className="divide-y divide-hairline rounded-xl edge-hairline">
@@ -159,8 +167,26 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
                       <span className="type-callout font-medium text-label-1">
                         {t(entityLabelKey(r.entity))} · <span className="font-mono type-footnote text-label-2">{r.key ?? r.id}</span>
                       </span>
-                      <span className={cn("inline-flex h-6 items-center rounded-full px-2 type-caption font-medium", choice === "take" && canChoose ? "bg-status-warning text-status-warning-fg" : "bg-tint-soft text-tint-text")}>
-                        {choice === "take" && canChoose ? t("rf.preview.takenTag") : t("rf.preview.keptTag")}
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className={cn("inline-flex h-6 items-center rounded-full px-2 type-caption font-medium", answer(c) === "take" ? "bg-status-warning text-status-warning-fg" : "bg-tint-soft text-tint-text")} aria-live="polite">
+                          {answer(c) === "take" ? t("rf.preview.takenTag") : t("rf.preview.keptTag")}
+                        </span>
+                        {canChoose && !applied && c.choice ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="pointer-coarse:min-h-11"
+                            aria-label={`${t(answer(c) === "take" ? "rf.preview.keepOne" : "rf.preview.takeOne")}: ${r.key ?? r.id}, ${t(fieldLabelKey(c.field))}`}
+                            onClick={() => {
+                              const key = c.choice as string;
+                              const next = answer(c) === "take" ? "keep" : "take";
+                              setAnswers(({ [key]: _, ...rest }) => (next === choice ? rest : { ...rest, [key]: next }));
+                            }}
+                            data-testid={`import-conflict-switch-${ri}-${ci}`}
+                          >
+                            {t(answer(c) === "take" ? "rf.preview.keepOne" : "rf.preview.takeOne")}
+                          </Button>
+                        ) : null}
                       </span>
                     </div>
                     <p className="mt-1 type-footnote text-label-2">{t(fieldLabelKey(c.field))}</p>
@@ -234,7 +260,7 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
                   ] as const
                 ).map(([v, label, hint]) => (
                   <label key={v} className="flex min-h-11 cursor-pointer items-start gap-3 py-1">
-                    <input type="radio" name={`${advId}-oc`} value={v} checked={choice === v} onChange={() => setChoice(v)} className="mt-1 size-4 accent-(--tint)" aria-labelledby={`${advId}-${v}-l`} aria-describedby={`${advId}-${v}`} />
+                    <input type="radio" name={`${advId}-oc`} value={v} checked={choice === v} onChange={() => { setChoice(v); setAnswers({}); }} className="mt-1 size-4 accent-(--tint)" aria-labelledby={`${advId}-${v}-l`} aria-describedby={`${advId}-${v}`} />
                     <span>
                       <span id={`${advId}-${v}-l`} className="block type-callout font-medium text-label-1">{t(label)}</span>
                       <span id={`${advId}-${v}`} className="block type-footnote text-label-2">{t(hint)}</span>

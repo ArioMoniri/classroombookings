@@ -10,6 +10,7 @@ from app.core.db import get_session_factory
 from app.core.security import hash_password
 from app.models import (
     Assignment,
+    AuditEvent,
     Block,
     Building,
     Course,
@@ -470,3 +471,171 @@ async def test_saved_views_crud_and_sharing(client):
     assert (await client.delete(f"/api/v1/views/{mine['id']}", headers=hp)).status_code == 404
     async with get_session_factory()() as s:
         assert (await s.execute(select(User).where(User.email == "planner@example.com"))).scalar_one().role == "PLANNER"
+
+
+async def _add_joint(ids: dict[str, int], *, size: int = 30) -> dict[str, int]:
+    """The same BME 419 lecture listed once more for a second programme (one lesson, two list rows)."""
+    async with get_session_factory()() as s:
+        first = await s.get(MeetingRequest, ids["mr_bme"])
+        assert first is not None
+        sec = await s.get(Section, first.section_id)
+        assert sec is not None
+        old = await s.get(Program, sec.program_id)
+        assert old is not None
+        prog = Program(faculty_id=old.faculty_id, name="Elektrik Mühendisliği", canonical_name="ee-test")
+        s.add(prog)
+        await s.flush()
+        twin = Section(
+            term_id=sec.term_id, course_id=sec.course_id, program_id=prog.id, label="1", class_year=3, enrolment=size,
+            source_key="BME 419|ee|1", source_row={},
+        )  # fmt: skip
+        s.add(twin)
+        await s.flush()
+        mr = MeetingRequest(
+            section_id=twin.id, day=3, start_period=7, end_period=9, weeks=ALL, status="LOCKED",
+            definitive_room_ids=[ids["A204"]], source_row_index=500, source_key="PL:2026-TEST:BME 419#1",
+        )  # fmt: skip
+        s.add(mr)
+        await s.flush()
+        row = Assignment(
+            run_id=ids["run"], meeting_request_id=mr.id, weeks=ALL, day=3, start_period=7, end_period=9,
+            room_ids=[ids["A204"]],
+        )  # fmt: skip
+        s.add(row)
+        await s.commit()
+        return {**ids, "twin": row.id}
+
+
+async def test_joint_lecture_moves_with_its_partner_in_one_action(client):
+    h = await login(client)
+    ids = await _add_joint(await _seed(), size=20)
+    base = f"/api/v1/runs/{ids['run']}"
+    idx = (await client.get(f"{base}/calendar-index", headers=h)).json()
+    joint = {a["id"]: a["joint"] for a in idx["assignments"]}
+    assert joint[ids["bme"]] == [ids["twin"]] and joint[ids["twin"]] == [ids["bme"]] and joint[ids["eng"]] == []
+    move = {"aid": ids["bme"], "day": 5, "start_period": 3, "room_ids": [ids["C201"]], "together": True}
+    body = {k: v for k, v in move.items() if k != "aid"}
+    pre = (await client.post(f"{base}/assignments/{ids['bme']}/move-preview", json=body, headers=h)).json()
+    assert [i["aid"] for i in pre["items"]] == [ids["bme"], ids["twin"]]
+    assert not {i["code"] for it in pre["items"] for i in it["hard"]} & {"batch_overlap", "room_overlap", "capacity"}
+    # the week-scoped move takes only that week of both groups along, and one undo token restores both
+    out = (
+        await client.post(
+            f"{base}/assignments/bulk-move",
+            json={"moves": [{**move, "scope": "week", "week": 7}], "force": True, "reason": "ortak ders birlikte"},
+            headers=h,
+        )
+    ).json()
+    assert out["applied"] and [i["weeks"] for i in out["items"]] == [[7], [7]]
+    assert len(out["undo"]["delete_ids"]) == 2
+    back = await client.post(f"{base}/assignments/restore", json=out["undo"], headers=h)
+    assert sorted(back.json()["restored"]) == sorted([ids["bme"], ids["twin"]])
+    # both groups selected in one move: still one lecture, never two classes in the same room
+    both = [move, {**move, "aid": ids["twin"]}]
+    dry = (await client.post(f"{base}/assignments/bulk-move", json={"moves": both, "dry_run": True}, headers=h)).json()
+    assert len(dry["items"]) == 2 and not any(i["code"] == "batch_overlap" for it in dry["items"] for i in it["hard"])
+
+
+async def test_joint_lecture_needs_seats_for_every_group(client):
+    h = await login(client)
+    ids = await _add_joint(await _seed(), size=30)
+    base = f"/api/v1/runs/{ids['run']}"
+    q = {"day": 5, "start_period": 3, "end_period": 5, "exclude_assignment_id": ids["bme"]}
+    alone = (await client.get(f"{base}/free-rooms", params=q, headers=h)).json()
+    joint = (await client.get(f"{base}/free-rooms", params={**q, "together": True}, headers=h)).json()
+    assert (alone["size"], joint["size"]) == (102, 132)
+    assert {r["code"]: r["status"] for r in joint["rooms"]}["C 201"] == "too_small"
+    r = (
+        await client.post(
+            f"{base}/assignments/{ids['bme']}/move-preview",
+            json={"day": 5, "start_period": 3, "room_ids": [ids["C201"]], "together": True},
+            headers=h,
+        )
+    ).json()
+    caps = [i["text"]["tr"] for it in r["items"] for i in it["hard"] if i["code"] == "capacity"]
+    assert caps == ["132 öğrenci 126 kişilik C 201'e sığmaz"]
+
+
+async def test_class_history_lists_changes_and_what_undoes_them(client):
+    h = await login(client)
+    ids = await _add_joint(await _seed(), size=20)
+    base = f"/api/v1/runs/{ids['run']}"
+    async with get_session_factory()() as s:
+        req = (await s.get(Assignment, ids["bme"])).meeting_request_id
+    url = f"/api/v1/terms/{ids['term']}/classes/{req}?run_id={ids['run']}"
+    before = (await client.get(url, headers=h)).json()
+    assert before["edits"] == []
+    move = {"aid": ids["bme"], "day": 5, "start_period": 3, "room_ids": [ids["C201"]], "together": True}
+    body = {"moves": [{**move, "scope": "week", "week": 7}], "force": True, "reason": "ortak ders birlikte"}
+    assert (await client.post(f"{base}/assignments/bulk-move", json=body, headers=h)).json()["applied"]
+    rooms = {"requested_room_ids": [ids["C201"]]}
+    r = await client.put(f"/api/v1/requests/meetings/{req}", json=rooms, headers=h)
+    assert r.status_code == 200, r.text
+    wish, moved = (await client.get(url, headers=h)).json()["edits"]
+    assert (wish["kind"], wish["field"], wish["to_text"]) == ("request", "requested_room_ids", "C 201")
+    assert (moved["kind"], moved["to"]["day"], moved["to"]["weeks"]) == ("move", 5, [7])
+    # the partner's rows come back with it: two rows restored, two split rows removed
+    assert ids["twin"] in [x["id"] for x in moved["undo"]["snapshots"]] and len(moved["undo"]["delete_ids"]) == 2
+    back = await client.post(f"{base}/assignments/restore", json=moved["undo"], headers=h)
+    assert sorted(back.json()["restored"]) == sorted([ids["bme"], ids["twin"]])
+    r = await client.put(f"/api/v1/requests/meetings/{req}", json=wish["undo_request"], headers=h)
+    assert r.status_code == 200, r.text
+    after = (await client.get(url, headers=h)).json()
+    assert after["row"]["placement"] == before["row"]["placement"]
+    assert after["row"]["req"]["room_ids"] == before["row"]["req"]["room_ids"]
+    # what has been undone is history only: no second undo of the same change
+    old = [e for e in after["edits"] if e["event_id"] in (wish["event_id"], moved["event_id"])]
+    assert old and all(e["undo"] is None and e["undo_request"] is None for e in old)
+
+
+async def test_dashboard_change_against_the_previously_published_run(client):
+    h = await login(client)
+    ids = await _seed()
+    dash = f"/api/v1/dashboard?term_id={ids['term']}&week=3"
+    # a second plan: BME 419 sits in ENG 102's room at the same time (a clash), the lab is missing
+    async with get_session_factory()() as s:
+        old = await s.get(ScheduleRun, ids["run"])
+        assert old is not None
+        run2 = ScheduleRun(term_id=old.term_id, kind="COURSE", horizon="TERM", status="FEASIBLE", params={}, stats={})
+        s.add(run2)
+        old.is_active = True
+        await s.flush()
+        for aid in ("bme", "eng"):
+            a = await s.get(Assignment, ids[aid])
+            assert a is not None
+            s.add(
+                Assignment(
+                    run_id=run2.id,
+                    meeting_request_id=a.meeting_request_id,
+                    weeks=ALL,
+                    day=a.day,
+                    start_period=a.start_period,
+                    end_period=a.end_period,
+                    room_ids=[ids["A101"]],
+                )  # fmt: skip
+            )
+        await s.commit()
+        new_id = run2.id
+    first = (await client.get(dash, headers=h)).json()
+    assert first["since_previous"] is None  # nothing was published before the first plan
+    async with get_session_factory()() as s:
+        old, new = await s.get(ScheduleRun, ids["run"]), await s.get(ScheduleRun, new_id)
+        assert old is not None and new is not None
+        old.is_active = False
+        await s.flush()
+        new.is_active = True
+        s.add(
+            AuditEvent(
+                action="run.activate",
+                entity_type="run",
+                entity_id=str(new_id),
+                term_id=ids["term"],
+                before={"active_run_id": ids["run"]},
+                after={"active_run_id": new_id},
+            )  # fmt: skip
+        )
+        await s.commit()
+    d = (await client.get(dash, headers=h)).json()
+    assert d["since_previous"]["run_id"] == ids["run"]
+    assert d["since_previous"]["conflicts"] == d["conflicts"] - first["conflicts"] > 0
+    assert d["since_previous"]["utilisation"] < 0

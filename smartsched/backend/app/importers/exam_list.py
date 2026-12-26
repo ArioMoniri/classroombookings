@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date as date_
 from datetime import datetime, time
@@ -17,7 +18,7 @@ from app.importers.adopt import is_hand_made, seed_snapshot
 from app.importers.catalog import Catalog
 from app.importers.exam_identity import ExamKeys, facts, match_exams, needs_new_key, rekey_file_rules
 from app.importers.identity import TIME_SHADOW, plain
-from app.importers.planning_list import _META, _merge, _program_key
+from app.importers.planning_list import _META, _merge, _program_key, conflict_outcome
 from app.importers.preference_rules import TextCell, sync_text_preferences
 from app.importers.report import ImportReport
 from app.importers.settings import importer_settings
@@ -183,6 +184,7 @@ async def import_exam_list(
     term_name: str | None = None,
     term_kind: str = "FINAL",
     on_conflict: str = "keep",
+    choices: Mapping[str, str] | None = None,
 ) -> ImportReport:
     """Import / re-import an exam list. Rows are matched by course, programme, date and
     occurrence (:mod:`app.importers.exam_identity`); what an admin edited since the previous
@@ -345,7 +347,7 @@ async def import_exam_list(
                 changed = _merge(ex, fields, None, take, conflicts, ctx)
                 to_snapshot.append((ex, fields))
             else:
-                changed = _merge(ex, fields, snap, take, conflicts, ctx)
+                changed = _merge(ex, fields, snap, take, conflicts, ctx, choices)
                 snap.values = {**_snapshot_values(fields), **(snap.values or {})}  # partial (AI / precheck) rows grow
             if changed:
                 report.updated["exam_requests"] += 1
@@ -375,7 +377,7 @@ async def import_exam_list(
     if conflicts:
         report.warn(
             f"{len(conflicts)} field(s) edited by a planner were also changed by the file: "
-            + ("the file's values were taken" if take else "the planner's edits were kept (see extra.conflicts)")
+            + conflict_outcome(conflicts)
         )
     # the venue cell's wishes the request fields cannot carry (avoid / building sets / features): soft rules
     # (preference_rules); furniture wishes without a room feature are reported as unparsed

@@ -1,7 +1,7 @@
 "use client";
 
 import { Lock, LockOpen, RotateCcw } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { NativeSelect } from "@/components/common/native-select";
 import { Button, IconButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { PERIODS, dayName } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { SlotEditor } from "./slot-picker";
+import { patchFor, weeksLabel } from "./bulk-change";
 import { focusSoon } from "./focus-after";
 import { changedIn, type FieldGroup } from "./use-class-edit";
 import { useMe } from "@/lib/api/hooks";
@@ -201,6 +202,49 @@ export function DayTimeCell({ row, onSave }: { row: ClassRow; onSave: (patch: Me
             {t("common.save")}
           </Button>
         </div>
+      </AdaptiveContent>
+    </AdaptivePopover>
+  );
+}
+
+/** "1–14" → a text field that reads "1-7, 9" (Enter saves). */
+export function WeeksCell({ row, termWeeks, onSave }: { row: ClassRow; termWeeks: readonly number[]; onSave: (patch: MeetingPatch) => void }) {
+  const { t } = useI18n();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const label = weeksLabel(row.weeks);
+  const patch = patchFor("weeks", text, { termWeeks, buildings: [] });
+  return (
+    <AdaptivePopover
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (o) setText(label === "—" ? "" : label);
+      }}
+    >
+      <AdaptiveTrigger render={<BareButton className="rounded px-1 text-left text-xs tabular-nums hover:bg-fill-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11" aria-label={t("studio.classes.editValue", { field: t("studio.classes.col.weeks"), value: label })} data-edit="weeks" data-testid="weeks-cell" />}>{label}</AdaptiveTrigger>
+      <AdaptiveContent title={t("studio.classes.col.weeks")} className="w-64" align="start">
+        <form
+          className="grid gap-2 text-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!patch) return;
+            if (patch.weeks?.join() !== row.weeks.join()) onSave(patch);
+            setOpen(false);
+          }}
+        >
+          <label htmlFor={id} className="text-xs font-medium">
+            {t("studio.classes.col.weeks")}
+          </label>
+          <Input id={id} value={text} onChange={(e) => setText(e.target.value)} placeholder="1-7, 9" autoComplete="off" aria-invalid={text !== "" && !patch ? true : undefined} aria-describedby={`${id}-hint`} data-testid="weeks-input" />
+          <p id={`${id}-hint`} className={cn("type-caption", text !== "" && !patch ? "text-status-infeasible-fg" : "text-label-2")}>
+            {t(text !== "" && !patch ? "studio.classes.change.weeksBad" : "studio.classes.change.weeksHint")}
+          </p>
+          <Button type="submit" size="sm" disabled={!patch}>
+            {t("common.save")}
+          </Button>
+        </form>
       </AdaptiveContent>
     </AdaptivePopover>
   );

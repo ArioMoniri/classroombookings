@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import time, timedelta
 from pathlib import Path
@@ -314,6 +315,7 @@ async def import_planning_list(
     term_name: str | None = None,
     week_count: int = 14,
     on_conflict: str = "keep",
+    choices: Mapping[str, str] | None = None,
 ) -> ImportReport:
     """Import / re-import a planning list. Re-imports match meetings by their stable identity
     (:mod:`app.importers.identity`), skip unchanged rows, keep planner (studio) edits of fields the file
@@ -490,7 +492,7 @@ async def import_planning_list(
                     archived=False,
                 )
                 ctx = {"entity": "section", "id": section.id, "row": r.row, "course": r.course_code}
-                if _merge(section, sec_values, ssnap, take, conflicts, ctx):
+                if _merge(section, sec_values, ssnap, take, conflicts, ctx, choices):
                     report.updated["sections"] += 1
                 else:
                     unchanged["sections"] += 1
@@ -579,7 +581,7 @@ async def import_planning_list(
                 fields.pop("status")  # never downgrade a planner lock
             msnap = snaps.get(("meeting", mr.id))
             ctx = {"entity": "meeting", "id": mr.id, "row": r.row, "course": r.course_code, "section": r.label}
-            if _merge(mr, fields, msnap, take, conflicts, ctx):
+            if _merge(mr, fields, msnap, take, conflicts, ctx, choices):
                 report.updated["meeting_requests"] += 1
             else:
                 unchanged["meeting_requests"] += 1  # identical row: nothing written
@@ -672,7 +674,7 @@ async def import_planning_list(
     if conflicts:
         report.warn(
             f"{len(conflicts)} field(s) edited by a planner were also changed by the file: "
-            + ("the file's values were taken" if take else "the planner's edits were kept (see extra.conflicts)")
+            + conflict_outcome(conflicts)
         )
     for key, sec in existing_sections.items():
         # hand-made sections (``MAN:<uuid>``, from-scratch API) are never in a file: a list import keeps them
@@ -722,6 +724,16 @@ def _group_of(key: str) -> frozenset[str]:
     return next((g for g in COUPLED if key in g), frozenset({key}))
 
 
+def conflict_outcome(conflicts: list[dict[str, Any]]) -> str:
+    """What became of the listed conflicts, for the import's report."""
+    taken = sum(c.get("resolution") == "taken" for c in conflicts)
+    if taken == len(conflicts):
+        return "the file's values were taken"
+    if not taken:
+        return "the planner's edits were kept (see extra.conflicts)"
+    return f"{taken} from the file, {len(conflicts) - taken} kept (see extra.conflicts)"
+
+
 def _merge(
     obj: Any,
     values: dict[str, Any],
@@ -729,11 +741,13 @@ def _merge(
     take: bool,
     conflicts: list[dict[str, Any]],
     ctx: dict[str, Any],
+    choices: Mapping[str, str] | None = None,
 ) -> bool:
     """Write the file's ``values`` onto ``obj`` (a meeting or section). Fields the planner edited (current
     value != the snapshot of the previous import, per coupled group) are kept unless the file changed them
     too, which is a conflict: kept (default) or taken, and reported. The snapshot follows the file, so
-    "revert" restores the newest imported values. Returns True when content changed."""
+    "revert" restores the newest imported values. ``choices`` answers single conflicts (the ``choice`` key of each
+    listed one -> ``keep`` / ``take``) against the import's own ``take``. Returns True when content changed."""
     missing = object()
     sv: dict[str, Any] = dict(snap.values or {}) if snap is not None else {}
 
@@ -751,6 +765,8 @@ def _merge(
         keys = [k for k in values if _group_of(k) == group]
         diff = [k for k in keys if plain(values[k]) != sv.get(shadow(k), missing)]
         agrees = all(plain(values[k]) == plain(getattr(obj, k)) for k in keys)
+        choice = f"{ctx.get('entity')}:{ctx.get('id')}:{min(group)}"  # coupled fields (day + times) are one answer
+        take_it = (choices or {}).get(choice, "take" if take else "keep") == "take"
         # keep: a conflict only when the file changed the field since the previous import; take: the file
         # wins wherever it disagrees with the planner's edit
         if (diff or take) and not agrees:  # the file now says what the planner set: the edit is absorbed, no conflict
@@ -764,10 +780,11 @@ def _merge(
                         "planner": plain(getattr(obj, k)),
                         "file": plain(values[k]),
                         "previous_import": sv.get(shadow(k)),
-                        "resolution": "taken" if take else "kept",
+                        "resolution": "taken" if take_it else "kept",
+                        "choice": choice,
                     }
                 )
-            if take:
+            if take_it:
                 for k in keys:
                     if plain(getattr(obj, k)) != plain(values[k]):
                         setattr(obj, k, values[k])

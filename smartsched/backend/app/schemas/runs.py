@@ -276,6 +276,41 @@ class DataIssueGroup(BaseModel):
     items: list[DataIssueItem]
 
 
+class BoardCellOut(BaseModel):
+    label: str
+    day: int | None = None
+    start_period: int
+    end_period: int
+    room_codes: list[str]
+    weeks: list[int]
+    request_id: int | None = None
+
+
+class BoardLinkOption(BaseModel):
+    """A row of the planning list a board cell can be linked to."""
+
+    request_id: int
+    label: str
+    day: int | None = None
+    start_period: int | None = None
+    end_period: int | None = None
+    weeks: list[int]
+    room_codes: list[str]
+    source_row: int | None = None
+
+
+class BoardLinksOut(BaseModel):
+    cells: list[BoardCellOut]
+    code: str
+    manual: bool
+    options: list[BoardLinkOption]
+
+
+class BoardLinkIn(BaseModel):
+    assignment_ids: list[int] = Field(min_length=1, max_length=1000)
+    request_id: int | None = None
+
+
 class DataIssuesOut(BaseModel):
     run_id: int
     term_id: int
