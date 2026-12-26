@@ -14,7 +14,7 @@
  *   disabled, with "Kanal kapalı".
  * - Events only an approver receives (`approval.requested`, approvals.decide) or only a room's designated owner
  *   receives (`room_owner.*`) are hidden from accounts that cannot receive them (T-R1-05): a teacher's panel has
- *   no "Onayımı bekleyen yeni oda talepleri" row.
+ *   no "Onayımı bekleyen yeni derslik talepleri" row.
  * - "Sessiz saatler": one switch and two times; saved like the switches.
  * - Each switch saves at once (a partial PUT) and confirms with a toast; a failure puts the switch back and says so.
  *

@@ -259,7 +259,7 @@ export function rejectProblems(d: RejectDraft, max = 1000): RejectProblems {
 
 /**
  * What the requester reads after "Gerekçe:": the code's label and the free text (mirrors the backend's
- * `reason_text`): "Oda uygun değil: Bu saatte bölüm sınavı var." — "other" and a missing label give the text
+ * `reason_text`): "Derslik uygun değil: Bu saatte bölüm sınavı var." — "other" and a missing label give the text
  * alone, a system reason (slot_taken) or a missing text the label alone.
  */
 export function reasonLine(code: string | null | undefined, text: string | null | undefined, label: (code: string) => string | null): string | null {

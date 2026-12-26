@@ -299,7 +299,7 @@ export function useCopySources(q: string, enabled: boolean) {
   const v = q.trim();
   return useQuery({ queryKey: dk.copySources(v), queryFn: () => draftsApi.copySources(v), enabled, retry: noRetry, staleTime: 60_000, placeholderData: keepPreviousData });
 }
-/** the live "sığan odalar" line of a course (rooms/fit, smallest first) */
+/** the live "sığan derslikler" line of a course (rooms/fit, smallest first) */
 export function useRoomsFit(termId: number | null, capacity: number, tags: readonly string[], building: string) {
   const t = [...tags].sort().join(",");
   return useQuery({ queryKey: dk.fit(termId ?? 0, capacity, t, building), queryFn: () => draftsApi.roomsFit(termId ?? 0, capacity, tags, building), enabled: termId !== null && capacity > 0, retry: noRetry, staleTime: 60_000, placeholderData: keepPreviousData });

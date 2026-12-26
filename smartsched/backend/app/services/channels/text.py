@@ -29,17 +29,20 @@ LINK_ONLY: dict[str, tuple[str, str]] = {
     ),
 }
 FULL: dict[str, dict[str, str]] = {
-    "approval.requested": {"tr": "Onay bekleyen oda talebi: {what}", "en": "Room request awaiting approval: {what}"},
-    "approval.approved": {"tr": "Oda talebiniz onaylandı: {what}", "en": "Your room request was approved: {what}"},
+    "approval.requested": {
+        "tr": "Onay bekleyen derslik talebi: {what}",
+        "en": "Room request awaiting approval: {what}",
+    },
+    "approval.approved": {"tr": "Derslik talebiniz onaylandı: {what}", "en": "Your room request was approved: {what}"},
     "approval.rejected": {
-        "tr": "Oda talebiniz reddedildi: {what}\nGerekçe: {reason}",
+        "tr": "Derslik talebiniz reddedildi: {what}\nGerekçe: {reason}",
         "en": "Your room request was declined: {what}\nReason: {reason}",
     },
     "approval.withdrawn": {
-        "tr": "Oda talebinizi geri çektiniz: {what}",
+        "tr": "Derslik talebinizi geri çektiniz: {what}",
         "en": "You withdrew your room request: {what}",
     },
-    "approval.expired": {"tr": "Oda talebinizin süresi doldu: {what}", "en": "Your room request expired: {what}"},
+    "approval.expired": {"tr": "Derslik talebinizin süresi doldu: {what}", "en": "Your room request expired: {what}"},
 }
 GENERIC = {"tr": "SmartSched bildirimi", "en": "SmartSched notification"}
 VERIFY = {

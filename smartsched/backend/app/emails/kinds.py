@@ -126,7 +126,7 @@ KINDS: dict[str, KindSpec] = {
         ),
         _K(
             "room_owner_booking",
-            "Sorumlu olunan odaya rezervasyon",
+            "Sorumlu olunan dersliğe rezervasyon",
             "Booking in a room you look after",
             "Derslik sorumlusu",
             "The room owner",

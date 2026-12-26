@@ -4,7 +4,7 @@
  * programme with no file to import. The landing lists "Taslaklarım" (server drafts, resumable on any device,
  * "kaldığınız yer: Kohortlar") and "Oluşturulanlar" (committed programmes, with their 30-day undo). A draft is
  * a vertical rail of the eight server steps (✓ / ⚠ n / ✕ n / –) with the autosave line, the step content and a
- * preview column; on phones a compact "6/8 · Odalar" stepper that opens the step list as a bottom sheet, and a
+ * preview column; on phones a compact "6/8 · Derslikler" stepper that opens the step list as a bottom sheet, and a
  * floating Geri / Devam capsule. Nothing touches the term until the last step commits the draft.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";

@@ -70,7 +70,7 @@ NOTE_MAX = 500
 REASON_MIN = 3
 PERIODS = 18
 KIND_TEXT: dict[str, tuple[str, str]] = {
-    "room_preference": ("Oda tercihi", "Room preference"),
+    "room_preference": ("Derslik tercihi", "Room preference"),
     "building_preference": ("Bina tercihi", "Building preference"),
     "day_window": ("Saat tercihi", "Time preference"),
 }
@@ -251,7 +251,7 @@ def _kind(value: Any) -> str:
             422,
             "kind",
             f"an academician's preference is a room, a building or a time window ({', '.join(KINDS)})",
-            "Akademisyen tercihi bir oda, bir bina ya da bir saat aralığı olabilir",
+            "Akademisyen tercihi bir derslik, bir bina ya da bir saat aralığı olabilir",
         )
     return k
 
@@ -295,13 +295,15 @@ async def _wished_rooms(session: AsyncSession, body: Mapping[str, Any]) -> list[
                 unknown.append(n.display_room_code(code))
     if unknown:
         raise PreferenceError(
-            422, "unknown_room", f"unknown room {', '.join(unknown)}", f"Bilinmeyen oda: {', '.join(unknown)}"
+            422, "unknown_room", f"unknown room {', '.join(unknown)}", f"Bilinmeyen derslik: {', '.join(unknown)}"
         )
     out = list({r.id: r for r in out}.values())
     if not out:
-        raise PreferenceError(422, "no_room", "name the room you prefer", "Tercih ettiğiniz odayı seçin")
+        raise PreferenceError(422, "no_room", "name the room you prefer", "Tercih ettiğiniz dersliği seçin")
     if len(out) > MAX_ROOMS:
-        raise PreferenceError(422, "too_many_rooms", f"name at most {MAX_ROOMS} rooms", f"En çok {MAX_ROOMS} oda seçin")
+        raise PreferenceError(
+            422, "too_many_rooms", f"name at most {MAX_ROOMS} rooms", f"En çok {MAX_ROOMS} derslik seçin"
+        )
     closed = [r.display_name for r in out if not r.is_bookable]
     if closed:
         raise PreferenceError(
@@ -440,7 +442,7 @@ def _texts(kind: str, labels: list[str], wish: Mapping[str, Any], rooms: Mapping
     what = ", ".join(labels[:3]) + (" …" if len(labels) > 3 else "")
     if kind == "room_preference":
         names = ", ".join(rooms[r].display_name for r in wish.get("room_ids") or [] if r in rooms)
-        return _t(f"{what}: oda tercihi {names}", f"{what}: room preference {names}")
+        return _t(f"{what}: derslik tercihi {names}", f"{what}: room preference {names}")
     if kind == "building_preference":
         names = ", ".join(wish.get("buildings") or [])
         return _t(f"{what}: {names} blok tercihi", f"{what}: building {names} preferred")

@@ -87,7 +87,7 @@ PREFS_KEY = "notification_prefs"  # settings row user.<id>.notification_prefs (J
 
 #: event -> (Turkish label, English label) as shown in the preferences screen
 EVENTS: dict[str, tuple[str, str]] = {
-    "approval.requested": ("Onayımı bekleyen yeni oda talepleri", "New room requests awaiting my approval"),
+    "approval.requested": ("Onayımı bekleyen yeni derslik talepleri", "New room requests awaiting my approval"),
     "approval.approved": ("Talebim onaylandı", "My request was approved"),
     "approval.rejected": ("Talebim reddedildi (gerekçesiyle)", "My request was declined (with the reason)"),
     "approval.withdrawn": (
@@ -98,7 +98,7 @@ EVENTS: dict[str, tuple[str, str]] = {
     # the CRBS booking e-mails (app.services.bookings_notify), same templates and outbox kinds as before
     "booking.created": ("Biri benim adıma rezervasyon yaptı", "Someone booked a room for me"),
     "booking.cancelled": ("Rezervasyonum iptal edildi", "My booking was cancelled"),
-    "room_owner.booking": ("Sorumlu olduğum odaya rezervasyon yapıldı", "A room I look after was booked"),
+    "room_owner.booking": ("Sorumlu olduğum dersliğe rezervasyon yapıldı", "A room I look after was booked"),
     # Phase 19 publish digest (owner decision: in-app + one e-mail digest per affected academician;
     # app.services.moderation.publish_digest, POST /runs/{id}/activate {"notify_people": true})
     "timetable.published": ("Yayınlanan planda derslerim değişti", "My classes changed in a published timetable"),

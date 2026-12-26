@@ -10,7 +10,7 @@ run's classes now hold. The planner then works through the resolver:
   ``move_period`` (same room, an adjacent period), ``move_day`` (same room and period, another weekday of that
   week; single bookings), ``cancel`` (with a reason; an open request is declined) and ``override`` (keep the
   booking although the timetable holds the slot; ``planning.admin`` only). With no move option the row says why
-  ("Yayınlanan programla çakıştı, uygun oda bulunamadı").
+  ("Yayınlanan programla çakıştı, uygun derslik bulunamadı").
 * :func:`apply` -- a batch of decisions, all or nothing (any invalid item rolls every item back, nothing is
   written), audited (``booking.move`` / ``booking.cancel`` / ``approval.reject`` bulk events and
   ``booking_conflict.resolve``), and **one digest per owner** through :mod:`app.services.notify_dispatch`
@@ -62,7 +62,7 @@ SCOPES = ("one", "future", "all")
 #: auto-pick threshold: a room option whose finder score (wasted-seat share + unrequested-tag penalty - building
 #: bonus) is at most this, or any same-room period / day move
 AUTO_SCORE = 0.5
-NO_ROOM_TR = "Yayınlanan programla çakıştı, uygun oda bulunamadı"
+NO_ROOM_TR = "Yayınlanan programla çakıştı, uygun derslik bulunamadı"
 NO_ROOM_EN = "Clashes with the published timetable; no suitable room was found"
 SHIFTS = (1, -1, 2, -2)
 
@@ -509,7 +509,7 @@ async def _options(
         need = f"{headcount} kişilik" + (
             f", {', '.join(str(t) for t in room.tags or [])} özellikli" if room.tags else ""
         )
-        no_room = reason_detail or f"{need} boş oda yok ({', '.join(f'{d:%d.%m.%Y}' for d in dates)})"
+        no_room = reason_detail or f"{need} boş derslik yok ({', '.join(f'{d:%d.%m.%Y}' for d in dates)})"
     opts.append(
         {
             "id": "cancel",
@@ -814,7 +814,7 @@ async def apply(
                 room = await session.get(Room, new_room_id)
                 if room is None or not room.is_bookable:
                     bad = True
-                    problems.append(_problem(c.id, "room", "oda rezerve edilemez", "room cannot be booked"))
+                    problems.append(_problem(c.id, "room", "derslik rezerve edilemez", "room cannot be booked"))
                     break
                 pid = await _span_period(session, info, room, new_date, s, e) if info else None
                 if pid is None:

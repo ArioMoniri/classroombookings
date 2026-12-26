@@ -204,7 +204,7 @@ test("program wizard: a server draft from scratch, resume, validate, paste, coho
     await c.getByTestId("pattern-start").selectOption(start);
     for (const d of [1, 2, 3, 4, 5]) if (d !== day) await c.getByTestId(`day-${d}`).click();
   }
-  await expect(courses.nth(0).getByTestId("fit-line")).toContainText(/120 öğrenci · \d+ oda sığar: .*A 207 \(120\)/);
+  await expect(courses.nth(0).getByTestId("fit-line")).toContainText(/120 öğrenci · \d+ derslik sığar: .*A 207 \(120\)/);
   await edit(page, () => courses.nth(1).getByTestId("pattern-preferred").fill("C 504"));
   await expect(courses.nth(1).getByText(/C 504 \(40\) 80 öğrenciye yetmez/)).toBeVisible();
 

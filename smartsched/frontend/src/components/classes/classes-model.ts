@@ -221,7 +221,7 @@ const KEYS: Record<string, string> = {
   sinif: "year", year: "year",
   hoca: "instructor", instr: "instructor",
   bina: "building", bldg: "building",
-  oda: "room", room: "room",
+  derslik: "room", oda: "room", room: "room",
   gun: "day", day: "day",
   saat: "time", time: "time",
   mod: "mode", mode: "mode",

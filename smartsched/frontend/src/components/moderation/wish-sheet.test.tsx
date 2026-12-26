@@ -61,7 +61,7 @@ const classes = [row(590, "PTL 102 §1", 4), row(801, "PTL 184 §1", null)];
 const created = (body: { request_ids: number[] }) => ({
   submission: "fe71960fd30a",
   status: "pending",
-  items: [{ id: 40, constraint_id: 40, term_id: 1, status: "pending", kind: "room_preference", request_ids: body.request_ids, labels: ["PTL 102 §1"], text: { tr: "PTL 102 §1: oda tercihi C 301", en: "PTL 102 §1: room preference C 301" } }],
+  items: [{ id: 40, constraint_id: 40, term_id: 1, status: "pending", kind: "room_preference", request_ids: body.request_ids, labels: ["PTL 102 §1"], text: { tr: "PTL 102 §1: derslik tercihi C 301", en: "PTL 102 §1: room preference C 301" } }],
   effective: { tr: "Koordinatör onaylarsa bir sonraki çözümde bölüm talebinden sonra gelen bir tercih olarak uygulanır", en: "If the coordinator accepts it, it applies at the next solve, ranked below the department's request" },
 });
 const refuse = (status: number, code: string, message_tr: string, message: string) => () => {
@@ -103,9 +103,9 @@ describe("Tercih ekle sheet", () => {
     // the local sentence only while the server's preview is on its way, then the server's own words
     const summary = within(sheet).getByTestId("wish-summary");
     expect(summary).toHaveAttribute("data-source", "local");
-    expect(summary).toHaveTextContent("PTL 102 §1: oda tercihi C 301");
+    expect(summary).toHaveTextContent("PTL 102 §1: derslik tercihi C 301");
     await waitFor(() => expect(summary).toHaveAttribute("data-source", "server"));
-    expect(within(summary).getByTestId("wish-summary-item")).toHaveTextContent("PTL 102 §1: oda tercihi C 301");
+    expect(within(summary).getByTestId("wish-summary-item")).toHaveTextContent("PTL 102 §1: derslik tercihi C 301");
     expect(within(summary).getByTestId("wish-effective")).toHaveTextContent(fx.preview_room.effective.tr);
     expect(summary).toHaveTextContent("bölüm talebinden sonra gelir");
     expect(state.previewed.at(-1)).toEqual({ kind: "room_preference", request_ids: [590], room_ids: [32] });
@@ -114,7 +114,7 @@ describe("Tercih ekle sheet", () => {
     await waitFor(() => expect(state.posted).toHaveLength(1));
     expect(state.posted[0]).toEqual({ kind: "room_preference", request_ids: [590], room_ids: [32], note: "deney düzeneği bu binada" });
     const sent = await screen.findByTestId("wish-sent");
-    expect(sent).toHaveTextContent("PTL 102 §1: oda tercihi C 301");
+    expect(sent).toHaveTextContent("PTL 102 §1: derslik tercihi C 301");
     expect(screen.getByText(/Koordinatör onaylarsa bir sonraki çözümde/)).toBeInTheDocument();
   });
 
@@ -213,8 +213,8 @@ describe("Tercih ekle sheet", () => {
     const list = await screen.findByTestId("wish-room-list");
     const groups = within(list).getAllByTestId("wish-room-group");
     expect(groups.map((g) => g.getAttribute("data-building"))).toEqual(["A", "C"]);
-    expect(groups[0]).toHaveTextContent("A Blok · 2 oda");
-    expect(groups[1]).toHaveTextContent("C Blok · 3 oda");
+    expect(groups[0]).toHaveTextContent("A Blok · 2 derslik");
+    expect(groups[1]).toHaveTextContent("C Blok · 3 derslik");
     expect(within(groups[1]!).getAllByTestId("wish-room").map((r) => r.getAttribute("data-code"))).toEqual(["C301", "C302", "C601"]);
     expect(within(groups[1]!).getAllByTestId("wish-room")[0]).toHaveTextContent("72 kişilik");
     const search = screen.getByTestId("wish-room-search");
@@ -244,7 +244,7 @@ describe("Tercih ekle sheet", () => {
     // T-R1-16: the send waits while the preview refuses; dropping the unknown code lets it through
     expect(screen.getByTestId("wish-submit")).toBeDisabled();
     state.preview = previewOf;
-    await user.click(screen.getByRole("button", { name: "Z 999 odasını çıkar" }));
+    await user.click(screen.getByRole("button", { name: "Z 999 dersliğini çıkar" }));
     await waitFor(() => expect(screen.getByTestId("wish-submit")).toBeEnabled());
     state.reply = (b) => created(b as { request_ids: number[] });
     await user.click(screen.getByTestId("wish-submit"));
@@ -258,7 +258,7 @@ describe("Tercih ekle sheet", () => {
       throw new HttpError(403, "403", { detail: { code: "not_linked", message: "no instructor record is linked to this account", message_tr: "Bu hesaba bağlı öğretim elemanı kaydı yok" } });
     };
     renderSheet();
-    expect(await screen.findByTestId("wish-rooms-typed-hint")).toHaveTextContent("oda kodunu");
+    expect(await screen.findByTestId("wish-rooms-typed-hint")).toHaveTextContent("derslik kodunu");
     await user.type(screen.getByTestId("wish-room-search"), "c 404");
     await user.click(screen.getByTestId("wish-room-add-code"));
     expect(screen.getByTestId("wish-rooms-picked")).toHaveTextContent("C 404");

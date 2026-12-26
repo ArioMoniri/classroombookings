@@ -168,7 +168,7 @@ async def effective(
     room = await db.get(Room, room_id)
     if room is None or not access.can_view_room(room):
         raise HTTPException(
-            404, {"code": "room_not_found", "message": "room not found", "message_tr": "oda bulunamadı"}
+            404, {"code": "room_not_found", "message": "room not found", "message_tr": "derslik bulunamadı"}
         )
     period = await db.get(BookingPeriod, period_id) if period_id is not None else None
     if period_id is not None and period is None:

@@ -3,7 +3,7 @@
  * Shared pieces of an approval request (P1): the status pill (glyph + word, never colour alone), the slot
  * line ("A 202 · Çar 18.02.2026 · 3.–5. ders") and the timeline (requested → decisions → waiting / final)
  * that both the approver inbox and the requester's My bookings show. A rejection shows its reason (code label and
- * the written text, "Oda uygun değil: Bu saatte bölüm sınavı var.") and who decided, on the timeline and in the
+ * the written text, "Derslik uygun değil: Bu saatte bölüm sınavı var.") and who decided, on the timeline and in the
  * reason block (RequestReason).
  */
 import { Ban, CheckCircle2, CircleDot, Clock3, Hourglass, MessageSquareWarning, Send, Undo2, XCircle, type LucideIcon } from "lucide-react";
@@ -28,7 +28,7 @@ export function useReasonLabel(): (code: string) => string | null {
   return (code) => (REASON_KEY[code] ? t(REASON_KEY[code]!) : null);
 }
 
-/** "Gerekçe: Oda uygun değil: Bu saatte bölüm sınavı var." and who decided, for a rejected request. */
+/** "Gerekçe: Derslik uygun değil: Bu saatte bölüm sınavı var." and who decided, for a rejected request. */
 export function RequestReason({ req, compact = false, className }: { req: ApprovalRequest; compact?: boolean; className?: string }) {
   const { t } = useI18n();
   const label = useReasonLabel();
@@ -135,7 +135,7 @@ export function RequestTimeline({ req, fmt }: { req: ApprovalRequest; fmt: DateF
           if (req.steps > 1) title += ` · ${t("wave1.approvals.stepN", { n: e.step, of: req.steps })}`;
           const alt = e.alternative;
           const altText = alt && typeof alt.room_name === "string" ? t("wave1.approvals.tl.alternative", { room: alt.room_name, date: typeof alt.date === "string" ? fmt.short(alt.date) : "", periods: `P${String(alt.start_period ?? "")}–P${String(alt.end_period ?? "")}` }) : null;
-          // a rejection reads with its reason ("Oda uygun değil: …"); an approval with the approver's note
+          // a rejection reads with its reason ("Derslik uygun değil: …"); an approval with the approver's note
           const said = e.decision === "reject" ? (e.reasonCode || e.note ? reasonLine(e.reasonCode, e.note, label) : null) : e.note;
           body = [said, altText].filter(Boolean).join(" · ") || null;
         } else if (e.kind === "waiting") {

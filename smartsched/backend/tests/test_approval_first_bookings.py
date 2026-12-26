@@ -210,7 +210,7 @@ async def test_reject_needs_a_reason_and_the_requester_gets_it_in_app_and_by_ema
     notes = (await c.get("/api/v1/me/notifications", headers=ayse)).json()
     (note,) = [n for n in notes if n["kind"] != "approval.submitted"]  # RF-11: her receipt (read) aside
     assert note["kind"] == "approval.rejected"
-    assert clean in note["body"] and "Gözde Ayrancıgil" in note["body"] and "Oda uygun değil" in note["body"]
+    assert clean in note["body"] and "Gözde Ayrancıgil" in note["body"] and "Derslik uygun değil" in note["body"]
     data = note["data"]
     assert data["decision"] == "rejected" and data["reason"] == clean and data["reason_code"] == "room_unavailable"
     assert data["decided_by"]["name"] == "Gözde Ayrancıgil" and data["room"] == "A 102"

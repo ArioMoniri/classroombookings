@@ -3,7 +3,7 @@
  * The coordinator's "Akademisyen tercihleri" (P19-T2; owner: moderate each person's requests and preferences from
  * the admin panel, never auto-applied): the term's academician wishes from
  * `GET /terms/{id}/moderation/teacher-preferences?status=all`, pending first, with counts per status. One card per
- * submission: the classes, the person, the wish, what the department asked first ("bölüm odasından sonra"), the
+ * submission: the classes, the person, the wish, what the department asked first ("bölüm dersliğinden sonra"), the
  * note; "Kabul et" switches the rule on for the next solve, "Reddet" needs a written reason (≥ 3 characters, the
  * academician reads it) and an optional reason code. `with_submission` decides every rule of the submission at
  * once unless the coordinator narrows it to one rule.
@@ -30,7 +30,7 @@ import { REASON_MAX, REASON_MIN, REJECT_CODES, departmentAsk, filterGroups, grou
 
 const FILTERS: readonly ReviewFilter[] = ["pending", "accepted", "rejected", "all"];
 
-/** "Yumuşak kural · bölüm odasından sonra" for an accepted wish (it ranks below the department's own ask) */
+/** "Yumuşak kural · bölüm dersliğinden sonra" for an accepted wish (it ranks below the department's own ask) */
 export function softRuleKey(kind: string): MessageKey {
   return kind === "room_preference" ? "moderation.review.softRuleRoom" : kind === "building_preference" ? "moderation.review.softRuleBuilding" : "moderation.review.softRule";
 }

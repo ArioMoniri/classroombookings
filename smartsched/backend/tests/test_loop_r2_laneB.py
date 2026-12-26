@@ -243,7 +243,7 @@ async def test_t_r2_17_a_series_cancel_writes_one_audit_row_per_booking(env):  #
 
 async def test_r3_a01_a_chip_selected_feature_is_asked_for(env):  # noqa: F811
     """R3-A-01: with the "Bilgisayar laboratuvarı" chip (a typed feature adopted from the PC tag) the PC labs are what
-    was asked for: no "PC özellikli oda; istenmedi, sona alındı" and no surplus penalty, as with the text "PC"."""
+    was asked for: no "PC özellikli derslik; istenmedi, sona alındı" and no surplus penalty, as with the text "PC"."""
     from app.api.v1 import find_room as find_api
 
     find_api.FIND_LIMIT.reset()

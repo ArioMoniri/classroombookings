@@ -435,13 +435,13 @@ async def peaks(
         ),
         "definitions": {
             "value": _t(
-                "Yoğunluk %: grubun kullanılabilir oda-periyotlarından dolu (ders, rezervasyon ya da blok) olanların "
-                "payı; haftalık ortalama, kampüs değerine doğru büzülmüş (k = 4 hafta)",
+                "Yoğunluk %: grubun kullanılabilir derslik-periyotlarından dolu (ders, rezervasyon ya da blok) "
+                "olanların payı; haftalık ortalama, kampüs değerine doğru büzülmüş (k = 4 hafta)",
                 "Load %: the share of the group's usable room-periods that are busy (class, booking or block); weekly "
                 "mean shrunk toward the campus value (k = 4 weeks)",
             ),
             "range": _t("%80 aralık: haftalık değerlerin 10.–90. yüzdelikleri", "80 % range: 10th-90th percentile"),
-            "seat_fill": _t("Koltuk doluluğu: dolu odalarda öğrenci / kapasite", "Seat fill: students / capacity"),
+            "seat_fill": _t("Koltuk doluluğu: dolu dersliklerde öğrenci / kapasite", "Seat fill: students / capacity"),
         },
     }
 

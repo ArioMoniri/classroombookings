@@ -169,7 +169,7 @@ def test_precomposed_body_keeps_the_plain_text_and_themes_lists_and_reasons() ->
     out = render(
         "approval_rejected",
         "tr",
-        subject="Oda talebiniz reddedildi: A 201, 18.02.2026 P3 10:10-11:00",
+        subject="Derslik talebiniz reddedildi: A 201, 18.02.2026 P3 10:10-11:00",
         body=body,
         cta_url="https://plan.uni.edu.tr/bookings/mine?request=7",
     )

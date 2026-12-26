@@ -556,7 +556,7 @@ def _sources(sc: Scope) -> list[dict[str, Any]]:
 
 DEFINITIONS = {
     "room_period": _t(
-        "Bir oda-periyot: bir odanın bir haftadaki (sınavda bir tarihteki) bir günün bir periyodu",
+        "Bir derslik-periyot: bir dersliğin bir haftadaki (sınavda bir tarihteki) bir günün bir periyodu",
         "A room-period is one room in one period of one day of one week (one date for exams)",
     ),
     "pct": _t(

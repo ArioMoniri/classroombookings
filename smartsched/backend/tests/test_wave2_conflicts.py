@@ -118,7 +118,7 @@ async def test_publishing_opens_the_resolver_and_a_batch_apply_is_atomic(env):  
     assert len(series["conflicts"]) == 4 and series["default_scope"] == "one"
     for g in plan["groups"]:
         moves = [o for o in g["options"] if o["kind"].startswith("move_")]
-        assert moves or g["no_room_reason"]["tr"].startswith("Yayınlanan programla çakıştı, uygun oda bulunamadı")
+        assert moves or g["no_room_reason"]["tr"].startswith("Yayınlanan programla çakıştı, uygun derslik bulunamadı")
         assert {"cancel"} <= {o["kind"] for o in g["options"]}
         assert "override" not in {o["kind"] for o in g["options"]}  # the planner is not planning.admin
         for c in g["conflicts"]:
@@ -134,7 +134,7 @@ async def test_publishing_opens_the_resolver_and_a_batch_apply_is_atomic(env):  
     auto = r.json()
     good = [*auto["items"]]
     good += [
-        {"conflict_id": u["conflict_id"], "action": "cancel", "reason": "Uygun oda yok"} for u in auto["unresolved"]
+        {"conflict_id": u["conflict_id"], "action": "cancel", "reason": "Uygun derslik yok"} for u in auto["unresolved"]
     ]
     assert len(good) == 34 and len(auto["items"]) >= 20
     bad = [*good, {"conflict_id": good[0]["conflict_id"] + 100000, "action": "cancel"}]
