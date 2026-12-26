@@ -23,8 +23,10 @@ async def extra_department_ids(session: AsyncSession, user_id: int) -> list[int]
 
 
 async def department_ids(session: AsyncSession, access: Access) -> frozenset[int]:
-    """The departments ``access`` works for; empty without the permission (role permission only, no room ACL)."""
-    if DEPARTMENT_PLANNING not in access.perms:
+    """The departments ``access`` works for; empty without the permission (role permission only, no room ACL).
+    Empty for ``planning.view`` too: an administrator holds every permission, so this one says nothing about them.
+    They see everything through their own right, and "my classes" and "my wish" stay about the person."""
+    if DEPARTMENT_PLANNING not in access.perms or "planning.view" in access.perms:
         return frozenset()
     own = {int(access.user.department_id)} if access.user.department_id is not None else set()
     return frozenset(own | set(await extra_department_ids(session, access.user.id)))

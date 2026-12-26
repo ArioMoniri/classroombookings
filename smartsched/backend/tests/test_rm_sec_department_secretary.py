@@ -10,7 +10,7 @@ import re
 from typing import Any
 
 from app.core import db as dbmod
-from app.models import ConstraintRow, MeetingRequest, Permission, Program, Role, ScheduleRun, Section, User
+from app.models import ConstraintRow, Instructor, MeetingRequest, Permission, Program, Role, ScheduleRun, Section, User
 from app.services.bookings_perms import ensure_permissions_and_roles
 from sqlalchemy import func, select
 
@@ -169,6 +169,41 @@ async def test_without_a_department_the_permission_opens_nothing(real: dict[str,
         f"{API}/moderation/me/preferences", json={"kind": "room", "rooms": ["C 301"], "request_ids": [rid]}, headers=sec
     )
     assert r.status_code == 403
+
+
+async def test_an_administrator_is_no_secretary(real: dict[str, Any]) -> None:  # noqa: F811
+    """The administrator role holds every permission, ``planning.department`` too: the own page and the own wish must
+    stay about the person, not about the department on the account."""
+    c, h, tid = real["client"], real["admin"], real["term_id"]
+    rid, iid, _dept = await _row(tid, ROW)
+    own, *_ = await _programs(tid, rid)
+    uid, adm = await make_user(c, h, "yonetici2@uni.edu.tr", role="ADMIN", department_id=own)
+    mine = f"{API}/moderation/me/matchings?term_id={tid}"
+    wish = {"kind": "room", "rooms": ["C 301"], "request_ids": [rid]}
+
+    # not linked to an instructor: the same answers as before the secretary existed
+    r = await c.get(mine, headers=adm)
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "not_linked"
+    r = await c.post(f"{API}/moderation/me/preferences", json=wish, headers=adm)
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "not_linked"
+
+    async with dbmod.get_session_factory()() as s:
+        ins = await s.get(Instructor, iid)
+        assert ins is not None
+        ins.user_id = uid
+        await s.commit()
+    me = (await c.get(f"{API}/moderation/me", headers=adm)).json()
+    assert me["visibility"] == "all" and me["departments"] == []
+    body = (await c.get(mine, headers=adm)).json()
+    got = {i["request_id"] for i in body["items"]}
+    assert body["visibility"] == "own" and rid in got
+    assert all(iid in {p["id"] for p in i["instructors"]} for i in body["items"])
+    others = await _own_ids(tid, {own}) - got
+    assert others  # the department has classes of other people
+    r = await c.post(f"{API}/moderation/me/preferences", json={**wish, "request_ids": [min(others)]}, headers=adm)
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "not_yours"
+    r = await c.post(f"{API}/moderation/me/preferences", json=wish, headers=adm)
+    assert r.status_code == 201 and r.json()["items"][0]["by"] == "instructor", r.text
 
 
 async def test_every_other_route_stays_closed(real: dict[str, Any]) -> None:  # noqa: F811

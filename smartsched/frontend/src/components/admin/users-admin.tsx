@@ -658,7 +658,8 @@ function UserForm({ user, onClose, canListRoles, identity, prefill = null }: { u
   const designRoles = useRoles(canListRoles);
   const pickedRole = f.role.startsWith("id:") ? designRoles.data?.find((r) => `id:${r.id}` === f.role) : f.role.startsWith("code:") ? designRoles.data?.find((r) => r.code === f.role.slice(5)) : undefined;
   // a department secretary may work for more than one department (the account's own one is always among them)
-  const secretary = !!pickedRole?.permissions.includes("planning.department");
+  // not for a role that sees all planning data anyway (an administrator holds every permission)
+  const secretary = !!pickedRole?.permissions.includes("planning.department") && !pickedRole.permissions.includes("planning.view");
   const targetMayApprove = !pickedRole || pickedRole.permissions.includes("approvals.decide");
   // the hand-over's role once the role list is known, only one this admin may grant (RoleSelect's rule)
   const prefillRoles = useRoles(canListRoles && !!prefill?.role);
