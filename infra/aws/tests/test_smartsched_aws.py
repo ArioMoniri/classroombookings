@@ -690,7 +690,8 @@ def test_pod_diag_prints_failed_gate_tails(tmp_path: Any) -> None:
                          text=True, capture_output=True, check=True).stdout.splitlines()
     assert out[0] == "==== newest finished run #81 claude/x@e92feedb: failure"
     i = out.index(f"==== backend: failure (exit 1) {logs / '81' / 'backend.log'}")
-    assert out[i + 1:i + 1 + sa.FAILED_GATE_TAIL] == backend[-sa.FAILED_GATE_TAIL:]
+    assert out[i + 1] == "FAILED tests/test_x.py::test_y - assert 1 == 2"  # the failed test, not the lines before it
+    assert "backend line 99" not in out
     assert out[-3:] == [f"==== frontend: failure (exit -9) {logs / '81' / 'frontend.log'}", "vitest",
                         "[pod-ci] TIMEOUT after 1800 s"]
     assert "prepare ok" not in out and "old run" not in out and not any("e2e-real" in line for line in out)
@@ -788,6 +789,41 @@ def test_pod_status_block_shows_runs_running_gates_shard_progress_and_live_failu
     assert "retry #1" not in out
     assert any(line.startswith("==== step durations of run #90") for line in lines)
     assert "error context" not in out  # that is the failed-gates block's, after every gate's failures
+
+
+def test_failed_unit_tests_are_named_before_the_slowest_tests(tmp_path: Any) -> None:
+    """Run #261: the list of the slowest tests filled each backend part's share; no failed test was printed."""
+    import time
+
+    now = time.time()
+    db = status_db(tmp_path, now)
+    logs = tmp_path / "logs" / "261"
+    logs.mkdir(parents=True)
+    slow = ["===== slowest 15 durations ====="] + [f"{200 - i}.46s setup    tests/test_{'long_' * 12}{i}.py::test_a"
+                                                    for i in range(15)]
+    gates = {
+        "backend-unit-1": ["E       KeyError: 'id'", "E       AssertionError: mail to ada.b@uni.edu.tr", *slow,
+                           "=== short test summary info ===",
+                           "FAILED tests/parity/test_a.py::test_menu - KeyError: 'id'",
+                           "= 1 failed, 900 passed, 3 skipped in 1950.11s (0:32:30) ="],
+        "frontend-unit-2": ["\x1b[31m FAIL \x1b[39m src/components/a.test.tsx > the selects", *["noise " * 20] * 40,
+                            "\x1b[2m      Tests \x1b[22m \x1b[31m1 failed\x1b[39m | 1493 passed (1494)"],
+        "infra": [*slow, "no test names here"],
+    }
+    db.execute("INSERT INTO runs (id, branch, sha, state, finished_at) VALUES (261, 'b', ?, 'failure', ?)",
+               ("a" * 40, now))
+    for seq, (name, lines) in enumerate(gates.items()):
+        (logs / f"{name}.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        db.execute("INSERT INTO steps (run_id, seq, name, state, exit_code, log_path) "
+                   "VALUES (261, ?, ?, 'failure', 1, ?)", (seq, name, str(logs / f"{name}.log")))
+    db.commit()
+    db.close()
+    out = run_py(sa.POD_FAILED_GATES_PY, str(tmp_path), str(sa.FAILED_GATE_TAIL))
+    assert "FAILED tests/parity/test_a.py::test_menu - KeyError: 'id'" in out
+    assert "1 failed, 900 passed" in out and "\nKeyError: 'id'" in out
+    assert "FAIL  src/components/a.test.tsx > the selects" in out and "1493 passed" in out
+    assert "no test names here" in out
+    assert "slowest" not in out and "s setup" not in out and "noise" not in out and "ada.b@" not in out
 
 
 def test_failed_gates_block_gives_every_gate_its_failures_before_any_error_context(tmp_path: Any) -> None:
