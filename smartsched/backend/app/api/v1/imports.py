@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.api.deps import DB, CurrentAccess, Planner, forbidden, require_permission
@@ -226,12 +226,18 @@ def _runner(kind: str, path: Path, filename: str | None, term_code: str | None, 
             filename=filename,
             week_count=int(params.get("week_count") or 14),
             on_conflict=str(params.get("on_conflict") or "keep"),
+            choices=params.get("conflict_choices"),
         )
     if kind == "exam-list":
         from app.importers.exam_list import import_exam_list
 
         return lambda s: import_exam_list(
-            s, path, term, filename=filename, on_conflict=str(params.get("on_conflict") or "keep")
+            s,
+            path,
+            term,
+            filename=filename,
+            on_conflict=str(params.get("on_conflict") or "keep"),
+            choices=params.get("conflict_choices"),
         )
     if kind == "weekly-grid":
         from app.importers.weekly_grid import import_weekly_grid
@@ -414,6 +420,8 @@ async def import_room_master_endpoint(
 class ApplyIn(BaseModel):
     #: planning / exam lists: override the preview's choice (``keep`` the admins' edits or ``take`` the file)
     on_conflict: Literal["keep", "take"] | None = None
+    #: single conflicts answered otherwise: the ``choice`` key of a conflict in the preview's diff -> keep / take
+    choices: dict[str, Literal["keep", "take"]] = Field(default_factory=dict, max_length=1000)
 
 
 @router.post("/{job_id}/apply", response_model=ImportJobOut, status_code=202)
@@ -450,6 +458,8 @@ async def apply_preview(job_id: int, body: ApplyIn, db: DB, access: CurrentAcces
     params = dict(summary.get("params") or {})
     if body.on_conflict is not None:
         params["on_conflict"] = body.on_conflict
+    if body.choices:
+        params["conflict_choices"] = dict(body.choices)
     if preview.term_code is not None:
         await _refuse_if_locked(preview.term_code)
     job = await _new_job(

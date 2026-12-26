@@ -333,6 +333,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "POST /api/v1/runs/{run_id}/assignments/{aid}/move-preview": (N, "dry run"),
     "POST /api/v1/runs/{run_id}/assignments/restore": (E, "app.services.planning_audit"),
     "POST /api/v1/runs/{run_id}/assignments/bulk-lock": (E, "app.services.planning_audit"),
+    "POST /api/v1/runs/{run_id}/board-links": (E, "app.services.board_links"),
     "POST /api/v1/runs/{run_id}/assignments/{aid}/explain": (N, "explanation text"),
     # settings, studio (importer agent), terms
     "PUT /api/v1/settings": (T, "Setting (secrets redacted)"),

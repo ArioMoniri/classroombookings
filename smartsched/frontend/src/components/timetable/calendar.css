@@ -104,6 +104,8 @@
   /* locked = double bar (two 1 px lines): a shape cue that survives grayscale */
   background: linear-gradient(90deg, var(--chip-bar) 0 1px, transparent 1px 2px, var(--chip-bar) 2px 3px);
 }
+/* a long-press opens the class menu: no text selection or link callout on top of it */
+.cal-canvas [data-assignment-id] { -webkit-touch-callout: none; user-select: none; }
 .cal-chip .cal-code { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: -0.003em; }
 .cal-chip .cal-line2 { font-weight: 500; }
 .cal-chip[data-editable="true"] { cursor: grab; }

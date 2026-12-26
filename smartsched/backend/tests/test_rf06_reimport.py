@@ -281,6 +281,22 @@ async def test_dry_run_returns_a_diff_and_apply_imports_the_previewed_file(clien
     assert (await _exam(ex4.id)).archived is True and (await _exam(ex2.id)).enrolment == 30
     got = (await client.get(f"{API}/imports/{preview['id']}", headers=h)).json()
     assert got["summary"]["applied_job_id"] == applied_id
+    # one conflict answered on its own ("take" for this field) against the import's "keep"
+    again = await _upload(client, h, "exam-list", v3, term_code=FINAL, dry_run="true")
+    assert again["summary"]["diff"]["conflicts_total"] == 0  # the snapshot followed the file: 30 is just an edit now
+    (tmp_path / "next").mkdir()
+    v4 = _edited_exam_list(tmp_path / "next", enrolment_row2=33, drop_row=4)
+    again = await _upload(client, h, "exam-list", v4, term_code=FINAL, dry_run="true")
+    (one,) = [c for r in again["summary"]["diff"]["rows"] for c in r.get("conflicts") or []]
+    assert one["choice"] == f"exam:{ex2.id}:enrolment"
+    r = await client.post(f"{API}/imports/{again['id']}/apply", json={"choices": {one["choice"]: "maybe"}}, headers=h)
+    assert r.status_code == 422
+    r = await client.post(f"{API}/imports/{again['id']}/apply", json={"choices": {one["choice"]: "take"}}, headers=h)
+    assert r.status_code == 202, r.text
+    await get_queue().wait_idle()
+    applied2 = (await client.get(f"{API}/imports/{r.json()['id']}", headers=h)).json()
+    assert applied2["summary"]["extra"]["conflicts"][0]["resolution"] == "taken"
+    assert (await _exam(ex2.id)).enrolment == 33
     # a preview is applied once
     r = await client.post(f"{API}/imports/{preview['id']}/apply", json={}, headers=h)
     assert r.status_code == 409 and r.json()["detail"]["code"] == "preview_already_applied"

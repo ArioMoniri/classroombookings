@@ -40,6 +40,7 @@ from app.models import (
     Section,
     SectionInstructor,
 )
+from app.services.board_links import is_manual, manual_links
 from app.services.calendar import period_times
 from app.services.tr_grammar import dative
 
@@ -1233,6 +1234,8 @@ async def board_vs_list(session: AsyncSession, run: ScheduleRun) -> list[dict[st
         return []
     room_codes = {int(i): str(c) for i, c in (await session.execute(select(Room.id, Room.code))).all()}
     found: list[tuple[int, list[int], list[int], list[int]]] = []  # request, list rooms, board rooms, weeks
+    links = manual_links(board)
+    cells_of: dict[int, list[int]] = {}
     run_weeks = await _run_weeks(session, run)
     if exam:
         qe = select(ExamRequest).where(
@@ -1268,7 +1271,10 @@ async def board_vs_list(session: AsyncSession, run: ScheduleRun) -> list[dict[st
             hits = [
                 a
                 for a in cells.get((_norm_code(mr.section.course.code), mr.day), [])
-                if a.start_period <= mr.end_period and mr.start_period <= a.end_period
+                if a.start_period <= mr.end_period
+                and mr.start_period <= a.end_period
+                # a planner said this cell is another row of the list
+                and (a.meeting_request_id == mr.id or not is_manual(a, links))
             ]
             if not hits:
                 continue
@@ -1282,6 +1288,7 @@ async def board_vs_list(session: AsyncSession, run: ScheduleRun) -> list[dict[st
                         by_week.setdefault(int(w), set()).update(int(r) for r in a.room_ids or [])
             bad = sorted(w for w, rs in by_week.items() if not rs & rooms)
             if bad:
+                cells_of[mr.id] = sorted(a.id for a in hits if not _weeks_of_row(a) or _weeks_of_row(a) & set(bad))
                 board_rooms = sorted({r for w in bad for r in by_week[w]})
                 found.append((mr.id, sorted(rooms), board_rooms, bad))
     if not found:
@@ -1314,7 +1321,13 @@ async def board_vs_list(session: AsyncSession, run: ScheduleRun) -> list[dict[st
                 "event_ids": [],
                 "request_ids": [rid],
                 "unplaced": False,
-                "params": {"list_rooms": lr, "board_rooms": br, "weeks": weeks},
+                "params": {
+                    "list_rooms": lr,
+                    "board_rooms": br,
+                    "weeks": weeks,
+                    # the cells ``POST /runs/{id}/board-links`` links to another list row (courses only)
+                    **({"assignment_ids": cells_of[rid]} if rid in cells_of else {}),
+                },
                 "classes": [{**row, "board_rooms": br}],
             }
         )
@@ -1367,6 +1380,8 @@ class _BoardBlock:
     label: str
     keys: tuple[str, ...]
     refs: list[str]
+    aids: list[int] = field(default_factory=list)
+    linked: bool = False  # a planner linked every cell to a list row
 
 
 @dataclass
@@ -1377,6 +1392,7 @@ class _BoardCase:
     rooms: set[int] = field(default_factory=set)
     slots: set[tuple[Any, Any, int, int]] = field(default_factory=set)
     request_ids: list[int] = field(default_factory=list)
+    aids: set[int] = field(default_factory=set)
     params: dict[str, Any] = field(default_factory=dict)
 
 
@@ -1557,6 +1573,7 @@ async def board_checks(session: AsyncSession, run: ScheduleRun) -> dict[str, lis
                 continue
             day = a.date if exam else a.day
             raw.setdefault((w, day, tuple(sorted(int(x) for x in a.room_ids or [])), a.label or "", keys), []).append(a)
+    links = manual_links(board)
     by_week: dict[int, list[_BoardBlock]] = {}
     for (w, _day, room_ids, label, keys), xs in raw.items():
         xs.sort(key=lambda a: (a.start_period, a.end_period))
@@ -1565,11 +1582,23 @@ async def board_checks(session: AsyncSession, run: ScheduleRun) -> dict[str, lis
             ref = _cell_ref(a.source_key, sheets)
             if cur is not None and a.start_period <= cur.end + 1:
                 cur.end = max(cur.end, a.end_period)
+                cur.aids.append(a.id)
+                cur.linked = cur.linked and is_manual(a, links)
                 if ref:
                     cur.refs.append(ref)
                 continue
             cur = _BoardBlock(
-                w, a.day, a.date, a.start_period, a.end_period, room_ids, label, keys, [ref] if ref else []
+                w,
+                a.day,
+                a.date,
+                a.start_period,
+                a.end_period,
+                room_ids,
+                label,
+                keys,
+                [ref] if ref else [],
+                [a.id],
+                is_manual(a, links),
             )
             by_week.setdefault(w, []).append(cur)
 
@@ -1582,6 +1611,7 @@ async def board_checks(session: AsyncSession, run: ScheduleRun) -> dict[str, lis
             c.rooms.update(b.rooms)
             c.cells.update(b.refs[:1])  # the first cell of the block is the one to open
             c.slots.add((b.day, b.date, b.start, b.end))
+            c.aids.update(b.aids)
         return c
 
     for w, blocks in sorted(by_week.items()):
@@ -1595,6 +1625,8 @@ async def board_checks(session: AsyncSession, run: ScheduleRun) -> dict[str, lis
             matched = {k: matches(b, w, k) for k in b.keys}
             matched_of[id(b)] = matched
             known = [k for k in b.keys if k in by_key]
+            if b.linked and not any(matched[k] for k in known):
+                continue  # the code or the time differs from the list, and a planner named the list row
             if not known:
                 case("board_unknown_code", (b.label,), b)
                 continue
@@ -1730,6 +1762,8 @@ async def board_checks(session: AsyncSession, run: ScheduleRun) -> dict[str, lis
             "room_codes": sorted(rooms[r].code for r in c.rooms if r in rooms),
             "cells": sorted(c.cells),
         }
+        if not exam and group in ("board_unknown_code", "board_time_not_in_list"):
+            params["assignment_ids"] = sorted(c.aids)
         item = _list_item(group, msg, c.request_ids, rows, params)
         item["classes"] = [{**cls, "board_rooms": rooms_txt} for cls in item["classes"]]
         out[group].append(item)

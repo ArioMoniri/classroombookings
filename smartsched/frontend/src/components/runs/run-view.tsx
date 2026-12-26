@@ -557,7 +557,7 @@ export function RunView({ id }: { id: number }) {
                   <Card data-testid="data-notes-section">
                     <CardContent>
                       {truth ? <h3 className="mb-2 type-headline text-label-1">{locale === "tr" ? "Veri notları" : "Data notes"} <span className="font-normal text-label-3 tabular-nums">{n(dataNotes)}</span></h3> : null}
-                      {issues.data ? <IssueGroups runId={r.id} groups={issues.data.groups} /> : issues.isLoading ? <Skeleton className="h-24" /> : <LocalIssueGroups sections={sections} />}
+                      {issues.data ? <IssueGroups runId={r.id} groups={issues.data.groups} canEdit={canPlan} /> : issues.isLoading ? <Skeleton className="h-24" /> : <LocalIssueGroups sections={sections} />}
                     </CardContent>
                   </Card>
                 ) : null}

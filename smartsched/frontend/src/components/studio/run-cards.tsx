@@ -35,12 +35,20 @@ export interface RunDelta {
   soft: number | null;
   hard: number | null;
   placed: number | null;
-  conflicts: number | null;
+  broken: number | null;
   unplaced: number | null;
 }
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
 const diff = (a: number | null, b: number | null) => (a === null || b === null ? null : a - b);
+
+/** Hard rules the stored timetable breaks. `stats.conflicts` is not it: CP-SAT writes its search-conflict count there. */
+function brokenOf(run: ScheduleRun): number | null {
+  return truthOf((run.stats_detail ?? run.stats).truth)?.broken_count ?? null;
+}
+function unplacedOf(run: ScheduleRun): number | null {
+  return truthOf((run.stats_detail ?? run.stats).truth)?.unplaced ?? num(run.stats.unplaced);
+}
 
 /** Client-side comparison of two runs (scores and counts; `/runs/compare` is v2). */
 export function compareRuns(cur: ScheduleRun, prev: ScheduleRun): RunDelta {
@@ -48,8 +56,8 @@ export function compareRuns(cur: ScheduleRun, prev: ScheduleRun): RunDelta {
     soft: diff(cur.soft_score, prev.soft_score),
     hard: diff(cur.hard_score, prev.hard_score),
     placed: diff(placedOf(cur.stats).placed, placedOf(prev.stats).placed),
-    conflicts: diff(num(cur.stats.conflicts), num(prev.stats.conflicts)),
-    unplaced: diff(num(cur.stats.unplaced), num(prev.stats.unplaced)),
+    broken: diff(brokenOf(cur), brokenOf(prev)),
+    unplaced: diff(unplacedOf(cur), unplacedOf(prev)),
   };
 }
 
@@ -266,8 +274,8 @@ export function CompareTable({ cur, prev }: { cur: ScheduleRun; prev: ScheduleRu
     { label: t("runs.hardScore"), a: prev.hard_score, b: cur.hard_score, delta: d.hard },
     { label: t("runs.softScore"), a: prev.soft_score, b: cur.soft_score, delta: d.soft },
     { label: t("studio.run.placed"), a: placedOf(prev.stats).placed, b: placedOf(cur.stats).placed, delta: d.placed },
-    { label: t("dashboard.conflicts"), a: num(prev.stats.conflicts), b: num(cur.stats.conflicts), delta: d.conflicts },
-    { label: t("runs.unplaced"), a: num(prev.stats.unplaced), b: num(cur.stats.unplaced), delta: d.unplaced },
+    { label: t("studio.run.brokenRules"), a: brokenOf(prev), b: brokenOf(cur), delta: d.broken },
+    { label: t("runs.unplaced"), a: unplacedOf(prev), b: unplacedOf(cur), delta: d.unplaced },
   ];
   return (
     <table className="w-full text-xs" data-testid="compare-table">
