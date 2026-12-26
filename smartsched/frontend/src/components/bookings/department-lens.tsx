@@ -118,7 +118,7 @@ export function DepartmentBar({ grid, value, onChange, mine, termId, onRoomInfo,
   const pickerShown = mine !== null || value !== "all" || asked;
 
   return (
-    <section aria-label={t("reserve.dept.label")} className="flex flex-col gap-2" data-print-hide data-testid={part === "strip" ? "department-strip" : "department-bar"}>
+    <section aria-label={t("reserve.dept.label")} className="flex flex-col gap-2 empty:hidden" data-print-hide data-testid={part === "strip" ? "department-strip" : "department-bar"}>
       {part !== "strip" && !pickerShown ? (
         part === "picker" ? (
           <BareButton onClick={() => setAsked(true)} aria-expanded={false} className="flex min-h-11 w-full items-center gap-2 rounded-xl bg-fill-2 px-3 type-callout font-medium text-label-1" data-testid="department-open">

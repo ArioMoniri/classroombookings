@@ -76,7 +76,7 @@ const PILL = "pointer-events-none absolute inset-0 -z-10 rounded-full bg-tint-so
  * mobile-a fix 4: on a short landscape screen (≤ 500 px tall) an item is one 44 px row, label beside the icon. */
 /* F-MA-2 / F-MB-3 (fix-b-2026-10-18): no side padding at any width (the label gets the whole column: 58 px at 390), and
  * the 44 px minimum stays 44 px at a 32 px root (min(2.75rem, 44px)), so five items never push the bar sideways. */
-const ITEM = "relative isolate flex min-h-12 w-full min-w-[min(2.75rem,44px)] flex-col items-center justify-center gap-0.5 rounded-full px-0 [@media(max-height:500px)]:min-h-11 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-1.5";
+const ITEM = "relative isolate flex min-h-12 w-full min-w-[min(2.75rem,44px)] flex-col items-center justify-center gap-0.5 rounded-full px-0 @min-[18rem]:px-0.5 [@media(max-height:500px)]:min-h-11 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-1.5";
 /** T-R2-04 (R2-A-01, R2-S-07): the label never runs into its neighbour. F-MA-2 (fix-b-2026-10-18): it is never cut
  *  off either (MOBILE.md M-09: no ellipsis at 320 or 390): a two-word label takes two centred lines, a long word breaks
  *  (hyphenated where the browser can) instead of ending in "…"; the tab-only words are ≤ 8 letters.

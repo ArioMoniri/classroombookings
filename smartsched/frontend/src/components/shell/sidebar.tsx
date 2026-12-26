@@ -127,8 +127,9 @@ const ROW = "group/nav-row relative flex h-8 min-w-0 flex-1 items-center gap-2.5
 
 function ActivePill() {
   const transition = useMotionSafe(SPRING_MORPH);
-  // one active style across the shell (sidebar, admin tabs, tab bar): the tint-soft pill, tint text, semibold
-  return <motion.span layoutId="sidebar-glass-active" transition={transition} aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-tint-soft" />;
+  // one active style across the shell (sidebar, admin tabs, tab bar): the tint-soft pill, tint text, semibold; in dark the
+  // pill is lighter here, because the sidebar lets the bright corner of the scene through (GLISSE-6: the label was 4.39:1)
+  return <motion.span layoutId="sidebar-glass-active" transition={transition} aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-tint-soft dark:opacity-70" />;
 }
 
 /**

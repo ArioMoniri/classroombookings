@@ -73,7 +73,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 3px 6px 3px 9px;
   background: var(--chip-fill);
   color: var(--chip-ink);
@@ -136,7 +136,7 @@
 /* pre-occupied: hatched frost without backdrop blur (§7.3) */
 .cal-block {
   position: absolute;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   background:
     repeating-linear-gradient(45deg, transparent 0 5px, var(--cal-line-strong) 5px 6px),
@@ -155,7 +155,7 @@
 /* compare ghost: dashed outline, no fill (§7.3) */
 .cal-ghost {
   position: absolute;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px dashed var(--label-3);
   color: var(--label-3);
   font-size: 10px;
@@ -169,14 +169,14 @@
 /* unplaced: dashed ink outline, no fill */
 .cal-unplaced {
   border: 1px dashed currentColor;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
 }
 
 /* drop slot / quick-create selection / lasso */
 .cal-slot {
   position: absolute;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   pointer-events: none;
   z-index: 5;
 }
