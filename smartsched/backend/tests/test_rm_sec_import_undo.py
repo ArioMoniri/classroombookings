@@ -95,7 +95,7 @@ async def test_a_later_edit_refuses_the_undo_and_is_named(client, tmp_path) -> N
     d = r.json()["detail"]
     assert d["code"] == "later_edits" and d["message_tr"] and d["message_en"]
     hit = next(b for b in d["blocked"] if b["entity"] == "exam_requests")
-    assert (hit["id"], hit["label"], hit["reason"], hit["fields"]) == (ex2.id, "BME 419", "changed", ["enrolment"])
+    assert (hit["id"], hit["label"], hit["reason"], hit["fields"]) == (ex2.id, "BME419", "changed", ["enrolment"])
     assert await _dump() == before  # nothing was touched
     assert (await client.get(f"{API}/imports/{job['id']}", headers=h)).json()["undo"]  # still offered
 
