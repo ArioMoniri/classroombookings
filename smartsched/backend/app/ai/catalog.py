@@ -445,6 +445,31 @@ _SPECS: list[KindSpec] = [
         },
         [{"nl": "Yoğun saatlere esnek dersleri koyma", "params": {"threshold_pct": 85}, "hardness": "soft"}],
     ),
+    KindSpec(
+        "exam_spread",
+        {"tr": "Sınavları günlere yay", "en": "Spread exams over the days"},
+        {
+            "tr": "Tarihini çözücünün seçtiği sınavlarda, aynı sınıfın sınavları günlere yayılır "
+            "(varsayılan 0 = kapalı).",
+            "en": "When the solver chooses exam dates, a class year's exams are spread over the days "
+            "(default 0 = off).",
+        },
+        {"cohorts": _arr(_s("string"))},
+        [{"nl": "Sınavlar günlere yayılsın", "params": {}, "hardness": "soft"}],
+        selectable=False,
+    ),
+    KindSpec(
+        "seat_peak",
+        {"tr": "En yoğun sınav gününü hafiflet", "en": "Lower the busiest exam day"},
+        {
+            "tr": "Tarihini çözücünün seçtiği sınavlarda, en kalabalık günün öğrenci sayısı azaltılır "
+            "(varsayılan 0 = kapalı).",
+            "en": "When the solver chooses exam dates, the busiest day gets fewer students (default 0 = off).",
+        },
+        {},
+        [{"nl": "Sınav günleri dengeli olsun", "params": {}, "hardness": "soft"}],
+        selectable=False,
+    ),
 ]
 
 
@@ -927,6 +952,8 @@ MODEL_FIELDS_BY_KIND: dict[str, str] = {
     "day_window": "periods or earliest..latest (+ days)",
     "evening_programs_in_buildings": "buildings",
     "peak_smoothing": "selector only (threshold and weight come from the season profile)",
+    "exam_spread": "no fields (runs that choose exam dates)",
+    "seat_peak": "no fields (runs that choose exam dates)",
 }
 
 

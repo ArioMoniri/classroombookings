@@ -130,7 +130,7 @@ tables (`test_no_context_means_no_rows`).
 Administrator, a settings-only administrator, the workers, a connection with no context, and a booking and a notice for
 somebody else that still reach that person's calendar and phone.
 
-`tests/test_w3_sec_rls_postgres_api.py` re-runs NNN existing tests on PostgreSQL with RLS on: approvals,
+`tests/test_w3_sec_rls_postgres_api.py` re-runs 57 existing tests on PostgreSQL with RLS on: approvals,
 approval-first bookings, the sweeper, KVKK, calendar feeds, teacher preferences, CRBS bookings, conflicts, calendar
 connections and channel messages. All pass, as they do with RLS off.
 

@@ -58,6 +58,11 @@ def shares_room(event: Event) -> bool:
     return event.share_room and event.needs_room
 
 
+def weekday(day: int) -> int:
+    """1..7 of a day index: itself, or (exam date windows) the weekday of a calendar day (``app.solver.datewindow``)."""
+    return (day - 1) % 7 + 1 if day > 7 else day
+
+
 def is_input_fixed(event: Event, soft: Iterable[str] = ()) -> bool:
     """The request itself fixes day and start (or the planner locked it) — no solver choice of time."""
     if event.locked is not None:

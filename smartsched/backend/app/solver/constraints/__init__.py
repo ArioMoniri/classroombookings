@@ -28,6 +28,7 @@ from app.solver.constraints import (
     day_window,
     evening_programs_in_buildings,
     exam_gap,
+    exam_spread,
     fixed_time,
     max_exams_per_day,
     min_capacity_waste,
@@ -42,6 +43,7 @@ from app.solver.constraints import (
     room_tags,
     same_room_across_weeks,
     same_room_group,
+    seat_peak,
     stability,
 )
 from app.solver.context import ModelContext
@@ -136,6 +138,12 @@ HANDLERS: dict[str, Handler] = {
             default_hard=False,
             may_harden=False,
             off_at_zero_weight=True,
+        ),
+        *(
+            Handler(
+                m.KIND, m.apply, m.score, implicit=True, default_hard=False, may_harden=False, off_at_zero_weight=True
+            )
+            for m in (exam_spread, seat_peak)
         ),
     )
 }

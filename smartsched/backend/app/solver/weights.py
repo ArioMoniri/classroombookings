@@ -35,6 +35,9 @@ DEFAULT_WEIGHTS: dict[str, int] = {
     "evening_programs_in_buildings": 5,
     # AS-08: opt-in; a season profile sets it (0 = off, the rule is then not even in the model)
     "peak_smoothing": 0,
+    # AS-19: on only when the solver chooses exam dates (0 = off, not in the model)
+    "exam_spread": 0,
+    "seat_peak": 0,
 }
 
 #: capacity waste is counted in units of this many seats (a 156-seat hall for 20 students = 13 units)

@@ -107,6 +107,8 @@ def test_up_step_gets_the_optional_secrets_as_env_and_never_echoes_them() -> Non
         assert f"${key}" not in step["run"] and f"${{{key}}}" not in step["run"]
     assert "pod-flags" in step["run"]
     assert set(wf[True]) == {"push", "workflow_dispatch"} and wf[True]["push"]["paths"] == ["infra/aws/POD_ACTION"]
+    # a pull request branch that merges a deploy branch must not start a pod command (AWS refuses it: a red check)
+    assert wf[True]["push"]["branches"] == ["claude/gracious-cerf-w1598m", "claude/smartsched-universal"]
 
 
 def test_resize_takes_only_the_type_and_the_budget(tmp_path: Path) -> None:

@@ -141,10 +141,13 @@ export function SlotDisplaySettings({ onSaved, className }: { onSaved?: () => vo
         <CardHeader>
           <CardTitle>{t("slotDisplay.title")}</CardTitle>
           <CardDescription>
-            {t("slotDisplay.description")}{" "}
-            <Link href="/admin/schedules" className="font-medium underline">
-              {t("slotDisplay.schedulesLink")}
-            </Link>
+            {/* one sentence with a link in it: a paragraph, so the link counts as running text (MOBILE M-02) */}
+            <p>
+              {t("slotDisplay.description")}{" "}
+              <Link href="/admin/schedules" className="font-medium underline">
+                {t("slotDisplay.schedulesLink")}
+              </Link>
+            </p>
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">

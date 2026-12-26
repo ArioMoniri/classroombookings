@@ -37,6 +37,11 @@ name: aws-bootstrap
 
 on:
   push:
+    # only the deploy branches: a pull request branch that merges one of them brings its POD_ACTION change along; the
+    # AWS role refuses every other branch, so the run only put a red "pod" check on the pull request
+    branches:
+      - claude/gracious-cerf-w1598m
+      - claude/smartsched-universal
     paths:
       - "infra/aws/POD_ACTION"
   workflow_dispatch:

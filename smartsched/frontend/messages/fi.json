@@ -30,6 +30,9 @@
     "classes": {
       "col": {
         "weeks": "viikot"
+      },
+      "change": {
+        "weeks": "viikot"
       }
     },
     "mapping": {
@@ -81,6 +84,12 @@
     },
     "col": {
       "weeks": "viikot"
+    },
+    "history": {
+      "field": {
+        "day": "päivää",
+        "weeks": "viikot"
+      }
     }
   },
   "roomsV2": {

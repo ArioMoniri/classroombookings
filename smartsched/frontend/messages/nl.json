@@ -30,6 +30,9 @@
     "classes": {
       "col": {
         "weeks": "weken"
+      },
+      "change": {
+        "weeks": "weken"
       }
     },
     "mapping": {
@@ -81,6 +84,12 @@
     },
     "col": {
       "weeks": "weken"
+    },
+    "history": {
+      "field": {
+        "day": "dag",
+        "weeks": "weken"
+      }
     }
   },
   "roomsV2": {

@@ -134,6 +134,21 @@ async def test_wg_02_hints_for_all_overrides_once(env, clock):  # type: ignore[n
     assert (await get(env, h))["hints"] == []
 
 
+async def test_wg_02_hints_for_all_works_after_the_hints_expired(env, clock):  # type: ignore[no-untyped-def]  # noqa: F811
+    """The switch did nothing from 60 days after the release on (2026-12-16): the admin's switch-on opens a new period."""
+    uid, h, _rid = await staff(env)
+    await _created(uid, BEFORE)
+    await ev(env, h, "sheet", "completed")
+    late = datetime.combine(hints.WAVE3_RELEASE, datetime.min.time()) + timedelta(days=70)
+    clock["t"] = late
+    assert (await get(env, h))["hints"] == []
+    r = await env.client.put("/api/v1/welcome/settings", json={"hints_for_all": True}, headers=env.admin)
+    assert r.status_code == 200, r.text
+    assert "hint.quick_reserve" in [x["key"] for x in (await get(env, h))["hints"]]
+    clock["t"] = late + timedelta(days=61)
+    assert (await get(env, h))["hints"] == []
+
+
 async def test_wg_02_deep_links_kiosk_and_maintenance_get_nothing(env, clock):  # type: ignore[no-untyped-def]  # noqa: F811
     _uid, h = await academician(env)
     body = await get(env, h, first_route="/approvals/123")

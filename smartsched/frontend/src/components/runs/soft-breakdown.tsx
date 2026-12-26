@@ -6,7 +6,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
-const KNOWN = ["room_preference", "building_preference", "min_capacity_waste", "same_room_across_weeks", "stability", "exam_gap"] as const;
+const KNOWN = ["room_preference", "building_preference", "min_capacity_waste", "same_room_across_weeks", "stability", "exam_gap", "exam_spread", "seat_peak"] as const;
 type Known = (typeof KNOWN)[number];
 const isKnown = (k: string): k is Known => (KNOWN as readonly string[]).includes(k);
 

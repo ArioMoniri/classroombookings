@@ -224,6 +224,23 @@ export async function fillDate(field: Locator, iso: string): Promise<void> {
 }
 
 /** The backend's API base for Node-side calls (global-setup.ts uses the same). */
+/** Waits until nothing moves: sheets and dialogs enter with a scale (0.96), so a 44 px control measures 42-43 px for
+ * the first few hundred ms. Measure sizes and positions after this; endless animations (skeletons, auras) are left out. */
+export async function settled(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            document.querySelectorAll("[data-starting-style]").length +
+            document.getAnimations().filter((a) => a.playState === "running" && Number.isFinite(Number(a.effect?.getComputedTiming().endTime ?? 0))).length,
+        ),
+      { message: "the page comes to rest", timeout: 5_000 },
+    )
+    .toBe(0);
+}
+
 export const API_BASE = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 
 /**

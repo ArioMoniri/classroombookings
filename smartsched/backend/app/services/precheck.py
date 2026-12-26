@@ -703,6 +703,7 @@ def _utilisation(ctx: _Ctx) -> list[dict[str, Any]]:
 
 async def run_precheck(session: AsyncSession, draft: StudioDraft) -> dict[str, Any]:
     from app.solver.build import prepare
+    from app.solver.datewindow import diagnosis_back, has_windows, to_calendar
     from app.solver.diagnose import static_check
 
     t0 = time.perf_counter()
@@ -714,8 +715,12 @@ async def run_precheck(session: AsyncSession, draft: StudioDraft) -> dict[str, A
     ctx = _Ctx(din, {r.id: r for r in inp.rooms}, instructors, display, {r.id: r.display_name for r in all_rooms})
     items: list[dict[str, Any]] = []
     if inp.events:
-        prep = prepare(inp)
-        items = [_from_diagnosis(ctx, d) for d in static_check(prep)]
+        if has_windows(inp):  # exams with a date window: checked on the calendar they may use
+            cal_inp, cal = to_calendar(inp)
+            found = [diagnosis_back(cal, d) for d in static_check(prepare(cal_inp))]
+        else:
+            found = static_check(prepare(inp))
+        items = [_from_diagnosis(ctx, d) for d in found]
     rows = {r.id: r for r in await st.term_rules(session, draft.term_id)}
     items += _rule_items(ctx, rows)
     items += _utilisation(ctx)

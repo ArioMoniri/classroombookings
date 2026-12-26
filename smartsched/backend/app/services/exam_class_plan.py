@@ -83,12 +83,16 @@ async def course_blocks(
 
     if (term.kind or "").upper() == "FINAL":
         return [], {}  # a finals term holds no classes
-    teaching, _dropped = seasons.course_weeks(
-        sorted({int(w) for e in events for w in e.weeks}), seasons.week_kinds(weeks_rows), term
-    )
+    event_weeks = {int(w) for e in events for w in (*e.weeks, *(x for x, _d in e.allowed_dates))}
+    teaching, _dropped = seasons.course_weeks(sorted(event_weeks), seasons.week_kinds(weeks_rows), term)
     wanted: dict[tuple[int, int], set[date]] = defaultdict(set)
     for e in events:
-        if e.kind != "exam" or e.fixed_date is None:
+        if e.kind != "exam":
+            continue
+        for w, d in e.allowed_dates:  # a window: every date the solver may choose
+            if int(w) in set(teaching):
+                wanted[(int(w), d.isoweekday())].add(d)
+        if e.fixed_date is None or e.allowed_dates:
             continue
         for w in e.weeks:
             if int(w) in set(teaching):

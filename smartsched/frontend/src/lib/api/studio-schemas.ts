@@ -52,6 +52,15 @@ export const DraftParams = z
     parent_run_id: z.number().nullable().optional(),
     /** which classes give way when not everything fits; absent / null = the term setting (backend run_params) */
     relaxation_policy: z.enum(["lock_first", "most_classes_first"]).nullable().optional().catch(null),
+    /** run modes (advanced box, `run-modes.tsx`); absent / null = the bridge's default */
+    trust_locked_rooms: z.boolean().nullable().optional().catch(null),
+    fixed_conflicts_as_warnings: z.boolean().nullable().optional().catch(null),
+    best_effort: z.boolean().nullable().optional().catch(null),
+    definitive_rooms: z.enum(["lock", "prefer", "ignore"]).nullable().optional().catch(null),
+    /** exam drafts (`exam-dates.tsx`): the solver chooses the date of exams without one, inside this period */
+    schedule_exam_dates: z.boolean().nullable().optional().catch(null),
+    exam_window_start: z.string().nullable().optional().catch(null),
+    exam_window_end: z.string().nullable().optional().catch(null),
   })
   .catchall(z.unknown());
 export type DraftParams = z.infer<typeof DraftParams>;
@@ -128,6 +137,8 @@ export const ClassRow = z.object({
   days: z.array(z.number()).default([]),
   start_period: z.number().nullable().default(null),
   end_period: z.number().nullable().default(null),
+  /** set with no start_period: the solver chooses the time of a class this long */
+  duration_periods: z.number().nullable().default(null),
   time_label: z.string().nullable().default(null),
   date: z.string().nullable().optional(),
   weeks: z.array(z.number()).default([]),
@@ -174,6 +185,8 @@ export interface MeetingPatch {
   flexible_day?: boolean;
   start_period?: number | null;
   end_period?: number | null;
+  /** a length without a start: the solver chooses the time */
+  duration_periods?: number | null;
   weeks?: number[];
   requested_room_ids?: number[];
   requested_building?: string | null;
