@@ -27,6 +27,7 @@ export function useStudioSummary(termId: number | undefined, kind: StudioKind, v
     queryFn: () => api.studio.summary(termId ?? 0, kind),
     enabled: termId !== undefined && version !== undefined,
     placeholderData: (prev) => prev,
+    refetchOnWindowFocus: true, // back from the rooms page: shows whether the pre-check is out of date
   });
 }
 export function useStudioClasses(termId: number | undefined, kind: StudioKind) {

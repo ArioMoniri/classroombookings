@@ -495,6 +495,13 @@ async def commit_draft(session: AsyncSession, draft: StudioDraft) -> None:
         raise StudioError(409, {"message": "the draft changed since you loaded it", "current": None}) from exc
 
 
+def precheck_is_current(draft: StudioDraft, data_version: str) -> bool:
+    """The stored pre-check was computed on this draft version **and** on the data as it is now. An unknown data
+    version (the database changed while the input was read, or a result stored before the check existed) is not."""
+    pre = draft.last_precheck or {}
+    return bool(data_version) and pre.get("version") == draft.version and pre.get("data") == data_version
+
+
 async def bump(session: AsyncSession, draft: StudioDraft) -> None:
     draft.version = int(draft.version) + 1
     draft.last_precheck = None
@@ -525,6 +532,8 @@ class DraftInput:
     excluded: list[int]  # request ids left out
     dropped_event_ids: list[int] = field(default_factory=list)
     stats: dict[str, Any] = field(default_factory=dict)  # bridge stats (merged lectures, rooms without capacity)
+    #: digest of the rows the input was built from (``draft_cache``); "" = built without the cache
+    data_version: str = ""
 
     def head_of(self) -> dict[int, int]:
         return {rid: ev for ev, ids in self.members.items() for rid in ids}
@@ -711,9 +720,17 @@ async def build_draft_input(
     run: ScheduleRun | None = None,
     snapshot: dict[str, Any] | None = None,
 ) -> DraftInput:
-    run = run or _transient_run(draft)
+    """The draft's input as the studio shows it: from ``draft_cache`` while no row it was built from changed."""
+    from app.services import draft_cache
+
     snap = snapshot or draft_snapshot(draft, await disabled_builtins(session, draft))
-    return await _build_for(session, run, snap)
+    if run is not None:
+        return await _build_for(session, run, snap)
+    run = _transient_run(draft)
+    base = await draft_cache.bridge_input(session, run)
+    out = await _edit_input(session, run, snap, base.inp, base.members)
+    out.data_version = base.data_version
+    return out
 
 
 def pin_lock_overrides(inp: sm.SolverInput, members: dict[int, list[int]], snap: dict[str, Any]) -> dict[int, str]:
@@ -746,6 +763,12 @@ def pin_lock_overrides(inp: sm.SolverInput, members: dict[int, list[int]], snap:
 
 async def _build_for(session: AsyncSession, run: ScheduleRun, snap: dict[str, Any]) -> DraftInput:
     inp, members = await solver_bridge.build_solver_input(session, run)
+    return await _edit_input(session, run, snap, inp, members)
+
+
+async def _edit_input(
+    session: AsyncSession, run: ScheduleRun, snap: dict[str, Any], inp: sm.SolverInput, members: dict[int, list[int]]
+) -> DraftInput:
     excluded = [int(i) for i in snap.get("excluded_event_ids") or []]
     touched = {m for ids in members.values() if len(ids) > 1 and set(ids) & set(excluded) for m in ids}
     sizes = await _request_sizes(session, run.kind, touched, (run.stats or {}).get("enrolment_fallbacks"))
@@ -1103,8 +1126,8 @@ async def summary(session: AsyncSession, draft: StudioDraft) -> dict[str, Any]:
             }
         )
     builtins = await disabled_builtins(session, draft)
-    pre = draft.last_precheck or {}
-    readiness = pre.get("readiness") if pre.get("version") == draft.version else "unknown"
+    current = precheck_is_current(draft, din.data_version)
+    readiness = (draft.last_precheck or {}).get("readiness") if current else "unknown"
     nr, nw, ne = len(din.inp.rooms), len(weeks), classes_in
     pinned_n = len(placement_pin_ids(draft.pins))
     unlocked_n = sum(1 for p in draft.pins or [] if p.get("unlock") and not is_placement_pin(p))
@@ -1175,6 +1198,7 @@ async def summary(session: AsyncSession, draft: StudioDraft) -> dict[str, Any]:
         "weeks": weeks,
         "holiday_weeks": hol,
         "readiness": readiness,
+        "data_version": din.data_version,
         "estimate_s": est,
         "sentence": sentence,
         "human_summary": human,

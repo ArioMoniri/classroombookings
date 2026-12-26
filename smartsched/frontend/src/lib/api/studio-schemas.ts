@@ -255,6 +255,8 @@ export const Precheck = z.object({
   estimate_s: Estimate,
   summary: Text2,
   duration_s: z.number().default(0),
+  /** the classes, rooms and rules the check ran on; "" = not known */
+  data_version: z.string().default(""),
 });
 export type Precheck = z.infer<typeof Precheck>;
 
@@ -483,6 +485,8 @@ export const StudioSummary = z.object({
   weeks: z.array(z.number()).default([]),
   holiday_weeks: z.array(z.number()).default([]),
   readiness: z.string().default("unknown"),
+  /** the data as it was when this summary was made (compare with the pre-check's) */
+  data_version: z.string().default(""),
   estimate_s: Estimate,
   sentence: Text2,
   human_summary: Text2,

@@ -15,7 +15,8 @@ turned into plain-language TR/EN items with structured fixes that apply **into t
   :func:`app.services.diagnosis_fixes.parse_option` like the run-report fixes.
 
 The last result is stored on the draft (``last_precheck``) so ``POST .../precheck/fix`` applies exactly
-the option the planner saw.
+the option the planner saw. It carries the draft version and the data version (``draft_cache``) it was
+computed on: after any other edit of the classes, rooms, rules or holidays it does not count any more.
 """
 
 from __future__ import annotations
@@ -776,9 +777,11 @@ async def run_precheck(session: AsyncSession, draft: StudioDraft) -> dict[str, A
         "estimate_s": est,
         "summary": summary,
         "duration_s": round(time.perf_counter() - t0, 3),
+        "data_version": din.data_version,
     }
     draft.last_precheck = {
         "version": draft.version,
+        "data": din.data_version,
         "readiness": readiness,
         "computed_at": datetime.now(UTC).isoformat(),
         "items": {it["id"]: {"fixes": it["fixes"], "group": it["group"]} for it in items},
@@ -811,15 +814,21 @@ async def apply_fix(
     if write_through and not confirm:
         raise st.StudioError(428, "write_through changes the term's data for everyone: send confirm=true")
     pre = draft.last_precheck or {}
-    if item_id not in (pre.get("items") or {}):
+    seen = _find_fix(pre, item_id, option)
+    data = (await st.build_draft_input(session, draft)).data_version
+    if item_id not in (pre.get("items") or {}) or not st.precheck_is_current(draft, data):
+        # classes, rooms, rules or holidays were edited since (elsewhere, too): the stored fixes are not offered any
+        # more; the same fix is applied only when the new pre-check still says exactly the same (MINOR 9)
         await run_precheck(session, draft)
         pre = draft.last_precheck or {}
     item = (pre.get("items") or {}).get(item_id)
     if item is None:
         raise st.StudioError(404, "pre-check item not found (the plan changed); run the pre-check again")
-    fix = next((f for f in item["fixes"] if f["option"] == option), None)
+    fix = _find_fix(pre, item_id, option)
     if fix is None:
         raise st.StudioError(404, f"option {option!r} not offered for this item")
+    if seen is not None and seen["action"] != fix["action"]:
+        raise st.StudioError(409, {"message": "the classes, rooms or rules changed since the pre-check was run"})
     if fix.get("admin_only") and user.role != "ADMIN":
         raise st.StudioError(403, "only an ADMIN can apply this fix")
     action = fix["action"]
@@ -863,6 +872,11 @@ async def apply_fix(
         "label": fix["label"],
         "scope": scope,
     }
+
+
+def _find_fix(pre: dict[str, Any], item_id: str, option: str) -> dict[str, Any] | None:
+    item = (pre.get("items") or {}).get(item_id) or {}
+    return next((f for f in item.get("fixes") or [] if f["option"] == option), None)
 
 
 def _pin_overrides(draft: StudioDraft, request_ids: list[int], patch: dict[str, Any], unlock: bool) -> None:

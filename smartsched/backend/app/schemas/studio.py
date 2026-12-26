@@ -232,6 +232,8 @@ class PrecheckOut(BaseModel):
     estimate_s: dict[str, Any]
     summary: Text2
     duration_s: float
+    #: the data the check ran on (same key in the summary: different = classes, rooms or rules changed since)
+    data_version: str = ""
 
 
 class FixIn(BaseModel):
