@@ -99,6 +99,15 @@ Top to bottom, one column (MOBILE M-10), no horizontal page scroll (M-01):
    - Footnote under the button when relevant: remaining quota "Bu hafta 2 rezervasyon hakkınız kaldı"
      (`grid.remaining_bookings`), or the approver for "Talep et" ("Onaycı: Yapı İşleri · en geç 2 gün önce").
 
+**The one-line box (W3E-16).** Above the steps there is one text field and, before the person types, nothing else. A
+line such as "yarın 14:00-16:00 40 kişilik projektörlü derslik" fills the fields of steps 1 and 2; under it the page
+says what it understood, asks when a day or an hour has more than one reading ("gelecek cuma", "2'de", "öğleden sonra"),
+and lists the words it did not use. It never books. The reader is `components/quick-reserve/reserve-text.ts` (no AI,
+no network; word lists shared with `components/helper/intents.ts`). Rules: days are read from the institution's date and
+the open terms; a field that is still a question stays empty; a tap wins over the line; a length beyond
+`booking.slot_display.quick_span` is said, not cut. An AI fallback (`booking_nl`) is not built: it would take the unused
+words and the open questions of `readReserveText` and answer in the same `Heard` shape.
+
 ### 4.2 Desktop (1440 × 900, `wireframes/quick-reserve-1440.svg`)
 
 Content width max 1200 px, centred, three columns in one row, all visible without scrolling at 900 px height:

@@ -6,6 +6,8 @@
 import type { BookingContext, DateInfo, Grid, GridPeriod } from "@/lib/api/crbs";
 import type { FindQuery, FindRow } from "@/lib/api/wave1";
 import { isSelectable } from "@/components/bookings/grid-model";
+import { foldText } from "@/components/helper/intents";
+import type { Ask, TimeWant } from "./reserve-text";
 import { blockStarts, coverPeriods, lengthOptions, minutes, periodVisible, type SlotDisplay } from "@/components/bookings/slot-display";
 
 export interface DayChip {
@@ -102,8 +104,76 @@ export function lengthChoices(visible: readonly GridPeriod[], slot: SlotOption, 
   return lengthOptions(sd, 64).filter((n) => spanFor(visible, slot, n, sd) !== null);
 }
 
+export interface WantedSlot {
+  slot: SlotOption | null;
+  /** the length asked for, in the unit; null: none asked, or none of the lengths on offer */
+  length: number | null;
+  /** outside: no lesson then · started: already begun · full: no room free · length: longer (or shorter) than quick reserve offers */
+  problem: "outside" | "started" | "full" | "length" | null;
+}
+
+/**
+ * W3E-16: what was said about the time ("14:00-16:00", "3. ders", "2 saat") on the chosen day's own slots. The clock
+ * rule is the backend's for bookings and find-room (`normalize.time_range_to_periods`): the start is the period it falls
+ * in, or the next one when it falls in a break, and every period the span touches counts. `picked` is a slot the person
+ * tapped: only a length still applies to it. A slot that cannot be booked is not replaced by another one.
+ */
+export function wantedSlot(want: TimeWant, options: readonly SlotOption[], visible: readonly GridPeriod[], sd: SlotDisplay, weekday?: number, picked?: SlotOption | null): WantedSlot {
+  const day = visible.filter((p) => !weekday || !p.days?.length || p.days.includes(weekday)).sort((a, b) => minutes(a.time_start) - minutes(b.time_start));
+  const none = (problem: WantedSlot["problem"]): WantedSlot => ({ slot: null, length: null, problem });
+  const placed = !picked && (want.start !== undefined || want.period !== undefined);
+  let slot = picked ?? null;
+  let from = -1;
+  if (placed) {
+    const s = want.start ? minutes(want.start) : 0;
+    from = want.period !== undefined ? day.findIndex((p) => p.start_period <= want.period! && want.period! <= p.end_period) : s < minutes(day[0]?.time_start ?? "24:00") ? -1 : day.findIndex((p) => minutes(p.time_end) > s);
+    const p = day[from];
+    if (!p) return none("outside");
+    const inside = options.filter((o) => o.periodId === p.id);
+    slot = (sd.unit === "blocks" && want.start ? inside.filter((o) => minutes(o.time) <= Math.max(s, minutes(p.time_start))).at(-1) : inside[0]) ?? null;
+    if (!slot) return none("started");
+    if (slot.full) return none("full");
+  } else if (!slot) slot = defaultSlot(options);
+  if (!slot) return none(null);
+  const begin = minutes(slot.time);
+  if (from < 0) from = day.findIndex((p) => p.id === slot.periodId);
+  // the last period the span touches
+  let last = from;
+  let until: number | null = null;
+  if (placed && want.end) until = minutes(want.end);
+  else if (placed && want.lastPeriod !== undefined) last = Math.max(from, day.findIndex((p) => p.start_period <= want.lastPeriod! && want.lastPeriod! <= p.end_period));
+  else if (want.periods) last = from + want.periods - 1;
+  else if (want.minutes) {
+    // "2 saat" is two lessons with their breaks: counted in lessons, not cut at the clock
+    const pitch = day[from + 1] ? minutes(day[from + 1]!.time_start) - minutes(day[from]!.time_start) : 0;
+    if (sd.unit === "blocks") until = begin + want.minutes;
+    else last = from + Math.max(1, Math.round(want.minutes / (want.minutes % 60 && pitch > 0 && pitch <= 90 ? pitch : 60))) - 1;
+  } else return { slot, length: null, problem: null };
+  let length: number;
+  if (sd.unit === "blocks") {
+    const end = until ?? (day[last] ? minutes(day[last]!.time_end) : Infinity);
+    length = Math.ceil((end - begin) / sd.block_minutes);
+  } else {
+    if (until !== null) last = Math.max(from, day.filter((p) => minutes(p.time_start) < until!).length - 1);
+    length = last - from + 1;
+  }
+  return lengthChoices(visible, slot, sd).includes(length) ? { slot, length, problem: null } : { slot, length: null, problem: "length" };
+}
+
+/** The free slots a question about the hour offers: the readings that exist on this day, or the first ones in a window. */
+export function hourChoices(ask: Ask, options: readonly SlotOption[], visible: readonly GridPeriod[], sd: SlotDisplay, weekday?: number, count = 4): TimeWant[] {
+  if (ask.window) {
+    const { from, to } = ask.window;
+    return options.filter((o) => !o.full && o.time >= from && o.time < to).slice(0, count).map((o) => ({ start: o.time }));
+  }
+  return ask.options.flatMap((o) => (o.time && (options.length ? wantedSlot(o.time, options, visible, sd, weekday).slot : (o.time.start ?? "12:00") >= "07:00") ? [o.time] : []));
+}
+
+/** "A 204" = "a204" = "A-204" */
+export const roomKey = (text: string) => foldText(text).replace(/[^a-z0-9]/g, "");
+
 /** POST /rooms/find for one date and exactly the span (grid period numbers), bookable rooms only, no alternatives. */
-export function findQuery(q: { date: string; termId?: number; span: readonly GridPeriod[]; headcount: number; features: readonly number[] }): FindQuery {
+export function findQuery(q: { date: string; termId?: number; span: readonly GridPeriod[]; headcount: number; features: readonly number[]; buildings?: readonly string[] }): FindQuery {
   const first = q.span[0]!;
   const last = q.span[q.span.length - 1]!;
   return {
@@ -113,6 +183,7 @@ export function findQuery(q: { date: string; termId?: number; span: readonly Gri
     duration_periods: last.end_period - first.start_period + 1,
     headcount: q.headcount,
     features: q.features.map((field) => ({ field })),
+    ...(q.buildings?.length ? { buildings: [...q.buildings] } : {}),
     include_busy: false,
     include_requestable: true,
     flex: { periods: 0 },
