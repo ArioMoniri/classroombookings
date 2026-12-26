@@ -34,6 +34,7 @@ import { springs, useReduce } from "@/lib/motion";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { parseTimestamp } from "@/components/bookings/date-format";
+import { DisplacedActions, displacedIds } from "@/components/conflicts/displaced";
 import { notificationHref, relativeTime, unreadLabel } from "./notification-model";
 
 const UNREAD_KEY = ["w1", "notifications", "unread"] as const;
@@ -137,6 +138,7 @@ export function NotificationBell({ className }: { className?: string }) {
                     </span>
                   </span>
                 </button>
+                {displacedIds(n).length ? <DisplacedActions conflictIds={displacedIds(n)} enabled={open} onNavigate={() => setOpen(false)} /> : null}
               </li>
             );
           })}

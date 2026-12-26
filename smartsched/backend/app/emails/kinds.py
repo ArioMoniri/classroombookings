@@ -288,6 +288,16 @@ KINDS: dict[str, KindSpec] = {
             path="/timetable",
         ),
         _K(
+            "booking_displaced",
+            "Rezervasyon programla çakıştı",
+            "Booking clashes with the timetable",
+            "Rezervasyonun sahibi",
+            "The person whose booking it is",
+            tone="warning",
+            placeholders=("items",),
+            path="/bookings/mine",
+        ),
+        _K(
             "booking_conflict_resolved",
             "Çakışma çözüldü",
             "Conflict resolved",
@@ -477,6 +487,7 @@ _DESIGN: dict[str, dict[str, object]] = {
     },
     "timetable_published": {"placeholders": ("term", "items")},
     "booking_conflict_resolved": {"placeholders": ("term", "items")},
+    "booking_displaced": {"placeholders": ("items",)},
     "smtp_test": {"footer": "plain"},
     # AU-B: security e-mails (NIST SP 800-63B-4 §4.6 account notifications) cannot be switched off
     "mfa_enabled": {"footer": "security"},

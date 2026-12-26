@@ -988,6 +988,7 @@
     }
   },
   "crbs": {
+    "displaced": {"title": "Your bookings that clash with the new timetable", "lead": "The published timetable has a class in these rooms at the same time. If you accept the suggested room, your booking moves there.", "held": "Class at that time: {label}", "none": "No suitable room is free at the same time. The planning office will look at it; you can also pick another time.", "accept": "Accept {room}", "request": "Request {room}", "done": "Your booking moved to {room}.", "requested": "Your request for {room} was sent for approval.", "dates": "from {first}, {n} dates", "more": "{n} more of your bookings clash; they are listed once these are done.", "others": "{n} other bookings"},
     "conflicts": {
       "refresh": "Refresh",
       "currentSession": "Current session",

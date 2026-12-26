@@ -987,6 +987,7 @@
     }
   },
   "crbs": {
+    "displaced": {"title": "Yeni programla çakışan rezervasyonlarınız", "lead": "Yayımlanan programda bu dersliklerde aynı saatte ders var. Önerilen dersliği kabul ederseniz rezervasyonunuz oraya taşınır.", "held": "Aynı saatteki ders: {label}", "none": "Aynı saatte uygun boş derslik bulunamadı. Planlama ofisi ilgilenecek; isterseniz başka bir saat seçebilirsiniz.", "accept": "{room} dersliğini kabul et", "request": "{room} dersliğini iste", "done": "Rezervasyonunuz {room} dersliğine taşındı.", "requested": "{room} için talebiniz onaya gönderildi.", "dates": "{first} ve sonrası, {n} tarih", "more": "{n} rezervasyonunuz daha çakışıyor; bunlar bitince listelenir.", "others": "Diğer {n} rezervasyon"},
     "conflicts": {
       "refresh": "Yenile",
       "currentSession": "Geçerli dönem",

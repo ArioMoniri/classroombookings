@@ -18,6 +18,10 @@ run's classes now hold. The planner then works through the resolver:
   the same payload twice changes nothing the second time and sends nothing twice.
 * :func:`auto` -- the top option of every conflict whose score clears :data:`AUTO_SCORE`, as a dry-run payload
   the planner accepts in bulk.
+* :func:`mine` / :func:`accept` -- the owner's side (W3E-20): detection tells each owner once (``booking.displaced``),
+  :func:`mine` offers the best free room for every displaced booking of the caller and :func:`accept` moves it there
+  on one tap. The offer respects the caller's own permissions and policies; a room that needs approval becomes a
+  request (approval-first stays). Nothing is moved without that tap.
 
 A plan belongs to its run: once another run of the same term and kind is published its open rows become
 ``IGNORED`` (``superseded``) and the plan of the old run answers 409 ``plan_stale``.
@@ -31,7 +35,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -50,6 +54,9 @@ from app.services.events import DomainEvent, publish_event, subscribe
 log = logging.getLogger(__name__)
 
 EVENT = "booking.conflict_resolved"
+DISPLACED = "booking.displaced"
+#: displaced bookings an owner is offered a room for in one answer (each needs a room search)
+MINE_MAX = 20
 ACTIONS = ("move_room", "move_period", "move_day", "cancel", "override")
 SCOPES = ("one", "future", "all")
 #: auto-pick threshold: a room option whose finder score (wasted-seat share + unrequested-tag penalty - building
@@ -134,30 +141,35 @@ async def detect(session: AsyncSession, run: ScheduleRun, actor: User | None = N
             if held is not None:
                 found[b.id] = held
     new = 0
+    displaced: list[tuple[BookingConflict, Booking]] = []
     for b in rows:
         held = found.get(b.id)
         if held is None or b.id in existing:
             continue
-        session.add(
-            BookingConflict(
-                run_id=run.id,
-                term_id=run.term_id,
-                booking_id=b.id,
-                series_id=b.series_id,
-                room_id=b.room_id,
-                date=b.date,
-                start_period=b.start_period,
-                end_period=b.end_period,
-                held={
-                    "assignment_id": held.ref_id,
-                    "label": held.label,
-                    "start_period": held.start,
-                    "end_period": held.end,
-                },
-                detected_at=now,
-                status=OPEN,
+        displaced.append(
+            (
+                BookingConflict(
+                    run_id=run.id,
+                    term_id=run.term_id,
+                    booking_id=b.id,
+                    series_id=b.series_id,
+                    room_id=b.room_id,
+                    date=b.date,
+                    start_period=b.start_period,
+                    end_period=b.end_period,
+                    held={
+                        "assignment_id": held.ref_id,
+                        "label": held.label,
+                        "start_period": held.start,
+                        "end_period": held.end,
+                    },
+                    detected_at=now,
+                    status=OPEN,
+                ),
+                b,
             )
         )
+        session.add(displaced[-1][0])
         new += 1
     cleared = 0
     for bid, c in existing.items():
@@ -166,6 +178,7 @@ async def detect(session: AsyncSession, run: ScheduleRun, actor: User | None = N
             c.resolution = {"action": "cleared", "at": now.isoformat()}
             cleared += 1
     await session.flush()
+    await _tell_owners(session, run, displaced)
     out = {
         "new": new,
         "open": new + sum(1 for c in existing.values() if c.status == OPEN),
@@ -177,6 +190,54 @@ async def detect(session: AsyncSession, run: ScheduleRun, actor: User | None = N
             session, "booking_conflict.detect", "run", run.id, after=out, actor=actor, term_id=run.term_id
         )
     return out
+
+
+async def _tell_owners(session: AsyncSession, run: ScheduleRun, found: list[tuple[BookingConflict, Booking]]) -> None:
+    """One ``booking.displaced`` notice per owner of a clashing booking (requests are left to the resolver). It names
+    the bookings only: the free rooms are looked up when the owner opens it, so an old notice never offers a room
+    that is taken by then."""
+    from app.services.bookings_notify import _language
+
+    per: dict[int, list[tuple[BookingConflict, Booking]]] = defaultdict(list)
+    users: dict[int, User] = {}
+    for c, b in found:
+        owner = await _owner(session, b) if b.status == BOOKED else None
+        if owner is not None:
+            users[owner.id] = owner
+            per[owner.id].append((c, b))
+    for uid, pairs in sorted(per.items()):
+        tr = (await _language(session, users[uid])) == "tr"
+        pairs.sort(key=lambda x: (x[1].date, x[1].start_period, x[1].id))
+        lines = []
+        for _, b in pairs[:10]:
+            room = await session.get(Room, b.room_id)
+            where = room.display_name if room else ""
+            lines.append(f"{b.date:%d.%m.%Y} {_period_text(b.start_period, b.end_period)} {where}")
+        if len(pairs) > 10:
+            lines.append(f"+{len(pairs) - 10}")
+        n_b = len(pairs)
+        ids = sorted(c.id for c, _ in pairs)
+        digest = hashlib.sha256(",".join(map(str, ids)).encode()).hexdigest()[:16]
+        ask = (
+            "Boş bir derslik önerisi varsa Rezervasyonlarım'da tek dokunuşla kabul edebilirsiniz."
+            if tr
+            else "If a free room is suggested, you can accept it with one tap in My bookings."
+        )
+        await nd.dispatch(
+            session,
+            users[uid],
+            nd.Notice(
+                event=DISPLACED,
+                key=f"displaced:{run.id}:{uid}:{digest}",
+                title=f"Yayımlanan programla çakışan rezervasyonunuz var: {n_b}"
+                if tr
+                else f"Your bookings that clash with the published timetable: {n_b}",
+                body="\n".join([*lines, ask]),
+                link="/my-bookings",
+                booking_id=pairs[0][1].id,
+                data={"run_id": run.id, "conflict_ids": ids, "booking_ids": [b.id for _, b in pairs]},
+            ),
+        )
 
 
 async def on_run_activated(session: AsyncSession, ev: DomainEvent) -> None:
@@ -308,6 +369,8 @@ async def _options(
     clash: list[BookingConflict],
     exclude: set[int],
     parts: list[tuple[int, int]] | None = None,
+    *,
+    rooms_only: bool = False,
 ) -> tuple[list[dict[str, Any]], str | None]:
     """``parts``: the (start, end) periods of a submission booked together (T-R1-13); every option moves all of them,
     so the span is their whole range and a period move shifts each part."""
@@ -359,6 +422,8 @@ async def _options(
                     "end_period": e,
                     "dates": [d.isoformat() for d in dates],
                     "score": x["fit"]["score"],
+                    # what the caller may do there: ``book`` or ``request`` (the room needs approval)
+                    "mode": x["action"],
                     "reason": {
                         "tr": f"{x['name']} aynı saatte boş ({x['reason']['tr']})",
                         "en": f"{x['name']} is free at the same time ({x['reason']['en']})",
@@ -372,6 +437,8 @@ async def _options(
             )
             if len([o for o in opts if o["kind"] == "move_room"]) >= 5:
                 break
+        if rooms_only:
+            return sorted(opts, key=lambda o: (o["score"], o["id"])), reason_detail
         # same room, an adjacent period on every clashing date
         for shift in SHIFTS:
             ns, ne = s + shift, e + shift
@@ -652,8 +719,15 @@ def _same(res: dict[str, Any] | None, item: dict[str, Any]) -> bool:
 
 
 async def apply(
-    session: AsyncSession, access: Access, run_id: int, items: list[dict[str, Any]], *, dry_run: bool = False
+    session: AsyncSession,
+    access: Access,
+    run_id: int,
+    items: list[dict[str, Any]],
+    *,
+    dry_run: bool = False,
+    by_owner: bool = False,
 ) -> dict[str, Any]:
+    """``by_owner``: :func:`accept` moves the caller's own booking: no digest, and the caller commits."""
     run = await active_run(session, run_id)
     if not items:
         raise ConflictError(422, "no_items", "nothing to apply", "uygulanacak karar yok")
@@ -792,8 +866,10 @@ async def apply(
             f"{len(problems)} karar uygulanamadı; hiçbir değişiklik yapılmadı",
             problems=problems,
         )
-    result = await _execute(session, access, run, planned)
+    result = await _execute(session, access, run, planned, digest=not by_owner)
     result["already"] = already
+    if by_owner:
+        return result
     if dry_run:
         await session.rollback()
         result["dry_run"] = True
@@ -805,7 +881,7 @@ async def apply(
 
 
 async def _execute(
-    session: AsyncSession, access: Access, run: ScheduleRun, planned: list[dict[str, Any]]
+    session: AsyncSession, access: Access, run: ScheduleRun, planned: list[dict[str, Any]], *, digest: bool = True
 ) -> dict[str, Any]:
     from app.services import approvals
 
@@ -965,7 +1041,7 @@ async def _execute(
         term_id=run.term_id,
     )
     notified = 0
-    for uid, changes in sorted(per_owner.items()):
+    for uid, changes in sorted(per_owner.items()) if digest else []:
         user = await session.get(User, uid)
         if user is None:
             continue
@@ -1026,3 +1102,130 @@ async def _digest(session: AsyncSession, user: User, run: ScheduleRun, changes: 
         ),
     )
     return any(d.status in ("sent", "skipped") for d in res)
+
+
+# --------------------------------------------------------------------------------------------------
+# The owner's side (W3E-20)
+# --------------------------------------------------------------------------------------------------
+
+_Pairs = list[tuple[BookingConflict, Booking]]
+
+
+async def _my_groups(session: AsyncSession, user_id: int) -> list[tuple[ScheduleRun, _Pairs]]:
+    """The caller's displaced bookings in the published timetables, grouped like the resolver's rows."""
+    q = (
+        select(BookingConflict, Booking, ScheduleRun)
+        .join(Booking, Booking.id == BookingConflict.booking_id)
+        .join(ScheduleRun, ScheduleRun.id == BookingConflict.run_id)
+        .where(
+            BookingConflict.status == OPEN,
+            ScheduleRun.is_active.is_(True),
+            Booking.status == BOOKED,
+            Booking.date >= await bsvc.today(session),
+            or_(Booking.user_id == user_id, and_(Booking.user_id.is_(None), Booking.created_by == user_id)),
+        )
+        .order_by(Booking.date, Booking.start_period, Booking.id)
+    )
+    groups: dict[tuple[int, str], tuple[ScheduleRun, _Pairs]] = {}
+    for c, b, run in (await session.execute(q)).all():
+        key = (run.id, _group_key(c, b, await _submission(session, b)))
+        groups.setdefault(key, (run, []))[1].append((c, b))
+    return list(groups.values())
+
+
+async def _my_rooms(session: AsyncSession, access: Access, run: ScheduleRun, pairs: _Pairs) -> list[dict[str, Any]]:
+    """The free rooms the caller may take for this group on every clashing date, best first."""
+    first = pairs[0][1]
+    room = await session.get(Room, first.room_id)
+    if room is None:
+        return []
+    together = await _submission(session, first)
+    ids = {b.id for _, b in pairs} | {b.id for b in together}
+    parts = [(b.start_period, b.end_period) for b in together]
+    opts, _ = await _options(session, access, run, room, first, [c for c, _ in pairs], ids, parts, rooms_only=True)
+    # an approval request covers a whole series: single dates of one cannot ask for another room on their own
+    modes = ("book",) if first.series_id else ("book", "request")
+    return [o for o in opts if o["mode"] in modes]
+
+
+async def mine(session: AsyncSession, access: Access) -> dict[str, Any]:
+    """``GET /bookings/conflicts/mine``: the caller's displaced bookings, each with the best room or ``None``."""
+    groups = await _my_groups(session, access.user_id) if access.user_id else []
+    items = []
+    for run, pairs in groups[:MINE_MAX]:
+        first = pairs[0][1]
+        together = await _submission(session, first)
+        room = await session.get(Room, first.room_id)
+        best = next(iter(await _my_rooms(session, access, run, pairs)), None)
+        items.append(
+            {
+                "conflict_id": pairs[0][0].id,
+                "conflict_ids": [c.id for c, _ in pairs],
+                "booking_ids": sorted({b.id for _, b in pairs} | {b.id for b in together}),
+                "room": room.display_name if room else None,
+                "dates": sorted({b.date.isoformat() for _, b in pairs}),
+                "start_period": min(b.start_period for b in together),
+                "end_period": max(b.end_period for b in together),
+                "held": (pairs[0][0].held or {}).get("label"),
+                "suggestion": {k: best[k] for k in ("room_id", "room", "capacity", "building", "mode", "reason")}
+                if best
+                else None,
+            }
+        )
+    return {"items": items, "more": max(0, len(groups) - MINE_MAX)}
+
+
+async def accept(session: AsyncSession, access: Access, conflict_id: int, room_id: int) -> dict[str, Any]:
+    """Move the caller's displaced booking (every clashing date of it) into ``room_id``, which has to be one of the
+    rooms offered now. In a room that needs approval the booking becomes a request for it."""
+    from app.services import approvals
+
+    groups = await _my_groups(session, access.user_id) if access.user_id else []
+    hit = next(((r, p) for r, p in groups if any(c.id == conflict_id for c, _ in p)), None)
+    if hit is None:
+        raise ConflictError(
+            404,
+            "not_found",
+            "this booking no longer needs another room",
+            "Bu rezervasyon için artık derslik değişikliği gerekmiyor.",
+        )
+    run, pairs = hit
+    pick = next((o for o in await _my_rooms(session, access, run, pairs) if o["room_id"] == room_id), None)
+    if pick is None:
+        raise ConflictError(
+            409,
+            "slot_taken",
+            "the suggested room was taken meanwhile; nothing was changed",
+            "Önerilen derslik bu sırada doldu; hiçbir şey değişmedi.",
+        )
+    items: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    for c, b in pairs:
+        if b.id in seen:
+            continue
+        seen |= {x.id for x in await _submission(session, b)}
+        items.append({"conflict_id": c.id, "action": "move_room", "option_id": pick["id"], "scope": "one"})
+    out = await apply(session, access, run.id, items, by_owner=True)
+    asked = pick["mode"] == "request"
+    if asked:
+        room = await session.get(Room, room_id)
+        assert room is not None
+        for bid in out["moved"]:
+            b2 = await session.get(Booking, bid)
+            assert b2 is not None
+            need = await approvals.need_for(session, access, room, "book_single", b2.term_id)
+            if need is None:  # a booking policy asks for approval although the room has no rule
+                need = approvals.Need(None, approvals.rule_snapshot(None))
+            await approvals.check_lead_time(session, need, b2.term_id, b2.date)
+            b2.status, b2.held_until = PENDING, await approvals.hold_until(session, need, b2)
+            if b2.held_until is None:  # a request without a hold holds nothing
+                await session.execute(delete(BookingSlot).where(BookingSlot.booking_id == b2.id))
+            await session.flush()
+            await approvals.open_request(session, access, need, room, [b2])
+    await session.commit()
+    return {
+        "status": PENDING if asked else BOOKED,
+        "booking_ids": out["moved"],
+        "room_id": room_id,
+        "room": pick["room"],
+    }
