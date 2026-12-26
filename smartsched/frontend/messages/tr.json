@@ -57,6 +57,7 @@
     "security": { "title": "Giriş ve güvenlik", "loading": "Güvenlik bilgileri yükleniyor…", "loadFailed": "Güvenlik bilgileri yüklenemedi.", "password": "Parola", "passwordLdap": "Parolanız kurum dizininde (LDAP) değiştirilir.", "passwordStatus": "Hesabınıza girerken kullandığınız parola.", "change": "Değiştir", "close": "Kapat", "mfa": "İki aşamalı doğrulama", "mfaOff": "Kapalı · Girişte parolanıza ek olarak telefonunuzdaki bir kod sorulur.", "mfaOn": "Açık · Doğrulama uygulaması ({date} tarihinden beri) · Kurtarma kodları: {n}/10 kaldı", "mfaOnPasskey": "Açık · Geçiş anahtarı · Kurtarma kodları: {n}/10 kaldı", "mfaOrgOff": "Kurumunuz iki aşamalı doğrulamayı kapattı.", "turnOn": "Aç", "manage": "Yönet", "newCodes": "Yeni kurtarma kodları oluştur", "changeApp": "Uygulamayı değiştir", "turnOff": "Kapat", "requiredNote": "Kurumunuz bu hesap için zorunlu tutuyor.", "passkeys": "Geçiş anahtarları", "passkeysNone": "Parmak iziniz, yüzünüz ya da cihaz PIN'inizle parolasız giriş yapın.", "passkeysBenefit1": "Parola yazmadan, saniyeler içinde giriş", "passkeysBenefit2": "Oltalama sitelerinde işe yaramaz, bu yüzden daha güvenli", "passkeysOff": "Kurumunuz geçiş anahtarlarını kapattı.", "addPasskey": "Geçiş anahtarı ekle", "passkeyAdded": "Geçiş anahtarı eklendi", "passkeyMeta": "Eklendi {created} · Son kullanım {used}", "passkeyNeverUsed": "Eklendi {created} · Hiç kullanılmadı", "thisDeviceOnly": "Yalnızca bu cihazda", "actionsFor": "{name} için işlemler", "rename": "Yeniden adlandır", "renameLabel": "Geçiş anahtarının adı", "renamePrompt": "Adı değiştirmek ister misiniz?", "save": "Kaydet", "cancel": "Vazgeç", "remove": "Kaldır", "removeTitle": "{name} kaldırılsın mı?", "removeBody": "Bu geçiş anahtarıyla artık giriş yapamazsınız. Cihazınızdaki kopyayı parola yöneticinizden de silebilirsiniz.", "removeLast": "Bu, son ikinci adım yönteminiz. Kaldırırsanız bir sonraki girişte yeniden kurmanız gerekir.", "removed": "Geçiş anahtarı kaldırıldı", "devices": "Hatırlanan cihazlar", "devicesNone": "Hatırlanan cihaz yok. Girişte \"Bu cihazı hatırla\"yı işaretlerseniz burada görünür.", "deviceUntil": "2FA {date} tarihine kadar hatırlanıyor", "forget": "Unutulsun", "forgetAll": "Hatırlanan tüm cihazları unut", "forgotten": "Cihaz unutuldu", "forgottenAll": "Hatırlanan cihazlar unutuldu ({n})", "ssoTitle": "Giriş yöntemi", "ssoText": "Bu hesap kurum hesabınızla (ör. Microsoft) giriş yapıyor. Parola ve iki aşamalı doğrulama orada yönetilir.", "never": "hiç", "signOutAll": "Her yerden çıkış yap", "signOutAllTitle": "Her yerden çıkış yapılsın mı?", "signOutAllBody": "Bu cihaz dahil açık tüm oturumlarınız kapatılır; yeniden giriş yapmanız gerekir. Hatırlanan cihazlar kalır.", "sessionsNote": "Oturum listesi yakında. Şimdilik tüm oturumları birden kapatabilirsiniz.", "pwChangeHint": "Parola değiştirildiğinde hatırlanan cihazlar unutulur.", "sessions": "Oturumlar ve cihazlar", "thisDevice": "Bu cihaz", "lastActive": "Son etkinlik {when}", "endSession": "Oturumu kapat", "sessionEnded": "Oturum kapatıldı.", "showAll": "Tümünü göster ({n})", "endOthers": "Diğer cihazlardan çıkış yap", "endOthersTitle": "Diğer cihazlardan çıkış yapılsın mı?", "endOthersBody": "Bu cihaz dışındaki tüm oturumlar kapatılır ve hatırlanan cihazlar unutulur.", "endOthersDone": "Diğer oturumlar kapatıldı ({n}).", "sessionsNone": "Açık oturum bulunamadı.", "unknownDevice": "Bilinmeyen cihaz", "unknownBrowser": "Bilinmeyen tarayıcı", "unknownSystem": "bilinmeyen sistem", "deviceLabel": "{browser} · {os}", "apiClient": "Betik ya da API istemcisi" },
     "setup": { "title": "İki aşamalı doğrulamayı açın", "steps12": "Adım 1–2 / 3", "step": "Adım {n} / 3", "step1": "Uygulamayı bağlayın", "step1Text": "Telefonunuzdaki doğrulama uygulamasını açın (Microsoft Authenticator, Google Authenticator, 1Password ya da benzeri) ve bu kodu tarayın.", "step1Phone": "Kurulumu bu telefonda yapıyorsanız \"Uygulamada aç\"a dokunun ya da anahtarı uygulamaya yapıştırın.", "openInApp": "Uygulamada aç", "showQr": "QR kodunu göster", "cantScan": "QR kodunu tarayamıyor musunuz?", "key": "Kurulum anahtarı", "qrAlt": "Doğrulama uygulaması için QR kodu", "copy": "Kopyala", "copied": "Kopyalandı", "step2": "Kodu girin", "step2Text": "Uygulamanın gösterdiği 6 haneli kodu girin.", "step3": "Kurtarma kodlarınızı kaydedin", "step3Text": "Telefonunuza erişemezseniz bu kodlarla giriş yaparsınız. Her kod bir kez kullanılır.", "step3Warn": "Bu kodlar bir daha gösterilmez.", "codesLabel": "Kurtarma kodları", "download": "İndir (.txt)", "print": "Yazdır", "saved": "Kodları güvenli bir yere kaydettim", "finish": "Bitir", "closeTitle": "Kodları kaydetmeden kapatılsın mı?", "closeBody": "İki aşamalı doğrulama açık kalır; Profil › Giriş ve güvenlik'ten yeni kodlar oluşturabilirsiniz.", "backToCodes": "Kodlara dön", "expired": "Kurulum süresi doldu; yeniden başlayın.", "restart": "Yeniden başla", "fileHeader": "SmartSched kurtarma kodları", "fileAccount": "Hesap", "fileDate": "Tarih", "fileNote": "Her kod bir kez kullanılır. Bu dosyayı güvenli bir yerde saklayın.", "regenTitle": "Yeni kodlar oluşturulsun mu?", "regenBody": "Eski kodlarınız hemen geçersiz olur.", "regenCreate": "Oluştur", "newCodesTitle": "Yeni kurtarma kodlarınız", "offTitle": "İki aşamalı doğrulama kapatılsın mı?", "offBody": "Girişte yalnızca parolanız sorulur. Kurtarma kodlarınız ve hatırlanan cihazlarınız silinir.", "offPasskeys": "Geçiş anahtarlarınız kalır ve girişte ikinci adım olarak istenir; tamamen kapatmak için onları da kaldırın.", "offCode": "Uygulamadaki güncel kodu ya da bir kurtarma kodunu girin.", "offDone": "İki aşamalı doğrulama kapatıldı.", "codesDone": "Yeni kurtarma kodları oluşturuldu.", "changeTitle": "Doğrulama uygulamasını değiştirin", "changeSteps": "Adım 1–2 / 2", "changeLead": "Yeni uygulamayı bağlayın. Eski uygulamanız, yenisinin kodu doğrulanana kadar çalışmaya devam eder; kurtarma kodlarınız değişmez.", "changeWrong": "Kod doğru değil. Yeni uygulamanın gösterdiği güncel kodu girin.", "changeDone": "Doğrulama uygulaması değiştirildi. Kurtarma kodlarınız ve hatırlanan cihazlarınız değişmedi.", "changePending": "Yeni bir uygulama bağlanmayı bekliyor; 15 dakika içinde tamamlanmazsa iptal olur. Eski uygulamanız çalışmaya devam ediyor." },
     "admin": { "group": "Giriş", "blockTitle": "Giriş ve güvenlik", "tag2fa": "2FA", "tagPending": "2FA bekleniyor", "statusOn": "Açık", "statusOnDetail": "Açık · {methods}", "methodApp": "uygulama", "methodPasskeys": "{n} geçiş anahtarı", "statusOff": "Kapalı", "mfaLabel": "İki aşamalı doğrulama (2FA)", "sendLink": "Parola sıfırlama bağlantısı gönder", "reset": "2FA'yı sıfırla", "showCode": "Sıfırlama kodunu ekranda göster", "noEmailRow": "E-posta adresi olmadığı için bağlantı gönderilemez.", "ldapRow": "Parola kurum dizininde (LDAP) değiştirilir.", "ssoRow": "Bu hesap kurum hesabıyla (ör. Microsoft) giriş yapıyor. Parola ve iki aşamalı doğrulama orada yönetilir.", "ownRow": "Kendi hesabınız için Profil › Giriş ve güvenlik'i kullanın.", "loading": "Güvenlik bilgileri yükleniyor…", "resetTitle": "{name} için iki aşamalı doğrulama sıfırlansın mı?", "resetBody": "Doğrulama uygulaması, kurtarma kodları, geçiş anahtarları ve hatırlanan cihazlar silinir; tüm oturumları kapatılır. {name} bir sonraki girişinde yalnızca parolasıyla girer.", "resetBodyKeep": "Doğrulama uygulaması, kurtarma kodları ve hatırlanan cihazlar silinir; tüm oturumları kapatılır. Geçiş anahtarları korunur.", "resetRequired": "…ve iki aşamalı doğrulamayı hemen yeniden kurar.", "chipLost": "Telefonunu kaybetti ya da değiştirdi", "chipCodes": "Kurtarma kodlarına erişemiyor", "chipCompromised": "Hesap ele geçirilmiş olabilir", "reason": "Gerekçe", "reasonHint": "En az 10, en çok 500 karakter. Kişiye gönderilen e-postada yer almaz.", "reasonShort": "Gerekçe en az 10 karakter olmalı.", "identity": "Kimliği nasıl doğrulandı?", "identityPick": "Seçin…", "identityRequired": "Kimliğin nasıl doğrulandığını seçin.", "idInPerson": "Yüz yüze", "idVideo": "Görüntülü görüşme", "idPhone": "Bilinen numaradan geri arama", "idOther": "Diğer", "keepPasskeys": "Geçiş anahtarlarını koru ({n})", "resetConfirm": "2FA'yı sıfırla", "cancel": "Vazgeç", "resetDone": "{name} için iki aşamalı doğrulama sıfırlandı. Kişiye e-posta gönderildi.", "errOwn": "Kendi hesabınız için Profil › Giriş ve güvenlik'i kullanın.", "errSso": "Bu hesap kurum hesabıyla giriş yapıyor; iki aşamalı doğrulama orada sıfırlanır.", "err403": "Bu kullanıcının güvenlik ayarlarını değiştirme yetkiniz yok.", "errGeneric": "İşlem tamamlanamadı. Yeniden deneyin.", "linkTitle": "{name} adına parola sıfırlama bağlantısı gönderilsin mi?", "linkBody": "<b>{masked}</b> adresine 24 saat geçerli bir bağlantı gönderilir. Mevcut parolası, bağlantı kullanılana kadar çalışmaya devam eder. İki aşamalı doğrulaması değişmez.", "linkSend": "Bağlantıyı gönder", "linkDone": "Bağlantı gönderildi ({masked}).", "errNoEmail": "Bu kullanıcının e-posta adresi yok. Sıfırlama kodunu ekranda gösterebilirsiniz.", "errMail": "E-posta gönderimi kurulmamış. Ayarlar › Entegrasyonlar › E-posta'dan kurun ya da sıfırlama kodunu ekranda gösterin.", "errMailFailed": "E-posta gönderilemedi. E-posta ayarlarını denetleyip yeniden deneyin.", "errSsoLink": "Bu hesap kurum hesabıyla giriş yapıyor; parola orada değiştirilir.", "errLdap": "Bu hesabın parolası kurum dizininde (LDAP) değiştirilir.", "errDisabled": "Hesap devre dışı; önce hesabı etkinleştirin.", "err429": "Az önce bir bağlantı gönderildi. {n} dakika sonra yeniden gönderebilirsiniz.", "showCodeAction": "Kodu göster", "filter": "İki aşamalı doğrulama", "filterAll": "Tümü", "filterOn": "Açık", "filterOff": "Kapalı", "filterPending": "Bekleniyor", "tagPendingDate": "2FA bekleniyor ({date})", "ssoRowNamed": "Bu hesap {provider} ile giriş yapıyor. Parola ve iki aşamalı doğrulama orada yönetilir.", "method": "Giriş yöntemi", "methodLocal": "Yerel", "lastSignIn": "Son giriş", "endSessions": "Oturumları sonlandır", "endSessionsTitle": "{name} için tüm oturumlar sonlandırılsın mı?", "endSessionsBody": "{name} açık olduğu her cihazdan çıkış yapar ve yeniden giriş yapması gerekir. Parolası ve iki aşamalı doğrulaması değişmez.", "endSessionsDone": "{name} için oturumlar sonlandırıldı ({n}).", "tagPendingFirst": "2FA bekleniyor (ilk girişte başlar)" },
+    "advanced": "Gelişmiş",
     "policy": { "tab": "Giriş güvenliği", "title": "Giriş güvenliği", "lead": "Yerel ve LDAP hesaplarının nasıl giriş yapacağını seçin.", "mfa": "İki aşamalı doğrulama", "off": "Kapalı", "optional": "İsteğe bağlı", "required": "Zorunlu", "help": "Kapalı: kimse kuramaz; kurulu olanlar askıya alınır, silinmez. İsteğe bağlı: herkes Profil'den açabilir. Zorunlu: seçtiğiniz rollerdeki yerel hesaplar süre dolunca kurmadan giriş yapamaz.", "roles": "Hangi roller için?", "rolesHint": "Planlamacılar yayımlanmış programı değiştirebildiği için onları da eklemeniz önerilir.", "rolesNone": "En az bir rol seçin.", "roleADMIN": "Yönetici", "rolePLANNER": "Planlamacı", "roleTEACHER": "Öğretim elemanı", "roleVIEWER": "İzleyici", "roleCUSTOM": "Özel roller", "grace": "Kurulum için süre", "graceDays": "{n} gün", "graceSentence": "Bu ayarla seçilen rollerdeki kişiler {date} tarihine kadar kurmalı.", "passkeys": "Geçiş anahtarları", "passkeysHelp": "Yerel hesaplar parmak izi, yüz ya da cihaz PIN'iyle ikinci adımı geçebilir.", "passwordless": "Parolasız girişe de izin ver (geçiş anahtarı tek başına yeter)", "advanced": "Gelişmiş", "remember": "Bu cihazı hatırla", "rememberOff": "Kapalı", "rememberDays": "{n} gün", "ssoNote": "Kurum hesabıyla (Microsoft, Google…) giriş yapanlar bu kurallardan etkilenmez; onları kurumunuzun kimlik sağlayıcısı korur.", "selfBanner": "Bu kural sizi de kapsıyor. {date} tarihine kadar kurun.", "selfBannerNow": "Bu kural sizi de kapsıyor.", "setupNow": "Şimdi kur", "save": "Kaydet", "saved": "Giriş güvenliği kaydedildi.", "saveFailed": "Kaydedilemedi. Yeniden deneyin.", "confirmRequiredTitle": "Zorunlu kılınsın mı?", "confirmRequired": "Seçilen rollerdeki kişilere e-posta gönderilecek ve bir sonraki girişlerinde kurulum istenecek.", "confirmOffTitle": "İki aşamalı doğrulama kapatılsın mı?", "confirmOff": "Kurulu olan iki aşamalı doğrulamalar askıya alınacak (silinmez); girişte yalnızca parola sorulacak.", "keepOptional": "İsteğe bağlı kalsın", "loadFailed": "Ayarlar yüklenemedi.", "unsaved": "Kaydedilmemiş değişiklikler var.", "allRoles": "Tüm roller", "liveSentence": "Bu ayarla {n} kişi {date} tarihine kadar kurmalı; {m} kişi zaten kurdu.", "rememberHelp": "İşaretlenen cihazda yalnızca ikinci adım atlanır; parola her zaman sorulur." },
     "setPassword": { "title": "Parolanızı belirleyin", "lead": "{org} SmartSched hesabınız: <b>{username}</b>", "field": "Yeni parola", "hint": "En az {n} karakter. Uzun bir cümle de olur; sık kullanılan parolalar kabul edilmez.", "submit": "Parolayı kaydet ve giriş yap", "submitOnly": "Parolayı kaydet", "busy": "Kaydediliyor…", "short": "Parola en az {n} karakter olmalı.", "blocklist": "Bu parola çok yaygın ya da sızdırılmış listelerde geçiyor. Başka bir parola seçin.", "username": "Parola kullanıcı adınızı içeremez.", "expired": "Bu bağlantının süresi dolmuş ya da daha önce kullanılmış. Yöneticinizden yeni bir bağlantı isteyin ya da \"Parolamı unuttum\" adımını kullanın.", "ssoLine": "Kurum hesabınızla (Microsoft, Google…) giriş yapıyorsanız parolanızı kurumunuzun sayfasından değiştirin.", "mfaKept": "İki aşamalı doğrulamanız değişmedi; girişte kodunuz yine sorulacak.", "hintChange": "En az {n} karakter, mevcut paroladan farklı. Uzun bir cümle de olur." },
     "history": { "title": "Son girişler", "show": "Son girişleri göster", "hide": "Son girişleri gizle", "empty": "Henüz kayıt yok.", "footer": "Tanımadığınız bir giriş görürseniz parolanızı değiştirin ve diğer oturumları kapatın.", "byAdmin": "yönetici", "a_login": "Başarılı giriş", "a_login_refused": "Engellendi", "a_mfa_verified": "İkinci adım doğrulandı", "a_mfa_failed": "Hatalı kod", "a_mfa_locked": "İkinci adım kilitlendi", "a_mfa_enabled": "İki aşamalı doğrulama açıldı", "a_mfa_disabled": "İki aşamalı doğrulama kapatıldı", "a_mfa_reset_by_admin": "Yönetici iki aşamalı doğrulamayı sıfırladı", "a_mfa_recovery_used": "Kurtarma kodu kullanıldı", "a_mfa_recovery_regenerated": "Yeni kurtarma kodları oluşturuldu", "a_passkey_added": "Geçiş anahtarı eklendi", "a_passkey_removed": "Geçiş anahtarı kaldırıldı", "a_trusted_device_used": "Hatırlanan cihazla giriş", "a_trusted_device_added": "Cihaz hatırlandı", "a_trusted_device_revoked": "Hatırlanan cihaz unutuldu", "a_reset_link_by_admin": "Yönetici parola sıfırlama bağlantısı gönderdi", "a_reset_code": "Parola sıfırlama kodu oluşturuldu", "a_other": "Güvenlik olayı", "m_local": "Parola", "m_ldap": "Parola (LDAP)", "m_passkey": "Geçiş anahtarı", "m_totp": "Uygulama kodu", "m_recovery": "Kurtarma kodu", "m_disable": "Uygulama kodu" },
@@ -510,14 +511,14 @@
       "tagsSentence": "{cls} için {tags} derslik gerekli",
       "noTagsSentence": "{cls} her tür derslikte olabilir",
       "seatsSentence": "{cls} {n, plural, other {# kişilik}} planlansın",
-      "roomsSentence": "{cls} en fazla {n, plural, other {# salona}} bölünebilir",
+      "roomsSentence": "{cls} en fazla {n, plural, other {# dersliğe}} bölünebilir",
       "fromFix": "ön kontrol düzeltmesiyle değişti, yalnızca bu taslakta",
       "lockAgain": "Yeniden kilitle",
       "relocked": "Yeniden kilitlendi",
       "undoOverride": "Bu değişikliği geri al",
       "overrideRemoved": "Değişiklik geri alındı",
       "smallHidden": "{n} öğrenci için {n} koltuktan küçük derslikler listelenmez (ör. {room} · {cap}).",
-      "showAnyway": "Yine de göster",
+      "showAnyway": "Yine de göster", "whySmall": "Derslik küçük. Neden yine de bu derslik?",
       "onlyFit": "Yalnız sığanları göster"
     },
     "source": {
@@ -1031,26 +1032,26 @@
       "label": "Rezervasyon tablosu denetimleri",
       "display": "Görünüm",
       "byDay": "Güne göre",
-      "byRoom": "Salona göre",
+      "byRoom": "Dersliğe göre",
       "prevDay": "Önceki gün",
       "nextDay": "Sonraki gün",
       "prevWeek": "Önceki hafta",
       "nextWeek": "Sonraki hafta",
       "today": "Bugün",
-      "room": "Salon",
+      "room": "Derslik",
       "session": "Dönem",
-      "groups": "Salon grupları",
+      "groups": "Derslik grupları",
       "multi": "Çoklu seçim",
       "print": "Yazdır"
     },
     "grid": {
       "label": "Rezerve edilebilir saatler",
-      "room": "Salon",
+      "room": "Derslik",
       "day": "Gün",
       "period": "Ders saati",
       "seats": "{n} kişilik",
       "termWeek": "{n}. hafta",
-      "ungrouped": "Diğer salonlar"
+      "ungrouped": "Diğer derslikler"
     },
     "slot": {
       "booked": "Rezerve",
@@ -1064,7 +1065,7 @@
         "holiday": "Tatil: {name}",
         "period": "Bu ders saati bu gün yok",
         "limit": "Rezervasyon sınırınıza ulaştınız",
-        "permissions": "Bu salonu rezerve etme izniniz yok",
+        "permissions": "Bu dersliği rezerve etme izniniz yok",
         "past": "Bu ders saati başladı",
         "pastDay": "Geçmiş gün",
         "range_min": "Çok yakın: rezervasyonun daha önceden yapılması gerekiyor",
@@ -1103,8 +1104,8 @@
     "problems": {
       "noScheduleTitle": "Bu dönem için ders saati yok",
       "noSchedule": "Dönemin ders saatleri tanımlı olmadığı için rezerve edilecek saat yok.",
-      "noRoomsTitle": "Gösterilecek salon yok",
-      "noRooms": "Size açık rezerve edilebilir salon yok. Bir salon grubuna ait olmayan salonlar, yönetici göstermedikçe gizlidir.",
+      "noRoomsTitle": "Gösterilecek derslik yok",
+      "noRooms": "Size açık rezerve edilebilir derslik yok. Bir derslik grubuna ait olmayan derslikler, yönetici göstermedikçe gizlidir.",
       "fix": "Ayarları aç"
     },
     "picker": {
@@ -1129,7 +1130,7 @@
       "user": "Kimin adına",
       "userHint": "Başkası adına yapılan rezervasyon, SMTP tanımlıysa ilgiliye e-postayla bildirilir.",
       "userMe": "Kendim",
-      "userNone": "Kimse (salon ayırma)",
+      "userNone": "Kimse (derslik ayırma)",
       "submit": "Bu saati rezerve et",
       "done": "{room}, {date} {period} için rezerve edildi"
     },
@@ -1180,7 +1181,7 @@
       "userHidden": "Gizli",
       "noUser": "Kimse",
       "notesHidden": "Gizli",
-      "room": "Salon",
+      "room": "Derslik",
       "owner": "sorumlu {name}",
       "series": "Seri",
       "showSeries": "Serinin tüm tarihlerini göster",
@@ -1193,8 +1194,8 @@
     "edit": {
       "date": "Tarih",
       "period": "Ders saati",
-      "room": "Salon",
-      "scopeHint": "Tarih, saat ve salon yalnızca bu tarih için değiştirilebilir."
+      "room": "Derslik",
+      "scopeHint": "Tarih, saat ve derslik yalnızca bu tarih için değiştirilebilir."
     },
     "scope": {
       "label": "Uygulanacak",
@@ -1247,7 +1248,7 @@
       "emptyUpcoming": "Yaklaşan rezervasyonunuz yok. Rezervasyonlar sayfasından boş bir saat seçin.",
       "empty": "Burada bir şey yok.",
       "select": "{date} {room} rezervasyonunu seç",
-      "ownedRooms": "Sorumlu olduğunuz salonlardaki rezervasyonlar",
+      "ownedRooms": "Sorumlu olduğunuz dersliklerdeki rezervasyonlar",
       "upcomingCount": "{n} yaklaşan",
       "ownedEmpty": "Başkalarının yaklaşan rezervasyonu yok.",
       "cancelManyTitle": "{n} rezervasyon iptal edilsin mi?",
@@ -1275,7 +1276,7 @@
     "export": {
       "title": "Rezervasyonları dışa aktar",
       "session": "Dönem",
-      "group": "Salon grubu",
+      "group": "Derslik grubu",
       "allGroups": "Tüm gruplar",
       "includeCancelled": "İptal edilenleri de ekle",
       "download": "CSV indir",
@@ -1288,10 +1289,10 @@
       "conflict_block": "{room}, {date} {periods}: ayrılmış blok ({label}); rezerve edilemez.",
       "conflict_booking": "{room}, {date} {periods} zaten rezerve edilmiş.",
       "conflict_race": "Bu saat az önce başkası tarafından rezerve edildi. Tablo yenilendi.",
-      "room_not_found": "Bu salon size açık değil.",
-      "room_not_bookable": "Bu salon rezerve edilemez.",
-      "no_single": "Bu salonda rezervasyon yapma izniniz yok.",
-      "no_recur": "Bu salonda tekrarlayan rezervasyon yapma izniniz yok.",
+      "room_not_found": "Bu derslik size açık değil.",
+      "room_not_bookable": "Bu derslik rezerve edilemez.",
+      "no_single": "Bu derslikte rezervasyon yapma izniniz yok.",
+      "no_recur": "Bu derslikte tekrarlayan rezervasyon yapma izniniz yok.",
       "set_user": "Başkası adına rezervasyon yapma izniniz yok.",
       "set_department": "Bölüm seçme izniniz yok.",
       "holiday": "O tarih tatil.",
@@ -1408,7 +1409,7 @@
       "pageCount": "{n} sayfa"
     },
     "roomInfo": {
-      "open": "Salon bilgisi: {name}",
+      "open": "Derslik bilgisi: {name}",
       "tags": "Özellikler"
     },
     "icons": {
@@ -1566,7 +1567,7 @@
       "prev": "Önceki",
       "next": "Sonraki",
       "deleteTitle": "{name} silinsin mi?",
-      "deleteBody": "Rezervasyonları geçmişte isimsiz kalır; salon sorumluluğu ve erişim kayıtları silinir.",
+      "deleteBody": "Rezervasyonları geçmişte isimsiz kalır; derslik sorumluluğu ve erişim kayıtları silinir.",
       "editTitle": "{name} düzenle",
       "formHint": "Kullanıcı adı ya da e-posta gerekli; personel ikisinden biriyle oturum açabilir.",
       "username": "Kullanıcı adı",
@@ -1627,7 +1628,7 @@
     "roles": {
       "notHeldHint": "Bu yetki sizde yok", "readOnlyHint": "Bu rol salt okunur; değiştiremezsiniz", "lockedHint": "Yönetici rolünde her izin korunur", "notHeld": "Bu yetki sizde yok; bu yüzden veremezsiniz.",
       "readOnly": "Salt okunur: bu rolde sizde olmayan yetkiler var: {list}.",
-      "lead": "Rol, izinler ve rezervasyon sınırlarından oluşan bir settir. Kullanıcılar tam olarak rollerinin ve salon erişim kayıtlarının izin verdiğini yapabilir.",
+      "lead": "Rol, izinler ve rezervasyon sınırlarından oluşan bir settir. Kullanıcılar tam olarak rollerinin ve derslik erişim kayıtlarının izin verdiğini yapabilir.",
       "new": "Yeni rol",
       "create": "Rolü oluştur",
       "summary": "{users} kullanıcı · {perms} izin",
@@ -1636,17 +1637,17 @@
       "limitsHint": "Boş = sınırsız. Kişilere Kullanıcılar altında özel değer verilebilir.",
       "delete": "Rolü sil",
       "deleteTitle": "{name} silinsin mi?",
-      "deleteBody": "{n} kullanıcı, siz yeni bir rol verene kadar rolsüz (ve izinsiz) kalır; rolün salon erişim kayıtları da silinir."
+      "deleteBody": "{n} kullanıcı, siz yeni bir rol verene kadar rolsüz (ve izinsiz) kalır; rolün derslik erişim kayıtları da silinir."
     },
     "perm": {
       "calendar_department_feed": "Bölüm ders takvimini dışa aktarma",
-      "bookingsScope": "Rezervasyonlar (salon bazında da verilebilir)",
+      "bookingsScope": "Rezervasyonlar (derslik bazında da verilebilir)",
       "action": "İzin",
       "group": {
         "system": "Sistem",
         "setup": "Kurulum",
         "planning": "Planlama",
-        "room": "Salonlar",
+        "room": "Derslikler",
         "book_single": "Tek seferlik",
         "book_recur": "Tekrarlayan",
         "rooms": "Derslik özellikleri",
@@ -1666,8 +1667,8 @@
       "setup_authentication": "Oturum açma ayarları (LDAP)",
       "setup_departments": "Bölümler",
       "setup_roles": "Roller ve izinler",
-      "setup_rooms": "Salonlar, gruplar ve özel alanlar",
-      "setup_rooms_acl": "Salon erişimi",
+      "setup_rooms": "Derslikler, gruplar ve özel alanlar",
+      "setup_rooms_acl": "Derslik erişimi",
       "setup_schedules": "Ders saatleri",
       "setup_sessions": "Dönemler, tatiller ve hafta tarihleri",
       "setup_settings": "Kurum ayarları",
@@ -1676,7 +1677,7 @@
       "planning_view": "Planlama verilerini görme",
       "planning_edit": "İçe aktarma, düzenleme ve ders programı yayımlama",
       "planning_admin": "Planlama yönetimi",
-      "room_view": "Salonları ve rezervasyonlarını görme",
+      "room_view": "Derslikleri ve rezervasyonlarını görme",
       "rooms_features": "Derslik özelliklerini ve değerlerini yönet",
       "audit_view": "Her değişikliğin denetim kaydını gör",
       "approvals_decide": "Rezervasyon taleplerini onayla ya da reddet (atanmış onaycılar)",
@@ -1706,7 +1707,7 @@
       "editNamed": "{name} düzenle",
       "deleteNamed": "{name} sil",
       "deleteTitle": "{name} silinsin mi?",
-      "deleteBody": "Üyeler ve rezervasyonlar bölümsüz kalır; bölümün salon erişim kayıtları silinir."
+      "deleteBody": "Üyeler ve rezervasyonlar bölümsüz kalır; bölümün derslik erişim kayıtları silinir."
       , "usersCount": "{n, plural, other {# kullanıcı}}", "noDescription": "Açıklama yok"
     },
     "holidays": {
@@ -1720,29 +1721,29 @@
     },
     "rooms": {
       "building": "Bina", "capacityHint": "Dersliğin kişi sayısı; planlama ve derslik arama bunu kullanır.", "photoFailed": "Fotoğraf yüklenemedi.", "tabGroups": "Gruplar",
-      "tabRooms": "Salonlar",
+      "tabRooms": "Derslikler",
       "tabFields": "Özel alanlar",
       "tabAcl": "Erişim",
-      "groupsLead": "Salonlar grup halinde rezerve edilir. {n} salonun grubu yok; Kurum ayarlarında “Grubu olmayan salonları göster” açılmadıkça rezervasyon tablosunda görünmezler.",
+      "groupsLead": "Derslikler grup halinde rezerve edilir. {n} dersliğin grubu yok; Kurum ayarlarında “Grubu olmayan derslikleri göster” açılmadıkça rezervasyon tablosunda görünmezler.",
       "fromBuildings": "Her bina için bir grup",
       "fromBuildingsDone": "{n} grup oluşturuldu ya da dolduruldu",
       "newGroup": "Yeni grup",
-      "noGroups": "Henüz salon grubu yok. “Her bina için bir grup” salon listesinden A/B/C/D Blok gruplarını oluşturur.",
-      "roomCount": "{n} salon",
+      "noGroups": "Henüz derslik grubu yok. “Her bina için bir grup” derslik listesinden A/B/C/D Blok gruplarını oluşturur.",
+      "roomCount": "{n} derslik",
       "editNamed": "{name} düzenle",
       "deleteNamed": "{name} sil",
       "deleteGroupTitle": "{name} grubu silinsin mi?",
-      "deleteGroupBody": "Salonları kalır ama grupsuz olur; grubun erişim kayıtları silinir.",
-      "membersHint": "Bu gruptaki salonları seçin; bir salon tek bir gruba aittir.",
-      "members": "Salonlar ({n})",
-      "searchRooms": "Salon ara",
+      "deleteGroupBody": "Derslikleri kalır ama grupsuz olur; grubun erişim kayıtları silinir.",
+      "membersHint": "Bu gruptaki derslikleri seçin; bir derslik tek bir gruba aittir.",
+      "members": "Derslikler ({n})",
+      "searchRooms": "Derslik ara",
       "noGroup": "Grupsuz",
-      "orderHint": "Salonları sıralamak için bir grup seçin.",
+      "orderHint": "Derslikleri sıralamak için bir grup seçin.",
       "notBookable": "Rezerve edilemez",
       "displayName": "Görünen ad",
-      "groupHint": "Grup, salonun hangi sekmede ve hangi ders saatleriyle görüneceğini belirler.",
+      "groupHint": "Grup, dersliğin hangi sekmede ve hangi ders saatleriyle görüneceğini belirler.",
       "owner": "Sorumlu kişi",
-      "ownerHint": "Bu salondaki başkalarının rezervasyonlarını görür ve iptal edebilir.",
+      "ownerHint": "Bu derslikteki başkalarının rezervasyonlarını görür ve iptal edebilir.",
       "examCapacity": "Sınav kapasitesi",
       "examCapacityHint": "Sınavda oturabilecek kişi sayısı.",
       "ownerFaculty": "Yalnızca bu fakülte",
@@ -1757,7 +1758,7 @@
       "removePhoto": "Kaldır"
     },
     "fields": {
-      "lead": "Salon kartında görünen ek bilgiler (projeksiyon, priz, erişilebilirlik…).",
+      "lead": "Derslik kartında görünen ek bilgiler (projeksiyon, priz, erişilebilirlik…).",
       "new": "Yeni alan",
       "none": "Henüz özel alan yok.",
       "type": "Tür",
@@ -1767,15 +1768,15 @@
       "options": "Seçenekler",
       "optionsHint": "Her satıra bir seçenek.",
       "deleteTitle": "{name} alanı silinsin mi?",
-      "deleteBody": "Tüm salonlar bu alanın değerini kaybeder."
+      "deleteBody": "Tüm derslikler bu alanın değerini kaybeder."
     },
     "acl": {
-      "lead": "Bir role, bölüme ya da kişiye, rolüne ek olarak tek bir salonda ya da tüm grupta rezervasyon hakkı verin.",
-      "entity": "Salon ya da grup",
+      "lead": "Bir role, bölüme ya da kişiye, rolüne ek olarak tek bir derslikte ya da tüm grupta rezervasyon hakkı verin.",
+      "entity": "Derslik ya da grup",
       "allEntries": "Tüm kayıtlar",
       "none": "Erişim kaydı yok.",
       "remove": "Kaydı kaldır",
-      "pickToAdd": "Kayıt eklemek için bir salon ya da grup seçin.",
+      "pickToAdd": "Kayıt eklemek için bir derslik ya da grup seçin.",
       "add": "Erişim ekle",
       "context": "Kim",
       "ctx": {
@@ -1791,7 +1792,7 @@
       "user": "Kişi",
       "role": "Rol: {role}",
       "fromRole": "rolden",
-      "fromAcl": "salon erişiminden",
+      "fromAcl": "derslik erişiminden",
       "no": "yok"
     },
     "sessions": {
@@ -1805,9 +1806,9 @@
       "selectableLabel": "Rezervasyona açık",
       "selectableHint": "Personel bu dönemi rezervasyon tablosunda seçebilir.",
       "defaultSchedule": "Varsayılan ders saatleri",
-      "defaultScheduleHint": "Kendi çizelgesi olmayan salon grupları kullanır.",
-      "groupSchedules": "Salon grubuna göre ders saatleri",
-      "noGroups": "Salon grubu yok: tüm salonlar varsayılan çizelgeyi kullanır.",
+      "defaultScheduleHint": "Kendi çizelgesi olmayan derslik grupları kullanır.",
+      "groupSchedules": "Derslik grubuna göre ders saatleri",
+      "noGroups": "Derslik grubu yok: tüm derslikler varsayılan çizelgeyi kullanır.",
       "useDefault": "Varsayılan"
     },
     "painter": {
@@ -1880,18 +1881,18 @@
       "timezoneHint": "Rezervasyonlar için “bugün” ve “geçmiş” bu saate göre belirlenir.",
       "bookings": "Rezervasyon tablosu",
       "displaytype": "Varsayılan görünüm",
-      "displaytypeHint": "Güne göre: bir günde gruptaki tüm salonlar. Salona göre: bir salon, bir hafta.",
+      "displaytypeHint": "Güne göre: bir günde gruptaki tüm derslikler. Dersliğe göre: bir derslik, bir hafta.",
       "columns": "Sütunlar",
       "columnsHint": "Tablonun üstünde yan yana ne dursun.",
       "col": {
         "periods": "Ders saatleri",
-        "rooms": "Salonlar",
+        "rooms": "Derslikler",
         "days": "Günler"
       },
-      "useGroups": "Salon gruplarını kullan",
-      "useGroupsHint": "Kapalı: tüm salonlar tek listede.",
-      "showUngrouped": "Grubu olmayan salonları göster",
-      "showUngroupedHint": "Classroombookings bunları gizler (varsayılan). Açık: “Diğer salonlar” sekmesinde görünürler.",
+      "useGroups": "Derslik gruplarını kullan",
+      "useGroupsHint": "Kapalı: tüm derslikler tek listede.",
+      "showUngrouped": "Grubu olmayan derslikleri göster",
+      "showUngroupedHint": "Classroombookings bunları gizler (varsayılan). Açık: “Diğer derslikler” sekmesinde görünürler.",
       "showNames": "Rezerve edeni göster",
       "showNamesHint": "Öğretim elemanlarının rezervasyonlarda başkalarının adını görmesini sağlar.",
       "highlight": "Tablo vurgusu",
@@ -2294,7 +2295,7 @@
       "rejected": "Sunucu bu isteği kabul etmedi.",
       "errorId": "hata kodu {id}"
     },
-    "roleDescription": { "ADMIN": "Her izne sahip; kurulum, kullanıcılar ve roller", "PLANNER": "Planlama birimi: içe aktarma, ders programları ve rezervasyonlar", "TEACHER": "Öğretim elemanı: salonları görür ve rezervasyon yapar", "VIEWER": "Planları ve rezervasyonları yalnızca görüntüler" }
+    "roleDescription": { "ADMIN": "Her izne sahip; kurulum, kullanıcılar ve roller", "PLANNER": "Planlama birimi: içe aktarma, ders programları ve rezervasyonlar", "TEACHER": "Öğretim elemanı: derslikleri görür ve rezervasyon yapar", "VIEWER": "Planları ve rezervasyonları yalnızca görüntüler" }
   },
   "calendar": {
     "lens": {"board": "Pano", "week": "Hafta", "day": "Gün", "month": "Ay", "term": "Dönem", "agenda": "Ajanda", "label": "Takvim görünümü"},
@@ -2508,7 +2509,7 @@
       "hint": "Boş bir saate tıklayıp rezerve edin. Art arda birkaç ders saati için sürükleyin ya da Shift ile tıklayın.",
       "hintRequest": "Boş bir saate tıklayıp talep edin. Art arda birkaç ders saati için sürükleyin ya da Shift ile tıklayın.",
       "longPress": "Gri bir hücrenin neden rezerve edilemediğini görmek için basılı tutun.",
-      "restricted": "Rezerve etme izniniz yok"
+      "restricted": "Rezerve etme izniniz yok", "restrictedTo": "Yalnızca {faculty} rezerve edebilir"
     },
     "lens": {
       "label": "Görünüm",
@@ -2539,7 +2540,7 @@
       "noMatch": "“{q}” ile eşleşen derslik yok.",
       "matchFull": "{rooms}: bu gün rezerve edebileceğiniz boş ders saati yok.",
       "matchFullWeek": "{rooms}: bu hafta rezerve edebileceğiniz boş ders saati yok.",
-      "elsewhere": "Diğer salon gruplarında:"
+      "elsewhere": "Diğer derslik gruplarında:"
     },
     "dept": {
       "label": "Bölüm",
@@ -3195,7 +3196,7 @@
     "audit": {
       "act": {"invigilation_reassign": "Gözetmenlik görevi yeniden atandı", "invigilation_add_duty": "Gözetmenlik görevi eklendi", "studio_rules_copy": "Kurallar kopyalandı", "studio_proposals_accept": "Kural önerisi kabul edildi", "studio_precheck_fix": "Ön kontrol düzeltmesi uygulandı", "studio_meetings_revert": "Toplantı talepleri geri alındı", "studio_meetings_bulk": "Toplantı talepleri toplu değiştirildi", "studio_draft": "Stüdyo taslağı değiştirildi", "settings_update": "Ayar değiştirildi", "term_relaxation": "Dönemin esnetme politikası değiştirildi", "program_commit": "Program taslağı işlendi", "preset_apply": "Hazır ayar uygulandı", "constraint_waive": "Kural askıya alındı", "conflict_resolve": "Rezervasyon çakışması çözüldü", "conflict_detect": "Rezervasyon çakışmaları tarandı", "run_hard_score": "Çalıştırmanın kural puanı yeniden hesaplandı", "room_features": "Derslik özellikleri değiştirildi", "webhook_disabled": "Webhook devre dışı bırakıldı", "webhook_secret": "Webhook gizli anahtarı yenilendi", "approver_update": "Onaycı kapsamı değiştirildi", "user_instructor_link": "Kullanıcı öğretim elemanı kaydına bağlandı", "user_reset_code": "Parola sıfırlama kodu üretildi", "user_invite_accepted": "Davet kabul edildi", "user_invite_revoked": "Davet iptal edildi", "user_invite_renewed": "Davet yenilendi", "user_invited": "Kullanıcı davet edildi", "auth_identity_unbound": "Microsoft hesabı bağlantısı kaldırıldı", "auth_identity_bound": "Microsoft hesabı bağlandı", "auth_self_signup": "Kullanıcı Microsoft ile kendi kaydını yaptı", "auth_login_refused": "Giriş reddedildi", "auth_login": "Kullanıcı giriş yaptı", "sso_demotion_blocked": "Yönetici rolünün düşürülmesi engellendi", "sso_role_change": "Rol Microsoft eşlemesiyle değişti", "sso_mapping_skipped": "Rol eşlemesi uygulanmadı", "sso_mapping_delete": "Rol eşlemesi silindi", "sso_mapping_create": "Rol eşlemesi eklendi", "sso_config": "Microsoft ile giriş ayarları değiştirildi", "calendar_sync": "Takvim eşitleme ayarı değiştirildi", "public_settings": "Herkese açık program ayarları değiştirildi", "policy_exam_period": "Sınav dönemi rezervasyon kuralı değiştirildi", "channel_unlink": "Bildirim kanalı bağlantısı kaldırıldı", "channel_link": "Bildirim kanalı bağlandı", "channels_target_delete": "Bölüm bildirim hedefi silindi", "channels_target": "Bölüm bildirim hedefi değiştirildi", "channels_bridge_logout": "WhatsApp köprüsü çıkış yaptı", "channels_bridge_connect": "WhatsApp köprüsü bağlandı", "channels_vapid": "Tarayıcı bildirimi anahtarları yenilendi", "channels_telegram": "Telegram kanalı kuruldu", "channels_signoff": "Bildirim kanalı KVKK onayı verildi", "channels_config": "Bildirim kanalı ayarları değiştirildi", "ai_key": "Yapay zekâ API anahtarı değiştirildi", "ai_policy": "Yapay zekâ politikası değiştirildi", "kvkk_ai_default": "Yapay zekâ kişisel veri varsayılanı değiştirildi", "kvkk_retention": "Saklama süresi değiştirildi", "kvkk_notice_delete": "Aydınlatma metni silindi", "kvkk_notice_publish": "Aydınlatma metni yayımlandı", "kvkk_notice_update": "Aydınlatma metni değiştirildi", "kvkk_notice_create": "Aydınlatma metni eklendi", "kvkk_notice_ack": "Aydınlatma metni okundu", "kvkk_consent_withdraw": "Rıza geri çekildi", "kvkk_consent_grant": "Rıza verildi", "kvkk_erase": "Kişisel veriler silindi", "kvkk_dsr_download": "Kişisel veri dışa aktarımı indirildi", "kvkk_dsr_complete": "Kişisel veri talebi tamamlandı", "kvkk_dsr_refuse": "Kişisel veri talebi reddedildi", "helper_create_booking": "Yardımcıyla rezerve edildi", "helper_cancel_my_booking": "Yardımcıyla rezervasyon iptal edildi", "helper_withdraw_my_request": "Yardımcıyla talep geri çekildi", "helper_decide_approval": "Yardımcıyla talep karara bağlandı", "helper_undo": "Yardımcıyla geri alındı", "helper_note": "Not kaydedildi", "helper_note_undo": "Not geri alındı", "helper_rejected": "Onay reddedildi", "helper_rejected_why": "Onay reddedildi ({why})", "helper_threads_deleted": "Sohbet geçmişi silindi"}, "title": "Denetim kaydı",
       "lead": "Her değişiklik, kimin yaptığı ve ne zaman. Rezervasyon değişiklikleri geri alınabilir.",
-      "filters": "Filtreler",
+      "filters": "Filtreler", "quickRequests": "Talepler ve kararlar", "quickToday": "Bugün", "quick": "Hızlı filtreler",
       "entity": "Kayıt türü",
       "entityId": "Kayıt no",
       "action": "İşlem",
@@ -4589,7 +4590,7 @@
   },
   "myClasses": {"openReserve": "Boş derslik ayırt", "openReserveDay": "{day} için derslik ayırt", "title": "Derslerim", "lead": "Yayımlanan çizelgedeki dersleriniz, haftaya göre.", "prev": "Önceki hafta", "next": "Sonraki hafta", "thisWeek": "Bu hafta", "week": "{from} – {to}", "empty": "Bu hafta yayımlanan çizelgede dersiniz yok.", "notLinked": "Hesabınız bir öğretim elemanı kaydına bağlı değil; dersleriniz burada görünmez. Planlama ofisine başvurun.", "unplaced": "{n} dersinize henüz derslik atanmadı; planlama birimi bilgilendirildi.", "unplacedLink": "Taleplerim'de görün", "section": "Şube {s}", "noRoom": "Derslik yok", "weekNo": "{n}. hafta", "loadFailed": "Dersleriniz yüklenemedi.", "calendar": "Takvimime ekle", "todayNoClasses": "Bugün · ders yok"},
   "policies": {
-    "tab": "Rezervasyon kuralları", "pageSubtitle": "Önceden bildirim, ne kadar ileri, süre ve kapalı tarihler. Hangi salonun onay gerektirdiği Onay kuralları'nda.",
+    "tab": "Rezervasyon kuralları", "pageSubtitle": "Önceden bildirim, ne kadar ileri, süre ve kapalı tarihler. Hangi dersliğin onay gerektirdiği Onay kuralları'nda.",
     "title": "Rezervasyon kuralları",
     "lead": "Kimin neyi ne zaman rezerve edebileceğinin sınırları: önceden bildirim, ne kadar ileri, süre, adet, aralık, sessiz saatler ve kapalı tarihler. Bir kural rezervasyonu ya reddeder ya da onaylayıcılara talep olarak gönderir.",
     "new": "Yeni kural",
@@ -6545,11 +6546,11 @@
       "cardOpen": "{title}: aç",
       "academician": {
         "title": "SmartSched'e hoş geldiniz, {ad}",
-        "lead": "Derslerinizi görün, boş bir salonu üç dokunuşta ayırın, takviminize ekleyin.",
+        "lead": "Derslerinizi görün, boş bir dersliği üç dokunuşta ayırın, takviminize ekleyin.",
         "cards": {
           "quick_reserve": {
             "title": "Hızlı rezervasyon",
-            "body": "Sıradaki boş saat hazır gelir: salonu seçin, Rezerve et."
+            "body": "Sıradaki boş saat hazır gelir: dersliği seçin, Rezerve et."
           },
           "my_requests": {
             "title": "Taleplerim",
@@ -6567,7 +6568,7 @@
       },
       "staff": {
         "title": "SmartSched'e hoş geldiniz, {ad}",
-        "lead": "Toplantı ve etkinlikler için boş salonu bulun, birkaç dokunuşta ayırın.",
+        "lead": "Toplantı ve etkinlikler için boş dersliği bulun, birkaç dokunuşta ayırın.",
         "cards": {
           "quick_reserve": {
             "title": "Hızlı rezervasyon",
@@ -6578,8 +6579,8 @@
             "body": "Kişi sayısı ve özelliğe (projeksiyon, bilgisayar) göre boş derslikleri listeleyin."
           },
           "approval_rooms": {
-            "title": "Onay gereken salonlar",
-            "body": "Düğme \"Talep et\" diyorsa salon sorumlusu onaylar; sonucu bildirim olarak alırsınız."
+            "title": "Onay gereken derslikler",
+            "body": "Düğme \"Talep et\" diyorsa derslik sorumlusu onaylar; sonucu bildirim olarak alırsınız."
           },
           "my_bookings": {
             "title": "Rezervasyonlarım",
@@ -6607,7 +6608,7 @@
           },
           "recurring": {
             "title": "Dönemlik tekrar",
-            "body": "Bir salonu dönem boyunca her hafta aynı saate ayırın; tatiller atlanır."
+            "body": "Bir dersliği dönem boyunca her hafta aynı saate ayırın; tatiller atlanır."
           },
           "department_calendar": {
             "title": "Bölüm takvimi",
@@ -6617,7 +6618,7 @@
       },
       "viewer": {
         "title": "Hoş geldiniz, {ad}",
-        "lead": "Yayınlanan ders programını ve salon doluluğunu buradan izlersiniz.",
+        "lead": "Yayınlanan ders programını ve derslik doluluğunu buradan izlersiniz.",
         "cards": {
           "dashboard": {
             "title": "Panel",
@@ -6625,7 +6626,7 @@
           },
           "timetable": {
             "title": "Haftalık program",
-            "body": "Bölüm, hoca ya da salona göre süzün."
+            "body": "Bölüm, hoca ya da dersliğe göre süzün."
           },
           "runs": {
             "title": "Çalıştırmalar",
@@ -6633,7 +6634,7 @@
           },
           "heatmap": {
             "title": "Doluluk haritası",
-            "body": "Salonların saat saat doluluğu."
+            "body": "Dersliklerin saat saat doluluğu."
           }
         }
       },
@@ -6705,7 +6706,7 @@
       "step": {
         "nav-reserve": {
           "title": "Hızlı rezervasyon",
-          "body": "Boş bir salonu buradan üç dokunuşta ayırırsınız."
+          "body": "Boş bir dersliği buradan üç dokunuşta ayırırsınız."
         },
         "reserve-when": {
           "title": "Önce zamanı seçin",
@@ -6717,7 +6718,7 @@
         },
         "nav-my-requests": {
           "title": "Taleplerim",
-          "body": "Gelecek dönem için ders saati ve salon taleplerinizi buradan gönderir, onay durumlarını izlersiniz."
+          "body": "Gelecek dönem için ders saati ve derslik taleplerinizi buradan gönderir, onay durumlarını izlersiniz."
         },
         "user-menu": {
           "title": "Profil ve yardım",
@@ -6746,7 +6747,7 @@
         },
         "nav-timetable": {
           "title": "Haftalık program",
-          "body": "Programı bölüm, hoca ya da salona göre süzün."
+          "body": "Programı bölüm, hoca ya da dersliğe göre süzün."
         },
         "nav-runs": {
           "title": "Çalıştırmalar",
@@ -6754,7 +6755,7 @@
         },
         "nav-heatmap": {
           "title": "Doluluk haritası",
-          "body": "Salonların saat saat doluluğunu görün."
+          "body": "Dersliklerin saat saat doluluğunu görün."
         },
         "nav-onboarding": {
           "title": "Dosyalardan kur",
@@ -6832,7 +6833,7 @@
         "sub": "Ders planlama talepleriniz"
       },
       "find_room_filter": {
-        "title": "Bir filtreyle salon arayın",
+        "title": "Bir filtreyle derslik arayın",
         "sub": "Kişi sayısı ya da özellik"
       },
       "calendar_bookings": {
@@ -6909,7 +6910,7 @@
       "allNews": "Tüm yenilikler",
       "quick_reserve": {
         "title": "Yeni: Hızlı rezervasyon.",
-        "body": "Bugünün bir sonraki boş saati hazır gelir. Salonu seçin, Rezerve et'e dokunun."
+        "body": "Bugünün bir sonraki boş saati hazır gelir. Dersliği seçin, Rezerve et'e dokunun."
       },
       "calendar_export": {
         "title": "Yeni: Takvimime ekle.",

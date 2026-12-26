@@ -519,7 +519,7 @@
       "undoOverride": "Undo this change",
       "overrideRemoved": "Change undone",
       "smallHidden": "Rooms with fewer than {n} seats are not listed for {n} students (e.g. {room} · {cap}).",
-      "showAnyway": "Show anyway",
+      "showAnyway": "Show anyway", "whySmall": "The room is too small. Why this room anyway?",
       "onlyFit": "Only rooms that fit"
     },
     "source": {
@@ -2510,7 +2510,7 @@
       "hint": "Click a free period to reserve it. Drag across periods or Shift-click to reserve several in a row.",
       "hintRequest": "Click a free period to request it. Drag across periods or Shift-click to request several in a row.",
       "longPress": "Touch and hold a grey cell to see why it cannot be booked.",
-      "restricted": "You may not book this room"
+      "restricted": "You may not book this room", "restrictedTo": "Only {faculty} may book this room"
     },
     "lens": {
       "label": "View",
@@ -3197,7 +3197,7 @@
     "audit": {
       "act": {"invigilation_reassign": "Invigilation duty reassigned", "invigilation_add_duty": "Invigilation duty added", "studio_rules_copy": "Rules copied", "studio_proposals_accept": "Rule proposal accepted", "studio_precheck_fix": "Pre-check fix applied", "studio_meetings_revert": "Meeting requests reverted", "studio_meetings_bulk": "Meeting requests changed in bulk", "studio_draft": "Studio draft changed", "settings_update": "Setting changed", "term_relaxation": "Term relaxation policy changed", "program_commit": "Programme draft committed", "preset_apply": "Preset applied", "constraint_waive": "Rule waived", "conflict_resolve": "Booking conflict resolved", "conflict_detect": "Booking conflicts scanned", "run_hard_score": "Run hard-rule score recomputed", "room_features": "Room features changed", "webhook_disabled": "Webhook disabled", "webhook_secret": "Webhook secret renewed", "approver_update": "Approver scope changed", "user_instructor_link": "User linked to an instructor record", "user_reset_code": "Password reset code issued", "user_invite_accepted": "Invite accepted", "user_invite_revoked": "Invite revoked", "user_invite_renewed": "Invite renewed", "user_invited": "User invited", "auth_identity_unbound": "Microsoft account unbound", "auth_identity_bound": "Microsoft account bound", "auth_self_signup": "User self-signed up with Microsoft", "auth_login_refused": "Sign-in refused", "auth_login": "User signed in", "sso_demotion_blocked": "Administrator demotion blocked", "sso_role_change": "Role changed by the Microsoft mapping", "sso_mapping_skipped": "Role mapping not applied", "sso_mapping_delete": "Role mapping deleted", "sso_mapping_create": "Role mapping added", "sso_config": "Microsoft sign-in settings changed", "calendar_sync": "Calendar sync setting changed", "public_settings": "Public schedule settings changed", "policy_exam_period": "Exam-period booking rule changed", "channel_unlink": "Notification channel unlinked", "channel_link": "Notification channel linked", "channels_target_delete": "Department notification target deleted", "channels_target": "Department notification target changed", "channels_bridge_logout": "WhatsApp bridge signed out", "channels_bridge_connect": "WhatsApp bridge connected", "channels_vapid": "Browser push keys renewed", "channels_telegram": "Telegram channel set up", "channels_signoff": "Notification channel KVKK sign-off recorded", "channels_config": "Notification channel settings changed", "ai_key": "AI API key changed", "ai_policy": "AI policy changed", "kvkk_ai_default": "AI personal-data default changed", "kvkk_retention": "Retention period changed", "kvkk_notice_delete": "Privacy notice deleted", "kvkk_notice_publish": "Privacy notice published", "kvkk_notice_update": "Privacy notice changed", "kvkk_notice_create": "Privacy notice added", "kvkk_notice_ack": "Privacy notice acknowledged", "kvkk_consent_withdraw": "Consent withdrawn", "kvkk_consent_grant": "Consent given", "kvkk_erase": "Personal data erased", "kvkk_dsr_download": "Personal-data export downloaded", "kvkk_dsr_complete": "Personal-data request completed", "kvkk_dsr_refuse": "Personal-data request refused", "helper_create_booking": "Booked with the helper", "helper_cancel_my_booking": "Booking cancelled with the helper", "helper_withdraw_my_request": "Request withdrawn with the helper", "helper_decide_approval": "Request decided with the helper", "helper_undo": "Undone with the helper", "helper_note": "Note saved", "helper_note_undo": "Note removed", "helper_rejected": "Confirmation refused", "helper_rejected_why": "Confirmation refused ({why})", "helper_threads_deleted": "Chat history deleted"}, "title": "Audit log",
       "lead": "Every change, who made it and when. Booking changes can be undone.",
-      "filters": "Filters",
+      "filters": "Filters", "quickRequests": "Requests and decisions", "quickToday": "Today", "quick": "Quick filters",
       "entity": "Record type",
       "entityId": "Record id",
       "action": "Action",
