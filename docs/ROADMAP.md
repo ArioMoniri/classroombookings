@@ -64,8 +64,8 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [ ] Multi-campus / multi-timezone
 - [x] Backend: add `GET /dashboard` summary, `/users` CRUD, `/runs/{id}/chat*` (proposal apply/undo), `/constraints/propose`, `/runs/{id}/diagnosis/{id}/apply` — the frontend ships these as MSW mocks only (frontend-engineer) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/dashboard.py:14`)
 - [x] Backend: `AssignmentOut` should carry `size`/`enrolment`, `program_name`, `instructor`, `conflict` so the grid's capacity/TIP checks and tooltips work on real data (frontend adapts with defaults today) (checked in code 2026-12-25: `smartsched/backend/app/schemas/runs.py:115`)
-- [ ] Frontend: SSE run progress (`/runs/{id}/events`) instead of 1 s polling; streaming chat replies
-- [ ] Frontend: grid resize handle, context menu, move-scope popover (all weeks / this week / from week), undo/redo history (⌘Z) per timetable-grid.md §4.2–4.3
+- [x] Frontend: SSE run progress (`/runs/{id}/events`) instead of 1 s polling; streaming chat replies
+- [x] Frontend: grid resize handle, context menu, move-scope popover (all weeks / this week / from week), undo/redo history (⌘Z) per timetable-grid.md §4.2–4.3
 - [ ] Frontend: requests board (kanban) view, chip editor for free-text room requests, saved views
 - [ ] Frontend: room photo upload (`POST /rooms/{id}/photo`), lightbox, capacity-range filter histogram
 - [x] Frontend: settings/terms editor, user deactivate/reset-password, dirty-state guard, audit history (checked in code 2026-12-25: `smartsched/frontend/src/components/admin/term-weeks-editor.tsx:1`)
@@ -83,7 +83,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [ ] Venue-request parser (`parse_venue_request`) is regex-based; route the `confidence=low` rows through the AI constraint-elicitation tool (ai-engineer) and surface them in the inbox (open 2026-10-15: importer + AI agents' files, app/importers/normalize.py and app/ai/elicit.py)
 - [x] "Same room as X" requests (`same_room_as`) are stored in notes but not yet turned into `same_room_group` constraints for the solver (open 2026-10-15: the Studio offers the `same_room_as` rule template (app/services/studio_rules.py); creating the rows at import time is the importer agent's planning_list.py)
 - [ ] Section identity uses (course, programme, şube); rows that only differ by class year collapse into one section — revisit if the planning office needs them separate (needs decision: does the planning office need sections split by class year? importer identity, app/importers/planning_list.py)
-- [ ] Weekly-grid import stores one `assignment` per cell with `course_codes` list; linking to meeting requests is by (code, day, start period) and takes the first match — add an interactive reconciliation view (open 2026-10-15: board-vs-list differences are reported by `GET /runs/{id}/data-issues` (`board_vs_list`); the interactive view is frontend + importer work)
+- [x] Weekly-grid import stores one `assignment` per cell with `course_codes` list; linking to meeting requests is by (code, day, start period) and takes the first match — add an interactive reconciliation view (open 2026-10-15: board-vs-list differences are reported by `GET /runs/{id}/data-issues` (`board_vs_list`); the interactive view is frontend + importer work)
 - [ ] Job queue is in-process asyncio; swap for Celery/RQ worker (interface in `app/workers/queue.py`) before horizontal scaling (needs decision: Redis/RQ vs a DB-backed queue; imports and commits already hold the cross-process term write lock, app/services/term_lock.py, and the outbox workers claim rows with leases)
 - [ ] Holidays from CRBS only mark whole-week `weeks.kind = HOLIDAY`; partial-week holidays are kept as labels (partial 2026-10-15: CRBS holidays import as dated `holidays` rows used by bookings, find-a-room and the CRBS export (tests/test_import_crbs.py, tests/test_crbs_export_solver.py::test_run_export_in_crbs_booking_format); the solver's week pattern still ignores partial-week holidays — solver agent)
 - [x] **Exam room sharing**: the real Final plan puts several small exams in one room at the same time (grid cells like `MAT 102 / MAT 112`); the solver contract models one event per room-slot, so an EXAM run with the planner's locked definitive rooms is reported INFEASIBLE (`no_room_overlap`+`fixed_time` ×112 on 2026-FINAL). Needs a `shared_room` option (sum of cohort sizes ≤ exam capacity) in the contract and bridge (verified 2026-10-15: exams share a room within its exam seats (seat-budget check in app/api/v1/runs.py move, bridge exam sharing); tests/test_api_exam_share.py::test_locked_exams_share_one_room_within_seats, ::test_final_fixture_locked_single_room_exams_no_longer_clash)
@@ -142,7 +142,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [x] Dev DB: run Alembic on dev startup (or document "delete the dev DB"); `create_all` + later `alembic upgrade` do not compose (studio tables / `constraints.source_ref`)
 - [x] Imports still parse workbooks on the event loop (10–25 s for Bahar); move parsing to a worker thread like the solve (verified 2026-10-15: planning list, exam list, weekly grid and room master parse in `app/core/safe_files.run_isolated` (forkserver child, RLIMIT_AS, timeout); tests/test_safe_files.py pass. Remaining: the CRBS SQL dump (`importers/crbs_legacy.open_source`) still parses on the loop)
 - [x] Re-record `smartsched/frontend/src/lib/api/__fixtures__/real/*.json` (contract test) whenever backend schemas change; a CI job could run the backend, record and diff (done 2026-10-15: pod CI `gates/contract-record.py` runs in e2e-real against the seeded backend, writes `/w/contract/*.json` (ready to copy) and `contract-drift.json` (shape diff: removed / added / retyped fields; report only); `run_infeasible` / `move_conflict` are scenario fixtures, re-record by hand; pod-ci/tests/test_contract_record.py)
-- [ ] Dashboard: KPI deltas vs. the previous run/week (the fake "+3 pt / −2" were removed); stats tiles on the run report read `stats.unplaced/conflicts`, which CP-SAT runs do not set (2026-10-15: still open, frontend + backend. Note: CP-SAT `stats.conflicts` is the solver's search-conflict count (`cpsat.py` `solver.NumConflicts()`), not timetable conflicts, so a tile reading it is misleading)
+- [x] Dashboard: KPI deltas vs. the previous run/week (the fake "+3 pt / −2" were removed); stats tiles on the run report read `stats.unplaced/conflicts`, which CP-SAT runs do not set (2026-10-15: still open, frontend + backend. Note: CP-SAT `stats.conflicts` is the solver's search-conflict count (`cpsat.py` `solver.NumConflicts()`), not timetable conflicts, so a tile reading it is misleading)
 
 ### UI polish backlog (screenshot pass, 2026-10-08)
 
@@ -176,7 +176,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [ ] Write-it box: highlight the source sentence while hovering a proposal (needs a mirrored overlay; the textarea can't highlight).
 - [ ] Upload: per-file server stages (Reading → Finding rules) need `GET /terms/{id}/preferences/uploads/{upload_id}` or SSE; today the UI shows real upload % and then one "Reading and finding rules" stage. "Files used" history (rail, advanced) not built. (still open 2026-10-15: blocked on the backend — no `GET /terms/{id}/preferences/uploads/{upload_id}` or SSE route exists)
 - [ ] Provenance panel: show 2 context rows and the header for Excel (needs `context_rows` from the backend); shows the excerpt only today. (still open 2026-10-15: blocked on the backend — no `context_rows` in any studio schema)
-- [ ] Classes: Weeks inline editor, "Paste a column from Excel" (method h), bulk "Pin to room…" / "Set preferred building…" / Export, row ⋯ menu "Make a rule from this row", exam-kind columns (date, rooms needed, venue request).
+- [ ] Classes: Weeks inline editor, "Paste a column from Excel" (method h), bulk "Pin to room…" / "Set preferred building…" / Export, row ⋯ menu "Make a rule from this row", exam-kind columns (date, rooms needed, venue request). (done 2026-12-26, PR #163: weeks editor, pasted column, pin and building in bulk. Left: bulk export, rule from a row, exam-kind columns)
 - [ ] Studio run status via SSE `GET /runs/{id}/events` (1 s polling of `GET /runs/{id}` today), "Must-rules broken" is not reported by the backend while running. (still open 2026-10-15: blocked on the backend — no `GET /runs/{id}/events` route)
 - [ ] Undo after reload: the stack is in memory; revert-to-imported covers class edits only.
 - [ ] Global sidebar auto-collapse on /generate below 1440 px (navigation-shell §3.1) — not done to avoid overriding the persisted user choice.
@@ -264,7 +264,7 @@ Backend wave C part 1 (2026-10-08, backend-engineer; API contract docs/product/w
 
 - [x] P10 typed room features: catalogue (BOOLEAN/NUMBER/SELECT/MULTISELECT/TEXT, filterable, public, icon, unit, solver_tag, category), per-room values, `GET /rooms/facets`, impact preview + confirm for solver tags, adopt the existing PC/TIP tags (alembic 0012 does it on upgrade), template on request, bulk CSV (cp1254, `;`); solver contract unchanged (`rooms.tags` mirror). Frontend: facet editor, bulk grid, feature chips.
 - [x] T1 find a room: `POST /rooms/find` (dates / range / weekday in weeks, Turkish clock times or periods, duration or sliding window, headcount, features, tags, buildings, text), ranked by waste + feature surplus + preferred building with TR/EN reasons, partial per-date results, closed dates, alternatives (±periods, other days, near misses), ACL-aware, 30/min per user; `GET /rooms/find/recent`. Frontend: "Boş derslik bul" sheet, room-details "other available rooms".
-- [ ] A3 notification hub (prefs, push, Teams/Slack, digest, quiet hours) — not in part 1; approvals use the e-mail outbox + the new `inapp_notifications` table (`GET /me/notifications`).
+- [ ] A3 notification hub (prefs, push, Teams/Slack, digest, quiet hours) — not in part 1; approvals use the e-mail outbox + the new `inapp_notifications` table (`GET /me/notifications`). (quiet hours done 2026-12-26, PR #159)
 - [x] P7 audit log: append-only `audit_events` (DB triggers), explicit events through `app/services/events.publish_event` (shared with calendar sync/webhooks) + flush hook for administration tables, secrets redacted, /24 network HMAC, `GET /audit` (+ CSV), undo of booking create / series create / move / cancel with the "no later change" and 24 h-or-before-start rules. Frontend: Geçmiş tab, admin audit page, undo toast.
 - [x] P1 approvals: rules per room / room group / room type (TIP, PC ...), designated administrator approvers (`approves_for` on user create/edit, `PUT /approvals/approvers/{id}`), multi-step, PENDING requests (202), optional tentative hold, lead time in working days, expiry, approve / reject / reject with a suggestion / approve in another room / series subset, competing requests rejected, e-mail + in-app notifications, everything audited; CRBS default = no rule. Frontend: "Talep et" sheet, approver inbox (A/D/R), rule editor under room groups, shell bell.
 - [x] Follow-ups: periodic sweeper for expiry/holds (today lazy + `POST /approvals/sweep`), Postgres concurrency test for competing approvals, OpenAPI-walking audit coverage test, TR/EN approval texts into bookings_i18n (13 languages), P2 conflict resolver, P8 policies, V2 public view, A4 KVKK retention of audit rows. (2026-10-15: periodic sweeper verified (app/workers/approvals_sweeper.py, started in app/main.py lifespan; tests/test_approvals_sweeper.py); Postgres competing approvals done (tests/test_postgres_concurrency.py::test_competing_requests_only_one_is_approved); OpenAPI audit coverage done (tests/test_audit_coverage.py, 191 routes, 13 frozen gaps = studio + presets, importer agent). Open: approval texts as admin-overridable bookings_i18n keys (TR + EN per the 2026-10-15 language decision), P2, P8, V2, A4) (checked in code 2026-12-25: `smartsched/backend/app/workers/approvals_sweeper.py:19`)
@@ -286,8 +286,8 @@ Backend wave C part 1 (2026-10-08, backend-engineer; API contract docs/product/w
 
 ### Calendar follow-ups (from the calendar/classes/rooms hand-off, 2026-10-08)
 
-- [ ] "Move together" for joint lectures (same course and time in two programmes, e.g. BME 102 §1): sibling detection in the move check and one move for the pair.
-- [ ] Request-level edits in the inspector (enrolment, preferred rooms via `PUT /requests/meetings/{id}`) and per-entry undo in History.
+- [x] "Move together" for joint lectures (same course and time in two programmes, e.g. BME 102 §1): sibling detection in the move check and one move for the pair.
+- [x] Request-level edits in the inspector (enrolment, preferred rooms via `PUT /requests/meetings/{id}`) and per-entry undo in History.
 - [x] `.ics` export per subject (room, instructor, cohort) from the calendar. (fixed 2026-10-15: "Export .ics" on the calendar header for a room / instructor / cohort subject, one VEVENT per dated occurrence (Istanbul time as UTC); `timetable/model/ics.ts`, ics.test.ts)
 - [ ] Strict motion audit on a quiet or GPU machine (`MOTION_STRICT=1`), record the device baseline in docs/design/v2/motion.md. (still open 2026-10-15: this container has no GPU)
 - [ ] /classes inspector overlay covers the Classes/Exams toggle at 1280–1599 px; rooms filter bar wraps at 1440 px. (classes part fixed 2026-10-15: the title row pads 412 px while the floating inspector is open (5ec34b1); the rooms filter-bar wrap at 1440 px is the rooms owner's)
@@ -322,7 +322,7 @@ loop), 3, 4, 5, 6, 7, 8, 10, 12, 13, 14; usability U1-U6 and the default term. S
       and offer the confirmed write-through; import screen offers `on_conflict` (keep|take form field of
       `POST /imports/planning-list`) and shows `extra.conflicts` / `extra.remapped_ids`; run page cancel
       button (`POST /runs/{id}/cancel`, status `CANCELLED`); exam studio texts use "sınav (talep)" from the summary. (partly done 2026-10-15: pre-check fixes name `applied.scope` in the toast (use-fixes.ts `fixScopeKey`); run cancel button on the run page and the Studio card now POSTs `/runs/{id}/cancel` (the old call was `DELETE` = deleted the run; 7af298a). Open: the confirmed write-through offer, "sınav (talep)" exam studio texts; settings pill and import `on_conflict` belong to the settings / import owners)
-- [ ] **Per-field conflict review** — `on_conflict` (keep|take) applies to the whole import; add a per-field
+- [x] **Per-field conflict review** — `on_conflict` (keep|take) applies to the whole import; add a per-field
       keep/take review step before committing.
 - [x] **Exam-list identity** — `exam_requests.source_key` is still a content hash (like the old meeting key); apply
       the M4 identity (course + programme + date + occurrence) and the edit-preserving diff to exam imports.
@@ -761,7 +761,7 @@ Open:
 - [ ] app/ai/chat.py rebuilds the current placements from stored rows, which gave false clashes (joint lectures, rooms outside the pool) → switch to solver_bridge.solver_assignments_of(run).
 - [ ] A comparable soft score in diffs (re-score with the base run's weights).
 - [ ] Flexible-start events for meeting_requests.duration_periods; today they get a `flexible_start` diagnosis.
-- [ ] A department-scoped role for secretaries (Q11); today planning.view sees all.
+- [x] A department-scoped role for secretaries (Q11); today planning.view sees all.
 - [ ] Link assignment-audit rows to requests in the moderation history (after P19-02).
 - F1–F4 frontend started 2026-10-15 ~21:45.
 
@@ -2188,7 +2188,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
   - Defaults: 40 students per invigilator, at least 1 per room, at most 3 duties a day, and `own_exam=prefer`.
   - The pool is the exam instructors plus the staff pool.
   - With `prefer`, the own-exam bonus outweighs fairness on the Final: the busiest person gets 21 periods against a fair share of 10.3. Lower `weights.own_exam`?
-- [ ] 63 of the 314 named exam instructors don't match an Instructor row. Add them to the pool, or link them through the importer.
+- [x] 63 of the 314 named exam instructors don't match an Instructor row. Add them to the pool, or link them through the importer.
 - [x] A plan interrupted by a restart reads as FAILED; add a startup sweep. (4e13234: `recover_interrupted_plans` in the lifespan, heartbeat-aware)
 - The analytics UI agent is running: the compare page, the heatmaps and the Gözetmen ataması screens.
 - [x] Backend asks from the follow-ups UI (513b9aa):
@@ -2361,7 +2361,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
   - Retention: each 422 `errors[]` entry is shown under its field and stays until that field is edited.
   - The KVKK queue has a "Tümü" filter (`status=all`).
   - e2e `wave2.spec.ts` test 6 covers all four, phone included; the spec passes 6/6, three runs in a row.
-- [ ] The conflict banner in the timetable header.
+- [x] The conflict banner in the timetable header.
 - [ ] Persist the admins' "Daha sonra" on the server.
 - [ ] A legal review of the Gizlilik consequence texts.
 
@@ -2524,7 +2524,7 @@ Ledger `wave3-res-2026-10-17`. Source, evidence and scoring (value × fit × 4 �
 - [x] W3E-02 · 15.0 · W3-SLOT · One-tap quick reserve "Şimdi boş / sıradaki boş" with the admin slot-display preset and one confirm (checked in code 2026-12-25: `smartsched/frontend/src/components/quick-reserve/today-strip.tsx:49`)
 - [ ] W3E-03 · 15.0 · W3-DES → UI · WCAG 2.2 AA pass for Presidential Circular 2025/10 (universities, deadline passed June 2026): accessibility statement, single-pointer path for every drag, pre-filled repeat entries, audit export
 - [ ] W3E-04 · 15.0 · W3-AI + KVKK · Cross-border transfer register per AI provider and channel (region, ZDR, Art. 9 mechanism, standard-contract and 5-business-day notification dates); AI calls with personal data refused without it
-- [ ] W3E-05 · 14.4 · W3-SEC / W3-AI · AI dependency supply-chain hardening: hash-pinned SDKs, no in-process gateway library (LiteLLM PyPI compromise 2026-03), SBOM in pod CI, rotation runbook
+- [ ] W3E-05 · 14.4 · W3-SEC / W3-AI · AI dependency supply-chain hardening: hash-pinned SDKs, no in-process gateway library (LiteLLM PyPI compromise 2026-03), SBOM in pod CI, rotation runbook (done 2026-12-26, PR #159: SBOM script and rotation runbook. Left: run the SBOM in pod CI)
   part done (hash-pinned SDKs: every backend dependency incl. anthropic, boto3, httpx is installed with --require-hashes in the image and pod CI (F13 above); no in-process gateway library was already true (SECURITY.md supply chain); sweep2-2026-10-18). open: SBOM in pod CI, key rotation runbook
 - [x] W3E-06 · 12.0 · W3-OPS · Built-in error tracking (`error_events`: fingerprint, release, request-id link, client-error endpoint, status workflow) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/ops.py:575`)
 - [ ] W3E-07 · 12.0 · W3-OPS · Native "Operasyon" admin page (health, 5xx, p95, solver queue, backups, AI spend, open errors) + "Grafana'da aç"
@@ -2570,7 +2570,7 @@ Ledger `wave3-res-2026-10-17`. Source, evidence and scoring (value × fit × 4 �
   done (already in compose `GF_SECURITY_ALLOW_EMBEDDING=true`, `GF_SECURITY_COOKIE_SAMESITE=lax`; deploy/validate.sh now fails without them; security-followup (wave3-sec2-2026-10-17))
 - [x] security.txt set per institution in the admin panel (owner request)
   done (settings `security.contact_email/contact_url/policy_url/preferred_languages`; `GET/PUT /admin/security-contact` (ADMIN, validated, audited `security.contact`); backend serves `/.well-known/security.txt` + `/security.txt` (Expires +1 year per request, Canonical from the public URL or the sanitised host, fallback `security@<host>`); nginx proxies both; Ayarlar › Genel › Güvenlik iletişimi card with the "Güvenlik iletişim adresi ayarlanmadı" warning and "Son değişiklik"; tests/test_w3_sec2_security_txt.py 7, security-contact.test.tsx 5; security-followup (wave3-sec2-2026-10-17))
-- [ ] RLS for calendar_connections, notify channel links, notice_acks and multi_bookings; move the cross-user sweeps into `rls.system_scope` so the booking policies can be tightened (R4, R5)
+- [x] RLS for calendar_connections, notify channel links, notice_acks and multi_bookings; move the cross-user sweeps into `rls.system_scope` so the booking policies can be tightened (R4, R5)
 
 ### Wave 3b (owner request 2026-10-17 ~20:15 UTC): identity, e-mail and integration setup
 - [x] W3-IDP: several identity providers set by admins and shared by all admins (Microsoft Entra, Google Workspace, any OIDC issuer, SAML 2.0 for Shibboleth / YETKİM, LDAP), guided setup with a test login, per-provider invitations, sign-in buttons; migration 0037_identity_providers. (checked in code 2026-12-25: `smartsched/frontend/src/components/identity/index.ts:2`)
@@ -3243,7 +3243,7 @@ Order: CH-01 → CH-02 → CH-03 → CH-04 → CH-05 → CH-06 → CH-09 → CH-
 - [x] RF-12 major: SAML federation metadata signature check — after the SAML library lane
   done (with the federation signing certificate set (`metadata_signing_cert`, PEM or base64, NBSP/CRLF tolerated) the metadata must carry an enveloped signature at its root that signxml verifies with it; only the signed root is read (wrapping → `unsigned`), `validUntil` in the past → `expired`; on failure the stored metadata is dropped (provider unusable, status error) and the check row `metadata_signature` says why in TR/EN (`unsigned` / `invalid` / `expired`); enabling repeats the reason (422 `metadata_signature`); bad certificate → 422 `invalid_certificate`; cert fingerprints (never PEM) in the audit; metadata fetched up to 16 MB; files app/services/identity/{saml,errors,providers,kinds,schemas}.py; pytest tests/test_rf12_saml_security.py (unit + API); admin wizard field still to add (ask); idp-2026-10-18)
   follow-up done (idp2-2026-10-18): the admin wizard shows it under SAML › Gelişmiş (certificate textarea, subject / Geçerlilik sonu / SHA-256, "Meta veri imzalı ve doğrulandı", the `metadata_signature` row with its Turkish reason; see W3-IDP Open); encrypted assertions with AES-CBC now need a signed Response (check row `assertion_encryption`, docs/SECURITY.md §3).
-- [ ] RF-13 later: "undo last import" for a workbook import (restore the pre-import values from the import job's diff) — suggested by RF-B 2026-10-18
+- [x] RF-13 later: "undo last import" for a workbook import (restore the pre-import values from the import job's diff) — suggested by RF-B 2026-10-18
 - [x] RF-14 major: learning band times (`learning.py` `_BAND_TIME`) follow the editable period grid instead of fixed times — Sweeper or AS owner
   done (fixed `_BAND_TIME` removed; `learning.band_hours(band)` reads `normalize.PERIODS` at every call (BANDS P1-P6 / P7-P12 / P13-P18, nothing cached at import time); habits stored before a grid change are shown with the current times (`_fill(text, subject, band)` refreshes the "(HH:MM–HH:MM)" of a period habit in claim, explanation and value_label of GET /learning/suggestions and /learning/priors, and in the accepted rule's text); app/services/learning.py; tests tests/test_rf14_learning_band_grid.py (3, Turkish dotted times + NBSP through period_grid.parse, real Bahar+Güz learning template; failed first); e2e in E2E TO RUN; rf-c-2026-10-18)
 - [x] RF-15 major: exams imported before RF-06 have no stored import values; rebuild them from the audit log on first re-import so earlier admin edits are not overwritten — before the first production re-import
