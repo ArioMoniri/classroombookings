@@ -45,12 +45,15 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { NoBookingTerm } from "@/components/bookings/no-booking-term";
 import { ChipRadioGroup } from "./chip-radio-group";
+import { TermNotice } from "./term-notice";
 import { TodayStrip } from "./today-strip";
-import { addDay, dayChips, nextWeekday, schoolWeekdays, defaultSlot, findQuery, lengthChoices, rankRooms, roomAction, slotOptions, spanFor, type SlotOption } from "./quick-reserve-model";
+import { addDay, dayChips, lastSchoolDay, nextTerm, scheduleDay, schoolWeekdays, termForDay, defaultSlot, findQuery, lengthChoices, rankRooms, roomAction, slotOptions, spanFor, type SlotOption } from "./quick-reserve-model";
 
 const PEOPLE = [0, 10, 20, 40, 80] as const;
 /** ia-simplify §4.4: the short list is five rooms; "Tümünü göster" opens the rest */
 const SHOW_FIRST = 5;
+/** the day chips of step 1; fewer means that the term has no more days */
+const DAYS = 7;
 /** one receipt toast at a time; "Geri al" on the receipt dismisses it */
 const TOAST_ID = "quick-reserve-receipt";
 
@@ -76,18 +79,28 @@ export function QuickReserveView() {
   const caps = bookingCapabilities(me.data?.permissions);
   const ctx = useBookingContext();
   const { display: sd } = useSlotDisplay();
-  const termId = ctx.data?.current_term_id ?? undefined;
+  const [pickedDay, setPickedDay] = useState<string | null>(params.get("date"));
+  // #152: the current term, the next one once the person moved on to it, or the one a linked day lies in
+  const sessions = ctx.data?.sessions;
+  const homeId = ctx.data?.current_term_id ?? undefined;
+  const [pickedTerm, setPickedTerm] = useState<number | null>(null);
+  const termId = useMemo(() => termForDay(sessions ?? [], pickedTerm ?? homeId, pickedDay), [sessions, pickedTerm, homeId, pickedDay]);
+  const term = useMemo(() => sessions?.find((s) => s.id === termId) ?? null, [sessions, termId]);
+  const home = useMemo(() => sessions?.find((s) => s.id === homeId) ?? null, [sessions, homeId]);
+  const next = useMemo(() => (term ? nextTerm(sessions ?? [], term) : null), [sessions, term]);
   const dates = useBookingDates({ term_id: termId }, ctx.isSuccess && termId != null);
   const today = dates.data?.today;
   const now = useNow();
 
   // ---- step 1: when
-  const [pickedDay, setPickedDay] = useState<string | null>(params.get("date"));
   // the schedule's school days (a weekday grid lists every period with its `days`): Saturday is not offered when no
   // period runs on it, even though the term calendar keeps it open
-  const probe = useBookingGrid({ display: "day", date: today ? nextWeekday(today) : undefined, term_id: termId }, !!today && termId != null);
+  const probe = useBookingGrid({ display: "day", date: today ? scheduleDay(today, term) : undefined, term_id: termId }, !!today && termId != null);
   const school = useMemo(() => (probe.data ? schoolWeekdays(probe.data.periods) : null), [probe.data]);
-  const chips = useMemo(() => (today && probe.data ? dayChips(dates.data?.dates ?? [], today, 7, school) : []), [dates.data?.dates, today, school, probe.data]);
+  // the days of the term on screen: while another term's list loads, the previous one is only a placeholder
+  const daysReady = !!today && !!probe.data && !dates.isPlaceholderData && !probe.isPlaceholderData;
+  const chips = useMemo(() => (today && daysReady ? dayChips(dates.data?.dates ?? [], today, DAYS, school) : []), [dates.data?.dates, today, school, daysReady]);
+  const daysFailed = !daysReady && (dates.isError || probe.isError);
   const allRooms = !ctx.data?.display.use_room_groups || (ctx.data?.room_groups.length ?? 0) <= 1;
   // smart default (quick-reserve.md §3): today, or the next open day once today's last slot has started
   const firstOpen = chips.find((c) => !c.closed)?.date ?? null;
@@ -95,7 +108,13 @@ export function QuickReserveView() {
   const firstDone = !!firstGrid.data && firstGrid.data.date === firstOpen && slotOptions(firstGrid.data, sd, now, allRooms).length === 0;
   const nextOpen = firstOpen ? (chips.find((c) => !c.closed && c.date > firstOpen)?.date ?? null) : null;
   const autoDay = firstDone && nextOpen ? nextOpen : firstOpen;
-  const day = pickedDay ?? autoDay ?? today ?? null;
+  // #152: the term has no more days than these: say so, and once none of them has a slot left, say that it is over
+  const ending = daysReady && chips.length < DAYS;
+  const over = ending && (!firstOpen || (firstDone && !nextOpen));
+  const lastDay = useMemo(() => (daysReady ? lastSchoolDay(dates.data?.dates ?? [], school) : null), [daysReady, dates.data?.dates, school]);
+  // today stands in while the days load, but only inside the term: the grid refuses any other day
+  const todayInside = !!today && (!term || (term.start <= today && today <= term.end));
+  const day = pickedDay ?? autoDay ?? (todayInside && !over ? (today ?? null) : null);
   const movedFrom = !pickedDay && firstDone && nextOpen ? firstOpen : null;
   const grid = useBookingGrid({ display: "day", date: day ?? undefined, term_id: termId }, !!day && termId != null);
   const g = grid.data && grid.data.date === day ? grid.data : undefined;
@@ -109,7 +128,9 @@ export function QuickReserveView() {
   const length = pickedLength && lengths.includes(pickedLength) ? pickedLength : (lengths[0] ?? null);
   const span = useMemo(() => (slot && length ? spanFor(visible, slot, length, sd) : null), [visible, slot, length, sd]);
   // the "Bugün" strip (ia-simplify §4.4) reads today's grid (the same query as `grid` while today is the chosen day)
-  const todayGrid = useBookingGrid({ display: "day", date: today ?? undefined, term_id: termId }, !!today && termId != null);
+  // always the current term's, and only while that term covers today (the grid refuses any other day)
+  const todayInTerm = !!today && (!home || (home.start <= today && today <= home.end));
+  const todayGrid = useBookingGrid({ display: "day", date: today ?? undefined, term_id: homeId }, todayInTerm && homeId != null);
   const todayOptions = useMemo(() => (todayGrid.data && todayGrid.data.date === today ? slotOptions(todayGrid.data, sd, now, allRooms) : []), [todayGrid.data, today, sd, now, allRooms]);
 
   // ---- step 2: where
@@ -174,6 +195,16 @@ export function QuickReserveView() {
     setError(null);
     setLive("");
     setShowAll(false);
+  };
+
+  const goTerm = (id: number) => {
+    setPickedTerm(id === homeId ? null : id);
+    setPickedDay(null);
+    setPickedSlot(null);
+    setDateOpen(false);
+    resetAfterChange();
+    // the pressed button leaves with the notice
+    focusAfter(["[data-testid=qr-days] [role=radio][tabindex='0']", "[data-testid=qr-next-term]"], 50, 5000);
   };
 
   const submit = async () => {
@@ -313,6 +344,7 @@ export function QuickReserveView() {
           formatTime={fmt.time}
           className="lg:max-w-[720px]"
           onPick={(o) => {
+            setPickedTerm(null);
             setPickedDay(today);
             setPickedSlot(o.key);
             resetAfterChange();
@@ -340,18 +372,25 @@ export function QuickReserveView() {
               items={chips.map((c) => {
                 const word = c.kind === "today" ? t("quickReserve.day.today") : c.kind === "tomorrow" ? t("quickReserve.day.tomorrow") : formatPattern(c.date, "EEE d", locale);
                 const reason = c.holiday ? t("quickReserve.day.holiday", { name: c.holiday }) : c.closed ? t("quickReserve.day.closed") : null;
-                return { value: c.date, label: word, sub: c.kind === "day" ? undefined : formatPattern(c.date, "d MMM", locale), name: reason ? t("quickReserve.day.closedName", { day: `${word} ${formatPattern(c.date, "d MMMM", locale)}`, reason }) : `${word}, ${formatPattern(c.date, "d MMMM EEEE", locale)}`, disabled: c.closed, testId: `qr-day-${c.date}` };
+                return { value: c.date, label: word, sub: c.kind === "day" && c.date.slice(0, 7) === today?.slice(0, 7) ? undefined : formatPattern(c.date, "d MMM", locale), name: reason ? t("quickReserve.day.closedName", { day: `${word} ${formatPattern(c.date, "d MMMM", locale)}`, reason }) : `${word}, ${formatPattern(c.date, "d MMMM EEEE", locale)}`, disabled: c.closed, testId: `qr-day-${c.date}` };
               })}
             />
-          ) : (
-            <Skeleton className="h-11 w-full rounded-full" />
-          )}
+          ) : daysFailed ? (
+            <Alert tone="error" title={t("quickReserve.day.failed")} testId="qr-days-failed">
+              <Button variant="outline" size="sm" className="mt-2 pointer-coarse:min-h-11" onClick={() => void (dates.isError ? dates : probe).refetch()}>
+                {t("quickReserve.error.retry")}
+              </Button>
+            </Alert>
+          ) : !daysReady ? (
+            <Skeleton className="h-11 w-full rounded-full" data-testid="qr-days-loading" />
+          ) : null}
+          {term && today && daysReady ? <TermNotice state={over ? "over" : ending ? "ending" : null} term={term} next={next} home={home && home.id !== term.id ? home : null} lastDay={lastDay} onTerm={goTerm} /> : null}
           {movedFrom && day ? (
             <p className="type-footnote text-label-2" data-testid="qr-moved">
               {t("quickReserve.day.movedToNext", { from: dayWord(movedFrom), to: dayWord(day) })}
             </p>
           ) : null}
-          {today && dates.data && !dateOpen ? (
+          {today && dates.data && !dateOpen && !(over && !firstOpen) ? (
             <Button variant="ghost" size="sm" className="self-start" onClick={() => setDateOpen(true)} aria-expanded={false} data-testid="qr-date-open">
               <CalendarDays aria-hidden />
               {t("quickReserve.day.pick")}
@@ -362,8 +401,8 @@ export function QuickReserveView() {
               <span className="type-footnote font-medium text-label-2">{t("quickReserve.day.pickLabel")}</span>
               <DateField
                 value={day ?? today}
-                min={today}
-                max={g?.term.end}
+                min={term && term.start > today ? term.start : today}
+                max={term?.end ?? g?.term.end}
                 onChange={(d) => {
                   if (!d) return;
                   setPickedDay(d);
@@ -376,10 +415,38 @@ export function QuickReserveView() {
             </label>
           ) : null}
 
-          <h3 id="qr-slot-label" className="mt-1 type-headline text-label-1">
-            {t("quickReserve.slot.label")}
-          </h3>
-          {grid.isLoading && !g ? (
+          {day || !over ? (
+            <h3 id="qr-slot-label" className="mt-1 type-headline text-label-1">
+              {t("quickReserve.slot.label")}
+            </h3>
+          ) : null}
+          {grid.isError && !daysFailed ? (
+            // #152: a day outside every term (a link, a typed date) or a failed request: never an empty step
+            <Alert tone="warning" testId="qr-day-refused">
+              {bookingErrorMessage(crbsError(grid.error), t, { formatDate: fmt.short, locale })}
+              <div className="mt-2 flex flex-wrap gap-2 empty:hidden">
+                {crbsError(grid.error).code !== "calendar" ? (
+                  <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={() => void grid.refetch()}>
+                    {t("quickReserve.error.retry")}
+                  </Button>
+                ) : lastDay && today && lastDay >= today ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="pointer-coarse:min-h-11"
+                    onClick={() => {
+                      setPickedDay(lastDay);
+                      setPickedSlot(null);
+                      resetAfterChange();
+                      focusAfter(["[data-testid=qr-days] [role=radio][tabindex='0']"], 50, 3000);
+                    }}
+                  >
+                    {t("quickReserve.day.backTo", { day: formatPattern(lastDay, "d MMMM", locale) })}
+                  </Button>
+                ) : null}
+              </div>
+            </Alert>
+          ) : (grid.isLoading && !g) || (!day && !daysReady && !daysFailed) ? (
             <Skeleton className="h-11 w-full rounded-full" />
           ) : options.length ? (
             <ChipRadioGroup<string>
@@ -456,7 +523,7 @@ export function QuickReserveView() {
             </div>
           ) : null}
           <p className="type-callout font-medium text-label-2" data-testid="qr-count">
-            {!query ? t("quickReserve.rooms.chooseFirst") : stale && !find.data ? t("quickReserve.rooms.searching") : t("quickReserve.rooms.count", { n: rooms.length })}
+            {!query ? (day || !over ? t("quickReserve.rooms.chooseFirst") : "") : stale && !find.data ? t("quickReserve.rooms.searching") : t("quickReserve.rooms.count", { n: rooms.length })}
           </p>
           {find.isError ? (
             <Alert tone="error" title={t("quickReserve.error.network")}>

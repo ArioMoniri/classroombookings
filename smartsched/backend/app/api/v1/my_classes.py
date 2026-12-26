@@ -2,8 +2,8 @@
 
 ``GET /me/classes/week?date=YYYY-MM-DD`` lists the published classes of the instructor record(s) linked to the
 account (P19-L1 ``Instructor.user_id``) from Monday to Sunday of that date's week (today's week without one), from
-the same snapshot the "Derslerim" calendar feed serves (``calendar_classes.select_classes``). Without a linked record
-it answers ``linked: false`` with an empty list, never a 403, so the page can say what to do.
+the same occurrences the "Derslerim" calendar feed serves (``calendar_classes.live_occurrences``). Without a linked
+record it answers ``linked: false`` with an empty list, never a 403, so the page can say what to do.
 
 FLT R1 (#26): a board cell without a meeting-request link (a grid imported before its planning list) is still
 listed, resolved by course code -> the course's sections -> their teachers (``calendar_classes.term_occurrences``);
@@ -48,8 +48,9 @@ async def my_classes_week(
     if not ids:
         return out
     out["linked"] = True
-    sel = await cc.select_classes(db, cc.ScopeFilter(instructor_ids=frozenset(ids)), monday, sunday, grace_days=0)
-    rows = sorted((o for o, _ in sel.live), key=lambda o: (o.start, o.codes))
+    # every page of an academician asks this (the sidebar's "Derslerim"): only the week is read, not the term's feed
+    live = await cc.live_occurrences(db, cc.ScopeFilter(instructor_ids=frozenset(ids)), monday, sunday)
+    rows = sorted(live, key=lambda o: (o.start, o.codes))
     linked_by = await link_kinds(db, {o.assignment_id for o in rows})
     out["classes"] = [
         {
