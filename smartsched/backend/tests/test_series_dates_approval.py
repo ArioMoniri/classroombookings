@@ -10,16 +10,24 @@ from sqlalchemy import func, select
 from tests.crbs_env import env  # noqa: F401
 
 APPR = "/api/v1/approvals"
+ALL = [{"type": "all"}]
 DATES = ["2026-02-19", "2026-02-26", "2026-03-05", "2026-03-12"]
 
 
 async def _setup(env, *steps):  # type: ignore[no-untyped-def]  # noqa: F811
-    body = {"entity_type": "room", "entity_id": env.rooms["A102"]}
+    body0 = {"entity_type": "room", "entity_id": env.rooms["A102"]}
+    body: dict[str, object] = {**body0, "hold_minutes": 600}
     if steps:
         body["steps"] = [{"approvers": {"type": "users", "ids": [uid]}, "min_approvals": 1} for uid in steps]
     r = await env.client.post("/api/v1/approval-rules", json=body, headers=env.admin)
     assert r.status_code == 201, r.text
     uid, asker = await env.user("p.teacher@uni.edu.tr", firstname="P.", lastname="T.")
+    r = await env.client.post(
+        "/api/v1/room-admin/acl",
+        json={**body0, "context_type": "user", "context_id": uid, "permissions": ["book_recur.request"]},
+        headers=env.admin,
+    )
+    assert r.status_code < 300, r.text
     r = await env.client.post(
         "/api/v1/bookings/recurring",
         json={
@@ -111,8 +119,8 @@ async def test_refusing_every_date_closes_the_request(env):  # noqa: F811
 
 async def test_the_first_step_choice_holds_for_the_next_step(env):  # noqa: F811
     c = env.client
-    one, first = await env.user("a.admin@uni.edu.tr", role="ADMIN", firstname="A.", lastname="B.")
-    two, second = await env.user("c.admin@uni.edu.tr", role="ADMIN", firstname="C.", lastname="D.")
+    one, first = await env.user("a.admin@uni.edu.tr", role="ADMIN", firstname="A.", lastname="B.", approves_for=ALL)
+    two, second = await env.user("c.admin@uni.edu.tr", role="ADMIN", firstname="C.", lastname="D.", approves_for=ALL)
     rid, _uid, _ = await _setup(env, one, two)
     r = await c.post(f"{APPR}/{rid}/decide", json={"decision": "approve", "instances": DATES[:2]}, headers=first)
     assert r.status_code == 200 and r.json()["step"] == 2, r.text
