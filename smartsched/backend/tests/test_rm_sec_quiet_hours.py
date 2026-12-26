@@ -86,15 +86,13 @@ async def test_ringing_channels_wait_and_urgent_ones_do_not(env, net, monkeypatc
             mail = (
                 await s.execute(select(NotificationOutbox).order_by(NotificationOutbox.id.desc()).limit(1))
             ).scalar_one()
-            chat = (await s.execute(select(ChannelDelivery).order_by(ChannelDelivery.id.desc()).limit(1))).scalar_one()
+            q = select(ChannelDelivery).order_by(ChannelDelivery.id.desc()).limit(1)
+            chat = (await s.execute(q)).scalar_one_or_none()  # none: Telegram is not on for the event
             seen = (
                 await s.execute(select(InAppNotification).order_by(InAppNotification.id.desc()).limit(1))
             ).scalar_one()
             assert seen.user_id == aid  # in the app at once, always
-            due = (
-                mail.next_attempt_at,
-                chat.next_attempt_at if event in chat.dedupe_key or chat.event == event else None,
-            )
+            due = (mail.next_attempt_at, chat.next_attempt_at if chat is not None else None)
             await s.rollback()
             return due
 
