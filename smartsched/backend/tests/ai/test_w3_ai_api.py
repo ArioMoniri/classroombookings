@@ -8,6 +8,7 @@ import json
 
 import httpx
 import pytest
+from app.ai import gateway as gw
 from app.ai import pipeline
 from app.core.db import get_session_factory
 from app.core.security import hash_password
@@ -255,3 +256,44 @@ async def test_user_limit_reached_on_the_api(client, fake_sdk):
     assert "sınır" in r.json()["detail"]["message_tr"] and fake_sdk.calls == []
     me = (await client.get("/api/v1/ai/me/usage", headers=h)).json()
     assert me["daily_limit"] == 10
+
+
+async def test_notice_destination_names_what_is_configured(client):
+    """W3E-01: the AI notice gets the provider and the recorded region, and nothing when no AI is set up."""
+    await login(client)
+    await _user("teacher@example.com", "TEACHER")
+    ht = await login(client, "teacher@example.com", "parola-1234")
+    url = "/api/v1/ai/me/destination?feature="
+    assert (await client.get(url + "chat")).status_code == 401
+    r = await client.get(url + "chat", headers=ht)
+    assert r.status_code == 200 and r.json() == {"feature": "chat", "primary": None, "fallback": None}
+    async with get_session_factory()() as s:
+        await store_key(s)
+    d = (await client.get(url + "chat", headers=ht)).json()
+    assert d["primary"]["provider"] == "anthropic" and d["primary"]["region"] is None  # nothing recorded: no guess
+    async with get_session_factory()() as s:
+        await gw.put_json(s, "ai.provider.anthropic.transfer", {"region": "us"})
+        await gw.put_json(s, "ai.provider.openai_compatible.config", {"base_url": "http://127.0.0.1:11434/v1"})
+        await gw.put_json(
+            s,
+            gw.ROUTES_KEY,
+            {
+                "default": None,
+                "features": {
+                    "rules": {"provider": "openai_compatible", "model": "m1"},
+                    "chat": {
+                        "provider": "anthropic",
+                        "model": "m2",
+                        "fallback_provider": "openai_compatible",
+                        "fallback_model": "m1",
+                    },
+                },
+            },
+        )
+        await s.commit()
+    d = (await client.get(url + "chat", headers=ht)).json()
+    assert d["primary"]["region"] == "us" and d["fallback"]["provider"] == "openai_compatible"
+    d = (await client.get(url + "rules", headers=ht)).json()
+    assert d["primary"]["local"] is True and d["fallback"] is None
+    assert "127.0.0.1" not in str(d) and "m1" not in str(d)  # neither the address nor the model
+    assert (await client.get(url + "nope", headers=ht)).json()["feature"] == "other"

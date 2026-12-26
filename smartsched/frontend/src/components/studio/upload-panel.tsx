@@ -275,7 +275,7 @@ export function UploadPanel({ onClose }: { onClose: () => void }) {
           ))}
         </ul>
       ) : null}
-      <AiNotice />
+      <AiNotice feature="intake" />
     </section>
   );
 }

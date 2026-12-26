@@ -5531,6 +5531,7 @@
     "nav": "AI",
     "title": "AI administration",
     "lead": "Choose providers and models, watch usage and limits, set the guardrails.",
+    "destination": {"line": "These requests go to {place}.", "region": "{name} (region: {region})", "noRegion": "{name} (region not recorded)", "local": "{name} (your organisation's own server)", "fallback": "If it does not answer, {place} is used.", "none": "No AI provider is set up right now; no request leaves this system."},
     "notice": "AI is only for this institution's scheduling, booking and intake work. Nothing is applied until a person approves it and the solver checks it. Request texts are not stored; only usage (tokens, duration, outcome) is recorded.",
     "noAccessTitle": "You cannot open this page",
     "noAccessBody": "AI administration needs the planning administrator or organisation settings permission.",

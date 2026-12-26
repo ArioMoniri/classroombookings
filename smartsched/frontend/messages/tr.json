@@ -5530,6 +5530,7 @@
     "nav": "Yapay zekâ",
     "title": "Yapay zekâ yönetimi",
     "lead": "Sağlayıcıları ve modelleri seçin, kullanımı ve sınırları izleyin, korumaları ayarlayın.",
+    "destination": {"line": "Bu istekler {place} sağlayıcısına gider.", "region": "{name} (bölge: {region})", "noRegion": "{name} (bölge kaydedilmemiş)", "local": "{name} (kurumun kendi sunucusu)", "fallback": "Yanıt alınamazsa {place} kullanılır.", "none": "Şu anda ayarlı bir yapay zekâ sağlayıcısı yok; hiçbir istek dışarı gönderilmez."},
     "notice": "Yapay zekâ yalnızca bu kurumun planlama, rezervasyon ve veri aktarımı işleri içindir. Önerileri bir kişi onaylamadan ve çözücü denetlemeden hiçbir şey uygulanmaz. İstek metinleri saklanmaz; yalnızca kullanım (token, süre, sonuç) kaydedilir.",
     "noAccessTitle": "Bu sayfaya erişiminiz yok",
     "noAccessBody": "Yapay zekâ yönetimi için planlama yöneticisi ya da kurum ayarları izni gerekir.",

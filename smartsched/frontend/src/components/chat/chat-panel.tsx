@@ -392,7 +392,7 @@ export function ChatPanel({ runId, className, prefill = null }: { runId: number;
           initialDraft={prefill ?? ""}
           restore={restore}
         />
-        <AiNotice className="mt-2" />
+        <AiNotice feature="chat" className="mt-2" />
       </div>
     </section>
   );
