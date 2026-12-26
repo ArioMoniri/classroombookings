@@ -166,6 +166,13 @@ gate now runs both audits as a report step (`smartsched/deploy/pod-ci/gates/audi
 `gates/validate.sh` with `|| true`; `pod-ci/tests/test_audit_report.py`). The lock is hash-pinned since
 sweep2-2026-10-18 (F13: `make lock`, installs with `--require-hashes`).
 
+**Bill of materials (SBOM).** `python3 -I scripts/security/sbom.py --out sbom/` writes `backend.cdx.json` and
+`frontend.cdx.json` (CycloneDX 1.5) from the two lock files: every run-time package with its version, purl, download
+hashes and, for the frontend, its licence. It needs no network and no installation, and the same locks give the same
+bytes, so the lists of two releases can be compared with `diff`. `--dev` adds the build and test tools (scope
+`excluded`). The container images are not in it; they are pinned in `smartsched/deploy/pins.py`
+(`tests/test_rm_sec_sbom.py`).
+
 ## 7. Residual risks and follow-ups
 
 | # | Risk | Severity | Status / owner |
@@ -178,7 +185,7 @@ sweep2-2026-10-18 (F13: `make lock`, installs with `--require-hashes`).
 | R6 | If the database login can neither create `smartsched_rls` nor join it, the policies apply only to non-owner logins. The migration logs a warning. | Low | Deploy note: run migrations as the database owner with CREATEROLE (the compose default). |
 | R7 | The rate limits and lockouts are per process (2 uvicorn workers). | Low | Accepted; a shared store (PostgreSQL / Redis) if replicas grow. |
 | R8 | The JWT lifetime is 12 h with no refresh rotation. A stolen cookie stays valid until sign-out. | Low | Accepted; sign-out and password change revoke every token. |
-| R9 | Fernet key rotation is not supported: changing `APP_SECRET` invalidates the stored secrets. | Low | Documented; re-enter the secrets after a rotation. |
+| R9 | Fernet key rotation is not supported: changing `APP_SECRET` invalidates the stored secrets. | Low | Documented; the order of steps and what to enter again is in §9. |
 | R10 | The `users/import` CSV is read into memory before its 5 MB check. It is admin-only and behind the 50 MB proxy cap and the new body fence. | Low | Accepted. |
 | R11 | **Fixed (wave3-sec2)**: the contact is set in the admin panel; until then the file names `security@<host>` and the admin card warns. | Low | Fixed |
 | R12 | **Fixed (wave3-sec2)**: SSRF guard on the provider base URLs (§3 SSRF); the org-wide AI usage aggregates (budget check, budget ratio, admin reports, refusals) run in `rls.system_scope`, proven on PostgreSQL with RLS on (`tests/test_w3_sec2_ai_usage_rls.py`). | Medium | Fixed |
@@ -203,3 +210,65 @@ sweep2-2026-10-18 (F13: `make lock`, installs with `--require-hashes`).
 | F12 | The backend accepted request bodies of any size when it was reached without nginx | Low | **Fixed**: body fence |
 | F13 | `requirements.lock` carries no hashes | Low | **Fixed** (sweep2-2026-10-18): hashed `requirements.lock` / `requirements-dev.lock` / `requirements-build.lock` from `make lock` (same versions), `--require-hashes` in the Dockerfile, pod CI and GitHub CI; only the opt-in `EXTRA_PIP` build argument stays unhashed |
 | F14 | The CSP check found one violation per page: zod's JIT probe `Function("")` inside try/catch. It is harmless (zod falls back), and page rendering is identical with and without the CSP. | Info | Accepted; no `'unsafe-eval'` |
+
+## 9. Key rotation runbook
+
+When: a key may have been seen by somebody who should not have it, a person who knew it leaves, or the institution's
+own schedule asks for it. Rotate one key at a time and check the last column before the next one. Never write a key
+into a ticket, a chat, a command line argument or a commit.
+
+**Before any rotation**
+
+1. Take a backup (`smartsched/deploy/backup.sh`) and keep the current `.env` with it, offline. A database backup can only be
+   read completely with the `APP_SECRET` it was made with.
+2. Make sure one administrator can sign in with a password and a recovery code or a passkey, not only with an
+   authenticator app or single sign-on.
+3. Create a new value with `openssl rand -hex 32` directly into `.env` (mode 600). `APP_SECRET` and `JWT_SECRET` must
+   be at least 32 characters and differ from each other; the backend refuses to start otherwise.
+4. Apply a changed `.env` with `./deploy.sh --no-build`.
+
+**Keys in `.env`**
+
+| Key | What happens | Steps | Check |
+|---|---|---|---|
+| `JWT_SECRET` | Everybody is signed out. Nothing stored is lost. This is the quick answer to a stolen session or signing key. | New value, apply. | An old browser tab asks for a sign-in. |
+| `APP_SECRET` | Every secret stored in the database becomes unreadable (list below), and everybody is signed out when `JWT_SECRET` is empty. | Follow "Rotating `APP_SECRET`". | The list below is worked through. |
+| `POSTGRES_PASSWORD` | Fixed when the database volume was created; a new value in `.env` alone locks the backend out. | In `psql` (`docker compose --env-file .env exec db psql -U smartsched`) run `\password smartsched`, then put the same value into `.env` and apply. | `/api/v1/health` answers. |
+| `GRAFANA_ADMIN_PASSWORD` | Read by Grafana at its first start only. | `docker compose --env-file .env exec grafana grafana cli admin reset-admin-password --password-from-stdin`, then the same value in `.env`. | The Grafana panels load for an administrator. |
+| `METRICS_TOKEN` | The metrics scraper is refused until it has the new token. | New value in `.env` and in the scraper, apply. | The scrape target is up. |
+| `ADMIN_PASSWORD` | Used at the first start only. | Change the password on the administrator's profile page. | Other sessions of that account end. |
+| `ANTHROPIC_API_KEY` | Only used when no key is stored in the panel. | See "AI providers". | Connection test. |
+
+**Keys in the panel** (write-only; each change is in the audit log)
+
+| Key | Steps | What people notice |
+|---|---|---|
+| AI providers | Create the new key at the provider, enter it on Ayarlar › Entegrasyonlar, run the connection test, then revoke the old one at the provider. | Nothing. |
+| E-mail (SMTP) password | Change it at the mail server, enter it on Ayarlar › Entegrasyonlar, send the test message. | Queued messages are retried. |
+| Microsoft / Google / OIDC client secrets | Add a second secret at the provider, enter it, sign in once with a test account, then delete the old secret there. | Nothing, when the old secret is deleted last. |
+| SAML SP key | Enter a new RSA key (PEM) on the provider's card and send the new metadata to the identity provider. | Encrypted sign-ins fail until the identity provider has the new certificate. |
+| Webhook signing secret | "Anahtarı yenile" on the webhook, then put the new secret into the receiver at once. | Deliveries signed with the new secret are refused until the receiver has it; redeliver them afterwards. |
+| Notification channels (Telegram bot, Teams, WhatsApp) | Renew the token at the service, enter it on the channel's card, send a test. | Queued messages are retried. |
+| Browser notifications (VAPID) | "Anahtarları yenile" on the channel's card. | Every browser has to switch notifications on again. |
+| Calendar feed links | Each person renews their own link on the calendar page; the old address stops at once. | The new address has to be added to the calendar app. |
+
+**Rotating `APP_SECRET`**
+
+There is no re-encryption step (R9): what was stored with the old key has to be entered again. Plan a quiet hour.
+
+1. Do the "before" steps, and write down which cards on Ayarlar › Entegrasyonlar are connected.
+2. Set the new `APP_SECRET` (and a new `JWT_SECRET` when both may be known) and apply.
+3. Sign in with the password and a recovery code or passkey. Codes from an authenticator app no longer work, because
+   their secrets were encrypted with the old key: people use a recovery code or a passkey, and an administrator resets
+   the two-step sign-in of everybody else on Kullanıcılar.
+4. Enter again: AI provider keys, SMTP password, sign-in client secrets, the SAML SP key, calendar client secrets,
+   notification channel tokens and webhook secrets. Renew the VAPID keys and any open invites.
+5. People connect their Google / Microsoft calendars and their Telegram / WhatsApp addresses again: the stored grants
+   and addresses cannot be read. Calendar feed links, passwords, passkeys and recovery codes keep working.
+6. Expect two harmless differences: the network fingerprints in the audit log and the pseudonyms of erased people do
+   not match those from before the change, and a known browser may cause one "new device" message.
+7. If something was missed, the old `.env` from step 1 brings the old key back; secrets entered since then have to be
+   entered once more.
+
+**After a leak** rotate the leaked key first, then read the audit log for the time it was exposed, and follow the KVKK
+breach process of the institution when personal data may have been read.
