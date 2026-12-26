@@ -272,11 +272,10 @@ def room_infos(rooms: Iterable[Any]) -> list[RoomInfo]:
 async def term_cube(session: Any, term_id: int, period_kind: str = "LECTURE") -> TermCube | None:
     """The live board of a term (published runs + blocks + booked bookings) over its weeks of ``period_kind``;
     ``None`` when the term has no published run (nothing to learn a peak from)."""
-    from sqlalchemy import select
-
-    from app.models import Assignment, ExamRequest, MeetingRequest, Section, Term
+    from app.models import Term
     from app.services import seasons
-    from app.services.utilisation import build_scope, published_runs
+    from app.services.grid import assignment_weeks
+    from app.services.utilisation import build_scope, published_runs, sized_rows
 
     term = await session.get(Term, term_id)
     if term is None:
@@ -306,39 +305,12 @@ async def term_cube(session: Any, term_id: int, period_kind: str = "LECTURE") ->
     for w, d in sc.occ.closed:
         cube.close(w, d)
     # seat fill from the published runs' request sizes
-    sizes: dict[tuple[str, int | None], int] = {}
-    for r in sc.runs:
-        q = select(Assignment).where(Assignment.run_id == r.id, Assignment.archived.is_(False))
-        rows = list((await session.execute(q)).scalars())
-        mids = {a.meeting_request_id for a in rows if a.meeting_request_id}
-        eids = {a.exam_request_id for a in rows if a.exam_request_id}
-        if mids:
-            for mid, enr in (
-                await session.execute(
-                    select(MeetingRequest.id, Section.enrolment)
-                    .join(Section, Section.id == MeetingRequest.section_id)
-                    .where(MeetingRequest.id.in_(mids))
-                )
-            ).all():
-                sizes[("m", mid)] = int(enr or 0)
-        if eids:
-            for eid, enr in (
-                await session.execute(select(ExamRequest.id, ExamRequest.enrolment).where(ExamRequest.id.in_(eids)))
-            ).all():
-                sizes[("e", eid)] = int(enr or 0)
-        from app.services.grid import assignment_weeks
-
-        for a in rows:
-            size = (
-                sizes.get(("m", a.meeting_request_id)) if a.meeting_request_id else sizes.get(("e", a.exam_request_id))
-            )
-            if not size or not a.room_ids:
-                continue
-            per_room = max(1, int(size) // max(1, len(a.room_ids)))
-            for w in assignment_weeks(a) or set(weeks):
-                for rid in a.room_ids:
-                    if cube.seats is not None and cube._ri.get(int(rid)) is not None:
-                        cube.mark(int(w), a.day, a.start_period, a.end_period, int(rid), per_room)
+    for _run, a, size in await sized_rows(session, sc.runs):
+        per_room = max(1, size // len(a.room_ids))
+        for w in assignment_weeks(a) or set(weeks):
+            for rid in a.room_ids:
+                if cube.seats is not None and cube._ri.get(int(rid)) is not None:
+                    cube.mark(int(w), a.day, a.start_period, a.end_period, int(rid), per_room)
     return TermCube(
         cube,
         term_id,

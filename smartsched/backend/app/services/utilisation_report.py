@@ -1,4 +1,5 @@
-"""Term utilisation report (docs/ROADMAP.md W3E-13): booked and used hours and empty-room hours per building and room.
+"""Term utilisation report (docs/ROADMAP.md W3E-13): booked, used and empty room hours, seat fill and the busiest hour
+per building and room.
 
 Reads the same live board as the heatmap (``app.services.utilisation.build_scope``: the published course and exam runs,
 the term's blocks and bookings, holidays left out), over every week of the term.  One hour is one period of one room.
@@ -6,7 +7,11 @@ the term's blocks and bookings, holidays left out), over every week of the term.
 * ``open``: periods on teaching days, without holidays and without pre-occupied (blocked) periods;
 * ``classes``: periods with a class or exam of the timetable; ``booked``: periods with a confirmed booking;
 * ``used``: classes and bookings together (a period with both counts once); ``empty = open - used``;
-* ``empty_day``: the empty periods that end by 18:00.
+* ``empty_day``: the empty periods that end by 18:00;
+* ``seat_fill``: students / seats over the hours in which a class or exam with a known number of students uses the
+  room (an exam counts the exam seats).  Joint lectures and exams that share a room add up, a class in several rooms
+  is divided by their seats.  ``None`` when no size is known;
+* ``peak``: the weekday and period with the largest share of the open room hours in use (the earliest of equals).
 
 Attendance is not recorded anywhere, so "used" means planned use; the definitions sent with the report say so.
 """
@@ -25,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.export_safety import safe_writer
 from app.importers.normalize import PERIODS
 from app.models import Room
+from app.services.calendar_views import DAY_EN, DAY_TR
 from app.services.utilisation import (
     PERIODS_PER_DAY,
     Scope,
@@ -33,8 +39,11 @@ from app.services.utilisation import (
     _rooms_in_scope,
     _sources,
     _t,
+    _weeks_rows,
     build_scope,
     building_of,
+    placed_weeks,
+    sized_rows,
 )
 
 DAY_END = time(18, 0)
@@ -49,6 +58,16 @@ DEFINITIONS = {
     "empty": _t(
         "Boş: ders günlerinde kullanılmayan saatler; tatiller ve önceden kapatılan saatler sayılmaz.",
         "Empty: unused hours on teaching days; holidays and blocked hours are not counted.",
+    ),
+    "seat_fill": _t(
+        "Koltuk doluluğu: öğrenci sayısı bilinen ders ve sınavların saatlerinde öğrenci / koltuk (sınavda sınav "
+        "kapasitesi).",
+        "Seat fill: students / seats in the hours of classes and exams with a known number of students (exams use the "
+        "exam capacity).",
+    ),
+    "peak": _t(
+        "En yoğun saat: açık derslik saatlerinin en büyük bölümünün kullanıldığı gün ve ders saati.",
+        "Busiest hour: the weekday and period in which the largest share of the open room hours is used.",
     ),
     "attendance": _t(
         "Yoklama tutulmadığı için rakamlar planlanan kullanımı gösterir.",
@@ -91,6 +110,83 @@ def _room_counts(sc: Scope, rooms: Iterable[Room]) -> dict[int, dict[str, int]]:
     return out
 
 
+class _Detail:
+    """Seat fill and busiest hour of any set of rooms, from per-room figures."""
+
+    def __init__(self) -> None:
+        self.students: dict[int, float] = defaultdict(float)  # room -> student hours
+        self.seats: dict[int, int] = defaultdict(int)  # room -> seat hours of the same periods
+        self.used: dict[int, dict[tuple[int, int], int]] = defaultdict(lambda: defaultdict(int))  # (weekday, period)
+        self.shut: dict[int, dict[tuple[int, int], int]] = defaultdict(lambda: defaultdict(int))  # blocked periods
+        self.days: dict[int, int] = defaultdict(int)  # weekday -> how often the report counts it
+
+    def of(self, rooms: Iterable[int]) -> dict[str, Any]:
+        ids = list(rooms)
+        seats = sum(self.seats[i] for i in ids)
+        best: tuple[float, int, int] | None = None
+        for d, n in sorted(self.days.items()):
+            for p in range(1, PERIODS_PER_DAY + 1):
+                used = sum(self.used[i][(d, p)] for i in ids)
+                free = n * len(ids) - sum(self.shut[i][(d, p)] for i in ids)
+                if used and (best is None or used / free > best[0]):
+                    best = (used / free, d, p)
+        peak = None
+        if best is not None:
+            share, d, p = best
+            span = f"{PERIODS[p - 1].start:%H:%M}–{PERIODS[p - 1].end:%H:%M}"
+            peak = {
+                "day": d,
+                "period": p,
+                "start": f"{PERIODS[p - 1].start:%H:%M}",
+                "end": f"{PERIODS[p - 1].end:%H:%M}",
+                "pct": round(100 * share, 1),
+                "label": _t(f"{DAY_TR[d]} {span}", f"{DAY_EN[d]} {span}"),
+            }
+        return {
+            "seat_fill": round(100 * sum(self.students[i] for i in ids) / seats, 1) if seats else None,
+            "peak": peak,
+        }
+
+
+async def _details(session: AsyncSession, sc: Scope, rooms: Iterable[Room]) -> _Detail:
+    by_id = {r.id: r for r in rooms}
+    out = _Detail()
+    counted = set(_open_days(sc))
+    for _w, d in counted:
+        out.days[d] += 1
+    for (rid, w, d, p), src in sc.occ.cells.items():
+        if rid in by_id and (w, d) in counted:
+            if "run" in src or "booking" in src:
+                out.used[rid][(d, p)] += 1
+            elif "block" in src:
+                out.shut[rid][(d, p)] += 1
+    taken: dict[tuple[int, int, int, int], float] = defaultdict(float)
+    seats: dict[tuple[int, int, int, int], int] = {}
+    weeks_rows = await _weeks_rows(session, sc.term)
+    for run, a, size in await sized_rows(session, sc.runs):
+        exam = run.kind == "EXAM"
+        cap = {int(r): _seats(by_id.get(int(r)) or sc.rooms.get(int(r)), exam) for r in a.room_ids}
+        total = sum(cap.values())
+        ws = placed_weeks(a, sc.term, weeks_rows) or set(sc.weeks)
+        for w in [w for w in sc.weeks if w in ws]:
+            for rid, c in cap.items():
+                for p in range(max(1, a.start_period), min(PERIODS_PER_DAY, a.end_period) + 1):
+                    cell = (rid, w, a.day, p)
+                    if c > 0 and rid in by_id and (w, a.day) in counted and "run" in sc.occ.cells.get(cell, ()):
+                        taken[cell] += size * c / total
+                        seats[cell] = max(c, seats.get(cell, 0))
+    for cell, n in taken.items():
+        out.students[cell[0]] += n
+        out.seats[cell[0]] += seats[cell]
+    return out
+
+
+def _seats(room: Room | None, exam: bool) -> int:
+    if room is None:
+        return 0
+    return int((room.exam_capacity if exam else 0) or room.capacity or 0)
+
+
 def _sum(items: Iterable[Mapping[str, int]]) -> dict[str, Any]:
     rows = list(items)
     total = {k: sum(int(x[k]) for x in rows) for k in COUNTS}
@@ -101,6 +197,7 @@ async def term_report(session: AsyncSession, term_id: int, *, now: datetime | No
     sc = await build_scope(session, term_id=term_id, scope="term", now=now)
     rooms = _rooms_in_scope(sc)
     counts = _room_counts(sc, rooms)
+    more = await _details(session, sc, rooms)
     by_building: dict[str, list[Room]] = defaultdict(list)
     for r in rooms:
         by_building[building_of(r)].append(r)
@@ -111,12 +208,13 @@ async def term_report(session: AsyncSession, term_id: int, *, now: datetime | No
         "weeks": sc.weeks,
         "days": len(_open_days(sc)),
         "runs": _sources(sc),
-        "total": {"rooms": len(rooms), **_sum(counts.values())},
+        "total": {"rooms": len(rooms), **_sum(counts.values()), **more.of(counts)},
         "buildings": [
             {
                 "building": b,
                 "label": _t(f"{b} blok", f"Building {b}"),
                 **_sum(counts[r.id] for r in members),
+                **more.of(r.id for r in members),
                 "rooms": [
                     {
                         "room_id": r.id,
@@ -124,6 +222,7 @@ async def term_report(session: AsyncSession, term_id: int, *, now: datetime | No
                         "name": r.display_name,
                         "seats": r.capacity,
                         **_sum([counts[r.id]]),
+                        **more.of([r.id]),
                     }
                     for r in members
                 ],
@@ -140,10 +239,19 @@ def report_csv(data: Mapping[str, Any]) -> str:
     """One line per room, then one per building and one for the term (``level`` tells them apart)."""
     buf = io.StringIO()
     w = safe_writer(csv.writer(buf))  # formula injection (W3-SEC)
-    w.writerow(["term", "level", "building", "room", "seats", *(f"{k}_hours" for k in COUNTS), "used_pct"])
+    head = ["term", "level", "building", "room", "seats", *(f"{k}_hours" for k in COUNTS), "used_pct"]
+    w.writerow([*head, "seat_fill_pct", "peak_weekday", "peak_start", "peak_end", "peak_used_pct"])
 
     def line(level: str, building: str, room: str, seats: Any, row: Mapping[str, Any]) -> None:
-        w.writerow([data["term_code"], level, building, room, seats, *(row[k] for k in COUNTS), row["pct"]])
+        fill, peak = row["seat_fill"], row["peak"]
+        busiest = [peak[k] for k in ("day", "start", "end", "pct")] if peak else [""] * 4
+        hours = [row[k] for k in COUNTS]
+        w.writerow(
+            [
+                *(data["term_code"], level, building, room, seats, *hours, row["pct"]),
+                *("" if fill is None else fill, *busiest),
+            ]
+        )
 
     for b in data["buildings"]:
         for r in b["rooms"]:

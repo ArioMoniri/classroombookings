@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 import type { TermReportData } from "@/lib/api/utilisation-report";
 
-const hours = { open: 1000, classes: 300, booked: 50, used: 340, empty: 660, empty_day: 250, pct: 34 };
+const hours = { open: 1000, classes: 300, booked: 50, used: 340, empty: 660, empty_day: 250, pct: 34, seat_fill: 62.4, peak: { day: 2, period: 3, start: "10:10", end: "10:50", pct: 81.2, label: { tr: "Salı 10:10–10:50", en: "Tuesday 10:10–10:50" } } };
 const data: TermReportData = {
   term_id: 7,
   term_code: "T-1",
@@ -45,6 +45,19 @@ describe("TermReport", () => {
     expect(screen.getByTestId("report-room")).toHaveTextContent("A 101");
     expect(screen.getByRole("button", { name: "Hide the rooms of Building A" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Attendance is not recorded.")).toBeInTheDocument();
+  });
+
+  it("names the busiest hour and the seat fill, and leaves unknown figures out", () => {
+    const { unmount } = show();
+    expect(screen.getByTestId("term-report-peak")).toHaveTextContent(
+      "Busiest hour: Tuesday 10:10–10:50, with 81% of the open rooms in use. Classes and exams fill 62% of the seats of their rooms.",
+    );
+    expect(screen.getByTestId("report-total")).toHaveTextContent("62%Tuesday 10:10–10:50 · 81%");
+    unmount();
+    q.value = { data: { ...data, total: { ...data.total, seat_fill: null, peak: null } }, isLoading: false };
+    show("tr");
+    expect(screen.queryByTestId("term-report-peak")).toBeNull();
+    expect(screen.getByTestId("report-total")).toHaveTextContent("––");
   });
 
   it("offers no table and no download for a term without placements", () => {
