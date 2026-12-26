@@ -158,7 +158,9 @@ export function ColumnsMenu({ api, specs, trigger }: { api: ColumnLayoutApi; spe
     <Popover>
       <PopoverTrigger render={trigger ?? <Button variant="ghost" size="sm" data-testid="table-columns-menu" />}>
         <Columns3 aria-hidden />
-        {copy.view}
+        {/* phones: the icon alone, so the search and the filter button of the same row keep their width (GLISSE-6: it was
+            drawn over "Filtreler" on /rooms) */}
+        <span className="max-sm:sr-only">{copy.view}</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 gap-2 p-2">
         <p className="px-1.5 type-caption text-label-3">{copy.columns}</p>

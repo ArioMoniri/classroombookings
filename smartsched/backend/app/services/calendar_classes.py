@@ -218,9 +218,12 @@ async def _period_clock(session: AsyncSession, term_id: int) -> Any:
     return clock
 
 
-async def term_occurrences(session: AsyncSession, term: Term, run: ScheduleRun) -> list[ClassOccurrence]:
+async def term_occurrences(
+    session: AsyncSession, term: Term, run: ScheduleRun, *, d_from: date | None = None, d_to: date | None = None
+) -> list[ClassOccurrence]:
     """Every published class meeting of ``term`` (``run`` = its active COURSE run), dates from the shared
-    occupancy engine (``bookings.timetable_occupancy``: weeks, dated rows), one occurrence per row and date."""
+    occupancy engine (``bookings.timetable_occupancy``: weeks, dated rows), one occurrence per row and date.
+    ``d_from`` / ``d_to``: read only these dates (:func:`live_occurrences`)."""
     from app.services import bookings as booking_svc
     from app.services.bookings_calendar import term_info
     from app.services.calendar import week_index_for_date
@@ -228,7 +231,10 @@ async def term_occurrences(session: AsyncSession, term: Term, run: ScheduleRun) 
     info = await term_info(session, term)
     if info is None:
         return []
-    occ = await booking_svc.timetable_occupancy(session, None, info.start, info.end)
+    first, last = max(info.start, d_from or info.start), min(info.end, d_to or info.end)
+    if last < first:
+        return []
+    occ = await booking_svc.timetable_occupancy(session, None, first, last)
     grouped: dict[tuple[int, date], dict[str, Any]] = {}
     for helds in occ.values():
         for h in helds:
@@ -599,6 +605,19 @@ async def snapshots(session: AsyncSession, d_from: date, d_to: date) -> list[Ter
             continue
         out.append(await refresh_term(session, term, run))
     return out
+
+
+async def live_occurrences(session: AsyncSession, flt: ScopeFilter, d_from: date, d_to: date) -> list[ClassOccurrence]:
+    """The published occurrences of ``flt`` between ``d_from`` and ``d_to``, for a screen that shows a few days: the
+    same occurrences (and uids) as :func:`select_classes` without working out the whole term and comparing every stored
+    revision. A uid counts the meetings of a class inside one term week, so whole weeks are read around the dates."""
+    pad = timedelta(days=6)
+    out: list[ClassOccurrence] = []
+    for run in await course_runs(session):
+        term = await session.get(Term, run.term_id)
+        if term is not None:
+            out += await term_occurrences(session, term, run, d_from=d_from - pad, d_to=d_to + pad)
+    return [o for o in out if d_from <= o.start.date() <= d_to and flt.live(o)]
 
 
 async def refresh_all(session: AsyncSession) -> int:

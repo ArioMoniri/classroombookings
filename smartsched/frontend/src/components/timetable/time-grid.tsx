@@ -1042,7 +1042,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
           : null}
 
         {/* keyboard cursor */}
-        <div aria-hidden className="pointer-events-none absolute z-[7] rounded-[6px] outline-2 outline-(--focus) [[role=grid]:not(:focus-visible)_&]:hidden" style={{ left: cursorRect.left, top: cursorRect.top, width: cursorRect.width, height: cursorRect.height + 1 }} />
+        <div aria-hidden className="pointer-events-none absolute z-[7] rounded-sm outline-2 outline-(--focus) [[role=grid]:not(:focus-visible)_&]:hidden" style={{ left: cursorRect.left, top: cursorRect.top, width: cursorRect.width, height: cursorRect.height + 1 }} />
 
         {/* the single drop-slot outline that glides between slots */}
         {dragSlot ? (
@@ -1082,7 +1082,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
         {drag ? (
           <motion.div ref={ghostRef} className="pointer-events-none absolute top-0 left-0 z-30" style={{ x: ghostX, y: ghostY, width: colW - 4 }}>
             <motion.div initial={{ scale: 1 }} animate={{ scale: reduce ? 1 : 1.03 }} transition={springs.snappy} className="relative">
-              <motion.div aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-[6px] shadow-elev-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: dur.fast }} />
+              <motion.div aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-sm shadow-elev-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: dur.fast }} />
               <div className="cal-chip" style={{ ...chipVars(drag.ev.a.slot), position: "relative", height: spanHeight(rows, drag.ev.sp, drag.ev.ep) }}>
                 <span className="cal-code truncate">{drag.ev.a.code ?? drag.ev.a.label}{multi ? ` +${drag.aids.length - 1}` : ""}</span>
                 <span className="cal-line2 truncate">{props.line2(drag.ev)}</span>

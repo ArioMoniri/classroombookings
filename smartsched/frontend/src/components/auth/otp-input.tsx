@@ -59,7 +59,7 @@ function Slot({ slot, state }: { slot: SlotProps; state: OtpState }) {
       data-state={state}
       data-active={slot.isActive || undefined}
       className={cn(
-        "relative flex w-11 h-13 pointer-coarse:w-12 pointer-coarse:h-14 items-center justify-center rounded-[10px] bg-fill-3 shadow-(--edge-control) text-2xl font-semibold tabular-nums text-label-1",
+        "relative flex w-11 h-13 pointer-coarse:w-12 pointer-coarse:h-14 items-center justify-center rounded-lg bg-(--mat-thick) shadow-(--edge-control) text-2xl font-semibold tabular-nums text-label-1",
         "forced-colors:border forced-colors:border-[ButtonBorder]",
         slot.isActive && "z-10 bg-(--mat-thick) outline-2 outline-offset-0 outline-(--focus) ring-3 ring-[color-mix(in_oklab,var(--focus)_22%,transparent)] forced-colors:outline-[Highlight]",
         state === "error" && "ring-1 ring-inset ring-(--status-infeasible-border)",
