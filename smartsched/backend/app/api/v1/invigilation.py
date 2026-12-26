@@ -118,6 +118,30 @@ async def delete_pool_member(member_id: int, db: DB, user: Planner) -> None:
         raise _err(exc) from exc
 
 
+class LinkIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255)
+    instructor_id: int
+
+
+@router.get("/unmatched")
+async def unmatched_people(db: DB, _: Viewer, exam_run_id: int) -> dict[str, Any]:
+    """The people on the exam list with no instructor record and no pool row (``reason`` unmatched / ambiguous), with
+    up to five records that share a name word. Add one to the pool with ``POST /pool`` or link it below."""
+    try:
+        return await svc.unmatched_people(db, exam_run_id)
+    except svc.PlanError as exc:
+        raise _err(exc) from exc
+
+
+@router.post("/unmatched/link")
+async def link_unmatched(body: LinkIn, db: DB, user: Planner) -> dict[str, Any]:
+    """Link a name of the exam list to an instructor record; the next plan and the next import use it."""
+    try:
+        return await svc.link_person(db, body.name, body.instructor_id, user)
+    except svc.PlanError as exc:
+        raise _err(exc) from exc
+
+
 # ------------------------------------------------------------------------------------------- plans
 
 

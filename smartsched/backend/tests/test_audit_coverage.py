@@ -409,6 +409,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "POST /api/v1/invigilation/pool": (E, "app.services.invigilation"),
     "PUT /api/v1/invigilation/pool/{member_id}": (E, "app.services.invigilation"),
     "DELETE /api/v1/invigilation/pool/{member_id}": (E, "app.services.invigilation"),
+    "POST /api/v1/invigilation/unmatched/link": (E, "app.services.invigilation"),
     "POST /api/v1/invigilation/plans": (E, "app.services.invigilation"),
     "POST /api/v1/invigilation/plans/{plan_id}/rerun": (E, "app.services.invigilation"),
     "POST /api/v1/invigilation/plans/{plan_id}/activate": (E, "app.services.invigilation"),

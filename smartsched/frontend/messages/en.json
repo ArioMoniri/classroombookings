@@ -4215,6 +4215,7 @@
     }
   },
   "invigilation": {
+    "unmatched": {"title": "{n} people on the exam list without a match", "lead": "Link the person to an instructor record or add them to the pool; they join the plan when you run it again.", "exams": "{n, plural, one {# exam} other {# exams}}", "ambiguous": "fits more than one record", "pick": "Who is {name}?", "pickPlaceholder": "Choose a person", "link": "Link to person", "add": "Add to pool", "linked": "{name} linked", "added": "{name} added to the pool", "noCandidate": "No similar record", "loadError": "Couldn't load the people without a match."},
     "poolNone": "Pool: only the Pool tab's people · {size} people in the pool", "poolAll": "Pool: all instructors · {size} people in the pool", "poolMatch": "Pool: {people} people on the exam list; {matched} matched an instructor record, {ambiguous} fit more than one record, {unmatched} are not on the instructor list · {size} people in the pool", "poolAllStarted": "Plan #{id} started with all instructors", "poolAllRerun": "Re-run with all instructors", "poolEmptyTitle": "The invigilator pool is empty", "boardRunBody": "The board's rows are not linked to the exam list, so there is no room session to staff. Pick an exam run that seats the exam list in rooms (Generate › Exam).", "boardRunTitle": "This run is an imported board", "noExamLinks": "no exam links", "title": "Invigilator assignment",
     "subtitle": "Staff the exam rooms: pool, rules, plan, locks and publishing.",
     "examRun": "Exam run",

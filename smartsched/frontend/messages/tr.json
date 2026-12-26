@@ -4213,6 +4213,7 @@
     }
   },
   "invigilation": {
+    "unmatched": {"title": "Sınav listesinde olup eşleşmeyen {n} kişi", "lead": "Kişiyi öğretim elemanı kaydına bağlayın ya da havuza ekleyin; yeniden çalıştırdığınızda plana girer.", "exams": "{n} sınav", "ambiguous": "birden çok kayda uyuyor", "pick": "{name} hangi kişi?", "pickPlaceholder": "Kişi seçin", "link": "Kişiye bağla", "add": "Havuza ekle", "linked": "{name} bağlandı", "added": "{name} havuza eklendi", "noCandidate": "Benzer kayıt yok", "loadError": "Eşleşmeyen kişiler yüklenemedi."},
     "poolNone": "Havuz: yalnız Havuz sekmesindeki kişiler · havuzda {size} kişi", "poolAll": "Havuz: tüm eğitmenler · havuzda {size} kişi", "poolMatch": "Havuz: sınav listesinde {people} kişi; eğitmen kaydıyla eşleşen {matched}, birden çok kayda uyan {ambiguous}, eğitmen listesinde olmayan {unmatched} · havuzda {size} kişi", "poolAllStarted": "Plan #{id} tüm eğitmenlerle başlatıldı", "poolAllRerun": "Tüm eğitmenlerle yeniden çalıştır", "poolEmptyTitle": "Gözetmen havuzu boş", "boardRunBody": "Panonun satırları sınav listesine bağlı değil; gözetmen atanacak salon-oturum çıkmaz. Sınav listesini salonlara yerleştiren bir sınav çalıştırması seçin (Oluştur › Sınav).", "boardRunTitle": "Bu çalıştırma içe aktarılan bir pano", "noExamLinks": "sınav bağlantısı yok", "title": "Gözetmen ataması",
     "subtitle": "Sınav salonlarına gözetmen yerleştirin: havuz, kurallar, plan, kilitleme ve yayın.",
     "examRun": "Sınav çalıştırması",
