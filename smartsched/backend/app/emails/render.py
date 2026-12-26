@@ -345,6 +345,8 @@ def render(
     cta_label = one_line(ctx.get("cta_label") or shipped_part("cta") or "")
     if not cta_label:
         cta_url = None
+    link_url = safe_url(k.link_path, base_url) if k.link_path and base_url else None
+    link_label = one_line(shipped_part("link") or "") if link_url else ""
     first = next((ln.strip() for ln in body.split("\n") if ln.strip()), "")
     preheader = one_line(ctx.get("preheader") or shipped_part("preheader") or first)
     if preheader == subject:
@@ -378,6 +380,8 @@ def render(
         blocks.append(layout.button(esc(cta_url), esc(cta_label), len(cta_label)))
         if k.fallback_url:
             blocks.append(layout.fallback(esc(S["layout.button_fallback"]), esc(cta_url)))
+    if link_url and link_label:
+        blocks.append(layout.text_link(esc(link_url), esc(link_label)))
     if after:
         blocks.append(layout.note("<br>".join(esc(x) for x in after.split("\n"))))
     if note_text:
@@ -418,6 +422,8 @@ def render(
         parts.append("\n".join(f"{a}: {b}" for a, b in detail_rows))
     if cta_url:
         parts.append(f"{cta_label}: {cta_url}")
+    if link_url and link_label:
+        parts.append(f"{link_label}: {link_url}")
     if after:
         parts.append(after)
     if note_text:
@@ -429,8 +435,10 @@ def render(
         foot.append(f"{S['layout.footer.kvkk']}: {kvkk_url}")
     foot.append(auto)
     text_out = "\n\n".join(p for p in parts if p) + "\n\n--\n" + "\n".join(f for f in foot if f) + "\n"
+    # the stored content leaves the links out: the re-render at send time adds them again
+    urls = tuple(f"{label}: " for label in (cta_label, link_label) if label)
     content = "\n\n".join(
-        p for p in [body, *(parts[2:] if not composed else parts[1:])] if p and not p.startswith(f"{cta_label}: ")
+        p for p in [body, *(parts[2:] if not composed else parts[1:])] if p and not (urls and p.startswith(urls))
     )
     return Rendered(
         subject, html_out, text_out, k.kind if k.kind != "generic" else kind, lang, preheader, cta_url, content.strip()

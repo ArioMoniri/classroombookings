@@ -704,7 +704,7 @@ alert per 6 hours; a flapping alert does not spam.
 
 | Kind | S TR / EN | H TR | B TR / EN |
 |---|---|---|---|
-| `timetable_published` | {term} programı yayınlandı: derslerinizde değişiklik var / The {term} timetable is published: your classes changed | Derslerinizde değişiklik var (details: per class "Önce / Şimdi") | Programımı aç / Open my timetable |
+| `timetable_published` | {term} programı yayınlandı: derslerinizde değişiklik var / The {term} timetable is published: your classes changed | Derslerinizde değişiklik var (details: per class "Önce / Şimdi") | Programımı aç / Open my timetable; link below: Programımı takvimime ekle / Add my timetable to my calendar (`/profile?calendar=1`, never a feed token) |
 | `preference_accepted` | Ders tercihiniz kabul edildi: {course} / Your class preference was accepted: {course} | Tercihiniz kabul edildi | Tercihlerimi aç / Open my preferences |
 | `preference_rejected` | Ders tercihiniz kabul edilmedi: {course} / Your class preference was declined: {course} | Tercihiniz kabul edilmedi (reason callout) | Tercihlerimi aç / Open my preferences |
 | `smtp_test` | SmartSched deneme iletisi / SmartSched test message | E-posta ayarları çalışıyor. I: "{host} üzerinden gönderildi. Bu iletiyi gördüyseniz bildirimler kullanıcılara ulaşır." / "Sent through {host}. If you can read this, notifications will reach your users." | — (no button) |
