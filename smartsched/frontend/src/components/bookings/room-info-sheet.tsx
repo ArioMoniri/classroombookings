@@ -168,6 +168,13 @@ function RoomDay({ room, date, termId, fmt, onReserve }: { room: RoomInfo; date:
   const g = week.data;
   const periods = useMemo(() => new Map((g?.periods ?? []).map((p) => [p.id, p])), [g?.periods]);
   if (week.isLoading) return <Loading />;
+  // #152: a day outside the term (409) or a failed request says so; the section was simply missing
+  if (week.isError)
+    return (
+      <Alert tone="warning" testId="room-day-refused">
+        {bookingErrorMessage(crbsError(week.error), t, { formatDate: fmt.short })}
+      </Alert>
+    );
   if (!g || g.rooms[0]?.id !== room.id) return null;
   const held = roomDay(g, room.id, date).filter((s) => s.status === "booked" || s.status === "timetable" || (s.status === "unavailable" && s.reason === "holiday"));
   const describe = (x: (typeof held)[number]) => {
@@ -235,7 +242,7 @@ function RoomDay({ room, date, termId, fmt, onReserve }: { room: RoomInfo; date:
 }
 
 /** Day grids of every room group for the date (shared cache with the panel's own grid query). */
-export function useDayGrids(date: string | undefined, termId?: number, enabled = true): { grids: Grid[]; loading: boolean } {
+export function useDayGrids(date: string | undefined, termId?: number, enabled = true): { grids: Grid[]; loading: boolean; /** set when no group answered */ error: unknown } {
   const ctx = useBookingContext();
   const groups = ctx.data?.display.use_room_groups ? (ctx.data.room_groups ?? []).map((g) => g.id) : [undefined];
   const queries = useQueries({
@@ -245,13 +252,13 @@ export function useDayGrids(date: string | undefined, termId?: number, enabled =
     }),
   });
   const grids = queries.map((x) => x.data).filter((x): x is Grid => !!x && x.date === date);
-  return { grids, loading: !ctx.isSuccess || queries.some((x) => x.isLoading) };
+  return { grids, loading: !ctx.isSuccess || queries.some((x) => x.isLoading), error: queries.length > 0 && queries.every((x) => x.isError) ? queries[0]!.error : null };
 }
 
 function OtherRooms({ room, date, context, fmt, onReserve }: { room: RoomInfo; date: string; context?: RoomContext; fmt: DateFormatter; onReserve?: (target: BookTarget) => void }) {
   const { t, locale } = useI18n();
   const now = useNow();
-  const { grids, loading } = useDayGrids(date, context?.termId);
+  const { grids, loading, error } = useDayGrids(date, context?.termId);
   const infos = useQuery({ queryKey: ["crbs", "booking-rooms"], queryFn: () => crbs.bookings.rooms(), retry: false, staleTime: 60_000 });
   const infoMap = useMemo(() => new Map((infos.data ?? []).map((x) => [x.id, x])), [infos.data]);
   // the asked period(s): from the context, else the first period of the day that is not over
@@ -286,6 +293,8 @@ function OtherRooms({ room, date, context, fmt, onReserve }: { room: RoomInfo; d
 
   const time = first && last ? `${fmt.time(first.time_start)}–${fmt.time(last.time_end)}` : "";
   const allTags = useMemo(() => [...new Set([...room.tags, ...(infos.data ?? []).flatMap((x) => x.tags)])].sort((a, b) => a.localeCompare(b, locale)).slice(0, 8), [infos.data, locale, room.tags]);
+  // #152: a day outside the term has no other rooms either; the day section above already says why
+  if (error && crbsError(error).code === "calendar") return null;
 
   return (
     <section aria-labelledby="room-alts" className="flex flex-col gap-3" data-testid="room-alternatives">
@@ -330,6 +339,8 @@ function OtherRooms({ room, date, context, fmt, onReserve }: { room: RoomInfo; d
       {loading || (finder.isLoading && !!first) ? (
         // wait for the finder's ranking too, so the list does not reorder under the pointer
         <Loading label={t("reserve.alt.loading")} />
+      ) : error ? (
+        <Alert tone="error">{bookingErrorMessage(crbsError(error), t)}</Alert>
       ) : alts.list.length === 0 ? (
         <p className="type-callout text-label-2" data-testid="alt-empty">
           {t("reserve.alt.empty")}

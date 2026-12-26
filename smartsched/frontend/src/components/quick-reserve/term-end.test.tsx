@@ -1,0 +1,169 @@
+/**
+ * #152: /reserve near the end of a term. `GET /bookings/grid` answers 409 `calendar` for a day outside the term, as the
+ * backend does; the fetch stub keeps that rule, so a page that asks for the Monday after the term's last Saturday sees
+ * the same refusal as on the real stack.
+ */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { addDay } from "./quick-reserve-model";
+import { I18nProvider } from "@/lib/i18n/provider";
+import type { Locale } from "@/lib/i18n";
+
+const url = vi.hoisted(() => ({ search: "" }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(url.search), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/reserve" }));
+vi.mock("@/lib/use-hydrated", () => ({ useHydrated: () => true }));
+vi.mock("./today-strip", () => ({ TodayStrip: () => null }));
+vi.mock("@/components/bookings/use-booking-format", async (orig) => ({ ...(await orig<typeof import("@/components/bookings/use-booking-format")>()), useProfileLanguage: () => undefined }));
+
+import { QuickReserveView } from "./quick-reserve-view";
+
+const GUZ = { id: 2, code: "2026-GUZ", name: "Güz 2026-27", start: "2026-09-21", end: "2026-12-27", is_current: true, is_selectable: true };
+const BAHAR = { id: 4, code: "2027-BAHAR", name: "Bahar 2027", start: "2027-02-01", end: "2027-05-14", is_current: false, is_selectable: true };
+const periods = [3, 4, 5].map((n) => ({ id: n, name: `P${n}`, time_start: `${7 + n}:10`, time_end: `${7 + n}:55`, start_period: n, end_period: n, days: [1, 2, 3, 4, 5] }));
+const weekday = (iso: string) => ((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+
+let today = "2026-12-26";
+let sessions = [BAHAR, GUZ];
+let current = 2;
+let gridDown = false;
+let gridDays: string[] = [];
+
+function answer(u: URL): [number, unknown] {
+  const q = u.searchParams;
+  const path = u.pathname;
+  const term = sessions.find((s) => s.id === Number(q.get("term_id")));
+  if (path.endsWith("/bookings/context")) return [200, { sessions, current_term_id: current, room_groups: [], display: { type: "day", columns: "periods", use_room_groups: false }, date_patterns: {}, permissions: ["book_single.create"], limits: {}, active_bookings: 0 }];
+  if (path.endsWith("/bookings/dates")) {
+    if (!term) return [409, { detail: { code: "calendar", message: "no term" } }];
+    const dates = [];
+    for (let d = term.start; d <= term.end; d = addDay(d, 1)) dates.push({ date: d, weekday: weekday(d), open: true });
+    return [200, { term_id: term.id, today, weeks: [], dates }];
+  }
+  if (path.endsWith("/bookings/grid")) {
+    const d = q.get("date")!;
+    gridDays.push(d);
+    if (gridDown) return [500, { detail: "down" }];
+    if (!term || d < term.start || d > term.end) return [409, { detail: { code: "calendar", message: `${d} is outside term`, message_tr: `${d} dönemin dışında.`, message_en: `${d} is outside the term.` } }];
+    const shown = weekday(d) > 5 ? [] : periods;
+    return [200, { display: "day", term, date: d, dates: [{ date: d, weekday: weekday(d), open: true }], periods: shown, rooms: [{ id: 1, name: "A 101", code: "A101" }], slots: shown.map((p) => ({ date: d, period_id: p.id, room_id: 1, status: "available", allow_single: true })), nav: {}, limits: {}, problems: [] }];
+  }
+  if (path.endsWith("/auth/me")) return [200, { id: 1, email: "a@example.test", display_name: "A.", roles: [], permissions: ["book_single.create"] }];
+  if (path.endsWith("/rooms/find")) return [200, { term_id: term?.id ?? 2, slots: [], closed_dates: [], results: [], alternatives: [] }];
+  return [200, []];
+}
+
+function mount(locale: Locale = "tr") {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <I18nProvider initialLocale={locale}>
+        <QuickReserveView />
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+  return userEvent.setup();
+}
+const days = () => within(screen.getByTestId("qr-days")).getAllByRole("radio").map((el) => el.getAttribute("data-testid"));
+
+beforeEach(() => {
+  today = "2026-12-26";
+  sessions = [BAHAR, GUZ];
+  current = 2;
+  gridDown = false;
+  gridDays = [];
+  url.search = "";
+  vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+    const [status, body] = answer(new URL(String(u), "http://localhost"));
+    return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  }));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("#152 the last weekend of a term (today is Saturday, the term ends on Sunday)", () => {
+  it("says why there is nothing to choose, links to the last week and never asks for a day outside the term", async () => {
+    mount();
+    const note = await screen.findByTestId("qr-term-over");
+    expect(note).toHaveTextContent("Güz 2026-27 döneminde rezerve edilebilecek gün kalmadı");
+    expect(note).toHaveTextContent("Dönemin son günü: 27 Aralık");
+    expect(screen.getByTestId("qr-last-week")).toHaveAttribute("href", "/bookings?display=room&date=2026-12-25&term=2");
+    expect(screen.queryByTestId("qr-days-loading")).toBeNull();
+    expect(gridDays.filter((d) => d > GUZ.end)).toEqual([]);
+  });
+
+  it("goes on to the next term and back", async () => {
+    const user = mount("en");
+    await user.click(await screen.findByRole("button", { name: "Go to Bahar 2027" }));
+    await waitFor(() => expect(days()[0]).toBe("qr-day-2027-02-01"));
+    expect(days()).toHaveLength(7);
+    // a day of another month names its month
+    expect(screen.getByTestId("qr-day-2027-02-01")).toHaveTextContent("1 Feb");
+    expect(await screen.findByTestId("qr-slots")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Back to Güz 2026-27" }));
+    expect(await screen.findByTestId("qr-term-over")).toBeInTheDocument();
+  });
+
+  it("offers no next term when there is none", async () => {
+    sessions = [GUZ];
+    mount();
+    await screen.findByTestId("qr-term-over");
+    expect(screen.queryByTestId("qr-next-term")).toBeNull();
+  });
+});
+
+describe("#152 the last school days of a term", () => {
+  it("lists the days that are left and says that later days cannot be booked", async () => {
+    today = "2026-12-24";
+    mount();
+    expect(await screen.findByTestId("qr-term-ending")).toHaveTextContent("Güz 2026-27 döneminin son günü 27 Aralık; sonraki günler rezerve edilemez.");
+    expect(days()).toEqual(["qr-day-2026-12-24", "qr-day-2026-12-25"]);
+    expect(screen.getByTestId("qr-next-term")).toHaveTextContent("Bahar 2027 dönemine geç");
+  });
+
+  it("says nothing in the middle of a term", async () => {
+    today = "2026-10-05";
+    mount();
+    await screen.findByTestId("qr-days");
+    expect(days()).toHaveLength(7);
+    expect(screen.queryByTestId("qr-term-ending")).toBeNull();
+    expect(screen.queryByTestId("qr-term-over")).toBeNull();
+  });
+
+  it("a linked day outside every term shows the refusal and a way back to the last day that can be booked", async () => {
+    today = "2026-12-24";
+    url.search = "date=2026-12-28";
+    const user = mount();
+    const refused = await screen.findByTestId("qr-day-refused");
+    expect(refused).toHaveTextContent("2026-12-28 dönemin dışında.");
+    await user.click(await within(refused).findByRole("button", { name: "25 Aralık gününe dön" }));
+    await waitFor(() => expect(screen.getByTestId("qr-day-2026-12-25")).toHaveAttribute("aria-checked", "true"));
+    expect(screen.queryByTestId("qr-day-refused")).toBeNull();
+  });
+
+  it("a linked day of the next term opens in that term", async () => {
+    url.search = "date=2027-02-04";
+    mount();
+    await waitFor(() => expect(screen.getByTestId("qr-day-2027-02-04")).toHaveAttribute("aria-checked", "true"));
+    expect(await screen.findByTestId("qr-slots")).toBeInTheDocument();
+  });
+});
+
+describe("#152 between two terms and on a failure", () => {
+  it("the break between two terms opens on the first days of the next one", async () => {
+    today = "2027-01-05";
+    current = 4;
+    mount();
+    await waitFor(() => expect(days()[0]).toBe("qr-day-2027-02-01"));
+    expect(gridDays.every((d) => d >= BAHAR.start)).toBe(true);
+  });
+
+  it("a failed request ends the skeleton with a message and a retry", async () => {
+    today = "2026-10-05";
+    gridDown = true;
+    const user = mount();
+    const failed = await screen.findByTestId("qr-days-failed");
+    gridDown = false;
+    await user.click(within(failed).getByRole("button", { name: "Tekrar dene" }));
+    expect(await screen.findByTestId("qr-days")).toBeInTheDocument();
+  });
+});

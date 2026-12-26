@@ -13,7 +13,7 @@ import { I18nProvider } from "@/lib/i18n/provider";
 
 const media = vi.hoisted(() => ({ compact: false }));
 vi.mock("@/components/bookings/use-is-phone", () => ({ useIsPhone: () => media.compact, useIsCompact: () => media.compact }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/find-room" }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(api.url), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/find-room" }));
 vi.mock("@/lib/use-hydrated", () => ({ useHydrated: () => true }));
 vi.mock("@/components/bookings/use-slot-display", () => ({ useSlotDisplay: () => ({ display: { first_period: null, last_period: null, hide: [], label: "period" }, ready: true }) }));
 vi.mock("@/lib/api/booking-policies", async (orig) => ({ ...(await orig<typeof import("@/lib/api/booking-policies")>()), useApprovalFirst: () => false }));
@@ -27,13 +27,17 @@ vi.mock("@/components/bookings/use-booking-format", async (orig) => ({
 
 const api = vi.hoisted(() => ({
   search: vi.fn(),
+  url: "",
+  dates: { data: { today: "2026-12-23", next_open: "2026-12-23", dates: [] } } as { data?: unknown; isError?: boolean },
+  datesQuery: vi.fn(),
+  gridQuery: vi.fn(),
   ctx: { current_term_id: 2, sessions: [{ id: 2, code: "2026-GUZ", name: "2026 Güz", start: "2026-09-21", end: "2026-12-27", is_current: true, is_selectable: true }, { id: 4, code: "2027-BAHAR", name: "2027 Bahar", start: "2027-02-01", end: "2027-06-15", is_current: false, is_selectable: true }], permissions: ["room.view", "book_single.create"] },
 }));
 vi.mock("@/lib/api/crbs", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/crbs")>()),
   useBookingContext: () => ({ isSuccess: true, data: api.ctx }),
-  useBookingDates: () => ({ data: { today: "2026-12-23", next_open: "2026-12-23", dates: [] } }),
-  useBookingGrid: () => ({ data: undefined }),
+  useBookingDates: (q: unknown) => (api.datesQuery(q), api.dates),
+  useBookingGrid: (q: unknown) => (api.gridQuery(q), { data: undefined }),
   useCrbsMe: () => ({ data: undefined }),
   useOrgI18n: () => ({ data: undefined }),
   useProfile: () => ({ data: undefined }),
@@ -70,6 +74,10 @@ function mount() {
 beforeEach(() => {
   media.compact = false;
   api.search.mockReset();
+  api.url = "";
+  api.dates = { data: { today: "2026-12-23", next_open: "2026-12-23", dates: [] } };
+  api.datesQuery.mockClear();
+  api.gridQuery.mockClear();
 });
 
 async function pickBaharDate() {
@@ -78,6 +86,61 @@ async function pickBaharDate() {
   fireEvent.blur(date);
   await waitFor(() => expect(date).toHaveAttribute("data-value", "2027-02-04"));
 }
+
+describe("#153 the date before the booking clock has answered", () => {
+  const tree = (qc: QueryClient) => (
+    <QueryClientProvider client={qc}>
+      <I18nProvider initialLocale="tr"><FindRoomView /></I18nProvider>
+    </QueryClientProvider>
+  );
+  const late = { data: { today: "2026-12-23", next_open: "2026-12-23", dates: [] } };
+
+  it("stays empty (never an invented 01.01.2026), then shows today", () => {
+    api.dates = { data: undefined };
+    const qc = new QueryClient();
+    const { rerender } = render(tree(qc));
+    expect(screen.getByTestId("fr-date")).toHaveValue("");
+    api.dates = late;
+    rerender(tree(qc));
+    expect(screen.getByTestId("fr-date")).toHaveValue("23.12.2026");
+  });
+
+  it("shows the link's day from the first paint", () => {
+    api.dates = { data: undefined };
+    api.url = "date=2026-12-24";
+    render(tree(new QueryClient()));
+    expect(screen.getByTestId("fr-date")).toHaveValue("24.12.2026");
+  });
+
+  it("keeps a date the person typed before the clock answered", () => {
+    api.dates = { data: undefined };
+    const qc = new QueryClient();
+    const { rerender } = render(tree(qc));
+    fireEvent.change(screen.getByTestId("fr-date"), { target: { value: "24.12.2026" } });
+    fireEvent.blur(screen.getByTestId("fr-date"));
+    api.dates = late;
+    rerender(tree(qc));
+    expect(screen.getByTestId("fr-date")).toHaveValue("24.12.2026");
+  });
+
+  it("asks for the current term's dates, so the break between two terms still has a today", () => {
+    render(tree(new QueryClient()));
+    expect(api.datesQuery).toHaveBeenLastCalledWith({ term_id: 2 });
+  });
+
+  it("without the clock (a failed request) a typed date can still be searched", async () => {
+    api.dates = { data: undefined, isError: true };
+    render(tree(new QueryClient()));
+    expect(screen.getByTestId("fr-search")).not.toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("fr-search")).toBeEnabled();
+  });
+
+  it("#152: on the term's last Saturday the periods come from a day inside the term", async () => {
+    api.dates = { data: { today: "2026-12-26", next_open: null, dates: [] } };
+    render(tree(new QueryClient()));
+    expect(api.gridQuery).toHaveBeenLastCalledWith(expect.objectContaining({ date: "2026-12-25", term_id: 2 }));
+  });
+});
 
 describe("#33 the term of a dated search", () => {
   it("sends no term_id for a date outside the current term; the result renders", async () => {

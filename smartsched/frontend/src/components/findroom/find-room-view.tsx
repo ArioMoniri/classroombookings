@@ -32,7 +32,7 @@ import { focusAfter } from "@/components/bookings/focus-after";
 import { useBookingFormat, useProfileLanguage } from "@/components/bookings/use-booking-format";
 import { crbs, crbsKeys, useBookingContext, useBookingDates, useBookingGrid, type GridQuery } from "@/lib/api/crbs";
 import { useSlotDisplay } from "@/components/bookings/use-slot-display";
-import { nextWeekday } from "@/components/quick-reserve/quick-reserve-model";
+import { scheduleDay } from "@/components/quick-reserve/quick-reserve-model";
 import { errorText, pickLang, useFacets, useMyRequests, useRecentSearches, w1Keys, wave1, wave1Error, type Feature, type FindAlternative, type FindResponse, type FindRow } from "@/lib/api/wave1";
 import { intlLocale, type MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
@@ -90,8 +90,9 @@ export function FindRoomView() {
   const qc = useQueryClient();
   const params = useSearchParams();
   const ctx = useBookingContext();
-  const dates = useBookingDates({}, ctx.isSuccess);
   const termId = ctx.data?.current_term_id ?? undefined;
+  // with the term: without one the backend refuses (409) while no term covers today, and the form had no "today" at all
+  const dates = useBookingDates({ term_id: termId }, ctx.isSuccess && termId != null);
   // FLT R2 #35: the room page is linked only for a viewer who may read rooms
   const canViewRoom = (ctx.data?.permissions ?? []).some((p) => p === "room.view" || p === "planning.view");
   const today = dates.data?.today ?? "";
@@ -106,15 +107,19 @@ export function FindRoomView() {
   const [form, setForm] = useState<FindForm | null>(null);
   const [advOpen, setAdvOpen] = useState(false);
   const [dated, setDated] = useState(false);
+  // #153: until the clock answers the date is the link's or empty, never an invented day (the field showed 01.01.2026)
+  const linkedDate = params.get("date");
+  const blank = emptyForm(linkedDate ?? "");
   // the form starts on the booking clock's "today" (the backend's, so the e2e clock and the term agree) or the link's
   // ?date= (ISO or GG.AA.YYYY); a switch flipped before the clock answered keeps its value but gets the real date
   if (!dated && today) {
     setDated(true);
     // HX12B-F02 / PER-F08: on a closed day (a Sunday) the form starts on the next teaching day, so "Ara" finds rooms
-    const init = emptyForm(params.get("date") ?? dates.data?.next_open ?? today);
+    const init = emptyForm(linkedDate ?? dates.data?.next_open ?? today);
     const text = params.get("text");
     const head = params.get("headcount");
-    setForm((p) => (p ? { ...p, date: init.date, weekday: init.weekday, dateFrom: init.dateFrom, dateTo: init.dateTo } : { ...init, text: text ?? "", headcount: head ?? "" }));
+    // a date the person typed meanwhile stays
+    setForm((p) => (p ? { ...p, date: p.date || init.date, weekday: p.weekday === blank.weekday ? init.weekday : p.weekday, dateFrom: p.dateFrom || init.dateFrom, dateTo: p.dateTo || init.dateTo } : { ...init, text: text ?? "", headcount: head ?? "" }));
   }
   // RF-16b: a late period grid moves the default clock fields the person has not changed (and the placeholders)
   const gridVersion = usePeriodGridVersion();
@@ -124,12 +129,12 @@ export function FindRoomView() {
     setGrid({ version: gridVersion, clocks });
     setForm((p) => (p ? regridForm(p, grid.clocks, clocks) : p));
   }
-  const f = form ?? emptyForm(today || "2026-01-01");
+  const f = form ?? blank;
   const set = <K extends keyof FindForm>(k: K, v: FindForm[K]) => setForm((p) => ({ ...(p ?? f), [k]: v }));
   // W3-SLOT: the period selects read like the grid (the administrator's labels, hidden periods left out); the term's
   // periods come from one day grid, fetched only while the "periods" time mode is open
   const slot = useSlotDisplay();
-  const gridDay = today ? nextWeekday(today) : undefined;
+  const gridDay = today ? scheduleDay(today, ctx.data?.sessions.find((s) => s.id === termId)) : undefined;
   const dayGrid = useBookingGrid({ display: "day", date: gridDay, term_id: termId }, f.time === "periods" && !!gridDay && ctx.isSuccess);
   const labelFormat = useMemo(() => ({ time: fmt.time, ordinal: (n: number) => t("slotDisplay.ordinal", { n }) }), [fmt, t]);
   const periodChoices = periodOptions(dayGrid.data?.periods, slot.display, labelFormat, [f.startPeriod, f.endPeriod]);
@@ -205,6 +210,8 @@ export function FindRoomView() {
 
   const days = useWeekdayNames();
   const compact = useIsCompact();
+  // the search waits for the clock; when that request failed a typed date is enough
+  const waiting = !dated && !dates.isError;
   const phone = useIsPhone();
   const [moreOpen, setMoreOpen] = useState(false);
   const results = result?.results ?? [];
@@ -463,7 +470,7 @@ export function FindRoomView() {
 
               {/* desktop: the search button closes the form; phones / tablets get the page-level capsule below (T-R2-10) */}
               {!compact ? (
-                <Button type="submit" {...busyProps(busy, !dated)} className="min-h-11 w-full" data-testid="fr-search">
+                <Button type="submit" {...busyProps(busy, waiting)} className="min-h-11 w-full" data-testid="fr-search">
                   <BusyLabel busy={busy} label={t("busy.searching")} icon={<Search aria-hidden />}>
                   {busy ? t("wave1.find.searching") : t("wave1.find.search")}</BusyLabel>
                 </Button>
@@ -638,7 +645,7 @@ export function FindRoomView() {
           thumb reach while the form and the results scroll (the sticky wrapper inside the form card left with the card) */}
       {compact ? (
         <div className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(var(--shell-bottom-h)+0.75rem)] left-[max(1rem,env(safe-area-inset-left))] z-20 rounded-2xl glass-chrome p-1.5 shadow-elev-2" data-testid="fr-search-capsule">
-          <Button type="submit" form="fr-form" {...busyProps(busy, !dated)} className="w-full" data-testid="fr-search">
+          <Button type="submit" form="fr-form" {...busyProps(busy, waiting)} className="w-full" data-testid="fr-search">
             <BusyLabel busy={busy} label={t("busy.searching")} icon={<Search aria-hidden />}>
             {busy ? t("wave1.find.searching") : t("wave1.find.search")}</BusyLabel>
           </Button>

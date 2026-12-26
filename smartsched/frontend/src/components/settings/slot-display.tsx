@@ -32,12 +32,10 @@ import { useBookingContext, useBookingDates, useBookingGrid, type Grid, type Gri
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { HttpError } from "@/lib/api/client";
-import { nextWeekday } from "@/components/quick-reserve/quick-reserve-model";
+import { scheduleDay } from "@/components/quick-reserve/quick-reserve-model";
 
 type Surface = "grid" | "list" | "quick";
 
-/** The next school day's periods of the default schedule (GET /bookings/grid, unfiltered: the form lists them all;
- *  a Saturday or Sunday has no periods, so the weekend looks ahead to Monday). */
 /** The control a `booking.slot_display.<name>` 422 names (its data-testid), for the focus after a refused save. */
 const FIELD_TESTID: Record<string, string> = {
   unit: "sd-unit",
@@ -74,12 +72,17 @@ function focusField(name: string | null): void {
   target.focus();
 }
 
-function useSchedulePeriods(): { periods: GridPeriod[]; date: string | null; loading: boolean } {
+/** The next school day's periods of the default schedule (GET /bookings/grid, unfiltered: the form lists them all;
+ *  a Saturday or Sunday has no periods, so the weekend looks to a weekday of the same term). */
+function useSchedulePeriods(): { periods: GridPeriod[]; date: string | null; loading: boolean; retry: (() => void) | null } {
   const ctx = useBookingContext();
-  const today = useBookingDates({}, ctx.isSuccess).data?.today;
-  const day = today ? nextWeekday(today) : undefined;
-  const grid = useBookingGrid({ display: "day", date: day, term_id: ctx.data?.current_term_id ?? undefined }, ctx.isSuccess && !!day);
-  return { periods: grid.data?.periods ?? [], date: grid.data?.date ?? null, loading: ctx.isLoading || grid.isLoading };
+  const termId = ctx.data?.current_term_id ?? undefined;
+  const dates = useBookingDates({ term_id: termId }, ctx.isSuccess && termId != null);
+  const today = dates.data?.today;
+  const day = today ? scheduleDay(today, ctx.data?.sessions.find((s) => s.id === termId)) : undefined;
+  const grid = useBookingGrid({ display: "day", date: day, term_id: termId }, ctx.isSuccess && !!day);
+  const failed = [ctx, dates, grid].find((q) => q.isError);
+  return { periods: grid.data?.periods ?? [], date: grid.data?.date ?? null, loading: ctx.isLoading || dates.isLoading || grid.isLoading, retry: failed ? () => void failed.refetch() : null };
 }
 
 export function SlotDisplaySettings({ onSaved, className }: { onSaved?: () => void; className?: string }) {
@@ -87,7 +90,7 @@ export function SlotDisplaySettings({ onSaved, className }: { onSaved?: () => vo
   const fmt = useBookingFormat();
   const saved = useSlotDisplay();
   const save = useSaveSlotDisplay();
-  const { periods, date, loading } = useSchedulePeriods();
+  const { periods, date, loading, retry } = useSchedulePeriods();
   const [draft, setDraft] = useState<SlotDisplay | null>(null);
   const v = draft ?? saved.display;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(saved.display);
@@ -249,6 +252,14 @@ export function SlotDisplaySettings({ onSaved, className }: { onSaved?: () => vo
               <p className={cn("type-footnote", noneVisible ? "text-status-infeasible-fg" : "text-label-2")} data-testid="sd-visible-summary">
                 {t("slotDisplay.visible.summary", { n: visibleCount, total: periods.length })}
               </p>
+            ) : retry ? (
+              // a failed request is not "no periods defined"
+              <div role="alert" className="flex flex-wrap items-center gap-2 type-footnote text-label-2" data-testid="sd-periods-failed">
+                {t("slotDisplay.loadFailed")}
+                <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={retry}>
+                  {t("quickReserve.error.retry")}
+                </Button>
+              </div>
             ) : !loading ? (
               <p className="type-footnote text-label-2">{t("slotDisplay.empty")}</p>
             ) : null}
