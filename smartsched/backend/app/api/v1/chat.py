@@ -12,7 +12,7 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from pathlib import PurePath
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import JSONResponse, Response, StreamingResponse
@@ -26,6 +26,7 @@ from app.ai.elicit import accept_proposals, elicit_constraints
 from app.ai.ingest import MAX_FILE_BYTES, SUPPORTED, IngestError, extract_preferences
 from app.ai.pipeline import AIGuardError
 from app.ai.policy import PolicyError, ai_allowed, get_policy, set_policy
+from app.ai.venue import read_unclear, unclear_requests
 from app.api.deps import DB, Admin, Planner
 from app.core.db import get_session_factory
 from app.core.safe_files import UnsafeFileError, precheck_upload
@@ -327,6 +328,42 @@ async def post_preferences_upload(
         raise HTTPException(exc.status, exc.message) from exc
     except IngestError as exc:
         raise HTTPException(400, str(exc)) from exc
+    except (AIRefusal, AIUpstreamError) as exc:
+        raise _ai_error(exc) from exc
+
+
+@router.get("/terms/{term_id}/venue-requests/unclear")
+async def get_unclear_venues(
+    term_id: int, db: DB, _: Planner, kind: Literal["COURSE", "EXAM"] = "COURSE"
+) -> dict[str, Any]:
+    """Venue requests of the lists that no rule could be read from, for review (no AI). ``ai``: the POST may be used."""
+    await _term(db, term_id)
+    items = await unclear_requests(db, term_id, kind == "EXAM")
+    ready = await ai_allowed(db, "intake")
+    if ready:
+        try:
+            await _client(db)
+        except HTTPException:
+            ready = False
+    return {"items": [x.out() for x in items], "ai": ready}
+
+
+@router.post("/terms/{term_id}/venue-requests/unclear/read", response_model=ElicitOut)
+async def post_read_unclear_venues(
+    term_id: int,
+    db: DB,
+    _: Planner,
+    kind: Literal["COURSE", "EXAM"] = "COURSE",
+    lang: Literal["tr", "en"] = "tr",
+) -> ElicitOut:
+    """The same requests read by the AI into proposals for review; nothing is applied. The texts come from an uploaded
+    file, so the intake switch (KVKK) applies as it does to a preference file."""
+    await _term(db, term_id)
+    if not await ai_allowed(db, "intake"):
+        raise HTTPException(409, "AI intake is switched off by the administrator")
+    client = await _client(db)
+    try:
+        return await read_unclear(db, term_id, kind == "EXAM", lang, client=client)
     except (AIRefusal, AIUpstreamError) as exc:
         raise _ai_error(exc) from exc
 

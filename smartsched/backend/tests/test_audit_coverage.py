@@ -354,6 +354,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "POST /api/v1/terms/{term_id}/elicit": (N, "AI proposals, nothing written"),
     "POST /api/v1/terms/{term_id}/elicit/accept": (J, "ai_proposal_decisions + constraints.source_ref (AI agent)"),
     "POST /api/v1/terms/{term_id}/preferences/upload": (N, "AI proposals, nothing written"),
+    "POST /api/v1/terms/{term_id}/venue-requests/unclear/read": (N, "AI proposals, nothing written"),
     "PUT /api/v1/ai/policy": (E, "app.ai.policy"),
     "PUT /api/v1/terms/{term_id}/studio": (E, "app.api.v1.studio"),
     "POST /api/v1/terms/{term_id}/studio/precheck": (N, "computes the pre-check"),

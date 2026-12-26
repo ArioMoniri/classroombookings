@@ -365,6 +365,14 @@ export const Extraction = z.object({
 });
 export type Extraction = z.infer<typeof Extraction>;
 
+/** `GET /terms/{id}/venue-requests/unclear`: venue requests of the lists no rule could be read from, one per text. */
+export const UnclearVenues = z.object({
+  items: z.array(z.object({ text: z.string(), row: z.number().nullable(), request_ids: z.array(z.number()), courses: z.array(z.string()) })),
+  /** the AI may read them: key, consent and switch are there */
+  ai: z.boolean(),
+});
+export type UnclearVenues = z.infer<typeof UnclearVenues>;
+
 export const AcceptOut = z.object({
   created: z.array(z.number()),
   rejected: z.array(z.record(z.string(), z.unknown())).default([]),
