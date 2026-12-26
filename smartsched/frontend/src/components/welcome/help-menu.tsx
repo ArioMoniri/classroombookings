@@ -12,6 +12,7 @@ import { BareButton, IconButton } from "@/components/ui/button";
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useWelcomeRestart } from "@/lib/api/welcome";
 import { useI18n } from "@/lib/i18n/provider";
+import { focusWhenSettled } from "@/lib/focus-when-settled";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui";
@@ -119,7 +120,7 @@ export function DrawerWelcomeRows({ onNavigate, assistant, part = "all" }: { onN
   useEffect(() => {
     if (!hiding.current || !hidden) return;
     hiding.current = false;
-    document.querySelector<HTMLElement>("[data-checklist-return]")?.focus();
+    focusWhenSettled(() => document.querySelector<HTMLElement>("[data-checklist-return]"));
   }, [hidden]);
   // the helper row (`assistant`) keeps the Yardım group even when the guide is off
   if (!hydrated || (!model && !actions.available && !assistant)) return null;

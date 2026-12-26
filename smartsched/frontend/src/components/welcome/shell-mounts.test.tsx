@@ -138,6 +138,9 @@ describe("welcome guide in the shell", () => {
     expect(hide).toHaveAccessibleName("Başlangıç rozetini gizle");
     expect(hide.className).toMatch(/size-11/);
     welcome = makeState({ checklist: { ...checklist, hidden: true }, hints: [] });
+    // the opening sheet takes the focus first; then the × is pressed with the keyboard on it
+    await waitFor(() => expect(document.querySelector("[data-slot=sheet-close]")).toHaveFocus(), { timeout: 5_000 });
+    hide.focus();
     fireEvent.click(hide);
     await waitFor(() => expect(screen.queryByTestId("drawer-checklist")).toBeNull(), { timeout: 10_000 });
     expect(useUiStore.getState().drawerOpen).toBe(true);
