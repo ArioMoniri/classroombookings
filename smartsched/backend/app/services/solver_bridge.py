@@ -1959,11 +1959,12 @@ async def persist_result(
     # round-1 R1-M-04: one verdict for the card, the report and the API, from the planner-level check of the rows
     # just stored (never a sentence the numbers contradict); a planner-level violation lowers the hard score
     try:
-        from app.services import run_truth
+        from app.services import publish_guard, run_truth
         from app.services.planner_check import check_run
 
         await session.flush()
         check = await check_run(session, run)
+        await publish_guard.inherit_overrides(session, run, check)
         truth = run_truth.build(run, check, status=new_status)
         run.stats["planner_check"] = check.summary()
         run.stats["truth"] = truth
