@@ -127,8 +127,8 @@ async def test_booking_race_one_slot_one_winner(pg):
 
 async def test_competing_requests_only_one_is_approved(pg):
     c = pg.client
-    _, gozde = await make_user(
-        c, pg.admin, "gozde.ayrancigil@uni.edu.tr", role="ADMIN", approves_for=[{"type": "tag", "tag": "tip"}]
+    _, cantan = await make_user(
+        c, pg.admin, "cantan.kuzudizen@uni.edu.tr", role="ADMIN", approves_for=[{"type": "tag", "tag": "tip"}]
     )
     r = await c.post(
         "/api/v1/approval-rules", json={"name": "TIP", "entity_type": "tag", "tag": "TIP"}, headers=pg.admin
@@ -140,10 +140,10 @@ async def test_competing_requests_only_one_is_approved(pg):
     for h in (ayse, mehmet):
         r = await c.post("/api/v1/bookings", json=body, headers=h)
         assert r.status_code == 202, r.text
-    inbox = (await c.get("/api/v1/approvals/inbox", headers=gozde)).json()
+    inbox = (await c.get("/api/v1/approvals/inbox", headers=cantan)).json()
     assert len(inbox) == 2
     rs = await asyncio.gather(
-        *(c.post(f"/api/v1/approvals/{x['id']}/decide", json={"decision": "approve"}, headers=gozde) for x in inbox)
+        *(c.post(f"/api/v1/approvals/{x['id']}/decide", json={"decision": "approve"}, headers=cantan) for x in inbox)
     )
     assert all(r.status_code in (200, 409) for r in rs), [r.text for r in rs]
     async with dbmod.get_session_factory()() as s:

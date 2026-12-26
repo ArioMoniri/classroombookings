@@ -20,15 +20,15 @@ async def _mode(env, mode: str) -> None:  # type: ignore[no-untyped-def]  # noqa
 
 
 async def _people(env):  # type: ignore[no-untyped-def]  # noqa: F811
-    gid, gozde = await env.user(
-        "gozde.ayrancigil@uni.edu.tr",
+    gid, cantan = await env.user(
+        "cantan.kuzudizen@uni.edu.tr",
         role="ADMIN",
-        firstname="Gözde",
-        lastname="Ayrancıgil",
+        firstname="Cantan",
+        lastname="Kuzudizen",
         approves_for=[{"type": "all"}],
     )
     aid, ayse = await env.user("ayse.yilmaz@uni.edu.tr", firstname="Ayşe", lastname="Yılmaz")
-    return gid, gozde, aid, ayse
+    return gid, cantan, aid, ayse
 
 
 async def _effective(env, headers, room: str = "A102", day: date = THU, period: str = "P1"):  # type: ignore[no-untyped-def]  # noqa: F811
@@ -47,7 +47,7 @@ async def _effective(env, headers, room: str = "A102", day: date = THU, period: 
 
 
 async def test_t_r1_10_effective_says_request_under_approval_first(env):  # noqa: F811
-    _, gozde, _, ayse = await _people(env)
+    _, cantan, _, ayse = await _people(env)
     # rules mode (default), no policy: a teacher books directly
     eff = await _effective(env, ayse)
     assert eff["verdict"] == "book" and eff["violations"] == []
@@ -76,7 +76,7 @@ async def test_t_r1_10_effective_says_request_under_approval_first(env):  # noqa
     check = (await env.client.get(f"{APPR}/rooms/{env.rooms['A102']}/check", headers=ayse)).json()
     assert check["action"] == "request"
     # approvers and planning administrators still book directly: their verdict stays "book"
-    for who in (gozde, env.admin):
+    for who in (cantan, env.admin):
         eff = await _effective(env, who)
         assert eff["verdict"] == "book" and eff["approval"]["first"] is False, eff
 
@@ -211,13 +211,13 @@ async def test_t_r1_15_rejection_notice_one_language_withdraw_read_and_turkish_s
     from sqlalchemy import select
 
     c = env.client
-    _, gozde, aid, ayse = await _people(env)
+    _, cantan, aid, ayse = await _people(env)
     await _mode(env, "all")
     r = await env.book(ayse, "A102", THU, "P1", notes="FZT 132 telafi")
     assert r.status_code == 202, r.text
     (req,) = (await c.get(f"{APPR}/mine", headers=ayse)).json()
     body = {"decision": "reject", "reason_code": "room_unavailable", "reason": "Bu saatte bölüm sınavı var."}
-    r = await c.post(f"{APPR}/{req['id']}/decide", json=body, headers=gozde)
+    r = await c.post(f"{APPR}/{req['id']}/decide", json=body, headers=cantan)
     assert r.status_code == 200, r.text
     async with dbmod.get_session_factory()() as s:
         note = (

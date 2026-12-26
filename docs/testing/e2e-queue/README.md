@@ -72,7 +72,7 @@ On pass: tick VO-06/07/08 and VO-05.
    the lazy ECharts chunk ≤ 240 kB gz (esbuild 229.2 kB).
 2. A full vitest run (CH-09).
 3. e2e/charts-a11y.spec.ts at 1440 and 390 touch.
-4. /dashboard as Fatih Bey: chart, summary, table toggle, CSV in a tr-TR parser; M-01/02/03/05.
+4. /dashboard as Behçet Bey: chart, summary, table toggle, CSV in a tr-TR parser; M-01/02/03/05.
 5. /admin/ai: tooltip on tap, CSV with 5 feature columns + total; M-01/02/03/05.
 6. /admin/ops: tooltip scrub without dropped frames, stale strip, backup card; M-01/02/03/05.
 

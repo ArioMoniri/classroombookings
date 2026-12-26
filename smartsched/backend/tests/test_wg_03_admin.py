@@ -86,31 +86,31 @@ async def test_wg_03_texts_with_version_conflict_and_reshow(env, clock):  # type
     _uid, h = await academician(env)
     await ev(env, h, "sheet", "shown")
     await ev(env, h, "sheet", "completed")
-    _gid, gozde = await _admin_named(env, "Gözde", "Ayrancıgil", "gozde.ayrancigil@uni.edu.tr")
+    _gid, cantan = await _admin_named(env, "Cantan", "Kuzudizen", "cantan.kuzudizen@uni.edu.tr")
     r = await env.client.get(f"{W}/content/academician", headers=env.admin)
     assert r.status_code == 200, r.text
     assert r.json()["version"] == 0 and r.json()["fields"] == {"tr": {}, "en": {}}
     assert {"title", "lead", "cards.quick_reserve.title", "cards.quick_reserve.body"} <= {
         f["field"] for f in r.json()["editable"]
     }
-    # Gözde saves first (an NBSP from a pasted Word text, a capital placeholder)
+    # Cantan saves first (an NBSP from a pasted Word text, a capital placeholder)
     r = await env.client.put(
         f"{W}/content/academician",
         json={"version": 0, "fields": {"tr": {"title": "Hoş geldiniz,  {AD}"}, "en": {"title": "Welcome, {name}"}}},
-        headers=gozde,
+        headers=cantan,
     )
     assert r.status_code == 200, r.text
     assert r.json()["version"] == 1 and r.json()["fields"]["tr"]["title"] == "Hoş geldiniz, {ad}"
-    assert r.json()["updated_by"] == "Gözde Ayrancıgil"
-    # the seeded admin still edits version 0: 409 stale, naming Gözde
+    assert r.json()["updated_by"] == "Cantan Kuzudizen"
+    # the seeded admin still edits version 0: 409 stale, naming Cantan
     r = await env.client.put(
         f"{W}/content/academician", json={"version": 0, "fields": {"tr": {"lead": "Eski metin"}}}, headers=env.admin
     )
     assert r.status_code == 409, r.text
     d = r.json()["detail"]
     assert d["code"] == "stale" and d["current_version"] == 1
-    assert d["message_tr"] == "Bu metni siz düzenlerken Gözde Ayrancıgil değiştirdi. Sayfayı yenileyip yeniden deneyin."
-    assert "Gözde Ayrancıgil" in d["message_en"]
+    assert d["message_tr"] == "Bu metni siz düzenlerken Cantan Kuzudizen değiştirdi. Sayfayı yenileyip yeniden deneyin."
+    assert "Cantan Kuzudizen" in d["message_en"]
     # limits and placeholders (TR/EN messages)
     for fields, code in (
         ({"tr": {"title": "x" * 81}}, "too_long"),

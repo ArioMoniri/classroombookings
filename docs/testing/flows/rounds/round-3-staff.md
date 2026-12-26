@@ -59,7 +59,7 @@ Reopened residue:
 | F-13 language, motion, keyboard | green: reduced motion (OS + in-app), confirm traps, inbox keyboard, English end to end; B04 frames advisory (worst LoAF 150 ms at load 5) |
 | MOBILE M-02 / M-05 on every route | pass on every staff route; FAIL only on admin secondary screens (R2-S-08 residue, R3-S-06) |
 
-### Scenario results (Fatih Bey, re-run as the planning staff)
+### Scenario results (Behçet Bey, re-run as the planning staff)
 
 | Scenario | Result |
 |---|---|

@@ -78,7 +78,7 @@ describe("route handler /api/auth/mfa/[step]", () => {
   it("login sends the remembered-device cookie as X-Trusted-Device", async () => {
     jar.set("ss_td", "TRUSTED");
     fetchMock.mockResolvedValueOnce(json(200, { access_token: "JWT", expires_in: 3600 })).mockResolvedValueOnce(json(200, { id: 1 }));
-    const res = await call("login", { identifier: "fatih", password: "pw" });
+    const res = await call("login", { identifier: "behcet", password: "pw" });
     expect(new Headers((fetchMock.mock.calls[0] as [string, RequestInit])[1].headers).get("x-trusted-device")).toBe("TRUSTED");
     expect(await res.json()).toMatchObject({ status: "signed_in", user: { id: 1 } });
     expect(cookieOf(res, "smartsched_token")).toMatch(/smartsched_token=JWT/);

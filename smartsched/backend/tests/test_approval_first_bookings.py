@@ -39,16 +39,16 @@ async def _mode(env, mode: str) -> None:  # type: ignore[no-untyped-def]  # noqa
 
 
 async def _people(env):  # type: ignore[no-untyped-def]  # noqa: F811
-    """Gözde Ayrancıgil (administrator, approver for every room) and Ayşe Yılmaz (teacher)."""
-    gid, gozde = await env.user(
-        "gozde.ayrancigil@uni.edu.tr",
+    """Cantan Kuzudizen (administrator, approver for every room) and Ayşe Yılmaz (teacher)."""
+    gid, cantan = await env.user(
+        "cantan.kuzudizen@uni.edu.tr",
         role="ADMIN",
-        firstname="Gözde",
-        lastname="Ayrancıgil",
+        firstname="Cantan",
+        lastname="Kuzudizen",
         approves_for=[{"type": "all"}],
     )
     aid, ayse = await env.user("ayse.yilmaz@uni.edu.tr", firstname="Ayşe", lastname="Yılmaz")
-    return gid, gozde, aid, ayse
+    return gid, cantan, aid, ayse
 
 
 async def _outbox(user_id: int, kind: str | None = None) -> list[NotificationOutbox]:
@@ -105,7 +105,7 @@ async def test_rules_mode_is_the_default_and_keeps_crbs_booking(env):  # noqa: F
 async def test_all_mode_teacher_request_is_pending_and_approvers_are_notified_on_both_channels(env):  # noqa: F811
     c = env.client
     await _mode(env, "all")
-    gid, gozde, aid, ayse = await _people(env)
+    gid, cantan, aid, ayse = await _people(env)
     check = (await c.get(f"{APPR}/rooms/{env.rooms['A102']}/check", headers=ayse)).json()
     assert check["action"] == "request" and [a["id"] for a in check["approvers"]] == [gid]
     assert "onay" in check["summary_tr"].lower()
@@ -115,17 +115,17 @@ async def test_all_mode_teacher_request_is_pending_and_approvers_are_notified_on
     assert {x["action"] for x in find["results"] if x["code"] == "A102"} == {"request"}
     req = await _request(env, ayse)
     assert req["rule"]["source"] == "approval_mode" and req["status"] == "PENDING"
-    inbox = (await c.get(f"{APPR}/inbox", headers=gozde)).json()
+    inbox = (await c.get(f"{APPR}/inbox", headers=cantan)).json()
     assert [x["id"] for x in inbox] == [req["id"]] and inbox[0]["requester_name"] == "Ayşe Yılmaz"
     # in-app, with the structured payload
-    (note,) = (await c.get("/api/v1/me/notifications", headers=gozde)).json()
+    (note,) = (await c.get("/api/v1/me/notifications", headers=cantan)).json()
     assert note["kind"] == "approval.requested" and "A 102" in note["title"]
     assert note["data"]["room"] == "A 102" and note["data"]["dates"] == ["2026-02-19"]
     assert note["data"]["periods"][0]["name"] == "P1" and note["data"]["periods"][0]["start"] == "08:30"
     assert note["data"]["requester"]["name"] == "Ayşe Yılmaz"
     # e-mail through the outbox
     (mail,) = await _outbox(gid, "approval_requested")
-    assert mail.to_email == "gozde.ayrancigil@uni.edu.tr" and "A 102" in mail.subject
+    assert mail.to_email == "cantan.kuzudizen@uni.edu.tr" and "A 102" in mail.subject
     assert "19.02.2026" in mail.body and "Ayşe Yılmaz" in mail.body
     assert sorted(await _deliveries(gid)) == [
         ("approval.requested", "email", "sent"),
@@ -177,7 +177,7 @@ async def test_all_mode_admins_and_skip_approval_roles_book_directly(env):  # no
 async def test_reject_needs_a_reason_and_the_requester_gets_it_in_app_and_by_email(env):  # noqa: F811
     c = env.client
     await _mode(env, "all")
-    gid, gozde, aid, ayse = await _people(env)
+    gid, cantan, aid, ayse = await _people(env)
     req = await _request(env, ayse)
     url = f"{APPR}/{req['id']}/decide"
     for body in (
@@ -186,42 +186,42 @@ async def test_reject_needs_a_reason_and_the_requester_gets_it_in_app_and_by_ema
         {"decision": "reject", "reason_code": "other"},
         {"decision": "reject", "reason_code": "other", "reason": " "},
     ):
-        r = await c.post(url, json=body, headers=gozde)
+        r = await c.post(url, json=body, headers=cantan)
         assert r.status_code == 422, (body, r.text)
         detail = r.json()["detail"]
         assert detail["code"] == "reason_required" and detail["message_tr"] and detail["message"]
-    r = await c.post(url, json={"decision": "reject", "reason_code": "bilinmiyor", "reason": "x"}, headers=gozde)
+    r = await c.post(url, json={"decision": "reject", "reason_code": "bilinmiyor", "reason": "x"}, headers=cantan)
     assert r.status_code == 422 and r.json()["detail"]["code"] == "reason_code"
     assert (await c.get(f"{APPR}/{req['id']}", headers=ayse)).json()["status"] == "PENDING"
 
     reason = "A 102 o saatte  bölüm toplantısına ayrıldı"
     r = await c.post(
-        url, json={"decision": "reject", "reason_code": "room_unavailable", "reason": reason}, headers=gozde
+        url, json={"decision": "reject", "reason_code": "room_unavailable", "reason": reason}, headers=cantan
     )
     assert r.status_code == 200, r.text
     out = r.json()
     clean = "A 102 o saatte bölüm toplantısına ayrıldı"
     assert out["status"] == "REJECTED" and out["reason"] == clean and out["reason_code"] == "room_unavailable"
-    assert out["decided_by"] == {"id": gid, "name": "Gözde Ayrancıgil"}
+    assert out["decided_by"] == {"id": gid, "name": "Cantan Kuzudizen"}
     assert out["decisions"][0]["reason_code"] == "room_unavailable" and out["decisions"][0]["note"] == clean
     mine = (await c.get(f"{APPR}/mine", headers=ayse)).json()[0]
-    assert mine["reason"] == clean and mine["decided_by"]["name"] == "Gözde Ayrancıgil"
+    assert mine["reason"] == clean and mine["decided_by"]["name"] == "Cantan Kuzudizen"
 
     notes = (await c.get("/api/v1/me/notifications", headers=ayse)).json()
     (note,) = [n for n in notes if n["kind"] != "approval.submitted"]  # RF-11: her receipt (read) aside
     assert note["kind"] == "approval.rejected"
-    assert clean in note["body"] and "Gözde Ayrancıgil" in note["body"] and "Oda uygun değil" in note["body"]
+    assert clean in note["body"] and "Cantan Kuzudizen" in note["body"] and "Oda uygun değil" in note["body"]
     data = note["data"]
     assert data["decision"] == "rejected" and data["reason"] == clean and data["reason_code"] == "room_unavailable"
-    assert data["decided_by"]["name"] == "Gözde Ayrancıgil" and data["room"] == "A 102"
+    assert data["decided_by"]["name"] == "Cantan Kuzudizen" and data["room"] == "A 102"
     assert data["dates"] == ["2026-02-19"] and [p["name"] for p in data["periods"]] == ["P1"]
     (mail,) = await _outbox(aid, "approval_rejected")
     assert mail.to_email == "ayse.yilmaz@uni.edu.tr"
-    assert clean in mail.body and "Gözde Ayrancıgil" in mail.body and "19.02.2026" in mail.body and "P1" in mail.body
+    assert clean in mail.body and "Cantan Kuzudizen" in mail.body and "19.02.2026" in mail.body and "P1" in mail.body
     # a reason code alone is a reason (free text only required for "other")
     req2 = (await env.book(ayse, "A102", date(2026, 2, 26), "P1")).json()
     rq2 = await approvals_request_id(req2["id"])
-    r = await c.post(f"{APPR}/{rq2}/decide", json={"decision": "reject", "reason_code": "capacity"}, headers=gozde)
+    r = await c.post(f"{APPR}/{rq2}/decide", json={"decision": "reject", "reason_code": "capacity"}, headers=cantan)
     assert r.status_code == 200 and r.json()["reason"] == "Kapasite yetersiz / not enough seats", r.text
 
 
@@ -234,15 +234,15 @@ async def approvals_request_id(booking_id: int) -> int:
 async def test_approve_and_withdraw_notify_the_requester(env):  # noqa: F811
     c = env.client
     await _mode(env, "all")
-    gid, gozde, aid, ayse = await _people(env)
+    gid, cantan, aid, ayse = await _people(env)
     req = await _request(env, ayse)
-    r = await c.post(f"{APPR}/{req['id']}/decide", json={"decision": "approve", "note": "İyi dersler"}, headers=gozde)
+    r = await c.post(f"{APPR}/{req['id']}/decide", json={"decision": "approve", "note": "İyi dersler"}, headers=cantan)
     assert r.status_code == 200 and r.json()["status"] == "APPROVED", r.text
     (note,) = await _inapp(aid, "approval.approved")
-    assert "Gözde Ayrancıgil" in note.body and "İyi dersler" in note.body and "A 102" in note.title
+    assert "Cantan Kuzudizen" in note.body and "İyi dersler" in note.body and "A 102" in note.title
     assert note.data and note.data["decision"] == "approved" and note.data["decided_by"]["id"] == gid
     (mail,) = await _outbox(aid, "approval_approved")
-    assert "Gözde Ayrancıgil" in mail.body and "19.02.2026" in mail.body
+    assert "Cantan Kuzudizen" in mail.body and "19.02.2026" in mail.body
     # withdraw: the requester gets the confirmation on both channels
     r = await env.book(ayse, "A102", date(2026, 2, 26), "P1")
     rid = await approvals_request_id(r.json()["id"])
@@ -254,7 +254,7 @@ async def test_approve_and_withdraw_notify_the_requester(env):  # noqa: F811
 
 async def test_group_reject_needs_a_reason_stores_it_per_period_and_notifies_once(env):  # noqa: F811
     c = env.client
-    gid, gozde, aid, ayse = await _people(env)
+    gid, cantan, aid, ayse = await _people(env)
     await c.post("/api/v1/approval-rules", json={"entity_type": "tag", "tag": "TIP"}, headers=env.admin)
     slots = [
         {"date": WED.isoformat(), "period_id": env.periods[p], "room_id": env.rooms["A201"]} for p in ("P3", "P4", "P5")
@@ -267,10 +267,10 @@ async def test_group_reject_needs_a_reason_stores_it_per_period_and_notifies_onc
     )
     assert r.status_code in (200, 201, 202), r.text
     url = f"{APPR}/groups/{mb['id']}/decide"
-    r = await c.post(url, json={"decision": "reject"}, headers=gozde)
+    r = await c.post(url, json={"decision": "reject"}, headers=cantan)
     assert r.status_code == 422 and r.json()["detail"]["code"] == "reason_required"
     r = await c.post(
-        url, json={"decision": "reject", "reason_code": "policy", "reason": "Tıp Fakültesi sınavı"}, headers=gozde
+        url, json={"decision": "reject", "reason_code": "policy", "reason": "Tıp Fakültesi sınavı"}, headers=cantan
     )
     assert r.status_code == 200 and [x["ok"] for x in r.json()["results"]] == [True, True, True], r.text
     mine = (await c.get(f"{APPR}/mine", headers=ayse)).json()
@@ -285,7 +285,7 @@ async def test_group_reject_needs_a_reason_stores_it_per_period_and_notifies_onc
     assert "10:10-12:30" in note.body and "Tıp Fakültesi sınavı" in note.body
     assert len(await _outbox(aid, "approval_rejected")) == 1
     # retrying the group decision changes nothing and notifies nobody again
-    again = await c.post(url, json={"decision": "reject", "reason_code": "policy", "reason": "x"}, headers=gozde)
+    again = await c.post(url, json={"decision": "reject", "reason_code": "policy", "reason": "x"}, headers=cantan)
     assert again.status_code == 200 and again.json()["results"] == []
     assert len(await _inapp(aid, "approval.rejected")) == 1
 
@@ -298,7 +298,7 @@ async def test_group_reject_needs_a_reason_stores_it_per_period_and_notifies_onc
 async def test_preferences_email_off_means_in_app_only(env):  # noqa: F811
     c = env.client
     await _mode(env, "all")
-    gid, gozde, aid, ayse = await _people(env)
+    gid, cantan, aid, ayse = await _people(env)
     prefs = (await c.get(PREFS, headers=ayse)).json()
     assert [ch["name"] for ch in prefs["channels"]] == ["in_app", "email"]
     assert all(ch["enabled"] for ch in prefs["channels"])
@@ -316,12 +316,12 @@ async def test_preferences_email_off_means_in_app_only(env):  # noqa: F811
     assert next(ch for ch in r.json()["channels"] if ch["name"] == "email")["enabled"] is False
     assert next(e for e in r.json()["events"] if e["event"] == "approval.rejected")["channels"]["email"] is False
     # per event: the approver keeps e-mail for new requests but not in-app
-    r = await c.put(PREFS, json={"events": {"approval.requested": {"in_app": False}}}, headers=gozde)
+    r = await c.put(PREFS, json={"events": {"approval.requested": {"in_app": False}}}, headers=cantan)
     assert r.status_code == 200
     req = await _request(env, ayse)
     assert await _inapp(gid) == [] and len(await _outbox(gid, "approval_requested")) == 1
     r = await c.post(
-        f"{APPR}/{req['id']}/decide", json={"decision": "reject", "reason": "Salon bakımda"}, headers=gozde
+        f"{APPR}/{req['id']}/decide", json={"decision": "reject", "reason": "Salon bakımda"}, headers=cantan
     )
     assert r.status_code == 200, r.text
     assert len(await _inapp(aid, "approval.rejected")) == 1
@@ -335,10 +335,10 @@ async def test_preferences_email_off_means_in_app_only(env):  # noqa: F811
 async def test_no_duplicate_notifications_on_retry(env):  # noqa: F811
     c = env.client
     await _mode(env, "all")
-    gid, gozde, aid, ayse = await _people(env)
+    gid, cantan, aid, ayse = await _people(env)
     req = await _request(env, ayse)
     r = await c.post(
-        f"{APPR}/{req['id']}/decide", json={"decision": "reject", "reason": "Salon bakımda"}, headers=gozde
+        f"{APPR}/{req['id']}/decide", json={"decision": "reject", "reason": "Salon bakımda"}, headers=cantan
     )
     assert r.status_code == 200
     # the same occurrence dispatched again (a retried job, a second worker): nothing new on either channel
@@ -358,8 +358,8 @@ async def test_no_duplicate_notifications_on_retry(env):  # noqa: F811
     r = await env.book(ayse, "A102", date(2026, 2, 26), "P1")
     assert r.status_code == 202
     env.set_now(datetime(2026, 2, 26, 9, 0))
-    assert (await c.post(f"{APPR}/sweep", headers=gozde)).json()["expired"] == 1
-    assert (await c.post(f"{APPR}/sweep", headers=gozde)).json()["expired"] == 0
+    assert (await c.post(f"{APPR}/sweep", headers=cantan)).json()["expired"] == 1
+    assert (await c.post(f"{APPR}/sweep", headers=cantan)).json()["expired"] == 0
     async with dbmod.get_session_factory()() as s:
         rid = await approvals_request_id(r.json()["id"])
         rq = await s.get(ApprovalRequest, rid)

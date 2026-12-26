@@ -120,7 +120,7 @@ only products whose source above shows the feature. A dash means "not shown in t
 
 ### 1.4 Gaps ranked by value
 
-**For the planning office (Fatih Bey):** (1) student-level conflicts for electives and exams, from OBS course
+**For the planning office (Behçet Bey):** (1) student-level conflicts for electives and exams, from OBS course
 registrations (W3E-21); (2) an OBS/UBYS hand-off so the published plan does not have to be typed again (W3E-18);
 (3) exam seating plans (W3E-22); (4) utilisation KPIs per term for the rectorate (W3E-13); (5) an Operasyon page and
 alerts, so he knows whether the system is healthy before a publish (W3E-07, W3E-12); (6) budgets and a provider choice,

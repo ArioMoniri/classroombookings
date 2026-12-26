@@ -46,7 +46,7 @@ describe("CalendarSyncAdmin", () => {
     state.put.mockImplementation(async (b: { calendar_sync_enabled?: boolean; webhooks_enabled?: boolean }) => {
       const cur = state.settings as typeof off;
       const next = { ...cur, ...b } as Record<string, unknown>;
-      if (b.calendar_sync_enabled !== undefined) next.calendar_sync_signoff = { enabled: b.calendar_sync_enabled, by: "Fatih Bey", by_user_id: 1, at: "2026-10-16T09:00:00Z", features: ["calendar_sync"], legal_basis: BASIS };
+      if (b.calendar_sync_enabled !== undefined) next.calendar_sync_signoff = { enabled: b.calendar_sync_enabled, by: "Behçet Bey", by_user_id: 1, at: "2026-10-16T09:00:00Z", features: ["calendar_sync"], legal_basis: BASIS };
       state.settings = next;
       return next;
     });
@@ -84,13 +84,13 @@ describe("CalendarSyncAdmin", () => {
     await userEvent.click(screen.getByTestId("calendar-ack"));
     await userEvent.click(confirm);
     await waitFor(() => expect(state.put).toHaveBeenCalledWith({ calendar_sync_enabled: true }));
-    expect(await screen.findByTestId("calendar-signoff")).toHaveTextContent(/Turned on by Fatih Bey on .*2026/);
+    expect(await screen.findByTestId("calendar-signoff")).toHaveTextContent(/Turned on by Behçet Bey on .*2026/);
     expect(screen.getByTestId("calendar-signoff")).toHaveTextContent(BASIS);
     expect(screen.getByTestId("calendar-status-pill")).toHaveTextContent("On");
   });
 
   it("reads the stored legal basis in Turkish", async () => {
-    state.settings = { ...off, calendar_sync_enabled: true, calendar_sync_signoff: { enabled: true, by: "Fatih Bey", at: "2026-10-15T09:00:00Z", features: ["calendar_sync"], legal_basis: BASIS } };
+    state.settings = { ...off, calendar_sync_enabled: true, calendar_sync_signoff: { enabled: true, by: "Behçet Bey", at: "2026-10-15T09:00:00Z", features: ["calendar_sync"], legal_basis: BASIS } };
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
@@ -105,12 +105,12 @@ describe("CalendarSyncAdmin", () => {
   });
 
   it("turns off without the acknowledgement and keeps a record", async () => {
-    state.settings = { ...off, calendar_sync_enabled: true, calendar_sync_signoff: { enabled: true, by: "Fatih Bey", at: "2026-10-15T09:00:00Z", features: ["calendar_sync"], legal_basis: BASIS } };
+    state.settings = { ...off, calendar_sync_enabled: true, calendar_sync_signoff: { enabled: true, by: "Behçet Bey", at: "2026-10-15T09:00:00Z", features: ["calendar_sync"], legal_basis: BASIS } };
     renderCard();
     await userEvent.click(await screen.findByTestId("calendar-sync-switch"));
     await waitFor(() => expect(state.put).toHaveBeenCalledWith({ calendar_sync_enabled: false }));
     expect(screen.queryByTestId("calendar-notice-text")).toBeNull();
-    expect(await screen.findByText(/Turned off by Fatih Bey/)).toBeInTheDocument();
+    expect(await screen.findByText(/Turned off by Behçet Bey/)).toBeInTheDocument();
   });
 });
 

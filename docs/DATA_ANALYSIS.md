@@ -86,9 +86,9 @@ One sheet per week (`2 - 8 Şubat Bahar Dönem Açılış`, `9 - 15 Şubat`, …
 - **Row 2**: room header per column: `"A 101\n (58)"`, `"A 201\n(96)\nTIP"`, `"B 207\nPC"`, `"D 107"` → regex `^([A-D])\s?([zZ]?\d{2,3})\s*(?:\((\d+)\))?\s*(TIP|PC)?$`. Capacity in parentheses; **in Final sheets the capacity is the exam seating (≈ half)**: A 101 58→30, A 204 156→74, A 103/104/105 unchanged (computer labs).
 - **Rows 3–20**: 18 time slots in column A: `08:30-09:10 … 16:50-17:30, 17:30-18:00, 18.00-18.40 … 22.10-22-50` (note dots and the typo `22-50`).
 - **Row 21/22**: second block (another 29 rooms), same structure; sheets with 73 rows have a third block (rows 44–65) for extra rooms.
-- **Cells**: course code(s) occupying the room in that slot. Multi-period lessons appear as vertically merged cells (e.g. `C3:C6` = 4 periods). Combined lectures are written `HEM 334 / NRS 304`, `MBG 598\nmbg 698\nmbg 408`; placeholders `HAZIRLIK` (English prep school blocks, 660 cells in Güz week 1), `UZEM`, `ETKİNLİK`, club names, instructor names (`NAFİYE HOCA`), `Adli Tıp Staj`.
+- **Cells**: course code(s) occupying the room in that slot. Multi-period lessons appear as vertically merged cells (e.g. `C3:C6` = 4 periods). Combined lectures are written `HEM 334 / NRS 304`, `MBG 598\nmbg 698\nmbg 408`; placeholders `HAZIRLIK` (English prep school blocks, 660 cells in Güz week 1), `UZEM`, `ETKİNLİK`, club names, instructor names (`CANDAN HOCA`), `Adli Tıp Staj`.
 - **Fill colours** encode status (yellow `FFFFFF00` = prep school/reserved, orange `FFC000`, purple `7030A0`, blue `00B0F0`/`0070C0`, green `92D050`): used by the planner as a legend; import as `tag`.
-- **Cell comments** (66–250 per sheet, author "Fatih Demir"): operational notes such as `23 şubat dahil a 206 a geçecek` (moves to A 206 from 23 Feb), `ders 10 50 de bitecek` (ends at 10:50), `nrs 450 son 7 hafta` (last 7 weeks only), `9:30 - 10:20` (real exam time). → import as free-text notes attached to assignments; candidates for LLM extraction.
+- **Cell comments** (66–250 per sheet, author "Behçet Orak"): operational notes such as `23 şubat dahil a 206 a geçecek` (moves to A 206 from 23 Feb), `ders 10 50 de bitecek` (ends at 10:50), `nrs 450 son 7 hafta` (last 7 weeks only), `9:30 - 10:20` (real exam time). → import as free-text notes attached to assignments; candidates for LLM extraction.
 
 ### Room master (union of grid headers and Bahar `Sayfa2`)
 
@@ -123,7 +123,7 @@ never deleted, `custom_fields.retired`), a merged room's future bookings move in
 (else they are listed in the import report). New column `owner_faculty`: A 201–A 203 belong to the Tıp Fakültesi;
 only its academicians (and administrators) may book them (`app/services/room_faculty.py`).
 
-Buildings: **A** (floors 1–3), **B** (2nd & 4th floors), **C** (z=ground, 2–6), **D**. TIP rooms (A 201–203) are reserved for the Faculty of Medicine and need the medicine planner's approval (comment: "Planlama için Gözde Ayrancıgil 4073").
+Buildings: **A** (floors 1–3), **B** (2nd & 4th floors), **C** (z=ground, 2–6), **D**. TIP rooms (A 201–203) are reserved for the Faculty of Medicine and need the medicine planner's approval (comment: "Planlama için Cantan Kuzudizen 1886").
 
 ### Time grid
 

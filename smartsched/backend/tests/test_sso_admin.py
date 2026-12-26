@@ -280,18 +280,18 @@ async def test_mapping_to_admin_needs_explicit_allow_and_editor_needs_the_permis
 async def test_invite_binds_on_first_login_by_verified_upn_with_turkish_folding(sso):  # noqa: F811
     r = await sso.client.post(
         "/api/v1/auth/sso/admin/invites",
-        json={"email": "SEHRİBAN.SERBEST@UNİ.EDU.TR\u00a0", "full_name": "Şehriban Serbest", "role": "PLANNER"},
+        json={"email": "MUSERREF.TEKCALİ@UNİ.EDU.TR\u00a0", "full_name": "Müşerref Tekçalı", "role": "PLANNER"},
         headers=sso.admin,
     )
     assert r.status_code == 201, r.text
     inv = r.json()
-    assert inv["email"] == "sehriban.serbest@uni.edu.tr" and inv["status"] == "invited" and inv["kind"] == "invite"
+    assert inv["email"] == "muserref.tekcali@uni.edu.tr" and inv["status"] == "invited" and inv["kind"] == "invite"
     status = (await sso.client.get("/api/v1/auth/sso/admin/user-status", headers=sso.admin)).json()
     assert status[str(inv["user_id"])]["status"] == "invited"
     assert status[str(inv["user_id"])]["auth_methods"] == []  # no password, no identity yet
     assert inv["link"].startswith(f"{PANEL}/login?invite=")
     oid = "60000000-0000-4000-8000-000000000006"
-    me = await _me(sso, await sso.headers(oid=oid, preferred_username="Sehriban.Serbest@uni.edu.tr", email=None))
+    me = await _me(sso, await sso.headers(oid=oid, preferred_username="Muserref.Tekcali@uni.edu.tr", email=None))
     assert me["id"] == inv["user_id"] and me["role"] == "PLANNER"  # the admin's role, not the default
     assert await _all(SsoInvite) == []  # one time
     status = (await sso.client.get("/api/v1/auth/sso/admin/user-status", headers=sso.admin)).json()
@@ -303,7 +303,7 @@ async def test_invite_binds_on_first_login_by_verified_upn_with_turkish_folding(
     me2 = await _me(sso, await sso.headers(oid=oid, preferred_username="s.serbest@uni.edu.tr"))
     assert me2["id"] == inv["user_id"]
     loc = await sso.callback(
-        await sso.start(), oid="60000000-0000-4000-8000-000000000007", preferred_username="sehriban.serbest@uni.edu.tr"
+        await sso.start(), oid="60000000-0000-4000-8000-000000000007", preferred_username="muserref.tekcali@uni.edu.tr"
     )
     assert error_of(loc) == "failed"
     assert [e.after["kind"] for e in await _all(AuditEvent, AuditEvent.action == "auth.identity_bound")] == ["invite"]
@@ -494,8 +494,8 @@ async def test_instructor_link_on_invite_and_by_admin(sso):  # noqa: F811
     from app.models import Instructor
 
     async with dbmod.get_session_factory()() as s:
-        a = Instructor(full_name="DR. ÖĞR. ÜYESİ ŞEHRİBAN SERBEST", canonical_name="sehriban serbest")
-        b = Instructor(full_name="Prof. Dr. Mustafa AKTEKİN", canonical_name="mustafa aktekin")
+        a = Instructor(full_name="DR. ÖĞR. ÜYESİ MÜŞERREF TEKÇALI", canonical_name="muserref tekcali")
+        b = Instructor(full_name="Prof. Dr. Tandemet TUĞGÜR", canonical_name="tandemet tuğgür")
         s.add_all([a, b])
         await s.commit()
         ia, ib = a.id, b.id

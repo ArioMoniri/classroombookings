@@ -43,8 +43,8 @@ async def test_invite_email_is_themed_and_the_outbox_never_keeps_the_link(idp, m
     r = await idp.client.post(
         INV,
         json={
-            "email": "Gözde.AYRANCIGİL@uni.edu.tr",
-            "full_name": "Gözde Ayrancıgil",
+            "email": "Cantan.KUZUDİZEN@uni.edu.tr",
+            "full_name": "Cantan Kuzudizen",
             "provider": "keycloak",
             "send_email": True,
             "locale": "tr",
@@ -53,11 +53,11 @@ async def test_invite_email_is_themed_and_the_outbox_never_keeps_the_link(idp, m
     )
     assert r.status_code == 201, r.text
     out = r.json()
-    assert out["email"] == "gözde.ayrancigil@uni.edu.tr" and out["email_status"] == "SENT"
+    assert out["email"] == "cantan.kuzudizen@uni.edu.tr" and out["email_status"] == "SENT"
     assert out["provider_label"] == "Keycloak"
     token = query_of(out["link"])["invite"]
     (msg,) = FakeSMTP.sent
-    assert msg["To"] == "gözde.ayrancigil@uni.edu.tr"
+    assert msg["To"] == "cantan.kuzudizen@uni.edu.tr"
     html = msg.get_body(preferencelist=("html",)).get_content()
     plain = msg.get_body(preferencelist=("plain",)).get_content()
     assert token in html and "Keycloak" in html and token in plain and "Administrator" in plain

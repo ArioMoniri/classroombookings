@@ -68,7 +68,7 @@ async def _build(path: Path) -> None:
         await conn.run_sync(Base.metadata.create_all)
     async with dbmod.get_session_factory()() as s:
         await seed_admin(s)
-        s.add(User(email=PLANNER[0], password_hash=hash_password(PLANNER[1]), role="PLANNER", full_name="Fatih Bey"))
+        s.add(User(email=PLANNER[0], password_hash=hash_password(PLANNER[1]), role="PLANNER", full_name="Behçet Bey"))
         await s.commit()
         await import_planning_list(s, BAHAR_LIST, "2026-BAHAR")
         await s.commit()

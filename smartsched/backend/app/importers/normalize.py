@@ -1196,7 +1196,7 @@ def looks_like_person(text: str) -> bool:
         return False
     if len(words) == 1 and not _titles:
         return False
-    if sum(1 for w in words if w[:1].isupper()) * 2 < len(words):  # names are capitalised ("ipek Bilge KILIÇ" ok)
+    if sum(1 for w in words if w[:1].isupper()) * 2 < len(words):  # names are capitalised ("ömür Ernur TUĞÇAY" ok)
         return False
     return all(_NAME_WORD.match(w) and tr_casefold(w).rstrip(".") not in _NOT_NAME for w in words)
 
@@ -1276,8 +1276,8 @@ def _split_glued(part: str) -> list[str]:
 
 def split_person_names(value: Any) -> list[str]:
     """Split an instructor cell into people (review M11): ``\\n``, ``/``, ``;``, ``&``, ``,`` and `` ve ``
-    separate names **when the pieces are names** (``Arş. Gör. Ecenur Aydemir, Arş. Gör. Ahmet Can
-    Küçükkurt`` -> 2 people); a title-only piece (``Öğr,Gör. Nihan Laçin``) is glued to the next one, two
+    separate names **when the pieces are names** (``Arş. Gör. İlnaz Elsöken, Arş. Gör. Itır Köşk
+    Pınartaş`` -> 2 people); a title-only piece (``Öğr,Gör. Atıf Güğüm``) is glued to the next one, two
     people written without a separator are split at the second title run, and free text (``Lütfen Program
     Koordinatörü ... için ...``) stays one entry."""
     if value is None:

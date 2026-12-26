@@ -53,7 +53,7 @@ def usage1440():
     s.r(x,656,1140,224,CARD,14,LINE); s.t(x+16,682,"Kullanıcılar",15,700)
     cols=[("Kullanıcı",16),("Token",300),("Sınır",400),("İstek",660),("Engellenen",740),("Son kullanım",850),("Durum",990)]
     for c,cx in cols: s.t(x+cx,708,c,11,600,SOFT)
-    rows=[("Ayşe Yılmaz · Planlamacı","412 B",103,"312","4","Bugün 18:40","Sınırda",BAD),("Mehmet Kaya · Planlamacı","356 B",89,"201","0","Bugün 17:02","Sınıra yakın",WARN),("Zeynep Arslan · Öğretim el.","61 B",84,"88","1","Dün","Sınıra yakın",WARN),("Fatih Demir · Yönetici","290 B",29,"140","0","Bugün 11:15","Normal",OK)]
+    rows=[("Ayşe Yılmaz · Planlamacı","412 B",103,"312","4","Bugün 18:40","Sınırda",BAD),("Mehmet Kaya · Planlamacı","356 B",89,"201","0","Bugün 17:02","Sınıra yakın",WARN),("Zeynep Arslan · Öğretim el.","61 B",84,"88","1","Dün","Sınıra yakın",WARN),("Behçet Orak · Yönetici","290 B",29,"140","0","Bugün 11:15","Normal",OK)]
     for i,(n,t,p,r,b,l,st,col) in enumerate(rows):
         yy=720+i*40; s.line(x+8,yy,x+1132,yy)
         s.t(x+16,yy+25,n,13,600); s.t(x+300,yy+25,t,13,400); meter(s,x+400,yy+16,180,p); s.t(x+590,yy+25,f"%{p}",12,600,col)

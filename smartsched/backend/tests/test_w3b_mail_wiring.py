@@ -79,11 +79,11 @@ async def test_approval_paths_keep_recipients_and_text(env, monkeypatch):  # noq
     c = env.client
     r = await c.put("/api/v1/org/settings", json={"approval_mode": "all"}, headers=env.admin)
     assert r.status_code == 200, r.text
-    gid, gozde = await env.user(
-        "gozde.ayrancigil@uni.edu.tr",
+    gid, cantan = await env.user(
+        "cantan.kuzudizen@uni.edu.tr",
         role="ADMIN",
-        firstname="Gözde",
-        lastname="Ayrancıgil",
+        firstname="Cantan",
+        lastname="Kuzudizen",
         approves_for=[{"type": "all"}],
     )
     aid, ayse = await env.user("ayse.yilmaz@uni.edu.tr", firstname="Ayşe", lastname="Yılmaz")
@@ -95,9 +95,9 @@ async def test_approval_paths_keep_recipients_and_text(env, monkeypatch):  # noq
     # approvers: the approver only (never the requester), plain text = the bell body, themed HTML in Turkish
     (row,) = await _rows("approval_requested")
     (bell,) = await _bell(gid, "approval.requested")
-    assert row.to_email == "gozde.ayrancigil@uni.edu.tr" and row.body == bell.body and row.subject == bell.title
+    assert row.to_email == "cantan.kuzudizen@uni.edu.tr" and row.body == bell.body and row.subject == bell.title
     assert row.status == "SENT" and row.link and row.link.startswith("/approvals?request=") and row.locale == "tr"
-    (msg,) = _sent_to("gozde.ayrancigil@uni.edu.tr")
+    (msg,) = _sent_to("cantan.kuzudizen@uni.edu.tr")
     (receipt,) = _sent_to("ayse.yilmaz@uni.edu.tr")  # RF-11: her own receipt, never the approver's notice
     assert receipt["Subject"].startswith("Talebiniz alındı: A 102, 19.02.2026 P1")
     plain, html = _parts(msg)
@@ -109,7 +109,7 @@ async def test_approval_paths_keep_recipients_and_text(env, monkeypatch):  # noq
     r = await c.post(
         f"{APPR}/{req_id}/decide",
         json={"decision": "reject", "reason_code": "capacity", "note": "102 kişilik BME 419 sığmaz"},
-        headers=gozde,
+        headers=cantan,
     )
     assert r.status_code == 200, r.text
     await worker.wait_idle()
@@ -120,7 +120,7 @@ async def test_approval_paths_keep_recipients_and_text(env, monkeypatch):  # noq
     plain, html = _parts(msg)
     assert plain.startswith(bell.body.strip())
     assert 'data-block="reason"' in html and "BME 419" in html and "Reddedildi" in html
-    assert len(_sent_to("gozde.ayrancigil@uni.edu.tr")) == 1  # nothing more to the approver
+    assert len(_sent_to("cantan.kuzudizen@uni.edu.tr")) == 1  # nothing more to the approver
 
 
 async def test_booking_created_and_cancelled_keep_recipients_and_text(env, monkeypatch):  # noqa: F811

@@ -1,6 +1,6 @@
 # Flow loop round 3 · admin · 2026-10-17
 
-Ledger: `flow-r3-admin-2026-10-17` · persona tester (admin: Fatih Bey as classroom planning officer, system administrator and approver for every room; limited admin, planner and viewer helpers) · brief `scratchpad/briefs/ROUND3.md` (inherits ROUND2.md) · plan: [README](../README.md), [MOBILE](../MOBILE.md)
+Ledger: `flow-r3-admin-2026-10-17` · persona tester (admin: Behçet Bey as classroom planning officer, system administrator and approver for every room; limited admin, planner and viewer helpers) · brief `scratchpad/briefs/ROUND3.md` (inherits ROUND2.md) · plan: [README](../README.md), [MOBILE](../MOBILE.md)
 Snapshot: `8db884fd` (`8db884fdbac71c7efd7472f31fcc58b2f7e354a2`, `claude/focused-wright-ktt0ss`), frozen worktree `scratchpad/flow-src-8db884f` (removed at the end) · main stack API :19430, web :19431 (`REC_TEACHER=1 REC_LANG=tr REC_CAL_SIGNOFF=0`) · fresh stack API :19432, web :19433 (`--fresh`, F-08 only, run after the main flows) · SMTP sink :2628
 Load: 0.4–8.5 on 4 cores (1.3–7 while flows ran, shared with two other testers), so M-14 timings were not taken (README §8)
 Run window: 09:09–10:13 UTC; a model usage limit stopped the round at 10:13 and the container restarted at 18:55; both stacks were restored from the saved snapshots (`rec.snapshot`, `rec.board`, fresh rebuilt with `--fresh`) and only the missing steps were re-run 19:00–19:41 UTC (F-02 desktop + phone, F-05 S08–S12 follow-up, F-09 S04 template probe, F-13 C02 reject-trap probe, conflicts apply, F-05 S15 board-only, F-08 UI commit into 2026-BAHAR, re-uploads, S14).
@@ -24,7 +24,7 @@ Evidence root (scratch, not committed): `/tmp/claude-0/-home-user-classroombooki
 
 **Release verdict — ready for release from this persona's point of view: no, because a single soft priority edit can still cost a planner-locked published class (R3-M-01), re-uploading the same planning workbook would rewrite 1,329 requests (R3-M-02), and the intake job page and the timetable filters are not usable by touch on a phone (R3-M-03, R3-M-05).**
 
-## Fatih Bey's scenarios
+## Behçet Bey's scenarios
 
 | Scenario | Result |
 |---|---|

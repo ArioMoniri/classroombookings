@@ -1,7 +1,7 @@
 """Themed e-mails (wave 3b W3-MAIL): one renderer for every message the system sends.
 
     from app import emails
-    subject, html, text = emails.render("approval_rejected", "tr", who="Gözde Ayrancıgil", what="A 201 ...",
+    subject, html, text = emails.render("approval_rejected", "tr", who="Cantan Kuzudizen", what="A 201 ...",
                                         reason="Kapasite yetersiz", suggestions=["A 101"], cta_url="https://...")
 
 :func:`render` is pure (no database); :func:`app.services.mail.render_for` adds the organisation's overrides and

@@ -86,7 +86,7 @@ def test_classify_maps_every_named_group() -> None:
 CTX = TextContext(
     labels={1: "MAT 112 §1", 786: "MAT 102 §1", 7: "ING 202", 9: "HEM 236"},
     times={1: (4, 7, 9), 786: (4, 8, 9)},
-    instructors={1: "Elçim Elgün Kırımlı"},
+    instructors={1: "Kutsoy Sevmen Tokpınar"},
     programs={"fizyoterapi": "Fizyoterapi"},
 )
 
@@ -102,8 +102,8 @@ def test_planner_texts_use_names_days_and_clock_times_never_ids_or_keys() -> Non
     t = planner_text(clash, CTX)
     assert t["tr"].startswith("MAT 112 §1 (Perşembe 13:30–15:50) ve MAT 102 §1 (Perşembe")
     assert (
-        "aynı öğretim elemanı (Elçim Elgün Kırımlı)" in t["tr"]
-        and "the same instructor (Elçim Elgün Kırımlı)" in t["en"]
+        "aynı öğretim elemanı (Kutsoy Sevmen Tokpınar)" in t["tr"]
+        and "the same instructor (Kutsoy Sevmen Tokpınar)" in t["en"]
     )
     for text in t.values():
         assert "#" not in text and "INS:" not in text and "P7" not in text and "no_instructor_overlap" not in text

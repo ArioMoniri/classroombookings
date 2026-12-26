@@ -134,7 +134,7 @@ Not on the dashboard and not as toasts or notifications: suggestions are pull, n
 │ Bir dönemin katkısı     [Dönem seçin ▾]                                   [Sıfırla…]          │
 │ Tüm bellek                                                                 [Tümünü sıfırla…]  │
 │ ── Son sıfırlamalar ────────────────────────────────────────────────────────────────────── │
-│ 15 Eki 15:02 · Kişi · Öğr. Gör. S. K. · "görev değişikliği" · Fatih Bey   Geri al · 30 gün    │
+│ 15 Eki 15:02 · Kişi · Öğr. Gör. S. K. · "görev değişikliği" · Behçet Bey   Geri al · 30 gün    │
 └──────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 

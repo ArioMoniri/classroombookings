@@ -12,7 +12,7 @@ the term changes until :func:`commit` writes everything at once:
                   "code": "MBG 532", "name": "Epigenetik", "t": 3, "u": 0, "l": 0, "credits": "3", "ects": 9,
                   "year": 1, "mode": "Yüz yüze", "compulsory": true,
                   "sections": [{"key": "s1", "label": "1", "enrolment": 80,
-                                "instructors": [{"id": 12} | {"name": "Prof.Dr. Eda TAHİR TURANLI"} | null, ...],
+                                "instructors": [{"id": 12} | {"name": "Prof.Dr. Nil GÜLTEN KOÇYAKA"} | null, ...],
                                 "joint_section_ids": [345]}],   # sections of the term taught together
                   "pattern": {"theory_blocks": [3], "weekly_hours": null, "days": [2], "start": "08.30",
                               "weeks": "1-14"},

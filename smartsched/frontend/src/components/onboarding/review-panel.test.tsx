@@ -63,14 +63,14 @@ describe("ReviewPanel person_merge (owner decision 2026-10-17: renamed instructo
       {
         id: "person:0:0a1b2c3d4e5f6a7b",
         kind: "person_merge",
-        title: "Dosyadaki “Elçim Elgün Kırımlu”, MAT 112 dersini veren “Elçim Elgün Kırımlı” ile neredeyse aynı. Aynı kişi mi?",
+        title: "Dosyadaki “Kutsoy Sevmen Tokpınur”, MAT 112 dersini veren “Kutsoy Sevmen Tokpınar” ile neredeyse aynı. Aynı kişi mi?",
         blocking: true,
         decision: null,
         file_index: 0,
         existing_id: 41,
         default: "merge",
         choices: [
-          { code: "merge", label_tr: "Evet, “Elçim Elgün Kırımlı” ile birleştir", label_en: "Yes, merge into “Elçim Elgün Kırımlı”" },
+          { code: "merge", label_tr: "Evet, “Kutsoy Sevmen Tokpınar” ile birleştir", label_en: "Yes, merge into “Kutsoy Sevmen Tokpınar”" },
           { code: "keep_new", label_tr: "Hayır, yeni kişi olarak ekle", label_en: "No, add as a new person" },
         ],
       },
@@ -87,7 +87,7 @@ describe("ReviewPanel person_merge (owner decision 2026-10-17: renamed instructo
     expect(screen.getByRole("region", { name: "Aynı kişi mi? (öğretim elemanları)" })).toBeInTheDocument();
     const row = screen.getByTestId("review-person:0:0a1b2c3d4e5f6a7b");
     const user = userEvent.setup();
-    await user.click(within(row).getByRole("button", { name: "Evet, “Elçim Elgün Kırımlı” ile birleştir" }));
+    await user.click(within(row).getByRole("button", { name: "Evet, “Kutsoy Sevmen Tokpınar” ile birleştir" }));
     expect(onDecide).toHaveBeenLastCalledWith([{ id: "person:0:0a1b2c3d4e5f6a7b", action: "accept" }]);
     await user.click(within(row).getByRole("button", { name: "Hayır, yeni kişi olarak ekle" }));
     expect(onDecide).toHaveBeenLastCalledWith([{ id: "person:0:0a1b2c3d4e5f6a7b", action: "reject" }]);

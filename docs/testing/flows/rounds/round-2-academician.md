@@ -10,7 +10,7 @@ Rooms (F-01): R2 = A 104 (id 4, 41 seats) · D1 · P3; R3 = C 306 (id 37, 30 sea
 Viewports: desktop 1440×900 (mouse, keyboard) and phone 390×844 (isMobile + hasTouch, tap only); tablet 768×1024 + keyboard for F-13 C06 only (the brief's two viewports).
 Evidence root (scratch, not committed): `/tmp/claude-0/-home-user-classroombookings/46e08325-505b-5c43-93e9-784868588343/scratchpad/r2acad/ev` — `shots/` (99), `curl/` (50, tokens redacted), `mail/` (8 .eml), `logs/` (`f*.json`, `f*.log`, `step-table.md`), `scripts/` (`lib.mjs`, `mobile.mjs`, `f01/f03/f04/f05/f12/f13.mjs`, `probe-*.mjs`; re-runnable with `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node <script>`).
 
-Scope note: the Fatih Bey planning scenarios (week 3, PHAR 240 move, nursing rule, Excel export, 102-in-30) belong to the admin tester and were not run here.
+Scope note: the Behçet Bey planning scenarios (week 3, PHAR 240 move, nursing rule, Excel export, 102-in-30) belong to the admin tester and were not run here.
 
 ## BLUF
 

@@ -158,7 +158,7 @@ def intake_v1_doc() -> dict:
                 "start": "13.30",
                 "end": "16:00",
                 "rooms": "A 204",
-                "instructors": "Dr.Öğr.Üyesi Elçim Elgün Kırımlı",
+                "instructors": "Dr.Öğr.Üyesi Kutsoy Sevmen Tokpınar",
                 "weeks": "1-14",
             }
         ],
@@ -346,9 +346,9 @@ RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20260601T000000Z
 EXDATE;TZID=Europe/Istanbul:20260420T133000
 SUMMARY:MAT 112 §1 Kalkülüs II
 LOCATION:A 204 / A 205
-ORGANIZER;CN=Elçim Kırımlı:mailto:elcim@uni.edu.tr
+ORGANIZER;CN=Kutsoy Tokpınar:mailto:kutsoy@uni.edu.tr
 ATTENDEE;CN=Öğrenci:mailto:ogr@uni.edu.tr
-DESCRIPTION:Sorular: elcim@uni.edu.tr"""
+DESCRIPTION:Sorular: kutsoy@uni.edu.tr"""
     utc = "UID:u2\r\nDTSTART:20260303T053000Z\r\nDTEND:20260303T071000Z\r\nSUMMARY:FZT 2002\r\nLOCATION:B 101"
     data = _ics(weekly, utc)
     found, warnings = instances(data, formats.REGISTRY["ics"].limits)
@@ -360,7 +360,7 @@ DESCRIPTION:Sorular: elcim@uni.edu.tr"""
     assert first["room_code"] == "A204" and recs[1]["room_code"] == "A205" and first["course_codes"] == ["MAT112"]
     assert first["section"] == "1" and first["day"] == 1 and first["date"] == "2026-03-02"
     blob = json.dumps(recs, ensure_ascii=False)
-    assert "elcim@" not in blob and "Kırımlı" not in blob and "ogr@" not in blob  # no ORGANIZER / ATTENDEE
+    assert "kutsoy@" not in blob and "Tokpınar" not in blob and "ogr@" not in blob  # no ORGANIZER / ATTENDEE
     fzt = next(r for r in recs if r["course_codes"] == ["FZT2002"])
     assert (fzt["start"], fzt["end"]) == ("08:30", "10:10")  # UTC -> Europe/Istanbul
     # a window (the term) clips the expansion

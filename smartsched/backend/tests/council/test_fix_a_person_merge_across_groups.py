@@ -1,8 +1,8 @@
 """FIX-A council note 1 (e2e results 2026-10-18): a renamed person named in two planner groups of one job is asked
 about before the first commit, not only after it.
 
-Real data: the Bahar 2026 list names "Dr. Nermin Kılıç Akdoğan" (row 1100, ACU 313) and the Güz 2026/2027 list
-"Öğr. Gör. Dr. NERMİN KILIÇ AKOĞLAN" (row 274, ACU 313). In one job they are two groups (BAHAR,
+Real data: the Bahar 2026 list names "Dr. Birgül Tuğçay Şednyka" (row 1100, ACU 313) and the Güz 2026/2027 list
+"Öğr. Gör. Dr. BİRGÜL TUĞÇAY ŞENYAKA" (row 274, ACU 313). In one job they are two groups (BAHAR,
 2026-2027-GUZ). Before FIX-A nobody was known yet, so the review had no "Aynı kişi mi?" item; the first group's
 commit created one spelling and the second group's commit got a 409 ``review_pending`` for a question nobody had
 seen. Now the question is in the review from the start, blocks the first commit of either group, and its answer
@@ -24,7 +24,7 @@ from tests.council.test_formats_api import upload
 
 def _is_pair(it: dict[str, Any]) -> bool:
     names = {str(it.get("incoming_name") or "").casefold(), str(it.get("existing_name") or "").casefold()}
-    return any("akdoğan" in x for x in names) and any("akoğlan" in x for x in names)
+    return any("şednyka" in x for x in names) and any("şenyaka" in x for x in names)
 
 
 async def _items(client, h, job_id: int) -> list[dict[str, Any]]:  # type: ignore[no-untyped-def]
@@ -74,14 +74,14 @@ async def test_the_question_is_asked_before_the_first_commit_and_holds_for_both_
     pair = pairs[0]
     assert pair["blocking"] is True and pair["decision"] is None and pair["default"] == "merge"
     assert "ACU313" in {c.replace(" ", "") for c in pair["shared_courses"]}
-    assert "Akdoğan" not in pair["id"] and "AKOĞLAN" not in pair["id"]  # opaque (T-R1-22)
+    assert "Şednyka" not in pair["id"] and "ŞENYAKA" not in pair["id"]  # opaque (T-R1-22)
 
     await _decide_all_but_people(client, h, job["id"])
     # either group's first commit is held by the same question
     for gi in (guz, bahar):
         r = await client.post(f"/api/v1/council/jobs/{job['id']}/commit", headers=h, json={"group": gi})
         assert r.status_code == 409 and r.json()["detail"]["code"] == "review_pending", r.text
-        assert "AKOĞLAN" not in r.text and "Akdoğan" not in r.text
+        assert "ŞENYAKA" not in r.text and "Şednyka" not in r.text
     others = [
         {"id": it["id"], "action": "accept"}
         for it in await _items(client, h, job["id"])
@@ -104,6 +104,6 @@ async def test_the_question_is_asked_before_the_first_commit_and_holds_for_both_
     names = set().union(*teachers.values())
     assert len(names) == 1, teachers
     async with get_session_factory()() as s:
-        canon = {canon_person_name(x).canonical for x in ("Nermin Kılıç Akdoğan", "NERMİN KILIÇ AKOĞLAN")}  # type: ignore[union-attr]
+        canon = {canon_person_name(x).canonical for x in ("Birgül Tuğçay Şednyka", "BİRGÜL TUĞÇAY ŞENYAKA")}  # type: ignore[union-attr]
         found = (await s.execute(select(Instructor.id).where(Instructor.canonical_name.in_(canon)))).all()
     assert len(found) == 1

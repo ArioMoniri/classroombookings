@@ -29,7 +29,7 @@ from sqlalchemy import select
 
 from tests.api_fixtures import login
 
-KESIN = "Derslik Planlama - Kesinleşen Derslik (Sadece Derslik Planlama Birimi-Fatih Bey tarafından doldurulmalıdır.)"
+KESIN = "Derslik Planlama - Kesinleşen Derslik (Sadece Derslik Planlama Birimi-Behçet Bey tarafından doldurulmalıdır.)"
 ALL = list(range(1, 15))
 
 
@@ -67,8 +67,8 @@ async def _seed() -> dict[str, int]:
         await s.flush()
         prog = Program(faculty_id=fac.id, name="Bilgisayar Mühendisliği", canonical_name="bm-test")
         kaya = Instructor(full_name="Ayşe Kaya", canonical_name="ayse kaya")
-        demir = Instructor(full_name="Can Demir", canonical_name="can demir")
-        s.add_all([prog, kaya, demir])
+        orak = Instructor(full_name="Can Orak", canonical_name="can orak")
+        s.add_all([prog, kaya, orak])
         await s.flush()
 
         async def meeting(
@@ -128,8 +128,8 @@ async def _seed() -> dict[str, int]:
             return mr
 
         bme = await meeting("BME 419", "Biyomedikal Sinyal", 102, 3, 7, 9, kaya, 412, "A 204")
-        eng = await meeting("ENG 102", "Academic English", 50, 3, 8, 9, demir, 413, "A 101", year=1)
-        lab = await meeting("CSE 225", "Programlama Lab", 40, 2, 3, 4, demir, 414, "A 104", ["PC"])
+        eng = await meeting("ENG 102", "Academic English", 50, 3, 8, 9, orak, 413, "A 101", year=1)
+        lab = await meeting("CSE 225", "Programlama Lab", 40, 2, 3, 4, orak, 414, "A 104", ["PC"])
         unp = await meeting("MAT 112", "Kalkülüs II", 180, 4, 7, 9, kaya, 415, None)
         run = ScheduleRun(term_id=term.id, kind="COURSE", horizon="TERM", status="FEASIBLE", params={}, stats={})
         s.add(run)
@@ -179,7 +179,7 @@ async def _seed() -> dict[str, int]:
         planner = User(
             email="planner@example.com",
             password_hash=hash_password("planner1234"),
-            full_name="Fatih Demir",
+            full_name="Behçet Orak",
             role="PLANNER",
         )
         s.add(planner)
@@ -254,7 +254,7 @@ async def test_move_preview_reasons_in_turkish(client):
     assert texts["room_overlap"] == "ENG 102 §1 ile çakışıyor (A 101 Çar 14:20–15:50)"
     assert texts["capacity"] == "102 öğrenci 58 kişilik A 101'e sığmaz"
     assert "capacity" not in {i["code"] for i in item["soft"]}
-    # same instructor (Can Demir) teaches the lab Tuesday P3-P4: moving ENG there is an instructor clash
+    # same instructor (Can Orak) teaches the lab Tuesday P3-P4: moving ENG there is an instructor clash
     r2 = (
         await client.post(
             f"/api/v1/runs/{ids['run']}/assignments/{ids['eng']}/move-preview",
@@ -263,7 +263,7 @@ async def test_move_preview_reasons_in_turkish(client):
         )
     ).json()["items"][0]
     assert [i["code"] for i in r2["hard"]] == ["instructor"]
-    assert r2["hard"][0]["text"]["tr"].startswith("Can Demir aynı saatte CSE 225 §1 dersinde")
+    assert r2["hard"][0]["text"]["tr"].startswith("Can Orak aynı saatte CSE 225 §1 dersinde")
     assert (r2["start_period"], r2["end_period"]) == (3, 4)  # keeps its 2-period length
     # cohort: the lab and BME 419 are both Bilgisayar Müh. 2. sınıf
     r3 = (
@@ -274,7 +274,7 @@ async def test_move_preview_reasons_in_turkish(client):
         )
     ).json()["items"][0]
     cohort = next(i for i in r3["hard"] if i["code"] == "cohort")
-    assert {i["code"] for i in r3["hard"]} == {"cohort", "instructor"}  # Can Demir also teaches ENG 102 then
+    assert {i["code"] for i in r3["hard"]} == {"cohort", "instructor"}  # Can Orak also teaches ENG 102 then
     assert cohort["text"]["tr"] == "Bilgisayar Mühendisliği 2. sınıf aynı saatte BME 419 §1 dersinde"
     # the PC lab must stay in a PC room; the TIP/blocked rules are covered by free-rooms
     r4 = (
@@ -452,7 +452,7 @@ async def test_saved_views_crud_and_sharing(client):
             headers=h,
         )
     ).json()
-    assert mine["mine"] and not mine["shared"] and mine["owner_name"] == "Fatih Demir"
+    assert mine["mine"] and not mine["shared"] and mine["owner_name"] == "Behçet Orak"
     planner_sees = [
         v["name"] for v in (await client.get("/api/v1/views", params={"surface": "classes"}, headers=hp)).json()
     ]

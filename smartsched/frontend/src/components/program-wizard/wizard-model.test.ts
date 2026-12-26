@@ -176,7 +176,7 @@ describe("samePerson (R2-M-07: one person once per section)", () => {
     expect(samePerson({ id: 491 }, { id: 7 })).toBe(false);
     expect(samePerson({ id: 491, name: "Tolga Emre" }, { name: "Tolga Emre" })).toBe(false); // an id against a new name: the server decides
     expect(samePerson({ name: "Tolga Emre" }, { name: "TOLGA\u00a0EMRE" })).toBe(true);
-    expect(samePerson({ name: "Dr. Öğr. Üyesi Elçim Elgün Kırımlı" }, { name: "elçim elgün kırımlı" })).toBe(true);
+    expect(samePerson({ name: "Dr. Öğr. Üyesi Kutsoy Sevmen Tokpınar" }, { name: "kutsoy sevmen tokpınar" })).toBe(true);
     expect(samePerson({ name: "İpek Yılmaz" }, { name: "ipek yılmaz" })).toBe(true);
     expect(samePerson({ name: "Tolga Emre" }, { name: "Tolga Emir" })).toBe(false);
     expect(samePerson({ name: "" }, { name: "" })).toBe(false);

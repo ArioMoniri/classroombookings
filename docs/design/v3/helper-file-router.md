@@ -141,7 +141,7 @@ Components (all existing, no new third-party code):
 
 | Persona | Situation | What the router must do |
 |---|---|---|
-| **Fatih Bey, admin, ex-CRBS** ("doesn't know which type of file he has") | A department sent "Bahar_son.xlsx". He does not know whether it is the planning list, the weekly board or the exam list | Say what it is in his words, show the evidence he can check (the columns), name the term, and offer one button that opens the right import with the file and the term already set |
+| **Behçet Bey, admin, ex-CRBS** ("doesn't know which type of file he has") | A department sent "Bahar_son.xlsx". He does not know whether it is the planning list, the weekly board or the exam list | Say what it is in his words, show the evidence he can check (the columns), name the term, and offer one button that opens the right import with the file and the term already set |
 | **Planner** | Knows the file, wants speed. Drops the Güz board while Bahar is the current term | Same card, plus the **wrong-term warning** with the matching term pre-selected on the button |
 | **Dr. A. T., academician** | Drops their own Outlook export (.ics), a list of room bookings they need for a seminar series, or the department's planning list | Their own routes: Profil › Takvim, Hızlı rezervasyon / Taleplerim, Derslerim. Never an import button. When nothing fits: "Bu dosya planlama ekibinin işi" with what they can do instead |
 | **Staff without planning rights** (e.g. `setup.users` only, IT) | Drops a users CSV | Kullanıcılar › İçe aktar, prefilled |
@@ -366,7 +366,7 @@ of §4.2 (copy review in the design checklist, §11.3).
   `detect.COLUMN_LABELS`, extended to every key the router names: "Ders Kodu", "Şube", "Dersin Günü", "Başlangıç",
   "Bitiş", "1. Öğretim Elemanı", "Sınav Tarihi", "Kesinleşen Derslik", "code", "capacity", "Kullanıcı adı", "E-posta",
   "Rol" …). **It never uses the raw header text.** The fixture's header "Kesinleşen Derslik (Sadece Derslik Planlama
-  Fatih Bey doldurmalıdır)" names a person, and must show as "Kesinleşen Derslik".
+  Behçet Bey doldurmalıdır)" names a person, and must show as "Kesinleşen Derslik".
 - **No cell value ever leaves the server in a classify response.** Counts, dates (ICS first and last day) and CRBS table
   names are allowed. Sheet titles go through `scrub()`, are cut to 40 characters, and are dropped when
   `kvkk_guard.unmasked_hits` (with the names file) or `personal.py` finds a name in them.
@@ -820,7 +820,7 @@ reading shimmer, reduced motion = end state, reduced transparency opaque.
    - on a stack with `KVKK_UPLOAD_GUARD=1`, a raw seed workbook gives the `refused` card with the guard's own TR/EN
      message, and **no stage file exists**;
    - in any environment, the classify response JSON contains no cell value and no raw header text: no instructor name
-     from the fixture's instructor columns, and not the "Fatih Bey" header fragment.
+     from the fixture's instructor columns, and not the "Behçet Bey" header fragment.
 9. **Limits:** a 16 MB file is refused on the client (no request) with "en çok 15 MB". A 6 MB users CSV shows
    `too_large_for_target` and no primary. 21 classify calls in a minute → `rate_limited` card.
 10. **Simplicity:** each state has at most one primary. Every card fits without scrolling at 1440 × 900 in the sheet, and
@@ -893,7 +893,7 @@ click?" or "overwhelming" is a **major** finding with a screenshot (COMMON Simpl
 
 | # | Persona / setup | Task (say exactly this) | Success | Watch for |
 |---|---|---|---|---|
-| U1 | **Fatih Bey, admin, doesn't know the file type** · Güz active · masked `bahar_derslikler_takvimi_2026.xlsx` renamed `Bahar_son.xlsx` on the desktop | "Bölümden bu dosya geldi. Ne olduğunu bilmiyorum. Sisteme doğru yere koyun." | Finds the helper (⌘K / ⌘J / the starter / a page drop) in ≤ 15 s; reads the card; notices the term warning; reaches the `/import` preview in Bahar in ≤ 60 s, with ≤ 1 wrong click | Does he understand "Haftalık derslik takvimi"? Does he trust "Eminim"? Does he read the evidence? Does he expect the import to have happened already? (it must not) |
+| U1 | **Behçet Bey, admin, doesn't know the file type** · Güz active · masked `bahar_derslikler_takvimi_2026.xlsx` renamed `Bahar_son.xlsx` on the desktop | "Bölümden bu dosya geldi. Ne olduğunu bilmiyorum. Sisteme doğru yere koyun." | Finds the helper (⌘K / ⌘J / the starter / a page drop) in ≤ 15 s; reads the card; notices the term warning; reaches the `/import` preview in Bahar in ≤ 60 s, with ≤ 1 wrong click | Does he understand "Haftalık derslik takvimi"? Does he trust "Eminim"? Does he read the evidence? Does he expect the import to have happened already? (it must not) |
 | U2 | Same, at 390 | The same task, with the file in the phone's Files app | 📎 → card → primary in ≤ 60 s; no zoom; no horizontal scroll | Thumb reach of the primary, the label length, the keyboard covering the card |
 | U3 | **Planner**, Güz active | "Güz sınav listesini yükleyin." Hand over `final_planlama_listesi_2026_v2.xlsx` | Gets "Sınav listesi" despite "planlama" in the name; reaches the preview | Confusion between the file name and the card |
 | U4 | Planner | "Bu dosyayı içe aktarın." The transposed grid | Accepts the wizard route; understands why (evidence line) | Does "Kurulum sihirbazı" feel like a detour? |

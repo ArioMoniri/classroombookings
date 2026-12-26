@@ -96,7 +96,7 @@ describe("small helpers", () => {
     expect(retryMinutes(null)).toBe(5);
   });
   it("welcome flag round trip", () => {
-    expect(parseWelcomeFlag(JSON.stringify({ kind: "invited", inviter: "Fatih Demir", next: "//evil" }))).toEqual({ kind: "invited", inviter: "Fatih Demir", next: null });
+    expect(parseWelcomeFlag(JSON.stringify({ kind: "invited", inviter: "Behçet Orak", next: "//evil" }))).toEqual({ kind: "invited", inviter: "Behçet Orak", next: null });
     expect(parseWelcomeFlag("{bad")).toBeNull();
     expect(parseWelcomeFlag(JSON.stringify({ kind: "admin" }))).toBeNull();
     expect(welcomePath("bound")).toBe("/welcome?bound=1");

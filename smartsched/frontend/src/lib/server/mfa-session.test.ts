@@ -27,7 +27,7 @@ describe("generic proxy (AU-17)", () => {
   it("auth/login with a second step: 200, methods only, the challenge in ss_mfa; ss_td forwarded", async () => {
     jar.set("ss_td", "TD1");
     fetchMock.mockResolvedValueOnce(json(200, { access_token: null, expires_in: 0, mfa_required: true, challenge_token: "SECRET-CH", mfa_methods: ["totp"] }));
-    const res = await call("auth/login", { username: "fatih", password: "x" });
+    const res = await call("auth/login", { username: "behcet", password: "x" });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toMatchObject({ status: "mfa", methods: ["totp"], masked: "fa•••" });
@@ -59,7 +59,7 @@ describe("generic proxy (AU-17)", () => {
 
   it("auth/login in the grace period: the session cookie plus mfa_setup_required / grace passed through", async () => {
     fetchMock.mockResolvedValueOnce(json(200, { access_token: "JWT5", expires_in: 3600, mfa_setup_required: true, mfa_grace_until: "2026-11-01T00:00:00", mfa_setup_methods: ["totp", "passkey"] })).mockResolvedValueOnce(json(200, { id: 5 }));
-    const res = await call("auth/login", { username: "fatih", password: "x" });
+    const res = await call("auth/login", { username: "behcet", password: "x" });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ user: { id: 5 }, mfa_setup_required: true, mfa_grace_until: "2026-11-01T00:00:00", mfa_setup_methods: ["totp", "passkey"] });
     expect(cookieOf(res, "smartsched_token")).toMatch(/JWT5/);
@@ -67,7 +67,7 @@ describe("generic proxy (AU-17)", () => {
 
   it("auth/login with neither a token nor a second step is still a 502", async () => {
     fetchMock.mockResolvedValueOnce(json(200, { access_token: null }));
-    const res = await call("auth/login", { username: "fatih", password: "x" });
+    const res = await call("auth/login", { username: "behcet", password: "x" });
     expect(res.status).toBe(502);
   });
 });

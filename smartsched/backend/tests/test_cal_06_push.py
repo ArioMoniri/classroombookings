@@ -136,7 +136,7 @@ async def test_cal_06_google_publish_inserts_a_move_patches_a_removal_deletes_di
     week5 = next(e for e in psy if e["start"]["dateTime"] == "2026-03-02T13:30:00")
     assert week5["start"]["timeZone"] == "Europe/Istanbul" and week5["location"] == p.room.display_name
     assert week5["extendedProperties"]["private"]["smartsched"] == "1"
-    assert "Ezgi" not in str(fake.events)  # no instructor names
+    assert "Füsun" not in str(fake.events)  # no instructor names
     assert not fake.calls("GET", "calendarList")  # never reads the user's other calendars
     # the planner moves week 5 and publishes: one PATCH, no new event
     fake.requests.clear()

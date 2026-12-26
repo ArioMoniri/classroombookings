@@ -316,7 +316,7 @@ async def test_wizard_reads_and_joint_teaching_on_the_real_bahar_term(real: dict
     ins_id = mbg014["instructors"][0]["id"]
     load = (await c.get(f"{API}/terms/{tid}/instructors/load", params={"ids": str(ins_id)}, headers=h)).json()
     assert load["limit"] == 20 and load["items"][0]["periods_per_week"] > 0 and load["items"][0]["sections"] >= 1
-    named = (await c.get(f"{API}/terms/{tid}/instructors/load", params={"q": "SANER"}, headers=h)).json()
+    named = (await c.get(f"{API}/terms/{tid}/instructors/load", params={"q": "EĞİNSU"}, headers=h)).json()
     assert any(i["instructor_id"] == ins_id for i in named["items"])  # Turkish-aware name search
     fit = (await c.get(f"{API}/terms/{tid}/rooms/fit", params={"capacity": 120}, headers=h)).json()
     assert fit["items"][0]["display_name"] == "A 207" and all("TIP" not in x["tags"] for x in fit["items"])

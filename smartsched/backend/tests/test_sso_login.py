@@ -49,7 +49,7 @@ def _instructor_with_dotted_capital_i(parsed) -> str:  # type: ignore[no-untyped
 
 
 async def test_happy_path_provisions_teacher_with_turkish_name_and_drops_idp_tokens(sso, parsed_bahar_list):  # noqa: F811
-    real_name = _instructor_with_dotted_capital_i(parsed_bahar_list)  # e.g. "DR. ÖĞR. ÜYESİ ŞEHRİBAN SERBEST"
+    real_name = _instructor_with_dotted_capital_i(parsed_bahar_list)  # e.g. "DR. ÖĞR. ÜYESİ MÜŞERREF TEKÇALI"
     q = await sso.start()
     assert q["response_type"] == "code" and q["client_id"] == CLIENT_ID and q["redirect_uri"] == REDIRECT
     assert set(q["scope"].split()) == {"openid", "profile", "email"}
@@ -58,7 +58,7 @@ async def test_happy_path_provisions_teacher_with_turkish_name_and_drops_idp_tok
     loc = await sso.callback(
         q,
         name=f"  {real_name.replace(' ', '\u00a0', 1)}\u200b ",  # NBSP + zero-width as Entra may pass them on
-        preferred_username="SEHRIBAN.SERBEST@UNI.EDU.TR",
+        preferred_username="MUSERREF.TEKCALİ@UNI.EDU.TR",
         email=None,
         oid="11111111-2222-4333-8444-555555555555",
     )
@@ -73,9 +73,9 @@ async def test_happy_path_provisions_teacher_with_turkish_name_and_drops_idp_tok
     assert me.status_code == 200, me.text
     body = me.json()
     assert body["role"] == "TEACHER"  # the lowest role, never more
-    assert body["email"] == "sehriban.serbest@uni.edu.tr"  # Turkish-aware folding of the UPN
+    assert body["email"] == "muserref.tekcali@uni.edu.tr"  # Turkish-aware folding of the UPN
     assert body["full_name"] == " ".join(real_name.split())  # NBSP / zero-width removed, letters kept as written
-    users = [u for u in await _rows(User) if u.email == "sehriban.serbest@uni.edu.tr"]
+    users = [u for u in await _rows(User) if u.email == "muserref.tekcali@uni.edu.tr"]
     assert len(users) == 1 and users[0].auth_source == "oidc" and users[0].password_hash is None
     (ident,) = await _rows(UserIdentity)
     assert (ident.tenant_id, ident.subject, ident.issuer) == (TENANT, "11111111-2222-4333-8444-555555555555", ISSUER)

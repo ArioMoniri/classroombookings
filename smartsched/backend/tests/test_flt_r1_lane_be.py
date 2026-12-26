@@ -109,8 +109,8 @@ async def test_10_a_date_no_term_covers_keeps_its_409_in_both_languages(env):  #
 
 async def _two_period_request(env):  # type: ignore[no-untyped-def]  # noqa: F811
     c = env.client
-    gid, gozde = await env.user(
-        "gozde.ayrancigil@uni.edu.tr", role="ADMIN", firstname="Gözde", lastname="Ayrancıgil",
+    gid, cantan = await env.user(
+        "cantan.kuzudizen@uni.edu.tr", role="ADMIN", firstname="Cantan", lastname="Kuzudizen",
         approves_for=[{"type": "tag", "tag": "tip"}],
     )  # fmt: skip
     r = await c.post(
@@ -128,12 +128,12 @@ async def _two_period_request(env):  # type: ignore[no-untyped-def]  # noqa: F81
         headers=ayse,
     )
     assert r.status_code in (200, 201, 202), r.text
-    return gid, gozde, aid, ayse, mb["id"]
+    return gid, cantan, aid, ayse, mb["id"]
 
 
 async def test_16_group_withdraw_closes_both_periods_with_one_notice_per_side(env):  # noqa: F811
     c = env.client
-    gid, gozde, aid, ayse, group = await _two_period_request(env)
+    gid, cantan, aid, ayse, group = await _two_period_request(env)
     mine = (await c.get(f"{APPR}/mine", headers=ayse)).json()
     assert len(mine) == 2 and {x["group_id"] for x in mine} == {group}
     before_inapp, before_mail = (
@@ -168,7 +168,7 @@ async def test_16_group_withdraw_closes_both_periods_with_one_notice_per_side(en
     own = await _inapp(aid, "approval.withdrawn")
     assert len(own) == 1 and own[0].read_at is not None and "P3-P4" in own[0].title and own[0].data["group_id"] == group
     # the approver's decided box shows the submission as one entry
-    decided = (await c.get(f"{APPR}/inbox", params={"status": "decided", "grouped": True}, headers=gozde)).json()
+    decided = (await c.get(f"{APPR}/inbox", params={"status": "decided", "grouped": True}, headers=cantan)).json()
     assert [(e["group_id"], e["status"], len(e["requests"])) for e in decided] == [(group, "WITHDRAWN", 2)]
     # a second call has nothing left to withdraw
     r = await c.post(f"{APPR}/groups/{group}/withdraw", headers=ayse)
@@ -204,14 +204,14 @@ async def test_21_booking_filter_lists_the_approval_decisions(env):  # noqa: F81
     c = env.client
     assert (await env.book(env.admin, "A201", WED, "P3")).status_code == 201  # the direct booking of the scenario
     await c.put("/api/v1/org/settings", json={"approval_mode": "all"}, headers=env.admin)
-    _, gozde = await env.user("gozde.ayrancigil@uni.edu.tr", role="ADMIN", approves_for=[{"type": "all"}])
+    _, cantan = await env.user("cantan.kuzudizen@uni.edu.tr", role="ADMIN", approves_for=[{"type": "all"}])
     _, ayse = await env.user("ayse.yilmaz@uni.edu.tr")
     assert (await env.book(ayse, "A102", THU, "P1")).status_code == 202
     assert (await env.book(ayse, "A102", THU, "P2")).status_code == 202
     first, second = sorted((await c.get(f"{APPR}/mine", headers=ayse)).json(), key=lambda x: x["id"])
-    r = await c.post(f"{APPR}/{first['id']}/decide", json={"decision": "approve"}, headers=gozde)
+    r = await c.post(f"{APPR}/{first['id']}/decide", json={"decision": "approve"}, headers=cantan)
     assert r.status_code == 200, r.text
-    r = await c.post(f"{APPR}/{second['id']}/decide", json={"decision": "reject", "note": "Dolu"}, headers=gozde)
+    r = await c.post(f"{APPR}/{second['id']}/decide", json={"decision": "reject", "note": "Dolu"}, headers=cantan)
     assert r.status_code == 200, r.text
 
     items = (await c.get(AUDIT, params={"entity_type": "booking", "from": _since()}, headers=env.admin)).json()["items"]

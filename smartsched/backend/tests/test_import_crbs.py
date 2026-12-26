@@ -94,7 +94,7 @@ INSERT INTO auth_roles (role_id, name, description, max_active_bookings, range_m
  (3, 'Bölüm Sekreteri', 'Bölüm adına rezervasyon', 5, NULL, 30, NULL);
 INSERT INTO auth_roles_permissions (role_id, permission_id) VALUES (3, 14), (3, 15), (3, 18);
 INSERT INTO users (user_id, role_id, department_id, username, firstname, lastname, email, password, displayname, ext, lastlogin, enabled, created, force_password_reset) VALUES
- (1, 1, NULL, 'admin', 'Fatih', 'Demir', 'Fatih@Example.com', '{ADMIN_HASH}', 'Fatih Demir', '4073', '2025-09-01 08:00:00', 1, NULL, 0),
+ (1, 1, NULL, 'admin', 'Behçet', 'Orak', 'Behcet@Example.com', '{ADMIN_HASH}', 'Behçet Orak', '1886', '2025-09-01 08:00:00', 1, NULL, 0),
  (2, 2, 1, 'ayse.yilmaz', 'Ayşe', 'Yılmaz', NULL, '{TEACHER_HASH}', NULL, NULL, NULL, 1, NULL, 1),
  (3, 3, 2, 'SEKRETER', 'İlknur', 'Işık', 'sekreter@uni.edu.tr', NULL, 'İlknur Işık', NULL, NULL, 0, NULL, 0);
 INSERT INTO users_constraints (user_id, max_active_bookings_type, max_active_bookings_value, range_min_type, range_min_value, range_max_type, range_max_value, recur_max_instances_type, recur_max_instances_value) VALUES
@@ -193,8 +193,8 @@ async def test_import_crbs_fills_the_parity_tables(session):
     psy = await _one(session, Program, Program.legacy_crbs_department_id == 1)
     assert psy.name == "Psikoloji" and psy.description == "Psikoloji Bölümü"
     admin = await _one(session, User, User.username == "admin")
-    assert admin.email == "fatih@example.com" and admin.role_id == admin_role.id and admin.role == "ADMIN"
-    assert admin.password_hash == ADMIN_HASH and admin.ext == "4073" and admin.last_login_at is not None
+    assert admin.email == "behcet@example.com" and admin.role_id == admin_role.id and admin.role == "ADMIN"
+    assert admin.password_hash == ADMIN_HASH and admin.ext == "1886" and admin.last_login_at is not None
     ayse = await _one(session, User, User.legacy_crbs_user_id == 2)
     assert ayse.username == "ayse.yilmaz" and ayse.email is None and ayse.role == "TEACHER"
     assert ayse.full_name == "Ayşe Yılmaz" and ayse.firstname == "Ayşe" and ayse.department_id == psy.id
@@ -344,7 +344,7 @@ async def test_imported_users_log_in_with_their_crbs_passwords(client):
             for u in (await s.execute(select(User).where(User.username.in_(["admin", "ayse.yilmaz"])))).scalars()
         }
     assert all(h.startswith("$argon2") for h in hashes.values())  # rehashed on the first good login
-    h = await login(client, "fatih@example.com", ADMIN_PW)  # e-mail login with the new hash
+    h = await login(client, "behcet@example.com", ADMIN_PW)  # e-mail login with the new hash
     me = (await client.get("/api/v1/auth/me", headers=h)).json()
     assert me["username"] == "admin" and "setup.users" in me["permissions"]
     # a disabled CRBS account stays disabled

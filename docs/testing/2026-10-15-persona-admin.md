@@ -1,4 +1,4 @@
-# Persona test: Fatih Bey, system administrator and timetabling coordinator (2026-10-15)
+# Persona test: Behçet Bey, system administrator and timetabling coordinator (2026-10-15)
 
 - **Ledger:** `persona-admin-2026-10-15`
 - **Snapshot:** frozen copy of commit `cc9c45d` ("fix(runs): publish only finished hard-clean runs, one active run, keep the published run (review D4 / P19-01)")
@@ -413,7 +413,7 @@ By design (`planning.view`), but it is personal data under KVKK. Consider a narr
 
 ## 7. Enhancements (ranked)
 
-| # | Enhancement | Value for Fatih Bey | ROADMAP mapping |
+| # | Enhancement | Value for Behçet Bey | ROADMAP mapping |
 |---|---|---|---|
 | E-1 | Publish button with blockers, history and rollback ("Yayında" badge, diff vs previous published run) | Fixes M-03/M-04/M-49 in one place | P19-01 (UI part) + "publish history and rollback" (Phase 19 proposed later) |
 | E-2 | One integrity headline per run: placed / unplaced / planner-room shortfalls / waived rules / co-taught rows, the same on the grid, the report and the Studio card | Fixes M-06/M-07/M-08/M-11 | P19-00c (report part) + new **P19-00d "single integrity summary"** |

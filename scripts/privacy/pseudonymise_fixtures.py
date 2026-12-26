@@ -479,7 +479,9 @@ class People:
             if any(k == w for k in keys) and rx.search(text):
                 for m, k in zip(toks, keys, strict=True):
                     if k == w and m.start() not in hit:
-                        put(m, self.person.root(name), (k,), 0)
+                        around = text[max(0, m.start() - 1) : m.start()] + text[m.end() : m.end() + 1]
+                        login = m.group().isascii() and m.group().islower() and bool(set(around) & set('@._?"`/'))
+                        put(m, self.person.root(name), (k,), 0, ascii_only=login)
                         hit.add(m.start())
         if out and self.digits:
             for m in re.finditer(r"(?<!\d)\d{4}(?!\d)", text):

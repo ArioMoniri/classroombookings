@@ -44,7 +44,7 @@ def test_upgrade_downgrade_roundtrip(tmp_path):
     con = sqlite3.connect(path)
     con.execute(
         "insert into users (email, password_hash, full_name, role, is_active, created_at) "
-        "values ('planlama@uni.edu.tr', 'x', 'Fatih Demir', 'PLANNER', 1, '2026-10-01 09:00:00')"
+        "values ('planlama@uni.edu.tr', 'x', 'Behçet Orak', 'PLANNER', 1, '2026-10-01 09:00:00')"
     )
     con.commit()
     con.close()

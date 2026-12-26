@@ -425,7 +425,7 @@ async def test_setup_users_cannot_grant_or_take_over_administrator_without_setup
     assert [x["status"] for x in r.json()["results"]] == ["forbidden"]
     r = await c.post(
         "/api/v1/users/import",
-        files={"file": ("users.csv", b"murat.kaya,Murat,Kaya,,parola-1234,,\n", "text/csv")},
+        files={"file": ("users.csv", b"ilgul.kepce,Ilgul,Kepce,,parola-1234,,\n", "text/csv")},
         data={"role_id": str(roles["ADMIN"]["id"])},
         headers=sekreter,
     )

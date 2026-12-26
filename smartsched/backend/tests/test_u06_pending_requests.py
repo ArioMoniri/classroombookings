@@ -29,11 +29,11 @@ async def _p3(env, headers):  # type: ignore[no-untyped-def]  # noqa: F811
 
 async def test_own_pending_request_is_shown_and_not_sent_twice(env):  # noqa: F811
     c = env.client
-    _, gozde = await env.user(
-        "gozde.ayrancigil@uni.edu.tr",
+    _, cantan = await env.user(
+        "cantan.kuzudizen@uni.edu.tr",
         role="ADMIN",
-        firstname="Gözde",
-        lastname="Ayrancıgil",
+        firstname="Cantan",
+        lastname="Kuzudizen",
         approves_for=[{"type": "tag", "tag": "tip"}],
     )
     r = await c.post(
@@ -55,7 +55,7 @@ async def test_own_pending_request_is_shown_and_not_sent_twice(env):  # noqa: F8
     assert mine["status"] == "booked" and mine["reason"] == "pending" and mine["pending"] is True
     assert mine["booking"]["status"] == "PENDING" and mine["booking"]["is_owner"] is True
     # ... so does the approver
-    seen = await _p3(env, gozde)
+    seen = await _p3(env, cantan)
     assert seen["pending"] is True and seen["booking"]["id"] == first.json()["id"]
     # another teacher still sees a free slot and may compete for it
     other = await _p3(env, mehmet)
