@@ -12,7 +12,9 @@ from typing import ClassVar
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import rls
 from app.models import User
+from app.models.channels import UserChannel
 from app.services import notify_dispatch as nd
 from app.services.channels import config, links, outbox, targets, text
 
@@ -26,6 +28,13 @@ async def _base(session: AsyncSession) -> str:
     return base
 
 
+async def _addresses(session: AsyncSession, user: User, kind: str) -> list[UserChannel]:
+    """The recipient's active addresses. The recipient is usually not the actor (an approver's decision notifies the
+    requester), so the lookup runs as system: ``user_channels`` rows are owner-scoped (alembic 0051)."""
+    async with rls.system_scope(session):
+        return await links.active_channels(session, user.id, kind)
+
+
 class AddressChannel(nd.ChannelAdapter):
     """Delivers to the addresses the user linked (``user_channels`` of ``name``)."""
 
@@ -34,7 +43,7 @@ class AddressChannel(nd.ChannelAdapter):
     async def available_for(self, session: AsyncSession, user: User) -> bool:
         if await config.sender_for(session, self.name) is None:
             return False
-        return bool(await links.active_channels(session, user.id, self.name))
+        return bool(await _addresses(session, user, self.name))
 
     async def send(self, session: AsyncSession, user: User, notice: nd.Notice) -> nd.Delivery:
         from app.services.bookings_notify import _language
@@ -42,7 +51,7 @@ class AddressChannel(nd.ChannelAdapter):
         sender = await config.sender_for(session, self.name)
         if sender is None:
             return nd.Delivery(self.name, "skipped", detail=OFF)
-        chans = await links.active_channels(session, user.id, self.name)
+        chans = await _addresses(session, user, self.name)
         if not chans:
             return nd.Delivery(self.name, "skipped", detail="no linked address")
         payload = text.notice_payload(notice, await _language(session, user), sender.content_mode, await _base(session))
@@ -57,6 +66,7 @@ class AddressChannel(nd.ChannelAdapter):
                 payload=payload,
                 user_id=user.id,
                 user_channel_id=ch.id,
+                not_before=notice.not_before,
             )
             first = first or row.id
             created += int(new)

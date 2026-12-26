@@ -114,7 +114,7 @@ Weighted sum of penalty terms. `weight = base_weight(name) × Constraint.weight`
 (`Constraint.params["learned"]`) `learned_room_preference` 5 / `learned_building_preference` 2 (policy Q7:
 learned < explicit), `stability_room` 20,
 `stability_time` 30, `exam_gap` 10, `max_exams_per_day` 10, `day_window` 5,
-`evening_programs_in_buildings` 5, `peak_smoothing` 0 = off (see below), and 20–50 for the *softened*
+`evening_programs_in_buildings` 5, `peak_smoothing`, `exam_spread` and `seat_peak` 0 = off (see below), and 20–50 for the *softened*
 structural rules). The reported
 `objective_breakdown` and both scores are computed by `scoring.evaluate` on the extracted
 assignments, never read back from CP-SAT, so `solve()` and `validate()` agree by construction
@@ -139,6 +139,29 @@ not in the model at all (`off_at_zero_weight`), so a run without a weight is byt
 weight 10, groups `*`, `building:*`, `tag:PC`): hard 100 and 294 / 294 placed both ways, 0 classes lost, 0 fixed
 classes moved, load above the threshold 9 → 5 room-periods (full week 3: 25 → 12, 685 / 685 placed, 400 s per
 solve, so not in the unit suite).
+
+### Exam dates inside a window (`datewindow.py`, AS-19)
+
+An exam with `Event.allowed_dates` ((week, date) pairs) has no date yet; the solver chooses date and start.  The
+bridge makes such events only with the run switch `schedule_exam_dates` (off by default,
+`app/services/exam_windows.py`): exams with a date range or no start in the list, and exams without a date when the
+run has an exam period.  Exams with a date and a time, and LOCKED ones, never move.
+
+`solve_dates` rewrites the instance to a calendar axis (day `7·k + weekday` of the k-th week in use, one nominal
+week), so every rule works unchanged across weeks, solves it and translates assignments and diagnoses back.  Hard
+rules (seats, one cohort at a time, `exam_gap`, `max_exams_per_day`, closed rooms, blocks) come first; two soft rules
+choose among the rest, with the weights the bridge sets for these runs only:
+
+* `exam_spread` (10): per cohort and day one unit for each exam above the first and one more above the second.
+* `seat_peak` (2): one unit per started 25 students by which the busiest day exceeds what no plan can beat.
+
+`settle` fixes the chosen dates for everything that reads or edits the finished run.
+
+### Classes without a start time
+
+A request with a length and no start is an event with `fixed_start = None` inside the teaching day of its programme
+(day programmes end by 18:00, evening programmes start at 17:00).  Rows that list one lecture per programme (same
+course, section, instructors and length) are one event; the meetings of one section never overlap.
 
 ### Shared exam rooms (`Event.share_room`)
 
@@ -420,7 +443,7 @@ Stats: `sweep_days`, `sweep_improved_days`, `sweep_penalty_before/after`, `sweep
 | `pigeonhole` | error | `n`, `day`, `period`, `week`, `rooms` |
 | `unplaced` | error | `size`, `duration`, `day`/`start`/`end` (fixed time), `problem` (`capacity`/`rooms_busy`/`clash`/`excluded`), `busy` (`[{room, capacity, day, start, end, holders}]`), `clashes` (`[{kind, key, day, start, end, holders}]`), `free`, `excluded` (reason category → count), `fitting_rooms`, `largest_capacity`, `policy` (`{policy, priority, reason, winners}`) |
 | `week_split` | warning | `reason`, `kept_weeks`, `moved_weeks`, `uncovered_weeks`, `rooms`/`room_codes`/`affected_rooms`, `segments` |
-| `core`, `unplaced_summary`, `partial` | error / warning | `minimal` (core), `exceptions` / `reason` (partial) |
+| `core`, `unplaced_summary`, `partial` | error / warning | `minimal`, `set`, `sets`, `groups`, `enough_event_ids` (core), `exceptions` / `reason` (partial) |
 | `missing_enrolment`, `joint_lecture_clipped`, `outside_pool_overlap` (bridge) | warning | `request_ids`, `size`, `sizes`, `sources` / `seats`, `room_codes` / `rooms`, `day`/`date`, `start`, `end` |
 | `manual_lock`, `joint_lecture_rejected` (bridge) | info | `origin` / `room_sets` |
 | `empty_scope` (bridge) | error | `kind`, `course_requests`, `exam_requests` (the run is `FAILED`) |
@@ -441,6 +464,10 @@ Never relax silently; explain instead. Three rungs, cheapest first:
    the initial core; deletion-based shrinking re-solves without one literal at a time under a
    per-probe time limit and keeps the literal only if the model becomes feasible without it.
    Interval presences are `base ∧ guard`, so a false guard switches the whole group off.
+   A proven minimal set is followed by up to two *different* minimal sets (`MAX_CONFLICT_SETS` = 3, in at most
+   half of the core budget): the model is solved again without one element of every set found so far
+   (hitting-set tree, fixed order, so deterministic with one worker). One `core` diagnosis per set, the smallest
+   first; an event whose removal alone makes the rest fit is listed in `enough_event_ids`.
 3. **Slack relaxation** (`mode="relax"`): minimise the number of unplaced events (ties: keep locked
    events placed; warm-started with the greedy placement). Every unplaced
    event is explained by `explain_event`: rooms that fit but are busy (and by whom), rooms excluded
@@ -448,7 +475,7 @@ Never relax silently; explain instead. Three rungs, cheapest first:
    alternative periods on the same day.
 
 The budget is `time_limit/2` (it scales with the limit); stats record `core_initial`, `core_final`,
-`core_probes`, `core_minimal` (the core is called *minimal* only when every deletion probe was decided),
+`core_probes`, `core_sets`, `core_minimal` (the core is called *minimal* only when every deletion probe was decided),
 `unplaced`.  Core suggestions never propose softening room / cohort / instructor overlaps (always hard).
 Explanations of multi-room events offer room **sets** whose seats hold the event (`use A101+A106 at …`,
 alternative periods likewise, at most `max_rooms` rooms); releasing a busy room is suggested only when it

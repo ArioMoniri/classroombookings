@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from app.solver.constraints._common import is_targeted, select_events
 from app.solver.context import ModelContext
-from app.solver.domains import Domains, TimeOption
+from app.solver.domains import Domains, TimeOption, weekday
 from app.solver.evaluate import Evaluation
 from app.solver.model import Constraint, Event
 from app.solver.weights import constraint_weight
@@ -25,7 +25,7 @@ def _wanted(c: Constraint, event: Event) -> tuple[int | None, int | None]:
 
 
 def _matches(t: TimeOption, day: int | None, start: int | None) -> bool:
-    return (day is None or t.day == day) and (start is None or t.start == start)
+    return (day is None or t.day == day or weekday(t.day) == day) and (start is None or t.start == start)
 
 
 def prune(doms: Domains, c: Constraint) -> None:

@@ -11,7 +11,7 @@
  */
 import http from "node:http";
 import { expect, request as pwRequest, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
-import { clientAddressFor } from "./helpers";
+import { clientAddressFor, settled } from "./helpers";
 
 export const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 export const FAKE_MIC = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"];
@@ -116,6 +116,7 @@ export async function m01(page: Page) {
 
 /** MOBILE M-02 / M-03 inside `scope`: controls ≥ 44 × 44 (or a hit area that big), inputs ≥ 16 px. */
 export async function m02m03(page: Page, scope: string) {
+  await settled(page);
   const bad = await page.evaluate((sel) => {
     const out: string[] = [];
     for (const root of Array.from(document.querySelectorAll(sel))) {

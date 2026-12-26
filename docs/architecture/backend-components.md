@@ -68,7 +68,7 @@ flowchart TB
     models["models/*.py (SQLAlchemy 2)"]
     db["core/db.py sessions"]
     rls["core/rls.py<br/>after_begin: app.user_id / app.perms,<br/>role smartsched_rls"]
-    pg[("PostgreSQL 16<br/>RLS policies: alembic 0035")]
+    pg[("PostgreSQL 16<br/>RLS policies: alembic 0035, 0051")]
   end
   services --> models
   importers & council --> models
@@ -92,7 +92,8 @@ Where in the code: [`api/deps.py`](../../smartsched/backend/app/api/deps.py),
 [`ai/client.py`](../../smartsched/backend/app/ai/client.py), [`ai/pipeline.py`](../../smartsched/backend/app/ai/pipeline.py),
 [`ai/helper_turn.py`](../../smartsched/backend/app/ai/helper_turn.py), [`workers/`](../../smartsched/backend/app/workers/),
 [`core/rls.py`](../../smartsched/backend/app/core/rls.py),
-[`alembic/versions/0035_rls_policies.py`](../../smartsched/backend/alembic/versions/0035_rls_policies.py).
+[`alembic/versions/0035_rls_policies.py`](../../smartsched/backend/alembic/versions/0035_rls_policies.py),
+[`0051_rls_links.py`](../../smartsched/backend/alembic/versions/0051_rls_links.py).
 
 ## Frontend layout (for orientation)
 

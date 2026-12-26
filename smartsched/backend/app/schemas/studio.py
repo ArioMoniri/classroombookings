@@ -107,6 +107,7 @@ class ClassRow(BaseModel):
     days: list[int] = []
     start_period: int | None = None
     end_period: int | None = None
+    duration_periods: int | None = None  # set with no start_period: the solver chooses the time
     time_label: str | None = None  # "13:30-15:50"
     date: dt.date | None = None  # exams
     weeks: list[int] = []
@@ -150,6 +151,8 @@ class MeetingPatch(BaseModel):
     flexible_day: bool | None = None
     start_period: int | None = Field(default=None, ge=1, le=18)
     end_period: int | None = Field(default=None, ge=1, le=18)
+    #: a length without a start: the solver chooses the time (``start_period`` / ``end_period`` are cleared)
+    duration_periods: int | None = Field(default=None, ge=1, le=18)
     weeks: list[int] | None = None
     requested_room_ids: list[int] | None = None
     requested_building: str | None = None

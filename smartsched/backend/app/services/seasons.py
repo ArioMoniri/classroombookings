@@ -295,11 +295,20 @@ def closed_days(term: Term, weeks_rows: Sequence[Week], holidays: Sequence[Holid
     for w in weeks_rows:
         if (w.kind or "").upper() == "HOLIDAY":
             out.update((int(w.index), d) for d in range(1, 8))
+    out.update(holiday_dates(term, weeks_rows, holidays))
+    return out
+
+
+def holiday_dates(
+    term: Term, weeks_rows: Sequence[Week], holidays: Sequence[Holiday]
+) -> dict[tuple[int, int], tuple[date, str]]:
+    """(week, weekday) -> (date, holiday name) of every dated holiday inside a week of the term."""
+    out: dict[tuple[int, int], tuple[date, str]] = {}
     for h in holidays:
-        for d in _dates(h.date_start, h.date_end):
+        for d in _dates(h.date_start, h.date_end or h.date_start):
             wk = week_of_date(term, d, weeks_rows)
             if wk is not None:
-                out.add((wk, d.isoweekday()))
+                out.setdefault((wk, d.isoweekday()), (d, str(h.name or "")))
     return out
 
 

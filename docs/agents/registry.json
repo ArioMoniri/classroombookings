@@ -6727,7 +6727,9 @@
       "goal": "Lane RM-TT of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and follow it. Worktree wt-rm-tt, branch claude/rm-timetable. Items, in this order: L289 (moving a joint lecture moves its partner too, as one action with one undo; small backend part allowed), L68 (a right-click…",
       "ledger": "Roadmap lane: timetable and studio UI",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-26 06:29",
+      "left_off": "RM-TT: all nine items are done in PR #163, https://github.com/ArioMoniri/classroombookings/pull/163 (branch claude/rm-timetable, base claude/gracious-cerf-w1598m with #157 and #160 merged in, mergeable). One commit per item, no migration. Done, by roadmap line: - L289: moving a joint lecture takes its partner along, with one undo. The move dialog can still move one group alone, and the room list s…"
     },
     {
       "id": "a8b7322297a2a1785",
@@ -6739,7 +6741,9 @@
       "goal": "Lane RM-IMP of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and follow it. Worktree wt-rm-imp, branch claude/rm-import-export. Items, in this order: L242 (bilingual busy labels in find_room, with the frontend showing the right language), L196 (export: sheets named by dat…",
       "ledger": "Roadmap lane: importer and exports",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-26 06:06",
+      "left_off": "RM-IMP is finished: https://github.com/ArioMoniri/classroombookings/pull/158 (head 720ca5f0, base claude/gracious-cerf-w1598m, GitHub reports it mergeable, label stream/design). Worktree removed, branch kept. No migration, no solver internals changed. **Done, one commit per item, plus one small follow-up commit** (test constants, type names) - L242: busy labels come as a TR/EN pair and the page sh…"
     },
     {
       "id": "a5f6f6f9faea1314e",
@@ -6763,7 +6767,9 @@
       "goal": "Lane PRIV of SmartSched: remove real staff names from the committed test data. The repository is public. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and the BRIEF.md it names, and follow them. Worktree wt-priv, branch claude/priv-fixtures. Scope: smartsched/backend/tests/fixtures/*…",
       "ledger": "Replace real names in fixtures",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-26 06:35",
+      "left_off": "Lane PRIV is finished: PR #166 (https://github.com/ArioMoniri/classroombookings/pull/166), label stream/ai, merges cleanly. No GitHub check runs had appeared on it when I looked. The worktree is removed and the branch `claude/priv-fixtures` kept. DONE - People mapped: 428, in 505 spellings. Files changed: 164, including the 6 workbooks and 4 derived files. rules_memo.docx held no names. - Workbook…"
     },
     {
       "id": "abdec055bef5f6d43",
@@ -6775,7 +6781,9 @@
       "goal": "Lane RM-SEC of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and follow it. Worktree wt-rm-sec, branch claude/rm-security. You may add migrations; keep one alembic head. Items, in this order: L2573 (row-level security for calendar_connections, notification channel links, …",
       "ledger": "Roadmap lane: security and roles",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-26 06:43",
+      "left_off": "RM-SEC: PR #159 is ready to merge, with both review fixes in. https://github.com/ArioMoniri/classroombookings/pull/159 (head 73c051ea, base merged in, mergeable). I did not check GitHub's own checks; the PR state reads \"unstable\". DONE (roadmap lines 2573, 3246, 764, 2191, 267, 2527) - L2573: alembic 0051 adds RLS policies for calendar connections, channel links and codes, notice_acks, and multi_b…"
     },
     {
       "id": "acdb80c28b2f1acb1",
@@ -6864,6 +6872,58 @@
       "status": "finished",
       "finished_at": "2026-12-26 05:38",
       "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent: lane **RM-SOLVE** of SmartSched (operations-research engineer, CP-SAT). My caller is the coordinator agent; the final report goes ONLY through `SubagentHandback({message: ...})` as the very last step (it ends the run). Task prompt (coordinator, verbatim essentials): > Lane RM-SOLVE of SmartSched. Read /tmp/claude-0/s/763982244560/scratchp…"
+    },
+    {
+      "id": "a8dc7e1dd8697ced1",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-26 06:03",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent: lane **RM-SOLVE** of SmartSched (operations-research engineer, CP-SAT). My caller is the coordinator agent; the final report goes ONLY through `SubagentHandback({message: ...})` as the very last step (it ends the run). Task prompt (coordinator, verbatim essentials): > Lane RM-SOLVE of SmartSched. Read /tmp/claude-0/s/763982244560/scratchp…"
+    },
+    {
+      "id": "a84c515cf551545f0",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-26 06:10",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (\"Lane RM-UI of SmartSched\"), launched by a coordinator agent. System role: senior React/Next.js engineer (TypeScript strict, Tailwind 4, motion, TanStack Query, dnd-kit, responsive 360px→4K, dark mode, TR/EN i18n, accessible). **Task prompt (verbatim essentials):** \"Lane RM-UI of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/ro…"
+    },
+    {
+      "id": "a51cd6adcae0f3219",
+      "description": "Roadmap lane: natural-language booking",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-26 06:30",
+      "scope": "",
+      "goal": "You are lane RM-BOOK of the SmartSched project (FastAPI + Next.js room booking and timetabling, repo /home/user/classroombookings). Read first, in this order, and follow them: /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md, then /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md. Differences…",
+      "ledger": "Roadmap lane: natural-language booking",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a4e84cb3a8b881333",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-26 06:33",
+      "left_off": "<summary> 1. Primary Request and Intent: **Overall goal (unchanged):** SmartSched (FastAPI, Next.js, CP-SAT, Claude API) as a superset of classroombookings: AI scheduler 100/100 on hard rules or explained infeasibility, Liquid Glass UI, import from the current system, one-click AWS pod deploy ($100 budget, alerts to umutk@getvivax.com, closed when unused, CI on the pod), no demo/test/placeholder d…"
+    },
+    {
+      "id": "a7e0a415b3c9b79c3",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-26 06:40",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a sub-agent (lane **E2E-LOCAL**, slug `e2e-green`, branch `claude/e2e-green`, base branch `claude/gracious-cerf-w1598m` = \"gracious\"). Job: make the pod's Playwright gates **e2e-real-1/2/3 green**; this lane is top priority because it blocks the deploy. For each failure decide: product regression (fix the product, with a unit test), stale expectation…"
+    },
+    {
+      "id": "af8c0fc1f188f44fb",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-26 08:24",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (senior React/Next.js engineer), lane **FU-6 of SmartSched**, launched by a coordinator. The original task was to clear every open `- [ ]` entry in `/tmp/claude-0/s/763982244560/scratchpad/FOLLOWUPS.md`: - Check the code; note evidence if done, otherwise build it with a test. - Keep edits small and local, never reformat, commit per topic. …"
     }
   ]
 }

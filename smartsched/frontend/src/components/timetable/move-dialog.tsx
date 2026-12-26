@@ -20,7 +20,7 @@ import { ordinalWeek } from "@/lib/i18n/turkish";
 import { PERIODS, PERIODS_PER_DAY, dayName, formatDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { FloatingPanel } from "./floating-panel";
-import { checkMove, whenText, type CheckIssue } from "./model/check";
+import { checkMove, jointPartners, whenText, type CheckIssue } from "./model/check";
 import { dateOf } from "./model/dates";
 import { maskOf, roomCap, seriesMask, weeksOfMask, type CalEvent, type CalendarModel } from "./model/index-model";
 import { BareButton } from "@/components/shell/bare-button";
@@ -28,6 +28,8 @@ import { BareButton } from "@/components/shell/bare-button";
 export interface ScopeValue {
   scope: MoveScope;
   week: number;
+  /** leave the other groups of the joint lecture where they are (default: they move along) */
+  alone?: boolean;
 }
 
 /** The room of a move's toast, with the weeks the move touched (round-3 #67: "D 105, 3. hafta", "D 105, 3. haftadan
@@ -98,6 +100,20 @@ export function ScopeRadio({ model, ev, value, onChange, day }: { model: Calenda
         </label>
       ) : null}
     </fieldset>
+  );
+}
+
+/** A joint lecture (one lesson listed once per programme) moves as one; the planner may leave the others behind. */
+export function JointToggle({ model, ev, value, onChange }: { model: CalendarModel; ev: CalEvent; value: ScopeValue; onChange: (v: ScopeValue) => void }) {
+  const { t } = useI18n();
+  const partners = jointPartners(model, ev);
+  if (!partners.length) return null;
+  const names = partners.map((p) => (p.a.prog ? `${p.a.label} (${p.a.prog})` : p.a.label)).join(", ");
+  return (
+    <label className="flex items-start gap-2 type-callout pointer-coarse:min-h-11" data-testid="move-together">
+      <input type="checkbox" className="mt-0.5 accent-(--accent)" checked={!value.alone} onChange={(e) => onChange({ ...value, alone: !e.target.checked })} />
+      <span className="min-w-0 flex-1">{t("calendar.move.together", { names })}</span>
+    </label>
   );
 }
 
@@ -183,8 +199,8 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
   const ep = Math.min(PERIODS_PER_DAY, sp + span);
   const mask = ev ? scopeMask(model, ev, scope) : 0;
   const weeks = weeksOfMask(mask);
-  const finder = useFreeRooms(open && ev ? model.index.run.id : null, ev ? { day, start_period: sp, end_period: ep, weeks, exclude_assignment_id: ev.a.id } : null);
-  const check = useMemo(() => (ev ? checkMove(model, ev, { room, day, sp, ep, mask }) : null), [ev, model, room, day, sp, ep, mask]);
+  const finder = useFreeRooms(open && ev ? model.index.run.id : null, ev ? { day, start_period: sp, end_period: ep, weeks, exclude_assignment_id: ev.a.id, together: !scope.alone && !!ev.a.joint?.length } : null);
+  const check = useMemo(() => (ev ? checkMove(model, ev, { room, day, sp, ep, mask }, undefined, scope.alone) : null), [ev, model, room, day, sp, ep, mask, scope.alone]);
 
   // server-confirmed dry run (debounced) so the dialog shows the same reasons the commit will
   const reqId = useRef(0);
@@ -193,11 +209,12 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
     const id = ++reqId.current;
     const h = setTimeout(() => {
       calendarApi
-        .movePreview(model.index.run.id, ev.a.id, { day, start_period: sp, end_period: ep, room_ids: [room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week })
+        .movePreview(model.index.run.id, ev.a.id, { day, start_period: sp, end_period: ep, room_ids: [room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week, together: !scope.alone })
         .then((r) => {
           if (id !== reqId.current) return;
-          const it = r.items[0];
-          setServer(it ? { ok: it.ok, hard: it.hard, soft: it.soft } : null);
+          // the groups of a joint lecture are one move: every reason once
+          const once = (list: CheckIssue[]) => [...new Map(list.map((x) => [x.text.en, x])).values()];
+          setServer(r.items.length ? { ok: r.items.every((i) => i.ok), hard: once(r.items.flatMap((i) => i.hard)), soft: once(r.items.flatMap((i) => i.soft)) } : null);
         })
         .catch(() => id === reqId.current && setServer(null));
     }, 250);
@@ -217,7 +234,8 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
   }
   const base = server ?? check;
   const target = finder.data?.rooms.find((r) => r.room_id === room);
-  const tooSmall = capacityIssue(ev.a.size, target, model.exam);
+  const size = scope.alone ? ev.a.size : (finder.data?.size ?? ev.a.size);
+  const tooSmall = capacityIssue(size, target, model.exam);
   const shown = base && tooSmall && !base.hard.some((h) => h.code === "capacity" || h.code === "seats") ? { ...base, ok: false, hard: [...base.hard, tooSmall] } : base;
   const ok = !!shown && shown.hard.length === 0;
   const changed = room !== ev.room || day !== ev.day || sp !== ev.sp;
@@ -284,6 +302,7 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
               </NativeSelect>
             </label>
             <ScopeRadio model={model} ev={ev} value={scope} onChange={setScope} day={day} />
+            <JointToggle model={model} ev={ev} value={scope} onChange={setScope} />
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
@@ -390,6 +409,7 @@ export function MovePopover({ model, pending, week, onSave, onCancel }: { model:
         </p>
         <Issues hard={[]} soft={pending.soft} lang={lang} />
         {pending.extra.length === 0 ? <ScopeRadio model={model} ev={pending.ev} value={scope} onChange={(v) => { setTouched(true); setScope(v); }} day={pending.target.day} /> : null}
+        {pending.extra.length === 0 ? <JointToggle model={model} ev={pending.ev} value={scope} onChange={(v) => { setTouched(true); setScope(v); }} /> : null}
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="ghost" size="sm" onClick={onCancel}>{t("calendar.toast.undo")} <kbd className="ml-1 type-caption text-label-3">esc</kbd></Button>
           <Button size="sm" data-testid="move-confirm" data-autofocus onClick={() => onSave(scope)}>{t("calendar.move.confirm")} <kbd className="ml-1 type-caption opacity-80">↵</kbd></Button>

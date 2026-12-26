@@ -102,9 +102,12 @@ def eligible(
     for h in HINTS:
         if not may_use(h, held, facts):
             continue
-        if not (h.released_at <= now < h.expires_at):
-            continue
         override = hints_for_all_at is not None and hints_for_all_at <= now
+        until = h.expires_at
+        if override and hints_for_all_at is not None:  # the admin asked again: a full period from the switch-on
+            until = max(until, hints_for_all_at + timedelta(days=h.expires_days))
+        if not (h.released_at <= now < until):
+            continue
         if not override and (created_at is None or created_at >= h.released_at):
             continue
         last = seen.get(h.key)

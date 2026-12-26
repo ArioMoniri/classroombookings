@@ -48,6 +48,7 @@ from app.models import (
 )
 from app.services import settings_service as ss
 from app.services import solver_bridge
+from app.services.run_params import EXAM_PERIOD_KEYS
 from app.services.tr_grammar import week_list
 from app.solver import model as sm
 from app.workers.queue import JobState, get_queue, worker_id
@@ -77,6 +78,15 @@ BUILTIN_TEXT: dict[str, dict[str, str]] = {
 }
 #: a cohort / instructor key no event carries: the overlap kinds then check nothing
 NO_KEY = "__studio_disabled__"
+RUN_MODE_KEYS = (
+    "trust_locked_rooms",
+    "fixed_conflicts_as_warnings",
+    "best_effort",
+    "definitive_rooms",
+    # exam drafts: the solver chooses the date of exams without one, inside this period (app/services/exam_windows.py)
+    "schedule_exam_dates",
+    *EXAM_PERIOD_KEYS,
+)
 DRAFT_PARAM_KEYS = (
     "time_limit_s",
     "seed",
@@ -87,6 +97,8 @@ DRAFT_PARAM_KEYS = (
     "parent_run_id",
     # which classes give way when not everything fits; absent = the term setting (run_params, P19-M2)
     "relaxation_policy",
+    # how strictly the planning list is followed; absent = the bridge's defaults (solver_bridge.MODE_DEFAULTS)
+    *RUN_MODE_KEYS,
 )
 _SELECTOR_KEYS = ("event_ids", "cohort", "cohorts", "program", "programs", "match", "instructor", "instructors")
 
@@ -100,6 +112,20 @@ def _check_solver(params: dict[str, Any]) -> None:
         params.pop("relaxation_policy", None)  # null = the term setting
     elif params["relaxation_policy"] not in RELAXATION_POLICIES:
         raise StudioError(422, f"params.relaxation_policy must be one of {RELAXATION_POLICIES}")
+    _check_modes(params)
+
+
+def _check_modes(params: dict[str, Any]) -> None:
+    """The run-mode switches, checked when the draft is saved (not first at Generate); null = the default."""
+    from app.services.run_params import ParamError, clean_client_params
+
+    for key in RUN_MODE_KEYS:
+        if key in params and params[key] is None:
+            params.pop(key)
+    try:
+        clean_client_params({k: params[k] for k in RUN_MODE_KEYS if k in params})
+    except ParamError as exc:
+        raise StudioError(422, str(exc)) from exc
 
 
 class StudioError(Exception):
@@ -239,7 +265,7 @@ async def scope_weeks(session: AsyncSession, term: Term, draft: StudioDraft) -> 
 
 def exam_event_weeks(inp: sm.SolverInput) -> tuple[list[int], int]:
     """(weeks the exams of ``inp`` sit in, number of exams dated outside the term's weeks)."""
-    weeks = sorted({w for e in inp.events for w in e.weeks if w >= 1})
+    weeks = sorted({w for e in inp.events for w in (*e.weeks, *(x for x, _d in e.allowed_dates)) if w >= 1})
     outside = sum(1 for e in inp.events if any(w < 1 for w in e.weeks))
     return weeks, outside
 
@@ -944,19 +970,27 @@ async def class_totals(session: AsyncSession, draft: StudioDraft) -> dict[str, i
         return {
             "total": len(rows),
             "needs_room": sum(1 for nr, _, _ in rows if nr),
-            "no_time": sum(1 for nr, d, sp in rows if nr and (d is None or sp is None)),
+            # with date choice on, the bridge names the exams it cannot plan (``exam_no_window``)
+            "no_time": 0
+            if (draft.params or {}).get("schedule_exam_dates")
+            else sum(1 for nr, d, sp in rows if nr and (d is None or sp is None)),
         }
     rows2 = (
         await session.execute(
-            select(MeetingRequest.needs_room, MeetingRequest.start_period, MeetingRequest.end_period)
+            select(
+                MeetingRequest.needs_room,
+                MeetingRequest.start_period,
+                MeetingRequest.end_period,
+                MeetingRequest.duration_periods,
+            )
             .join(Section, Section.id == MeetingRequest.section_id)
             .where(Section.term_id == draft.term_id, MeetingRequest.archived.is_(False))
         )
     ).all()
     return {
         "total": len(rows2),
-        "needs_room": sum(1 for nr, _, _ in rows2 if nr),
-        "no_time": sum(1 for nr, s, e in rows2 if nr and (s is None or e is None)),
+        "needs_room": sum(1 for nr, *_ in rows2 if nr),
+        "no_time": sum(1 for nr, s, e, dur in rows2 if nr and (s is None or e is None) and not dur),
     }
 
 
@@ -1015,6 +1049,34 @@ async def summary(session: AsyncSession, draft: StudioDraft) -> dict[str, Any]:
                 "message": {
                     "tr": f"{len(hol)} hafta tatil: {week_list(hol, 'tr')}.",
                     "en": f"{len(hol)} of the weeks are holidays: {week_list(hol, 'en')}.",
+                },
+            }
+        )
+    for d in (din.stats or {}).get("bridge_diagnoses") or []:
+        if d.get("code") == "exam_no_window":
+            n_open = len(d.get("event_ids") or [])
+            warnings.append(
+                {
+                    "code": "exam_no_window",
+                    "count": n_open,
+                    "message": {
+                        "tr": f"{_n(n_open, 'tr')} sınavın tarihi yok ve sınav dönemi seçilmedi; plana alınamaz.",
+                        "en": f"{_n(n_open, 'en')} exams have no date and no exam period is set: not planned.",
+                    },
+                }
+            )
+    lost_dates = [d for d in (din.stats or {}).get("bridge_diagnoses") or [] if d.get("code") == "holiday_dates"]
+    if lost_dates:
+        n_lost = len({int(i) for d in lost_dates for i in d.get("event_ids") or []})
+        nd = len(lost_dates)
+        warnings.append(
+            {
+                "code": "holiday_dates",
+                "count": n_lost,
+                "message": {
+                    "tr": f"{nd} tatil gününe denk gelen {_n(n_lost, 'tr')} ders o tarihte yapılmaz.",
+                    "en": f"{_en(n_lost, 'class does', 'classes do')} not meet on "
+                    f"{'a holiday' if nd == 1 else f'{nd} holidays'} inside these weeks.",
                 },
             }
         )

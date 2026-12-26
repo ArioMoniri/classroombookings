@@ -112,7 +112,7 @@ export const MatchingsOut = z.object({
   term_id: z.number(),
   run_id: z.number().nullable(),
   source: z.enum(["run", "planner"]).catch("run"),
-  visibility: z.enum(["all", "own"]).catch("all"),
+  visibility: z.enum(["all", "own", "department"]).catch("all"),
   counts: Counts,
   match_rate: z.number().nullable(),
   planner_check: z.record(z.string(), z.unknown()).nullable().optional(),
@@ -154,7 +154,7 @@ export const PeopleOut = z.object({
   term_code: z.string(),
   run_id: z.number().nullable(),
   source: z.enum(["run", "planner"]).catch("run"),
-  visibility: z.enum(["all", "own"]).catch("all"),
+  visibility: z.enum(["all", "own", "department"]).catch("all"),
   learning_available: z.boolean().default(false),
   total: z.number(),
   items: z.array(PersonRow),
@@ -361,7 +361,9 @@ export const MeOut = z.object({
   instructor_id: z.number().nullable().default(null),
   instructor_ids: z.array(z.number()).default([]),
   instructor: z.object({ id: z.number(), full_name: z.string(), title: z.string().nullable().default(null) }).nullable().default(null),
-  visibility: z.enum(["all", "own", "none"]).catch("none"),
+  visibility: z.enum(["all", "own", "department", "none"]).catch("none"),
+  /** a department secretary (`planning.department`): the names of the departments they see and propose for */
+  departments: z.array(z.string()).default([]),
   can_edit: z.boolean().default(false),
   /** P19-T2 "Tercih ekle": a linked academician may add wishes for their own classes */
   can_add_preference: z.boolean().default(false),

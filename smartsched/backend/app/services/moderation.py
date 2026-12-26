@@ -61,6 +61,7 @@ from app.models import (
 from app.services.assignment_links import merge_board_cells
 from app.services.bookings_perms import Access
 from app.services.calendar_views import clock, tr_fold, when
+from app.services.department_scope import department_ids
 from app.solver import model as sm
 
 if TYPE_CHECKING:
@@ -126,30 +127,41 @@ def _t(tr: str, en: str) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class Scope:
-    """Whose requests the caller may see: everyone (``all``) or the instructors linked to the caller."""
+    """Whose requests the caller may see: everyone (``all``), the instructors linked to the caller, or (a department
+    secretary) the classes of ``program_ids``. A person's own page (people, history) spans departments, so it follows
+    :meth:`allows` only; a class follows :meth:`allows_section`."""
 
     all: bool
     instructor_ids: frozenset[int] = frozenset()
     basis: str = "planning.view"
+    program_ids: frozenset[int] = frozenset()
+
+    @property
+    def visibility(self) -> str:
+        return "all" if self.all else "department" if self.program_ids else "own"
 
     def allows(self, instructor_ids: Iterable[int]) -> bool:
         return self.all or bool(self.instructor_ids & set(instructor_ids))
 
+    def allows_section(self, section: Section) -> bool:
+        if section.program_id is not None and section.program_id in self.program_ids:
+            return True
+        return self.allows(si.instructor_id for si in section.instructors)
+
 
 async def visibility(session: AsyncSession, access: Access) -> Scope:
-    """Q11: an academician sees only their own requests (``Instructor.user_id``); a coordinator / admin sees all.
-
-    The department secretary ("sees their department") has no role or permission of its own in the user model:
-    ``users.department_id`` names a programme, but nothing marks a user as that programme's secretary.
-    TODO(Q11 department scope): once a department-scoped planning role exists, return the instructors of the
-    sections of ``users.department_id`` here; until then ``planning.view`` sees all (the Viewer role is the
-    institution's read-only plan role)."""
+    """Q11: an academician sees only their own requests (``Instructor.user_id``), a department secretary
+    (``planning.department``) the classes of the account's departments, a coordinator / admin / viewer
+    (``planning.view``) all."""
     if "planning.view" in access.perms:
         return Scope(True)
     linked = frozenset(
         int(i)
         for i in (await session.execute(select(Instructor.id).where(Instructor.user_id == access.user.id))).scalars()
     )
+    programs = await department_ids(session, access)
+    if programs:
+        return Scope(False, linked, "department", programs)
     if not linked:
         raise ModerationError(
             403, "requires permission planning.view, or an instructor record linked to your account (own requests)"
@@ -179,7 +191,11 @@ async def current_term_brief(session: AsyncSession) -> dict[str, Any] | None:
 
 
 async def my_terms(
-    session: AsyncSession, user: User, instructor_ids: Iterable[int], current_id: int | None
+    session: AsyncSession,
+    user: User,
+    instructor_ids: Iterable[int],
+    current_id: int | None,
+    programs: frozenset[int] = frozenset(),
 ) -> tuple[list[dict[str, Any]], int | None]:
     """Flow-loop #55: the terms an academician can open Taleplerim on, newest first, and the one to open.
 
@@ -201,6 +217,9 @@ async def my_terms(
             .distinct()
         )
         with_classes = {int(t) for t in (await session.execute(q)).scalars()}
+    if programs:  # a department secretary: the terms with classes of their departments
+        dep = select(Section.term_id).where(Section.program_id.in_(programs)).distinct()
+        with_classes |= {int(t) for t in (await session.execute(dep)).scalars()}
     pending: dict[int, int] = defaultdict(int)
     for row in await tp._rows(session, ConstraintRow.created_by == user.id):
         if row.term_id is not None and tp.status_of(row) == "pending":
@@ -233,6 +252,14 @@ async def my_terms(
     return items, default
 
 
+async def _program_names(session: AsyncSession, ids: Iterable[int]) -> list[dict[str, Any]]:
+    wanted = list(ids)
+    if not wanted:
+        return []
+    rows = (await session.execute(select(Program).where(Program.id.in_(wanted)))).scalars()
+    return sorted(({"id": p.id, "name": p.name} for p in rows), key=lambda p: tr_fold(str(p["name"])))
+
+
 async def me(session: AsyncSession, access: Access) -> dict[str, Any]:
     """``GET /moderation/me``: the caller's instructor link and visibility (Q11), the current term, and (#55) the
     terms the person can open Taleplerim on with the one to open first (``terms`` / ``default_term_id``)."""
@@ -244,11 +271,12 @@ async def me(session: AsyncSession, access: Access) -> dict[str, Any]:
         ).scalars()
     )
     sees_all = "planning.view" in access.perms
+    programs = frozenset() if sees_all else await department_ids(session, access)
     from app.services import teacher_preferences as tp
 
     current = await current_term_brief(session)
     terms, default_term_id = await my_terms(
-        session, access.user, [i.id for i in linked], int(current["id"]) if current else None
+        session, access.user, [i.id for i in linked], int(current["id"]) if current else None, programs
     )
     return {
         "user_id": access.user.id,
@@ -257,10 +285,12 @@ async def me(session: AsyncSession, access: Access) -> dict[str, Any]:
         "instructor": (
             {"id": linked[0].id, "full_name": linked[0].full_name, "title": linked[0].title} if linked else None
         ),
-        "visibility": "all" if sees_all else ("own" if linked else "none"),
+        "visibility": "all" if sees_all else "department" if programs else ("own" if linked else "none"),
+        # the departments a secretary works for (names for the page's heading); empty for everybody else
+        "departments": await _program_names(session, programs),
         "can_edit": "planning.edit" in access.perms,
         # P19-T2 "Tercih ekle": a linked academician may add wishes for their own classes
-        "can_add_preference": bool(linked),
+        "can_add_preference": bool(linked or programs),
         "preferences": await tp.counts_for_user(session, access.user),
         "current_term": current,
         "terms": terms,
@@ -904,7 +934,7 @@ async def term_matchings(
     td = await load_term(session, term, run, rooms=rooms)
     items = []
     for mr in td.meetings:
-        if not scope.allows(si.instructor_id for si in mr.section.instructors):
+        if not scope.allows_section(mr.section):
             continue
         items.append(match_one(td, mr))
     return td, items
@@ -2218,7 +2248,7 @@ async def run_resolve(session_factory: Any, run_id: int, progress: Any = None) -
             view = segment_view(
                 inp,
                 current,
-                unlocked_forbidden_tags=solver_bridge._unlocked_forbidden_tags(inp),  # noqa: SLF001 - the bridge's own TIP rule
+                unlocked_forbidden_tags=solver_bridge.unlocked_forbidden_tags(inp),  # the bridge's own TIP rule
             )
             changed_seg = view.expand(changed)
             broken_seg = violating(view) - changed_seg
@@ -2265,7 +2295,7 @@ async def run_resolve(session_factory: Any, run_id: int, progress: Any = None) -
                 current,
                 result,
                 changed,
-                unlocked_forbidden_tags=solver_bridge._unlocked_forbidden_tags(inp),  # noqa: SLF001 - the bridge's TIP rule
+                unlocked_forbidden_tags=solver_bridge.unlocked_forbidden_tags(inp),  # the bridge's own TIP rule
             )
             if mode == "repair" and any(kept.values()):
                 rep = dict(result.stats.get("repair") or {})

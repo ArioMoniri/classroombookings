@@ -30,6 +30,9 @@
     "classes": {
       "col": {
         "weeks": "Settimane"
+      },
+      "change": {
+        "weeks": "Settimane"
       }
     },
     "mapping": {
@@ -81,6 +84,12 @@
     },
     "col": {
       "weeks": "Settimane"
+    },
+    "history": {
+      "field": {
+        "day": "Giorno",
+        "weeks": "Settimane"
+      }
     }
   },
   "roomsV2": {

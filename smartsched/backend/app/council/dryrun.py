@@ -210,7 +210,7 @@ def summarize(rec: ChangeRecorder, result: dict[str, Any], on_conflict: str) -> 
     for r in rows:
         if r["change"] == "conflict":
             r["conflicts"] = [
-                {kk: c.get(kk) for kk in ("field", "planner", "file", "previous_import", "resolution")}
+                {kk: c.get(kk) for kk in ("field", "planner", "file", "previous_import", "resolution", "choice")}
                 for c in conflicts
                 if (_entity_of_conflict(c), c.get("id")) == (r["entity"], r["id"])
             ]

@@ -240,6 +240,46 @@ class RunContext:
     board_mr: dict[int, int] = field(default_factory=dict)
     _by_day: dict[int, list[Assignment]] | None = None
     _blocks_by_room: dict[int, list[Block]] | None = None
+    _joint: dict[tuple[Any, ...], list[Assignment]] | None = None
+    _head_of: dict[int, int] | None = None
+
+    def _joint_keys(self, a: Assignment) -> list[tuple[Any, ...]]:
+        """The groups in which ``a`` may be one lecture with other rows: same day and same rooms, and either one
+        class of the solver (``stats.event_members``) or the same course at the same time."""
+        m = self.meeting_of(a)
+        rooms = tuple(sorted(ints(a.room_ids)))
+        if m is None or not rooms or a.exam_request_id:
+            return []
+        keys: list[tuple[Any, ...]] = [("course", a.day, rooms, m.course_id, a.start_period, a.end_period)]
+        if self._head_of is None:
+            members = (self.run.stats or {}).get("event_members") or {}
+            self._head_of = {int(x): int(head) for head, ms in members.items() for x in ms or []}
+        if m.id in self._head_of:
+            keys.append(("event", a.day, rooms, self._head_of[m.id]))
+        return keys
+
+    def joint_partners(self, a: Assignment) -> list[Assignment]:
+        """The other rows of the same joint lecture (one lesson listed once per programme): they sit in the same
+        rooms at the same time on purpose, so a move offers to take them along."""
+        if self._joint is None:
+            idx: dict[tuple[Any, ...], list[Assignment]] = defaultdict(list)
+            for row in self.rows:
+                for k in self._joint_keys(row):
+                    idx[k].append(row)
+            self._joint = idx
+        mine = self.meeting_of(a)
+        weeks = set(self.weeks_of(a))
+        out: dict[int, Assignment] = {}
+        for k in self._joint_keys(a):
+            for o in self._joint.get(k, []):
+                other = self.meeting_of(o)
+                if o.id == a.id or o.id in out or mine is None or other is None or other.id == mine.id:
+                    continue
+                if overlap(a.start_period, a.end_period, o.start_period, o.end_period) and weeks & set(
+                    self.weeks_of(o)
+                ):
+                    out[o.id] = o
+        return list(out.values())
 
     def room_blocks(self, rid: int) -> list[Block]:
         if self._blocks_by_room is None:
@@ -260,6 +300,7 @@ class RunContext:
     def set_rows(self, rows: list[Assignment]) -> None:
         self.rows = rows
         self._by_day = None
+        self._joint = None
 
     @property
     def exam(self) -> bool:
@@ -478,6 +519,7 @@ def _compact(ctx: RunContext, rows: list[Assignment], reasons: dict[int, list[st
                 reasons=reasons.get(a.id, []),
                 tags=[str(t) for t in a.tags or []],
                 needs_pc=bool(m and m.needs_pc),
+                joint=sorted(o.id for o in ctx.joint_partners(a)),
             )
         )
     return out
@@ -760,6 +802,8 @@ class Candidate:
     locked: bool = False
     current_rooms: list[int] = field(default_factory=list)
     exam_id: int | None = None
+    #: rows of one joint lecture moving together share this key: they sit in one room at one time on purpose
+    joint: int | None = None
 
 
 def _dates(ctx: RunContext, weeks: list[int], day: int) -> set[date]:
@@ -991,7 +1035,9 @@ def check_candidate(
                     )
                 )
     for o in others or []:
-        if o is c or o.day != c.day or not overlap(c.sp, c.ep, o.sp, o.ep) or not (set(o.weeks) & wset):
+        if o is c or (c.joint is not None and o.joint == c.joint):
+            continue
+        if o.day != c.day or not overlap(c.sp, c.ep, o.sp, o.ep) or not (set(o.weeks) & wset):
             continue
         if set(o.rooms) & set(c.rooms) and not ctx.exam:
             hard.append(
@@ -1130,9 +1176,53 @@ class PlannedMove:
         return sorted({w for _, ws in self.parts for w in ws})
 
 
+def with_joint_partners(ctx: RunContext, items: list[MoveItemIn]) -> tuple[list[MoveItemIn], dict[int, int]]:
+    """``items`` plus one move per partner of every item that asks for ``together`` (roadmap: a joint lecture moves as
+    one), and assignment id -> the first member's id of its joint lecture. A partner keeps its own length and its
+    offset to the class; one already in ``items``, or without a week in the scope, is not added."""
+    out = list(items)
+    group: dict[int, int] = {}
+    if not any(it.together for it in items):
+        return out, group
+    by_id = {a.id: a for a in ctx.rows}
+    # row id -> the move it already belongs to
+    taken = {a.id: b.id for it in items if (b := by_id.get(it.aid)) is not None for a in weekly_series(ctx, b)}
+    for it in items:
+        base = by_id.get(it.aid)
+        if base is None or not it.together:
+            continue
+        sp = it.start_period or base.start_period
+        ep = it.end_period or sp + (base.end_period - base.start_period)
+        for row in weekly_series(ctx, base):
+            for o in ctx.joint_partners(row):
+                own = {w for a in weekly_series(ctx, o) for w in ctx.weeks_of(a)}
+                if it.scope != "all" and not any(
+                    w == it.week or (it.scope == "from" and w > (it.week or 0)) for w in own
+                ):
+                    continue
+                head = group.setdefault(base.id, base.id)
+                if o.id in taken:
+                    group.setdefault(taken[o.id], head)
+                    continue
+                taken |= {a.id: o.id for a in weekly_series(ctx, o)}
+                group[o.id] = head
+                out.append(
+                    it.model_copy(
+                        update={
+                            "aid": o.id,
+                            "start_period": o.start_period + sp - base.start_period,
+                            "end_period": o.end_period + ep - base.end_period,
+                            "together": False,
+                        }
+                    )
+                )
+    return out, group
+
+
 def plan_moves(ctx: RunContext, items: list[MoveItemIn]) -> list[PlannedMove]:
     by_id = {a.id: a for a in ctx.rows}
     plans: list[PlannedMove] = []
+    items, joint_of = with_joint_partners(ctx, items)
     for it in items:
         base = by_id.get(it.aid)
         if base is None:
@@ -1177,6 +1267,7 @@ def plan_moves(ctx: RunContext, items: list[MoveItemIn]) -> list[PlannedMove]:
             locked=bool(base.is_locked),
             current_rooms=ints(base.room_ids),
             exam_id=base.exam_request_id,
+            joint=joint_of.get(base.id),
         )
         plans.append(
             PlannedMove(
@@ -1192,6 +1283,14 @@ def plan_moves(ctx: RunContext, items: list[MoveItemIn]) -> list[PlannedMove]:
         )
     moving_all = {m.id for p in plans for m, _ in p.parts}
     cands = [p.candidate for p in plans]
+    for p in plans:
+        # one joint lecture seats all its groups: the first member is checked with the sum, the others without a size
+        # (the same seats would be reported twice)
+        if p.candidate.joint == p.base.id:
+            mates = [c for c in cands if c.joint == p.base.id and c is not p.candidate]
+            p.candidate.size += sum(c.size for c in mates)
+            for c in mates:
+                c.size = 0
     for p in plans:
         p.candidate.moving = moving_all
         p.hard, p.soft = check_candidate(ctx, p.candidate, others=cands)

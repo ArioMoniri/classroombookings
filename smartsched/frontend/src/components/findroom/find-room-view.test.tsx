@@ -61,11 +61,11 @@ const ok = (results: unknown[], extra: Record<string, unknown> = {}) => ({
   summary: { rooms: results.length, free: results.filter((r) => (r as { status: string }).status === "free").length, dates: 1, open_dates: 1, text_tr: `${results.length} boş oda · 1/1 tarih açık`, text_en: "x" }, ...extra,
 });
 
-function mount() {
+function mount(locale: "tr" | "en" = "tr") {
   const user = userEvent.setup();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <I18nProvider initialLocale="tr"><FindRoomView /></I18nProvider>
+      <I18nProvider initialLocale={locale}><FindRoomView /></I18nProvider>
     </QueryClientProvider>,
   );
   return user;
@@ -276,5 +276,21 @@ describe("#91 the room link is a 44 × 44 target on touch (MOBILE.md M-02)", () 
     expect(ROOM_LINK_CLASS).toContain("pointer-coarse:min-h-11");
     expect(ROOM_LINK_CLASS).toContain("pointer-coarse:min-w-11");
     expect(ROOM_LINK_CLASS).not.toContain("justify-center");
+  });
+});
+
+describe("L242 what holds a busy room", () => {
+  const held = { ...row("A105", "A 105", 5, 60, "busy", "none"), busy_with: "Rezervasyon", busy_label: { tr: "Rezervasyon", en: "Booking" } };
+
+  it.each([["tr", "Rezervasyon"], ["en", "Booking"]] as const)("names the holder in %s", async (locale, word) => {
+    api.search.mockResolvedValue(ok([held]));
+    const user = mount(locale);
+    const date = screen.getByTestId("fr-date");
+    fireEvent.change(date, { target: { value: locale === "tr" ? "04.02.2027" : "2027-02-04" } });
+    fireEvent.blur(date);
+    await user.click(screen.getByTestId("fr-search"));
+    const card = await screen.findByTestId("fr-room-A105");
+    expect(card).toHaveTextContent(word);
+    if (locale === "en") expect(card).not.toHaveTextContent("Rezervasyon");
   });
 });

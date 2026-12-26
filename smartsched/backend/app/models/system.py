@@ -58,6 +58,16 @@ class User(Base):
     sessions_epoch: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
+class UserDepartment(Base):
+    """A further department of an account besides ``users.department_id`` (alembic 0053_user_departments); read by the
+    department secretary's scope only (``app/services/department_scope.py``)."""
+
+    __tablename__ = "user_departments"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    program_id: Mapped[int] = mapped_column(ForeignKey("programs.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
 class ImportJob(Base):
     __tablename__ = "import_jobs"
 
@@ -77,6 +87,20 @@ class ImportJob(Base):
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     actor: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
+
+class ImportUndo(Base):
+    """The journal of the last workbook import (alembic 0052_import_undo; ``app/services/import_undo.py``): one row at
+    most, replaced by the next import and removed by an undo. ``changes`` carries names from the workbook (KVKK)."""
+
+    __tablename__ = "import_undo"
+
+    job_id: Mapped[int] = mapped_column(ForeignKey("import_jobs.id", ondelete="CASCADE"), primary_key=True)
+    created: Mapped[int] = mapped_column(Integer)
+    updated: Mapped[int] = mapped_column(Integer)
+    deleted: Mapped[int] = mapped_column(Integer)
+    changes: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class CatalogAlias(Base):

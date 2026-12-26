@@ -11,7 +11,7 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import delete, select
@@ -25,6 +25,7 @@ from app.models import (
     Block,
     ConstraintRow,
     ExamRequest,
+    Holiday,
     Instructor,
     MeetingRequest,
     Room,
@@ -34,9 +35,10 @@ from app.models import (
     Term,
     Week,
 )
-from app.services import seasons
+from app.services import exam_windows, seasons
 from app.services.calendar import date_for, week_index_for_date
 from app.solver import model as sm
+from app.solver.datewindow import has_windows, settle, solve_dates
 from app.workers.queue import worker_id
 
 log = logging.getLogger(__name__)
@@ -78,7 +80,7 @@ def run_status(result: sm.SolverResult) -> str:
     return result.status
 
 
-def _unlocked_forbidden_tags(inp: sm.SolverInput) -> dict[int, frozenset[str]]:
+def unlocked_forbidden_tags(inp: sm.SolverInput) -> dict[int, frozenset[str]]:
     """Locked course events have their ``TIP`` ban cleared (the planner's room wins); a week segment
     moved out of the lock gets it back unless the planner's room itself is a medicine (TIP) room."""
     tip_rooms = {r.id for r in inp.rooms if "TIP" in r.tags}
@@ -92,6 +94,15 @@ def _unlocked_forbidden_tags(inp: sm.SolverInput) -> dict[int, frozenset[str]]:
 def _call_solver(
     inp: sm.SolverInput, progress: ProgressFn | None, choice: str = "auto", *, split_weeks: bool | None = None
 ) -> sm.SolverResult:
+    """Solve ``inp`` (exams with a date window on the calendar axis: ``app.solver.datewindow``)."""
+    if has_windows(inp):
+        return solve_dates(inp, lambda x: _solve(x, progress, choice, split_weeks=False))
+    return _solve(inp, progress, choice, split_weeks=split_weeks)
+
+
+def _solve(
+    inp: sm.SolverInput, progress: ProgressFn | None, choice: str = "auto", *, split_weeks: bool | None = None
+) -> sm.SolverResult:
     """Solve ``inp``.  With CP-SAT and multi-week events, term runs are solved in week segments
     (``app.solver.weeksplit``: a room blocked in some weeks only changes the room in those weeks; the
     planner's lock holds for the others); the result is translated back to the original event ids."""
@@ -101,7 +112,7 @@ def _call_solver(
     if split_weeks and fn.__module__ == CPSAT_MODULE and any(len(e.weeks) > 1 for e in inp.events):
         from app.solver.weeksplit import solve_segmented, to_original
 
-        res, split = solve_segmented(inp, unlocked_forbidden_tags=_unlocked_forbidden_tags(inp), rounds=1)
+        res, split = solve_segmented(inp, unlocked_forbidden_tags=unlocked_forbidden_tags(inp), rounds=1)
         out: sm.SolverResult = to_original(split, res)
         return out
     try:
@@ -132,6 +143,9 @@ MODE_DEFAULTS: dict[str, Any] = {
     # R4: a class larger than every suitable room that is free at its time may use several rooms of one
     # building (seats add up to its size); at most ``split_max_rooms`` rooms (run param, default 4)
     "split_large_classes": True,
+    # AS-19: the solver chooses the date and slot of exams that have a window instead of a date; off = they are
+    # left out as before.  Dated exams never move either way
+    "schedule_exam_dates": False,
 }
 SPLIT_MAX_ROOMS = 4
 
@@ -211,6 +225,33 @@ def _raw_horizon(run: ScheduleRun, term: Term) -> list[int]:
     if hp.get("weeks"):
         return [int(w) for w in hp["weeks"]]
     return list(range(1, (term.week_count or 14) + 1))
+
+
+#: ``run.stats`` key of the course requests whose start the solver chose (a duration, no start period)
+FLEXIBLE_STATS_KEY = "flexible_requests"
+#: ``run.stats`` key of the dated holidays inside the planned weeks: ``[[week, weekday, "2026-04-23", name], ...]``. A
+#: class does not meet on them: the bridge takes the week out of a fixed-day class's weeks, :func:`persist_result` out
+#: of the row of a class whose day the solver chose; every class that loses a date is named (``holiday_dates``)
+HOLIDAY_STATS_KEY = "holiday_dates"
+
+
+def closed_dates(run: ScheduleRun) -> set[tuple[int, int]]:
+    """(week, weekday) pairs of the dated holidays ``run`` planned around (empty for runs stored before)."""
+    raw = (run.stats or {}).get(HOLIDAY_STATS_KEY)
+    return {(int(x[0]), int(x[1])) for x in raw} if isinstance(raw, list) else set()
+
+
+def _holiday_diag(week: int, day: int, date_iso: str, name: str, event_ids: list[int]) -> dict[str, Any]:
+    n = len(event_ids)
+    return _bridge_diag(
+        event_ids,
+        f"{date_iso} (week {week}, day {day}) is a holiday ({name}): {n} class(es) do not meet on that date",
+        ["plan a make-up date for these classes, or correct the holiday in the calendar"],
+        "holiday_dates",
+        [],
+        {"week": week, "day": day, "date": date_iso, "name": name},
+        severity="info",
+    )
 
 
 #: ``run.stats`` key of the weeks the bridge planned (AS-02): the horizon after the week-kind filter
@@ -616,6 +657,112 @@ def _years(values: list[Any] | None, single: Any) -> list[int]:
     return out
 
 
+#: a class without a start time is placed inside the teaching day of its programme: day programmes end by 18:00,
+#: evening programmes start at 17:00 (a class longer than that window may use the whole day)
+FLEX_DAY_END = time(18, 0)
+FLEX_EVENING_START = time(17, 0)
+
+
+def flexible_window(evening: bool, duration: int) -> tuple[int, int]:
+    """(earliest start, latest end) in periods for a class whose start the solver chooses."""
+    from app.importers.normalize import PERIODS
+
+    inside = [p.index for p in PERIODS if (p.start >= FLEX_EVENING_START if evening else p.end <= FLEX_DAY_END)]
+    if not inside or inside[-1] - inside[0] + 1 < duration:
+        return 1, len(PERIODS)
+    return inside[0], inside[-1]
+
+
+def merge_flexible_lectures(
+    events: list[sm.Event], members: dict[int, list[int]], keys: Mapping[int, tuple[Any, ...]]
+) -> list[sm.Event]:
+    """Time-flexible requests that describe one lecture (the same course, section label, instructors and length listed
+    once per programme; ``keys``) become one event, so the solver does not teach it twice.  Two weekly meetings of one
+    section have different keys and stay apart."""
+    groups: dict[tuple[Any, ...], list[sm.Event]] = defaultdict(list)
+    for e in events:
+        if e.id in keys:
+            groups[keys[e.id]].append(e)
+    merged: dict[int, sm.Event | None] = {}
+    for evs in groups.values():
+        if len(evs) < 2:
+            continue
+        evs.sort(key=lambda e: e.id)
+        head = evs[0]
+        merged.update({e.id: None for e in evs[1:]})
+        merged[head.id] = replace(
+            head,
+            size=sum(e.size for e in evs),
+            weeks=frozenset().union(*(e.weeks for e in evs)),
+            required_tags=frozenset().union(*(e.required_tags for e in evs)),
+            forbidden_tags=frozenset.intersection(*(e.forbidden_tags for e in evs)),
+            earliest_start=min(e.earliest_start for e in evs),
+            latest_end=max(e.latest_end for e in evs),
+            preferred_room_ids=tuple(dict.fromkeys(r for e in evs for r in e.preferred_room_ids)),
+            preferred_building=next((e.preferred_building for e in evs if e.preferred_building), None),
+            cohort_keys=frozenset().union(*(e.cohort_keys for e in evs)),
+        )
+        members[head.id] = [m for e in evs for m in members.pop(e.id, [e.id])]
+    return [m for e in events if (m := merged.get(e.id, e)) is not None]
+
+
+def _open_exam_diags(found: exam_windows.OpenExams) -> list[dict[str, Any]]:
+    """What the solver chooses, and the exams it cannot plan because nobody gave them a window."""
+    out = []
+    if found.windows:
+        ids = found.request_ids()
+        out.append(
+            _bridge_diag(
+                sorted(found.windows),
+                f"{len(ids)} exam(s) have no fixed date and time: the solver chooses them (an exam without times takes "
+                f"{found.usual} periods, the usual length of the term)",
+                ["write the date and the time of an exam in the planning list to fix it"],
+                "exam_dates",
+                [],
+                {"request_ids": ids, "usual": found.usual},
+                severity="info",
+            )
+        )
+    if found.without:
+        out.append(
+            _bridge_diag(
+                found.without,
+                f"{len(found.without)} exam(s) have no date and no window with a free day: not planned",
+                ["set the exam period in the studio, or write a date or a date range in the planning list"],
+                "exam_no_window",
+                [],
+                {"request_ids": found.without},
+                severity="warning",
+            )
+        )
+    return out
+
+
+def _made_by_edit(run: ScheduleRun) -> bool:
+    """A child run of a fix button, a moderation re-solve or a chat edit: the parent's exam dates stand."""
+    return bool({"fix", "moderation", "edited_from"} & set(run.stats or {})) or "moderation" in (run.params or {})
+
+
+async def _settle_exam_dates(
+    session: AsyncSession, run: ScheduleRun, events: list[sm.Event], members: dict[int, list[int]]
+) -> list[sm.Event]:
+    """Exams whose date the solver chose keep it in everything that reads or edits the finished run."""
+    from app.schemas.runs import TERMINAL_STATUSES
+
+    source = run.id if run.status in TERMINAL_STATUSES else run.parent_run_id if _made_by_edit(run) else None
+    if source is None:
+        return events
+    q = select(Assignment).where(Assignment.run_id == source, Assignment.archived.is_(False)).order_by(Assignment.id)
+    head_of = {m: h for h, ms in members.items() for m in ms}
+    at: dict[int, sm.Assignment] = {}
+    for a in (await session.execute(q)).scalars():
+        if (head := head_of.get(a.exam_request_id or 0)) is not None and a.weeks:
+            now = sm.Assignment(head, a.day, a.start_period, a.end_period, (), frozenset(a.weeks), a.date)
+            if head not in at or a.start_period < at[head].start:
+                at[head] = now
+    return settle(events, at.values())
+
+
 async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[sm.SolverInput, dict[int, list[int]]]:
     """Return (SolverInput, event_id -> request ids) for ``run``; exam cohorts are merged by merge_key."""
     term = await session.get(Term, run.term_id)
@@ -637,6 +784,15 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
         HORIZON_STATS_KEY: list(weeks),
         **({"horizon_skipped_weeks": skipped} if skipped else {}),
     }
+
+    holiday_rows = list((await session.execute(select(Holiday).where(Holiday.term_id == term.id))).scalars())
+    closed = {
+        k: v for k, v in sorted(seasons.holiday_dates(term, weeks_rows, holiday_rows).items()) if k[0] in week_set
+    }
+    run.stats = {k: v for k, v in run.stats.items() if k != HOLIDAY_STATS_KEY}
+    if closed and not exam:
+        run.stats[HOLIDAY_STATS_KEY] = [[w, d, dt.isoformat(), name] for (w, d), (dt, name) in closed.items()]
+    holiday_lost: dict[tuple[int, int], list[int]] = {k: [] for k in closed}  # requests that lose that date
 
     rooms_db = (
         (await session.execute(select(Room).where(Room.is_bookable.is_(True)).order_by(Room.code))).scalars().all()
@@ -719,7 +875,10 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
             )
         )
         sizes = SizeFallback()
-        flexible: list[int] = []  # time-flexible requests (duration, no start): not placed yet, reported
+        flexible: list[int] = []  # time-flexible requests (a duration, no start): the solver chooses the slot
+        flexible_keys: dict[int, tuple[Any, ...]] = {}  # request id -> the lecture it lists (merge_flexible_lectures)
+        section_of: dict[int, int] = {}
+        flexible_nth: Counter[tuple[int, int]] = Counter()  # (section, duration) -> meetings seen
         for cid, pid, cy, cys, enr in (
             await session.execute(
                 select(
@@ -733,20 +892,28 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
         ).all():
             sizes.add(cid, pid, _years(cys, cy), int(enr or 0))
         for mr in (await session.execute(q)).scalars():
-            if mr.start_period is None or mr.end_period is None:
-                if mr.duration_periods:
-                    # TODO(P19-C4 time-flexible requests): a request with ``duration_periods`` and no start needs a
-                    # flexible-start event (``fixed_start=None`` + ``earliest_start`` / ``latest_end``); the joint
-                    # lecture merge, the lock carry and planner_check all assume a fixed start today. Until then it
-                    # is reported (``flexible_start``), never dropped silently.
-                    flexible.append(mr.id)
+            free_start = mr.start_period is None or mr.end_period is None
+            if mr.start_period is not None and mr.end_period is not None:
+                duration = mr.end_period - mr.start_period + 1
+            elif mr.duration_periods:
+                duration = int(mr.duration_periods)  # a length and no start: the solver chooses the slot
+            else:
                 continue
+            first = int(mr.start_period or 1)  # read only for a fixed start
+            last = first + duration - 1
+            section_of[mr.id] = mr.section_id
             ev_weeks = frozenset(int(w) for w in (mr.weeks or weeks) if int(w) in week_set)
             if not ev_weeks:
                 continue
             sec = mr.section
             days = [int(d) for d in (mr.days or [])] or ([mr.day] if mr.day else [])
             fixed_day = mr.day if mr.day else (days[0] if len(days) == 1 else None)
+            off = {w for w in ev_weeks if (w, fixed_day) in closed}
+            for w in off:
+                holiday_lost[(w, fixed_day or 0)].append(mr.id)
+            ev_weeks -= off
+            if not ev_weeks:
+                continue  # every date of the class in this run is a holiday (named in the ``holiday_dates`` note)
             tags = {str(t) for t in (mr.requested_tags or [])}
             if "TIP" in tags:
                 tip_requested.add(mr.id)
@@ -756,7 +923,7 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                 forbidden_tags = frozenset({"TIP"})
             locked = None
             definitive, outside = split_definitive(mr.definitive_room_ids or [])
-            is_locked = mr.status == "LOCKED" and bool(definitive or outside) and bool(fixed_day)
+            is_locked = mr.status == "LOCKED" and bool(definitive or outside) and bool(fixed_day) and not free_start
             if is_locked:
                 planner_locked.add(mr.id)
                 if set(definitive) & tip_room_ids:
@@ -765,9 +932,7 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
             preferred = [int(x) for x in (mr.requested_room_ids or []) if int(x) in room_ids]
             if is_locked and definitive_mode == "lock":
                 if definitive:
-                    locked = sm.Assignment(
-                        mr.id, fixed_day or 1, mr.start_period, mr.end_period, tuple(definitive), ev_weeks
-                    )
+                    locked = sm.Assignment(mr.id, fixed_day or 1, first, last, tuple(definitive), ev_weeks)
                     forbidden_tags = frozenset()
                 else:
                     # the planner's room is outside the room pool (lab/office without capacity): the
@@ -782,7 +947,7 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                 needs_room = False
                 outside_pool[mr.id] = outside
             if is_locked and outside:
-                outside_slots.append((mr.id, outside, fixed_day, mr.start_period, mr.end_period, ev_weeks))
+                outside_slots.append((mr.id, outside, fixed_day, first, last, ev_weeks))
             size = int(sec.enrolment or mr.requested_capacity or 0)
             if size <= 0:
                 size, source = sizes.size_for(sec.course_id, sec.program_id, _years(sec.class_years, sec.class_year))
@@ -807,17 +972,28 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                 if si.instructor_id in ghost_instructors:
                     not_person[mr.id].append(ghost_instructors[si.instructor_id])
             label = f"{sec.course.display_code}{' §' + sec.label if sec.label else ''}"
+            earliest, latest = 1, 18
+            if free_start:
+                flexible.append(mr.id)
+                earliest, latest = flexible_window(bool(sec.program and sec.program.is_evening), duration)
+                nth = flexible_nth[(sec.id, duration)]
+                flexible_nth[(sec.id, duration)] += 1
+                if instr:
+                    flexible_keys[mr.id] = (sec.course_id, sec.label, instr, duration, tuple(sorted(days)), nth)
+                preferred = list(dict.fromkeys([*definitive, *preferred]))
             events.append(
                 sm.Event(
                     id=mr.id,
                     kind="course",
                     label=label,
                     size=size,
-                    duration=mr.end_period - mr.start_period + 1,
+                    duration=duration,
                     weeks=ev_weeks,
                     fixed_day=fixed_day,
-                    fixed_start=mr.start_period,
+                    fixed_start=None if free_start else mr.start_period,
                     allowed_days=frozenset(days or [1, 2, 3, 4, 5]),
+                    earliest_start=earliest,
+                    latest_end=latest,
                     required_tags=required_tags,
                     forbidden_tags=forbidden_tags,
                     preferred_room_ids=tuple(preferred),
@@ -830,7 +1006,15 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                 )
             )
             members[mr.id] = [mr.id]
+        if flexible:
+            # the meetings of one section never overlap, also when it has no programme and no instructor to say so
+            loose = {section_of[r] for r in flexible}
+            events = [
+                replace(e, cohort_keys=e.cohort_keys | {f"SEC:{section_of[e.id]}"}) if section_of[e.id] in loose else e
+                for e in events
+            ]
         if run_mode(params, "merge_joint_lectures"):
+            events = merge_flexible_lectures(events, members, flexible_keys)
             events, merged = merge_joint_lectures(
                 events,
                 members,
@@ -860,17 +1044,19 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                         severity="info",
                     )
                 )
+        run.stats = {k: v for k, v in (run.stats or {}).items() if k != FLEXIBLE_STATS_KEY}
         if flexible:
+            run.stats[FLEXIBLE_STATS_KEY] = sorted(flexible)
+            event_of = {m: h for h, ms in members.items() for m in ms}
             bridge_diags.append(
                 _bridge_diag(
-                    sorted(flexible),
-                    f"{len(flexible)} time-flexible request(s) (a duration, no start period) are not placed by this "
-                    "solver version",
-                    ["give them a day and a start period, or wait for flexible-start placement"],
+                    sorted({event_of.get(r, r) for r in flexible}),
+                    f"{len(flexible)} class(es) have a length but no start time: the solver chooses the slot",
+                    ["give a class a day and a start period to fix its time"],
                     "flexible_start",
                     [],
                     {"request_ids": sorted(flexible)},
-                    severity="warning",
+                    severity="info",
                 )
             )
     else:
@@ -881,19 +1067,50 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
         )
         groups: dict[str, list[ExamRequest]] = defaultdict(list)
         exam_sizes = SizeFallback()
-        for ex in (await session.execute(qe)).scalars():
+        run.stats = {k: v for k, v in (run.stats or {}).items() if k != exam_windows.STATS_KEY}
+        exam_rows = list((await session.execute(qe)).scalars())
+        open_exams = exam_windows.OpenExams()
+        if run_mode(params, "schedule_exam_dates"):
+            open_exams = exam_windows.plan(
+                exam_rows,
+                params,
+                {
+                    h.date_start + timedelta(days=i)
+                    for h in holiday_rows
+                    for i in range((h.date_end - h.date_start).days + 1)
+                },
+                lambda d: week_index_for_date(term, d, list(weeks_rows)),
+                week_set if run.horizon != "TERM" and params.get("strict_horizon", True) else None,
+                flexible_window,
+            )
+            bridge_diags.extend(_open_exam_diags(open_exams))
+        open_ids = set(open_exams.request_ids())
+        if open_ids:
+            run.stats[exam_windows.STATS_KEY] = open_exams.stats()
+        for ex in exam_rows:
             exam_sizes.add(ex.course_code, ex.program_id, _years(ex.class_years, ex.class_year), int(ex.enrolment or 0))
+            if ex.id in open_ids:
+                continue
             if ex.date is None or ex.start_period is None or ex.end_period is None:
                 continue
             groups[ex.merge_key or f"single:{ex.id}"].append(ex)
+        for head_id, rows in open_exams.groups.items():
+            groups[f"open:{head_id}"] = rows
+            extra_weeks |= {w for w, _d in open_exams.windows[head_id].dates} - week_set
         for rows in groups.values():
             head = min(rows, key=lambda r: r.id)
-            head_date, head_start = head.date, head.start_period
-            assert head_date is not None and head_start is not None
+            window = open_exams.windows.get(head.id)
+            if window is not None:
+                head_date, head_start = window.dates[0][1], window.start or window.earliest
+            else:
+                assert head.date is not None and head.start_period is not None
+                head_date, head_start = head.date, head.start_period
             # the group spans its rows' periods (the end time is the latest of the group, MINOR)
             head_end = max(int(r.end_period or head_start) for r in rows)
             first_start = min(int(r.start_period or head_start) for r in rows)
-            week = week_index_for_date(term, head_date, list(weeks_rows))
+            if window is not None:
+                first_start, head_end = head_start, head_start + window.duration - 1
+            week = week_index_for_date(term, head_date, list(weeks_rows)) if window is None else window.dates[0][0]
             if week is None:
                 week = weeks[0]
             if week not in week_set:
@@ -912,7 +1129,7 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                 tip_requested.add(head.id)
             # the planner's rooms are those of the LOCKED rows; a mixed locked/unlocked group sits in them
             # (MINOR: the locked rooms were lost when one row of the group was not locked)
-            locked_rows = [r for r in rows if r.status == "LOCKED" and r.definitive_room_ids]
+            locked_rows = [r for r in rows if r.status == "LOCKED" and r.definitive_room_ids and window is None]
             definitive, outside = split_definitive([x for r in locked_rows for x in (r.definitive_room_ids or [])])
             locked = None
             exam_needs_room = True
@@ -978,10 +1195,16 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                     size=size,
                     duration=head_end - first_start + 1,
                     weeks=frozenset({week}),
-                    fixed_day=head_date.isoweekday(),
-                    fixed_start=first_start,
-                    allowed_days=frozenset({head_date.isoweekday()}),
-                    fixed_date=head_date,
+                    **(
+                        window.event_fields()
+                        if window is not None
+                        else {
+                            "fixed_day": head_date.isoweekday(),
+                            "fixed_start": first_start,
+                            "allowed_days": frozenset({head_date.isoweekday()}),
+                            "fixed_date": head_date,
+                        }
+                    ),
                     required_tags=frozenset({"PC"} & tags),
                     forbidden_tags=frozenset() if "TIP" in tags or locked or tip_ok else frozenset({"TIP"}),
                     preferred_room_ids=tuple(exam_preferred),
@@ -1004,6 +1227,8 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
             for r in rows:
                 if r.instructor_text and non_person_reason(r.instructor_text) is not None:
                     not_person[r.id].append(r.instructor_text)
+        if open_ids:
+            events = await _settle_exam_dates(session, run, events, members)
 
     head_of = {m: h for h, ms in members.items() for m in ms}
     labels = {e.id: e.label for e in events}
@@ -1087,6 +1312,13 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
             )
         )
 
+    if not exam:
+        for (w, d), rids in holiday_lost.items():
+            if rids:
+                dt, name = closed[(w, d)]
+                lost_ids = sorted({head_of.get(r, r) for r in rids})
+                bridge_diags.append(_holiday_diag(w, d, dt.isoformat(), name, lost_ids))
+
     if outside_slots:
         bridge_diags.extend(_outside_pool_overlaps(outside_slots, head_of, labels, all_rooms, exam))
 
@@ -1142,6 +1374,10 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
         .scalars()
         .all()
     )
+    # "same room as" names request ids only: a course list's rule never reaches the term's exam run (its ids may be
+    # exam ids there); the other kinds filter ``kinds`` themselves (``select_events``)
+    run_kind = "exam" if exam else "course"
+    cons = [c for c in cons if c.kind != "same_room_group" or run_kind in ((c.params or {}).get("kinds") or [run_kind])]
     inherited_rules = await inherited_run_rules(session, run)
     if inherited_rules:
         cons.extend(inherited_rules)
@@ -1307,7 +1543,7 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
         time_limit_s=float(params.get("time_limit_s", 60.0)),
         seed=seed,
         workers=solver_workers(params),
-        weights=dict(eff.overrides),
+        weights={**(exam_windows.WEIGHTS if exam and exam_windows.STATS_KEY in run.stats else {}), **eff.overrides},
         trust_locked_rooms=run_mode(params, "trust_locked_rooms"),
         fixed_conflicts_as_warnings=run_mode(params, "fixed_conflicts_as_warnings"),
         best_effort=run_mode(params, "best_effort"),
@@ -1825,6 +2061,8 @@ async def persist_result(
     outside = {int(k): [int(r) for r in v] for k, v in (stats_in.get("outside_pool_rooms") or {}).items()}
     merged_ids = {m for a in result.assignments for m in members.get(a.event_id, []) if len(members[a.event_id]) > 1}
     info = await _member_rows(session, exam, merged_ids)
+    off_dates = closed_dates(run)
+    off_events: dict[tuple[int, int], set[int]] = defaultdict(set)
     for a in result.assignments:
         if not a.room_ids and a.event_id in outside:
             # the planner's room outside the pool (kept, not checked by the solver)
@@ -1832,7 +2070,12 @@ async def persist_result(
         for req_id, start, end, rooms, req_weeks in _member_placements(
             a, members.get(a.event_id, [a.event_id]), info, outside
         ):
-            weeks = sorted(req_weeks)
+            off = {w for w in req_weeks if (w, a.day) in off_dates}
+            for w in off:  # a class whose day the solver chose: it does not meet on a holiday
+                off_events[(w, a.day)].add(a.event_id)
+            weeks = sorted(req_weeks - off)
+            if not weeks:
+                continue
             session.add(
                 Assignment(
                     run_id=run.id,
@@ -1854,6 +2097,17 @@ async def persist_result(
     run.soft_score = result.soft_score
     run.objective_value = float(sum(result.objective_breakdown.values())) if result.objective_breakdown else None
     bridge_diags = list(stats_in.pop("bridge_diagnoses", None) or [])
+    for w, dy, date_iso, name in stats_in.get(HOLIDAY_STATS_KEY) or []:
+        moved_off = off_events.get((int(w), int(dy)))
+        if not moved_off:
+            continue
+        for i, bd in enumerate(bridge_diags):
+            if bd.get("code") == "holiday_dates" and (bd["params"]["week"], bd["params"]["day"]) == (w, dy):
+                ids_all = sorted({*(int(x) for x in bd["event_ids"]), *moved_off})
+                bridge_diags[i] = _holiday_diag(w, dy, date_iso, name, ids_all)
+                break
+        else:
+            bridge_diags.append(_holiday_diag(w, dy, date_iso, name, sorted(moved_off)))
     run.stats = {
         **stats_in,
         **result.stats,
@@ -1955,11 +2209,12 @@ async def persist_result(
     # round-1 R1-M-04: one verdict for the card, the report and the API, from the planner-level check of the rows
     # just stored (never a sentence the numbers contradict); a planner-level violation lowers the hard score
     try:
-        from app.services import run_truth
+        from app.services import publish_guard, run_truth
         from app.services.planner_check import check_run
 
         await session.flush()
         check = await check_run(session, run)
+        await publish_guard.inherit_overrides(session, run, check)
         truth = run_truth.build(run, check, status=new_status)
         run.stats["planner_check"] = check.summary()
         run.stats["truth"] = truth

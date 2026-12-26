@@ -10,7 +10,7 @@ const columns: GridColumn[] = model.rooms.map((r) => ({ key: `r${r.id}`, room: r
 const colIndex = new Map(columns.map((c, i) => [c.room, i]));
 
 function renderGrid({ readOnly = false }: { readOnly?: boolean } = {}) {
-  const props = { onOpen: vi.fn(), onCreate: vi.fn(), onSelect: vi.fn(), onMove: vi.fn(), onAnnounce: vi.fn() };
+  const props = { onOpen: vi.fn(), onCreate: vi.fn(), onSelect: vi.fn(), onMove: vi.fn(), onAnnounce: vi.fn(), onMenu: vi.fn() };
   render(
     <I18nProvider initialLocale="en">
       <TimeGrid
@@ -57,6 +57,19 @@ describe("TimeGrid keyboard (admin persona M-16)", () => {
     fireEvent.keyDown(chip, { key: " " });
     expect(p.onAnnounce).toHaveBeenCalledWith(expect.stringContaining("MAT 101 §2"));
   });
+});
+
+it("⇧F10 and the menu key open the class menu, on a class only", () => {
+  const p = renderGrid();
+  const chip = screen.getByRole("button", { name: "MAT 101 §2" });
+  chip.focus();
+  fireEvent.keyDown(chip, { key: "F10", shiftKey: true });
+  expect(p.onMenu).toHaveBeenCalledWith(expect.objectContaining({ a: expect.objectContaining({ id: 9 }) }), { x: expect.any(Number), y: expect.any(Number) });
+  p.onMenu.mockClear();
+  fireEvent.keyDown(screen.getByTestId("time-grid"), { key: "Home" });
+  fireEvent.keyDown(screen.getByTestId("time-grid"), { key: "PageUp" });
+  fireEvent.keyDown(screen.getByTestId("time-grid"), { key: "ContextMenu" });
+  expect(p.onMenu).not.toHaveBeenCalled();
 });
 
 // owner report 2026-11-02 ("Çizelge'de rezerve edemiyorum; + çalışmıyor"): a free cell shows a "+" on hover, but a

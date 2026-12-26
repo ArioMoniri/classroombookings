@@ -545,7 +545,9 @@ export function MyRequests() {
   const fmt = useBookingFormat();
   const roomRequests = useMyRoomRequests();
   const hasRoomRequests = (roomRequests.data?.length ?? 0) > 0;
-  const linked = me.data ? me.data.instructor_id !== null : null;
+  // a department secretary has no classes of their own: the page shows the classes of their departments instead
+  const dept = me.data?.visibility === "department";
+  const linked = me.data ? me.data.instructor_id !== null || dept : null;
   // #63: Taleplerim opens on the person's default term, not the active one (on 23 Dec the active Bahar 2027 had none of
   // her Güz classes and hid her pending wish). The two fallback reads run only while /moderation/me lacks the fields.
   const needFallback = Boolean(linked && me.data && !(me.data.terms ?? []).length);
@@ -606,11 +608,13 @@ export function MyRequests() {
         )}
       </div>
     ) : null;
-  const own = me.data?.instructor_id ?? ownInstructorId(items);
+  const own = dept ? null : (me.data?.instructor_id ?? ownInstructorId(items));
   // #127: a placed class opens on the timetable: a planner's calendar on the teacher's own week, or Derslerim for an
   // academician (/timetable needs planning.view). An unplaced class is on neither, so it offers nothing to open.
   const classHref = (m: Matching): string | null => {
     if (!m.assigned) return null;
+    // a secretary has neither the board nor classes of their own to open
+    if (dept) return null;
     if (!can("planning.view")) return "/my-classes";
     const p = new URLSearchParams({ lens: "week", day: String(m.assigned.day) });
     if (own) p.set("subject", `instructor:${own}`);
@@ -647,12 +651,12 @@ export function MyRequests() {
   return (
     <div className="flex flex-col gap-3" data-testid="my-requests">
       <PageHeader
-        title={t("moderation.mine.title")}
-        subtitle={[termName, me.data?.instructor ? [me.data.instructor.title, me.data.instructor.full_name].filter(Boolean).join(" ") : null].filter(Boolean).join(" · ")}
+        title={t(dept ? "moderation.mine.titleDept" : "moderation.mine.title")}
+        subtitle={[termName, dept ? me.data?.departments.join(", ") : me.data?.instructor ? [me.data.instructor.title, me.data.instructor.full_name].filter(Boolean).join(" ") : null].filter(Boolean).join(" · ")}
         actions={
-          own && linked ? (
+          (own || dept) && linked ? (
             <>
-              <Button variant="outline" render={<Link href={`/moderation/people/${own}`} />} nativeButton={false} data-testid="mine-history">{t("moderation.mine.history")}</Button>
+              {dept ? null : <Button variant="outline" render={<Link href={`/moderation/people/${own}`} />} nativeButton={false} data-testid="mine-history">{t("moderation.mine.history")}</Button>}
               {canWish ? (
                 <Button onClick={() => setWishFor([])} data-testid="wish-open">
                   <Plus aria-hidden />
@@ -664,7 +668,7 @@ export function MyRequests() {
         }
       />
       <RoomRequests fmt={fmt} testId="my-room-requests" openInBookings />
-      {hasRoomRequests && linked ? <SectionTitle id="mine-courses">{t("moderation.mine.courses")}</SectionTitle> : null}
+      {hasRoomRequests && linked ? <SectionTitle id="mine-courses">{t(dept ? "moderation.mine.titleDept" : "moderation.mine.courses")}</SectionTitle> : null}
       {termSwitch}
       {me.isLoading ? (
         <ConsoleSkeleton />
@@ -683,7 +687,7 @@ export function MyRequests() {
       ) : !q.data ? (
         <ConsoleSkeleton />
       ) : items.length === 0 ? (
-        <EmptyState data-testid="mine-empty-term" title={termOptions.length > 1 ? t("moderation.mine.noClassesInTerm") : t("moderation.mine.emptyTitle")} description={t("moderation.mine.empty", { term: termName })} actions={<Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href="/reserve" />} nativeButton={false} data-testid="mine-empty-reserve">{t("moderation.mine.emptyReserve")}</Button>} />
+        <EmptyState data-testid="mine-empty-term" title={termOptions.length > 1 ? t("moderation.mine.noClassesInTerm") : t("moderation.mine.emptyTitle")} description={t(dept ? "moderation.mine.emptyDept" : "moderation.mine.empty", { term: termName })} actions={<Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href="/reserve" />} nativeButton={false} data-testid="mine-empty-reserve">{t("moderation.mine.emptyReserve")}</Button>} />
       ) : (
         <>
           {canWish ? <p className="type-footnote text-label-2">{t("moderation.wish.mine.rowHint")}</p> : null}
@@ -725,7 +729,7 @@ export function MyRequests() {
         </>
       )}
       {linked && me.data?.can_add_preference ? <MyWishes termId={termId} /> : null}
-      {canWish ? <WishSheet open={wishFor !== null} onOpenChange={(o) => !o && setWishFor(null)} classes={items} initial={wishFor ?? []} /> : null}
+      {canWish ? <WishSheet open={wishFor !== null} onOpenChange={(o) => !o && setWishFor(null)} classes={items} initial={wishFor ?? []} department={dept} /> : null}
     </div>
   );
 }

@@ -331,22 +331,28 @@ def _free_on(occ: list[bsvc.Held], s: int, e: int) -> bsvc.Held | None:
     return next((h for h in occ if h.overlaps(s, e)), None)
 
 
-async def _busy_label(session: AsyncSession, access: Access, held: bsvc.Held, room: Room) -> str:
+async def _busy_label(session: AsyncSession, access: Access, held: bsvc.Held, room: Room) -> dict[str, str]:
+    """What holds the room, as a TR/EN pair like the reasons (a course code or a person's name is the same in both)."""
     if held.kind != "booking":
-        return held.label or ("Ders" if held.kind == "timetable" else "Blok")
+        if held.label:
+            return _reason(held.label, held.label)
+        return _reason("Ders", "Class") if held.kind == "timetable" else _reason("Blok", "Block")
     b = await session.get(Booking, held.ref_id)
     if b is None:
-        return "Rezervasyon"
-    parts = ["Rezervasyon" if b.status == BOOKED else "Onay bekleyen talep"]
+        return _reason("Rezervasyon", "Booking")
+    what = (
+        _reason("Rezervasyon", "Booking") if b.status == BOOKED else _reason("Onay bekleyen talep", "Pending request")
+    )
+    who: list[str] = []
     if bsvc.can_view_user(access, b, room):
         u = await session.get(User, b.user_id) if b.user_id else None
         if u is not None:
-            parts.append(u.full_name or u.username or u.email or "")
+            who.append(u.full_name or u.username or u.email or "")
         if b.department_id:
             dep = await session.get(Program, b.department_id)
             if dep is not None:
-                parts.append(dep.name)
-    return " · ".join(p for p in parts if p)
+                who.append(dep.name)
+    return {lang: " · ".join(p for p in (word, *who) if p) for lang, word in what.items()}
 
 
 class _SlotPeriods:
@@ -669,12 +675,12 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
                     "Your request is waiting: the slot is yours until the approvers decide",
                 ),
             )
-        busy_with = None
+        busy_with: dict[str, str] | None = None
         if status in ("busy", "partial"):
             first_held = next(h for h in per.values() if h is not None)
             busy_with = await _busy_label(session, access, first_held, r)
             if status == "busy":
-                reasons.insert(0, _reason(f"Dolu: {busy_with}", f"Busy: {busy_with}"))
+                reasons.insert(0, _reason(f"Dolu: {busy_with['tr']}", f"Busy: {busy_with['en']}"))
         item: dict[str, Any] = {
             "room_id": r.id,
             "code": r.code,
@@ -690,7 +696,8 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
             "end_period": start + dur - 1,
             "reason": reasons[0] if reasons else _reason("Uygun", "Fits"),
             "reasons": reasons,
-            "busy_with": busy_with,
+            "busy_with": busy_with["tr"] if busy_with else None,
+            "busy_label": busy_with,
             "fit": {"waste_pct": round(waste * 100) if waste is not None else None, "score": round(score, 4)},
             "free_dates": free_n,
             "open_dates": len(per),

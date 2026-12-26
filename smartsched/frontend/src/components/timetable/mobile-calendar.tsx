@@ -16,6 +16,7 @@ import { dayName, formatDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { AgendaLens } from "./agenda-lens";
 import { SubjectPicker } from "./capsule-toolbar";
+import { EventMenu, eventIn, useEventMenu } from "./event-menu";
 import { MonthHeat, TermHeat } from "./heat-lenses";
 import { MoveDialog, scopedRoomName } from "./move-dialog";
 import { TimeGrid, type GridColumn } from "./time-grid";
@@ -76,6 +77,7 @@ export function MobileCalendar(p: MobileCalendarProps) {
   const [open, setOpen] = useState<CalEvent | null>(null);
   const [moving, setMoving] = useState<CalEvent | null>(null);
   const [metric, setMetric] = useState<HeatMetric>("occupancy");
+  const { menu, openAt: openMenu, close: closeMenu, handlers: menuHandlers } = useEventMenu((aid, room) => eventIn(p.model, aid, room));
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const subjectKeep = (e: CalEvent) => {
     const s = p.subject;
@@ -167,12 +169,12 @@ export function MobileCalendar(p: MobileCalendarProps) {
               </Button>
             ) : null}
           </div>
-          <div className="relative min-h-[60dvh] flex-1">
+          <div className="relative min-h-[60dvh] flex-1" {...menuHandlers}>
             {mode === "list" ? (
               <AgendaLens model={p.model} events={dayEvents} days={[p.day]} dates={p.dates} todayIso={p.now.iso} nowMin={p.now.minutes} selection={p.selection} onSelect={p.onSelect} onOpen={(ev) => setOpen(ev)} compact emptyLabel={p.filterCount ? t("calendar.empty.filtered") : t("calendar.agenda.empty")} />
             ) : p.subject ? (
               <div className="absolute inset-0">
-                <TimeGrid model={p.model} mask={1 << (p.week - 1)} columns={columns} colW={Math.max(240, typeof window !== "undefined" ? window.innerWidth - 72 : 300)} rowH={rowHeightFor(3)} events={dayEvents} colOf={() => 0} blocks={room !== null ? blocksOf(p.model, p.week, p.day).filter((b) => b.room === room) : []} blockCol={() => 0} bookings={[]} bookingCol={() => 0} selection={p.selection} onSelect={p.onSelect} onSelectMany={() => undefined} onOpen={(ev) => setOpen(ev)} onMove={() => undefined} onCreate={() => undefined} onResize={() => undefined} onAnnounce={() => undefined} readOnly nowMin={p.dates[p.day - 1] === p.now.iso ? p.now.minutes : null} nowCols={p.dates[p.day - 1] === p.now.iso ? [0] : []} gridLabel={t("calendar.timelineLabel", { day: dayName(p.day, locale) })} headerH={48} line2={(e) => `${p.model.roomById.get(e.room)?.name ?? ""} · ${e.a.size}/${roomCap(p.model, p.model.roomById.get(e.room))}`} ariaFor={(e) => e.a.label} />
+                <TimeGrid model={p.model} mask={1 << (p.week - 1)} columns={columns} colW={Math.max(240, typeof window !== "undefined" ? window.innerWidth - 72 : 300)} rowH={rowHeightFor(3)} events={dayEvents} colOf={() => 0} blocks={room !== null ? blocksOf(p.model, p.week, p.day).filter((b) => b.room === room) : []} blockCol={() => 0} bookings={[]} bookingCol={() => 0} selection={p.selection} onSelect={p.onSelect} onSelectMany={() => undefined} onOpen={(ev) => setOpen(ev)} onMove={() => undefined} onCreate={() => undefined} onResize={() => undefined} onMenu={openMenu} onAnnounce={() => undefined} readOnly nowMin={p.dates[p.day - 1] === p.now.iso ? p.now.minutes : null} nowCols={p.dates[p.day - 1] === p.now.iso ? [0] : []} gridLabel={t("calendar.timelineLabel", { day: dayName(p.day, locale) })} headerH={48} line2={(e) => `${p.model.roomById.get(e.room)?.name ?? ""} · ${e.a.size}/${roomCap(p.model, p.model.roomById.get(e.room))}`} ariaFor={(e) => e.a.label} />
               </div>
             ) : (
               <p className="px-4 type-callout text-label-2">{t("calendar.empty.pickSubject")}</p>
@@ -209,6 +211,17 @@ export function MobileCalendar(p: MobileCalendarProps) {
           ) : null}
         </SheetContent>
       </Sheet>
+      <EventMenu
+        menu={menu}
+        onClose={closeMenu}
+        selected={[]}
+        runId={p.runId}
+        readOnly={p.readOnly}
+        onDetails={setOpen}
+        onMove={setMoving}
+        onLock={(evs, locked) => void p.actions.lock(evs.map((e) => e.a.id), locked, evs[0].a.label)}
+        onSubject={(kind, id) => p.onSubject({ kind, id: String(id) })}
+      />
       <MoveDialog
         model={p.model}
         ev={moving}
@@ -218,7 +231,7 @@ export function MobileCalendar(p: MobileCalendarProps) {
         onOpenChange={(o) => !o && setMoving(null)}
         onConfirm={async (target, scope, forceReason) => {
           if (!moving) return false;
-          const items = [{ aid: moving.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: [target.room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week }];
+          const items = [{ aid: moving.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: [target.room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week, together: !scope.alone }];
           const roomName = scopedRoomName(p.model, target.room, scope, t, locale);
           const res = forceReason ? await p.actions.move(items, moving.a.label, roomName, true, forceReason) : await p.actions.move(items, moving.a.label, roomName);
           return res.applied;

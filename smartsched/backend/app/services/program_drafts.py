@@ -1870,6 +1870,8 @@ async def materialise(session: AsyncSession, draft: ProgramDraft, actor: User) -
                         "notes": c.get("note") or c.get("notes"),
                     },
                 )
+                # copied from an earlier programme and not retyped: a guess the next import may replace
+                sec.enrolment_estimated = enrol is not None and bool(s.get("enrolment_estimated"))
                 made.sections.append(sec.id)
                 joint = [ctx.joint[j] for j in (_int(x) for x in _list(s.get("joint_section_ids"))) if j in ctx.joint]
                 if joint:

@@ -7,7 +7,7 @@
  *     npx playwright test e2e/wg-*.spec.ts --output=<scratch>
  */
 import { expect, request as pwRequest, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, clientAddressFor, login } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, clientAddressFor, login, settled } from "./helpers";
 
 export const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 export const DESKTOP = { viewport: { width: 1440, height: 900 }, locale: "tr-TR", timezoneId: "Europe/Istanbul" };
@@ -131,6 +131,7 @@ export async function m01(page: Page) {
 
 /** M-02 inside `scope` (a dialog / the tour card) or the whole page. */
 export async function m02(page: Page, scope = "body") {
+  await settled(page);
   return page.evaluate((scopeSel) => {
     const root = document.querySelector(scopeSel) ?? document.body;
     const SEL = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=checkbox],[role=radio],[role=switch],[role=menuitem],[role=option],[role=slider],[tabindex]:not([tabindex="-1"])';

@@ -20,7 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models import Assignment, ExamRequest, MeetingRequest, Room, ScheduleRun, Section, Term, Week
+from app.models import Assignment, AuditEvent, ExamRequest, MeetingRequest, Room, ScheduleRun, Section, Term, Week
 from app.services import utilisation as util
 from app.services.calendar import week_index_for_date
 from app.services.grid import assignment_weeks, enrich_assignments
@@ -28,6 +28,7 @@ from app.services.solver_bridge import horizon_weeks
 
 PERIODS_PER_DAY = 18
 ALL_DAYS = (1, 2, 3, 4, 5, 6, 7)
+ALL_PERIODS = range(1, PERIODS_PER_DAY + 1)
 GOOD = ("FEASIBLE", "OPTIMAL")  # complete timetables
 USABLE = (*GOOD, "FEASIBLE_PARTIAL")  # a best-effort partial timetable is still a timetable
 
@@ -54,6 +55,65 @@ async def utilisation_run(session: AsyncSession, term_id: int) -> ScheduleRun | 
         if run is not None:
             return run
     return None
+
+
+async def previous_published(session: AsyncSession, run: ScheduleRun) -> ScheduleRun | None:
+    """The run ``run`` replaced when it was last published (the ``run.activate`` audit row keeps its id)."""
+    ev = (
+        (
+            await session.execute(
+                select(AuditEvent)
+                .where(
+                    AuditEvent.action == "run.activate",
+                    AuditEvent.entity_type == "run",
+                    AuditEvent.entity_id == str(run.id),
+                )
+                .order_by(AuditEvent.id.desc())
+            )
+        )
+        .scalars()
+        .first()
+    )
+    before = (ev.before or {}).get("active_run_id") if ev is not None else None
+    prev = await session.get(ScheduleRun, int(before)) if before else None
+    return prev if prev is not None and prev.id != run.id and prev.status in util.USABLE else None
+
+
+async def _week_conflicts(session: AsyncSession, run: ScheduleRun, rows: list[Assignment], week: int) -> int:
+    rows = [a for a in rows if _covers(assignment_weeks(a), week)]
+    if not rows:
+        return 0
+    enrich = await enrich_assignments(session, run, rows)
+    return sum(1 for e in enrich.values() if e.is_conflict)
+
+
+async def _run_use(session: AsyncSession, run: ScheduleRun, week: int) -> float:
+    sc = await util.build_scope(session, run_id=run.id, week=week)
+    c = util._count(sc, [r.id for r in util._rooms_in_scope(sc)], sc.weeks, list(util._days_shown(sc)), ALL_PERIODS)
+    return _ratio(int(c["occupied"]), int(c["capacity"]) - int(c["blocked"]))
+
+
+async def since_previous(
+    session: AsyncSession, run: ScheduleRun, *, week: int, conflicts: int
+) -> dict[str, Any] | None:
+    """Conflicts and room use of the published ``run`` minus those of the run it replaced, in the same week."""
+    prev = await previous_published(session, run)
+    if prev is None:
+        return None
+    rows = list(
+        (
+            await session.execute(
+                select(Assignment).where(Assignment.run_id == prev.id, Assignment.archived.is_(False))
+            )
+        ).scalars()
+    )
+    if not any(_covers(assignment_weeks(a), week) for a in rows):
+        return None  # the older plan does not cover this week: a difference would only measure that
+    return {
+        "run_id": prev.id,
+        "conflicts": conflicts - await _week_conflicts(session, prev, rows, week),
+        "utilisation": round(await _run_use(session, run, week) - await _run_use(session, prev, week), 4),
+    }
 
 
 def _covers(weeks: set[int], week: int) -> bool:
@@ -149,12 +209,12 @@ async def build_dashboard(
         if candidates and util_week not in candidates:
             util_week = min(candidates, key=lambda w: (abs(w - current_week), w))
 
-    conflicts = 0
-    if run is not None:
-        rows = [a for a in run_rows if _covers(assignment_weeks(a), util_week)]
-        if rows:
-            enrich = await enrich_assignments(session, run, rows)
-            conflicts = sum(1 for e in enrich.values() if e.is_conflict)
+    conflicts = await _week_conflicts(session, run, run_rows, util_week) if run is not None else 0
+    delta = (
+        await since_previous(session, run, week=util_week, conflicts=conflicts)
+        if run is not None and run.is_active
+        else None
+    )
 
     # Occupancy on the heatmap's definition (app/services/utilisation): the live board when the term has a
     # published run (its published runs, blocks and BOOKED bookings, whatever the run's origin: an imported board
@@ -163,7 +223,7 @@ async def build_dashboard(
     building_rows: list[dict[str, Any]] = []
     building_day: list[dict[str, Any]] = []
     building_period: list[dict[str, Any]] = []
-    all_p = range(1, PERIODS_PER_DAY + 1)
+    all_p = ALL_PERIODS
     board = active is not None or run is None
     sc = await util.build_scope(
         session, term_id=term.id if board else None, run_id=None if board or run is None else run.id, week=util_week
@@ -215,5 +275,6 @@ async def build_dashboard(
         "peak_hours": peak,
         "blocks_week": blocks_week,
         "conflicts": conflicts,
+        "since_previous": delta,
         "last_runs": last_runs,
     }
