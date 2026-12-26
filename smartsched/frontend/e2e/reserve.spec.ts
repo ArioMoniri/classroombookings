@@ -445,7 +445,15 @@ test("13. room owner under the room name, group tabs with counts, grouped picker
     await login(page, TEACHER.username, TEACHER.password);
     await openBookings(page, `date=${TUESDAY}&group=${ctx.groupA}&lens=grid`);
     await expect(page.getByTestId("room-info-A101")).toContainText(`${TEACHER.first} ${TEACHER.last}`);
-    await expect(page.getByTestId("group-tabs").getByRole("tab").first()).toHaveText(/\(\d+\)/);
+    // every block with its room count; since #160 the blocks share the toolbar's row, where the SegmentedControl folds
+    // into its select when the row is too narrow for the tabs
+    const blocks = page.getByTestId("group-tabs");
+    const shown = async () => {
+      const tabs = await blocks.getByRole("tab").allTextContents();
+      return tabs.length ? tabs : blocks.getByRole("combobox").locator("option").allTextContents();
+    };
+    await expect.poll(async () => (await shown()).length).toBeGreaterThan(1);
+    expect((await shown()).filter((x) => !/\(\d+\)/.test(x))).toEqual([]);
     await openBookings(page, `display=room&date=${TUESDAY}&room=${ctx.rooms.A101}&lens=grid`);
     // the room list (GET /bookings/rooms) arrives after the grid: wait for the grouped options
     await expect.poll(() => page.getByTestId("room-select").locator("optgroup").count()).toBeGreaterThan(0);
