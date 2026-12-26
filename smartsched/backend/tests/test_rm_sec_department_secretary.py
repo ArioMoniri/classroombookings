@@ -6,12 +6,12 @@ planning route, and every route the permission opens is on the list below (a new
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.core import db as dbmod
 from app.models import ConstraintRow, MeetingRequest, Permission, Program, Role, ScheduleRun, Section, User
 from app.services.bookings_perms import ensure_permissions_and_roles
-from fastapi.routing import APIRoute
 from sqlalchemy import func, select
 
 from tests.api_fixtures import client, login  # noqa: F401
@@ -185,19 +185,15 @@ async def test_every_other_route_stays_closed(real: dict[str, Any]) -> None:  # 
     _a, sec = await make_user(c, h, "sekreter2@uni.edu.tr", role="VIEWER", role_id=secretary, department_id=own)
     _b, base = await make_user(c, h, "sade@uni.edu.tr", role="VIEWER", role_id=plain, department_id=own)
     ids = {"term_id": tid, "request_id": rid, "run_id": real["run_id"], "instructor_id": iid}
-    skip = ("/auth/", "/me/", "/helper", "/health", "/metrics", "/chat", "/ai/")  # own-account routes, long streams
+    skip = ("/auth/", "/helper", "/health", "/metrics")  # signing in and out, the assistant (its own tests), probes
     opened: set[tuple[str, str]] = set()
     seen = 0
-    for route in app.routes:
-        if not isinstance(route, APIRoute) or not route.path.startswith(API):
+    for full, methods in app.openapi()["paths"].items():
+        short = full.removeprefix(API)
+        if short.startswith(skip):
             continue
-        short = route.path.removeprefix(API)
-        if any(short.startswith(s) or s in short for s in skip) and not short.startswith("/moderation/me"):
-            continue
-        path = route.path
-        for name in route.param_convertors:
-            path = path.replace("{" + name + "}", str(ids.get(name, 1))).replace("{" + name + ":path}", "1")
-        for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
+        path = re.sub(r"\{(\w+)\}", lambda m: str(ids.get(m[1], 1)), full)
+        for method in sorted(m.upper() for m in methods):
             kw: dict[str, Any] = {"json": {}} if method in ("POST", "PUT", "PATCH") else {}
             if short == "/moderation/me/preferences" and method == "POST":
                 kw = {"json": {"kind": "room", "rooms": ["C 301"], "request_ids": [rid]}, "params": {"dry_run": "1"}}
