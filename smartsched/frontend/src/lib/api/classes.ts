@@ -6,7 +6,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { buildUrl, request } from "./client";
-import { Issue } from "./calendar";
+import { Issue, UndoToken } from "./calendar";
 
 export const ClassChange = z.object({ field: z.string(), source: z.enum(["import", "manual", "run", "compare"]), from: z.unknown().optional(), to: z.unknown().optional() });
 export type ClassChange = z.infer<typeof ClassChange>;
@@ -94,6 +94,24 @@ export const ClassesOut = z.object({
 });
 export type ClassesOut = z.infer<typeof ClassesOut>;
 
+const EditCell = z.object({ day: z.number(), start_period: z.number(), end_period: z.number(), room_codes: z.array(z.string()).default([]), weeks: z.array(z.number()).default([]) });
+
+/** One change a person made (audit log); `undo` / `undo_request` only while nothing changed after it. */
+export const ClassEdit = z.object({
+  event_id: z.number(),
+  at: z.string(),
+  by: z.string().nullable().optional(),
+  kind: z.enum(["move", "lock", "unlock", "undo", "request"]),
+  field: z.string().nullable().optional(),
+  from_text: z.string().nullable().optional(),
+  to_text: z.string().nullable().optional(),
+  from: EditCell.nullable().optional(),
+  to: EditCell.nullable().optional(),
+  undo: UndoToken.nullable().optional(),
+  undo_request: z.record(z.string(), z.unknown()).nullable().optional(),
+});
+export type ClassEdit = z.infer<typeof ClassEdit>;
+
 export const ClassDetail = z.object({
   row: ClassRow,
   raw_row: z.record(z.string(), z.unknown()).nullable().optional(),
@@ -113,6 +131,7 @@ export const ClassDetail = z.object({
       }),
     )
     .default([]),
+  edits: z.array(ClassEdit).default([]),
 });
 export type ClassDetail = z.infer<typeof ClassDetail>;
 

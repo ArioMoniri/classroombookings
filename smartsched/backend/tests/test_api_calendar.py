@@ -556,6 +556,38 @@ async def test_joint_lecture_needs_seats_for_every_group(client):
     assert caps == ["132 öğrenci 126 kişilik C 201'e sığmaz"]
 
 
+async def test_class_history_lists_changes_and_what_undoes_them(client):
+    h = await login(client)
+    ids = await _add_joint(await _seed(), size=20)
+    base = f"/api/v1/runs/{ids['run']}"
+    async with get_session_factory()() as s:
+        req = (await s.get(Assignment, ids["bme"])).meeting_request_id
+    url = f"/api/v1/terms/{ids['term']}/classes/{req}?run_id={ids['run']}"
+    before = (await client.get(url, headers=h)).json()
+    assert before["edits"] == []
+    move = {"aid": ids["bme"], "day": 5, "start_period": 3, "room_ids": [ids["C201"]], "together": True}
+    body = {"moves": [{**move, "scope": "week", "week": 7}], "force": True, "reason": "ortak ders birlikte"}
+    assert (await client.post(f"{base}/assignments/bulk-move", json=body, headers=h)).json()["applied"]
+    rooms = {"requested_room_ids": [ids["C201"]]}
+    r = await client.put(f"/api/v1/requests/meetings/{req}", json=rooms, headers=h)
+    assert r.status_code == 200, r.text
+    wish, moved = (await client.get(url, headers=h)).json()["edits"]
+    assert (wish["kind"], wish["field"], wish["to_text"]) == ("request", "requested_room_ids", "C 201")
+    assert (moved["kind"], moved["to"]["day"], moved["to"]["weeks"]) == ("move", 5, [7])
+    # the partner's rows come back with it: two rows restored, two split rows removed
+    assert ids["twin"] in [x["id"] for x in moved["undo"]["snapshots"]] and len(moved["undo"]["delete_ids"]) == 2
+    back = await client.post(f"{base}/assignments/restore", json=moved["undo"], headers=h)
+    assert sorted(back.json()["restored"]) == sorted([ids["bme"], ids["twin"]])
+    r = await client.put(f"/api/v1/requests/meetings/{req}", json=wish["undo_request"], headers=h)
+    assert r.status_code == 200, r.text
+    after = (await client.get(url, headers=h)).json()
+    assert after["row"]["placement"] == before["row"]["placement"]
+    assert after["row"]["req"]["room_ids"] == before["row"]["req"]["room_ids"]
+    # what has been undone is history only: no second undo of the same change
+    old = [e for e in after["edits"] if e["event_id"] in (wish["event_id"], moved["event_id"])]
+    assert old and all(e["undo"] is None and e["undo_request"] is None for e in old)
+
+
 async def test_dashboard_change_against_the_previously_published_run(client):
     h = await login(client)
     ids = await _seed()

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 Lang = Literal["tr", "en"]
 Severity = Literal["hard", "soft"]
@@ -441,11 +441,40 @@ class RunPlacement(BaseModel):
     locked: bool = False
 
 
+class ClassEditCell(BaseModel):
+    day: int
+    start_period: int
+    end_period: int
+    room_codes: list[str] = []
+    weeks: list[int] = []
+
+
+class ClassEdit(BaseModel):
+    """One change a person made to the class (audit log). ``undo`` goes to ``POST /runs/{id}/assignments/restore``,
+    ``undo_request`` to ``PUT /requests/meetings/{id}``; neither = history only (something changed after it)."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    event_id: int
+    at: str
+    by: str | None = None
+    kind: Literal["move", "lock", "unlock", "undo", "request"]
+    field: str | None = None
+    from_text: str | None = None
+    to_text: str | None = None
+    from_: ClassEditCell | None = Field(default=None, alias="from")
+    to: ClassEditCell | None = None
+    undo: UndoToken | None = None
+    undo_request: dict[str, Any] | None = None
+
+
 class ClassDetailOut(BaseModel):
     row: ClassRow
     raw_row: dict[str, Any] | None = None
     checks: list[dict[str, Any]] = []
     history: list[RunPlacement] = []
+    #: moves, locks and request edits by people, newest first; only for those who may edit the plan
+    edits: list[ClassEdit] = []
 
 
 # ------------------------------------------------------------------ saved views
