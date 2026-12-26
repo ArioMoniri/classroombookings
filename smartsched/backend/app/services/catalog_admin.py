@@ -51,14 +51,15 @@ from app.models import (
     Term,
     User,
 )
-from app.services import audit
+from app.services import audit, room_needs
 from app.services import patterns as pt
 from app.services.events import publish_event
 
 MAN_PREFIX = "MAN:"
 MODES = ("F2F", "ONLINE", "HYBRID", "UZEM", "ASYNC", "HOSPITAL", "SIMULATION", "OTHER")
 MAX_ENROLMENT = 2000
-#: the only requested tags the solver bridge turns into rules (``solver_bridge.build_solver_input``)
+#: requested tags the solver bridge always turns into rules; the needs of the feature catalogue join them
+#: (``room_needs.enforced_tags``)
 ENFORCED_TAGS = frozenset({"PC", "TIP"})
 
 # --------------------------------------------------------------------------- errors
@@ -903,10 +904,12 @@ async def _write_meetings(
     return out
 
 
-def _tag_warnings(specs: Iterable[pt.MeetingSpec]) -> list[str]:
+async def _tag_warnings(session: AsyncSession, specs: Iterable[pt.MeetingSpec]) -> list[str]:
     specs = list(specs)
     snapped = list(dict.fromkeys(w for s in specs for w in s.warnings))  # off-grid starts (half rule)
-    tags = sorted({t for s in specs for t in s.requested_tags} - ENFORCED_TAGS)
+    tags = sorted(
+        {t for s in specs for t in s.requested_tags} - ENFORCED_TAGS - await room_needs.enforced_tags(session)
+    )
     if not tags:
         return snapped
     return snapped + [
@@ -971,7 +974,7 @@ async def apply_pattern(
         actor=actor,
         term_id=sec.term_id,
     )
-    return sec, created, [m.id for m in archived], _tag_warnings(specs), ev.id if ev else None
+    return sec, created, [m.id for m in archived], await _tag_warnings(session, specs), ev.id if ev else None
 
 
 async def create_meeting(session: AsyncSession, actor: User, data: dict[str, Any]) -> tuple[MeetingRequest, list[str]]:
@@ -1015,7 +1018,7 @@ async def create_meeting(session: AsyncSession, actor: User, data: dict[str, Any
         specs = [dc_replace(s, start_time=written[0], end_time=written[1], warnings=tuple(written[2])) for s in specs]
     (mr,) = await _write_meetings(session, sec, specs, data.get("notes"))
     await _audit(session, "meeting.create", "meeting", mr.id, actor, after=_meeting_snap(mr), term_id=sec.term_id)
-    return mr, _tag_warnings(specs)
+    return mr, await _tag_warnings(session, specs)
 
 
 async def archive_meeting(

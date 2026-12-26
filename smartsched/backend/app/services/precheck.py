@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.importers.normalize import PERIODS
 from app.models import ConstraintRow, ExamRequest, Instructor, Room, StudioDraft, User
+from app.services import room_needs
 from app.services import settings_service as ss
 from app.services import studio as st
 from app.services.diagnosis_fixes import parse_option
@@ -123,10 +124,12 @@ class _Ctx:
         instructors: dict[int, str],
         display: dict[str, str] | None = None,
         names: dict[int, str] | None = None,
+        needs: dict[str, str] | None = None,
     ) -> None:
         self.din = din
         self.display = display or {}
         self.names = names or {}  # room id -> display name (every room, also ones without capacity)
+        self.needs = needs or {}  # solver tag -> the name of the room feature
         self.events = {e.id: e for e in din.inp.events}
         self.rooms = rooms_by_id
         self.instructors = instructors
@@ -135,6 +138,9 @@ class _Ctx:
     def label(self, eid: int) -> str:
         e = self.events.get(eid)
         return e.label if e else f"#{eid}"
+
+    def need(self, tag: str) -> str:
+        return self.needs.get(tag, tag)
 
     def requests(self, eid: int) -> list[int]:
         return list(self.din.members.get(eid, [eid]))
@@ -288,12 +294,13 @@ def _from_diagnosis(ctx: _Ctx, d: sm.Diagnosis) -> dict[str, Any]:
         if reason == "tags":
             group = "room_tags"
             missing = {str(t) for t in prm.get("missing_tags") or []}
-            tags = ", ".join(sorted(missing))
+            tags = ", ".join(ctx.need(t) for t in sorted(missing))
             message = _t(
                 f"{lab} {tags} özellikli bir derslik istiyor ama hiçbir derslikte bu özellik yok.",
-                f"{lab} needs a room tagged {tags}, but no room has that tag.",
+                f"{lab} needs a room with {tags}, but no room has it.",
             )
-            if not ctx.exam:
+            # an accessibility need is no preference of the planner: leaving it out is not offered (policy Q4)
+            if not ctx.exam and not missing & room_needs.ACCESS_TAGS:
                 fixes.append(
                     _fix(
                         "drop_tag",
@@ -481,7 +488,9 @@ def _from_diagnosis(ctx: _Ctx, d: sm.Diagnosis) -> dict[str, Any]:
                 "the planner's room is kept.",
             )
         else:
-            tags = ", ".join(str(t) for t in [*(prm.get("missing_tags") or []), *(prm.get("forbidden_tags") or [])])
+            tags = ", ".join(
+                ctx.need(str(t)) for t in [*(prm.get("missing_tags") or []), *(prm.get("forbidden_tags") or [])]
+            )
             message = _t(
                 f"{lab} {rooms} dersliğine kilitli ama derslik özellikleri uymuyor ({tags}); derslik korunur.",
                 f"{lab} is locked to {rooms}, whose tags don't match ({tags}); the room is kept.",
@@ -713,7 +722,10 @@ async def run_precheck(session: AsyncSession, draft: StudioDraft) -> dict[str, A
     instructors = {i.id: i.full_name for i in (await session.execute(select(Instructor))).scalars()}
     all_rooms = list((await session.execute(select(Room))).scalars())
     display = {r.code: r.display_name for r in all_rooms}
-    ctx = _Ctx(din, {r.id: r for r in inp.rooms}, instructors, display, {r.id: r.display_name for r in all_rooms})
+    names = await room_needs.labels(session)
+    ctx = _Ctx(
+        din, {r.id: r for r in inp.rooms}, instructors, display, {r.id: r.display_name for r in all_rooms}, names
+    )
     items: list[dict[str, Any]] = []
     if inp.events:
         if has_windows(inp):  # exams with a date window: checked on the calendar they may use

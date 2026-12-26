@@ -16,6 +16,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import type { ClassRow, MeetingPatch, Pin } from "@/lib/api/studio-schemas";
+import { useRoomNeeds, type RoomNeed } from "@/lib/api/wave1";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { springs, tween, useReduce } from "@/lib/motion";
@@ -59,11 +60,14 @@ export function useIsNarrow(): boolean {
   return useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW_QUERY).matches, () => false);
 }
 
+const NO_NEEDS: RoomNeed[] = [];
+
 export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) => void }) {
   const { t, n, locale } = useI18n();
   const params = useSearchParams();
   const { classes, classesLoading, classesError, rowState, dispatch, store, local, rooms, sentence, rules, meta, refresh, kind, termWeeks } = useStudio();
   const edits = useClassEdit();
+  const needs = useRoomNeeds(kind === "COURSE").data ?? NO_NEEDS;
   const reduce = useReduce();
   const narrow = useIsNarrow();
   const ruleParam = params.get("rule");
@@ -258,7 +262,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
         header: () => t("studio.classes.col.rooms"),
         cell: ({ row }) => (
           <ChangedMark row={row.original} group="rooms" onRevert={(f) => void edits.revert(row.original, f)}>
-            <RoomsCell row={row.original} onSave={(p) => save(row.original, p)} />
+            <RoomsCell row={row.original} needs={needs} onSave={(p) => save(row.original, p)} />
           </ChangedMark>
         ),
         size: 180,
@@ -286,7 +290,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shown, selected, rowState, edits.warnings, pinByEvent, placedByEvent, unlockedIds, pinOpen, rooms, bulkContext, sentence, t, locale],
+    [shown, selected, rowState, edits.warnings, pinByEvent, placedByEvent, unlockedIds, pinOpen, rooms, needs, bulkContext, sentence, t, locale],
   );
 
   const table = useReactTable({ data: shown, columns, getCoreRowModel: getCoreRowModel(), getRowId: (r) => String(r.id) });
@@ -624,7 +628,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
           <Button size="sm" variant="outline" onClick={() => include([...selected], t("studio.history.putBack"))}>
             {t("studio.classes.putBack")}
           </Button>
-          <BulkEdit rows={sel} rooms={rooms} context={bulkContext} open={changeOpen} onOpenChange={(o) => { setChangeOpen(o); if (!o) setPasted(null); }} pasted={pasted} onApply={(items) => edits.editMany(items, t("studio.classes.change.done", { n: items.length }))} onPin={pinAll} />
+          <BulkEdit rows={sel} rooms={rooms} needs={needs} context={bulkContext} open={changeOpen} onOpenChange={(o) => { setChangeOpen(o); if (!o) setPasted(null); }} pasted={pasted} onApply={(items) => edits.editMany(items, t("studio.classes.change.done", { n: items.length }))} onPin={pinAll} />
           <Button size="sm" variant="outline" onClick={() => onMakeRule([...selected])} data-testid="bulk-make-rule">
             {t("studio.classes.makeRule")}
           </Button>

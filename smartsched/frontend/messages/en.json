@@ -484,6 +484,8 @@
       "bulk": "Selected classes",
       "selected": "{n} selected",
       "leaveOut": "Leave out",
+      "needs": "The room must have",
+      "needRooms": "{n, plural, one {# room} other {# rooms}}",
       "putBack": "Put back",
       "change": {"open": "Change…", "title": "Change {n, plural, one {# class} other {# classes}}", "field": "What to change", "students": "Students", "weeks": "Weeks", "building": "Preferred building", "pin": "Pin to a room", "pinHint": "The largest selected class has {n} students; only rooms that fit are listed.", "fromExcel": "Paste a column from Excel", "column": "Column", "columnHint": "Each line goes to one class in list order ({n} selected). An empty line leaves its class as it is.", "mismatch": "{lines} lines pasted, {n} classes selected.", "bad": "{n, plural, one {# line} other {# lines}} not read: {list}", "andMore": "and {n} more", "weeksBad": "Write weeks of the term like 1-7, 9.", "weeksHint": "For example 1-7, 9", "studentsBad": "Write a number from 0 to 5000.", "apply": "Apply to {n, plural, one {# class} other {# classes}}", "done": "{n, plural, one {# class} other {# classes}} changed"},
       "makeRule": "Make a rule from these…",

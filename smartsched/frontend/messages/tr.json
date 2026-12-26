@@ -482,6 +482,8 @@
       "bulk": "Seçili dersler",
       "selected": "{n} seçili",
       "leaveOut": "Plan dışı bırak",
+      "needs": "Derslikte bulunmalı",
+      "needRooms": "{n, plural, other {# derslik}}",
       "putBack": "Plana geri al",
       "change": {"open": "Değiştir…", "title": "{n, plural, other {# dersi}} değiştir", "field": "Ne değişsin", "students": "Öğrenci sayısı", "weeks": "Haftalar", "building": "Tercih edilen bina", "pin": "Dersliğe sabitle", "pinHint": "En kalabalık seçili ders {n} öğrenci; yalnız sığan derslikler listelenir.", "fromExcel": "Excel'den bir sütun yapıştır", "column": "Sütun", "columnHint": "Her satır, listedeki sırayla bir derse gider ({n} seçili). Boş satır dersi değiştirmez.", "mismatch": "{lines} satır yapıştırıldı, {n} ders seçili.", "bad": "{n, plural, other {# satır}} okunamadı: {list}", "andMore": "ve {n} ders daha", "weeksBad": "Dönemin haftalarını 1-7, 9 gibi yazın.", "weeksHint": "Örneğin 1-7, 9", "studentsBad": "0 ile 5000 arasında bir sayı yazın.", "apply": "{n, plural, other {# derse}} uygula", "done": "{n, plural, other {# ders}} değişti"},
       "makeRule": "Bunlardan kural oluştur…",

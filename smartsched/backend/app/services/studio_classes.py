@@ -42,6 +42,7 @@ from app.models import (
     Term,
     User,
 )
+from app.services import room_needs
 from app.services import studio as st
 
 EDITABLE = (*SECTION_FIELDS, *MEETING_FIELDS)
@@ -493,7 +494,12 @@ async def _section_meeting_ids(session: AsyncSession, section_id: int) -> list[i
 
 
 def _validate(
-    mr: MeetingRequest, p: dict[str, Any], term: Term, room_ids: set[int], buildings: set[str]
+    mr: MeetingRequest,
+    p: dict[str, Any],
+    term: Term,
+    room_ids: set[int],
+    buildings: set[str],
+    need_tags: frozenset[str] = frozenset(),
 ) -> tuple[list[str], dict[str, Any]]:
     """Per-row validation -> (errors, normalised field values to write)."""
     errors: list[str] = []
@@ -558,11 +564,14 @@ def _validate(
             errors.append(f"unknown building {p['requested_building']!r} (known: {sorted(buildings)})")
         w["requested_building"] = b
     if "requested_tags" in p and p["requested_tags"] is not None:
-        tags = sorted({tr_upper(str(t)).strip() for t in p["requested_tags"] if str(t).strip()})
+        # the room needs of the feature catalogue, and what the class carries already (an old tag may stay)
+        known = ROOM_TAGS | need_tags | {str(t) for t in mr.requested_tags or []}
+        sent = [str(t).strip() for t in p["requested_tags"] if str(t).strip()]
+        tags = sorted({t if t in known else tr_upper(t) for t in sent})
         tags = ["AMPHI" if t == "AMFI" else t for t in tags]
-        bad_tags = [t for t in tags if t not in ROOM_TAGS]
+        bad_tags = [t for t in tags if t not in known]
         if bad_tags:
-            errors.append(f"unknown tag(s) {bad_tags} (known: {sorted(ROOM_TAGS)})")
+            errors.append(f"unknown tag(s) {bad_tags} (known: {sorted(known)})")
         w["requested_tags"] = tags
     if "locked" in p and p["locked"] is not None:
         if p["locked"]:
@@ -608,6 +617,7 @@ async def bulk_edit(session: AsyncSession, body: Any, user: User) -> dict[str, A
     caps = {r.id: (r.display_name, int(r.capacity or 0)) for r in rooms}
     buildings = {r.code[:1] for r in rooms if r.code}
     terms: dict[int, Term] = {}
+    need_tags = frozenset(x.tag for x in await room_needs.needs(session)) | room_needs.ACCESS_TAGS
     snaps = await load_snapshots(session, meetings.values())
     results: list[dict[str, Any]] = []
     touched: list[int] = []
@@ -622,7 +632,7 @@ async def bulk_edit(session: AsyncSession, body: Any, user: User) -> dict[str, A
         term = terms.get(mr.section.term_id) or await session.get(Term, mr.section.term_id)
         assert term is not None
         terms[term.id] = term
-        errors, w = _validate(mr, patch, term, room_ids, buildings)
+        errors, w = _validate(mr, patch, term, room_ids, buildings, need_tags)
         if not errors:  # the row as it would be after the patch (e.g. a LOCKED class losing its room)
             now = set(coherence_errors(mr))
             errors = [e for e in coherence_errors(_would_be(mr, w)) if e not in now]
