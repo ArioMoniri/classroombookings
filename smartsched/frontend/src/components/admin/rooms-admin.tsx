@@ -48,6 +48,7 @@ import {
   type RoomGroup,
 } from "@/lib/api/crbs";
 import { usePermissions } from "@/lib/permissions";
+import { errorText, wave1Error } from "@/lib/api/wave1";
 import { useI18n } from "@/lib/i18n/provider";
 import { roleLabel } from "@/lib/i18n/roles";
 import { bookingErrorMessage } from "@/components/bookings/booking-errors";
@@ -282,6 +283,11 @@ function GroupForm({ group, rooms, onClose }: { group: RoomGroup | null; rooms: 
         ))}
       </ul>
       {error ? <Alert tone="error">{error}</Alert> : null}
+      {newBlock ? (
+        <Alert tone="warning" testId="room-new-block">
+          {newBlock}
+        </Alert>
+      ) : null}
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onClose}>
           {t("crbs.common.cancel")}
@@ -386,12 +392,17 @@ const ROOM_KEYS = [["crbs", "admin-rooms"], ["crbs", "room-groups"], ["crbs", "g
 
 /** CRBS `rooms_add.php` (create): code, display name, group, capacity and bookable; the rest is in the edit sheet. */
 function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]; defaultGroup: string; onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [f, setF] = useState({ code: "", display_name: "", room_group_id: defaultGroup, capacity: "", is_bookable: true });
   const [error, setError] = useState<string | null>(null);
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
+  // M-46: a code of a block that is not listed also adds the block; the server's sentence says so, the next press does it
+  const [newBlock, setNewBlock] = useState<string | null>(null);
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
+    setF((p) => ({ ...p, [k]: v }));
+    if (k === "code") setNewBlock(null);
+  };
   const save = useCrbsMutation(async () => {
-    const room = await crbsAdmin.rooms.create({ code: f.code.trim(), display_name: f.display_name.trim() || null, capacity: f.capacity ? Math.max(0, Number(f.capacity)) : 0, is_bookable: f.is_bookable });
+    const room = await crbsAdmin.rooms.create({ ...(newBlock ? { create_building: true } : {}), code: f.code.trim(), display_name: f.display_name.trim() || null, capacity: f.capacity ? Math.max(0, Number(f.capacity)) : 0, is_bookable: f.is_bookable });
     if (f.room_group_id) await crbs.roomAdmin.updateRoom(room.id, { room_group_id: Number(f.room_group_id) });
     return room;
   }, ROOM_KEYS);
@@ -405,7 +416,8 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
           onSuccess: (r) => (toast.success(t("admingaps.rooms.created", { name: r.display_name })), onClose()),
           onError: (err) => {
             const ce = crbsError(err);
-            setError(ce.status === 409 ? t("admingaps.rooms.codeTaken", { code: f.code.trim() }) : bookingErrorMessage(ce, t));
+            if (ce.code === "building_missing") setNewBlock(errorText(wave1Error(err), locale));
+            else setError(ce.status === 409 ? t("admingaps.rooms.codeTaken", { code: f.code.trim() }) : bookingErrorMessage(ce, t));
           },
         });
       }}
@@ -446,7 +458,7 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
         </Button>
         <Button type="submit" disabled={!f.code.trim()} busy={save.isPending} data-testid="room-create">
           <BusyLabel busy={save.isPending} label={t("busy.saving")}>
-          {t("crbs.common.create")}</BusyLabel>
+          {newBlock ? t("crbs.rooms.createBoth") : t("crbs.common.create")}</BusyLabel>
         </Button>
       </DialogFooter>
     </form>

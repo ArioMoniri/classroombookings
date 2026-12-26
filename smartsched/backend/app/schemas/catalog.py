@@ -153,6 +153,8 @@ class BuildingOut(ORMModel):
 
 
 class RoomIn(BaseModel):
+    #: M-46: a code of an unknown block creates that building too, only once the person has said so
+    create_building: bool = False
     code: str
     display_name: str | None = None
     building_id: int | None = None

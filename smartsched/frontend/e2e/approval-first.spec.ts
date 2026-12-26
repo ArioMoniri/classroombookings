@@ -158,7 +158,7 @@ test.beforeAll(async () => {
   const rooms = await api<{ id: number; code: string; room_group_id: number | null }[]>("GET", "/room-admin/rooms");
   ctx.groupA = rooms.find((r) => r.code === "A101")!.room_group_id!;
   const no = 100 + (Date.now() % 900);
-  const room = await api<{ id: number; display_name: string }>("POST", "/rooms", { code: `AF ${no}`, display_name: `E2E Onay Dersliği ${STAMP}`, capacity: 60 });
+  const room = await api<{ id: number; display_name: string }>("POST", "/rooms", { create_building: true, code: `AF ${no}`, display_name: `E2E Onay Dersliği ${STAMP}`, capacity: 60 });
   await api("PUT", `/room-admin/rooms/${room.id}`, { room_group_id: ctx.groupA, is_bookable: true });
   ctx.room = { id: room.id, name: room.display_name };
 

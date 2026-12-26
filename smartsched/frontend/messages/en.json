@@ -1769,6 +1769,7 @@
       "fromBuildingsAsk": "Create one group per building?",
       "fromBuildingsBody": "Rooms without a group go into their building's group: {list}. Rooms that already have a group stay where they are.",
       "fromBuildingsNothing": "No room with a building is missing a group; nothing would change.",
+      "createBoth": "Add the block and the room",
       "fromBuildingsYes": "Create the groups",
       "fromBuildingsDone": "{n} group(s) created or filled",
       "newGroup": "New group",

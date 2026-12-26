@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarRange, Check, ChevronsUpDown, Plus } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -29,6 +29,22 @@ export function useActiveTerm(opts: { enabled?: boolean } = {}) {
   const list = terms.data ?? [];
   const active = list.find((t) => t.id === termId) ?? list.find((t) => t.id === remembered) ?? currentTermByDate(list) ?? list.find((t) => t.is_active) ?? list[0];
   return { term: active, terms: list, isLoading: terms.isLoading };
+}
+
+/**
+ * M-31: opening a run of another term (its page, a link to the timetable) brings the whole app to that term, so the
+ * menu never names one term over a run of another. Once per run: a term picked afterwards stays.
+ */
+export function useFollowRunTerm(runId: number | null | undefined, runTermId: number | undefined) {
+  const { term, terms } = useActiveTerm();
+  const setTermId = useUiStore((s) => s.setTermId);
+  const followed = useRef<number | null>(null);
+  const known = terms.some((x) => x.id === runTermId);
+  useEffect(() => {
+    if (!runId || runTermId === undefined || !known || followed.current === runId) return;
+    followed.current = runId;
+    if (term?.id !== runTermId) setTermId(runTermId); // the shell remembers it for this person (UserSync)
+  }, [runId, runTermId, known, term?.id, setTermId]);
 }
 
 /** Planner words for term kinds (no raw "REGULAR" / "FINAL" enum in the UI, usability m1). */

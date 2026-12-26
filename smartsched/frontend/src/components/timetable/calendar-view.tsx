@@ -49,7 +49,7 @@ import { BAND_H, MINUTE_PX_STEPS, ROOM_COL, ROOM_HEADER_H, STRIP_SLOT_STEPS, cla
 import { computeHeat, weeklyMean, type HeatMetric } from "./model/heat";
 import { blocksOf, bookingsOf, eventsOf, roomCap, roomSeats, termLongBlocks, type CalEvent, type CalendarModel } from "./model/index-model";
 import { useUndoStore } from "./model/undo-store";
-import { useActiveTerm } from "@/components/shell/term-switcher";
+import { useActiveTerm, useFollowRunTerm } from "@/components/shell/term-switcher";
 import { useUiStore } from "@/stores/ui";
 import { useRememberedWeek, useWorkspaceUser } from "@/components/shell/workspace";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -152,11 +152,14 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   // switching the term in the shell drops a run of the previous term (and its week / selection)
   const shellTermId = useActiveTerm().term?.id ?? null;
   const [seenTerm, setSeenTerm] = useState(shellTermId);
+  const data = useCalendarData(fixedRun ?? vs.run);
+  const followsLink = !embedded && !fixedRun && vs.run !== null && data.run?.id === vs.run;
+  useFollowRunTerm(followsLink ? vs.run : null, data.run?.term_id);
   if (shellTermId !== seenTerm) {
     setSeenTerm(shellTermId);
-    if (seenTerm !== null && !embedded && !fixedRun) setVs((s) => ({ ...s, run: null, week: null, day: 0, sel: null, compare: null }));
+    // unless the shell just followed the linked run (M-31)
+    if (seenTerm !== null && !embedded && !fixedRun && !(followsLink && data.run?.term_id === shellTermId)) setVs((s) => ({ ...s, run: null, week: null, day: 0, sel: null, compare: null }));
   }
-  const data = useCalendarData(fixedRun ?? vs.run);
   const model = data.model;
   const runId = data.runId;
   const setUndoRun = useUndoStore((s) => s.setRun);
