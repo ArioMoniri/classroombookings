@@ -502,6 +502,38 @@ def merge_joint_lectures(
     return out, merged
 
 
+def joint_requests(meetings: Iterable[MeetingRequest]) -> list[list[int]]:
+    """The request ids of each joint class among ``meetings`` (all of one term, with section, course and instructors
+    loaded), by the rule the solver merges them with (:func:`merge_joint_lectures`). Only requests with a day, a time
+    and a room; what the solver joins without a fixed time is known after a run (``stats.event_members``)."""
+    events: list[sm.Event] = []
+    planner_sets: dict[int, list[int]] = {}
+    planner_locked: set[int] = set()
+    for mr in meetings:
+        if mr.day is None or mr.start_period is None or mr.end_period is None or not mr.needs_room:
+            continue
+        sec = mr.section
+        if mr.status == "LOCKED" and mr.definitive_room_ids:
+            planner_locked.add(mr.id)
+            planner_sets[mr.id] = [int(r) for r in mr.definitive_room_ids]
+        events.append(
+            sm.Event(
+                id=mr.id,
+                kind="course",
+                label=f"{sec.course.display_code}{' §' + sec.label if sec.label else ''}",
+                size=0,
+                duration=mr.end_period - mr.start_period + 1,
+                weeks=frozenset(int(w) for w in mr.weeks or range(1, 54)),
+                fixed_day=mr.day,
+                fixed_start=mr.start_period,
+                allowed_days=frozenset({mr.day}),
+                instructor_keys=frozenset(f"INS:{si.instructor_id}" for si in sec.instructors),
+            )
+        )
+    _, merged = merge_joint_lectures(events, {}, None, None, planner_locked, planner_sets)
+    return [list(m["request_ids"]) for m in merged if "rejected" not in m]
+
+
 def clip_to_planner_rooms(
     events: list[sm.Event],
     planner_rooms: dict[int, list[int]],

@@ -450,6 +450,34 @@ class TermData:
     member_of: dict[int, int]  # request -> its solver event (joint lecture head)
     #: person / programme priorities of the term (``priority_overrides``, P19-P-04)
     priorities: Any = None
+    #: request -> its joint class (:func:`joint_classes`); empty when only some of the term's requests were loaded
+    joint: dict[int, dict[str, Any]] = field(default_factory=dict)
+
+
+def joint_classes(meetings: list[MeetingRequest], members: Mapping[int, list[int]]) -> dict[int, dict[str, Any]]:
+    """P19-T2: the classes taught together, with the students of all their groups: ``{labels, students, complete}``
+    per request. The planning list decides (the solver's own rule); ``members`` (``stats.event_members`` of the
+    published run) adds the ones the solver joined itself. ``complete`` is false when a group has no student number."""
+    from app.services.solver_bridge import joint_requests
+
+    by_id = {mr.id: mr for mr in meetings}
+    groups = joint_requests(meetings)
+    known = {i for g in groups for i in g}
+    groups += [ms for ms in members.values() if len(ms) > 1 and not known.intersection(ms)]
+    out: dict[int, dict[str, Any]] = {}
+    for ids in groups:
+        rows = [by_id[i] for i in ids if i in by_id]
+        # one section listed twice (two rows of one lecture) is one group of students
+        sizes = {mr.section_id: int(mr.section.enrolment or mr.requested_capacity or 0) for mr in rows}
+        if len(sizes) < 2:
+            continue
+        joint = {
+            "labels": list(dict.fromkeys(label_of(mr) for mr in rows)),
+            "students": sum(sizes.values()),
+            "complete": all(sizes.values()),
+        }
+        out.update({mr.id: joint for mr in rows})
+    return out
 
 
 def label_of(mr: MeetingRequest) -> str:
@@ -582,6 +610,7 @@ async def load_term(
     occupancy: dict[tuple[int, int], list[tuple[int, int, frozenset[int], int]]] = defaultdict(list)
     diag_by_request: dict[int, dict[str, Any]] = {}
     member_of: dict[int, int] = {}
+    members: dict[int, list[int]] = {}
     labels = {mr.id: label_of(mr) for mr in meetings}
     if run is not None:
         rows = list(
@@ -616,7 +645,10 @@ async def load_term(
     from app.services.solver_bridge import priority_context
 
     prios = await priority_context(session, term.id)
-    return TermData(term, run, rooms, meetings, rows_by_mr, diag_by_request, occupancy, labels, member_of, prios)
+    joint = joint_classes(meetings, members) if request_ids is None else {}
+    return TermData(
+        term, run, rooms, meetings, rows_by_mr, diag_by_request, occupancy, labels, member_of, prios, joint
+    )
 
 
 def _in_horizon(mr: MeetingRequest, run: ScheduleRun) -> bool:
@@ -879,6 +911,7 @@ def match_one(td: TermData, mr: MeetingRequest) -> dict[str, Any]:
         "program": sec.program.name if sec.program else None,
         "faculty": sec.program.faculty.name if sec.program and sec.program.faculty else None,
         "enrolment": sec.enrolment,
+        "joint": td.joint.get(mr.id),
         "instructors": [
             {"id": si.instructor_id, "name": si.instructor.full_name, "role": si.role} for si in sec.instructors
         ],
