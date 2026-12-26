@@ -1,8 +1,8 @@
 """Shared helpers for the universal-council fixture builders.
 
-Every builder reads one of the six *real* workbooks in ``tests/fixtures`` (or the real room master CSV)
-and writes the same records in another shape or language. Nothing is invented: rows are copied, and
-only headers and enumerated words (days, delivery modes) are translated with the fixed tables below.
+Every builder reads one of the six university workbooks in ``tests/fixtures`` (real planning data with
+invented staff names, see ``scripts/privacy/pseudonymise_fixtures.py``) or the real room master CSV and
+writes the same records in another shape or language: rows are copied, and only headers and enumerated words (days, delivery modes) are translated with the fixed tables below.
 
 Run from ``smartsched/backend``::
 

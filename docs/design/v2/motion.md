@@ -301,7 +301,7 @@ Purpose: switching entities and editing must feel instant (no motion). Motion is
 | New timeline entry after an edit (live) | inserts at the top of its term group with fade + 6 px drop and a tint highlight that fades after 2 s. Groups over 40 items: highlight only | `smooth`, highlight `--dur-base` | highlight static 2 s, then removed | — |
 | Inline edit open (popover from a row) | §1 materialise from the row's Düzenle button | `--spring-glass-morph` | fade | `--mat-thick-solid` |
 | `moderation.inline-edit-saved` | popover exits 120 ms. Row shows "Kaydedildi ✓" for 1 s. Toast with Undo. Focus returns to the row's Düzenle | §10 `bouncySubtle` | static ✓ | solid toast |
-| Inline edit rejected (validation / 409) | 422: §9 shake once on the field + message. 409 (changed by someone else): outline + "Fatih Bey değiştirdi · Yenile", **no shake** | shake 240 ms | outline + text | — |
+| Inline edit rejected (validation / 409) | 422: §9 shake once on the field + message. 409 (changed by someone else): outline + "Behçet Bey değiştirdi · Yenile", **no shake** | shake 240 ms | outline + text | — |
 | `moderation.staged-count-bump` ("12 değişiklik yayında değil") | badge bump 1 → 1.08 → 1 only on the user's own edit (§3.2 rule) | `bouncySubtle` | swap | — |
 | `moderation.selection-bar` | toolbar capsule → selection bar (§19) | `glassMorph` | swap | solid |
 | `moderation.recreate-start` (sheet → island) | the Recreate sheet's primary button morphs into the run island pill in the top bar: one `layoutId="run-island"` element, sheet exits 120 ms. Island shows "Yeniden çözüm · %38" (text, static dot) | `glassMorph` | island appears, sheet fades | solid island |

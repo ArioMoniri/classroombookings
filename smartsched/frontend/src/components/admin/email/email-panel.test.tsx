@@ -45,7 +45,7 @@ const BASE = {
   from_address: "",
   configured: false,
   status: "not_configured",
-  last_change: { by: "Gözde Ayrancıgil", at: "2026-10-17T20:41:00Z", key: "host" },
+  last_change: { by: "Cantan Kuzudizen", at: "2026-10-17T20:41:00Z", key: "host" },
   unsent: 0,
 };
 const TEMPLATES = [
@@ -78,7 +78,7 @@ vi.mock("@/lib/api/client", async (orig) => {
       }
       if (path === "/mail/presets") return PRESETS;
       if (path === "/mail/templates") return TEMPLATES;
-      if (path.endsWith("/preview")) return { subject: "Oda talebiniz reddedildi: A 201", html: "<!DOCTYPE html><html lang=\"tr\"><body><h1>Reddedildi</h1></body></html>", text: "Gözde Ayrancıgil talebinizi reddetti", preheader: "Gerekçe" };
+      if (path.endsWith("/preview")) return { subject: "Oda talebiniz reddedildi: A 201", html: "<!DOCTYPE html><html lang=\"tr\"><body><h1>Reddedildi</h1></body></html>", text: "Cantan Kuzudizen talebinizi reddetti", preheader: "Gerekçe" };
       if (path === "/mail/test")
         return { ok: true, status: "SENT", error: null, hint_tr: null, hint_en: null, transcript: ["S: 220 sink", "C: AUTH PLAIN ********", "S: 235 ok"], duration_ms: 42, outbox_id: 1 };
       if (path === "/booking-admin/outbox") return [];
@@ -110,7 +110,7 @@ describe("EmailSettingsPanel", () => {
     mount();
     const status = await screen.findByTestId("mail-status");
     expect(status.textContent).toContain("Yapılandırılmadı");
-    expect(status.textContent).toContain("Son değişiklik: Gözde Ayrancıgil");
+    expect(status.textContent).toContain("Son değişiklik: Cantan Kuzudizen");
     expect(screen.getByText("Ayarlar kurumdaki tüm yöneticilerle paylaşılır.")).toBeTruthy();
   });
 

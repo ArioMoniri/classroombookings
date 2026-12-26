@@ -2,7 +2,7 @@
 
 Owner: design-pro · Status: v1 (2026-10-07) · Route: `/timetable` · Tokens: `docs/design/tokens.md` · Data: `docs/DATA_ANALYSIS.md` §C ("Time grid", "Room master").
 
-The grid is the planner's main workspace: **60 rooms × 18 periods per day, 7 days per week, up to 16 weeks per term**, plus exam weeks. It replaces the Excel sheet (`… derslikler takvimi.xlsx`) whose layout the planner (Fatih Bey) already knows: time down the left, rooms across the top, one sheet per week. The design keeps that mental model in the **day zoom** and adds a **week zoom** for density, a conflict layer, locks, and drag-drop that the sheet never had.
+The grid is the planner's main workspace: **60 rooms × 18 periods per day, 7 days per week, up to 16 weeks per term**, plus exam weeks. It replaces the Excel sheet (`… derslikler takvimi.xlsx`) whose layout the planner (Behçet Bey) already knows: time down the left, rooms across the top, one sheet per week. The design keeps that mental model in the **day zoom** and adds a **week zoom** for density, a conflict layer, locks, and drag-drop that the sheet never had.
 
 ## 1. References (Mobbin) and what we borrow
 

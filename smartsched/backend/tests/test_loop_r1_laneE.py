@@ -257,7 +257,7 @@ async def test_csv_header_row_names_the_columns(client: AsyncClient) -> None:
         "kullanıcı adı,ad,soyad,e-posta,parola,rol,bölüm\nayse.yilmaz,Ayşe,Yılmaz,,parola-1234,Teacher,\n",
     )
     assert [x["status"] for x in res["results"]] == ["success"]
-    res = await _import(client, admin, "murat.kaya,Murat,Kaya,,parola-1234,Teacher,\n")
+    res = await _import(client, admin, "ilgul.kepce,Ilgul,Kepce,,parola-1234,Teacher,\n")
     assert [x["status"] for x in res["results"]] == ["success"] and res["results"][0]["line"] == 1
     # a header that names no known column is refused, in Turkish
     r = await client.post(

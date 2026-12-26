@@ -19,11 +19,11 @@ async def test_withdrawn_request_moves_to_the_approvers_decided_box(env):  # noq
     c = env.client
     r = await c.put("/api/v1/org/settings", json={"approval_mode": "all"}, headers=env.admin)
     assert r.status_code == 200, r.text
-    _gid, gozde = await env.user(
-        "gozde.ayrancigil@uni.edu.tr",
+    _gid, cantan = await env.user(
+        "cantan.kuzudizen@uni.edu.tr",
         role="ADMIN",
-        firstname="Gözde",
-        lastname="Ayrancıgil",
+        firstname="Cantan",
+        lastname="Kuzudizen",
         approves_for=[{"type": "all"}],
     )
     _aid, ayse = await env.user("ayse.yilmaz@uni.edu.tr", firstname="Ayşe", lastname="Yılmaz")
@@ -32,23 +32,23 @@ async def test_withdrawn_request_moves_to_the_approvers_decided_box(env):  # noq
     (req,) = (await c.get(f"{APPR}/mine", headers=ayse)).json()
     rid = req["id"]
 
-    opened = (await c.get(f"{APPR}/inbox", params={"status": "open"}, headers=gozde)).json()
+    opened = (await c.get(f"{APPR}/inbox", params={"status": "open"}, headers=cantan)).json()
     assert [x["id"] for x in opened] == [rid]
     assert (await c.post(f"{APPR}/{rid}/withdraw", headers=ayse)).status_code == 200
 
-    assert (await c.get(f"{APPR}/inbox", params={"status": "open"}, headers=gozde)).json() == []
-    decided = (await c.get(f"{APPR}/inbox", params={"status": "decided"}, headers=gozde)).json()
+    assert (await c.get(f"{APPR}/inbox", params={"status": "open"}, headers=cantan)).json() == []
+    decided = (await c.get(f"{APPR}/inbox", params={"status": "decided"}, headers=cantan)).json()
     assert [(x["id"], x["status"]) for x in decided] == [(rid, "WITHDRAWN")]
-    every = (await c.get(f"{APPR}/inbox", params={"status": "all"}, headers=gozde)).json()
+    every = (await c.get(f"{APPR}/inbox", params={"status": "all"}, headers=cantan)).json()
     assert [x["id"] for x in every] == [rid]
-    grouped = (await c.get(f"{APPR}/inbox", params={"status": "decided", "grouped": True}, headers=gozde)).json()
+    grouped = (await c.get(f"{APPR}/inbox", params={"status": "decided", "grouped": True}, headers=cantan)).json()
     assert [e["status"] for e in grouped] == ["WITHDRAWN"]
 
 
 async def test_withdrawn_request_is_not_shown_to_an_approver_who_was_not_asked(env):  # noqa: F811
     c = env.client
     await c.put("/api/v1/org/settings", json={"approval_mode": "all"}, headers=env.admin)
-    await env.user("gozde.ayrancigil@uni.edu.tr", role="ADMIN", approves_for=[{"type": "all"}])
+    await env.user("cantan.kuzudizen@uni.edu.tr", role="ADMIN", approves_for=[{"type": "all"}])
     # an approver whose scope does not cover A 102 (a room type the room does not have)
     _oid, other = await env.user("onur.kaya@uni.edu.tr", role="ADMIN", approves_for=[{"type": "tag", "tag": "AMPHI"}])
     _aid, ayse = await env.user("ayse.yilmaz@uni.edu.tr")

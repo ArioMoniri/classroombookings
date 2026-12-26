@@ -414,7 +414,7 @@ async def test_booking_for_another_user_notifies_and_shows_on_dashboard(env):  #
     c = env.client
     _, teacher2 = await env.user("baska@uni.edu.tr")
     assert (await env.book(teacher2, "A101", MON, "P2", user_id=tid)).status_code == 403  # no set_user
-    r = await env.book(env.planner, "A101", date(2026, 2, 17), "P1", user_id=tid, notes="Fatih Bey ayırdı")
+    r = await env.book(env.planner, "A101", date(2026, 2, 17), "P1", user_id=tid, notes="Behçet Bey ayırdı")
     assert r.status_code == 201 and r.json()["user_id"] == tid
     dash = (await c.get("/api/v1/bookings/dashboard", headers=teacher)).json()
     assert [b["date"] for b in dash["user_bookings"]] == ["2026-02-17"]

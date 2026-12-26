@@ -30,7 +30,7 @@ const EN_CSV = path.join(FIXTURES, "universal", "bahar_requests_en.csv");
 const MEMO = path.join(FIXTURES, "universal", "rules_memo.docx");
 const SCAN_PDF = path.join(FIXTURES, "universal", "final_exams_sheet.pdf");
 const CP1254 = process.env.LANEC_CP1254 ?? "";
-/** the cp1254 export with one instructor's surname respelled (Kırımlı -> Kırımlu): a renamed person */
+/** the cp1254 export with one instructor's surname respelled (Tokpınar -> Tokpınur): a renamed person */
 const RENAMED = process.env.LANEC_RENAMED ?? "";
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "tr-TR", timezoneId: "Europe/Istanbul" };
 const LONG = 240_000;
@@ -284,7 +284,7 @@ test("person_merge (owner decision 2026-10-17) at 1440: a renamed instructor is 
   const section = page.getByRole("region", { name: "Aynı kişi mi? (öğretim elemanları)" });
   await expect(section).toBeVisible({ timeout: 60_000 });
   const row = page.getByTestId(`review-${asks[0].id}`);
-  await expect(row).toContainText("Kırımlu");
+  await expect(row).toContainText("Tokpınur");
   await expect(row).toContainText("Aynı kişi mi?");
   await row.getByRole("button", { name: /^Evet, .* ile birleştir$/ }).click();
   await expect(row).toContainText("onaylandı", { timeout: 30_000 });
@@ -293,7 +293,7 @@ test("person_merge (owner decision 2026-10-17) at 1440: a renamed instructor is 
   expect(n(dry.counts, "instructors", "create")).toBe(0);
   const people = await api<{ full_name?: string; name?: string }[] | { items: { full_name?: string }[] }>("GET", "/instructors?limit=2000").catch(() => null);
   const list = Array.isArray(people) ? people : (people?.items ?? []);
-  expect(list.some((p) => /Kırımlu/.test(String(p.full_name ?? "")))).toBeFalsy();
+  expect(list.some((p) => /Tokpınur/.test(String(p.full_name ?? "")))).toBeFalsy();
 });
 
 for (const route of ["/onboarding", "/onboarding/<job>", "/programs/new/<draft>"]) {

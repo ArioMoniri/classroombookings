@@ -69,7 +69,7 @@ async def test_enriched_assignments_grid_move_lock_and_dashboard(client, stub_so
     assert psi["course_name"] == PSI155_NAME and psi["program_name"] == "Psikoloji"
     assert psi["size"] == 120 and psi["enrolment"] == 120 and psi["class_year"] == 1
     assert psi["room_codes"] == ["A 204"] and psi["capacity"] >= 120
-    assert any("Yuna" in name for name in psi["instructors"]) and psi["instructor"]
+    assert any("Boler" in name for name in psi["instructors"]) and psi["instructor"]
     assert 3 in psi["week_set"] and psi["is_conflict"] is False and psi["conflict_reasons"] == []
 
     # ---- grid cells carry the same enrichment

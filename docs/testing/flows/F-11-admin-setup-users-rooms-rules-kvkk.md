@@ -1,6 +1,6 @@
 # F-11 · Admin setup: users and roles (no escalation), rooms and features, approval rules and mode, KVKK sign-offs (calendar sync, AI policy)
 
-Personas: **admin** (Fatih Bey as system administrator), **limited admin** (made in S03, for the no-escalation checks). Viewports: desktop for the full flow; tablet and phone for the users list, the user form, the room form, the features tab and the AI-policy panel.
+Personas: **admin** (Behçet Bey as system administrator), **limited admin** (made in S03, for the no-escalation checks). Viewports: desktop for the full flow; tablet and phone for the users list, the user form, the room form, the features tab and the AI-policy panel.
 Owner rules:
 - **No escalation.** No one grants a permission or role they do not hold. This includes `bookings.skip_approval`.
 - **KVKK.** A sign-off is an **explicit, dated admin action**, never pre-seeded (M-18 fix, alembic 0022). AI intake and vision stay off until an admin acknowledges the notice. Turning them on needs `kvkk_ack`, and every change is a new sign-off record plus an audit event.

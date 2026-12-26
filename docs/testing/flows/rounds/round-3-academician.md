@@ -10,7 +10,7 @@ Preconditions per flow after `REC_SNAPSHOT=1 REC_SKIP_BUILD=1 stack.sh up`: `app
 Viewports: desktop 1440×900 (mouse and keyboard); phone 390×844 (isMobile + hasTouch, tap only); tablet 768×1024 + keyboard for the F-13 C02/C05/C06 trap and M-09 checks.
 Evidence root (scratch, not committed): `/tmp/claude-0/-home-user-classroombookings/46e08325-505b-5c43-93e9-784868588343/scratchpad/r3acad/ev`: `shots/` (120), `curl/` (54, tokens and reset codes redacted), `mail/` (8 .eml), `logs/` (`*.json` per script, `*.log`), `scripts/` (round-2 flow scripts re-pointed to :19420 plus the round-3 probes `r3.mjs`, `r3b.mjs`, `r3c.mjs`, `probe-a11.mjs`, `probe-copy-enter.mjs`, `probe-frtext.mjs`; re-run with `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node <script>`). Step table generator: `scratchpad/r3acad/build_report.py`.
 
-Scope: the round-3 re-test list for the academician (ROADMAP round-2 block), every R2-A id, R1-A-17 via T-R2-13, and the F-01/F-03/F-04/F-05/F-12/F-13 smoke at 1440 + 390 touch with MOBILE M-02/M-05 (plus M-01/03/04/07/09/10/11/12) on every route. The Fatih Bey planning scenarios belong to the admin tester.
+Scope: the round-3 re-test list for the academician (ROADMAP round-2 block), every R2-A id, R1-A-17 via T-R2-13, and the F-01/F-03/F-04/F-05/F-12/F-13 smoke at 1440 + 390 touch with MOBILE M-02/M-05 (plus M-01/03/04/07/09/10/11/12) on every route. The Behçet Bey planning scenarios belong to the admin tester.
 
 ## BLUF
 

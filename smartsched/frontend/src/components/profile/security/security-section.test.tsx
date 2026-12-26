@@ -45,7 +45,7 @@ const SESSIONS = [
   { id: 2, created_at: "2026-10-17T08:00:00", last_seen_at: "2026-10-17T09:00:00", expires_at: "2026-10-18T08:00:00", device: "Safari, iPhone", network: "212.156.4.0/24", current: false },
   { id: 1, created_at: "2026-10-18T08:00:00", last_seen_at: "2026-10-18T09:00:00", expires_at: "2026-10-19T08:00:00", device: "Chrome, macOS", network: "88.1.2.0/24", current: true },
 ];
-const START = { secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", otpauth_uri: "otpauth://totp/SmartSched:fatih?secret=JBSWY3DPEHPK3PXP", issuer: "Örnek Üniversitesi", account: "fatih", digits: 6, period: 30, algorithm: "SHA1", expires_in: 900 };
+const START = { secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", otpauth_uri: "otpauth://totp/SmartSched:behcet?secret=JBSWY3DPEHPK3PXP", issuer: "Örnek Üniversitesi", account: "behcet", digits: 6, period: 30, algorithm: "SHA1", expires_in: 900 };
 const CODES = Array.from({ length: 10 }, (_, i) => `AAAA-BBBB-CCCC-00${String(i).padStart(2, "0")}`);
 
 type Route = (body: unknown) => Response | Promise<Response>;
@@ -273,7 +273,7 @@ describe("helpers", () => {
     expect(groupKey("ABCDEFGHIJKL")).toBe("ABCD EFGH IJKL");
     expect(codesFileName("Örnek Üniversitesi", "tr")).toBe("smartsched-kurtarma-kodlari-ornek-universitesi.txt");
     expect(codesFileName(null, "en")).toBe("smartsched-recovery-codes-smartsched.txt");
-    const txt = codesFileText(CODES.slice(0, 2), { header: "SmartSched kurtarma kodları", org: "Örnek", accountLabel: "Hesap", account: "fatih", dateLabel: "Tarih", date: "18 Ekim 2026", note: "Her kod bir kez kullanılır." });
-    expect(txt.split("\n")).toEqual(["SmartSched kurtarma kodları — Örnek", "Hesap: fatih", "Tarih: 18 Ekim 2026", "", ` 1. ${CODES[0]}`, ` 2. ${CODES[1]}`, "", "Her kod bir kez kullanılır.", ""]);
+    const txt = codesFileText(CODES.slice(0, 2), { header: "SmartSched kurtarma kodları", org: "Örnek", accountLabel: "Hesap", account: "behcet", dateLabel: "Tarih", date: "18 Ekim 2026", note: "Her kod bir kez kullanılır." });
+    expect(txt.split("\n")).toEqual(["SmartSched kurtarma kodları — Örnek", "Hesap: behcet", "Tarih: 18 Ekim 2026", "", ` 1. ${CODES[0]}`, ` 2. ${CODES[1]}`, "", "Her kod bir kez kullanılır.", ""]);
   });
 });

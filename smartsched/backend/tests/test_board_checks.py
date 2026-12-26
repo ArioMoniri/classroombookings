@@ -80,7 +80,7 @@ async def _board(session: Any, term: str, cells: list[dict[str, Any]]) -> None:
 
 async def test_instructor_clash_caused_by_board_times(session, tmp_path) -> None:
     """Bahar rows 1179 (ENG 106 §2, Tuesday 08:30-10:00) and 1214 (EHM 402 §1, Tuesday 10:10-12:30), both
-    Elvira Vakhitova: the list times do not overlap, the board week 3 has ENG 106 in A 305 at 09:20-10:50 and
+    Petek Yaylayazan: the list times do not overlap, the board week 3 has ENG 106 in A 305 at 09:20-10:50 and
     EHM 402 in A 307 at 10:10-12:30."""
     rooms = await _bahar_rows(session, tmp_path, [1179, 1214], "T-INS")
     for code in ("A305", "A307"):
@@ -98,7 +98,7 @@ async def test_instructor_clash_caused_by_board_times(session, tmp_path) -> None
     )  # fmt: skip
     out = await board_checks(session, await _run(session, "T-INS", [3]))
     [item] = out["board_instructor_clash"]
-    assert "Elvira Vakhitova" in item["message"] and "ENG 106 and EHM 402" in item["message"]
+    assert "Petek Yaylayazan" in item["message"] and "ENG 106 and EHM 402" in item["message"]
     assert "aynı anda" in item["message_tr"] and item["params"]["weeks"] == [3]
     assert {c["course_code"] for c in item["classes"]} == {"ENG 106", "EHM 402"}
 

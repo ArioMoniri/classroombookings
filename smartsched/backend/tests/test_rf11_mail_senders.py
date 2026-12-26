@@ -284,11 +284,11 @@ async def test_series_changed_reaches_the_approver_who_approved_it(env, monkeypa
     await _smtp(env, monkeypatch)
     c = env.client
     assert (await c.put("/api/v1/org/settings", json={"approval_mode": "all"}, headers=env.admin)).status_code == 200
-    gid, gozde = await env.user(
-        "gozde.ayrancigil@uni.edu.tr",
+    gid, cantan = await env.user(
+        "cantan.kuzudizen@uni.edu.tr",
         role="ADMIN",
-        firstname="Gözde",
-        lastname="Ayrancıgil",
+        firstname="Cantan",
+        lastname="Kuzudizen",
         approves_for=[{"type": "all"}],
     )
     roles = (await c.get("/api/v1/roles", headers=env.admin)).json()
@@ -304,7 +304,7 @@ async def test_series_changed_reaches_the_approver_who_approved_it(env, monkeypa
     r = await c.post("/api/v1/bookings/recurring", json=body, headers=ayse)
     assert r.status_code in (201, 202), r.text
     (req,) = (await c.get(f"{APPR}/mine", headers=ayse)).json()
-    r = await c.post(f"{APPR}/{req['id']}/decide", json={"decision": "approve"}, headers=gozde)
+    r = await c.post(f"{APPR}/{req['id']}/decide", json={"decision": "approve"}, headers=cantan)
     assert r.status_code == 200, r.text
     mine = (await c.get("/api/v1/bookings/mine", headers=ayse)).json()
     first = min((b for b in mine if b["series_id"]), key=lambda b: b["date"])
@@ -315,9 +315,9 @@ async def test_series_changed_reaches_the_approver_who_approved_it(env, monkeypa
     await worker.wait_idle()
     rows = await _rows("series_changed")
     assert {x.user_id for x in rows} == {aid, gid}
-    to_gozde = next(x for x in rows if x.user_id == gid)
-    assert to_gozde.link and to_gozde.link.startswith("/bookings?series=")
-    (msg,) = _sent("gozde.ayrancigil@uni.edu.tr", "değişti")
+    to_cantan = next(x for x in rows if x.user_id == gid)
+    assert to_cantan.link and to_cantan.link.startswith("/bookings?series=")
+    (msg,) = _sent("cantan.kuzudizen@uni.edu.tr", "değişti")
     assert "onayladığınız seri #" in _plain(msg) and "Laboratuvar" in _plain(msg)
 
 
@@ -331,10 +331,10 @@ async def test_approval_submitted_receipt_once_and_opt_out(env, monkeypatch):  #
     c = env.client
     assert (await c.put("/api/v1/org/settings", json={"approval_mode": "all"}, headers=env.admin)).status_code == 200
     await env.user(
-        "gozde.ayrancigil@uni.edu.tr",
+        "cantan.kuzudizen@uni.edu.tr",
         role="ADMIN",
-        firstname="Gözde",
-        lastname="Ayrancıgil",
+        firstname="Cantan",
+        lastname="Kuzudizen",
         approves_for=[{"type": "all"}],
     )
     aid, ayse = await env.user("ayse.yilmaz@uni.edu.tr", firstname="Ayşe", lastname="Yılmaz")

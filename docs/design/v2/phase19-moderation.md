@@ -127,7 +127,7 @@ Reasons used above, all from the real Bahar runs (feasibility report): MAT 112 �
 │       │ Dr. Öğr. Üyesi E. Y.                     Öncelik: Normal ▾    │ Bu dönem    4 ders satırı          │
 │       │ Eczacılık · 2 dönem geçmişi                                   │ Karşılanan  4 / 4 (2026-BAHAR)     │
 │       │ [Zaman çizelgesi] [Tercihler 2] [Öneriler 1]                  │ Son talep   Pzt 08:30 · A 206      │
-│       │ ── Alışkanlıklar ─────────────────────────────────────────── │ Son düzenleme 3 Eki · Fatih Bey     │
+│       │ ── Alışkanlıklar ─────────────────────────────────────────── │ Son düzenleme 3 Eki · Behçet Bey     │
 │       │ ⟲ Pazartesi sabah teorik ders · 2 dönemin 2'sinde             │ ── Hızlı işlemler ──              │
 │       │   Bahar: PHAR 240 §1 Pzt 08:30–10:50 · Güz: PHAR 205/241      │ [Tercih ekle] [Takvimde göster]   │
 │       │   Pzt 09:20–11:40                                             │ [Geçmişi indir (.xlsx)]           │
@@ -197,7 +197,7 @@ A second, real example of the **unsatisfied** case (another profile):
 ```
 Planı yeniden oluştur · 2026-BAHAR
 Yayında olmayan değişiklikler (12)                     [Listeyi aç]
-  PHAR 114 §2 önceliği Normal → Yüksek · 15 Eki, Fatih Bey
+  PHAR 114 §2 önceliği Normal → Yüksek · 15 Eki, Behçet Bey
   ING 302 §10 oda talebi "A 306 / A 307 / C 501 / C 502" → + "B blok olmasın" · …
 Yöntem   (●) En az değişiklik — yayındaki planı temel alır; yalnızca gerekenler taşınır
          ( ) Baştan çöz — tüm dersler yeniden yerleştirilir (önerilmez)

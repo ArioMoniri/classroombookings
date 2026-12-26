@@ -52,7 +52,7 @@ def test_rooms_and_courses():
     assert tx.room_tokens("derslik") == []
     assert tx.course_codes("MAT 112") == ["MAT112"]
     assert tx.course_codes("INF-101") == ["INF101"]
-    assert tx.person_key("Prof. Dr. ATA AKIN") == "ata akin"
+    assert tx.person_key("Prof. Dr. ITIR ELGÜR") == "itir elgur"
 
 
 def test_modes_and_language():

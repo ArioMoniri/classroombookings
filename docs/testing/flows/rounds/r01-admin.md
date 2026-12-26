@@ -1,6 +1,6 @@
 # R01 · admin · persona round 1 · 2026-12-23
 
-Persona: ADM (Fatih Bey, planning officer and system administrator, approver for every room) · cases R01-ADM-1…8 of [CASE-BANK-2026-12.md](CASE-BANK-2026-12.md) · plan: [README](../README.md), [MOBILE](../MOBILE.md). (The October flow-loop report `round-1-admin.md` is a different round and stays as it is.)
+Persona: ADM (Behçet Bey, planning officer and system administrator, approver for every room) · cases R01-ADM-1…8 of [CASE-BANK-2026-12.md](CASE-BANK-2026-12.md) · plan: [README](../README.md), [MOBILE](../MOBILE.md). (The October flow-loop report `round-1-admin.md` is a different round and stays as it is.)
 Snapshot: frontend `83862830` (built copy, predates PRs #1–#3: the old `/admin` tab strip is not reported) · backend `6920600e` (live checkout) · shared stack web :3610, API :8610, SMTP sink `scratchpad/mail-base` · Chromium headless shell 1243 (Playwright 1.56.1 library; the 1194 build named in README §3 is not on this host, `executablePath` set).
 Host: the machine rebooted mid-round (`uptime` 0 min at 11:42 UTC); the stack came back from the round snapshot, so ADM-1/4/7 evidence is from the first boot (07:45–07:55 UTC, load 7.3/4 cores) and ADM-2/3/5/6/8 from the second (11:45–11:53 UTC, load 13.5/4 cores). Timing rows are INCONCLUSIVE (README §8).
 Dates (README §4.3 inside `BT` = 2027-BAHAR, id 4): TODAY 2026-12-23 (Wed, Güz term) · D1 2027-02-04 · D2 2027-02-08 · D3 2027-02-18 · D4 2027-02-25 · D6 2027-03-11. Rooms: A 202 id 11 (96 seats), A 207 id 16, C 606 id 55, A 101 id 1, A 105 id 5.

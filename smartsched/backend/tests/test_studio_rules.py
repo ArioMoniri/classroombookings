@@ -239,7 +239,7 @@ async def test_presets_crud_and_apply(bahar):
     r = await c.post("/api/v1/presets", json=preset, headers=bahar.planner)
     assert r.status_code == 201, r.text
     pid = r.json()["id"]
-    assert r.json()["author"] == "Fatih Bey"
+    assert r.json()["author"] == "Behçet Bey"
     assert [p["id"] for p in (await c.get("/api/v1/presets", headers=bahar.admin)).json()] == [pid]  # university-wide
     r = await c.post(
         f"/api/v1/presets/{pid}/apply", json={"term_id": bahar.term_id, "dry_run": True}, headers=bahar.planner

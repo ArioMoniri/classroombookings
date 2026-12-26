@@ -97,8 +97,8 @@ test.describe("helper file router: desktop 1440", () => {
     // one primary, the focus on the card title (the reader hears the kind first)
     await expect(card.getByTestId("helper-file-primary")).toHaveCount(1);
     await expect(page.locator(":focus")).toContainText("haftalık derslik takvimi");
-    // KVKK: no cell value / raw header in the response ("Fatih Bey" is a header fragment of the fixture)
-    expect(JSON.stringify(out)).not.toContain("Fatih Bey");
+    // KVKK: no cell value / raw header in the response ("Behçet Bey" is a header fragment of the fixture)
+    expect(JSON.stringify(out)).not.toContain("Behçet Bey");
     const handoff = page.waitForResponse((r) => r.url().includes("/helper/files/handoff"));
     await card.getByTestId("helper-file-primary").click();
     expect((await handoff).ok()).toBe(true);

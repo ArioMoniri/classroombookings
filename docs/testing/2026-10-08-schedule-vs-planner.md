@@ -110,11 +110,11 @@ List = sheet `Sayfa1`.
 | 17 | Med | Final rows 180/181 (BIL102); board `BQ11` | exam capacity | 200 students in A 204 (74 exam seats) | Split over 3 large rooms |
 | 18 | Med | Güz row 403 (MBG 033 §1); board `'28-02 Ekim 2. hafta'!BX9` | capacity | 80 students in A 308 (42 seats) | Check the enrolment; use C 201 |
 | 19 | Med | Güz rows 25–28, 234, 251, 252, 617–619 (ten PHAR §1 classes); board columns AB/BE/DK | capacity | 70–80 students in B 406 (30 seats) | Check B 406 in the room master, or move them |
-| 20 | Med | Bahar rows 29, 31, 62, 69; board `DW3`, `DZ4` (the same pattern in Güz rows 739/743/779) | instructor clash | Cemre SAVAŞAN is in A 204 and A 207 at once on Friday P2 | Shift one block by one period |
+| 20 | Med | Bahar rows 29, 31, 62, 69; board `DW3`, `DZ4` (the same pattern in Güz rows 739/743/779) | instructor clash | Şengen ÇAYGÜN is in A 204 and A 207 at once on Friday P2 | Shift one block by one period |
 
 **Also worth a look:**
 - MBT 698 needs a PC lab but is in C 205.
-- About 12 overlapping Güz rows name NAFİYE ÇİĞDEM AKTEKİN, probably as the coordinator rather than the instructor.
+- About 12 overlapping Güz rows name CANDAN SEVKUT TUĞGÜR, probably as the coordinator rather than the instructor.
 - Several lectures are listed twice with different room sets: BES 548, CSE 102 §1, EHM 312 §1, ENG 106 §1/§2.
 - Code spellings differ: `SYS 18`/`SYS 018`, `SYS 19`/`SYS 019`.
 - 113 Bahar, 115 Güz and 57 Final events are kept although the planner's placement breaks a rule (mostly rooms too small, trusted under D1).

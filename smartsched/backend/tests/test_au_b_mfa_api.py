@@ -233,9 +233,9 @@ async def test_trusted_device_skips_the_second_factor_for_its_account_only(setup
     r = await c.post(f"{API}/auth/login", json={"email": EMAIL, "password": "x"}, headers={"X-Trusted-Device": device})
     assert r.status_code == 401
     # another account with the same device token still gets its own challenge
-    _bid, bheaders = await make_user(c, admin, "fatih.demir@uni.edu.tr")
+    _bid, bheaders = await make_user(c, admin, "behcet.orak@uni.edu.tr")
     await enrol_totp(c, bheaders)
-    other = await password_step(c, "fatih.demir@uni.edu.tr", **{"X-Trusted-Device": device})
+    other = await password_step(c, "behcet.orak@uni.edu.tr", **{"X-Trusted-Device": device})
     assert other["mfa_required"] is True
     listing = (await c.get(f"{API}/auth/trusted-devices", headers=headers)).json()
     assert len(listing) == 1 and "token" not in listing[0] and listing[0]["label"]

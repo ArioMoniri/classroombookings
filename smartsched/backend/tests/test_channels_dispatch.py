@@ -1,7 +1,7 @@
 """The channel adapters behind ``app.services.notify_dispatch`` on the real Bahar 2026 data (``tests/crbs_env``).
 
-Ayşe Yılmaz (teacher) asks for A 102 on Thursday 19 Feb 2026 at P1 (08:30-09:10) with approval mode ``all``; Gözde
-Ayrancıgil (administrator, approver for every room) rejects it with a reason. The decision reaches every channel Ayşe
+Ayşe Yılmaz (teacher) asks for A 102 on Thursday 19 Feb 2026 at P1 (08:30-09:10) with approval mode ``all``; Cantan
+Kuzudizen (administrator, approver for every room) rejects it with a reason. The decision reaches every channel Ayşe
 linked, through the dispatcher's ledger (idempotent per occurrence x recipient x channel) and the channels outbox
 (sent by the worker with retries). Network boundaries are faked (tests/test_channels_support.py).
 """
@@ -31,7 +31,7 @@ from tests.test_channels_support import (  # noqa: F401
 THU = date(2026, 2, 19)
 APPR = "/api/v1/approvals"
 REASON = "A 102 o saatte bölüm toplantısına ayrıldı"
-NAMES = ("Gözde", "Ayrancıgil", "Ayşe", "Yılmaz", "gozde", "ayse")
+NAMES = ("Cantan", "Kuzudizen", "Ayşe", "Yılmaz", "cantan", "ayse")
 
 
 async def _setup(env, net, mode: str = "link_only"):  # type: ignore[no-untyped-def]  # noqa: F811
@@ -41,20 +41,20 @@ async def _setup(env, net, mode: str = "link_only"):  # type: ignore[no-untyped-
     await c.put(
         "/api/v1/calendar/admin/settings", json={"public_url": "https://smartsched.uni.edu.tr"}, headers=env.admin
     )
-    gid, gozde = await env.user(
-        "gozde.ayrancigil@uni.edu.tr",
+    gid, cantan = await env.user(
+        "cantan.kuzudizen@uni.edu.tr",
         role="ADMIN",
-        firstname="Gözde",
-        lastname="Ayrancıgil",
+        firstname="Cantan",
+        lastname="Kuzudizen",
         approves_for=[{"type": "all"}],
     )
     aid, ayse = await env.user("ayse.yilmaz@uni.edu.tr", firstname="Ayşe", lastname="Yılmaz")
     await enable_telegram(c, env.admin, content_mode=mode)
     await link_telegram(c, net, ayse)
-    return gid, gozde, aid, ayse
+    return gid, cantan, aid, ayse
 
 
-async def _reject(env, gozde, ayse) -> int:  # type: ignore[no-untyped-def]  # noqa: F811
+async def _reject(env, cantan, ayse) -> int:  # type: ignore[no-untyped-def]  # noqa: F811
     c = env.client
     r = await env.book(ayse, "A102", THU, "P1", notes="FZT 132 telafi dersi")
     assert r.status_code == 202, r.text
@@ -62,7 +62,7 @@ async def _reject(env, gozde, ayse) -> int:  # type: ignore[no-untyped-def]  # n
     r = await c.post(
         f"{APPR}/{req['id']}/decide",
         json={"decision": "reject", "reason_code": "room_unavailable", "reason": REASON},
-        headers=gozde,
+        headers=cantan,
     )
     assert r.status_code == 200, r.text
     return int(req["id"])
@@ -92,8 +92,8 @@ async def test_the_adapters_are_registered_with_notify_dispatch(env, net):  # no
 
 
 async def test_link_only_rejection_reaches_telegram_without_names_rooms_dates_or_the_reason(env, net):  # noqa: F811
-    gid, gozde, aid, ayse = await _setup(env, net, "link_only")
-    rid = await _reject(env, gozde, ayse)
+    gid, cantan, aid, ayse = await _setup(env, net, "link_only")
+    rid = await _reject(env, cantan, ayse)
     assert ("approval.rejected", "sent") in await _ledger(aid, "telegram")
     # the approver linked nothing: the channel is off for her (linking is the opt-in), so nothing is written
     assert await _ledger(gid, "telegram") == []
@@ -125,8 +125,8 @@ async def test_link_only_rejection_reaches_telegram_without_names_rooms_dates_or
 
 
 async def test_full_mode_carries_room_dates_periods_and_reason_but_no_person_names(env, net):  # noqa: F811
-    gid, gozde, aid, ayse = await _setup(env, net, "full")
-    await _reject(env, gozde, ayse)
+    gid, cantan, aid, ayse = await _setup(env, net, "full")
+    await _reject(env, cantan, ayse)
     await drain()
     # RF-11: the first message is the submitter's receipt, the second the decision
     receipt, (_url, _title, body) = [s for s in net.sent if "5550001" in s[0]]
@@ -144,17 +144,17 @@ async def test_full_mode_carries_room_dates_periods_and_reason_but_no_person_nam
         await s.commit()
     r = await env.book(ayse, "A102", date(2026, 2, 26), "P1")
     (req,) = [x for x in (await env.client.get(f"{APPR}/mine", headers=ayse)).json() if x["status"] == "PENDING"]
-    await env.client.post(f"{APPR}/{req['id']}/decide", json={"decision": "approve"}, headers=gozde)
+    await env.client.post(f"{APPR}/{req['id']}/decide", json={"decision": "approve"}, headers=cantan)
     await drain()
     body = [s for s in net.sent if "5550001" in s[0]][-1][2]
-    assert "Your room request was approved: A 102, 26 Feb 2026 P1 08:30-09:10" in body and "Gözde" not in body
+    assert "Your room request was approved: A 102, 26 Feb 2026 P1 08:30-09:10" in body and "Cantan" not in body
     _ = (gid, r)
 
 
 async def test_a_failing_channel_is_recorded_and_retried_and_never_breaks_the_decision(env, net):  # noqa: F811
-    gid, gozde, aid, ayse = await _setup(env, net)
+    gid, cantan, aid, ayse = await _setup(env, net)
     net.apprise_ok = False
-    await _reject(env, gozde, ayse)  # 200 although the channel is down
+    await _reject(env, cantan, ayse)  # 200 although the channel is down
     await drain()
     # RF-11: the submitter's receipt (approval.submitted) fails the same way as the decision
     rows = await _outbox_rows(aid)
@@ -175,13 +175,13 @@ async def test_a_failing_channel_is_recorded_and_retried_and_never_breaks_the_de
 
 
 async def test_no_channel_sends_without_configuration_and_sign_off(env, net):  # noqa: F811
-    gid, gozde, aid, ayse = await _setup(env, net)
+    gid, cantan, aid, ayse = await _setup(env, net)
     # the KVKK officer withdraws the sign-off: the linked address stays, nothing is queued or sent
     r = await env.client.put(
         "/api/v1/channels/admin/telegram", json={"kvkk_signoff": {"signed": False}}, headers=env.admin
     )
     assert r.status_code == 200 and r.json()["enabled"] is False
-    await _reject(env, gozde, ayse)
+    await _reject(env, cantan, ayse)
     assert ("approval.rejected", "skipped") in await _ledger(aid, "telegram")
     assert await _outbox_rows(aid) == [] and await drain() == 0
     assert [s for s in net.sent if "5550001" in s[0]] == []
@@ -210,7 +210,7 @@ async def test_department_channel_gets_one_link_only_post_per_new_request_for_it
         dept = (await s.execute(select(Program).order_by(Program.id).limit(1))).scalar_one()
         dept_id, dept_name = dept.id, dept.name
     approvers = []
-    for email, first in (("gozde.ayrancigil@uni.edu.tr", "Gözde"), ("ilker.ozturk@uni.edu.tr", "İlker")):
+    for email, first in (("cantan.kuzudizen@uni.edu.tr", "Cantan"), ("ilker.ozturk@uni.edu.tr", "İlker")):
         _, h = await env.user(
             email,
             role="ADMIN",

@@ -32,7 +32,7 @@ describe("approval request helpers", () => {
   });
 
   it("timeline: requested, decisions, then waiting (open) or the final state", () => {
-    const open = timeline(req({ steps: 2, step: 2, approvers: [{ id: 1, name: "Ayşe Y." }], decisions: [{ step: 1, approver_name: "Fatih B.", decision: "APPROVED", decided_at: "2026-02-16T09:00:00" }] }));
+    const open = timeline(req({ steps: 2, step: 2, approvers: [{ id: 1, name: "Ayşe Y." }], decisions: [{ step: 1, approver_name: "Behçet B.", decision: "APPROVED", decided_at: "2026-02-16T09:00:00" }] }));
     expect(open.map((e) => e.kind)).toEqual(["requested", "decision", "waiting"]);
     expect(open[2]).toMatchObject({ step: 2, steps: 2, approvers: ["Ayşe Y."] });
     const done = timeline(req({ status: "REJECTED", decided_at: "2026-02-16T10:00:00", decisions: [{ step: 1, decision: "REJECTED", note: "Sınav var" }] }));
@@ -80,7 +80,7 @@ describe("T-R2-18 per-rule approver coverage", () => {
     { id: 2, name: "C 303", tags: [], groupId: 30 },
     { id: 3, name: "C 404", tags: ["PC"], groupId: 30 },
   ];
-  const approver = (scopes: { type: "all" | "room" | "room_group" | "tag"; id?: number | null; tag?: string | null }[], can_decide = true) => ({ user_id: 7, name: "Fatih", email: null, can_decide, scopes });
+  const approver = (scopes: { type: "all" | "room" | "room_group" | "tag"; id?: number | null; tag?: string | null }[], can_decide = true) => ({ user_id: 7, name: "Behçet", email: null, can_decide, scopes });
   const roomRule = { entity_type: "room" as const, entity_id: 2, tag: null };
   const groupRule = { entity_type: "room_group" as const, entity_id: 30, tag: null };
   const tagRule = { entity_type: "tag" as const, entity_id: null, tag: "pc" };

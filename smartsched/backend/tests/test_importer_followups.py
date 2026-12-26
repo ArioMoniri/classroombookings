@@ -244,13 +244,13 @@ def test_non_person_instructor_values(raw: str) -> None:
 @pytest.mark.parametrize(
     "raw",
     [
-        "Öğr. Gör. Özge Kovan",
-        "Uğur Sezerman",
-        "Perim Fatma TÜRKER",
-        "T. Kocagöz",
-        "Prof. Dr. Gönül ACAR(Dış Hoca)",
-        "Dr. Öğr. Üyesi Nafiye Çiğdem Aktekin",
-        "Psk. Özgenur Taşkın",
+        "Öğr. Gör. Bilal Yolgöl",
+        "Çiğ Tunatan",
+        "Gökmen Nazçe BOZYOL",
+        "O. Kırbağ",
+        "Prof. Dr. Elvan BALSU(Dış Hoca)",
+        "Dr. Öğr. Üyesi Candan Sevkut Tuğgür",
+        "Psk. İsmetiler Aypınar",
     ],
 )
 def test_people_are_people(raw: str) -> None:

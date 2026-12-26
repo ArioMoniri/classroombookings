@@ -5,7 +5,7 @@ Route: `/generate`. It replaces `src/components/generate/generate-view.tsx`. Run
 Tokens and motion: `docs/design/tokens.md` is the source of truth. Licences: `navigation-shell.md §9`, plus the new checks in §9 below.
 Sibling specs reused here: `requests-inbox.md` (table, chip editor, filters, bulk bar), `import-wizard.md` (dropzone, review table, Diff tiles), `generate-and-chat.md` (horizon picker, proposal cards, run status card, constraint drawer), `run-report.md` (DiagnosisCard, apply-fix flow, scenario comparison), `timetable-grid.md` (period labels, status tokens).
 
-**Who this is for.** A university planning officer (persona: Fatih Bey). Today he runs the term from Excel. He knows rooms, programmes and the 18-period day by heart. He does not know what a "hard constraint" or a "weight" is, and he should not need to.
+**Who this is for.** A university planning officer (persona: Behçet Bey). Today he runs the term from Excel. He knows rooms, programmes and the 18-period day by heart. He does not know what a "hard constraint" or a "weight" is, and he should not need to.
 
 **What it must do (user requirement).** "The generator should have the setting to adjust list of classes, change preferences, adjust rules by natural language, upload preference files or Excels and any other method you think could be possible, and it should have easy understandable UI/UX."
 

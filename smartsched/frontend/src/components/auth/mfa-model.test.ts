@@ -78,14 +78,14 @@ describe("route handler /api/auth/mfa/[step]", () => {
   it("login sends the remembered-device cookie as X-Trusted-Device", async () => {
     jar.set("ss_td", "TRUSTED");
     fetchMock.mockResolvedValueOnce(json(200, { access_token: "JWT", expires_in: 3600 })).mockResolvedValueOnce(json(200, { id: 1 }));
-    const res = await call("login", { identifier: "fatih", password: "pw" });
+    const res = await call("login", { identifier: "behcet", password: "pw" });
     expect(new Headers((fetchMock.mock.calls[0] as [string, RequestInit])[1].headers).get("x-trusted-device")).toBe("TRUSTED");
     expect(await res.json()).toMatchObject({ status: "signed_in", user: { id: 1 } });
     expect(cookieOf(res, "smartsched_token")).toMatch(/smartsched_token=JWT/);
   });
 
   it("verify: the challenge from the cookie, the session + trusted cookie on success", async () => {
-    jar.set("ss_mfa", encodePending({ k: "mfa", t: "CH", m: ["totp"], a: "fa•••", n: null }));
+    jar.set("ss_mfa", encodePending({ k: "mfa", t: "CH", m: ["totp"], a: "be•••", n: null }));
     fetchMock.mockResolvedValueOnce(json(200, { access_token: "JWT", expires_in: 3600, trusted_device_token: "TD", trusted_device_days: 30 })).mockResolvedValueOnce(json(200, { id: 2 }));
     const res = await call("verify", { method: "totp", code: "123456", trust_device: true });
     expect(JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body))).toEqual({ method: "totp", code: "123456", trust_device: true, challenge_token: "CH" });

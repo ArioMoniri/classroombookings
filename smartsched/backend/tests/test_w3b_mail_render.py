@@ -162,7 +162,7 @@ def test_precomposed_body_keeps_the_plain_text_and_themes_lists_and_reasons() ->
     """The wired send paths (approvals, bookings, KVKK, AI alerts) keep their copy: the text part starts with the
     body exactly as the bell shows it; the HTML turns '- ' lines into rows and 'Gerekçe:' into a callout."""
     body = (
-        "Gözde Ayrancıgil talebinizi reddetti: A 201, 18.02.2026 P3 10:10-11:00.\n"
+        "Cantan Kuzudizen talebinizi reddetti: A 201, 18.02.2026 P3 10:10-11:00.\n"
         "Gerekçe: Kapasite yetersiz: 102 kişilik BME 419 için küçük\n"
         "Önerilen derslikler (otomatik): A 101, B 207."
     )
@@ -180,7 +180,7 @@ def test_precomposed_body_keeps_the_plain_text_and_themes_lists_and_reasons() ->
         "booking_created",
         "en",
         subject="A booking was made for you",
-        body="Fatih Bey made 2 booking(s) for you:\n- A 101, Tuesday, 17 February 2026 P1 08:30-09:10\n- A 102, x\n",
+        body="Behçet Bey made 2 booking(s) for you:\n- A 101, Tuesday, 17 February 2026 P1 08:30-09:10\n- A 102, x\n",
     )
     assert items.html.count('data-block="item"') == 2
 
@@ -281,7 +281,7 @@ def test_variants_pick_their_sentences() -> None:
     words = render(
         "booking_cancelled", "tr", **{**sample_context("booking_cancelled", "tr"), "reason": "Bölüm toplantısı"}
     )
-    assert "Gerekçe: Bölüm toplantısı" in words.text and words.preheader == "Fatih Demir iptal etti."
+    assert "Gerekçe: Bölüm toplantısı" in words.text and words.preheader == "Behçet Orak iptal etti."
 
 
 def test_composed_mode_never_shows_an_unfillable_shipped_part() -> None:
@@ -289,7 +289,7 @@ def test_composed_mode_never_shows_an_unfillable_shipped_part() -> None:
         "booking_created",
         "tr",
         subject="Sizin adınıza rezervasyon yapıldı",
-        body="Fatih Bey sizin adınıza 1 rezervasyon yaptı:\n- A 101",
+        body="Behçet Bey sizin adınıza 1 rezervasyon yaptı:\n- A 101",
     )
     assert not PLACEHOLDER.search(out.html + out.text) and "<h1" in out.html
     kv = render(

@@ -15,7 +15,7 @@ Ledger: `persona-academician-2026-10-15`. Issue ids: `A-01` … `A-32`.
   - The needs doc (L1) shows the same person kept 8/8 roomed classes in A block across two terms.
 - Internal instructor id: `157`.
 
-Fatih Bey's scenarios (week 3, PHAR 240 pin, the nursing rule, the Excel export, the 102-in-30 refusal) are tested by the admin persona. They are out of scope here, except where an academician sees their effect.
+Behçet Bey's scenarios (week 3, PHAR 240 pin, the nursing rule, the Excel export, the 102-in-30 refusal) are tested by the admin persona. They are out of scope here, except where an academician sees their effect.
 
 ## Setup (as run)
 

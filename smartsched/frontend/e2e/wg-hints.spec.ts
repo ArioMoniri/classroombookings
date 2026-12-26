@@ -75,7 +75,7 @@ test("a staff account never sees admin hints", async ({ browser }) => {
 
 test("admin: the /admin/ai strip once; after 'Anladım' a reload shows nothing", async ({ browser }) => {
   const username = `wg.hint.ad.${Date.now().toString(36)}`;
-  const admin = await api.json<{ id: number }>("POST", "/users", { username, email: `${username}@uni.edu.tr`, firstname: "Fatih", lastname: "Bey", role: "ADMIN", password: "Rehber-2026!" });
+  const admin = await api.json<{ id: number }>("POST", "/users", { username, email: `${username}@uni.edu.tr`, firstname: "Behçet", lastname: "Bey", role: "ADMIN", password: "Rehber-2026!" });
   const p = { id: admin.id, username, email: `${username}@uni.edu.tr`, password: "Rehber-2026!" };
   await dismissSheet(p);
   const { context, page } = await signIn(browser, p, DESKTOP);

@@ -9,7 +9,7 @@ The dashboard answers four questions in under five seconds: **How full are the r
 | # | Reference | Borrow | Avoid |
 |---|---|---|---|
 | 1 | [Stripe — overview](https://mobbin.com/screens/02176a39-e453-4570-af73-6af00fbe681b), [Stripe — segmented bar + legend lists](https://mobbin.com/screens/54ef3db8-2b9e-4ef3-a91a-cad15de1e1c9) | **stacked status bar with a legend list beneath** (Succeeded/Uncaptured/Refunded/Failed → our Assigned/Unassigned/Locked/Conflict); "compared to previous period" selector; small "Updated 06:23" captions; "View more" links per card | sparkline-per-KPI clutter |
-| 2 | [Vercel — project overview](https://mobbin.com/screens/d8e63884-5d43-4337-bf31-5667bc4ba5db), [Vercel — projects list](https://mobbin.com/screens/0f1f0fc1-b24f-4b9b-aff2-1815c823b166) | **status dot + commit-style row** for the runs list (dot · run name · "Ready" · "Apr 22 by Fatih"); yellow "Action required" banner with one CTA; "Production checklist 4/6" → our **setup checklist** for a new term (import rooms ✓, import requests ✓, run ▢, publish ▢) | |
+| 2 | [Vercel — project overview](https://mobbin.com/screens/d8e63884-5d43-4337-bf31-5667bc4ba5db), [Vercel — projects list](https://mobbin.com/screens/0f1f0fc1-b24f-4b9b-aff2-1815c823b166) | **status dot + commit-style row** for the runs list (dot · run name · "Ready" · "Apr 22 by Behçet"); yellow "Action required" banner with one CTA; "Production checklist 4/6" → our **setup checklist** for a new term (import rooms ✓, import requests ✓, run ▢, publish ▢) | |
 | 3 | [Linear — project overview with progress chart and activity](https://mobbin.com/screens/43a3307a-6591-4ef2-95d8-197ea0720939) | progress summary row (Scope / Started / Completed) → our "Sections: 926 total · 880 assigned · 46 unassigned"; property list on the right | |
 | 4 | [Gorgias — busiest times heatmap](https://mobbin.com/screens/67893754-21c2-4d5e-86af-dd8f5e0ce722) | **hour × weekday heatmap with Table/Heatmap toggle, hatched non-business hours, a legend "Least busy → Busiest"** — this is our utilisation heatmap almost verbatim (periods × days, hatch for pre-occupied) | |
 | 5 | [Plain — reporting with "new thread volume by time and day" grid](https://mobbin.com/screens/fccb6ef9-8460-412a-a38f-c2dc93a0cbc0) | compact heatmap with Lower→Higher legend inline in the card title | |
@@ -23,7 +23,7 @@ The dashboard answers four questions in under five seconds: **How full are the r
 
 ```
 /  (Dashboard)
-├── Header: "Günaydın, Fatih" · Term select (2026 Bahar ▾) · Week chip (W7) · [Oluştur ▾] (primary: Program oluştur / Excel içe aktar)
+├── Header: "Günaydın, Behçet" · Term select (2026 Bahar ▾) · Week chip (W7) · [Oluştur ▾] (primary: Program oluştur / Excel içe aktar)
 ├── Banner (conditional): "Son çalıştırma uygun değil (98/100) — Raporu aç" (warning) · "Yeni istekler var (12)" (info) · "Dönem kurulumu 2/4" (checklist)
 ├── Row 1 — KPI tiles (4)
 │   ├── Oda doluluğu (bu hafta)   72 %   ▲ 3 pt vs önceki hafta   → /timetable?zoom=week
@@ -52,7 +52,7 @@ The dashboard answers four questions in under five seconds: **How full are the r
 List of up to 6 rows: course code (mono) · programme · requested slot ("Çar 13:30–16:00") · age chip ("2 g") · status badge (icon + text: *Yeni*, *Eksik bilgi*, *Onay bekliyor*). Row click → `/requests/{id}`. Footer: "Tümünü gör (12)". Empty: feasible icon + "Bekleyen istek yok".
 
 ### 2.4 Last runs table
-Columns: status dot + name (`Run #41 · Bahar W1–W16`), **Hard** (badge: `100/100` feasible or `97/100` infeasible with x-octagon), **Soft** (score 0–100 as number + 4-segment mini bar), duration ("2 dk 14 sn"), started ("14 dk önce · Fatih"), actions (⋯: Raporu aç, Programa uygula, Karşılaştır, Sil). Max 5 rows + "Tüm çalıştırmalar". A running solve shows a live row (beautifului *Task Rows* pattern: spinner → check, step text "CP-SAT: 42 s, 3 çözüm") updated via SSE/polling.
+Columns: status dot + name (`Run #41 · Bahar W1–W16`), **Hard** (badge: `100/100` feasible or `97/100` infeasible with x-octagon), **Soft** (score 0–100 as number + 4-segment mini bar), duration ("2 dk 14 sn"), started ("14 dk önce · Behçet"), actions (⋯: Raporu aç, Programa uygula, Karşılaştır, Sil). Max 5 rows + "Tüm çalıştırmalar". A running solve shows a live row (beautifului *Task Rows* pattern: spinner → check, step text "CP-SAT: 42 s, 3 çözüm") updated via SSE/polling.
 Also a **run history status strip** above the table: one rounded bar per run, coloured feasible/infeasible/warning (beUI *Status Bar*, MIT) — gives the "is it getting better" read at a glance; hover shows the run.
 
 ### 2.5 Quick actions + setup checklist

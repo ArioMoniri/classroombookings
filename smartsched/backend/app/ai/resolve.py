@@ -316,7 +316,7 @@ PERSON_GIVEN_MIN = 0.85
 
 
 def _person_key(text: str) -> list[str]:
-    """Canonical name words without titles, Turkish-casefolded and diacritic-folded (``Süer`` = ``Suer``)."""
+    """Canonical name words without titles, Turkish-casefolded and diacritic-folded (``Uzgün`` = ``Uzgun``)."""
     from app.importers.normalize import canon_person_name
 
     parsed = canon_person_name(text)

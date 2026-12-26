@@ -21,7 +21,7 @@ def _seed_entra(path) -> None:  # type: ignore[no-untyped-def]
     con = sqlite3.connect(path)
     con.execute(
         "insert into users (id, email, full_name, role, is_active, created_at, auth_source, token_version) "
-        "values (7, 'şehriban.serbest@uni.edu.tr', 'Şehriban Serbest', 'ADMIN', 1, '2026-02-16 08:00:00', 'local', 0)"
+        "values (7, 'muserref.tekcali@uni.edu.tr', 'Müşerref Tekçalı', 'ADMIN', 1, '2026-02-16 08:00:00', 'local', 0)"
     )
     con.execute(
         "insert into users (id, email, full_name, role, is_active, created_at, auth_source, token_version) "

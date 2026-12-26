@@ -1,6 +1,6 @@
 # Flow loop round 1 · staff (planning office) · 2026-10-16
 
-Ledger: `flow-r1-staff-2026-10-16` · persona tester: the university planning-office coordinator (planlama ofisi), playing Fatih Bey's scenarios · plan: [README](../README.md), [MOBILE](../MOBILE.md), flows F-05 (coordinator side), F-06, F-07, F-08, F-09, F-10 plus /runs/compare, /analytics/heatmap, /exams/invigilation, Hatırlanan kararlar and the relaxation policy.
+Ledger: `flow-r1-staff-2026-10-16` · persona tester: the university planning-office coordinator (planlama ofisi), playing Behçet Bey's scenarios · plan: [README](../README.md), [MOBILE](../MOBILE.md), flows F-05 (coordinator side), F-06, F-07, F-08, F-09, F-10 plus /runs/compare, /analytics/heatmap, /exams/invigilation, Hatırlanan kararlar and the relaxation policy.
 Snapshot: `e77bb92` (`e77bb92ca4c99767929e7895c6a63c5658d583a1`, origin/claude/gracious-cerf-w1598m), frozen worktree in the scratchpad (removed at the end) · stack API :19104, web :19105, SQLite in a `mktemp` folder of the scratchpad (deleted with the build at the end) · load 2.2–13.2 on 4 cores during the round, so timings are advisory (README §8)
 Dates (README §4.3): TODAY 2026-10-16 · D1 2026-10-22 · D2 2026-10-26 · D3 2026-11-05 · D4 2026-11-12 · D6 2026-11-26 · Chromium 141 (chromium-1194), Playwright 1.56 library · viewports desktop 1440×900 and phone 390×844 (isMobile, hasTouch, CDP hover:none / pointer:coarse, tap only); the tablet was not in this round's brief.
 Data: the real Bahar 2026, Güz 2026-27 and Final 2026 workbooks plus the room master (`stack.sh up`, names masked to initials: the §7 check returned `0`). Runs on the full stack:
@@ -51,7 +51,7 @@ Top majors: the re-solve after one accepted wish loses 17 placed classes (R1-S-0
 | Relaxation policy surfaces | R1-S-38 |
 | Test plan: F-08 masking order | R1-S-39 |
 
-### Scenario results (Fatih Bey)
+### Scenario results (Behçet Bey)
 
 | Scenario | Result |
 |---|---|

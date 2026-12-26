@@ -60,7 +60,7 @@ async def test_cal_04_run_export_uses_tzid_and_no_board_notes(env):  # noqa: F81
     p = await psy262(env)
     async with dbmod.get_session_factory()() as s:
         await s.execute(
-            update(Assignment).where(Assignment.id == p.week5_assignment_id).values(notes="Ezgi Hoca izinli")
+            update(Assignment).where(Assignment.id == p.week5_assignment_id).values(notes="Füsun Hoca izinli")
         )
         await s.commit()
     r = await env.client.get(f"/api/v1/runs/{env.run_id}/export", params={"format": "ics"}, headers=env.planner)
@@ -70,6 +70,6 @@ async def test_cal_04_run_export_uses_tzid_and_no_board_notes(env):  # noqa: F81
     cal = lint_ics(text)
     assert [str(t["TZID"]) for t in cal.walk("VTIMEZONE")] == ["Europe/Istanbul"]
     assert "DTSTART;TZID=Europe/Istanbul:20260302T133000" in text
-    assert "Ezgi Hoca izinli" not in text
+    assert "Füsun Hoca izinli" not in text
     starts = [ln for ln in text.split("\r\n") if ln.startswith("DTSTART")]
     assert starts and all(ln.startswith("DTSTART;TZID=") or ln == "DTSTART:19700101T000000" for ln in starts)
