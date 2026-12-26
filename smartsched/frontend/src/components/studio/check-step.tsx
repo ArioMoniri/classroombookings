@@ -70,7 +70,7 @@ export function IssueCard({ item, onFixed }: { item: PrecheckItem; onFixed?: () 
   const Icon = item.severity === "error" ? OctagonX : item.severity === "warning" ? AlertTriangle : Info;
   const tone = item.severity === "error" ? "text-status-infeasible-fg" : item.severity === "warning" ? "text-status-warning-fg" : "text-label-2";
   return (
-    <article tabIndex={-1} data-issue-id={item.id} aria-labelledby={`issue-${item.id}`} className="rounded-[var(--radius-md)] border bg-card p-3 text-sm outline-hidden focus-visible:ring-3 focus-visible:ring-ring/50" data-testid="issue-card" data-severity={item.severity}>
+    <article tabIndex={-1} data-issue-id={item.id} aria-labelledby={`issue-${item.id}`} className="rounded-md border bg-card p-3 text-sm outline-hidden focus-visible:ring-3 focus-visible:ring-ring/50" data-testid="issue-card" data-severity={item.severity}>
       <h4 id={`issue-${item.id}`} className={cn("flex items-start gap-1.5 font-medium", tone)}>
         <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
         <span className="text-foreground">{item.title[pairLang(locale)] || item.title.en}</span>

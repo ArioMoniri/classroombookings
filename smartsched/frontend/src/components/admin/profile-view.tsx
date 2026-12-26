@@ -22,7 +22,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { useIsCompact } from "@/components/bookings/use-is-phone";
 import { roleLabel } from "@/lib/i18n/roles";
 import { bookingErrorMessage } from "@/components/bookings/booking-errors";
-import { Alert, Field, PageTitle, SectionTitle, SelectField } from "./kit";
+import { Alert, Field, pageActionsCapsule, PageTitle, SectionTitle, SelectField } from "./kit";
 import { MyChannels } from "@/components/channels/my-channels";
 import { MicrosoftAccountSection, ProfileSsoNotice } from "@/components/identity/profile-microsoft";
 import { SecuritySection } from "@/components/profile/security/security-section";
@@ -111,7 +111,7 @@ export function ProfileView() {
       {/* MOBILE M-05: on a phone the details form's save button stays in reach above the tab bar while the whole page
           scrolls (the form itself is `#profile-form`); on wider screens it sits in the form */}
       {compact && q.data ? (
-        <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex px-4 py-2 glass-chrome" data-testid="profile-save-bar">
+        <div data-slot="page-actions" className={pageActionsCapsule} data-testid="profile-save-bar">
           <Button type="submit" form="profile-form" data-testid="profile-save">
             {t("crbs.common.save")}
           </Button>

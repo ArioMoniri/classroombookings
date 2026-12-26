@@ -32,3 +32,10 @@ export function useTintOnlyChrome(): boolean {
 
 /** Chrome over content without its blur pass: the chrome solid as the tint (tab bar, search orb). */
 export const TINT_ONLY_OVER_CONTENT = "[--mat-chrome-filter:none] [--mat-chrome:var(--mat-chrome-solid)]";
+
+/**
+ * The same, only below `lg`: the action bars above the tab bar (`pageActionsCapsule`, find-room's "Ara", unsaved changes,
+ * selections). A phone screen then blurs its top bar and its tab bar and has one pass left for a popover or a toast
+ * (GLISSE-6: 4 to 6 blurred surfaces before).
+ */
+export const TINT_ONLY_BELOW_LG = "max-lg:[--mat-chrome-filter:none] max-lg:[--mat-chrome:var(--mat-chrome-solid)]";

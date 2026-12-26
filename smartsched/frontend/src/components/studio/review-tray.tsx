@@ -81,7 +81,7 @@ export function ProposalCard({ item, meta, onAccept, onReject, onChange, onKeyDo
   // the planner's own words stay as written; a small tag names their language when it is not the UI one
   const lang = p.nl_text ? detectTextLang(p.nl_text) : null;
   return (
-    <div tabIndex={-1} onKeyDown={onKeyDown} data-tray-key={item.key} className="rounded-[var(--radius-md)] outline-hidden focus-visible:ring-3 focus-visible:ring-ring/50" data-testid="tray-item" data-status={p.status}>
+    <div tabIndex={-1} onKeyDown={onKeyDown} data-tray-key={item.key} className="rounded-md outline-hidden focus-visible:ring-3 focus-visible:ring-ring/50" data-testid="tray-item" data-status={p.status}>
       <RuleCard
         domId={`tray-${item.key}`}
         testId="proposal-card"
