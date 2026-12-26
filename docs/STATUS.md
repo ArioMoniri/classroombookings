@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `dcf65a3` (committed 2026-12-26 08:32 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `9ea606f` (committed 2026-12-26 08:35 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -186,7 +186,7 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 
 <!-- AUTO:agents check=no -->
 
-646 agents in [`docs/agents/registry.json`](agents/registry.json): running 17 · finished 611 · stopped 11 · superseded 7.
+647 agents in [`docs/agents/registry.json`](agents/registry.json): running 16 · finished 613 · stopped 11 · superseded 7.
 
 | Running ledger | Agent type | Started (UTC) |
 |---|---|---|
@@ -203,7 +203,6 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 | `R06 suggester` | strict-reviewer | 2026-12-25 08:23 |
 | `E2E lane` | general-purpose | 2026-12-25 22:25 |
 | `Clear recorded follow-ups` | frontend-engineer | 2026-12-25 23:02 |
-| `Roadmap lane` | solver-engineer | 2026-12-25 23:12 |
 | `Roadmap lane` | frontend-engineer | 2026-12-25 23:12 |
 | `Roadmap lane` | general-purpose | 2026-12-26 06:30 |
 | `Roadmap lane` | backend-engineer | 2026-12-26 08:30 |
@@ -273,20 +272,20 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 
 <!-- AUTO:roadmap -->
 
-[`docs/ROADMAP.md`](ROADMAP.md): **677 ticked · 213 open** checkboxes in 105 sections (73 with open items).
+[`docs/ROADMAP.md`](ROADMAP.md): **683 ticked · 207 open** checkboxes in 105 sections (73 with open items).
 
 <details><summary>Per section</summary>
 
 | Section | Ticked | Open |
 |---|---:|---:|
-| Backlog / nice-to-have (reviewers add here) | 15 | 8 |
-| Backend Phase 1 backlog (backend-engineer, 2026-10-07) | 5 | 5 |
+| Backlog / nice-to-have (reviewers add here) | 16 | 7 |
+| Backend Phase 1 backlog (backend-engineer, 2026-10-07) | 6 | 4 |
 | Phase 8 Generator Studio backlog (from docs/design/generator-studio.md, 2026-10-08) | 10 | 2 |
 | Phase 5 deploy/devops backlog (devops-engineer, 2026-10-08) | 8 | 3 |
 | Phase 3 AI layer backlog (ai-engineer, 2026-10-08) | 9 | 2 |
 | Phase 6 integration backlog (integration-engineer, 2026-10-08) | 9 | 0 |
 | UI polish backlog (screenshot pass, 2026-10-08) | 5 | 0 |
-| Phase 9 real-data feasibility backlog (solver-engineer, 2026-10-08) | 12 | 2 |
+| Phase 9 real-data feasibility backlog (solver-engineer, 2026-10-08) | 13 | 1 |
 | Phase 8 Generator Studio frontend backlog (frontend-engineer, 2026-10-08) | 3 | 8 |
 | Frontend UX fixes for the Liquid Glass implementation wave (from… | 9 | 1 |
 | Phase 11 CRBS parity backend backlog (backend-engineer, 2026-10-08) | 10 | 0 |
@@ -316,7 +315,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Owner feedback 2026-10-15 21:00: design quality, README, branches, memory | 5 | 1 |
 | Hand-offs 2026-10-15 ~21:30 | 5 | 7 |
 | Security-fix agent finished (71d9f1b + checkpoints) | 3 | 2 |
-| Moderation backend finished (M1–M3, 0024_moderation_indexes; ledger 00eebaf) | 1 | 4 |
+| Moderation backend finished (M1–M3, 0024_moderation_indexes; ledger 00eebaf) | 3 | 2 |
 | Backend agent finished (parity PASS 179 / GAP 13 / FAIL 0; full suite green on re-run… | 5 | 2 |
 | Intake agent finished (I1–I5, council gaps, intake memory, commit lock, A2–A4; head… | 1 | 3 |
 | Approval-first bookings + user channels + credential-free login (owner request… | 13 | 0 |
@@ -371,7 +370,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Calendar export & sync for academicians (owner request 2026-10-17) | 12 | 1 |
 | Wave 3b — W3-IDP identity providers (2026-10-17) | 6 | 0 |
 | Welcome guide per role (owner request 2026-10-17) | 8 | 3 |
-| Adaptive scheduling, seasons and predictions (owner request 2026-10-17) | 17 | 4 |
+| Adaptive scheduling, seasons and predictions (owner request 2026-10-17) | 18 | 3 |
 | Voice for AI features (owner request 2026-10-17) | 7 | 6 |
 | Charts & telemetry views (owner request 2026-10-17) | 12 | 0 |
 | Real-not-fake & admin editability (owner request 2026-10-17; audit… | 19 | 0 |
