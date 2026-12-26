@@ -3,7 +3,7 @@
  * come from, with a link to the rules), #25 (no decision until the inbox is known).
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
@@ -182,7 +182,10 @@ describe("W3E-17: single dates of a series", () => {
     expect(dialog).toHaveTextContent("tarihini reddet");
     expect(dialog).toHaveTextContent("diğerleri onay beklemeye devam eder");
     await user.click(within(dialog).getByRole("radio", { name: "Kapasite yetersiz" }));
-    await user.type(within(dialog).getByTestId("reject-text"), "60 kişi sığmaz");
+    const text = within(dialog).getByTestId("reject-text");
+    await user.click(text);
+    await waitFor(() => expect(text).toHaveFocus()); // the dialog places its first focus a tick after it opens
+    fireEvent.change(text, { target: { value: "60 kişi sığmaz" } });
     await user.click(within(dialog).getByTestId("reject-confirm"));
     await waitFor(() => expect(state.decided).toHaveLength(1));
     expect(state.decided[0]!.body).toMatchObject({ decision: "reject", instances: ["2027-02-11"], reason_code: "capacity", reason: "60 kişi sığmaz" });
