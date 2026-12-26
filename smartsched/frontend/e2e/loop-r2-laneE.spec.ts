@@ -292,7 +292,9 @@ test("T-R2-30 · the move dialog disables Taşı on a Sığmaz room and explains
   await page.getByTestId("inspector-move").click();
   const dialog = page.getByTestId("move-dialog");
   await expect(dialog).toBeVisible();
-  const small = dialog.locator('[data-testid="free-room"][data-status="too_small"]').first();
+  // a room to move to: since #163 a joint lecture's groups move together, so its own room is no longer "busy" with the
+  // other group and is listed here too when it is too small ("Şu anki oda", nothing to move)
+  const small = dialog.locator('[data-testid="free-room"][data-status="too_small"]').filter({ hasNotText: "Şu anki oda" }).first();
   await expect(small).toBeVisible({ timeout: 30_000 });
   await small.click();
   await expect(dialog.getByTestId("move-confirm")).toBeDisabled();
