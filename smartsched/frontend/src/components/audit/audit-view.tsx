@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BusyLabel } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Alert, ConfirmDialog, Field, Loading, PageTitle, SelectField } from "@/components/admin/kit";
@@ -29,7 +30,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
 import { AuditDaily } from "./audit-daily";
-import { filterToDay } from "./audit-daily-model";
+import { filterToDay, istanbulToday } from "./audit-daily-model";
 
 export function AuditView() {
   const { t, locale } = useI18n();
@@ -136,6 +137,13 @@ export function AuditView() {
     </form>
   );
   const activeFilters = Object.values(auditQuery(applied)).length;
+  // the two questions an administrator asks most: what happened today, and what happened to the booking requests
+  const today = istanbulToday();
+  const quick = (patch: Partial<AuditFilterForm>) => {
+    const next = { ...applied, ...patch };
+    setDraft(next);
+    setApplied(next);
+  };
 
   return (
     <div className="flex flex-col gap-5" data-testid="audit">
@@ -165,6 +173,14 @@ export function AuditView() {
           </>
         }
       />
+      <div role="group" aria-label={t("wave1.audit.quick")} className="flex flex-wrap gap-2" data-testid="audit-quick">
+        <Chip selected={applied.from === today && applied.to === today} onSelectedChange={(on) => quick(on ? { from: today, to: today } : { from: "", to: "" })} data-testid="audit-quick-today">
+          {t("wave1.audit.quickToday")}
+        </Chip>
+        <Chip selected={applied.action === "approval."} onSelectedChange={(on) => quick({ action: on ? "approval." : "" })} data-testid="audit-quick-requests">
+          {t("wave1.audit.quickRequests")}
+        </Chip>
+      </div>
       {activeFilters ? (
           <div className="flex items-center gap-2 sm:hidden">
             <Button className="pointer-coarse:h-11"
