@@ -435,7 +435,7 @@ function WizardBody({ initial }: { initial: DraftOut }) {
             {body}
           </motion.div>
           {/* footer: inline on desktop; a floating capsule above the tab bar on phones (M-05, M-06) */}
-          <div className="flex justify-between gap-2 border-t border-hairline pt-3 max-lg:sticky max-lg:bottom-[calc(5.25rem+env(safe-area-inset-bottom))] max-lg:z-20 max-lg:rounded-full max-lg:border-0 max-lg:glass-chrome max-lg:p-1.5" data-testid="wizard-footer">
+          <div className="flex justify-between gap-2 border-t border-hairline pt-3 max-lg:sticky max-lg:bottom-[calc(5.25rem+env(safe-area-inset-bottom))] max-lg:z-20 max-lg:rounded-full max-lg:border-0 max-lg:glass-chrome max-lg:[--mat-chrome-filter:none] max-lg:[--mat-chrome:var(--mat-chrome-solid)] max-lg:p-1.5" data-testid="wizard-footer">
             <Button variant="ghost" onClick={back} disabled={step === "program"} data-testid="wizard-back"><ChevronLeft aria-hidden />{t("common.back")}</Button>
             {step !== "generate" ? <Button onClick={() => void next()} data-testid="wizard-next">{t("common.next")}<ChevronRight aria-hidden /></Button> : null}
           </div>

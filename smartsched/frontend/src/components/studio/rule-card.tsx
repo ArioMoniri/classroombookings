@@ -94,7 +94,7 @@ export function RuleCard(p: RuleCardProps) {
       onMouseEnter={p.onHover ? () => p.onHover?.(true) : undefined}
       onMouseLeave={p.onHover ? () => p.onHover?.(false) : undefined}
       className={cn(
-        "outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) group/rule rounded-[var(--radius-md)] border bg-card p-3 text-sm shadow-elev-1 sm:p-4",
+        "outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) group/rule rounded-md border bg-card p-3 text-sm shadow-elev-1 sm:p-4",
         p.proposal && "border-dashed border-primary/50 bg-tint-soft/40",
         // an off rule reads as off by colour and a dashed edge, not by opacity: opacity-60 put the course codes and
         // building letters at 3.51 : 1 (light) / 4.29 : 1 (dark); label-2 on fill-3 stays above 4.5 (mobile-b phase 2)

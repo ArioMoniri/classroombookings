@@ -191,7 +191,7 @@ export function UploadPanel({ onClose }: { onClose: () => void }) {
           onDragOver={(e) => e.preventDefault()}
           onDragLeave={() => setDrag(false)}
           onDrop={onDrop}
-          className={cn("flex flex-col items-center gap-2 rounded-[var(--radius-lg)] border-2 border-dashed p-5 text-center", drag ? "border-primary bg-tint-soft" : "border-border")}
+          className={cn("flex flex-col items-center gap-2 rounded-lg border-2 border-dashed p-5 text-center", drag ? "border-primary bg-tint-soft" : "border-border")}
         >
           <FileUp className="size-6 text-label-2" aria-hidden />
           <p className="text-sm">{drag ? t("studio.upload.release") : t("studio.upload.drop")}</p>

@@ -467,14 +467,15 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
         </div>
       ) : null}
 
-      {/* the actions stay in reach while the form scrolls: a fade into the sheet's material, edge to edge */}
-      <SheetFooter className="sticky -bottom-5 -mx-5 -mb-5 flex-col-reverse gap-2 bg-linear-to-t from-(--mat-thick-solid) from-70% to-transparent px-5 pt-6 pb-5 sm:flex-row sm:justify-end md:-bottom-6 md:-mx-6 md:-mb-6 md:px-6 md:pb-6 max-md:[&_button]:h-11 max-md:[&_button]:w-full">
+      {/* the actions stay in reach while the form scrolls: a fade into the sheet's material, edge to edge; one row on phones
+          too (GLISSE-6: two stacked buttons covered half of the room search) */}
+      <SheetFooter className="sticky -bottom-5 -mx-5 -mb-5 flex-row flex-wrap gap-2 bg-linear-to-t from-(--mat-thick-solid) from-85% to-transparent px-5 pt-6 pb-5 sm:flex-nowrap sm:justify-end md:-bottom-6 md:-mx-6 md:-mb-6 md:px-6 md:pb-6 max-md:[&_button]:h-11 max-sm:[&_button]:flex-1">
         <Button type="button" variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
         <Button type="submit" {...busyProps(submit.isPending, !!blocked)} aria-describedby={blocked ? `${ids}-blocked` : undefined} data-testid="wish-submit">
           {submit.isPending ? t("busy.sending") : t("moderation.wish.submit")}
         </Button>
         {blocked ? (
-          <p id={`${ids}-blocked`} className="type-footnote text-label-2 sm:order-first sm:mr-auto sm:self-center" data-testid="wish-blocked">
+          <p id={`${ids}-blocked`} className="order-first basis-full type-footnote text-label-2 sm:mr-auto sm:basis-auto sm:self-center" data-testid="wish-blocked">
             {blocked}
           </p>
         ) : null}

@@ -924,9 +924,28 @@ async def _class_filter(session: AsyncSession, access: Access, kind: str, scope_
     return None
 
 
-async def preview(session: AsyncSession, access: Access, kind: str, scope_id: int | None) -> dict[str, Any]:
+class SharedSnapshots:
+    """The refreshed published classes of one request: "Derslerim" and "Bölümümün dersleri" filter the same term
+    snapshots, and reading them (every occurrence and revision of the term) is nearly all of the options' time."""
+
+    def __init__(self) -> None:
+        self._by_range: dict[tuple[date, date], list[Any]] = {}
+
+    async def get(self, session: AsyncSession, d_from: date, d_to: date) -> list[Any]:
+        from app.services import calendar_classes as cc
+
+        key = (d_from, d_to)
+        if key not in self._by_range:
+            self._by_range[key] = await cc.snapshots(session, d_from, d_to)
+        return self._by_range[key]
+
+
+async def preview(
+    session: AsyncSession, access: Access, kind: str, scope_id: int | None, *, snaps: SharedSnapshots | None = None
+) -> dict[str, Any]:
     """Tap 3 "Takviminize şunlar gönderilecek": the fields that leave SmartSched, the number of upcoming events
-    and a sample event card from the real first upcoming one (``sample`` is null when there is none)."""
+    and a sample event card from the real first upcoming one (``sample`` is null when there is none). ``snaps``: the
+    published classes one request reads for several scopes (:class:`SharedSnapshots`)."""
     from app.services import calendar_classes as cc
     from app.services import calendar_duties as cd
 
@@ -958,7 +977,8 @@ async def preview(session: AsyncSession, access: Access, kind: str, scope_id: in
             sel = await cd.select_duties(session, mine, today, cd.horizon(today), grace_days=0)
         elif flt is not None:
             horizon = await cc.horizon_end(session, today)
-            sel = await cc.select_classes(session, flt, today, horizon, grace_days=0)
+            shared = await snaps.get(session, today, horizon) if snaps is not None else None
+            sel = await cc.select_classes(session, flt, today, horizon, grace_days=0, snaps=shared)
         if sel is not None:
             live = sorted((o for o, _ in sel.live), key=lambda o: (o.start, o.uid))
             count = len(live)
@@ -1022,6 +1042,7 @@ async def export_options(session: AsyncSession, access: Access) -> dict[str, Any
     taught = sorted(await cc.taught_program_ids(session, linked) & {d.id for d in deps})
     default_dep = own or (taught[0] if taught else (deps[0].id if deps else None))
     scopes: list[dict[str, Any]] = []
+    snaps = SharedSnapshots()
     for kind in ("my_classes", "department_classes", "my_bookings", "my_duties"):
         tr, en = cc.SCOPE_LABELS[kind]
         item: dict[str, Any] = {"kind": kind, "label_tr": tr, "label_en": en, "available": True, "reason": None}
@@ -1037,7 +1058,7 @@ async def export_options(session: AsyncSession, access: Access) -> dict[str, Any
             item["available"] = False
             item["reason"] = {"code": exc.code, "message_tr": exc.tr, "message_en": exc.en}
         if item["available"]:
-            item["preview"] = await preview(session, access, kind, scope_id)
+            item["preview"] = await preview(session, access, kind, scope_id, snaps=snaps)
         scopes.append(item)
     providers = {
         p.name: {"label": p.label, "configured": await conn_svc.client_config(session, p) is not None}

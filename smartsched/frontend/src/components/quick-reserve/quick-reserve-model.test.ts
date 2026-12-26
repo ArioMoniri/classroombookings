@@ -48,6 +48,27 @@ describe("school days", () => {
   });
 });
 
+describe("the term's edge (#152)", () => {
+  const term = { start: "2026-09-21", end: "2026-12-27" };
+  it("the schedule is read from a weekday inside the term", async () => {
+    const { scheduleDay } = await import("./quick-reserve-model");
+    expect(scheduleDay("2026-10-17", term)).toBe("2026-10-19"); // a Saturday looks ahead to Monday
+    expect(scheduleDay("2026-12-26", term)).toBe("2026-12-25"); // Monday 28 December is outside: the Friday before
+    expect(scheduleDay("2027-01-05", term)).toBe("2026-12-25");
+    expect(scheduleDay("2027-01-05", { start: "2027-02-01", end: "2027-05-14" })).toBe("2027-02-01");
+    expect(scheduleDay("2026-12-26")).toBe("2026-12-28"); // no term known: as before
+  });
+  it("the term of a day: the chosen one when it covers the day, else the open term that does", async () => {
+    const { termForDay } = await import("./quick-reserve-model");
+    const s = [{ id: 4, start: "2027-02-01", end: "2027-05-14", is_selectable: true }, { id: 2, ...term, is_selectable: true }, { id: 1, start: "2026-02-02", end: "2026-06-28", is_selectable: false }];
+    expect(termForDay(s, 2, null)).toBe(2);
+    expect(termForDay(s, 2, "2026-12-01")).toBe(2);
+    expect(termForDay(s, 2, "2027-02-04")).toBe(4);
+    expect(termForDay(s, 2, "2026-12-28")).toBe(2);
+    expect(termForDay(s, 2, "2026-03-02")).toBe(2); // not open for bookings
+  });
+});
+
 describe("slot options", () => {
   const g = grid([free(1), taken(1, 2), taken(2), taken(2, 2), free(3), free(3, 2), free(4), free(17)]);
   it("periods: one option per visible period; started ones are left out; Dolu when no room is free", () => {

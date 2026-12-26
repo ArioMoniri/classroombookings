@@ -3,7 +3,7 @@
  * Step 1 "Ne zaman?" = a day chip + a slot in the administrator's unit (periods, or 15/30/60-minute blocks mapped onto
  * the periods) + a length; step 2 "Nerede?" = POST /rooms/find for exactly that span, ranked; step 3 books it.
  */
-import type { DateInfo, Grid, GridPeriod } from "@/lib/api/crbs";
+import type { BookingContext, DateInfo, Grid, GridPeriod } from "@/lib/api/crbs";
 import type { FindQuery, FindRow } from "@/lib/api/wave1";
 import { isSelectable } from "@/components/bookings/grid-model";
 import { blockStarts, coverPeriods, lengthOptions, minutes, periodVisible, type SlotDisplay } from "@/components/bookings/slot-display";
@@ -153,11 +153,42 @@ export function rankRooms(rows: readonly FindRow[], recent: ReadonlySet<number>)
     .map((x) => x.r);
 }
 
-/** Monday–Friday on or after `iso` (a weekday's day grid lists the schedule's periods with their `days`). */
-export function nextWeekday(iso: string): string {
-  const d = new Date(`${iso}T12:00:00Z`);
-  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
+const isWeekend = (iso: string) => [0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay());
+
+/**
+ * The day whose grid tells the schedule's periods: the Monday–Friday on or after `iso` (a weekday's day grid lists the
+ * periods with their `days`). #152: always a day of the term, because the grid answers 409 for any other: on the term's
+ * last weekend it is the Friday before, and before the term starts its first weekday.
+ */
+export function scheduleDay(iso: string, term?: Pick<BookingSession, "start" | "end"> | null): string {
+  let d = term && iso < term.start ? term.start : term && iso > term.end ? term.end : iso;
+  while (isWeekend(d)) d = addDay(d, 1);
+  if (term && d > term.end) {
+    d = term.end;
+    while (isWeekend(d)) d = addDay(d, -1);
+  }
+  return d;
+}
+
+/** One term of `/bookings/context` (`sessions`). */
+export type BookingSession = BookingContext["sessions"][number];
+
+/** The term step 1 works in: `base` while it covers the chosen day (or no day is chosen), else the open term that does. */
+export function termForDay(sessions: readonly Pick<BookingSession, "id" | "start" | "end" | "is_selectable">[], base: number | undefined, day: string | null): number | undefined {
+  const covers = (s: Pick<BookingSession, "start" | "end">) => !!day && s.start <= day && day <= s.end;
+  const own = sessions.find((s) => s.id === base);
+  if (!day || !own || covers(own)) return base;
+  return sessions.find((s) => s.is_selectable && covers(s))?.id ?? base;
+}
+
+/** The first term open for bookings that starts after `term` ends. */
+export function nextTerm(sessions: readonly BookingSession[], term: BookingSession): BookingSession | null {
+  return sessions.filter((s) => s.is_selectable && s.start > term.end).sort((a, b) => a.start.localeCompare(b.start))[0] ?? null;
+}
+
+/** The last day of the term's list one can book on (open, no holiday, a day the schedule has periods on). */
+export function lastSchoolDay(dates: readonly DateInfo[], school: ReadonlySet<number> | null): string | null {
+  return dates.reduce<string | null>((last, d) => (d.open && !d.holiday && (!school || school.has(d.weekday)) && (!last || d.date > last) ? d.date : last), null);
 }
 
 // ---- the "Bugün" strip (ia-simplify-2026-12.md §4.4): today's own classes and bookings, and the next slot that is

@@ -91,7 +91,8 @@ export function DatePicker({ value, onChange, dates, weeks, termStart, termEnd, 
           <span className="truncate">{fmt.long(value)}</span>
         )}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[19.5rem] p-3">
+      {/* touch: 44 px days (seven columns need 308 px), as wide as the screen allows at 320 px */}
+      <PopoverContent align="start" className="w-[19.5rem] p-3 pointer-coarse:w-[min(21.5rem,calc(100vw-1rem))] pointer-coarse:px-2">
         <div className="mb-2 flex items-center justify-between">
           <Button variant="ghost" size="icon-sm" aria-label={t("crbs.picker.prevMonth")} disabled={idx <= 0} onClick={() => setMonth(months[idx - 1]?.key ?? month)}>
             <ChevronLeft />
@@ -104,7 +105,7 @@ export function DatePicker({ value, onChange, dates, weeks, termStart, termEnd, 
           </Button>
         </div>
         <div role="grid" aria-label={t("crbs.picker.label")} onKeyDown={onKey}>
-          <div role="row" className="grid grid-cols-7 gap-0.5 pb-1">
+          <div role="row" className="grid grid-cols-7 gap-0.5 pb-1 pointer-coarse:gap-0">
             {weekdays.map((w) => (
               <span role="columnheader" key={w} className="text-center type-caption text-label-3">
                 {w}
@@ -112,7 +113,7 @@ export function DatePicker({ value, onChange, dates, weeks, termStart, termEnd, 
             ))}
           </div>
           {grid?.weeks.map((wk) => (
-            <div role="row" key={wk.monday} className="grid grid-cols-7 gap-0.5">
+            <div role="row" key={wk.monday} className="grid grid-cols-7 gap-0.5 pointer-coarse:gap-0">
               {wk.days.map((day, i) => {
                 if (!day) return <span key={i} role="gridcell" />;
                 const d = info.get(day);
@@ -133,7 +134,7 @@ export function DatePicker({ value, onChange, dates, weeks, termStart, termEnd, 
                       onClick={() => pick(day)}
                       onFocus={() => setCursor(day)}
                       className={cn(
-                        "relative flex h-9 w-full flex-col items-center justify-center rounded-md type-callout tabular-nums disabled:opacity-30",
+                        "relative flex h-9 w-full pointer-coarse:h-11 flex-col items-center justify-center rounded-md type-callout tabular-nums disabled:opacity-30",
                         selected ? "bg-tint text-tint-foreground" : "text-label-1 hover:bg-fill-2",
                         !selected && d && !d.open && "text-label-3",
                         d?.holiday && "line-through decoration-1",
