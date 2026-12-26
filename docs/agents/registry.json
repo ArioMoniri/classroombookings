@@ -6759,7 +6759,9 @@
       "goal": "Lane RM-UI of SmartSched. Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and follow it. Worktree wt-rm-ui, branch claude/rm-ui. Items, in this order: L197 (find every English string that can reach the Turkish interface, including backend error texts shown as they are, toasts, aria-lab…",
       "ledger": "Roadmap lane: language, access, small UI",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-26 09:24",
+      "left_off": "RM-UI is finished: https://github.com/ArioMoniri/classroombookings/pull/165, head 529c0966. GitHub reports it mergeable and clean. It includes the base up to 9ea606fb and claude/followups-6 (#167). Three newer base commits (docs, helper index, pre-push check) are not in it and merge without conflict. Worktree removed, branch kept. No migration. **Done (roadmap lines)** - L197: every backend refusa…"
     },
     {
       "id": "a93ac14156045b66a",
