@@ -198,9 +198,9 @@
    "source": "heuristic"
   },
   {
-   "id": "merge:instructor:Prof. Dr. Uğur Sezeman|Uğur Sezerman",
+   "id": "merge:instructor:Prof. Dr. Deniz Örnekci|Deniz Örnekçi",
    "kind": "merge",
-   "title": "Same instructor? 'Prof. Dr. Uğur Sezeman' and 'Uğur Sezerman'",
+   "title": "Same instructor? 'Prof. Dr. Deniz Örnekci' and 'Deniz Örnekçi'",
    "blocking": true,
    "decision": {
     "action": "accept",
@@ -211,15 +211,15 @@
    "confidence": 0.96,
    "current": {
     "kind": "instructor",
-    "a": "Prof. Dr. Uğur Sezeman",
-    "b": "Uğur Sezerman",
+    "a": "Prof. Dr. Deniz Örnekci",
+    "b": "Deniz Örnekçi",
     "score": 0.96
    }
   },
   {
-   "id": "merge:instructor:Dr. Emel GÜR|Dr. Öğr. Üyesi Emel Uğur",
+   "id": "merge:instructor:Dr. Ece ÖRN|Dr. Öğr. Üyesi Ece Örnek",
    "kind": "merge",
-   "title": "Same instructor? 'Dr. Emel GÜR' and 'Dr. Öğr. Üyesi Emel Uğur'",
+   "title": "Same instructor? 'Dr. Ece ÖRN' and 'Dr. Öğr. Üyesi Ece Örnek'",
    "blocking": true,
    "decision": {
     "action": "accept",
@@ -230,8 +230,8 @@
    "confidence": 0.941,
    "current": {
     "kind": "instructor",
-    "a": "Dr. Emel GÜR",
-    "b": "Dr. Öğr. Üyesi Emel Uğur",
+    "a": "Dr. Ece ÖRN",
+    "b": "Dr. Öğr. Üyesi Ece Örnek",
     "score": 0.941
    }
   },

@@ -171,7 +171,7 @@ function FormShell({
           {canEdit ? t("catalog.cancel") : t("catalog.close")}
         </Button>
         {canEdit ? (
-          <Button type="submit" className="pointer-coarse:h-11" disabled={busy || (!!row && !dirty)} aria-busy={busy || undefined} data-testid="catalog-save">
+          <Button type="submit" className="pointer-coarse:h-11" disabled={busy || (!!row && !dirty)} busy={busy} data-testid="catalog-save">
             <BusyLabel busy={busy} label={t("busy.working")}>
               {t("catalog.save")}
             </BusyLabel>
@@ -248,7 +248,7 @@ function DeleteDialog({
             {mode === "blocked" ? t("catalog.close") : t("catalog.cancel")}
           </Button>
           {mode !== "blocked" ? (
-            <Button variant="destructive" className="pointer-coarse:h-11" onClick={() => del.mutate()} disabled={del.isPending} aria-busy={del.isPending || undefined} data-testid="catalog-delete-confirm">
+            <Button variant="destructive" className="pointer-coarse:h-11" onClick={() => del.mutate()} busy={del.isPending} data-testid="catalog-delete-confirm">
               <BusyLabel busy={del.isPending} label={t("busy.working")}>
                 {mode === "archive" ? t("catalog.archive") : t("catalog.delete")}
               </BusyLabel>

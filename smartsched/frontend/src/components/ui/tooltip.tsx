@@ -1,10 +1,12 @@
 "use client"
 // Source: shadcn/ui tooltip (style base-nova, https://ui.shadcn.com) — Licence: MIT
 // Modified: yes — Liquid Glass v2: small thick-glass label without arrow (macOS 26 help tags),
-// transitions.dev "Panel reveal" (.t-panel-slide). API and default delay unchanged.
+// it grows from its trigger (.gl-pop, glisse/transitions.css); from one tooltip to the next nothing moves. API and default delay unchanged.
 
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
 import { cn } from "cn"
+
+import "@/components/ui/glisse/transitions.css"
 
 function TooltipProvider({
   delay = 0,
@@ -52,7 +54,7 @@ function TooltipContent({
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           className={cn(
-            "glass-thick t-panel-slide z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs leading-4 font-medium text-label-1 has-data-[slot=kbd]:pr-1 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50",
+            "glass-thick gl-pop z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs leading-4 font-medium text-label-1 has-data-[slot=kbd]:pr-1 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50",
             className
           )}
           {...props}

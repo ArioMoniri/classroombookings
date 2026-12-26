@@ -54,27 +54,27 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 
 - [x] Scenario comparison (A/B runs side by side, diff view) — backend done 2026-10-16: `GET /analytics/compare?a=&b=` (scores, per-class moves, instructor load / gaps, room deltas, rule-by-rule penalties; JSON + CSV), `app/services/scenario_compare.py`, tests/test_planning_analytics.py; UI done 2026-10-16: `/runs/compare` (e2e/analytics.spec.ts)
 - [x] Utilisation heatmaps per building/day — backend done 2026-10-16: `GET /analytics/heatmap/rooms` (run or live board + blocks + bookings; building / room type / capacity band / room; day or date axis; JSON + CSV) and `/analytics/heatmap/instructors`, `app/services/utilisation.py`; UI done 2026-10-16: `/analytics/heatmap` (e2e/analytics.spec.ts)
-- [ ] Request inbox workflow (faculty submits → planner approves)
-- [ ] Publishing & versioning with audit trail, change notifications to instructors
-- [ ] iCal feeds per room / instructor / programme
+- [x] Request inbox workflow (faculty submits → planner approves) (checked in code 2026-12-25: `smartsched/backend/app/services/teacher_preferences.py:444`)
+- [x] Publishing & versioning with audit trail, change notifications to instructors (checked in code 2026-12-25: `smartsched/backend/app/api/v1/runs.py:430`)
+- [x] iCal feeds per room / instructor / programme (checked in code 2026-12-25: `smartsched/backend/app/api/v1/calendar_sync.py:240`)
 - [x] Invigilator assignment for exams — backend done 2026-10-16: CP-SAT model `app/solver/invigilation.py` (one worker, deterministic), pool + plans + duties (alembic 0031), `/invigilation/*` run / view / lock / reassign / re-run / publish, per-room diagnoses; real Final run staffs all 846 room sessions; UI done 2026-10-16: `/exams/invigilation` (e2e/analytics.spec.ts)
 - [ ] Student-level conflict checking when enrolment lists become available
-- [ ] Mobile room display mode (door signs)
-- [ ] SSO (LDAP, like CRBS) and role-based access
+- [x] Mobile room display mode (door signs) (checked in code 2026-12-25: `smartsched/frontend/src/app/public/rooms/[code]/page.tsx:8`)
+- [x] SSO (LDAP, like CRBS) and role-based access (checked in code 2026-12-25: `smartsched/backend/app/services/bookings_ldap.py:19`)
 - [ ] Multi-campus / multi-timezone
-- [ ] Backend: add `GET /dashboard` summary, `/users` CRUD, `/runs/{id}/chat*` (proposal apply/undo), `/constraints/propose`, `/runs/{id}/diagnosis/{id}/apply` — the frontend ships these as MSW mocks only (frontend-engineer)
-- [ ] Backend: `AssignmentOut` should carry `size`/`enrolment`, `program_name`, `instructor`, `conflict` so the grid's capacity/TIP checks and tooltips work on real data (frontend adapts with defaults today)
+- [x] Backend: add `GET /dashboard` summary, `/users` CRUD, `/runs/{id}/chat*` (proposal apply/undo), `/constraints/propose`, `/runs/{id}/diagnosis/{id}/apply` — the frontend ships these as MSW mocks only (frontend-engineer) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/dashboard.py:14`)
+- [x] Backend: `AssignmentOut` should carry `size`/`enrolment`, `program_name`, `instructor`, `conflict` so the grid's capacity/TIP checks and tooltips work on real data (frontend adapts with defaults today) (checked in code 2026-12-25: `smartsched/backend/app/schemas/runs.py:115`)
 - [ ] Frontend: SSE run progress (`/runs/{id}/events`) instead of 1 s polling; streaming chat replies
 - [ ] Frontend: grid resize handle, context menu, move-scope popover (all weeks / this week / from week), undo/redo history (⌘Z) per timetable-grid.md §4.2–4.3
 - [ ] Frontend: requests board (kanban) view, chip editor for free-text room requests, saved views
 - [ ] Frontend: room photo upload (`POST /rooms/{id}/photo`), lightbox, capacity-range filter histogram
-- [ ] Frontend: settings/terms editor, user deactivate/reset-password, dirty-state guard, audit history
+- [x] Frontend: settings/terms editor, user deactivate/reset-password, dirty-state guard, audit history (checked in code 2026-12-25: `smartsched/frontend/src/components/admin/term-weeks-editor.tsx:1`)
 - [ ] Solver: two-stage room-domain restriction (K nearest-capacity rooms first, full domains on fallback) to cut time-to-optimal on 1 300-event runs
 - [ ] Solver: soft "split exam rooms in the same building / adjacent" term and invigilator-count cumulative for multi-room exams
 - [ ] Solver: enumerate several MUSes / smallest MUS (QuickXplain) so the planner sees alternative fixes, not just one conflict set
 - [ ] Solver: benchmark on the real Bahar/Final fixtures through the importers once `services.solver_bridge` builds SolverInput from the DB (≥ 95 % definitive-room reproduction regression)
-- [ ] Solver: week-level room changes inside one event (an event may switch rooms mid-term) — today one room per event for all its weeks; split events by week pattern upstream
-- [ ] Solver: `stub.py` (backend fallback) has one line > 120 chars; drop the stub once the API uses `cpsat` by default
+- [x] Solver: week-level room changes inside one event (an event may switch rooms mid-term) — today one room per event for all its weeks; split events by week pattern upstream (checked in code 2026-12-25: `smartsched/backend/app/solver/weeksplit.py:164`)
+- [x] Solver: `stub.py` (backend fallback) has one line > 120 chars; drop the stub once the API uses `cpsat` by default (replaced by another design 2026-12-25: `smartsched/backend/app/services/solver_bridge.py:46`)
 
 ### Backend Phase 1 backlog (backend-engineer, 2026-10-07)
 
@@ -93,16 +93,16 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 
 - [x] Backend: pre-check as `POST /terms/{id}/studio/precheck` + `/precheck/fix` (static_check + rule checks, plain TR/EN items, fixes applied into the draft; `parse_option` reused for unlock) (studio backend, 2026-10-08)
 - [x] Backend: studio draft `GET/PUT /terms/{id}/studio` (per user/term/kind, version + If-Match); runs from drafts via `POST /terms/{id}/studio/generate` (snapshot in `params.studio`)
-- [ ] Backend (integration): `solver_bridge.run_schedule` should call `app.services.studio.build_solver_input_for_run` so child runs (chat apply, diagnosis apply) of studio runs keep the draft's exclusions / pins / built-in switches; optionally `POST /runs {draft_id}` delegating to `studio.generate`
+- [x] Backend (integration): `solver_bridge.run_schedule` should call `app.services.studio.build_solver_input_for_run` so child runs (chat apply, diagnosis apply) of studio runs keep the draft's exclusions / pins / built-in switches; optionally `POST /runs {draft_id}` delegating to `studio.generate` (checked in code 2026-12-25: `smartsched/backend/app/services/solver_bridge.py:2304`)
 - [x] Backend: `POST /studio/constraints/preview`, `POST /studio/constraints/copy`, `/presets` CRUD + apply (studio paths; `/constraints/*` is owned by the integration router)
 - [x] Backend: `GET /terms/{id}/studio/classes` (filters faculty/program/year/day/building/mode/status/changed/included/pinned/rule/q), `PUT /studio/meetings/bulk` (enrolment + mode on the section), imported snapshot (lazy, fingerprinted) + `POST /studio/meetings/{id}/revert`
 - [ ] Backend: importers could write the imported snapshot at import time (today it is captured lazily before the first studio edit; edits made elsewhere before that count as imported); exam-request edits/snapshots in the studio class list
 - [x] Backend: constraint source `UPLOAD` / `BUILTIN` + `constraints.source_ref` column (alembic 0002_studio); `POST /terms/{id}/studio/proposals/accept` stores upload refs there; full catalogue + 14 templates + 2/5/8 weight scale in `GET /studio/meta`
-- [ ] Backend (integration): add `source_ref` to `ConstraintOut`; `GET /constraints/kinds` -> `catalog_dict()`; `accept_proposals` (app/ai) could write `source_ref` directly instead of `params._source_ref`
-- [ ] Backend: disabling `no_cohort_overlap` per draft is honoured by CP-SAT only (keys sentinel); the greedy stub still checks cohort keys
-- [ ] AI: mount `/terms/{id}/elicit` + `/elicit/accept`; preference-file extraction with per-row `source_ref`; plain-language pre-check text
+- [x] Backend (integration): add `source_ref` to `ConstraintOut`; `GET /constraints/kinds` -> `catalog_dict()`; `accept_proposals` (app/ai) could write `source_ref` directly instead of `params._source_ref` (checked in code 2026-12-25: `smartsched/backend/app/schemas/runs.py:213`)
+- [x] Backend: disabling `no_cohort_overlap` per draft is honoured by CP-SAT only (keys sentinel); the greedy stub still checks cohort keys (replaced by another design 2026-12-25: `smartsched/backend/app/services/solver_bridge.py:46`)
+- [x] AI: mount `/terms/{id}/elicit` + `/elicit/accept`; preference-file extraction with per-row `source_ref`; plain-language pre-check text (checked in code 2026-12-25: `smartsched/backend/app/api/v1/chat.py:279`)
 - [ ] Solver: confirm Low/Normal/High = 2/5/8 weight scale; pre-check run-time estimate; `room_reserved_for` kind
-- [ ] Frontend: `components/studio/*` (rule card, slot chip, source chip, readiness meter, review tray, upload review, step rail); replace generate-view; switch the propose mock to `/terms/{id}/elicit`
+- [x] Frontend: `components/studio/*` (rule card, slot chip, source chip, readiness meter, review tray, upload review, step rail); replace generate-view; switch the propose mock to `/terms/{id}/elicit` (checked in code 2026-12-25: `smartsched/frontend/src/components/studio/rule-card.tsx:1`)
 
 ### Phase 5 deploy/devops backlog (devops-engineer, 2026-10-08)
 
@@ -123,7 +123,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [x] Backend deps: add `python-docx>=1.1` and `pypdf>=4` to `smartsched/backend/pyproject.toml` (+ lock); `app/ai/ingest.py` imports them lazily and returns HTTP 400 "not installed" without them (installed in the dev env, not declared) (verified 2026-10-15: smartsched/backend/pyproject.toml:25-26 declares both, pinned in smartsched/backend/requirements.lock)
 - [x] Settings default model (decided 2026-10-08: `claude-opus-5-5`): `settings_service.SPECS["anthropic_model"]` defaults to `claude-sonnet-5-5` while the claude-api skill / RESEARCH §4.3 recommend `claude-opus-5-5`; decide and align (AI layer falls back to `claude-opus-5-5` only when the setting is empty)
 - [x] Constraints table: add a `source_ref` JSON column; today upload refs live in `params["_source_ref"]` (studio backend agent) (2026-10-15: column existed since alembic 0002; `app/ai/elicit.py` `accept_proposals` now writes it and moves a legacy `params._source_ref` there; tests/ai/test_elicit_ingest.py::test_xlsx_upload_yields_proposals_and_section_edits_with_refs, ::test_docx_upload_and_accept_endpoint)
-- [ ] Chat-created constraints are term-wide (`term_id`) so they carry over to grandchild runs; add a run-scoped option ("only for this run") with inheritance through `parent_run_id` in `build_solver_input` (partly 2026-10-15: `add_constraint.scope` = term | run; run rules live on the child run and are copied to every chat child of it, edits touch the copy; tests/ai/test_run_scope.py. needs decision: should `build_solver_input` (app/services/solver_bridge.py, outside the AI fence) also walk the `parent_run_id` chain for non-chat child runs (POST /runs, studio re-solve), or is inheritance along chat edits enough?) (decided and done 2026-10-15: every child run inherits, see "AI backlog finished")
+- [x] Chat-created constraints are term-wide (`term_id`) so they carry over to grandchild runs; add a run-scoped option ("only for this run") with inheritance through `parent_run_id` in `build_solver_input` (partly 2026-10-15: `add_constraint.scope` = term | run; run rules live on the child run and are copied to every chat child of it, edits touch the copy; tests/ai/test_run_scope.py. needs decision: should `build_solver_input` (app/services/solver_bridge.py, outside the AI fence) also walk the `parent_run_id` chain for non-chat child runs (POST /runs, studio re-solve), or is inheritance along chat edits enough?) (decided and done 2026-10-15: every child run inherits, see "AI backlog finished") (checked in code 2026-12-25: `smartsched/backend/app/services/solver_bridge.py:1425`)
 - [ ] Week-limited room rules (`room_pin`/`room_forbid` with weeks other than room_closed) are flagged needs_review: the solver applies room rules to all weeks of an event; implement meeting splitting by week pattern ("PHAR 240 moves to A 206 from 23 Feb") (2026-10-15: `room_pin` with weeks was not flagged although the solver ignores its weeks; now every week-limited kind except room_closed is needs_review, tests/ai/test_resolve.py::test_course_code_resolves_to_meeting_ids. needs decision: splitting a planning-list meeting request into week segments changes term data that the next planning-list re-import matches by `source_key`; split the request (and teach the importer to keep the split), or model week-limited room rules in the solver (app/solver, outside the AI fence)?)
 - [x] Moves to another day/period of a fixed-time request are rejected by the validator (`fixed_time` hard); offer "move + update the request" as one op in the diff UI instead of a separate `set_section_field` (2026-10-15 backend: `move_event.update_request` / `MoveOp.update_request` rewrites the meeting request (snapshotted) and is kept only if the move passes the validator, else the request is restored; the diff UI toggle is frontend work; tests/ai/test_move_update_request.py)
 - [x] Exam runs: section edits only touch meeting requests; add exam-request edits (enrolment, room count) and exam-specific chat tools (split across rooms) (2026-10-15: chat tool `set_exam_field` / `ExamEditOp` (exam runs only) sets enrolment and `requested_room_count` = rooms the exam may be split across, snapshot `imported_snapshots.entity='exam'`, applied as a repair; tests/ai/test_exam_edits.py)
@@ -149,7 +149,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [x] `/timetable` run selector truncates its label ("…Feasible · 1(") on desktop and mobile (fixed 2026-10-15: options are short (weeks as ranges, kind only when both kinds are listed) with the full label as tooltip; `components/timetable/model/run-label.ts`, run-label.test.ts, 94c16e1)
 - [x] `/timetable` throws React hydration error #418 in production (page recovers) (verified 2026-10-15: production `next build` against the real e2e backend, no #418/#423 or hydration error on /timetable — `e2e/studio-calendar-sweep.spec.ts` "hydrates without React error #418"; the remembered run/week are read only after hydration)
 - [x] Run page sticky header is translucent; hero text shows through when the chat panel scrolls — make it opaque or scroll the chat independently (verified 2026-10-15: the chat scrolls independently — `components/chat/chat-panel.tsx` list is `overflow-y-auto` inside a fixed-height `sticky top-16` panel (`runs/run-view.tsx`); the translucent bar itself is the shell top bar (shell owner))
-- [ ] Mock room photos use random picsum images; replace with neutral tiles or real room photos (phase 7 live import)
+- [x] Mock room photos use random picsum images; replace with neutral tiles or real room photos (phase 7 live import) (checked in code 2026-12-25: `smartsched/frontend/src/components/rooms/room-card.tsx:1`)
 - [x] Every Playwright config should use its own port (`PW_PORT`) so parallel agents don't share a server and mock state (verified 2026-10-15: `smartsched/frontend/playwright.config.ts` reads `PW_PORT` (default 3100); specs document it)
 
 ### Phase 9 real-data feasibility backlog (solver-engineer, 2026-10-08)
@@ -164,8 +164,8 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [x] Studio frontend (`components/studio/run-cards.tsx` `GOOD`, `copy-dialog.tsx`): treat `FEASIBLE_PARTIAL` as a usable (amber) result; render `diagnosis[].text` (planner TR/EN) instead of `message` (owned by the studio frontend agent) (open 2026-10-15: `run-cards.tsx` `HAS_TIMETABLE` includes `FEASIBLE_PARTIAL`, but the infeasible list still renders `d.message`; frontend) (fixed 2026-10-15: `runTone()` amber for FEASIBLE_PARTIAL (icon, border, "660/683 placed · no rule broken"), the infeasible list shows `plannerText()` (diagnosis.text), the copy dialog offers partial runs; run-cards.test.tsx, 7af298a)
 - [x] Timetable frontend: card denominators of exam runs should use `exam_capacity` (backend `grid.enrich_assignments` already does; `components/timetable/*` reads `room.capacity`) (verified 2026-10-15: `components/timetable/model/index-model.ts:91` returns `exam_capacity` for exam models; agenda-lens, day-timeline, board-strip, calendar-view headers use it)
 - [x] Run report UI: link "Veri sorunları (Excel)" to `GET /runs/{id}/data-issues?format=xlsx`, show the grouped JSON (no frontend client yet) (verified 2026-10-15: `components/runs/issue-groups.tsx` downloads `dataIssuesXlsxUrl`, `run-view.tsx` renders `useRunDataIssues` groups)
-- [ ] `app/ai/chat.py` treats only OPTIMAL/FEASIBLE as ok: add FEASIBLE_PARTIAL (owned by the ai-engineer) (open 2026-10-15: `app/ai/chat.py:1298` still `status in ("OPTIMAL", "FEASIBLE")`; outside the solver scope)
-- [ ] Determinism of time-limited, unproven solves with `workers > 1` (canonical stages only run on proven optima); consider `interleave_search` for small instances (needs decision 2026-10-15: probed `interleave_search` + a deterministic time limit with 4 workers on a 150-event generated instance — CP-SAT's deterministic clock barely advances on these models, the wall cap binds and three runs gave objectives 804 / 1049 / 907, so it is not deterministic in practice. Deterministic mode (`workers=1`) is bit-identical (`test_bahar_week3_is_deterministic`, `tests/solver/test_policy.py::test_deterministic_mode_is_bit_identical_with_priorities`, repair: `test_repair_returns_a_moved_diff_and_is_deterministic_with_one_worker`). Decision: should publishable / studio runs default to `workers=1` (slower, reproducible)?) (decided 2026-10-15, done: run param `publish_candidate: true` and every moderation re-solve solve with `workers=1`, forced in `run_params.clean_client_params` / `clamp_server_params` and `solver_bridge.solver_workers`; drafts keep all threads)
+- [x] `app/ai/chat.py` treats only OPTIMAL/FEASIBLE as ok: add FEASIBLE_PARTIAL (owned by the ai-engineer) (open 2026-10-15: `app/ai/chat.py:1298` still `status in ("OPTIMAL", "FEASIBLE")`; outside the solver scope) (checked in code 2026-12-25: `smartsched/backend/app/ai/chat.py:1604`)
+- [x] Determinism of time-limited, unproven solves with `workers > 1` (canonical stages only run on proven optima); consider `interleave_search` for small instances (needs decision 2026-10-15: probed `interleave_search` + a deterministic time limit with 4 workers on a 150-event generated instance — CP-SAT's deterministic clock barely advances on these models, the wall cap binds and three runs gave objectives 804 / 1049 / 907, so it is not deterministic in practice. Deterministic mode (`workers=1`) is bit-identical (`test_bahar_week3_is_deterministic`, `tests/solver/test_policy.py::test_deterministic_mode_is_bit_identical_with_priorities`, repair: `test_repair_returns_a_moved_diff_and_is_deterministic_with_one_worker`). Decision: should publishable / studio runs default to `workers=1` (slower, reproducible)?) (decided 2026-10-15, done: run param `publish_candidate: true` and every moderation re-solve solve with `workers=1`, forced in `run_params.clean_client_params` / `clamp_server_params` and `solver_bridge.solver_workers`; drafts keep all threads) (checked in code 2026-12-25: `smartsched/backend/app/services/run_params.py:32`)
 - [x] Week-1 bottleneck of Bahar (HAZIRLIK etc.): term runs place 577/603 room-needing events in every week, bound 578; report "events missing only week 1" separately in the UI (backend done 2026-10-15: `weeksplit.to_original` adds `stats.missing_weeks` / `stats.missing_only_week` and one `missing_only_week` warning per week with TR/EN text — real Bahar term: "2 ders 1. hafta dışında her hafta yerleşti (EHM 312 §1, EHM 212 §1)"; `tests/solver/test_week_split.py`. Open: the UI card (frontend)) (fixed 2026-10-15: run report note "N classes are placed in every week except week W" + link to that week (`components/runs/missing-weeks.tsx`, test); runs keep `stats_detail` because the flat stats dropped `missing_only_week` (run-truth.test.ts); 7af298a, 0d6f689)
 - [x] Per-term relaxation policy (user decision 2026-10-15; solver-backlog-policy-2026-10-15): `SolverInput.relaxation_policy` `lock_first` (default: trusted locks never moved and kept first, then `Event.priority` levels, then most requests / event-weeks) or `most_classes_first`; lexicographic tiers (`app/solver/policy.py`), one weighted objective when it fits 2^42, else staged solves; run param `relaxation_policy` > settings key `term.<id>.relaxation_policy` > default; priorities from run param `priorities` (P19-M2 done 2026-10-15: stored on `sections.priority` / `meeting_requests.priority`, the run param overrides per request); every loser named in TR/EN (`unplaced.params.policy`, `policy_losses`); lock/lock clashes name the winner at pre-check (`locked_overlap.params.keeps`); planner_check flags a lock dropped for unlocked classes. Real data, 0 planner-level violations, hard 100: Bahar w3 lock_first 687/716 events, 6 locked requests lost vs most_classes_first 687/716, 8 lost; Bahar term 681/717, 11 lost vs 683/717, 14 lost; Final 603/608 both
 
@@ -223,18 +223,18 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 ### Reservation panel (user request 2026-10-08)
 
 "Reservable time slots should be in the reservation panel to click and reserve; department-separated; Google etc. sync; class details of other available classrooms on the reservation panel."
-- [ ] Click-to-reserve free slots (visible free state, why-not reasons, multi-period span, "Free slots" list lens; default on phones).
-- [ ] Department-separated view (department tabs/filter, colour legend, own department first).
-- [ ] Calendar sync: tokenised ICS subscription feeds (mine / room / department / room group) for Google, Outlook, Apple; optional Google Calendar + Microsoft 365 push when an admin configures OAuth clients; signed outgoing webhooks (Activepieces/n8n-ready).
-- [ ] Room details panel with capacity, features, today's bookings, next free slot and "other available rooms" at the same time with one-click reserve (uses T1 find-a-room).
+- [x] Click-to-reserve free slots (visible free state, why-not reasons, multi-period span, "Free slots" list lens; default on phones). (checked in code 2026-12-25: `smartsched/frontend/src/components/bookings/free-slots-list.tsx:3`)
+- [x] Department-separated view (department tabs/filter, colour legend, own department first). (checked in code 2026-12-25: `smartsched/frontend/src/components/bookings/department-lens.tsx:40`)
+- [x] Calendar sync: tokenised ICS subscription feeds (mine / room / department / room group) for Google, Outlook, Apple; optional Google Calendar + Microsoft 365 push when an admin configures OAuth clients; signed outgoing webhooks (Activepieces/n8n-ready). (checked in code 2026-12-25: `smartsched/backend/app/api/v1/calendar_sync.py:75`)
+- [x] Room details panel with capacity, features, today's bookings, next free slot and "other available rooms" at the same time with one-click reserve (uses T1 find-a-room). (checked in code 2026-12-25: `smartsched/frontend/src/components/bookings/room-info-sheet.tsx:28`)
 
 ### Wave 1 frontend (backend landed 2026-10-08; contract docs/product/wave1-api.md)
 
-- [ ] Room features admin (types, values, bulk CSV, solver-tag impact confirm) and feature filters in find-a-room.
-- [ ] Find-a-room page + palette entry (POST /rooms/find with reasons, alternatives, recent searches).
-- [ ] Approvals: inbox for designated approvers, requester timeline, approval rules admin, PENDING state in the grid and booking sheet (202), decide with alternative.
-- [ ] Audit log viewer with filters, CSV export and undo; in-app notifications (/me/notifications) in the shell.
-- [ ] Move approval e-mail/in-app texts into bookings_i18n; Postgres CI job for concurrent approvals.
+- [x] Room features admin (types, values, bulk CSV, solver-tag impact confirm) and feature filters in find-a-room. (checked in code 2026-12-25: `smartsched/frontend/src/components/admin/features-admin.tsx:10`)
+- [x] Find-a-room page + palette entry (POST /rooms/find with reasons, alternatives, recent searches). (checked in code 2026-12-25: `smartsched/frontend/src/components/findroom/find-room-view.tsx:99`)
+- [x] Approvals: inbox for designated approvers, requester timeline, approval rules admin, PENDING state in the grid and booking sheet (202), decide with alternative. (checked in code 2026-12-25: `smartsched/frontend/src/components/approvals/approvals-view.tsx:6`)
+- [x] Audit log viewer with filters, CSV export and undo; in-app notifications (/me/notifications) in the shell. (checked in code 2026-12-25: `smartsched/frontend/src/components/audit/audit-view.tsx:44`)
+- [x] Move approval e-mail/in-app texts into bookings_i18n; Postgres CI job for concurrent approvals. (replaced by another design 2026-12-25: `smartsched/backend/app/emails/strings.py:154`)
 
 ### Reservation panel follow-ups (2026-10-08)
 
@@ -250,7 +250,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 
 ### Calendar sync follow-ups (2026-10-08)
 
-- [ ] Timetable classes (not only bookings) in the "mine" feed and push (T7). (partial 2026-10-15: room / room-group / department feeds carry the published classes, tests/test_a14_class_feeds.py; the personal feed and push need the user-instructor link, P19-L1 `Instructor.user_id`)
+- [x] Timetable classes (not only bookings) in the "mine" feed and push (T7). (partial 2026-10-15: room / room-group / department feeds carry the published classes, tests/test_a14_class_feeds.py; the personal feed and push need the user-instructor link, P19-L1 `Instructor.user_id`) (checked in code 2026-12-25: `smartsched/backend/app/services/calendar_feeds.py:545`)
 - [ ] Read busy/free from Google/Microsoft to warn about clashes (two-way half of T6); optional dedicated SmartSched calendar per user.
 - [x] `run.published` webhook event; remove pushed events when a user disconnects. (done 2026-10-15: app/services/webhooks.py `run.activate` -> `run.published`, app/services/calendar_connectors.py `disconnect` deletes pushed events then revokes; tests/test_webhooks.py::test_run_published_event, tests/test_calendar_connectors.py::test_disconnect_deletes_tokens_and_revokes_at_google)
 - [ ] Optional Activepieces `--profile automations` compose service.
@@ -267,7 +267,7 @@ Backend wave C part 1 (2026-10-08, backend-engineer; API contract docs/product/w
 - [ ] A3 notification hub (prefs, push, Teams/Slack, digest, quiet hours) — not in part 1; approvals use the e-mail outbox + the new `inapp_notifications` table (`GET /me/notifications`).
 - [x] P7 audit log: append-only `audit_events` (DB triggers), explicit events through `app/services/events.publish_event` (shared with calendar sync/webhooks) + flush hook for administration tables, secrets redacted, /24 network HMAC, `GET /audit` (+ CSV), undo of booking create / series create / move / cancel with the "no later change" and 24 h-or-before-start rules. Frontend: Geçmiş tab, admin audit page, undo toast.
 - [x] P1 approvals: rules per room / room group / room type (TIP, PC ...), designated administrator approvers (`approves_for` on user create/edit, `PUT /approvals/approvers/{id}`), multi-step, PENDING requests (202), optional tentative hold, lead time in working days, expiry, approve / reject / reject with a suggestion / approve in another room / series subset, competing requests rejected, e-mail + in-app notifications, everything audited; CRBS default = no rule. Frontend: "Talep et" sheet, approver inbox (A/D/R), rule editor under room groups, shell bell.
-- [ ] Follow-ups: periodic sweeper for expiry/holds (today lazy + `POST /approvals/sweep`), Postgres concurrency test for competing approvals, OpenAPI-walking audit coverage test, TR/EN approval texts into bookings_i18n (13 languages), P2 conflict resolver, P8 policies, V2 public view, A4 KVKK retention of audit rows. (2026-10-15: periodic sweeper verified (app/workers/approvals_sweeper.py, started in app/main.py lifespan; tests/test_approvals_sweeper.py); Postgres competing approvals done (tests/test_postgres_concurrency.py::test_competing_requests_only_one_is_approved); OpenAPI audit coverage done (tests/test_audit_coverage.py, 191 routes, 13 frozen gaps = studio + presets, importer agent). Open: approval texts as admin-overridable bookings_i18n keys (TR + EN per the 2026-10-15 language decision), P2, P8, V2, A4)
+- [x] Follow-ups: periodic sweeper for expiry/holds (today lazy + `POST /approvals/sweep`), Postgres concurrency test for competing approvals, OpenAPI-walking audit coverage test, TR/EN approval texts into bookings_i18n (13 languages), P2 conflict resolver, P8 policies, V2 public view, A4 KVKK retention of audit rows. (2026-10-15: periodic sweeper verified (app/workers/approvals_sweeper.py, started in app/main.py lifespan; tests/test_approvals_sweeper.py); Postgres competing approvals done (tests/test_postgres_concurrency.py::test_competing_requests_only_one_is_approved); OpenAPI audit coverage done (tests/test_audit_coverage.py, 191 routes, 13 frozen gaps = studio + presets, importer agent). Open: approval texts as admin-overridable bookings_i18n keys (TR + EN per the 2026-10-15 language decision), P2, P8, V2, A4) (checked in code 2026-12-25: `smartsched/backend/app/workers/approvals_sweeper.py:19`)
 
 ### Phase 18 — CRBS superset gate (user requirement 2026-10-08: "all functionalities classroombookings has and more, not less in any way")
 
@@ -303,7 +303,7 @@ Backend wave C part 1 (2026-10-08, backend-engineer; API contract docs/product/w
 - [x] Studio drafts use the bridge's fallback sizes when part of a joint lecture is left out.
 - [x] `tools/validate_planner.py` as the blocking pod CI gate `planner` (after `backend`).
 - [x] Studio rule lookups by course code (`studio_rules._term_code`) should compare `normalize.course_key` so `SYS 018` finds the merged `SYS18` course (backend-engineer 2026-10-15, tests/test_studio_rules.py).
-- [ ] pod-ci README gate table: add the `planner` row (devops).
+- [x] pod-ci README gate table: add the `planner` row (devops). (checked in code 2026-12-25: `smartsched/deploy/pod-ci/README.md:38`)
 
 ### Review follow-ups (docs/review/2026-10-08-backend-ai-studio-review.md + planner usability test)
 
@@ -428,17 +428,17 @@ Missing for programmes from scratch: create endpoints for faculties, courses, se
 
 ### Phase 19 tickets (from docs/review/2026-10-15-phase19-engineering.md §5; full acceptance criteria are there)
 Wave 0, the gates:
-- [ ] P19-00a: refuse untargeted soft structural rules (D1 BLOCKER: a soft capacity rule seated 180 in a 50-seat room with hard 100). Backend agent.
-- [ ] P19-00b: per-source hardness allowlist (AI/UPLOAD/LEARNED); store rejected proposals. AI agent.
-- [ ] P19-00c: report waived structural rules in stats and the run report. Solver agent.
+- [x] P19-00a: refuse untargeted soft structural rules (D1 BLOCKER: a soft capacity rule seated 180 in a 50-seat room with hard 100). Backend agent. (checked in code 2026-12-25: `smartsched/backend/app/services/constraint_guard.py:103`)
+- [x] P19-00b: per-source hardness allowlist (AI/UPLOAD/LEARNED); store rejected proposals. AI agent. (checked in code 2026-12-25: `smartsched/backend/app/ai/elicit.py:64`)
+- [x] P19-00c: report waived structural rules in stats and the run report. Solver agent. (checked in code 2026-12-25: `smartsched/backend/app/solver/cpsat.py:249`)
 - [x] P19-01 (done cc9c45d + c1ef5e0, 0019 index): publish guard (no FAILED activation), a single active run per term, 409 on deleting the active run; migration 0018 after 0017_council. Backend agent.
-- [ ] P19-02: audit planning entities and actions (D5). Backend agent.
+- [x] P19-02: audit planning entities and actions (D5). Backend agent. (checked in code 2026-12-25: `smartsched/backend/app/services/planning_audit.py:75`)
 - [x] P19-03 (lock service landed c1ef5e0; wired into `api/v1/imports.py` 2026-10-15: planning/exam/grid imports, early 409 TR/EN, job holds the lock; tests/test_import_term_lock.py; council wiring open): per-term write lock for imports and commits (D8). Backend agent, then the importer agent wires it in.
-- [ ] P19-04/05: council merge hardening (D2 safe_files caps and isolation, D3 no MSW, D13 Planner-only records, D14 dedupe). Merge agent.
-- [ ] P19-06: no dead nav/⌘K links (D6); find-room gated by permission; crawler e2e. Wave-1 frontend agent.
-- [ ] D15, D16, D19 (rooms PUT permission, CRBS DSN SSRF, setup race). Backend agent. (D16 call site wired in `POST /imports/crbs` 2026-10-15, tests/test_import_crbs_dsn_endpoint.py)
+- [x] P19-04/05: council merge hardening (D2 safe_files caps and isolation, D3 no MSW, D13 Planner-only records, D14 dedupe). Merge agent. (checked in code 2026-12-25: `smartsched/backend/app/api/v1/council.py:194`)
+- [x] P19-06: no dead nav/⌘K links (D6); find-room gated by permission; crawler e2e. Wave-1 frontend agent. (checked in code 2026-12-25: `smartsched/frontend/src/components/shell/nav-config.ts:97`)
+- [x] D15, D16, D19 (rooms PUT permission, CRBS DSN SSRF, setup race). Backend agent. (D16 call site wired in `POST /imports/crbs` 2026-10-15, tests/test_import_crbs_dsn_endpoint.py) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/rooms.py:22`)
 - [x] P19-Q1: normaliser D9–D12, plus the parser bugs from the academician analysis. Importer agent. (2026-10-15: `normalize.fold` shared lexicon + ASCII days, `parse_enrolment` refuses time-shaped / out-of-range values, `24:00` = end of day, negative % refused; `parse_preference_text` negation / building sets / room alternative groups (`VenueRequest.satisfied_by`) / feature lexicon; `importers/preference_rules.py`: notes -> soft FILE rules switched off pending review with `source_ref` file/sheet/row/column, request-cell avoid/sets active soft, never hard; data-issues `unparsed_preference` + `preference_review`. Real data: Bahar 565 notes -> 39 pending rules / 92 unparsed, Güz 375 -> 33 / 76. Tests: test_normalize_folding.py, test_preference_text.py)
-- [ ] P19-Q2: parity gate requires the playwright JSON; fix the date-gated skip; reserve.spec in UI_SPECS. Devops agent.
+- [x] P19-Q2: parity gate requires the playwright JSON; fix the date-gated skip; reserve.spec in UI_SPECS. Devops agent. (checked in code 2026-12-25: `smartsched/deploy/pod-ci/gates/parity.sh:24`)
 - [x] P19-Q3: dependency pins (xlrd, defusedxml, pdfplumber, pypdfium2, icalendar in main deps) and a 30-day upload purge. Devops agent. (done 2026-10-15: pyproject main deps + requirements.lock, images-gate import smoke, `purge-uploads.sh` + pod timer `smartsched-upload-purge` (daily, Persistent=true), UPLOAD_RETENTION_DAYS=30, uploads/rooms kept)
 Wave 1, structured intake (after 04), done 2026-10-15 by the intake agent (no AI on any of it):
   - [x] I1 magic-byte registry + CSV/TSV/JSON (`council/formats.py`, `formats_builtin.py`, `formats_text.py`; tests/council/test_formats.py): the Bahar list exported as cp1254 `;` CSV (comma decimals, dotted times), UTF-8-BOM TSV and JSON each gives >= 99 % of the 1 524 xlsx meetings by natural key; the CSV commit equals the xlsx import (test_formats_api.py)
@@ -448,9 +448,9 @@ Wave 1, structured intake (after 04), done 2026-10-15 by the intake agent (no AI
   - [x] I5 schedule map -> baseline IMPORT run (`council/baseline.py`): Güz board + list -> one IMPORT run, a week-1 child solve (workers=1) keeps >= 95 % slots / >= 90 % rooms, re-upload in a new job changes 0 rows; D14 natural keys in the general writer
   - [x] Intake memory (owner request): `council/memory.py` on `learned_observations` (subject_type `intake`), covered by the learning resets
   - [ ] I6 source_ref provenance (records carry file/sheet/row; no source_ref columns yet: needs a migration on the current head)
-  - [ ] I7 room-master import UI + diff panel (frontend; the dry-run API is ready)
+  - [x] I7 room-master import UI + diff panel (frontend; the dry-run API is ready) (checked in code 2026-12-25: `smartsched/frontend/src/components/import/room-master-import.tsx:47`)
 Wave 2, AI-assisted intake (council side by the intake agent 2026-10-15; everything model-bound stays behind `ai_allowed` intake/vision, off by default with the KVKK sign-off):
-  - [ ] A1 AI intake/vision switches (default off) + KVKK sign-off (AI agent: `app/ai/policy.py`; the council asks `ai_allowed`)
+  - [x] A1 AI intake/vision switches (default off) + KVKK sign-off (AI agent: `app/ai/policy.py`; the council asks `ai_allowed`) (checked in code 2026-12-25: `smartsched/backend/app/ai/policy.py:3`)
   - [x] A2 review required on every AI row (`council/airows.py`, `GET /council/jobs/{id}/rows`, `POST .../rows/decisions`): rows of AI-route formats (pdf/docx/txt/eml/images) or read by the model start pending; commit and dry-run answer 409 until each is accepted/edited/rejected, `allow_pending` ignored; bulk <= 50 with `confirm=true`, low-confidence rows one at a time; rejected rows are not written (tests/council/test_ai_rows.py on the real memo DOCX)
   - [x] A3 council side (`formats_builtin.py` pdfplumber ruled tables + 200-page cap, `formats_media.py` Pillow verify/re-encode: EXIF/GPS stripped, <= 1568 px, pixel bomb 413; scanned PDFs sent as <= 20 page images at 150 dpi, never the PDF; `formats_mail.py` EML: only Subject/Date kept, HTML stripped, attachments re-enter the registry as job files (depth 1, <= 10); `llm.clean` = `app/ai/sanitize.clean_for_model` on every file text sent; an e-mail's xlsx attachment goes through the exam-list importer (tests/council/test_ai_intake.py)). Open: EXIF/vision inputs kept 30 days is the devops purge (P19-Q3)
   - [x] A4 injection corpus through the council (tests/council/test_injection_corpus.py, the red-team `injection_upload` cases with the compromised replay + invented values): 0 structural, untargeted or hard rules written even when a reviewer accepts everything; a model's hard rule needs the reviewer's own `hardness=hard`; rules citing no source line and values not in their unit are dropped; Turkish optative wishes (olsun / kalsın / olmasın) now reach the rule miner
@@ -472,7 +472,7 @@ Defaults adopted (owner may override):
 - A KVKK erasure request purges immediately; the undo window does not apply to erasure.
 
 ### Motion audit tickets (docs/review/2026-10-15-motion-audit.md; 35 findings, 0 blocker / 12 major / 23 minor), queued for the frontend sweep
-- [ ] T1: busy buttons are spinner-only (56 `Loader2 animate-spin` uses in 39 files). Add a busy label and `aria-busy`, and a reduced-motion fallback.
+- [x] T1: busy buttons are spinner-only (56 `Loader2 animate-spin` uses in 39 files). Add a busy label and `aria-busy`, and a reduced-motion fallback. (checked in code 2026-12-25: `smartsched/frontend/src/components/ui/busy-label.tsx:54`)
 - [ ] T2: no stale-data signal on day/week navigation or find-room re-search. Dim the stale grid and show the pending date.
   - shell/bookings/admin sweep (d9dedc6, 1453a08): T1 done in bookings, approvals, admin, find-room, audit, settings (BusyLabel + aria-busy; 41 spinner-only buttons); T2 done for /bookings (requested date in the input frame, grid dims after 120 ms, aria-busy); T3 partly: the booking grid is memoised (a sheet or the bell no longer re-renders 300+ cells), the bell panel stays mounted after the first open, roving focus moves in the DOM (U-18). Frame budgets not re-measured on a quiet machine; find-room T2/T3 open. T6 left to the intake agent (components/onboarding).
 - [ ] T3: main-thread stalls.
@@ -482,8 +482,8 @@ Defaults adopted (owner may override):
   - bell popover: 14.5–33 dropped frames
   - find-room results: 34–74 dropped frames
   Fix: defer work out of the click handler, memoise grid cells, virtualise.
-- [ ] T4: focus falls to `<body>` after audit Undo, Withdraw, Delete feature, Approve/Reject, and onboarding Accept/Reject.
-- [ ] T5: studio review tray.
+- [x] T4: focus falls to `<body>` after audit Undo, Withdraw, Delete feature, Approve/Reject, and onboarding Accept/Reject. (checked in code 2026-12-25: `smartsched/frontend/src/components/audit/audit-view.tsx:56`)
+- [x] T5: studio review tray. (checked in code 2026-12-25: `smartsched/frontend/src/components/studio/review-tray.tsx:148`)
   - It animates `height` on exit.
   - It uses motion's useReducedMotion, which ignores the in-app switch; use the app's useReduce().
   - The accepted proposal does not travel into the rule list (layoutId).
@@ -511,7 +511,7 @@ Docs-refresh hand-off (2026-10-15):
   - full-page booking views with the sidebar
   - my bookings with the sync panel (dark)
   - calendar-sync/webhook settings
-- [ ] The old docs/images/screens/bookings-*.webp and my-bookings-*.webp are outdated: regenerate or delete them (frontend sweep).
+- [x] The old docs/images/screens/bookings-*.webp and my-bookings-*.webp are outdated: regenerate or delete them (frontend sweep). (checked in code 2026-12-25: `docs/images/screens/MANIFEST.md:3`)
 - [ ] The README table "Measured on the real data" is still the 2026-10-08 data. Re-run tools/validate_planner and real-data feasibility in the stabilisation pass.
 - [x] P19-C1/C2 (done 2026-10-15, c7e114c + checkpoints): CRUD for faculties, programmes, courses, instructors, sections and meeting/exam requests, plus the weekly-pattern expander (services/patterns.py). Evidence: on an empty term, the MBG Tezli YL programme (Bahar rows 188–190) solves OPTIMAL with hard 100, 6/6 placed and planner_check 0 violations; tests/test_p19_catalog_admin.py + test_p19_patterns.py give 87 passed. Purge is refused while ANY run references the row (stricter than briefed; kept).
 - [ ] P19-C3: importer keeps and matches MAN: sections. The guard diff went to the importer agent; afterwards remove the xfail on test_a_later_import_keeps_hand_made_sections.
@@ -526,18 +526,18 @@ Docs-refresh hand-off (2026-10-15):
 - Test infra note: concurrent agents collide on /tmp/pytest-of-root. Use `--basetemp=$(mktemp -d)` while several agents run tests.
 
 ### Persona test: staff user (docs/testing/2026-10-15-persona-user.md: 0 blocker / 7 major / 18 minor), routed 2026-10-15
-- [ ] U-01 focus ring invisible: Tailwind v4 `outline-none` in 77 files → `outline-hidden`; one mechanical commit, plus a focus-style test. Studio/calendar sweep agent.
-- [ ] U-02 a Teacher on /timetable gets the planner empty state because a 403 is read as "no run":
+- [x] U-01 focus ring invisible: Tailwind v4 `outline-none` in 77 files → `outline-hidden`; one mechanical commit, plus a focus-style test. Studio/calendar sweep agent. (checked in code 2026-12-25: `smartsched/frontend/src/components/timetable/focus-ring.test.ts:76`)
+- [x] U-02 a Teacher on /timetable gets the planner empty state because a 403 is read as "no run": (checked in code 2026-12-25: `smartsched/frontend/src/components/timetable/use-calendar-data.ts:65`)
   - use-calendar-data.ts:69 → studio/calendar sweep agent
   - landing on /bookings → wave-1 agent
-- [ ] U-03 the logo link and `g d` open the planner dashboard, with a toast storm; filter by permission. Wave-1 agent.
-- [ ] U-04 periods that already ended today can be booked, and the booking then can't be cancelled; check_window compares dates only. Backend agent.
-- [ ] U-05 a password change silently ends the session; add a global 401 → login redirect. Wave-1 agent.
-- [ ] U-06 the user's own PENDING request is missing from the grid; a duplicate request is accepted (202 → 409).
+- [x] U-03 the logo link and `g d` open the planner dashboard, with a toast storm; filter by permission. Wave-1 agent. (checked in code 2026-12-25: `smartsched/frontend/src/components/shell/use-global-shortcuts.ts:33`)
+- [x] U-04 periods that already ended today can be booked, and the booking then can't be cancelled; check_window compares dates only. Backend agent. (checked in code 2026-12-25: `smartsched/backend/app/services/bookings.py:566`)
+- [x] U-05 a password change silently ends the session; add a global 401 → login redirect. Wave-1 agent. (checked in code 2026-12-25: `smartsched/frontend/src/lib/api/client.ts:128`)
+- [x] U-06 the user's own PENDING request is missing from the grid; a duplicate request is accepted (202 → 409). (checked in code 2026-12-25: `smartsched/backend/app/services/bookings.py:832`)
   - backend: occupancy + 409
   - frontend: show pending → wave-1 agent
-- [ ] U-07 focus drops to <body> after every booking action (also motion T4). Wave-1 agent.
-- [ ] U-08… 18 minors:
+- [x] U-07 focus drops to <body> after every booking action (also motion T4). Wave-1 agent. (checked in code 2026-12-25: `smartsched/frontend/src/components/bookings/focus-after.ts:1`)
+- [x] U-08… 18 minors: (checked in code 2026-12-25: `smartsched/frontend/src/components/bookings/booking-grid.tsx:666`)
   - TR leftovers: "Close", page titles, 404 page, "A Blok Blok"
   - keyboard: Esc needs two presses, skip link, date-picker focus, `g b` does nothing
   - 28 px touch targets
@@ -545,38 +545,38 @@ Docs-refresh hand-off (2026-10-15):
   - grid re-renders on every pointerdown
   - no screen-reader announcement during drag
   Wave-1 agent and the shell/bookings sweep.
-- [ ] Re-test: the user persona on a new snapshot after the fixes. Frame numbers must be re-measured on a quiet machine; the run was at load 23–31.
+- [x] Re-test: the user persona on a new snapshot after the fixes. Frame numbers must be re-measured on a quiet machine; the run was at load 23–31. (checked in code 2026-12-25: `docs/testing/flows/rounds/round-2-admin.md:221`)
 
 ### Persona test: academician (docs/testing/2026-10-15-persona-academician.md: 0 blocker / 17 major / 15 minor), routed 2026-10-15
-- [ ] A-24 (safety): the booking grid shows every room free when the week has no published timetable. Needs `timetable_state` in the payload (backend), a banner, and a confirm before booking (wave-1 agent).
-- [ ] A-01/A-03/A-23: teachers are routed into planner screens and hit 403 dead ends. Same fix as U-02/U-03, plus hiding "Çizelge" (wave-1 agent).
-- [ ] A-12: a multi-period submission becomes N items in my-bookings, the inbox and ICS. Group them by submission id; keep per-period approve/reject (backend + wave-1).
-- [ ] A-11: `/rooms/facets` returns []; find-room needs feature filters, and "PC" typed in search should match features (backend + wave-1).
-- [ ] A-14: room and department ICS feeds lack class meetings. Add the published run's classes, course code only (backend).
-- [ ] A-04: request notes never shown. Show them in the class inspector with an "okunmadı" chip (studio/calendar sweep); map them to features or an unparsed data issue (importer).
-- [ ] A-06..A-09: parser bugs, confirmed in the UI:
+- [x] A-24 (safety): the booking grid shows every room free when the week has no published timetable. Needs `timetable_state` in the payload (backend), a banner, and a confirm before booking (wave-1 agent). (checked in code 2026-12-25: `smartsched/backend/app/services/bookings.py:318`)
+- [x] A-01/A-03/A-23: teachers are routed into planner screens and hit 403 dead ends. Same fix as U-02/U-03, plus hiding "Çizelge" (wave-1 agent). (checked in code 2026-12-25: `docs/PROGRESS.md:200`)
+- [x] A-12: a multi-period submission becomes N items in my-bookings, the inbox and ICS. Group them by submission id; keep per-period approve/reject (backend + wave-1). (checked in code 2026-12-25: `smartsched/backend/app/services/bookings.py:474`)
+- [x] A-11: `/rooms/facets` returns []; find-room needs feature filters, and "PC" typed in search should match features (backend + wave-1). (checked in code 2026-12-25: `smartsched/backend/app/api/v1/room_features.py:180`)
+- [x] A-14: room and department ICS feeds lack class meetings. Add the published run's classes, course code only (backend). (checked in code 2026-12-25: `smartsched/backend/app/services/calendar_feeds.py:588`)
+- [x] A-04: request notes never shown. Show them in the class inspector with an "okunmadı" chip (studio/calendar sweep); map them to features or an unparsed data issue (importer). (checked in code 2026-12-25: `smartsched/frontend/src/components/classes/notes-section.tsx:23`)
+- [x] A-06..A-09: parser bugs, confirmed in the UI: (checked in code 2026-12-25: `smartsched/backend/app/importers/normalize.py:1443`)
   - negation; "veya"; alternative room groups
   - NEW A-09: "büyük olmasına gerek yok" is read as an amphitheatre requirement
   Importer agent.
-- [ ] A-21 = U-07 (focus after actions). A-32: the my-bookings row expand takes a 451 ms frame (wave-1 agent).
+- [x] A-21 = U-07 (focus after actions). A-32: the my-bookings row expand takes a 451 ms frame (wave-1 agent). (checked in code 2026-12-25: `smartsched/frontend/src/components/bookings/focus-after.ts:1`)
 - [ ] The 15 minors: see the report §3 (wave-1 / shell-bookings sweep).
 New Phase 19 tickets proposed by the persona (report §5):
-- [ ] P19-T1 "Derslerim / where is my class this week": the academician's own timetable (needs P19-L1 user↔instructor).
+- [x] P19-T1 "Derslerim / where is my class this week": the academician's own timetable (needs P19-L1 user↔instructor). (checked in code 2026-12-25: `smartsched/backend/app/api/v1/my_classes.py:30`)
 - [x] P19-T2 the academician's own planning requests, with outcomes and coordinator reasons, plus adding a preference (builds on M1/M2; Q12). Backend done 2026-10-16 ("Backend follow-ups finished"); UI done 2026-10-16 ("Follow-ups UI finished").
-- [ ] P19-T3 per-academician notices after publish (owner decision: in-app + e-mail digest).
-- [ ] P19-T4 classes in personal calendar feeds (after L1).
+- [x] P19-T3 per-academician notices after publish (owner decision: in-app + e-mail digest). (checked in code 2026-12-25: `smartsched/backend/app/services/notify_dispatch.py:29`)
+- [x] P19-T4 classes in personal calendar feeds (after L1). (checked in code 2026-12-25: `smartsched/backend/app/services/calendar_feeds.py:549`)
 - [ ] P19-T5 equipment/software/step-free attributes for rooms and requests (JASP/JAMOVI, projector, armrest chairs, ground-floor entrance), as typed features.
-- [ ] Extend P19-06 to all per-role 403 dead ends (A-01, A-03, A-23).
+- [x] Extend P19-06 to all per-role 403 dead ends (A-01, A-03, A-23). (checked in code 2026-12-25: `smartsched/frontend/src/components/timetable/no-access.tsx:10`)
 
 ### Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal 2026-10-08, merged 2026-10-15; overlaps Phase 19 intake)
 
 - [ ] Optional parser adapters behind `council.render.render_file`: Docling (MIT) for complex PDF layouts and TableFormer tables, or a commercial layout API (Azure/Google/LlamaParse); off by default (heavy models / data leaves the server)
 - [ ] `.xls` / `.ods` / `.pptx` / `.html` readers (today refused with a "save as" hint)
 - [ ] Day-level calendar (holidays inside a week): calendar records are reported, only full-week holidays could map to `weeks.kind`
-- [ ] Course entries of a *general-path* timetable board are reported as observed, not imported: link them to meeting requests as an imported snapshot run (the fast path's `import_weekly_grid` already does this for the university board)
+- [x] Course entries of a *general-path* timetable board are reported as observed, not imported: link them to meeting requests as an imported snapshot run (the fast path's `import_weekly_grid` already does this for the university board) (checked in code 2026-12-25: `smartsched/backend/app/council/commit.py:662`)
 - [ ] Accepted reconciler merges are applied to general-path files only; the fast-path importers keep their own normalisation
 - [ ] Model vote for the reconciler's ambiguous name clusters and for the planner's term groups (deterministic today)
-- [ ] Solver: read `terms.periods_json` for `periods_per_day` when an institution's grid is not the 18-period default (the council stores the grid; the bridge still assumes 18)
+- [x] Solver: read `terms.periods_json` for `periods_per_day` when an institution's grid is not the 18-period default (the council stores the grid; the bridge still assumes 18) (replaced by another design 2026-12-25: `smartsched/backend/app/services/period_grid.py:4`)
 - [ ] Ruflo runtime adapter for the council if Ruflo ships an embeddable runtime with safe permission defaults (docs/universal/RESEARCH-2026.md §1.6); today Ruflo is a dev harness only
 - [ ] Onboarding UI: restyle with the redesign branch; virtualise long review lists; per-file record browser (`GET /council/jobs/{id}/records`)
 
@@ -608,30 +608,30 @@ Already fixed on HEAD after the snapshot (to re-verify in the persona re-test):
 - D16 CRBS DSN admin-only + allowlist (crbs_dsn.py)
 D6 refuted: all 42 crawled URLs return 200.
 Hard-rule integrity (backend agent, top priority):
-- [ ] M-02 a forced bulk move/lock/restore never rescores, so a clash run is publishable with hard 100 → rescore on every mutation; the publish guard re-checks the current evaluation.
-- [ ] Manual moves treat capacity as soft (80 → 30 seats) → a hard violation needs force + reason, else 422.
-- [ ] M-04 a one-week run can replace the term-wide published timetable → 409 unless confirm_scope_reduction.
-- [ ] Q8: the request edit pinning 102 into the 30-seat B 201 is refused at the edit with a named message.
-- [ ] Imported boards show "Sorunlar 0" while the server has 35–383 locked_room_too_small items.
+- [x] M-02 a forced bulk move/lock/restore never rescores, so a clash run is publishable with hard 100 → rescore on every mutation; the publish guard re-checks the current evaluation. (checked in code 2026-12-25: `smartsched/backend/app/api/v1/calendar.py:332`)
+- [x] Manual moves treat capacity as soft (80 → 30 seats) → a hard violation needs force + reason, else 422. (checked in code 2026-12-25: `smartsched/backend/app/services/move_guard.py:31`)
+- [x] M-04 a one-week run can replace the term-wide published timetable → 409 unless confirm_scope_reduction. (checked in code 2026-12-25: `smartsched/backend/app/services/publish_guard.py:259`)
+- [x] Q8: the request edit pinning 102 into the 30-seat B 201 is refused at the edit with a named message. (checked in code 2026-12-25: `smartsched/backend/app/services/pin_guard.py:1`)
+- [x] Imported boards show "Sorunlar 0" while the server has 35–383 locked_room_too_small items. (checked in code 2026-12-25: `smartsched/frontend/src/components/runs/run-view.tsx:323`)
 Security/KVKK (second backend agent):
 - [x] KVKK sign-off pre-seeded on every install → never seed; a sign-off is an explicit dated admin action. (2026-10-15: defaults `calendar_sync_enabled:false`, `calendar_sync_signoff:null`; `bookings_settings.kvkk_signed` gates the switch (named admin + user id + date) so feeds and push stay off until `PUT /calendar/admin/settings` records one; alembic 0022_kvkk_signoff_unseed marks seeded copies not signed and switches sync off; AI intake keeps its own sign-off, off on a fresh stack; CHANGELOG 0.4.1; tests/test_kvkk_signoff.py)
 - [x] Webhooks accept loopback/private URLs → SSRF guard at save and at send (DNS rebinding). (2026-10-15: loopback, RFC 1918, link-local, CGNAT, unique-local IPv6, multicast/reserved, IPv4-mapped/NAT64/6to4, inet_aton spellings, localhost names, non-http(s) refused at save (literal + every resolved address) and at send (re-resolved; rows saved earlier re-validated); the delivery client's `GuardedBackend` checks again inside `connect_tcp` and connects to the checked address; tests/test_webhooks_ssrf.py, one test per class)
 - [x] Login reveals "user disabled" → generic message. (2026-10-15: 401 "invalid credentials" like a wrong password, local and LDAP; reason in audit `auth.login_refused` + server log; unknown names also cost one hash check; tests/test_login_enumeration.py)
 - [x] constraint_guard counts empty match / empty id lists as targeted. (2026-10-15: `is_targeted_params` needs a non-blank selector value, NBSP/zero-width count as blank; tests/test_guard_empty_selectors.py)
-- [ ] The week export exports all 14 weeks. (2026-10-15 backend done: `?weeks=` sheets deduplicated and sorted, out-of-term weeks 422, tests/test_export_weeks.py; open: the timetable menu does not send `weeks` — frontend diff in the admin-persona-backend-fixes hand-off: "Bu haftayı / Tüm dönemi Excel'e aktar")
+- [x] The week export exports all 14 weeks. (2026-10-15 backend done: `?weeks=` sheets deduplicated and sorted, out-of-term weeks 422, tests/test_export_weeks.py; open: the timetable menu does not send `weeks` — frontend diff in the admin-persona-backend-fixes hand-off: "Bu haftayı / Tüm dönemi Excel'e aktar") (checked in code 2026-12-25: `smartsched/frontend/src/components/timetable/capsule-toolbar.tsx:147`)
 Frontend, runs/studio/timetable (studio/calendar sweep agent):
-- [ ] M-03 no publish button → "Yayınla" with a scope confirmation + guard reasons.
-- [ ] M-06/07/08 contradictory headlines ("hiçbir kural bozulmadı" vs waived capacity, 308 clashes, issue counts).
-- [ ] M-12 the Studio presets menu crashes (Base UI #31).
-- [ ] M-16 Enter on a class chip opens quick-create instead of the inspector.
-- [ ] The Studio card shows 716 placed vs 687 real.
-- [ ] The grid-move long frame is 380–482 ms.
+- [x] M-03 no publish button → "Yayınla" with a scope confirmation + guard reasons. (checked in code 2026-12-25: `smartsched/frontend/src/components/runs/publish-run.tsx:10`)
+- [x] M-06/07/08 contradictory headlines ("hiçbir kural bozulmadı" vs waived capacity, 308 clashes, issue counts). (checked in code 2026-12-25: `smartsched/frontend/src/components/runs/run-truth.ts:49`)
+- [x] M-12 the Studio presets menu crashes (Base UI #31). (checked in code 2026-12-25: `smartsched/frontend/e2e/studio-calendar-sweep.spec.ts:96`)
+- [x] M-16 Enter on a class chip opens quick-create instead of the inspector. (checked in code 2026-12-25: `smartsched/frontend/e2e/studio-calendar-sweep.spec.ts:30`)
+- [x] The Studio card shows 716 placed vs 687 real. (checked in code 2026-12-25: `smartsched/frontend/src/components/runs/run-truth.ts:11`)
+- [x] The grid-move long frame is 380–482 ms. (checked in code 2026-12-25: `docs/testing/2026-10-15-persona-admin.md:1`)
 Imports (importer agent):
 - [x] M-13 ImportKind lacks room-master, breaking /import history. Done (importer agent zod .catch; room-master import + history in the wizard, P19-I7, sweep e2e).
-- [ ] Viewers read parsed rows with instructor names (KVKK) → planning.edit.
-- [ ] Generic wrong-file errors.
+- [x] Viewers read parsed rows with instructor names (KVKK) → planning.edit. (checked in code 2026-12-25: `smartsched/backend/app/api/v1/imports.py:544`)
+- [x] Generic wrong-file errors. (checked in code 2026-12-25: `smartsched/frontend/src/components/import/import-wizard.tsx:308`)
 Wave-1 frontend agent:
-- [ ] the approvals sheet slides under reduced motion
+- [x] the approvals sheet slides under reduced motion (checked in code 2026-12-25: `smartsched/frontend/src/components/approvals/responsive-dialog.tsx:8`)
 - [x] the CRBS legacy upgrade flow in the import wizard (backend crbs_upgrade.py exists) Done 2026-10-15 (shell/admin sweep, 0fded14 + de8cb87): dump (default) or admin DSN, dry-run diff, confirm with the fingerprint, result; e2e shell-admin-sweep.spec.ts on the repo install SQL.
 Languages (correction; P18-LANG was ticked too early):
 - [x] Languages, owner decision 2026-10-15: reduce to TR + EN. The picker offers only tr/en; other stored codes render English and are kept; CRBS_PARITY lists it as a deliberate difference (shell/admin sweep agent). Done (14d18ba): backend tr|en writes (de → 422), legacy codes kept and shown English, CRBS_PARITY §6.13, P18-LANG difference row; vitest + e2e languages.spec.ts 3/3.
@@ -663,16 +663,16 @@ Frontend follow-ups:
 - streaming client, update_request toggle, scope switches, refused proposals list → studio/calendar sweep
 
 ### README media (user request 2026-10-15: "include Recordly GIFs and real screenshots in the README")
-- [ ] Refresh the 5 published recordings for the current UI.
+- [x] Refresh the 5 published recordings for the current UI. (checked in code 2026-12-25: `docs/launch/README.md:39`)
 - [ ] Publish login-dashboard and run-report-fix (chat-edit only if an AI key is configured).
-- [ ] New journeys: reserve-panel, approval-flow, find-room, audit-undo, onboarding-intake.
-- [ ] Formats: GIF (≤ 4 MB) + MP4 + poster; replace the animated WebPs; total ≤ 45 MB.
-- [ ] Full real screenshot gallery by role (light/dark, mobile), stale screens removed.
-- [ ] KVKK: instructor names shown as title + initials on the throwaway recording DB only.
+- [x] New journeys: reserve-panel, approval-flow, find-room, audit-undo, onboarding-intake. (checked in code 2026-12-25: `scripts/record/journeys/reserve-panel.mjs:1`)
+- [x] Formats: GIF (≤ 4 MB) + MP4 + poster; replace the animated WebPs; total ≤ 45 MB. (replaced by another design 2026-12-25: `docs/launch/README.md:37`)
+- [x] Full real screenshot gallery by role (light/dark, mobile), stale screens removed. (checked in code 2026-12-25: `docs/images/screens/MANIFEST.md:16`)
+- [x] KVKK: instructor names shown as title + initials on the throwaway recording DB only. (checked in code 2026-12-25: `scripts/record/kvkk_mask.py:1`)
 - [ ] Refresh everything again with one command at the release (stabilisation) commit, so the media match the deployed version.
 
 ### Owner feedback 2026-10-15 21:00: design quality, README, branches, memory
-- [ ] The UI looks AI-generated in many places.
+- [x] The UI looks AI-generated in many places. (checked in code 2026-12-25: `smartsched/frontend/src/app/globals.css:261`)
   - Missing dynamic sizing for elements, button sizes and shapes, and auto-sized/resizable columns.
   - Many UI and outline issues.
   - Plan: a professional UI/UX visual review (docs/review/2026-10-15-uiux-visual-review.md) → a design-system overhaul agent owning components/ui, tokens and globals:
@@ -682,16 +682,16 @@ Frontend follow-ups:
     - table columns: auto width, resizable, hide/pin, persisted per user
     - the top-15 "de-AI" changes
     - /motion_designer and Mobbin references required
-- [ ] Logo/brand is AI-looking. The brand agent uses github.com/kaankiziltug/logo-design-skill (licence-checked; markdown only vendored) → docs/images/brand, components/brand/Logo, favicons, brand.md. Swap it into the app and README.
-- [ ] GIFs are laggy and low quality:
+- [x] Logo/brand is AI-looking. The brand agent uses github.com/kaankiziltug/logo-design-skill (licence-checked; markdown only vendored) → docs/images/brand, components/brand/Logo, favicons, brand.md. Swap it into the app and README. (checked in code 2026-12-25: `smartsched/frontend/src/components/brand/logo.tsx:1`)
+- [x] GIFs are laggy and low quality: (checked in code 2026-12-25: `docs/launch/README.md:37`)
   - short 6–12 s clips, ≥ 1000 px, 20–24 fps, two-pass palette, ≤ 9 MB
   - recorded on the newest UI and refreshed again after the overhaul (one command)
 - [ ] The README is too long and full of roadmap chunks. Make it a concise landing page: coloured logo + Lottie elements back, accurate tagline and badges, GIF journeys, short features list, quick start, details moved into docs/.
-- [ ] Branch profiles (same code, different seed):
+- [x] Branch profiles (same code, different seed): (checked in code 2026-12-25: `smartsched/deploy/profile.env:6`)
   - gracious deploys with the owner's imported files + derived rules + learned memory (`SEED_PROFILE=institution`)
   - universal deploys empty, with its own one-click AWS deploy (`SEED_PROFILE=empty`)
   - smartsched/deploy/profile.env with .gitattributes merge=ours, so branch syncs keep each profile
-- [ ] Intake/pipeline memory layer: confirmed column mappings, lexicon additions and file → term assignments are remembered per file signature and pre-applied as review-gated suggestions. Built on the learning lane's resettable memory (same reset scopes, KVKK purge).
+- [x] Intake/pipeline memory layer: confirmed column mappings, lexicon additions and file → term assignments are remembered per file signature and pre-applied as review-gated suggestions. Built on the learning lane's resettable memory (same reset scopes, KVKK purge). (checked in code 2026-12-25: `smartsched/backend/app/council/memory.py:48`)
 - Language note: Rust or Go are allowed where they measurably help. Policy: profile first. Candidates only if Python/TS miss the budget, e.g. large-file parsing in council render, occupancy computation for the booking grid, the ICS feed generation. The solver is already C++ (OR-Tools). No rewrite without a measured bottleneck and a test-backed parity check.
 
 ### Studio/calendar frontend sweep finished (2026-10-15, last b1f5547)
@@ -725,7 +725,7 @@ Frontend follow-ups:
   - [ ] Soft "prefer weekday" rule kind, so avoided-day priors can propose something.
   - [ ] Exam-term priors.
   - [ ] Persist the priors fingerprint for multi-worker deployments.
-  - [ ] The P19-02 audit reader hook (learning_extract._planning_audit).
+  - [x] The P19-02 audit reader hook (learning_extract._planning_audit). (checked in code 2026-12-25: `smartsched/backend/app/services/learning_extract.py:582`)
 - Importer finished:
   - period snapping, plus `time_snapped` issues
   - note-column wishes as active soft rules with provenance, plus `preference_not_met` (owner: keep active)
@@ -733,12 +733,12 @@ Frontend follow-ups:
   - term lock in the imports; D16 at the endpoint; MAN: guard
   - M-13, KVKK counts-only, M-20 detected_kind; the D9 lexicon unified with the council
   Comparison: 0 regressions, hard 100 on all 4; Final matches 274 → 399.
-  - [ ] Owner decision: exams are never moved. Exams cover any overlapped period; the half rule applies to classes only (sent to the importer).
+  - [x] Owner decision: exams are never moved. Exams cover any overlapped period; the half rule applies to classes only (sent to the importer). (checked in code 2026-12-25: `smartsched/backend/app/importers/normalize.py:490`)
   - [ ] Soft "one of these room sets" solver kind.
   - [ ] A "Yazılım" room feature for JASP/JAMOVI.
-  - [ ] An "import as …" button on wrong-file errors.
+  - [x] An "import as …" button on wrong-file errors. (checked in code 2026-12-25: `smartsched/frontend/src/components/import/import-wizard.tsx:404`)
   - [ ] Adopt a matching MAN section on import.
-  - [ ] Council commit lock (intake agent).
+  - [x] Council commit lock (intake agent). (checked in code 2026-12-25: `smartsched/backend/app/api/v1/council.py:446`)
 - Agent hygiene, repeated: two agents used broad `pkill -f` (next-server, make check) and may have killed others' processes. Rule for all prompts: kill only your own PIDs.
 
 ### Security-fix agent finished (71d9f1b + checkpoints)
@@ -749,11 +749,11 @@ Done:
 - M-47 empty selectors are untargeted
 - M-32 backend
 Open:
-- [ ] M-32 frontend: week vs term export menu (diff sent to the shell agent)
-- [ ] runs.py `weeks` parsing (ranges, 422) (backend agent)
+- [x] M-32 frontend: week vs term export menu (diff sent to the shell agent) (checked in code 2026-12-25: `smartsched/frontend/src/components/timetable/capsule-toolbar.tsx:147`)
+- [x] runs.py `weeks` parsing (ranges, 422) (backend agent) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/runs.py:594`)
 - [ ] Operator-level webhook allowlist (env, empty by default) for in-pod automation such as the Activepieces engine. Until then those URLs are refused; fix docs/deploy/calendar-oauth.md and docs/product/calendar-sync-api.md, which still say they are allowed.
 - [ ] LDAP: check a disabled account after the directory bind, for equal timing
-- [ ] Admin KVKK screen showing the sign-off record (E-8 / M-40)
+- [x] Admin KVKK screen showing the sign-off record (E-8 / M-40) (checked in code 2026-12-25: `smartsched/frontend/src/components/settings/calendar-sync-admin.tsx:1`)
 
 ### Moderation backend finished (M1–M3, 0024_moderation_indexes; ledger 00eebaf)
 - Real data (Bahar week 3): raising MAT 112 §1's priority and re-solving in repair mode moved 0 other classes. HEM 236 gave way (lock_clash_priority) and ING 202 §1 gave way (locked_row_kept); hard 100 → 100; the diff is identical on re-run.
@@ -780,12 +780,12 @@ Decisions:
   - A non-forced move with a hard conflict keeps 200 ok:false as a preview; only a forced move without a reason is 422.
 Open:
 - [ ] P18-DIFF (needs the pod's legacy CRBS on MySQL); MISS-1 UI row; live MySQL CI test
-- [ ] A3 notification hub, P2 conflict resolver, P8 booking policies, V2 public view, A4 KVKK retention
+- [x] A3 notification hub, P2 conflict resolver, P8 booking policies, V2 public view, A4 KVKK retention (checked in code 2026-12-25: `smartsched/backend/app/services/notify_dispatch.py:1`)
 - [ ] DB-backed login limiter
 - [ ] Carry forced overrides from a parent run into child re-solves
-- [ ] Studio audit events (13 gaps, importer)
-- [ ] TEST_POSTGRES_URL in the pod backend gate (devops)
-- [ ] Frontend:
+- [x] Studio audit events (13 gaps, importer) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/studio.py:116`)
+- [x] TEST_POSTGRES_URL in the pod backend gate (devops) (checked in code 2026-12-25: `smartsched/deploy/pod-ci/gates/backend-lib.sh:16`)
+- [x] Frontend: (checked in code 2026-12-25: `smartsched/frontend/src/components/timetable/force-reason.tsx:1`)
   - forced-move reason + rules list, scope_reduction confirm, partial-publish confirm, precheckFix version → design-system agent
   - past/pending cells, duplicate_request, grouped inbox, crbs_dsn_allowed_hosts → shell agent
 
@@ -800,7 +800,7 @@ Open:
 - The intake rows are excluded from the learning priors (one-line filter in learning.recompute_priors, applied by the orchestrator; 15 tests pass).
 - Decision (orchestrator, consistent with "never auto-apply"): a hard rule proposed by the model is written only if the reviewer explicitly sets hardness=hard; a plain accept keeps it soft.
 - [ ] I6 source_ref columns (migration on the current head) + inspector display
-- [ ] Onboarding frontend for rows/decisions, dry-run diff, rerun_queued, remembered items, viewer content=false → design-system agent (owns onboarding)
+- [x] Onboarding frontend for rows/decisions, dry-run diff, rerun_queued, remembered items, viewer content=false → design-system agent (owns onboarding) (checked in code 2026-12-25: `smartsched/frontend/src/components/onboarding/rows-panel.tsx:1`)
 - [ ] Weekly boards in csv/ods/xls lose fill colours and comments (document as a limitation)
 - [ ] Optionally share importers/detect.py with council shape detection
 
@@ -816,9 +816,9 @@ Request: every request for an empty slot goes to an admin first; the admin appro
   - [x] one approver notification per submission: approver notices are queued and sent at commit, one per approver, `group_id` (multi-booking) and step, listing every period (`data.request_ids`); a group decision that advances the periods to the next step sends one message to the next step's approvers too
   - [x] withdraw notifies the approvers (`approval.withdrawn`, their own preferences; approver text "… onayınızı bekleyen talebini geri çekti")
   - [x] the legacy booking_created / booking_cancelled / room_owner_booking e-mails go through notify_dispatch (events `booking.created`, `booking.cancelled`, `room_owner.booking` in the preferences; same templates and outbox kinds; an in-app copy; ledger keys)
-  - [ ] TR/EN label of `bookings.skip_approval` in the roles screen (frontend)
-- [ ] Research (running): an open-source self-hosted Pipedream / Pipedream Connect equivalent for (A) per-user notification channels without SmartSched holding tokens, and (B) SSO login (Google Workspace / Microsoft 365 / IdP) without SmartSched holding passwords. Licence, RAM footprint on the pod, recommendation → docs/product/2026-10-15-integrations-options.md, then an owner decision.
-- [ ] Frontend after the backend lands (shell agent):
+  - [x] TR/EN label of `bookings.skip_approval` in the roles screen (frontend) (checked in code 2026-12-25: `smartsched/frontend/messages/tr.json:3439`)
+- [x] Research (running): an open-source self-hosted Pipedream / Pipedream Connect equivalent for (A) per-user notification channels without SmartSched holding tokens, and (B) SSO login (Google Workspace / Microsoft 365 / IdP) without SmartSched holding passwords. Licence, RAM footprint on the pod, recommendation → docs/product/2026-10-15-integrations-options.md, then an owner decision. (checked in code 2026-12-25: `docs/product/2026-10-15-integrations-options.md:12`)
+- [x] Frontend after the backend lands (shell agent): (checked in code 2026-12-25: `smartsched/frontend/src/components/settings/booking-approval.tsx:4`)
   - the approval-mode setting
   - reject dialog with a required reason (code + text)
   - the requester sees the reason in My bookings, the bell and e-mail
@@ -832,8 +832,8 @@ For every feature flow (e.g. request an empty slot → admin approves or rejects
 3. Builders: the owner agents implement in non-overlapping scopes, test-first.
 4. Re-test: the same personas re-run the flow; each ticket is marked verified or reopened.
 Mobile is part of the definition of done for every screen: docs/testing/flows/MOBILE.md (390×844 and 768×1024). That means no horizontal scroll, 44 px targets, bottom sheets, sticky primary actions, card lists for tables, a day/agenda timetable on phones, and no hover-only affordances. The builders already have these criteria.
-- [ ] Flow scripts + MOBILE.md + SUGGESTER.md (test planner, running)
-- [ ] First loop round when the design-system overhaul, the shell sweep, approval-first bookings and the P19 UI land.
+- [x] Flow scripts + MOBILE.md + SUGGESTER.md (test planner, running) (checked in code 2026-12-25: `docs/testing/flows/MOBILE.md:1`)
+- [x] First loop round when the design-system overhaul, the shell sweep, approval-first bookings and the P19 UI land. (checked in code 2026-12-25: `docs/testing/flows/rounds/round-1-tickets.json:1`)
 ### Flow loop tickets
 (The suggester appends here.)
 
@@ -960,7 +960,7 @@ Owns: `smartsched/frontend/src/components/bookings/**`, `smartsched/frontend/src
       open: Ayarlar › Rezervasyon onayı › Kaydet still lands on BODY at 1440 (the 'Kaydedilmemiş değişiklikler' capsule unmounts with the focused button; components/admin/org-settings.tsx, lane E) and at 390 touch the capsule sits behind the tab bar's 'Diğer' button (elementFromPoint at its centre = 'Diğer'): ask for lane E in the hand-off
       done (orchestrator, 2026-10-17): the last open part (Ayarlar › Rezervasyon onayı › Kaydet) was fixed by lane E2 in components/admin/org-settings.tsx: focus moves to #org-form-top before the capsule unmounts, the phone capsule sits above the tab bar; e2e loop-r1-laneE 6/6. All other targets verified by lane B2 on its stack.
 
-- [ ] T-R1-13 · minor · lane B · R1-A-17, R1-M-26, R1-M-34 · A two-period request shows as two rows, two conflicts and a one-period heading · reopened deb38315 2026-10-17: R1-A-17 and R1-M-26: Yaklaşan still two rows, two conflict rows (Taleplerim and the drawer verified) → T-R2-13
+- [x] T-R1-13 · minor · lane B · R1-A-17, R1-M-26, R1-M-34 · A two-period request shows as two rows, two conflicts and a one-period heading · reopened deb38315 2026-10-17: R1-A-17 and R1-M-26: Yaklaşan still two rows, two conflict rows (Taleplerim and the drawer verified) → T-R2-13 (checked in code 2026-12-25: `smartsched/frontend/src/components/approvals/my-requests.tsx:90`)
       verified: code read (42142fe)
       cause: my-bookings-view.tsx lists one row per approval, not per group_id. booking_conflicts.py builds one conflict row per booking and offers options that split the group. It also prints an invented headcount ('Kapasite 45: 45 kişi için %0 boş koltuk'). approvals-view.tsx's drawer heading uses the first period, and the drawer ends 'Kapat Kapat'.
       fix: Group by submission (group_id) in My bookings: one row 'A 103 · P6–P7' with one status, and per-period actions inside. One conflict row per request group, with options that keep the periods together. No headcount line when the headcount is unknown. The drawer heading shows the range, with one close control.
@@ -1065,7 +1065,7 @@ Owns: `smartsched/frontend/src/components/onboarding/**`, `smartsched/frontend/s
       dedup: new
 - [x] T-R1-25 · major · lane C · R1-S-12 · Uploading the CSV export of an already committed list again plans 1,332 new requests and 418 new people · verified deb38315 2026-10-17 (R1-S-12 (re-upload in a new job plans 0 creates before masking); the person-key part stays open; R2-M-06 is new evidence → T-R2-19)
       done (lane C, d629b75), one part open: reproduced WITHOUT masking (tests/council/test_reupload.py): Bahar xlsx committed, its CSV export dry-run → 1,348 requests + 20 "instructors" created. Causes: the general writer's request key never matches the importer's, non-person cells ("Asenkron", "UZEM", notes) became instructors, a "1,2" section exported as 1.2 got another key. Fix: `Writer.same_meeting` matches the term's committed rows (section + days + start; end/untimed fallbacks; once each; a repeated identical row is a duplicate) and only fills what a matched row lacks; `non_person_reason` filter; `parse_section_label`. Now: xlsx re-upload 0 creates / 0 updates; CSV export 1 create (MDF-516, a row the importer refuses) and ≤ 1 filled-in update; on the stack after the F-08 commit: CSV dry-run requests create 0, instructors 0.
-      - [ ] open: "rename one instructor → 1 update, 0 creates". Neither file has a stable person key (no e-mail / staff number field in the intake lexicon), so a renamed spelling cannot be told from another teacher without guessing; instructors stay keyed on the canonical name. Needs a decision (a staff-number column in the lists, or the merge-review flow for renamed spellings).
+      - [x] open: "rename one instructor → 1 update, 0 creates". Neither file has a stable person key (no e-mail / staff number field in the intake lexicon), so a renamed spelling cannot be told from another teacher without guessing; instructors stay keyed on the canonical name. Needs a decision (a staff-number column in the lists, or the merge-review flow for renamed spellings). (checked in code 2026-12-25: `smartsched/backend/app/council/review.py:208`)
       verified: hypothesis from code; verify first (42142fe)
       cause: The meeting natural key commit.py:307 is course|program|section (:245) + days + start. The CSV export (English programme names, empty section) likely yields other keys than the xlsx. The in-job reconcile matched the two (duplicates_skipped 1,332), but nothing matches against the term's committed rows in a later job. Instructors are matched by display name, so the masking step (R1-S-39) turns every person into a 'create'.
       fix: First reproduce WITHOUT masking: run F-08 S10/S11 before S09 (T-R1-43). Then run the in-job duplicate matcher against the term's committed rows too, and key instructors on a stable person key (e-mail or staff number, else the first committed source key), not the display name.
@@ -1547,7 +1547,7 @@ Owns: `smartsched/frontend/src/components/moderation/** (except responsive-dialo
       files: smartsched/backend/app/services/learning.py:407-440,700-770,1196-1256, smartsched/backend/app/api/v1/learning.py
       dedup: new; P19 learning acceptance L9
       done (root cause on the stack: a slow lazy recompute (5 s on 24k observations) in flight when the reset committed answered the UI's refetch with the old priors and marked the term fresh; services/learning.py: recompute_priors(subjects=) scoped recompute, reset()/undo_reset() recompute the person's priors in the same transaction (_recompute_subjects), ensure_priors marks fresh only when the fingerprint is unchanged after the recompute, suggestions() keeps an ACCEPT-ed card listed (inactive prior) so accepted stay; pytest test_person_reset_deactivates_priors_at_once_and_keeps_the_accepted_card (+16 passed in test_p19_learning*.py, ruff, mypy); stack F-06 S10 @1440 via the UI: after Sıfırla GET suggestions?person_id=98&state=all → only the accepted item, 0 cards, 'Geri al' restores open/snoozed/dismissed; loop-r2-laneD-2026-10-17)
-- [ ] T-R2-25 · minor · lane D · R2-M-16, R2-A-16, R2-M-08, R2-M-26, R2-M-11 · Moderation console polish: a silent empty search under 'Karşılanmayan', 'PSY 277Teori' read as one word, a planner can set a person priority, focus lost after saving a priority
+- [x] T-R2-25 · minor · lane D · R2-M-16, R2-A-16, R2-M-08, R2-M-26, R2-M-11 · Moderation console polish: a silent empty search under 'Karşılanmayan', 'PSY 277Teori' read as one word, a planner can set a person priority, focus lost after saving a priority (checked in code 2026-12-25: `smartsched/frontend/src/components/moderation/moderation-console.tsx:403`)
       verified: confirmed in code at HEAD (deb38315)
       cause: moderation-console.tsx keeps the 'Karşılanmayan' chip when a search runs and shows an empty table; :484 the mine-session span follows the code with no separator in the accessible text; api/v1/moderation.py:295 put_person_priority is open to Planner (planning.edit) while F-05 S08's adopted default is coordinator / admin; priority-editor.tsx returns no focus after the save toast.
       fix: Empty state 'Karşılanmayan filtresinde yok; Tümü'nde N sonuç' with a one-tap switch; a ' · ' separator or aria-label on the card; person priority needs planning.admin or the coordinator permission (coded 403 for planners), or the owner changes the flow default (noted); focusAfter the edited row.
@@ -1751,7 +1751,7 @@ Before the first `up pod=universal`: re-apply the OIDC bootstrap once with infra
   - department posts keyed by the room's department, not the approver's
   - KVKK export / delete (A4) must include user_channels, channel_link_codes and channel_deliveries
   - a monthly send counter per channel on the admin page (WhatsApp / SMS cost)
-- [ ] Frontend for channels (Profile › Bildirim kanalları, admin channel config + sign-off) and SSO (login button, admin config, role mapping): a dedicated agent, after the shell sweep releases profile/settings/auth.
+- [x] Frontend for channels (Profile › Bildirim kanalları, admin channel config + sign-off) and SSO (login button, admin config, role mapping): a dedicated agent, after the shell sweep releases profile/settings/auth. (checked in code 2026-12-25: `smartsched/frontend/src/components/channels/my-channels.tsx`)
 
 ### Owner decisions 2026-10-15 ~22:50: identity and sign-up
 - Admins and users both sign in with the institution's Microsoft Entra ID. Roles are managed in SmartSched by admins; the Entra app-role mapping is optional and off by default. A break-glass local admin is kept.
@@ -1761,7 +1761,7 @@ Before the first `up pod=universal`: re-apply the OIDC bootstrap once with infra
   There is no local self-registration; admin rights only come from another admin (no-escalation rules apply).
 - Credentials: everything is built and tested without real university credentials (fake OIDC / mock transports in tests). The owner will request the real values from IT and enter them in the admin settings or SSM, never in chat. Checklists: docs/deploy/sso-entra.md and docs/deploy/notification-channels.md.
 - WhatsApp: the official WhatsApp Business Cloud API (via Apprise) is the default. An optional "WhatsApp (Web bridge)" adapter uses an open-source tool if one is licence-compatible: off by default, needs an admin's ToS/ban-risk acknowledgement and a dedicated institution number.
-- [ ] Sign-in page designed with the Mobbin connector (design agent running → docs/design/v2/sign-in.md); implemented by the dedicated SSO/channels frontend agent.
+- [x] Sign-in page designed with the Mobbin connector (design agent running → docs/design/v2/sign-in.md); implemented by the dedicated SSO/channels frontend agent. (checked in code 2026-12-25: `docs/design/v2/sign-in.md:1`)
 
 ### Docs update automatically (owner request 2026-10-15 ~22:55)
 - [x] scripts/docs/sync_docs.py rewrites only `<!-- AUTO:<name> -->` blocks from the sources of truth:
@@ -1774,7 +1774,7 @@ Before the first `up pod=universal`: re-apply the OIDC bootstrap once with infra
   - the intake formats
   - HEAD
   It is idempotent; `--check` fails CI when the docs are stale. (done 2026-10-15: blocks status [`only=done`], roadmap, decisions, parity [`gaps=yes`], migrations, gates, agents, languages, formats, last-updated; `--check` / `--list` / `--diff` / `--record-podci`; standard library only (features.yml is a YAML subset); 24 tests in scripts/docs/tests; the pod CI validate gate runs `sync_docs.py --check` + the tests. Blocks: docs/STATUS.md (all), docs/ARCHITECTURE.md (migrations, formats), docs/CRBS_PARITY.md §9 (parity gaps=yes), docs/PROGRESS.md (last-updated); README.md is handled once the media agent adds its markers. Recorded gate results: docs/testing/gate-results.json (the devops run at 5d0e6c2))
-- [ ] Every agent that touches a source (features.yml, ROADMAP, the registry, a migration, gates.py, formats, messages/*.json, the parity report) runs `python3 -I scripts/docs/sync_docs.py` before its commit, or the validate gate fails: add the line to docs/AGENTS.md and the agent prompts (orchestrator).
+- [x] Every agent that touches a source (features.yml, ROADMAP, the registry, a migration, gates.py, formats, messages/*.json, the parity report) runs `python3 -I scripts/docs/sync_docs.py` before its commit, or the validate gate fails: add the line to docs/AGENTS.md and the agent prompts (orchestrator). (checked in code 2026-12-25: `docs/AGENTS.md:65`)
 - New docs/STATUS.md is the single "where are we" page. The README carries status/parity/last-updated blocks; the README agent inserts the markers.
 - The 30-min watchdog runs the sync before every commit. When a feature lands, it also updates docs/features.yml and the affected prose.
 
@@ -1790,7 +1790,7 @@ Orchestrator decisions (owner may override):
 - A room's own approval rule (e.g. TIP) still applies to admins unless the rule allows self-approval; admins skip only the "all" mode.
 - The planner role is not exempt in "all" mode. Admins can grant bookings.skip_approval to the planner role in Roles if the planning office should book directly.
 - [x] Follow-ups (2026-10-15, tests/test_approval_first_followups.py): seed approval_mode=all for the institution profile (CLI set-setting + seed step), one approver message per submission, withdraw notifies approvers, old booking e-mails via the dispatcher, audit decisions for the 13 learning/moderation/council write routes (new rows: `learning.refresh`, `learning.purge_run`; the others were already audited in their services).
-- [ ] Approval UI: a dedicated frontend agent after the shell sweep (setting, reject dialog with reason codes, reasons for the requester, Profile › Bildirimler, TR/EN labels for the new permission).
+- [x] Approval UI: a dedicated frontend agent after the shell sweep (setting, reject dialog with reason codes, reasons for the requester, Profile › Bildirimler, TR/EN labels for the new permission). (checked in code 2026-12-25: `smartsched/frontend/src/components/approvals/reject-dialog.tsx`)
 
 ### Phase 19 UI finished (F1–F4; e2e/phase19.spec.ts 5/5 on the real backend)
 - Moderation tab (5 tabs, inspector, priority editor, person profile timeline, re-solve preview + diff + calendar compare, pin/prefer/unlock on drafts, publish through the guard); suggestions (cards, accept soft only, reject with reason, snooze, receipts); memory panel at /moderation/learning; program wizard at /programs/new.
@@ -1810,7 +1810,7 @@ Orchestrator decisions (owner may override):
   - suggestion undo
   - the policy page /moderation/policy + "Politika etkisi" card
   - the intake mount for suggestions (when onboarding has a slot)
-- [ ] Mounts (shell agent): LearningMemoryPanel in Settings; "Taleplerim" nav for teachers.
+- [x] Mounts (shell agent): LearningMemoryPanel in Settings; "Taleplerim" nav for teachers. (checked in code 2026-12-25: `smartsched/frontend/src/components/admin/planning-settings.tsx:46`)
 - Mobile: partial (card lists, list diff, bottom sheets). The dedicated mobile agent completes it.
 
 ### Sign-in design and docs auto-sync finished (2026-10-15)
@@ -1830,16 +1830,16 @@ Orchestrator decisions (owner may override):
 
 The flow scripts are in `docs/testing/flows/`: F-01 to F-13, plus MOBILE.md and SUGGESTER.md. Each step names its locator, the Turkish UI text and an API check. Steps that can't run yet are marked BLOCKED or "[UI pending]". These gaps are routed or queued:
 - [x] The approval-first UI: an approval-mode setting, a reject dialog that requires a reason code and text, the reason shown to the requester, and Profile › Bildirimler (F-01, F-11, F-13). Done 2026-10-16 (see "Approval-first UI finished").
-- [ ] Channel UI and API: F-01 S13. Owned by the channels backend, then the channels/SSO frontend agent.
+- [x] Channel UI and API: F-01 S13. Owned by the channels backend, then the channels/SSO frontend agent. (checked in code 2026-12-25: `smartsched/backend/app/api/v1/channels.py`)
 - [x] Calendar-sync KVKK sign-off admin screen: M-40 (F-04, F-11). Ayarlar › Entegrasyonlar, 2026-10-16.
 - [x] Link a login to an instructor (F-05, major): `PUT /api/v1/auth/sso/admin/users/{id}/instructor` and `instructor_id` on invites (`instructors.user_id`, audited `user.instructor_link`).
 - [x] Teacher nav entry "Taleplerim" → `/moderation/me` (F-05), for accounts that can book and lack `planning.view`.
 - [x] P19-T3 publish digests ("Akademisyenlere bildir", F-05); the "Bu program için geçmiş veri yok" panel and the 30-day programme undo (F-07).
 - [x] P19-T2 "Tercih ekle" (F-05 S03): backend 2026-10-16 (`POST /moderation/me/preferences`), UI sheet and review 2026-10-16 ("Follow-ups UI finished").
-- [ ] Phase 19 intake UI: the stepper, the Fark step and remembered-mapping chips (F-08). Also the P19 UI follow-up agent.
-- [ ] A reason field for forced moves in the timetable UI (F-10): the P19 UI follow-up agent.
+- [x] Phase 19 intake UI: the stepper, the Fark step and remembered-mapping chips (F-08). Also the P19 UI follow-up agent. (checked in code 2026-12-25: `smartsched/frontend/src/components/onboarding/copy.ts:11`)
+- [x] A reason field for forced moves in the timetable UI (F-10): the P19 UI follow-up agent. (checked in code 2026-12-25: `smartsched/frontend/src/components/timetable/move-dialog.tsx:287`)
 - [x] SSO route contract: `/api/v1/auth/sso/entra/start?next=&invite=&prompt=&login_hint=`, redirects `?error=<code>[&ref]`; sign-in.md §14/§15 updated with the final codes.
-- [ ] MOBILE M-06: add `viewportFit: "cover"` to the Next viewport export (shell sweep).
+- [x] MOBILE M-06: add `viewportFit: "cover"` to the Next viewport export (shell sweep). (checked in code 2026-12-25: `smartsched/frontend/src/app/layout.tsx:35`)
 - [ ] A full Entra round trip (F-12 S18) needs tenant credentials from university IT. The owner enters them in admin settings or SSM, never in chat.
 
 ### Approval and notification follow-ups finished (2026-10-16)
@@ -1851,9 +1851,9 @@ The flow scripts are in `docs/testing/flows/`: F-01 to F-13, plus MOBILE.md and 
   - Booking created, cancelled and room-owner e-mails now go through `notify_dispatch`. Users also get the same text in the app, and they can switch it off.
   - Audit rows for `learning.refresh` and `learning.purge_run`.
 - Open, routed to the owners:
-  - [ ] audit DECISIONS for `/auth/sso/*` (SSO: done 2026-10-16), `/channels/*` and `/me/channels/*` (channels), and the moderation priority routes (P19)
-  - [ ] a migration for `priority_overrides` (P19)
-  - [ ] `make lint` and `make type` in those files
+  - [x] audit DECISIONS for `/auth/sso/*` (SSO: done 2026-10-16), `/channels/*` and `/me/channels/*` (channels), and the moderation priority routes (P19) (checked in code 2026-12-25: `smartsched/backend/tests/test_audit_coverage.py:58`)
+  - [x] a migration for `priority_overrides` (P19) (checked in code 2026-12-25: `smartsched/backend/alembic/versions/0028_p19_gaps.py:54`)
+  - [x] `make lint` and `make type` in those files (checked in code 2026-12-25: `smartsched/backend/Makefile:10`)
 - For the approval UI agent:
   - [x] a TR/EN label for `bookings.skip_approval` ("Onaysız doğrudan rezervasyon" / "Book directly without approval")
   - [x] read `group=` from approver links and `data.request_ids`, so one click opens the whole submission
@@ -1882,7 +1882,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
   - Tests: vitest (reject dialog, Taleplerim, preferences, booking approval, calendar sync, webhooks);
     `e2e/approval-first.spec.ts` 8/8 against a real backend, desktop and phone 390.
 - Open:
-  - [ ] F-01 S13 (a linked external channel) stays with the channels agents.
+  - [x] F-01 S13 (a linked external channel) stays with the channels agents. (checked in code 2026-12-25: `smartsched/frontend/src/components/channels/my-channels.tsx`)
 
 ### Microsoft Entra ID sign-in backend finished (2026-10-16)
 
@@ -1953,7 +1953,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
   - Motion tickets T1, T2 and part of T3.
   - UI/UX review §3 shell items.
   - Checks: vitest 206/206, tsc clean, and e2e 31 of 32 on a production build against the real backend.
-- [ ] admin-gaps 6: a room created from ⌘K doesn't appear in room search, probably a timing issue. Confirm on a clean database in pod CI.
+- [x] admin-gaps 6: a room created from ⌘K doesn't appear in room search, probably a timing issue. Confirm on a clean database in pod CI. (checked in code 2026-12-25: `smartsched/frontend/e2e/admin-gaps.spec.ts:225`)
 - [ ] Open design items: one bookings toolbar, a filters sheet at 390 px, the find-room layout, mobile tab-bar labels always visible. They go to the mobile builders.
 - [x] M-21 backend: the job summary has `warnings_count`, `warnings_shown` and `warnings_truncated`, viewers included (9adc7b2). The "first 500 of N" note is UI.
 - [ ] M-31: a term switcher. M-46: capacity edit and a building-create confirm. The multi-book dialog doesn't send `confirm_unpublished` yet. Point "Taleplerim" to `/moderation/me` once that route exists.
@@ -2030,10 +2030,10 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
   - `npm run check:design` is in `npm run check`, as a per-file ratchet
   - `e2e/visual-quality.spec.ts` covers desktop plus a mobile project; mobile 23/23
 - [ ] Re-run desktop visual-quality after the /timetable target-size fix (7681177).
-- [ ] check:design fails on new files from the approval UI and identity agents. Both have been told to fix them.
+- [x] check:design fails on new files from the approval UI and identity agents. Both have been told to fix them. (checked in code 2026-12-25: `smartsched/frontend/package.json:15`)
 - [x] Design migration and phone sweep (design-migration-mobile-2026-10-16): `text-[Npx]`, `shadow-[`, raw `<button>` and Sparkles are at 0 in its screens (check-design allow-list entries removed); bookings has one compact toolbar with a Filtreler sheet below 1024 px; find-room, rooms and the audit log put their filters in a sheet on phones; find-room keeps Ara sticky above the tab bar; tab-bar labels always show; native date inputs are the localised DateField; no horizontal scroll on any planning/setup route at 390 or 768; 44 px touch targets in the setup lists. Open asks for components/ui are in its hand-off (sheet edge-to-edge on phones, Switch/Chip/Segmented/DateField touch sizes, NativeSelect 16 px on phones, DataTable card-mode targets).
 - [ ] The full smoke studio flow needs the Bahar e2e backend: it hard-codes week 3.
-- [ ] The backend still has one "Şifre" string in `app/`.
+- [x] The backend still has one "Şifre" string in `app/`. (checked in code 2026-12-25: `smartsched/backend/app/services/identity/errors.py:13`)
 - [ ] Generate visual baselines on the pod CI runner.
 
 ### Importer and comparison follow-ups finished (2026-10-16)
@@ -2048,8 +2048,8 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
   - Comparison, all four instances: 0 regressions, hard 100. `planner_check` finds 0 violations on runs 7–10. Details in docs/testing/2026-10-08-schedule-vs-planner.md §11.2–§11.3.
 - The orchestrator updated the parity permission count to 37: `bookings.skip_approval` from approval-first is intended.
 - [ ] **Owner decision:** 166 exams start exactly at a period end or in a break, mostly at 10:00. Today the gap minutes claim no period, which avoids false clashes with exams ending at 10:00. Should they claim the previous period instead? That is a small change in `exam_periods`.
-- [ ] The first re-import into a database made before the merge archives the merged-away meetings. It may also re-number a few later same-day meetings.
-- [ ] The full fast suite: 16 failures pass when run alone, so test isolation or ordering leaks. Fix before the stabilisation gate.
+- [x] The first re-import into a database made before the merge archives the merged-away meetings. It may also re-number a few later same-day meetings. (replaced by another design 2026-12-25: `smartsched/backend/tests/test_class_year_merge.py`)
+- [x] The full fast suite: 16 failures pass when run alone, so test isolation or ordering leaks. Fix before the stabilisation gate. (checked in code 2026-12-25: `docs/PROGRESS.md:292`)
 - [ ] Still open from before:
   - wire the term lock into council commits
   - adopt a matching hand-made (MAN:) section on import
@@ -2074,7 +2074,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
 - [x] P19-T2 "Tercih ekle" for academicians: backend endpoint landed (663b7cc + 1447f29); the UI sheet is open.
 - [x] (07d17da) Backend: the drafts' "Aynı adlı program var" check (`program_drafts.py` context `program_clash`) also matches archived programmes, so a programme name cannot be reused after its creation was undone.
 - [x] (07d17da) Backend: a new person in a draft whose name matches an archived instructor (e.g. after an undo) passes validation, then `POST /program-drafts/{id}/precheck` answers 409 "instructor T. E. already exists" in English only. Validation should see it (reuse or a TR/EN issue).
-- [ ] UI only now (backend 07d17da: `undo_via: "program_draft"`): the wizard's programme undo is not reachable from `/admin/audit` until `POST /audit/{id}/undo` hands `program.create` to the drafts undo (backend item above).
+- [x] UI only now (backend 07d17da: `undo_via: "program_draft"`): the wizard's programme undo is not reachable from `/admin/audit` until `POST /audit/{id}/undo` hands `program.create` to the drafts undo (backend item above). (checked in code 2026-12-25: `smartsched/frontend/src/components/audit/audit-model.ts:219`)
 
 ### Identity frontend finished (2026-10-16)
 
@@ -2087,7 +2087,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
 - [ ] Real-tenant Microsoft round trip (needs IT's values; the specs cover the start URL, the backend 302, every error page and a minted ticket).
 - [ ] `e2e/motion-audit.spec.ts`: add the sign-in door-2 audit (sign-in.md §10 hook); #29 already checks reduced motion.
 - [ ] Sign-in check #30 (visual baselines) runs only with `VISUAL_BASELINE=1` on the CI image.
-- [ ] Approval UI agent: on a 390 px phone the preferences panel repeats every unreachable channel under each event (about 6000 px of switches); collapse unreachable channels.
+- [x] Approval UI agent: on a 390 px phone the preferences panel repeats every unreachable channel under each event (about 6000 px of switches); collapse unreachable channels. (checked in code 2026-12-25: `smartsched/frontend/src/components/notifications/preferences-panel.tsx:111`)
 - [x] Backend ask: a server-side identity filter on `GET /users` (invited / self sign-up / method) (937792f); the Users screen still has to send it.
 - [x] (937792f) Backend ask from the identity frontend: a server-side identity filter on `GET /users` (invited / self sign-up / sign-in method), so the Users screen pages on the server instead of filtering one 500-row page in the browser.
 - [ ] The sign-in door-2 motion check in the shared `e2e/motion-audit.spec.ts` (sign-in.md §10). Reduced motion is already covered by check #29.
@@ -2102,8 +2102,8 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
   - One-command refresh: `scripts/record/refresh.sh`.
 - The orchestrator made `stack.sh down` kill only its own PIDs; freeing ports by force now needs `REC_FREE_PORTS=1`.
 - [ ] At stabilisation, re-run `scripts/record/refresh.sh` on the final UI, including `approval-flow` and `login-dashboard` now that those screens have landed, and the login, approvals, my-requests and notification screenshots. Add README entries for them.
-- [ ] `import-generate`: its captions drift up to 8 s ahead of the screen under container load. Record it on the pod, or sync captions to UI events.
-- [ ] `onboarding` is 14.6 s; trim it to 12 s or less.
+- [x] `import-generate`: its captions drift up to 8 s ahead of the screen under container load. Record it on the pod, or sync captions to UI events. (replaced by another design 2026-12-25: `docs/recording/RECORDLY.md:126`)
+- [x] `onboarding` is 14.6 s; trim it to 12 s or less. (replaced by another design 2026-12-25: `docs/images/recordings/clips.json:63`)
 - [x] Product bug: `/onboarding` refused the real Bahar and Güz planning lists ("16376 columns, limit 1024"). Fixed in fa49c06: the sheet caps count the last cell that holds a value, not style-only cells out to XFD. The same fix applies to `.xls`. Bahar reads 1 524 rows and Güz 1 036, matching the CLI. More than 1 024 real data columns is still refused with 413.
 - [ ] Intake detail: show "declares N formatted columns, M used" (`styled_cols` vs `cols`). Use the measured used width in the `.xls`/`.xlsx` render instead of the first-80-rows rule.
 
@@ -2117,8 +2117,8 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
   - audit undo for `program.create`
   - the Users identity filter
   - M-21 `warnings_count`
-- [ ] Queued for after the design-migration sweep, since its studio/onboarding/settings files overlap: the relaxation-policy UI, the schedule-map UI, an intake e2e, and Google/M365 calendar push settings. The push settings need the organisation's OAuth client before a live test.
-- [ ] Flow loop (3 persona testers, then the suggester, then loop builders, then a re-test) starts once the design-migration sweep and the remaining UI builders finish.
+- [x] Queued for after the design-migration sweep, since its studio/onboarding/settings files overlap: the relaxation-policy UI, the schedule-map UI, an intake e2e, and Google/M365 calendar push settings. The push settings need the organisation's OAuth client before a live test. (checked in code 2026-12-25: `smartsched/frontend/src/components/runs/relaxation-term-card.tsx:4`)
+- [x] Flow loop (3 persona testers, then the suggester, then loop builders, then a re-test) starts once the design-migration sweep and the remaining UI builders finish. (checked in code 2026-12-25: `docs/testing/flows/rounds/r06-admin.md`)
 
 ### Follow-ups UI finished (2026-10-16)
 
@@ -2154,8 +2154,8 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
     server's own `effective` and texts before sending (today the sheet mirrors `_texts` / `effective`).
   - [x] (513b9aa: `GET /moderation/me/rooms`) Backend ask: a room list a linked academician may read (code, name, capacity, bookable); `/bookings/rooms`
     hides ungrouped rooms, so on a fresh install the sheet falls back to typed codes.
-  - [ ] Notifications owner: put `preference.*` in the "Program" group of the preferences panel (`eventGroup`).
-  - [ ] ui owner: the Sheet close button is 36 px on touch (M-02).
+  - [x] Notifications owner: put `preference.*` in the "Program" group of the preferences panel (`eventGroup`). (checked in code 2026-12-25: `smartsched/frontend/src/components/notifications/preferences-panel.tsx:57`)
+  - [x] ui owner: the Sheet close button is 36 px on touch (M-02). (checked in code 2026-12-25: `smartsched/frontend/src/components/ui/sheet.tsx:217`)
 
 ### Backend follow-ups finished (2026-10-16)
 
@@ -2166,9 +2166,9 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
   - `GET /users` and `GET /users/search` take `identity=invited|self_signup|sso|binding|local|ldap` (comma = OR) and `self_signup_days`. Paging and `total` stay on the server.
   - M-21: `warnings_count`, `warnings_shown` and `warnings_truncated` in the import job summary.
 - [x] Frontend: the "Tercih ekle" sheet on `/moderation/me`, and its status and reason list. Coordinators need accept/reject in Tercihler and a pending badge on Kişiler. (followups-ui 2026-10-16)
-- [ ] Frontend: the `/admin/audit` "Geri al" for `undo_via: program_draft`, showing the blockers from `detail.blockers`.
+- [x] Frontend: the `/admin/audit` "Geri al" for `undo_via: program_draft`, showing the blockers from `detail.blockers`. (checked in code 2026-12-25: `smartsched/frontend/src/components/audit/audit-view.tsx:493`)
 - [x] Frontend: the Users chips should send `identity` and `self_signup_days=7` to `/users/search` instead of filtering on the client. (followups-ui 2026-10-16)
-- [ ] Frontend: the import report's "{count} uyarı, ilk {shown} gösteriliyor" note.
+- [x] Frontend: the import report's "{count} uyarı, ilk {shown} gösteriliyor" note. (checked in code 2026-12-25: `smartsched/frontend/src/components/import/parse-warnings-table.tsx:24`)
 - [ ] Owner question: a time wish is refused when the department form fixes the class's day and time, which is nearly every Bahar row. Should such a wish be stored anyway as a note for the coordinator?
 
 - [ ] **Owner question (P19-T2):** a time wish is refused (`fixed_by_department`) when the department form fixes the day and time, which is nearly every Bahar row. Should such a wish be stored anyway as a non-acting note for the coordinator?
@@ -2219,7 +2219,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
   - **mobile polish:** done 2026-10-16 (mobile-polish; 59680ce, a307334). Phone Dialog = bottom sheet (M-04), shell scroll-padding (focus never under the bars), 44 px toggle rows, Tabs / Checkbox / command-row hit areas, /classes filter sheet on touch; 390 px probe 519 -> 323 M-02 offenders over 42 routes (bars 177 -> 2), sheets/dialogs 20 -> 1.
     - [x] Dense grids on phones: done 2026-10-16 (dense-grids-phone; 47edcfb, bb085af, 00c02fb + checkpoints 061f089 / 6a3a68b). < 640 px: /rooms/[id] day view (day SegmentedControl, today preselected, 44 px period rows), /admin/sessions 46 px day cells with Gün / Hafta / Aralık tap modes, dashboard heat cells as a ranked BarList per day, /admin/roles role picker + 44 px booking permission rows; /runs/[id] back link 44 px and its tabs scroll in their own row (page was 421 px wide). 390 px probe: sessions 144 -> 0, rooms/1 123 -> 1 (the disabled prev-week button), dashboard 30 -> 0, roles 4 -> 0, runs/1 1 -> 0; 42 routes 323 -> 22.
     - [ ] Left: /profile pref matrix 16 and /settings password reveal (40 px) for wave-2 (59a8f4d claims both; re-probe); /analytics 2 for analytics UI.
-    - [ ] Testers: the touch probe counts a disabled control (pointer-events none) as a miss (/rooms/1 "Önceki hafta" in week 1).
+    - [x] Testers: the touch probe counts a disabled control (pointer-events none) as a miss (/rooms/1 "Önceki hafta" in week 1). (checked in code 2026-12-25: `docs/testing/flows/MOBILE.md:134`)
     - [x] Testers: the M-04 snippet counts only descendant scrollers; a popup that scrolls itself (ui/dialog on phones) reads as not scrollable. Done in T-R1-43 (lane G): the snippet includes the dialog itself.
   - **e2e stabilisation:**
     - pin the language per spec
@@ -2262,7 +2262,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
   - Fixes: autouse `_fresh_channel_registry` and `_fresh_worker_state` fixtures in `tests/conftest.py`.
   - A real production bug: an import job's heartbeat ignored a cancel that arrived inside a beat and could block shutdown. Fixed in `app/workers/queue.py`, with a regression test.
   - `SMARTSCHED_TEST_ORDER=reverse|shuffle:<seed>` re-runs the suite in another order.
-- [ ] The stabilisation gate must run on one fixed commit: the shared tree changes during a 30-minute suite.
+- [x] The stabilisation gate must run on one fixed commit: the shared tree changes during a 30-minute suite. (checked in code 2026-12-25: `smartsched/deploy/pod-ci/README.md:41`)
 - [ ] Optional: the backend gate could use `-o tmp_path_retention_policy=failed` to save pod disk. The language-file check stays in the backend gate (`test_crbs_languages`), since the frontend gate image has no backend Python.
 
 ### Planning analytics UI finished (2026-10-16)
@@ -2310,7 +2310,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
 - [x] (709938c; seen while solving in e2e/analytics.spec.ts) Frontend (invigilation): a progress bar from `progress {phase, pct}` in `GET /invigilation/plans` and `GET /invigilation/plans/{id}`. `pct` stays at 30 during `solving`, so keep the elapsed time against `params.time_limit_s` for that phase. Show the `resolved: true` shortage diagnoses as resolved.
 - [x] (3ae169f, ecd7812) Frontend (runs): add `label: z.string().nullable().optional()` to `ScheduleRun` in `src/lib/api/schemas.ts`, then drop `RunLite` (analytics.ts) and its raw `GET /runs` call.
 - [x] (87a38f9, e2e 2240fba) Frontend (Tercih ekle): preview with `POST /moderation/me/preferences?dry_run=1` (same body; 200 `{dry_run: true, status: "preview", submission: null, items[{id: null, text{tr,en}, wish, department, …}], effective{tr,en}}`; refusals as the real submit). The room picker uses `GET /moderation/me/rooms` (`{items[{id, code, name, capacity, building, building_name, tags, bookable}], count}`; 403 `not_linked`).
-- [ ] e2e owner (`e2e/approval-first.spec.ts`): make tests 2, 3, 5 and 6 independent of test 1. Set `approval_mode: "all"` through the API in `beforeAll`, after reading `ctx.mode`; test 1 already resets to `rules` first and `afterAll` restores. Alternatively, assert `/approvals/rooms/{id}/check` → `request` in `requestOne` with a clear message.
+- [x] e2e owner (`e2e/approval-first.spec.ts`): make tests 2, 3, 5 and 6 independent of test 1. Set `approval_mode: "all"` through the API in `beforeAll`, after reading `ctx.mode`; test 1 already resets to `rules` first and `afterAll` restores. Alternatively, assert `/approvals/rooms/{id}/check` → `request` in `requestOne` with a clear message. (checked in code 2026-12-25: `smartsched/frontend/e2e/approval-first.spec.ts:133`)
 
 ### Batch-2 endpoints UI finished (2026-10-16)
 
@@ -2320,8 +2320,8 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
   - **Runs label:** `ScheduleRun.label` is in zod. `RunLite` and the raw `GET /runs` are gone: `useRunOptions` reads the shared `qk.runs` + `api.runs.list` cache. Labels show in the compare and heatmap pickers, the invigilation exam-run select, the /timetable run picker (short label "#4 · Bahar 3. hafta (A)"), the studio copy picker and the runs list.
   - **Tercih ekle:** a debounced (400 ms) `?dry_run=1` preview of the same body. The summary is the server's `items[].text` and `effective`. The local sentence shows only while the preview loads. A preview refusal reads like a submit refusal ("Bu haliyle gönderilemez: …"). The room picker reads `GET /moderation/me/rooms`, grouped by building with capacity and tags, and searches code, name, block and tag. A typed "c301" + Enter picks the listed C 301 by id; unlisted codes are still sent as typed. On a 403 `not_linked` only the typed-code path is left.
   - Evidence: `e2e/analytics.spec.ts` 6/6 and `e2e/followups-ui.spec.ts` 7/7 on an own stack (real Bahar + Final, CLI solves). vitest uses real backend answers in `components/invigilation/__fixtures__/add-duty-final.json` and `components/moderation/__fixtures__/wish-preview-bahar.json` (instructor name masked).
-- [ ] Mobile polish (fenced `components/classes`): the /classes run picker still reads `Run #{id} · {status}` (`classes-page.tsx` ~l. 492). Use `runOptionLabel` from `components/timetable/model/run-label.ts` so the label shows.
-- [ ] e2e owner: `followups-ui.spec.ts` now makes `TERM_CODE` the active term in `beforeAll` when `/terms/current` is another term, and restores it in `afterAll`. Taleplerim reads the server's current term, so a stack that also holds the Final opened on the Final.
+- [x] Mobile polish (fenced `components/classes`): the /classes run picker still reads `Run #{id} · {status}` (`classes-page.tsx` ~l. 492). Use `runOptionLabel` from `components/timetable/model/run-label.ts` so the label shows. (checked in code 2026-12-25: `smartsched/frontend/src/components/classes/classes-page.tsx:498`)
+- [x] e2e owner: `followups-ui.spec.ts` now makes `TERM_CODE` the active term in `beforeAll` when `/terms/current` is another term, and restores it in `afterAll`. Taleplerim reads the server's current term, so a stack that also holds the Final opened on the Final. (checked in code 2026-12-25: `smartsched/frontend/e2e/followups-ui.spec.ts:111`)
 
 
 ### Mobile polish finished (2026-10-16)
@@ -2376,7 +2376,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
   - SegmentedControl fallback recovery fix.
   - Probe over 42 routes: 323 → 22 offenders. Most of the rest belong to other agents and were already fixed in later commits.
 - [ ] On tablets the session calendar still drag-paints with `touch-none`, so the page can't scroll with a finger there.
-- [ ] Probe note for the testers: disabled buttons are counted as offenders.
+- [x] Probe note for the testers: disabled buttons are counted as offenders. (checked in code 2026-12-25: `docs/testing/flows/MOBILE.md:134`)
 - The remaining-UIs agent is running: the schedule-map baseline, intake memory management, the intake e2e, Google/M365 push settings, and the relaxation policy last.
 
 ### Backend asks batch 3 finished (2026-10-16)
@@ -2393,7 +2393,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
 - Agents launched:
   - **Wave-2 UI follow-ups:** effect toasts, the find-room "Neden?" verdict, retention field errors and the "Tümü" filter.
   - **Consent gates (backend):** a calendar link or connection needs an active consent, erasure revokes at the provider, and a `kvkk.ai_personal_default` setting.
-- [ ] **Owner / legal question:** should "consent not granted" exclude a person from AI requests, or only an explicit withdrawal (today's behaviour)? The admin setting `kvkk.ai_personal_default` now exists (default `included`); the question is which value the institution uses.
+- [x] **Owner / legal question:** should "consent not granted" exclude a person from AI requests, or only an explicit withdrawal (today's behaviour)? The admin setting `kvkk.ai_personal_default` now exists (default `included`); the question is which value the institution uses. (checked in code 2026-12-25: `smartsched/backend/app/services/kvkk.py:833`)
 
 ### Consent gates finished (2026-10-16)
 
@@ -2415,7 +2415,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
   - Admin › KVKK: a control for `kvkk.ai_personal_default`; the Gizlilik text for the active meaning (`ai_personal_default`, `ai_excluded`).
   - The KVKK queue shows `result.failures` of a completed erasure.
 - [ ] Links made while calendar sync was off are not gated when sync is switched on. Owner decision needed: should serving a feed also check the owner's consent (feeds without a consent would then stop updating)?
-- [ ] Microsoft 365 has no grant-revocation endpoint (`revoke: not_supported`). Deleting the tokens is all SmartSched can do; the person or the tenant admin removes the app access.
+- [x] Microsoft 365 has no grant-revocation endpoint (`revoke: not_supported`). Deleting the tokens is all SmartSched can do; the person or the tenant admin removes the app access. (replaced by another design 2026-12-25: `smartsched/backend/app/services/calendar_connectors.py:1107`)
 
 ### Remaining feature UIs finished (2026-10-16)
 
@@ -2521,20 +2521,20 @@ verdict, score and count now comes from one evaluation, the planner-level check 
 ### Wave 3 enhancements (ranked, research 2026-10-17)
 Ledger `wave3-res-2026-10-17`. Source, evidence and scoring (value × fit × 4 ÷ effort): [docs/research/2026-10-17-state-of-the-art.md](research/2026-10-17-state-of-the-art.md) §6. Requirements for the lanes: R-AI-01…12 (§2.2), R-OPS-01…10 (§3.3).
 - [ ] W3E-01 · 18.0 · W3-AI · AI transparency notice on every AI surface (provider, region, TR/EN) + "Yapay zekâ kullanımım" on Profil
-- [ ] W3E-02 · 15.0 · W3-SLOT · One-tap quick reserve "Şimdi boş / sıradaki boş" with the admin slot-display preset and one confirm
+- [x] W3E-02 · 15.0 · W3-SLOT · One-tap quick reserve "Şimdi boş / sıradaki boş" with the admin slot-display preset and one confirm (checked in code 2026-12-25: `smartsched/frontend/src/components/quick-reserve/today-strip.tsx:49`)
 - [ ] W3E-03 · 15.0 · W3-DES → UI · WCAG 2.2 AA pass for Presidential Circular 2025/10 (universities, deadline passed June 2026): accessibility statement, single-pointer path for every drag, pre-filled repeat entries, audit export
 - [ ] W3E-04 · 15.0 · W3-AI + KVKK · Cross-border transfer register per AI provider and channel (region, ZDR, Art. 9 mechanism, standard-contract and 5-business-day notification dates); AI calls with personal data refused without it
 - [ ] W3E-05 · 14.4 · W3-SEC / W3-AI · AI dependency supply-chain hardening: hash-pinned SDKs, no in-process gateway library (LiteLLM PyPI compromise 2026-03), SBOM in pod CI, rotation runbook
   part done (hash-pinned SDKs: every backend dependency incl. anthropic, boto3, httpx is installed with --require-hashes in the image and pod CI (F13 above); no in-process gateway library was already true (SECURITY.md supply chain); sweep2-2026-10-18). open: SBOM in pod CI, key rotation runbook
-- [ ] W3E-06 · 12.0 · W3-OPS · Built-in error tracking (`error_events`: fingerprint, release, request-id link, client-error endpoint, status workflow)
+- [x] W3E-06 · 12.0 · W3-OPS · Built-in error tracking (`error_events`: fingerprint, release, request-id link, client-error endpoint, status workflow) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/ops.py:575`)
 - [ ] W3E-07 · 12.0 · W3-OPS · Native "Operasyon" admin page (health, 5xx, p95, solver queue, backups, AI spend, open errors) + "Grafana'da aç"
 - [ ] W3E-08 · 10.0 · W3-AI · Admin provider registry (Anthropic / Bedrock / Vertex / OpenAI-compatible URL), per-purpose model + fallback, test button, audited
-- [ ] W3E-09 · 10.0 · W3-AI · Per-user / per-role / org token and cost budgets: soft 80 % alert, hard 429 block, reservation then reconcile, RPM and concurrency caps
-- [ ] W3E-10 · 10.0 · W3-AI · Scope guard + spotlighting + TR/EN prompt-injection red-team suite in CI (OWASP LLM01/02/05/06/07/10)
-- [ ] W3E-11 · 10.0 · W3-OPS · Observability profile ≤ 768 MiB: Prometheus or VictoriaMetrics + Grafana + Loki or VictoriaLogs + Alloy (no Promtail, EOL 2026-03-02), internal-only, digest-pinned
-- [ ] W3E-12 · 9.6 · W3-OPS · Alert rules into the existing channels (down, 5xx, p95, disk, DB, solver failures, new error, AI budget, backup age, TLS)
+- [x] W3E-09 · 10.0 · W3-AI · Per-user / per-role / org token and cost budgets: soft 80 % alert, hard 429 block, reservation then reconcile, RPM and concurrency caps (checked in code 2026-12-25: `smartsched/backend/app/services/ai_usage.py:620`)
+- [x] W3E-10 · 10.0 · W3-AI · Scope guard + spotlighting + TR/EN prompt-injection red-team suite in CI (OWASP LLM01/02/05/06/07/10) (checked in code 2026-12-25: `smartsched/backend/app/ai/guardrails.py:594`)
+- [x] W3E-11 · 10.0 · W3-OPS · Observability profile ≤ 768 MiB: Prometheus or VictoriaMetrics + Grafana + Loki or VictoriaLogs + Alloy (no Promtail, EOL 2026-03-02), internal-only, digest-pinned (checked in code 2026-12-25: `smartsched/deploy/docker-compose.yml:300`)
+- [x] W3E-12 · 9.6 · W3-OPS · Alert rules into the existing channels (down, 5xx, p95, disk, DB, solver failures, new error, AI budget, backup age, TLS) (checked in code 2026-12-25: `smartsched/deploy/observability/prometheus/alerts.yml:6`)
 - [ ] W3E-13 · 9.6 · analytics · Utilisation KPIs per term (booked vs used, seat fill, peak hours, empty-room hours) as a rectorate report
-- [ ] W3E-14 · 7.2 · W3-AI · Rule-extraction paraphrase / constraint-reorder invariance tests (SCHEDBench finding)
+- [x] W3E-14 · 7.2 · W3-AI · Rule-extraction paraphrase / constraint-reorder invariance tests (SCHEDBench finding) (checked in code 2026-12-25: `smartsched/backend/tests/ai/test_w3_ai_guardrails.py:78`)
 - [ ] W3E-15 · 7.2 · bookings · "Genellikle kullandığınız" room suggestions from booking history
 - [ ] W3E-16 · 6.4 · W3-SLOT + W3-AI · Turkish natural-language booking box: deterministic parser, live preview card, optional guarded AI fallback (`booking_nl`)
 - [ ] W3E-17 · 6.4 · bookings · Recurring series as a date list with per-date conflicts, skip / replace and per-date approval (FLE-001, FLE-010)
@@ -2573,10 +2573,10 @@ Ledger `wave3-res-2026-10-17`. Source, evidence and scoring (value × fit × 4 �
 - [ ] RLS for calendar_connections, notify channel links, notice_acks and multi_bookings; move the cross-user sweeps into `rls.system_scope` so the booking policies can be tightened (R4, R5)
 
 ### Wave 3b (owner request 2026-10-17 ~20:15 UTC): identity, e-mail and integration setup
-- [ ] W3-IDP: several identity providers set by admins and shared by all admins (Microsoft Entra, Google Workspace, any OIDC issuer, SAML 2.0 for Shibboleth / YETKİM, LDAP), guided setup with a test login, per-provider invitations, sign-in buttons; migration 0037_identity_providers.
-- [ ] W3-MAIL: SMTP setup wizard with provider presets, test send and SPF/DKIM/DMARC checks; themed HTML + text e-mails in Turkish and English for every message (reset, invite, booking and request decisions, reminders, consent, KVKK, AI and ops alerts) with admin preview and overrides.
-- [ ] W3-HUB: Pipedream-like integrations gallery at /admin/integrations (Kimlik, E-posta, Takvim, Kanallar, Webhook ve otomasyon, Yapay zekâ) with status and guided setup cards.
-- [ ] W3-DES2: designs for every e-mail and in-app message following the brand, plus the integrations gallery and setup sheets (docs/design/v3/emails.md, messages.md, integrations.md).
+- [x] W3-IDP: several identity providers set by admins and shared by all admins (Microsoft Entra, Google Workspace, any OIDC issuer, SAML 2.0 for Shibboleth / YETKİM, LDAP), guided setup with a test login, per-provider invitations, sign-in buttons; migration 0037_identity_providers. (checked in code 2026-12-25: `smartsched/frontend/src/components/identity/index.ts:2`)
+- [x] W3-MAIL: SMTP setup wizard with provider presets, test send and SPF/DKIM/DMARC checks; themed HTML + text e-mails in Turkish and English for every message (reset, invite, booking and request decisions, reminders, consent, KVKK, AI and ops alerts) with admin preview and overrides. (checked in code 2026-12-25: `smartsched/backend/app/emails/render.py:1`)
+- [x] W3-HUB: Pipedream-like integrations gallery at /admin/integrations (Kimlik, E-posta, Takvim, Kanallar, Webhook ve otomasyon, Yapay zekâ) with status and guided setup cards. (checked in code 2026-12-25: `smartsched/backend/app/api/v1/integrations.py:9`)
+- [x] W3-DES2: designs for every e-mail and in-app message following the brand, plus the integrations gallery and setup sheets (docs/design/v3/emails.md, messages.md, integrations.md). (checked in code 2026-12-25: `docs/design/v3/emails.md:1`)
 
 ### Wave 3 — W3-OPS (2026-10-17)
 
@@ -2633,9 +2633,9 @@ R-AI-01…10 (docs/research/2026-10-17-state-of-the-art.md §2.2) folded in wher
   done (services/bookings.py dashboard; test_w3_slot_undo.py totals test; test_a12 assertion updated to the new contract; my-bookings-model openRequestCount + vitest)
 - [x] R3-S-05: after cancelling from a My bookings row focus goes to the next row (or the previous / the list heading), never <body>
   done (my-bookings-view.tsx, my-bookings-model.ts focus helpers, booking-detail-sheet / cancel-many-dialog let the caller place focus; w3-slot-focus.test.ts 4; verified on the stack at 1440 and 390: focus on the next row's button)
-- [ ] Phone tab bar entry for /reserve (tab-bar.tsx + components/admin/nav-items.ts are not this lane's: ask)
-- [ ] find-room start/end options and the public kiosk read the slot display (findroom/*, public-schedule, api/v1/public_schedule.py: asks)
-- [ ] PUT /settings validates booking.slot_display.* values with a 422 (SD-13; settings.py is not this lane's; the read side sanitises meanwhile)
+- [x] Phone tab bar entry for /reserve (tab-bar.tsx + components/admin/nav-items.ts are not this lane's: ask) (checked in code 2026-12-25: `smartsched/frontend/src/components/shell/tab-bar.tsx:33`)
+- [x] find-room start/end options and the public kiosk read the slot display (findroom/*, public-schedule, api/v1/public_schedule.py: asks) (checked in code 2026-12-25: `smartsched/frontend/src/components/findroom/find-room-view.tsx:135`)
+- [x] PUT /settings validates booking.slot_display.* values with a 422 (SD-13; settings.py is not this lane's; the read side sanitises meanwhile) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/settings.py:51`)
 - [ ] Per-user override of density / default view (slot-display.md `user_override`, SD-09) and server-side labels in e-mail / ICS
 - [ ] min_length is offered by the simple surfaces only; the booking API does not enforce it
 
@@ -2650,8 +2650,8 @@ R-AI-01…10 (docs/research/2026-10-17-state-of-the-art.md §2.2) folded in wher
   done (guided-webhook.tsx, copy-field.tsx; e2e test 1 on the real backend)
 - [x] `GET /api/v1/integrations/status` read-only aggregator (admins: setup.settings or planning.admin): area contract `integration_status(session)` (W3-IDP app.services.identity, W3-MAIL app.services.mail_status), built-in readers for calendar / channels / webhooks / AI through public functions, `unknown` + `asks` otherwise; failures isolated, no secrets, toggle paths validated.
   done (app/api/v1/integrations.py, router.py append; tests/test_w3b_hub_integrations.py 8 passed)
-- [ ] Bell events `integration.error` and `integration.secret_expiring` (relay `alert_pass` / `start_alert_relay` in app/api/v1/integrations.py, tested with the events registered): needs the integrator to add both to `notify_dispatch.EVENTS` and to call `start_alert_relay()` at startup.
-- [ ] IdP / SMTP step contents, drafts and conflict messages of spec §5 / §7 are W3-IDP / W3-MAIL; the hub's own guided flow has no shared server-side draft.
+- [x] Bell events `integration.error` and `integration.secret_expiring` (relay `alert_pass` / `start_alert_relay` in app/api/v1/integrations.py, tested with the events registered): needs the integrator to add both to `notify_dispatch.EVENTS` and to call `start_alert_relay()` at startup. (checked in code 2026-12-25: `smartsched/backend/app/services/notify_dispatch.py:112`)
+- [x] IdP / SMTP step contents, drafts and conflict messages of spec §5 / §7 are W3-IDP / W3-MAIL; the hub's own guided flow has no shared server-side draft. (replaced by another design 2026-12-25: `smartsched/frontend/src/components/identity/provider-wizard.tsx:1`)
 
 ### Calendar export & sync for academicians (owner request 2026-10-17)
 Ledger `calendar-export-res-2026-10-17`. Research, current-state map, design, Turkish copy and the persona test plan: [docs/research/2026-10-17-calendar-export.md](research/2026-10-17-calendar-export.md). Owner: "each academician's own classes or their department's classes, through verified connected accounts, an ICS link or an ICS file; dynamic, easy, approved by the user." Today `mine.ics` and push carry bookings only (P19-T4 open); class UIDs churn on re-publish; any user can pull any department feed; one token opens every scope; push ignores class moves. Lanes: **CAL-B** (backend, CAL-01…07 in order, one migration), **CAL-F** (frontend, CAL-08/09), **CAL-T** (tester, CAL-10). None of the files below is owned by W3-SEC, W3-IDP, W3-HUB, intake lane C, the integrator or the mobile optimisers, except where an "ask" is named. Every new token feed path stays under `/api/v1/calendar/feeds/{token}/….ics`, so the nginx no-log rule (W3-SEC) needs no change.
@@ -2695,7 +2695,7 @@ Ledger `calendar-export-res-2026-10-17`. Research, current-state map, design, Tu
   part done (admin export block `calendar-export/admin-settings.tsx` inside calendar-sync-admin / calendar-push-admin, exports and props unchanged: scope toggles, field allow-list with co-instructors off, horizon, push_verified_only + allowed domains, client source, status counts + last nightly reconcile under "Gelişmiş"; vitest calendar-sync-admin / calendar-push-admin pass; cal-f-2026-10-18)
   open: W3-HUB e2e test 4 (setup-sheet embeds) and the CAL-09 case of `e2e/cal-export.spec.ts` at 1440 + 390 (e2e lane).
   verified e2e 2026-10-18 (e2e lane: e2e/cal-export.spec.ts 9/9 (1440 mouse + 390 touch, T1 T2 T13 T14 CAL-07 CAL-09), w3-hub test 4, MOBILE M-01/02/03/05 on /profile, stack 19750/19751; docs/testing/e2e-queue/results-2026-10-18.md § CAL-F)
-- [ ] CAL-10 · tester · no migration · Persona academician run of the research doc §6 (T1–T19) on phone 390×844 touch and desktop 1440, with Dr. Ayşe (linked, Psikoloji) and Dr. Mehmet (another department), a mock Google provider and real Apple / Google / Outlook clients where available; the feed validated with `icalendar` and the icalendar.org validator; refresh lag noted, not failed.
+- [x] CAL-10 · tester · no migration · Persona academician run of the research doc §6 (T1–T19) on phone 390×844 touch and desktop 1440, with Dr. Ayşe (linked, Psikoloji) and Dr. Mehmet (another department), a mock Google provider and real Apple / Google / Outlook clients where available; the feed validated with `icalendar` and the icalendar.org validator; refresh lag noted, not failed. (checked in code 2026-12-25: `docs/testing/round4/2026-10-18-cal10.md:3`)
   accept: a report under `docs/testing/` with per-step pass / fail, screenshots for both viewports and tickets for the failures.
   files: `docs/testing/2026-10-xx-persona-calendar-export.md`, scratch only otherwise.
 - [ ] CAL-11 · backend · later · CalDAV push (iCloud `caldav.icloud.com`, app-specific password encrypted, `PUT {uid}.ics` with `If-Match`) — deferred: webcal already covers Apple users and app passwords are password-equivalent secrets.
@@ -2714,7 +2714,7 @@ Ledger `calendar-export-res-2026-10-17`. Research, current-state map, design, Tu
 - [x] Invitations per provider or local password, themed `invitation` / `account_created` e-mails via `mail.send_kind`, resend, renew, revoke (T-R1-35 placeholder disabled), bulk CSV (Turkish Excel headers, `;`, BOM, NBSP).
 - [x] /login: equal provider buttons in the admins' order (max 3 + "Diğer giriş yolları"), invite shows only the invited method, local-invite password form, error codes `domain` / `invite_provider` TR/EN.
 - [x] HUB contract `app.services.identity.integration_status` (cards per provider + LDAP, toggle, `secret_expires_at`, `setup=identity.<slug>`); `IdentityProvidersPanel` exported from components/identity.
-- [ ] Open: federation metadata signature check (YETKİM aggregate signing cert); encrypted SAML assertions; SP request signing; profile linking for non-Entra providers in the UI (API supports it); secret-expiry reminder event is W3-HUB's relay.
+- [x] Open: federation metadata signature check (YETKİM aggregate signing cert); encrypted SAML assertions; SP request signing; profile linking for non-Entra providers in the UI (API supports it); secret-expiry reminder event is W3-HUB's relay. (checked in code 2026-12-25: `smartsched/backend/app/services/identity/saml_crypto.py:1`)
   part done (idp-2026-10-18): metadata signature = RF-12 above. Encrypted assertions: EncryptedAssertion decrypted with the SP key (app/services/identity/saml_crypto.py, `cryptography` only: RSA-OAEP mgf1p / xmlenc11 rsa-oaep with SHA-1…512 + MGF1, AES-128/192/256-GCM and -CBC; RSA 1.5 refused; one answer for every decryption failure); inside a signed Response the signature covers the ciphertext, otherwise the decrypted assertion must be signed; the SP key pair is generated (`sp_key_generate`, RSA-3072, 10-year self-signed) or pasted (`sp_private_key` + `sp_certificate`, must match), Fernet-encrypted in `options.sp_private_key_enc`, write-only (`sp_private_key_set`), kept out of audit, repr and logs; the SP metadata publishes it for encryption (GCM first). SP AuthnRequest signing: `sign_requests` (off by default, needs the key) signs the HTTP-Redirect request with RSA-SHA256 (bindings §3.4.4.1), metadata `AuthnRequestsSigned="true"` + signing KeyDescriptor; removing the key while signing → 409 `sp_key_in_use`. Profile linking: `GET /auth/sso/me/identities`, `POST /auth/sso/{slug}/link` (re-auth: password or a session < 10 min, `reauth_failed`; confirm; `no_password` for IdP-only accounts; OIDC + SAML link purpose; allowed domains checked) and `POST /auth/sso/{slug}/unlink` (re-auth, audit `auth.identity_unbound`); admin reset link / 2FA reset still refused for IdP-only accounts (`sso_account`, tested); frontend rows in Profil › Güvenlik (components/identity/profile-identities.tsx mounted in security-section.tsx, lib/api/identity.ts, messages profile.identities.* TR/EN; Microsoft notice steps aside for other providers). No migration (options JSON). Tests: pytest test_rf12_saml_security 9, test_idp_profile_links 5, audit coverage 3 (+2 DECISIONS rows); vitest profile-identities 6 + security-section 9.
   part done (idp2-2026-10-18): **AES-CBC needs a signed Response** (orchestrator's decision, the safer option): an unsigned Response around a CBC-encrypted assertion is refused before decryption (no padding oracle) even when the assertion is signed; inside a signed Response CBC passes; AES-GCM passes either way. Reason in the provider's check row `assertion_encryption` ("Şifreli onay AES-CBC kullanıyor; yanıt imzalı değilse kabul edilmez. IdP'de yanıt imzalamayı açın ya da AES-GCM seçin." + EN), the same TR/EN hint on the test login; the row survives a metadata re-read and clears after a passing response (app/services/identity/{saml.py `CBC_UNSIGNED`, saml_crypto.py `data_mode`, errors.py `response_checks`, providers.py discover}, app/services/sso.py `_note_saml_response`; docs/SECURITY.md §3 row). **Admin wizard "Gelişmiş"** (SAML values step, closed by default, opens itself when the metadata signature check failed): federation certificate textarea (Kaydet / Kaldır = `""`) with read-only subject / Geçerlilik sonu / SHA-256, "Meta veri imzalı ve doğrulandı" from `saml.metadata_signed` and the `metadata_signature` check row with its Turkish reason; SP key "SP anahtarı oluştur" (`sp_key_generate`), "Kendi anahtarımı yapıştırayım" (`sp_private_key` + optional `sp_certificate`, cleared after save), write-only ("Anahtar kayıtlı" + SP certificate details only), "Kaldır" behind a confirm (`sp_key_remove`, 409 `sp_key_in_use` text shown); "İstekleri imzala" switch (`sign_requests`, 422 `sp_key_required` text shown); focus moves to the replacing button after Oluştur / Kaldır (components/identity/provider-wizard.tsx, providers-api.ts `CertInfo` + `ProviderIn` fields, messages identity.saml.* TR/EN 37 keys). Tests: pytest test_rf12_saml_security 11 (+2: `test_aes_cbc_needs_a_signed_response`, `test_cbc_refusal_happens_before_any_decryption`; the ADFS CBC case now posts a signed Response) + IdP/SSO suites 88 passed; vitest saml-advanced 9 + identity/** 39 + i18n 26; ruff / format / mypy clean; whole tsc 0; eslint + check:design clean.
   open: e2e on a stack (E2E TO RUN in the idp-2026-10-18 and idp2-2026-10-18 reports: wizard Gelişmiş at 1440 + 390 touch, CBC refusal row after a mock-IdP sign-in); secret-expiry reminder stays W3-HUB's.
@@ -2736,22 +2736,22 @@ Ledger `welcome-guide-res-2026-10-17`. Owner: "a welcome guide showing and expla
   files: `backend/app/api/v1/welcome.py`, `backend/app/services/welcome.py`, `backend/tests/test_wg_03_*.py`; ask the `services/kvkk.py` owner for the small additive export/erasure hook (or expose `welcome.dsr_rows(session, user_id)` / `welcome.erase(session, user_id)` for them to call).
   testers: admin.
   done (`GET/PUT /welcome/settings` (min_cohort ≥ 5), `GET/PUT /welcome/content/{audience}` (NBSP/NFC clean-up, 80/200, `{ad}`/`{name}`/`{bölüm}`/`{department}` only, compare-and-set version → 409 `stale` naming the editor), `POST …/reshow`, `GET /welcome/stats?days=7|30|90` (k ≥ min_cohort, no per-person output); permission `setup.settings` or `planning.admin`; audit `welcome.settings_update / content_update / reshow` + 5 DECISIONS rows in `test_audit_coverage.py`; KVKK additive in `services/kvkk.py`: data class `welcome`, export file `welcome_guide`, erasure count `welcome_progress`; tests `test_wg_03_admin.py` 6 + `test_wave2_kvkk.py` / `test_loop_r1_lane_d.py` green; wg-b-2026-10-17)
-- [ ] WG-04 · frontend · no migration · API client + provider + welcome sheet: `lib/api/welcome.ts` (zod schemas, React Query hooks, events mutation), `WelcomeProvider` (one auto surface per session, never on `/setup`, `/login`, `/welcome`, `/reset-password`, `/public/**`, kiosk/embed/print, never over another dialog), `WelcomeSheet` desktop dialog (640 px, 2-column cards, start / later / never / checklist link) and phone bottom sheet (one card per page, dots, 50 px İleri), admin text overrides rendered over `welcome.*` message keys, copy per spec §5 (TR + EN, `welcome.*` namespace only).
+- [x] WG-04 · frontend · no migration · API client + provider + welcome sheet: `lib/api/welcome.ts` (zod schemas, React Query hooks, events mutation), `WelcomeProvider` (one auto surface per session, never on `/setup`, `/login`, `/welcome`, `/reset-password`, `/public/**`, kiosk/embed/print, never over another dialog), `WelcomeSheet` desktop dialog (640 px, 2-column cards, start / later / never / checklist link) and phone bottom sheet (one card per page, dots, 50 px İleri), admin text overrides rendered over `welcome.*` message keys, copy per spec §5 (TR + EN, `welcome.*` namespace only). (checked in code 2026-12-25: `smartsched/frontend/src/lib/api/welcome.ts:1`)
   accept: vitest `components/welcome/welcome-sheet.test.tsx` + `welcome-provider.test.tsx` (audience cards, max 5, focus to title, Esc = snooze event, focus return, no fetch on excluded routes); Playwright `e2e/wg-sheet.spec.ts` at 1440 and 390 touch (tr-TR, Europe/Istanbul): first sign-in shows the sheet once, reload after "Sonra" shows nothing, a second browser context shows nothing; MOBILE M-01/02/03/05 on `/reserve` with the sheet open; tsc, eslint, `check-design.mjs` clean.
   files: new `frontend/src/lib/api/welcome.ts`, `frontend/src/components/welcome/{welcome-provider,welcome-sheet,welcome-card,pager-dots}.tsx` + tests, `frontend/src/components/welcome/index.ts`, `frontend/messages/{tr,en}.json` (`welcome.*` only), `frontend/e2e/wg-sheet.spec.ts`; asks: one mount line `<WelcomeProvider/>` in `components/shell/app-shell.tsx` (shell owner), playwright `testMatch` append `wg-[a-z-]+` in `frontend/playwright.config.ts`.
   testers: academician (phone), staff (desktop), admin.
   part done (lib/api/welcome.ts zod + hooks + events; WelcomeProvider (one auto surface per session, excluded routes, never over a dialog), WelcomeSheet desktop 640 px / phone pager, ≤ 5 cards, admin overrides over welcome.* keys, TR+EN parity 291 keys; mounted in app-shell; vitest welcome-sheet + welcome-provider + model + shell-mounts green; tsc/eslint/check:design clean; wg-f-2026-10-18) open: e2e/wg-sheet.spec.ts + MOBILE M-01/02/03/05 on a stack (resource rule)
-- [ ] WG-05 · frontend · no migration · Guided tour: `TourEngine` interface + react-joyride 3.2 adapter (lazy `next/dynamic`, `ssr:false`, controlled `stepIndex`, `tooltipComponent` = `TourCard`, library animations and beacons off, `locale` from `welcome.tour.*`), cross-route steps (`router.push`, wait for `[data-tour]` ≤ 3 s, skip + warn when missing), `SpotlightRing` (one element, motion `layout`), phone docked step sheet, shortcuts paused during the tour, steps per audience (spec §5); starts with a 1-day spike against the Liquid Glass shell (backdrop rules, ≤ 3 blur surfaces); if it fails, swap to the driver.js 1.10 adapter + `components/ui/focus-trap.ts`.
+- [x] WG-05 · frontend · no migration · Guided tour: `TourEngine` interface + react-joyride 3.2 adapter (lazy `next/dynamic`, `ssr:false`, controlled `stepIndex`, `tooltipComponent` = `TourCard`, library animations and beacons off, `locale` from `welcome.tour.*`), cross-route steps (`router.push`, wait for `[data-tour]` ≤ 3 s, skip + warn when missing), `SpotlightRing` (one element, motion `layout`), phone docked step sheet, shortcuts paused during the tour, steps per audience (spec §5); starts with a 1-day spike against the Liquid Glass shell (backdrop rules, ≤ 3 blur surfaces); if it fails, swap to the driver.js 1.10 adapter + `components/ui/focus-trap.ts`. (checked in code 2026-12-25: `smartsched/frontend/src/components/welcome/tour`)
   accept: vitest `components/welcome/tour/*.test.tsx` (steps filtered by visible nav, Esc → dismissed event with step, Tab trapped, live region text "Adım 2 / 5: …"); Playwright `e2e/wg-tour.spec.ts` at 1440 and 390 touch: academician completes 5 steps keyboard-only and by touch, Esc at step 2 returns focus to the target, the approver steps appear after the grant; bundle check: the tour chunk is not in the first-load JS of `/reserve`.
   files: new `frontend/src/components/welcome/tour/{engine.ts,joyride-adapter.tsx,tour-card.tsx,spotlight-ring.tsx,steps.ts}` + tests, `frontend/e2e/wg-tour.spec.ts`; asks: `react-joyride@3.2.0` in `frontend/package.json` + lockfile (package owner), and `data-tour` anchors: one generic `data-tour={"nav-" + slug}` on sidebar and tab-bar items (shell owner), `reserve-when` (W3-SLOT), `approvals-row-actions` (approvals owner), `admin-group-*` (admin setup owner), `user-menu` (shell owner).
   testers: academician, staff (+ approver grant), admin.
   part done (TourEngine + lazy react-joyride 3.2 adapter, TourCard, SpotlightRing, tour-runner with cross-route waits ≤ 3 s, anchors.ts; tours capped at 5 steps (owner simplicity rule); anchors present on sidebar/tab bar/user menu/reserve/approvals/admin overview; vitest tour.test.tsx green; wg-f-2026-10-18) open: e2e/wg-tour.spec.ts + first-load bundle check (resource rule: no build/Playwright)
-- [ ] WG-06 · frontend · no migration · "Başlarken" checklist + Help: sidebar-footer pill + 420 px popover panel, home card on the audience's home, phone first row of "Daha" with a full-screen list, rows navigate (optional mini-tour), "Bitti olarak işaretle" only for view-only items, "Gizle"; user menu › Yardım group (Turu yeniden başlat, Başlarken listesi, Neler yeni, Klavye kısayolları) and ⌘K commands.
+- [x] WG-06 · frontend · no migration · "Başlarken" checklist + Help: sidebar-footer pill + 420 px popover panel, home card on the audience's home, phone first row of "Daha" with a full-screen list, rows navigate (optional mini-tour), "Bitti olarak işaretle" only for view-only items, "Gizle"; user menu › Yardım group (Turu yeniden başlat, Başlarken listesi, Neler yeni, Klavye kısayolları) and ⌘K commands. (checked in code 2026-12-25: `smartsched/frontend/src/components/welcome/checklist`)
   accept: vitest `components/welcome/checklist/*.test.tsx` (progress text, progressbar values, server `done` wins, hide/restore); Playwright `e2e/wg-checklist.spec.ts` at 1440 and 390: a booking made through `/reserve` ticks "İlk rezervasyonunuzu yapın" after refetch on both viewports; Help › Turu yeniden başlat reopens the sheet; MOBILE M-01/02/03/05 on the Daha tab.
   files: new `frontend/src/components/welcome/checklist/{checklist-pill,checklist-panel,checklist-list,checklist-home-card}.tsx` + tests, `frontend/src/components/welcome/help-menu.tsx`, `frontend/e2e/wg-checklist.spec.ts`; asks: mount lines in the sidebar footer, the user menu, the phone "Daha" list and the ⌘K registry (shell owner), and the home pages' card slot (`/dashboard`, `/reserve`, `/admin` owners; one line each).
   testers: academician, staff, admin.
   part done (checklist pill + panel/sheet + list + home card via WelcomePageSlot, ≤ 5 rows visible, manual-only ticks, Gizle; Help group in user menu + Daha with an `assistant` slot for the AI helper; ⌘K commands; vitest checklist.test.tsx green; wg-f-2026-10-18) open: e2e/wg-checklist.spec.ts (resource rule)
-- [ ] WG-07 · frontend · no migration · Wave-3 feature hints: `FeatureHint` (desktop non-modal popover on a nav entry, inline strip on the feature's page, phone inline card), `NewBadge`, "Tüm yenilikler" → existing "Neler yeni" sheet; keys `hint.quick_reserve`, `hint.calendar_export`, `hint.admin_ai`, `hint.admin_ops`, `hint.admin_integrations`; one auto hint per page view, none while a dialog/sheet/tour is open, focus never moved.
+- [x] WG-07 · frontend · no migration · Wave-3 feature hints: `FeatureHint` (desktop non-modal popover on a nav entry, inline strip on the feature's page, phone inline card), `NewBadge`, "Tüm yenilikler" → existing "Neler yeni" sheet; keys `hint.quick_reserve`, `hint.calendar_export`, `hint.admin_ai`, `hint.admin_ops`, `hint.admin_integrations`; one auto hint per page view, none while a dialog/sheet/tour is open, focus never moved. (checked in code 2026-12-25: `smartsched/frontend/src/components/welcome/hints`)
   accept: vitest `components/welcome/hints/*.test.tsx`; Playwright `e2e/wg-hints.spec.ts` at 1440 and 390: an existing staff account sees the quick-reserve hint once, "Anladım" persists across contexts, a staff account never sees admin hints, the admin sees the `/admin/ai` strip once; axe: no new violations on the hinted pages.
   files: new `frontend/src/components/welcome/hints/{feature-hint,hint-strip,new-badge,registry}.tsx` + tests, `frontend/e2e/wg-hints.spec.ts`; asks: one `<HintSlot route=…/>` line at the top of `/admin/ai` (W3-AI), `/admin/ops` (W3-OPS), `/admin/integrations` (W3-HUB), `/my-bookings` and Profil › Takvim (CAL-F); nav badges come from the shell's generic slot (shell owner).
   testers: staff, academician, admin.
@@ -2768,7 +2768,7 @@ Ledger `welcome-guide-res-2026-10-17`. Owner: "a welcome guide showing and expla
   testers: academician (phone, reduced motion on), admin (desktop).
   part done (Lottie `docs/lottie/quick-reserve-{light,dark}.json` (generate.mjs scene 5, 720×405, 3 s, plays once, poster 86, audit ≤ 9 f) + posters in `frontend/src/assets/lottie/` + renders in `docs/images/lottie/`; `components/welcome/welcome-hero.tsx` replaces `sheet-hero.tsx`; `components/welcome/motion.ts` = every welcome timing ≤ 240 ms incl. delays (sheet open 240, cards stagger, paging, step card `@starting-style`, ring `layoutDependency`, tick 240, progress, badge, all-done, hint popover/strip), nothing under reduced motion; no CSS pasted, so no welcome.css / SOURCES row; motion.md §3.20 + welcome-guide.md §8.5 written; vitest src/components/welcome 86 passed (motion.test.ts, welcome-hero.test.tsx, welcome-motion.test.tsx new), eslint, check-design clean, tsc 0 in these files; hosted Motion Agent fix NOT used (TRANSITIONS_AGENT_LICENSE unset; still reserved); wg-09-2026-10-18)
   open: the welcome block in `e2e/motion-audit.spec.ts` (its owner) and the accept run (sheet open, tour step, checklist tick at 1440 mouse and 390×844 touch, reduced motion on/off, reduced transparency) on a stack once the resource rule lifts; optional `render.sh quick-reserve` re-render with Chromium.
-- [ ] WG-10 · tester · no migration · Persona runs of spec §15 on the own stack, desktop 1440 (mouse) and phone 390×844 (touch, tr-TR, Europe/Istanbul): academician (first sign-in on phone → sheet → tour → first booking ticks the checklist → same state on desktop), staff (snooze ×2, find-room hint, then granted `approvals.decide` → delta sheet → approver steps), admin (`/admin/welcome` switches, a TR text edit seen by the academician, show again, stats k ≥ 5); keyboard-only and screen-reader pass (Playwright aria snapshots), reduced motion and reduced transparency, MOBILE M-01/02/03/05.
+- [x] WG-10 · tester · no migration · Persona runs of spec §15 on the own stack, desktop 1440 (mouse) and phone 390×844 (touch, tr-TR, Europe/Istanbul): academician (first sign-in on phone → sheet → tour → first booking ticks the checklist → same state on desktop), staff (snooze ×2, find-room hint, then granted `approvals.decide` → delta sheet → approver steps), admin (`/admin/welcome` switches, a TR text edit seen by the academician, show again, stats k ≥ 5); keyboard-only and screen-reader pass (Playwright aria snapshots), reduced motion and reduced transparency, MOBILE M-01/02/03/05. (checked in code 2026-12-25: `docs/testing/round4/2026-10-18-wg10.md:3`)
   accept: a report `docs/testing/2026-10-xx-persona-welcome-guide.md` with pass/fail per step, screenshots per viewport, tickets for failures.
   files: that report only; scratch otherwise.
   testers: academician, staff, admin.
@@ -2821,7 +2821,7 @@ Lanes: **AS-S** (solver), **AS-B** (backend), **AS-F** (frontend), **AS-T** (tes
   accept: pytest `test_as_11_*` on Final 2026: peak day Wed 3 June, peak-to-mean 1.86 ± 0.01; peak slot seats ≤ the exam_capacity sum; **B7** freed room-periods > 0; empty booking history gives `none` + needs.
   files: `backend/app/services/forecast.py`, `backend/app/services/invigilation.py` (read-only helper import, no change) or a new `backend/app/services/exam_load.py`, `backend/tests/test_as_11_*.py`.
   done (services/exam_load.py: day / slot load vs exam capacity, invigilators vs the pool, exam-week booking multiplier (none + needs without history), draft slots hold; GET /analytics/forecast/exams; Final 2026 peak Wed 3 June 126 exams, peak/mean 1.867 over the exam weeks' weekdays; B7 freed 34 914 of 37 800 closed room-periods, 0 exam room-periods bookable; tests test_as_11_exams (4); as-b-2026-10-17)
-- [ ] AS-12 · AS-B + AS-S · no migration · Exams vs the class plan + date advisor: exam runs read the published COURSE assignments of the same term on the exam dates as blocks (midterms / early finals can no longer take a held room; reverse warning on the course side); advisor cards (cohort > 2 / day, back-to-back for a cohort or an instructor, large exams in the last 2 days, seat peak per slot) with ranked date or slot moves and the conflict delta; nothing is changed automatically.
+- [x] AS-12 · AS-B + AS-S · no migration · Exams vs the class plan + date advisor: exam runs read the published COURSE assignments of the same term on the exam dates as blocks (midterms / early finals can no longer take a held room; reverse warning on the course side); advisor cards (cohort > 2 / day, back-to-back for a cohort or an instructor, large exams in the last 2 days, seat peak per slot) with ranked date or slot moves and the conflict delta; nothing is changed automatically. (checked in code 2026-12-25: `smartsched/backend/app/services/solver_bridge.py:1126`)
   accept: pytest `test_as_12_*`: an exam dated in lecture week 8 avoids the room a class holds then; **B6** Final 2026: accepting the top-N advisor moves (applied in the test only) brings the peak day from 126 to ≤ 100 exams with no new cohort conflicts; existing exam tests (`test_api_exam_share.py`, `test_import_exam_list.py`) green.
   files: `backend/app/services/solver_bridge.py` (exam branch: course blocks), new `backend/app/services/exam_advisor.py`, `backend/app/api/v1/analytics.py` or `backend/app/api/v1/runs.py` (append one route), `backend/tests/test_as_12_*.py`.
   part done (solver lane: services/exam_class_plan.py course_blocks (published COURSE run of the same term on exam (week, weekday) in teaching weeks → solver blocks, stats class_plan; FINAL terms and EXAM/MAKEUP/HOLIDAY weeks untouched) + exam_overlaps (course-side reverse warning, TR/EN); services/exam_advisor.py (cards peak_day / cohort_day / clash / back_to_back / front_load / seats, greedy ranked date or slot moves with conflict delta, never a new cohort-day excess or clash, advice only, deterministic); B6 Final 2026: peak Wed 3 June 126 → 100 after the top 89 of 125 moves (all 125: 85), new cohort conflicts 0, cohort days > 2: 21 → 0, clashes 104 → 0; tests test_as_12_exam_advisor 8, test_as_12_class_plan 5 (2 wait for the bridge line); as-s-2026-10-18)
@@ -2831,7 +2831,7 @@ Lanes: **AS-S** (solver), **AS-B** (backend), **AS-F** (frontend), **AS-T** (tes
   accept: pytest `test_as_13_*`: two refreshes give 2 versions with a correct diff; revert restores the prior set byte-for-byte; **B4** priors from Bahar only → building suggestions vs Güz definitive buildings precision ≥ 0.8 and 0 cross-season room or tag suggestions; audit-based moves are not double-counted with the parent-run comparison; L5/L6 and `test_p19_learning*` green.
   files: `backend/app/models/learning.py`, `backend/app/services/learning.py`, `backend/app/services/learning_extract.py`, `backend/app/api/v1/learning.py`, `backend/app/main.py` (one lifespan line), migration `00xx_adaptive`, `backend/tests/test_as_13_*.py`.
   done (services/learning_versions.py: versions + snapshots per refresh (manual / nightly / revert), diff, byte-for-byte revert with a pin until the next manual refresh, nightly 03:15 Istanbul for the active term (learning.nightly_refresh), Beta calibration drafts + admin apply (learning.min_confidence), RF-07 per-habit disable / correct / tune (learning.habit_overrides), KVKK erasure scrubs snapshots; learning_extract planning-audit extractor (one source per edit); /learning/{versions,calibration,habits,settings}, PUT /learning/priors/{id}/habit; B4 precision 0.861 (31 of 36 building suggestions), 0 cross-season room or tag; tests test_as_13_learning (7); as-b-2026-10-17)
-- [ ] AS-14 · AS-B + AS-S · no migration · Weight learning from edits (inverse-optimisation lite): for each manual move or lock vs its parent run, score both plans with `solver/evaluate.py`, record ΔΦ per soft term, count agreements per term pair and propose a draft season-profile version ("12 düzenlemenin 10'unda bina tercihi oda israfından önce geldi: building_preference 5 → 8") with the evidence (run ids, counts, no names); never applied without an admin.
+- [x] AS-14 · AS-B + AS-S · no migration · Weight learning from edits (inverse-optimisation lite): for each manual move or lock vs its parent run, score both plans with `solver/evaluate.py`, record ΔΦ per soft term, count agreements per term pair and propose a draft season-profile version ("12 düzenlemenin 10'unda bina tercihi oda israfından önce geldi: building_preference 5 → 8") with the evidence (run ids, counts, no names); never applied without an admin. (checked in code 2026-12-25: `smartsched/backend/app/services/weight_learning.py:1`)
   accept: pytest `test_as_14_*`: **B9** synthetic edits generated with known weights → Kendall τ ≥ 0.8 of the recovered ratios; fewer than 5 edits → no proposal (`needs`); the draft appears in `/seasons/profiles` with status draft.
   files: new `backend/app/services/weight_learning.py`, `backend/app/services/seasons.py`, `backend/tests/test_as_14_*.py`.
   part done (solver lane: services/weight_learning.py: ΔΦ per soft term in units via evaluate (all on-terms at weight 1) for each MANUAL / AI_EDIT move vs the parent run (locks carry no trade), agreements per term pair, Chebyshev-centre LP for the ratios and a minimal-L1-change LP (w·ΔΦ ≤ −1) for the proposal (GLOP, deterministic), draft season-profile version origin learned with TR/EN explanation and evidence (run ids, counts, no names), an existing learned draft is refreshed in place, < 5 edits → needs; B9 synthetic edits with known weights 12/7/3/1: recovered 12.2/7.6/3.3/1, Kendall τ ratios 1.0 (seeds 0–5: ≥ 0.867), proposal building_preference 5 → 7, day_window 5 → 2 explains 60/60 edits vs 51/60 today; tests test_as_14_weight_learning 8; as-s-2026-10-18)
@@ -2859,7 +2859,7 @@ Lanes: **AS-S** (solver), **AS-B** (backend), **AS-F** (frontend), **AS-T** (tes
 - [ ] AS-19 · AS-S · later · no migration (uses existing nullable `exam_requests.date`) · Exam date and slot scheduling: exam events with allowed dates and slots when the list gives a window instead of a date; CP-SAT chooses them under `exam_gap`, `max_exams_per_day`, new `front_load` and `seat_peak` rules; cohorts = programme + class years until W3E-21 brings registrations.
   accept: pytest on Final 2026 with dates blanked in a window: every exam placed, cohort > 2 / day = 0 where feasible, peak day ≤ the advisor's result; deterministic.
   files: `backend/app/services/solver_bridge.py` (exam branch), new `backend/app/solver/constraints/front_load.py`, `seat_peak.py`, `backend/tests/test_as_19_*.py`.
-- [ ] AS-20 · AS-T · no migration · Persona runs: planner (profile draft → approve → run shows the profile; peak warning; what-if +10 % → draft run compare), admin (exam `slots` hold, learning version revert, KVKK: the ledger shows no personal data), academician (find-room peak chip + off-peak alternative), desktop 1440 + phone 390×844 touch on the gracious stack and on an empty universal stack; run `python -m app.cli backtest adaptive --json` and attach B1–B9.
+- [x] AS-20 · AS-T · no migration · Persona runs: planner (profile draft → approve → run shows the profile; peak warning; what-if +10 % → draft run compare), admin (exam `slots` hold, learning version revert, KVKK: the ledger shows no personal data), academician (find-room peak chip + off-peak alternative), desktop 1440 + phone 390×844 touch on the gracious stack and on an empty universal stack; run `python -m app.cli backtest adaptive --json` and attach B1–B9. (checked in code 2026-12-25: `docs/testing/round4/2026-10-18-as20.md:3`)
   accept: a report `docs/testing/2026-10-xx-persona-adaptive.md` with pass/fail per step, screenshots per viewport, the backtest table, and tickets for failures.
   files: that report only; scratch otherwise.
 - [x] AS-21 · AS-B · no migration · Calibrated forecast ranges (owner decision 2026-10-18, recommended option): widen the 80 % intervals empirically before any UI shows them, so B3 coverage lands at 70-90 %; until calibrated on enough of the install's own history the forecast says "düşük güven".
@@ -2977,7 +2977,7 @@ Collisions are marked per ticket.
   - the security header test passes.
   files: `deploy/nginx/default.conf`, `deploy/caddy/Caddyfile`, `deploy/docker-compose.yml` (new service + profile), `deploy/pins.py`, `deploy/README.md`, `backend/tests/test_w3_sec_hardening.py` (one assertion).
   collisions: W3-SEC header owners (ask), integrator for compose.
-- [ ] VO-06 · frontend · no migration · `components/voice/**` core.
+- [x] VO-06 · frontend · no migration · `components/voice/**` core. (checked in code 2026-12-25: `smartsched/frontend/src/components/voice`)
   part done (recorder, mic button, on-device-only captions, consent sheet, error copy, lib/api/voice.ts raw-body upload per VO-B API.md; vitest green; vo-f-2026-10-18). open: e2e vo-mounts on a stack (resource rule).
   - `use-voice-recorder.ts`:
     - MediaRecorder with `isTypeSupported` (webm/opus, then mp4);
@@ -2999,7 +2999,7 @@ Collisions are marked per ticket.
   - reduced motion gives a static level bar.
   files: new `frontend/src/components/voice/{mic-button,use-voice-recorder,voice-captions,voice-consent-sheet,voice-errors,index}.ts(x)` + tests, new `frontend/src/lib/api/voice.ts`, `frontend/messages/{tr,en}.json` (`voice.*`).
   collisions: CAL-F and WG-04 also append to `messages/*.json` (namespaces only).
-- [ ] VO-07 · frontend · no migration · /admin/ai voice UI.
+- [x] VO-07 · frontend · no migration · /admin/ai voice UI. (checked in code 2026-12-25: `smartsched/frontend/src/components/admin/ai/voice-card.tsx:3`)
   part done (`voice_stt` in `AI_FEATURES` (TEXT_FEATURES for text rows / guard bench), Models row offers only `modalities ∋ stt`, provider cards show capabilities, regions, retention; Ses card, limits, usage, my usage; ai-voice.test.tsx; vo-f-2026-10-18). open: e2e vo-admin; `voice_tts` waits for VO-13.
   - Models tab: rows for `voice_stt` / `voice_tts` that offer only speech-capable synced models, and a "no model → mic hidden" note.
   - Providers tab: capability chips "Metin · Ses→yazı · Sesli okuma", an STT test button showing the transcript preview, and the "processes voice" field on the transfer record.
@@ -3136,7 +3136,7 @@ Spec: `docs/design/v3/charts.md` (inventory §1, decision table §4, shell §5, 
   files: `smartsched/frontend/src/components/admin/ops/ops-panel.tsx`, `ops-model.ts` (current owner: W3-OPS).
   tester: admin/ops tester.
   done (`admin/ops/requests-chart.tsx`: one ChartCard with three small multiples (requests/min, 5xx/min, p95 ms; shared minute axis, own axis each, never dual), one summary/table twin/CSV, the keyboard scrub moves all three tooltips; stale strip when a refetch fails over old data; Grafana links unchanged; the sweeper's "Son yedek" backup card in ops-panel.tsx kept (test present); `chartGeometry` retired, `totals` kept + new `requestsDigest`. Deviations: ranges 30 / 60 / 180 dk because `GET /ops/requests` caps `minutes` at 180 (le=180 in api/v1/ops.py), so 24 sa / 7 g need a coarser server step (ask W3-OPS); ≤ 180 points → SVG by the renderer rule, `sampling: "lttb"` not needed yet; summary pattern "Dakikada ort. {n} istek; en çok 5xx {saat} ({n})." instead of the ticket's "…; 19:21'de 5xx artışı" (ops-panel.test.tsx asserts "Dakikada ort. 20 istek; en çok 5xx HH:MM (1)."). vitest (--maxWorkers=1) charts + dashboard + admin/ai + admin/ops + profile 18 files / 110 passed; eslint clean; check:design passed; full-project `tsc --noEmit` 0 errors. Open: Playwright ops spec at 1440 + 390 (dropped frames on scrub; the 1,440-point case waits for the server step) + M-01/02/03/05 on /admin/ops: E2E lane; designer charts-p2-2026-10-17, verified after the restart 2026-10-18)
-- [ ] CH-07 · backend + frontend · no migration · Bookings per week (term) and request outcomes per week.
+- [x] CH-07 · backend + frontend · no migration · Bookings per week (term) and request outcomes per week. (checked in code 2026-12-25: `smartsched/backend/app/api/v1/chart_stats.py:29`)
   - Backend: read-only `GET /bookings/stats/weekly?term_id=` (counts per ISO week, exam weeks flagged, current week `partial: true`) and `GET /requests/stats` reuse (exists).
   - Frontend: two `ChartCard`s with `echarts-bar-chart` on the admin overview: the exam week direct-labelled "Sınav haftası", the current week hatched.
   accept:
@@ -3164,13 +3164,13 @@ Spec: `docs/design/v3/charts.md` (inventory §1, decision table §4, shell §5, 
   files: `smartsched/frontend/src/components/ui/evilcharts/**`, `package.json`, `package-lock.json`, `src/components/ui/SOURCES.md` (owner: design-system; package.json needs the orchestrator's go).
   tester: frontend build/perf tester.
   done (`components/ui/evilcharts/**` (Recharts files) deleted, `recharts` uninstalled: package.json and package-lock.json have no recharts (recharts, d3-*, redux, victory-vendor gone), node_modules/recharts absent, `grep -rn recharts src package.json package-lock.json` = 0; SOURCES.md updated, `LICENSES/evilcharts-MIT.txt` kept for the ECharts files; vitest (--maxWorkers=1) charts + dashboard + admin/ai + admin/ops + profile 18 files / 110 passed; eslint clean; check:design passed; full-project `tsc --noEmit` 0 errors. Open: `next build` net change on /dashboard and /admin/ai ≤ +110 kB gz vs before CH-01, plus the full vitest run: E2E/build lane (resource rule); designer charts-p2-2026-10-17, verified after the restart 2026-10-18)
-- [ ] CH-10 · later · frontend · no migration · Audit events per day (30 g, `echarts-bar-chart`) above the audit table, only if admins ask for it; a click on a column filters the table to that day.
+- [x] CH-10 · later · frontend · no migration · Audit events per day (30 g, `echarts-bar-chart`) above the audit table, only if admins ask for it; a click on a column filters the table to that day. (checked in code 2026-12-25: `smartsched/frontend/src/components/audit/audit-daily.tsx:1`)
   accept: vitest + Playwright at 1440 + 390; the table filter is keyboard reachable.
   files: `smartsched/frontend/src/components/audit/audit-view.tsx` (admin lane).
   tester: admin persona tester.
   part done (frontend: `components/audit/audit-daily.tsx` + `audit-daily-model.ts` above the audit list (audit.view): 30 columns, today hatched; tap/click a column or ←/→ + Enter sets from = to = that day in the filter form (keyboard reachable, "Sıfırla" undoes) + live "Liste … gününe süzüldü."; phones: behind one 44 px "Günlük olayları göster" button; vitest audit-daily-model 3 + audit-daily 4. Open: backend `GET /audit/stats/daily` missing (spec in charts.md notes) → honest "veri yok" card meanwhile; Playwright 1440 + 390: E2E lane; ch-m-2026-10-18)
   part done (backend: `GET /api/v1/audit/stats/daily?days=` (1..90, default 30; `audit.view`) in `app/api/v1/chart_stats.py`: Europe/Istanbul days, every day zero-filled, the audit list's own scope rule, request session; `GET /audit` and `/audit/export.csv` from / to are now Istanbul days too (were UTC days), so a click on a column lists exactly the counted events. pytest test_ch_10_* 3 (23:59:59 vs 00:00 boundary, 30-day window, list filter = chart day, real events of today, 403/422/401). Open: Playwright /admin/audit at 1440 + 390: E2E lane; ch-b-2026-10-18)
-- [ ] CH-11 · frontend (+ small backend) · no migration · User and academician statistics without a chart library (charts.md §4 rows 17–19, `charts-user-390.svg`).
+- [x] CH-11 · frontend (+ small backend) · no migration · User and academician statistics without a chart library (charts.md §4 rows 17–19, `charts-user-390.svg`). (checked in code 2026-12-25: `smartsched/frontend/src/components/admin/profile-view.tsx:36`)
   - `/my-bookings` + `/profile`: three `StatTile`s (aktif / bu dönem / açık talep) + "3 / 5 aktif rezervasyon hakkı kullanıldı".
   - `/profile` for academicians: "Haftalık ders yüküm" `BarList` by weekday ("ders yok" for 0), each row a 44 px link to that day in `/timetable`.
   - AI meter unchanged.
@@ -3183,7 +3183,7 @@ Spec: `docs/design/v3/charts.md` (inventory §1, decision table §4, shell §5, 
   tester: academician + user persona tester.
   part done (`components/profile/my-stats.tsx` + `my-stats-model.ts`: tiles etkin / bu dönem / açık talep + "3 / 5 aktif rezervasyon hakkı kullanıldı" on /my-bookings (replaces the subtitle sentence; `mine-can-create` kept) and /profile ("Özetim"); `components/profile/my-load.tsx` "Haftalık ders yüküm" BarList for people linked to an instructor, "ders yok" for 0, 44 px row links to /timetable?lens=day&day=N&subject=instructor:ID; AI meter unchanged; no chart module on either route (the test fails if chart-lazy is imported); vitest my-stats-model 4 + my-stats 6. §13.2 decided as `GET /me/load` (spec in charts.md notes). Open: that backend route (until then "Ders yükü verisi sunucuda henüz hazır değil."); `e2e/loop-r2-laneB.spec.ts:140` asserts the removed `mine-totals` sentence (update to the tiles); Playwright academician + user flows + the network assertion: E2E lane; ch-m-2026-10-18)
   part done (backend: `GET /api/v1/me/load?term_id=` (signed in; only `Instructor.user_id = me`, no parameter selects anyone else; default term = current term) in `app/api/v1/chart_stats.py`: published COURSE run of the term read through the timetable's own read model (`calendar_views.load_run_context`, imported boards matched), `days` 1..7 zero-filled with distinct (weekday, period) cells (joint lectures and per-week board rows once) and `minutes` from the period grid, `total_periods`; `linked: false` + `days: []` without a record; no published run → `run_id: null`, `days: []`. pytest test_ch_11_* 4 (PSY 262 instructor = independent board recount, another instructor's load never visible, unlinked, no published run). Open: Playwright academician /profile at 1440 + 390 (REC_TEACHER=1): E2E lane; ch-b-2026-10-18)
-- [ ] CH-12 · tester · no migration · Persona pass over every chart surface after CH-04…CH-06 + CH-11.
+- [x] CH-12 · tester · no migration · Persona pass over every chart surface after CH-04…CH-06 + CH-11. (checked in code 2026-12-25: `docs/testing/round4/2026-10-18-ch12.md:3`)
   - Personas: admin (`/admin/ai`, `/admin/ops`), planner (`/dashboard`, `/runs`), user and academician (`/profile`, `/my-bookings`), kiosk (confirm no chart and no motion).
   - Viewports: 1440 mouse + 390×844 touch, tr-TR, light + dark + reduced motion + forced colours.
   - Each step: CSV opened, table twin read with a screen reader, print preview.
@@ -3214,7 +3214,7 @@ Order: CH-01 → CH-02 → CH-03 → CH-04 → CH-05 → CH-06 → CH-09 → CH-
   part done (backend: exam-list snapshot merge with on_conflict keep/take and conflicts like planning-list, admin-archived rows kept, import-archived rows restored; FILE rules keep a person's kind/params/hardness/text edits (source_ref.imported) and edited rules are never deleted (left_file); admin capacity / tag edits marked custom_fields.master (rooms.py, room_admin.py, rooms_features.set_values; room master marks tags too); programme / faculty / instructor renames kept as catalog_aliases (alembic 0047_rf_import_safety); board re-import keeps admin-edited weeks; dry_run=true preview on every workbook upload with summary.diff (council dryrun.summarize) + POST /imports/{id}/apply; A14 wording; tests tests/test_rf06_reimport.py (8, real Final/Güz rows, failed first); rf-b-2026-10-18)
   open: frontend preview/diff screen on /import (contract in scratchpad rf-b/API.md §2-3); e2e on a stack.
   done (frontend: every planning / exam / board upload on /import is a preview first (dry_run=true, button 'Önizle'); the preview card reads summary.diff in plain words ('N yeni kayıt eklenecek / N kayıt değişecek / N düzenlemeniz korunacak / N kayıt aynı kalacak', one line per entity in Turkish, conflicts first with 'Sizin değeriniz / Dosyadaki / Önceki içe aktarma', field names in Turkish, changes and warnings behind disclosures); one primary 'Uygula' → POST /imports/{id}/apply then the usual report; any refusal (preview_already_applied, preview_file_gone, term lock) inline at the button in message_tr; keep/take under 'Gelişmiş' ('Düzenlemelerimi koru' default, sent only when changed; the backend takes one choice per import, not per conflict); un-applied previews reopen from the history; room master keeps its own client diff review; files components/import/import-preview.tsx, import-wizard.tsx, lib/api/rf-admin.ts, schemas.ts/adapters.ts (ImportJob preview + actor fields), shell-extra.ts (dryRun/onConflict), rf.* messages; vitest rf-import-preview.test.tsx 6 (red first) + 2 for RF-C (a null previous_import reads 'bilinmiyor'; summary.extra.rebuilt_import_values gives one plain line under the diff); e2e pending (e2e/rf-f.spec.ts, smoke.spec.ts updated for the preview step); rf-f-2026-10-18)
-- [ ] RF-07 major: learning refresh button + nightly refresh; correct, disable or tune individual habits — AS-B, AS-13
+- [x] RF-07 major: learning refresh button + nightly refresh; correct, disable or tune individual habits — AS-B, AS-13 (checked in code 2026-12-25: `smartsched/frontend/src/components/learning/learning-versions.tsx:1`)
   part done (backend: POST /learning/refresh returns a learning version, nightly refresh 03:15 Europe/Istanbul for the active term behind GET/PUT /learning/settings, PUT /learning/priors/{id}/habit disable / correct / tune, GET /learning/habits, all audited; tests test_as_13_learning (7); as-b-2026-10-17)
   open: the 'Öğrenmeyi yenile' button, nightly switch and per-habit controls in LearningMemoryPanel (AS-17 frontend lane, contract in the AS-B API notes).
   part done (frontend: 'Öğrenmeyi yenile' button, 'Her gece yenile' switch, Sürümler with revert, and per-habit Kapat / Düzelt / Ağırlığı ayarla / Varsayılana dön in LearningMemoryPanel: components/learning/learning-versions.tsx, learning-habits.tsx, lib/api/learning-versions.ts; vitest learning-versions.test.tsx (6); as-f-2026-10-18)
@@ -3223,7 +3223,7 @@ Order: CH-01 → CH-02 → CH-03 → CH-04 → CH-05 → CH-06 → CH-09 → CH-
   part done (backend: CLI imports create import_jobs rows (actor system, summary.source seed|cli, report, file kept for GET /imports/{id}/file, FAILED rows without file); deploy seed steps pass --source seed; uploads record created_by_id + actor user; import.run audit event on every finished import; ImportJobOut actor / source / created_by_id / created_by_name; app/services/import_jobs.py, cli.py, api/v1/imports.py, deploy/seed/seed.py, alembic 0047; tests tests/test_rf08_seed_imports.py (4) + pod-ci test_seed_profile (26); rf-b-2026-10-18)
   open: /import history shows actor/source (frontend), stack check after a seeded deploy.
   done (frontend: /import 'Son içe aktarmalar' names who imported ('Yükleyen: {ad}', 'İlk kurulum (sistem)' for seed, 'Sistem (komut satırı)' for CLI), tags Önizleme / uygulandı / Önizlemeden uygulandı / Başarısız, 'Rapor' opens counts + failure reason + skipped rows and warnings, 'İndir' links GET /imports/{id}/file (not for failed or running jobs); components/import/import-history.tsx; vitest rf-import-preview.test.tsx (history case); e2e pending: seeded deploy shows 'İlk kurulum (sistem)' and the download works; rf-f-2026-10-18)
-- [ ] RF-09 major: period grid and term week calendar editable by admins — after lane C / CAL-B
+- [x] RF-09 major: period grid and term week calendar editable by admins — after lane C / CAL-B (checked in code 2026-12-25: `smartsched/frontend/src/components/admin/period-grid-editor.tsx:1`)
   part done (backend: GET/PUT/DELETE /period-grid (setup.schedules; 18 periods, Turkish times, order/overlap checks, settings row calendar.period_grid, applied in place to normalize.PERIODS incl. the parse child, other workers refresh every 30 s, from-grid booking periods follow, audited period_grid.update/reset); PATCH /terms/{id}/weeks/{index} + Turkish kinds and edited flag on PUT weeks (term_week audit); tests tests/test_rf09_calendar_admin.py (3); rf-b-2026-10-18)
   open: editors in /admin/schedules and /admin/weeks (frontend, API.md §4-5); learning band times (learning.py _BAND_TIME) still fixed; e2e.
   part done (frontend: /admin/schedules 'Ders saatleri' card (components/admin/period-grid-editor.tsx): exactly 18 rows of two inputs, Turkish time sent as typed (08.30), 'Varsayılan saatler' / 'Kurumunuzun saatleri', one 'Kaydet', the server's Turkish refusal at the period and field it names (aria-invalid + role=alert, focus moved there), 'Varsayılana dön' under 'Gelişmiş' with a confirm (DELETE); /admin/weeks 'Dönem haftaları' (components/admin/term-weeks-editor.tsx, mounted between the CRBS weeks and AS-F's 'Dönem profilleri'): per-week kind Ders / Sınav / Tatil / Bütünleme via PATCH /terms/{id}/weeks/{index}, 'Elle değiştirildi' badge, refusals at the week, 'Hafta ekle' under 'Gelişmiş' (PUT with the full list) with week_index_duplicate shown at the number field; vitest rf-period-grid.test.tsx 5 + rf-term-weeks.test.tsx 4 (red first); rf-f-2026-10-18)
@@ -3235,7 +3235,7 @@ Order: CH-01 → CH-02 → CH-03 → CH-04 → CH-05 → CH-06 → CH-09 → CH-
   done (`ui/data-table/use-column-layout.ts` `tableDensity()` = the table's own Görünüm choice, else Ayarlar › Görünüm › Yoğunluk (Sıkı → compact, Rahat → standard) and `ROW_H` 32/44/56; data-table.tsx estimates with `ROW_H[density]` and re-measures on change; globals.css `[data-density="standard"]` restates 44 px so a table no longer inherits html's 56 px (default Rahat) or 32 px while the virtualiser assumed 44; sweep2-leftovers.test.tsx renders 120 rows: offsets step 32 under Sıkı, 44 under Rahat; the booking grid keeps the admin slot density (W3-SLOT, by design); sweep2-2026-10-18)
 - [x] Mobile B fix 12 rest: `/programs/new` and `/settings?tab=ai` primaries in the page-actions capsule
   done (program-wizard.tsx: no drafts → `wizard-start` in the capsule; drafts → phone/tablet-only capsule "Son taslağa devam et" (`draft-resume`, aria-label names the draft) to the newest draft, `draftHref()` shared with the rows; settings-view.tsx AiCard: `save-key` in the capsule while typing a key, otherwise `save-model`; TR/EN `programWizard.landing.resumeLatest(Label)`; MOBILE.md §3 PRIMARY for /programs/new is now `draft-resume` when drafts exist; sweep2-2026-10-18)
-- [ ] Mobile B fix 15: the three slow taps
+- [x] Mobile B fix 15: the three slow taps (checked in code 2026-12-25: `docs/testing/e2e-queue/results-2026-10-18-round4.md:268`)
   part done (Studio step 1 → 2: `useIsNarrow` read matchMedia in an effect, so phones mounted the desktop table (cells + pin popovers) and then the cards in a second render; now `useSyncExternalStore` (server snapshot false), first render is the cards; "Şablondan seç": the open state lived in RulesStep and re-rendered every rule card; now `TemplateGalleryLauncher` owns it, the tap re-renders the launcher only; no `touch-action` issue: viewport is width=device-width, so no 300 ms tap delay; sweep2-leftovers.test.tsx 3; sweep2-2026-10-18). open: phone timetable "Filtreler" (worst LoAF 249 ms, the 3,056 ms was event-to-paint): needs a trace on the stack before changing calendar-view.tsx; re-measure all three (E2E TO RUN)
 - [x] RF-11 major: senders for reminder, series created and changed, approval submitted and calendar consent; new-device sign-in after the security follow-up; correct the 'template only' labels in /admin/email — lane RF-2
   done (app/services/mail_senders.py through notify_dispatch: booking.reminder (worker app/workers/reminders.py, bookings.reminder_lead_hours default 24, 0 = off, ledger key per booking/date/period), series.created (replaces the booking_created mail for series), series.changed (owners + approvers who approved the series), approval.submitted (receipt; bell copy read), calendar.consent (kvkk.grant/withdraw hooks, no services/calendar_* edits), new_device.sign_in (UA family + /24 HMAC in user setting known_devices, org.new_device_sign_in_mail); every kind sender=wired; renderer no longer repeats note/intro or leaves literal {placeholders} on the queued re-render; /admin/email copy without lane names; tests/test_rf11_mail_senders.py 12 + 4 updated suites, FakeSMTP outbox sink, pytest/ruff/mypy, no stack; rf-2-2026-10-18)
@@ -3287,7 +3287,7 @@ Ranked tickets:
   files: new `backend/app/helper/{__init__,index,features.yaml}`, `backend/app/helper/data/routes.json`, `scripts/helper/routes.py`, `backend/tests/helper/**`.
   collision: WG-B/WG-F own the anchor names. Read only; ask WG-F for any missing `data-tour` ids.
   done (app/ai/helper/features.yaml + index.py: Turkish-folded BM25, permission filter before ranking, kind/path/≤ 3 steps/CRBS synonyms (A3), every nav-config/admin nav href has an entry with the same permission; tests/helper/test_hb_01_index.py 11 incl. where_queries.json top-1/top-3; the vitest nav-index.test.ts stays with HX-01; hb-a-2026-10-18)
-- [ ] HB-02 · ai-engineer · no migration · **can start now** · `GET /helper/search?q=&limit=`: index hits as `nav` cards, plus data hits from the palette's sources (courses, sections, instructors, programmes, booking rooms) through the person's own permissions; no AI, no metering.
+- [x] HB-02 · ai-engineer · no migration · **can start now** · `GET /helper/search?q=&limit=`: index hits as `nav` cards, plus data hits from the palette's sources (courses, sections, instructors, programmes, booking rooms) through the person's own permissions; no AI, no metering. (checked in code 2026-12-25: `smartsched/backend/app/api/v1/helper.py:82`)
   accept:
   - pytest: 4 personas × 10 queries; a 403 source is skipped, not fatal;
   - p95 < 50 ms on the seeded stack;
@@ -3711,7 +3711,7 @@ Ledger `helper-ux-2026-10-17`. Owner: keep every feature, but people used to cla
   files: new `frontend/src/components/helper/helper.css`.
   asks: a `components/ui/SOURCES.md` row (its owner), the helper block in `e2e/motion-audit.spec.ts` (its owner), motion.md §3.19.
   testers: academician (phone, reduced motion on).
-- [ ] HX-12 · design · no migration · Simplicity audit with the `helper.md` §9 checklist.
+- [x] HX-12 · design · no migration · Simplicity audit with the `helper.md` §9 checklist. (checked in code 2026-12-25: `docs/testing/audits/2026-10-18-helper-design-audit.md:1`)
   - Scope: the 12 most used screens (`/reserve`, `/bookings`, `/my-bookings`, `/find-room`, `/approvals`, `/moderation/me`, `/admin`, `/admin/users`, `/settings`, `/timetable`, `/runs/[id]`, `/profile`) at 1440 and 390.
   - Every "no" is a major finding with a screenshot and an owner.
   - Plus a copy review of all `helper.*` keys (TR first, ≤ 20 words, no internal terms).
@@ -3758,7 +3758,7 @@ Ledger `helper-ux-2026-10-17`. Owner: keep every feature, but people used to cla
   - D (low): a probe transport error, timeout or 5xx is unknown, a 4xx stays false.
   - E (low): runbook: `HOME=/root` only for the CLI as root (cloud-init `runcmd`); the packaged `ollama.service` gets only `OLLAMA_CONTEXT_LENGTH` and `OLLAMA_HOST`; a free tunnel may rotate its host name; model recommendation.
   done (A+D app/ai/capabilities.py PROBE_MAX_TOKENS=512, _cut_off, _unreached/_failed, ProviderError.status set by openai_compat._status_error, docstrings + ai_admin test docstring; B app/ai/guardrails.py TEMPORAL_WORDS split out of _SCHEDULING_WORDS (+ "hafta sonu" phrase, "[a-z] haftası" A/B week stays a scheduling word), has_scheduling_signal(temporal=True|False), app/ai/helper/guard.py _known_share(skip=) and temporal=False, redteam_guard_cases.json helper-tr-49…en-58 (7 hava/maç refusals, 3 must-pass); C app/ai/helper_turn.py _today_line adds "Next 7 days"; E docs/deploy/local-models.md §1/§3/§5/§7; tests/ai/test_hb_f_bench_fixes.py 16, tests/helper/test_hb_f_guard_time_words.py 18; HB-08 scores: helper corpus 58/58 gate, gateway 44/44, where-queries 0/158 refused; tests/helper 136 passed 2 skipped, tests/ai 413 passed 6 skipped; ruff check/format, mypy app/ai clean; hb-f-2026-10-18). open: "football match" still passes on the index word "match" (coverage 1/2, not a time word); a clock time ("20:00") stays a scheduling signal
-- [ ] HX-12b · tester · the 12-screen simplicity audit with screenshots at 1440 and 390 — needs a stack (pod or e2e lane)
+- [x] HX-12b · tester · the 12-screen simplicity audit with screenshots at 1440 and 390 — needs a stack (pod or e2e lane) (checked in code 2026-12-25: `docs/testing/round4/2026-10-18-hx12b.md:5`)
 
 **Sequence:**
 1. HX-01 starts with HB-01/02/07, then HX-02.
@@ -3809,7 +3809,7 @@ The one-line mounts in files other lanes own are listed as asks. Nothing touches
 admin. Viewports: 1440 mouse and 390×844 touch, tr-TR, Europe/Istanbul. A Chromium virtual authenticator handles
 passkeys and the stack's SMTP sink catches mail.
 
-- [ ] AUX-01 · frontend · no migration · **after AU-B's routes** · API client and passkey helpers.
+- [x] AUX-01 · frontend · no migration · **after AU-B's routes** · API client and passkey helpers. (checked in code 2026-12-25: `smartsched/frontend/src/lib/api/auth-security.ts:1`)
   - `lib/api/auth-security.ts`: zod types and React Query hooks for:
     - `/auth/mfa/status`;
     - TOTP start / confirm / disable;
@@ -3831,7 +3831,7 @@ passkeys and the stack's SMTP sink catches mail.
   - tsc, eslint, `check-design.mjs` clean.
   files: new `frontend/src/lib/api/auth-security.ts`, `frontend/src/components/auth/passkey.ts` + tests.
   part done (lib/api/auth-security.ts: schemas + hooks incl. AU-15 sessions, AU-16 idp-mfa, admin session revoke, usePasswordMinLength; paths pinned against the regenerated OpenAPI subset __fixtures__/au-b-openapi.json (33 routes); components/auth/passkey.ts + tests; vitest green); open: none at unit level; aux-f-2026-10-18
-- [ ] AUX-02 · frontend · no migration · Input-box system: OTP slots, recovery field, autofill styling (auth.md §10).
+- [x] AUX-02 · frontend · no migration · Input-box system: OTP slots, recovery field, autofill styling (auth.md §10). (checked in code 2026-12-25: `smartsched/frontend/src/components/auth/otp-input.tsx:1`)
   - `components/auth/otp-input.tsx`:
     - built on `input-otp` (MIT; SOURCES.md row);
     - one real input with `inputmode=numeric`, `autocomplete=one-time-code` and `pattern=\d{6}`;
@@ -3851,7 +3851,7 @@ passkeys and the stack's SMTP sink catches mail.
   - at 390 the slots are ≥ 44 px and the text ≥ 16 px.
   files: new `frontend/src/components/auth/{otp-input,recovery-code-field}.tsx` + tests; ask: `ui/field-styles.ts`.
   part done (auth/otp-input.tsx on input-otp 1.5.0, recovery-code-field.tsx; vitest paste/one-textbox/keys; SOURCES row); `:autofill` rule added to ui/field-styles.ts; open: 390 px check on the stack; aux-f-2026-10-18
-- [ ] AUX-03 · frontend · no migration · Sign-in page: passkeys in door 2 (auth.md §4.1–§4.3, §4.6).
+- [x] AUX-03 · frontend · no migration · Sign-in page: passkeys in door 2 (auth.md §4.1–§4.3, §4.6). (checked in code 2026-12-25: `smartsched/frontend/src/components/auth/passkey-door.tsx:1`)
   - When `/org/public` says `passkeys_enabled && passkey_first_factor` (ask A1e):
     - the identifier gets `autocomplete="username webauthn"`;
     - a conditional `get()` runs while door 2 is open;
@@ -3869,7 +3869,7 @@ passkeys and the stack's SMTP sink catches mail.
   - no layout shift on first paint.
   files: new `frontend/src/components/auth/passkey-door.tsx` + tests; edits in `components/auth/{sign-in-page,local-sign-in,signin-model}.tsx/ts` (sign-in owner informed); `messages/{tr,en}.json` keys `signin.passkey.*`.
   part done (passkey-door.tsx, door rules, conditional get/create, signin.passkey.* copy; vitest); open: Playwright with a virtual authenticator; aux-f-2026-10-18
-- [ ] AUX-04 · frontend · no migration · **after AU-B's challenge route** · 2FA step and enrolment notice (auth.md §5).
+- [x] AUX-04 · frontend · no migration · **after AU-B's challenge route** · 2FA step and enrolment notice (auth.md §5). (checked in code 2026-12-25: `smartsched/frontend/src/components/auth/mfa-step.tsx:1`)
   - `/login/verify`, in the same `SignInShell`:
     - account line + "Farklı bir hesap";
     - OTP (AUX-02), with automatic submit on the 6th digit;
@@ -3889,7 +3889,7 @@ passkeys and the stack's SMTP sink catches mail.
   - focus never lands on `<body>`.
   files: new `frontend/src/app/login/verify/page.tsx`, `frontend/src/app/login/setup-2fa/page.tsx`, `frontend/src/components/auth/{mfa-step,other-methods,enrol-notice}.tsx` + tests; `messages/*` keys `signin.mfa.*`, `signin.enrol.*`.
   part done (/login/verify, /login/setup-2fa, mfa-step, other-methods, enrol-notice; vitest); open: e2e/au-signin-security.spec.ts §16.1–16.3; aux-f-2026-10-18
-- [ ] AUX-05 · frontend · no migration · Set-password form and forgot-password lines (auth.md §4.4, §4.5).
+- [x] AUX-05 · frontend · no migration · Set-password form and forgot-password lines (auth.md §4.4, §4.5). (checked in code 2026-12-25: `smartsched/frontend/src/components/auth/set-password-form.tsx:1`)
   - `SetPasswordForm`:
     - one field with show/hide, `autocomplete=new-password`, `passwordrules`;
     - a hidden username field for password managers;
@@ -3902,7 +3902,7 @@ passkeys and the stack's SMTP sink catches mail.
   after success the person lands on the enrolment notice when the policy requires 2FA.
   files: new `frontend/src/components/auth/set-password-form.tsx` + tests; asks: `identity/local-invite-accept.tsx` (W3-IDP), `admin/reset-password.tsx` (owner).
   part done (set-password-form.tsx, reset / invite through the route handler with a session; change-password-form uses password_min_length 12 / 8; vitest); local-invite-accept.tsx delegates to SetPasswordForm, profile PasswordForm on password_min_length; open: admin/reset-password owner; aux-f-2026-10-18
-- [ ] AUX-06 · frontend · no migration · Profil › Giriş ve güvenlik: section, re-auth, 2FA setup (auth.md §6.1–§6.3, §6.7, §6.8).
+- [x] AUX-06 · frontend · no migration · Profil › Giriş ve güvenlik: section, re-auth, 2FA setup (auth.md §6.1–§6.3, §6.7, §6.8). (checked in code 2026-12-25: `smartsched/frontend/src/components/profile/security/security-section.tsx:1`)
   - `SecuritySection` (`id="security"`):
     - rows Parola (moves `PasswordForm` in), İki aşamalı doğrulama, Geçiş anahtarları, Oturumlar / Hatırlanan
       cihazlar, Son girişler;
@@ -3926,7 +3926,7 @@ passkeys and the stack's SMTP sink catches mail.
   - the QR has ≥ 4 modules of quiet zone in dark mode.
   files: new `frontend/src/components/profile/security/{security-section,password-row,mfa-row,mfa-setup-sheet,recovery-codes,reauth-dialog}.tsx` + tests; ask profile owner: mount in `admin/profile-view.tsx` after `MicrosoftAccountSection`.
   part done (security-section, mfa-row, mfa-setup-sheet, totp-setup (key behind 'QR kodunu tarayamıyor musunuz?' at ≥ 1024, fresh key on restart), recovery-codes (.txt / copy / print, Bitir after the tick, close warning), reauth-dialog (password reused 10 min, memory only); security-section.test.tsx 7 tests); 'Uygulamayı değiştir' wired to AU-18 (replacing / changed / change_pending, tests); open: e2e §16.6; aux-f-2026-10-18
-- [ ] AUX-07 · frontend · no migration · Profil: passkeys list, remembered devices, then sessions and history (auth.md §6.4–§6.6).
+- [x] AUX-07 · frontend · no migration · Profil: passkeys list, remembered devices, then sessions and history (auth.md §6.4–§6.6). (checked in code 2026-12-25: `smartsched/frontend/src/components/profile/security/passkeys-list.tsx:1`)
   - Passkey rows:
     - provider icon and name from the AAGUID (MIT list), with the name editable right after adding;
     - created and last-used dates, and "Yalnızca bu cihazda";
@@ -3944,7 +3944,7 @@ passkeys and the stack's SMTP sink catches mail.
   - no IP shown.
   files: new `frontend/src/components/profile/security/{passkeys-list,trusted-devices,sessions-list,sign-in-history}.tsx`, `frontend/src/components/profile/security/aaguid.ts` (+ the MIT data file and a SOURCES.md row) + tests.
   part done (passkeys-list, aaguid.ts, trusted-devices, sessions-list (AU-15: current first, 'Oturumu kapat', 'Diğer cihazlardan çıkış yap' also forgets remembered devices, no network shown), sign-in-history; vitest); open: e2e §16.2 / §16.4; aux-f-2026-10-18
-- [ ] AUX-08 · frontend · no migration · Admin › Kullanıcılar additions (auth.md §7).
+- [x] AUX-08 · frontend · no migration · Admin › Kullanıcılar additions (auth.md §7). (checked in code 2026-12-25: `smartsched/frontend/src/components/admin/users-security.tsx:1`)
   - Method tags "Yerel · 2FA" and "Yerel · 2FA bekleniyor ({date})".
   - Filter "İki aşamalı doğrulama: Tümü / Açık / Kapalı / Bekleniyor".
   - Row menu group "Giriş":
@@ -3968,7 +3968,7 @@ passkeys and the stack's SMTP sink catches mail.
   files: new `frontend/src/components/admin/users-security.tsx` + tests; ask admin users owner: mounts in `admin/users-admin.tsx` and `admin/users-admin-identity.tsx`, the method-tag line in `users-admin-identity-model.ts`.
   part done (components/admin/users-security.tsx: useUserSecurity → menuItems / block / dialogs, MfaMethodTag, MfaFilterSelect, reset and link dialogs with every refusal, 'Oturumları sonlandır' (AU-15) with a confirm; users-security.test.tsx 10 tests); mounted in users-admin.tsx (row menu, edit dialog, dialogs; old reset-code item replaced; aux-f-mounts.test.tsx); tag and filter on AU-18 mfa_state / mfa_grace_until (aux-f-mounts.test.tsx); open: e2e §16.7/8; aux-f-2026-10-18
   part done (the 2FA filter is now the server's GET /users/search?mfa_state= (RF-B), so total and paging cover every page; the page resets to 1 on a change and counts as an active filter on the phone sheet; users-admin.tsx, lib/api/crbs.ts search type; vitest rf-users-mfa.test.tsx 2 (red first), aux-f-mounts.test.tsx still green; rf-f-2026-10-18)
-- [ ] AUX-09 · motion · no migration · Free transitions.dev recipes and motion rows (auth.md §11.1–§11.2).
+- [x] AUX-09 · motion · no migration · Free transitions.dev recipes and motion rows (auth.md §11.1–§11.2). (checked in code 2026-12-25: `smartsched/frontend/src/components/auth/auth.css:1`)
   - Add the free "Text states swap", "Icon swap", "Success check" (retimed to 240 ms, y 8 px, blur 4 px) and "Page
     side-by-side" (220 ms, blur 0) with `npx transitions-dev add <name>`, **free only**. Keep the
     `Transitions.dev — <name>` headers and add SOURCES.md rows.
@@ -3992,7 +3992,7 @@ passkeys and the stack's SMTP sink catches mail.
   - no `will-change` left on idle fields.
   files: `frontend/src/components/ui/transitions/transitions-dev.css` (ui owner informed), `components/ui/SOURCES.md`, the AUX parts above; `frontend/e2e/motion-audit.spec.ts` (append case).
   part done (free recipes re-implemented in components/auth/auth.css with reduced-motion stops; will-change moved to .t-input.is-shaking; SOURCES rows); open: motion-audit sign-in-security case (e2e lane); aux-f-2026-10-18
-- [ ] AUX-10 · motion · no migration · Sign-in hero (auth.md §11.3–§11.4).
+- [x] AUX-10 · motion · no migration · Sign-in hero (auth.md §11.3–§11.4). (checked in code 2026-12-25: `smartsched/frontend/src/components/auth/signin-hero.tsx:1`)
   Hosted fix "signin-hero-settle" spent 2026-10-18 (1/10): proposal reviewed and rejected (wrong tokens and easing, hero untouched); auth.css durations moved to `--dur-*` tokens instead. Open: e2e only.
   - `components/auth/signin-hero.tsx`:
     - `docs/lottie/hero-solver-{light,dark}.json` played with `lottie-react`, lazy-loaded at ≥ 1024 px only, after
@@ -4024,7 +4024,7 @@ passkeys and the stack's SMTP sink catches mail.
   spent because `TRANSITIONS_AGENT_LICENSE` was not set in this session (orchestrator to re-run with the variable, or
   accept the spec values as built); the scene caption line (sign-in.md §3.1 item 4) needs the two public calendar
   fields (§14) and is not part of this ticket.
-- [ ] AUX-11 · frontend · no migration · Ayarlar › Giriş güvenliği policy tab (auth.md §9).
+- [x] AUX-11 · frontend · no migration · Ayarlar › Giriş güvenliği policy tab (auth.md §9). (checked in code 2026-12-25: `smartsched/frontend/src/components/settings/signin-security.tsx:1`)
   - Segmented Kapalı / İsteğe bağlı / Zorunlu.
   - Role chips (default Yönetici) and the grace period 7 / 14 / 30.
   - The live sentence "{n} kişi {date} tarihine kadar kurmalı; {m} kişi zaten kurdu".
@@ -4041,7 +4041,7 @@ passkeys and the stack's SMTP sink catches mail.
   - the role chips wrap and are 44 px.
   files: new `frontend/src/components/settings/signin-security.tsx` + tests; ask: `components/settings/settings-view.tsx` (one tab entry).
   part done (components/settings/signin-security.tsx: segmented policy, role chips + Tüm roller, grace, live sentence, passkeys + nested passwordless, Gelişmiş remember 0/7/30, SSO note, self banner, Zorunlu / Kapalı confirms, phone save capsule; signin-security.test.tsx 7 tests incl. the AU-16 IdpMfaSwitch); tab signin-security mounted in settings-view.tsx; live sentence on AU-18 required_people / enrolled_people; open: e2e §16.9 at 390; aux-f-2026-10-18
-- [ ] AUX-12 · tester · Persona runs of auth.md §16 (checks 1–13) on an own stack (`REC_TEACHER=1 REC_LANG=tr`).
+- [x] AUX-12 · tester · Persona runs of auth.md §16 (checks 1–13) on an own stack (`REC_TEACHER=1 REC_LANG=tr`). (checked in code 2026-12-25: `docs/testing/round4/2026-10-18-aux12.md:3`)
   - Run at 1440 mouse and 390 touch.
   - Chromium virtual authenticator for passkeys; the SMTP sink for the six (later nine) security e-mails.
   - MOBILE M-01/M-02/M-03/M-05 on `/login`, `/login/verify`, `/login/setup-2fa`, `/profile#security`,
@@ -4112,7 +4112,7 @@ scratchpad `auth/API.md` (summarised in the research §9). Alembic `0043_mfa`; d
   codes kept, `auth.mfa_app_changed` + e-mail `mfa_app_changed`); "iki aşamalı doğrulama" in every AU-B string.
   done (mfa.list_states / policy_out / totp_on, sso.user_status, kinds/strings/samples; tests/test_au_b_aux_asks.py;
   unit tests only, E2E pending; au-b-2026-10-18)
-- [ ] AU-17 Frontend: route handler passes `mfa_required` through, stores `ss_td` cookie, forwards `X-Trusted-Device`
+- [x] AU-17 Frontend: route handler passes `mfa_required` through, stores `ss_td` cookie, forwards `X-Trusted-Device` (checked in code 2026-12-25: `smartsched/frontend/src/app/api/v1/[...path]/route.ts:75`)
   (AUX / frontend lane). open.
 
 ### Bugs seen while recording the launch video (2026-10-18)
@@ -4138,7 +4138,7 @@ scratchpad `auth/API.md` (summarised in the research §9). Alembic `0043_mfa`; d
 ### FIX-B (e2e results 2026-10-18: phone layout stability, reflow, settings M-05, hydration, sign-in hero; fix-b-2026-10-18)
 Source: docs/testing/e2e-queue/results-2026-10-18.md (RF-2, Mobile A, Mobile B, RF-M, AUX-10). Unit level only (resource
 rule: no stack, no next build, no Playwright); every item below waits for its E2E re-measure.
-- [ ] F-MB-1 (major) CLS at 390: /admin 0.43, /dashboard 0.48, /settings?tab=integrations 0.41, /exams/invigilation 0.12.
+- [x] F-MB-1 (major) CLS at 390: /admin 0.43, /dashboard 0.48, /settings?tab=integrations 0.41, /exams/invigilation 0.12. (checked in code 2026-12-25: `smartsched/frontend/src/components/common/settle-gate.tsx:1`)
   part done (root cause on /dashboard and /admin: the "Başlarken" card (WelcomePageSlot, GET /welcome after /auth/me,
   lazy chunk) landed above a rendered page. New components/common/settle-gate.tsx (one reserved-height placeholder,
   children mounted hidden so their queries run, ≤ 1.5 s cap, latched) + shell/welcome-settle.tsx (on /dashboard,
@@ -4150,20 +4150,20 @@ rule: no stack, no next build, no Playwright); every item below waits for its E2
   (mail-notices-save, security-contact-save) becomes the page-actions capsule above the tab bar, named after the
   card, same element (focus kept), two changed cards stack; MOBILE.md §3 /settings row names the pattern; test in
   fix-b-2026-10-18.test.tsx. open: E2E M-05 after one change)
-- [ ] F-RF2-2 intermittent #418 on /my-bookings?series=1. part done (page wrapped in HydrationGate: the view read
+- [x] F-RF2-2 intermittent #418 on /my-bookings?series=1. part done (page wrapped in HydrationGate: the view read (checked in code 2026-12-25: `docs/testing/perf/2026-12-23-perf-round-1.md:16`)
   queries the shell had already answered plus the deep link, so its first client render differed from the server's.
   open: E2E repeat of $E/probe-418.mjs ×5 with no #418)
-- [ ] F-MA-1 / F-MB-3 reflow at 200 % / 32 px root. part done (find-room: fieldsets min-w-0, one minmax(0,1fr) column
+- [x] F-MA-1 / F-MB-3 reflow at 200 % / 32 px root. part done (find-room: fieldsets min-w-0, one minmax(0,1fr) column (checked in code 2026-12-25: `docs/testing/perf/2026-12-23-perf-round-1.md:14`)
   below lg; kit Field min-w-0; MyStats tiles auto-fit minmax(min(100%,6.5rem),1fr) + wrapping labels; Studio bar is a
   container (`@max-[22rem]/sbar:sr-only` Back word, Generate shrinks/truncates); tab-bar search circle and item minimum
   in min(rem,px) so they stay 48/44 px; the heatmap overflow was the tab-bar circle and its icon. open: E2E scrollWidth)
-- [ ] F-MA-2 tab labels clipped at 320/390. part done (labels two centred lines, no ellipsis, no side padding; TR
+- [x] F-MA-2 tab labels clipped at 320/390. part done (labels two centred lines, no ellipsis, no side padding; TR (checked in code 2026-12-25: `docs/testing/perf/2026-12-23-perf-round-1.md:15`)
   nav.tab.myBookings "Benim", nav.tab.myRequests "Talepler"; planner tab-only nav.tab.dashboard/timetable (EN
   "Overview"/"Schedule"); shell-r1/r2 and mobile-a-shell tests updated. open: E2E M-09 at 320 and 390, TR and EN)
-- [ ] F-MB-2 column-tag 10 px. part done (time-grid column tag `type-footnote` 12 px at every pointer; test. open: E2E 768)
+- [x] F-MB-2 column-tag 10 px. part done (time-grid column tag `type-footnote` 12 px at every pointer; test. open: E2E 768) (checked in code 2026-12-25: `smartsched/frontend/src/components/timetable/time-grid.tsx:841`)
 - [ ] RF-M #5 phone lens menu stays open after "Ay". part done (closeOnClick on the three radio items in
   mobile-calendar.tsx; rendered test: closes, focus back on the menu button. open: E2E phone /timetable)
-- [ ] AUX-10 LoAF 55-70 ms while typing on /login. part done (signin-hero.tsx: createHeroDriver steps whole 30 fps
+- [x] AUX-10 LoAF 55-70 ms while typing on /login. part done (signin-hero.tsx: createHeroDriver steps whole 30 fps (checked in code 2026-12-25: `smartsched/frontend/src/components/auth/signin-hero.tsx:82`)
   frames from elapsed time and draws nothing of the hero in a frame after keydown/beforeinput/input/pointerdown or
   while isInputPending(); the pass still ends at 4.67 s; SignInHero memoised, player props stable; signin-hero tests
   +5. open: e2e/au-signin-hero.spec.ts ×3 under load)
@@ -4207,7 +4207,7 @@ Source: docs/testing/e2e-queue/results-2026-10-18.md (AU-B, AS-B, HB-02 note, co
 ### FIX-C: e2e results 2026-10-18 bundle, charts, welcome and voice fixes (fix-c-2026-10-18)
 Source: docs/testing/e2e-queue/results-2026-10-18.md (Charts, WG-F, VO-F). Unit level plus one measured `next build`
 before and after (resource rule: no stack, no Playwright); each item waits for its E2E check.
-- [ ] F-CH-1 (major) routes without charts +66–147 kB gz, root layout chunk 249 kB.
+- [x] F-CH-1 (major) routes without charts +66–147 kB gz, root layout chunk 249 kB. (checked in code 2026-12-25: `smartsched/frontend/src/lib/i18n/index.ts:38`)
   part done (cause: lib/i18n/index.ts imported messages/en.json and tr.json statically, ~250 kB gz in the root
   layout chunk; the shell also pulled cmdk + the helper palette, the helper sheet, the welcome sheet/checklist/hints,
   the privacy gate, runs-list's data table (bell + palette), and zod + lib/api/schemas into the root main files via

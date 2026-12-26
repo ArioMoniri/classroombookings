@@ -9,7 +9,7 @@
  * `?dry_run=1` previews a wish with every check of a real submit and the same `items[].text` / `effective`, storing
  * nothing; `GET /moderation/me/rooms` lists the bookable rooms the room picker offers (403 `not_linked` otherwise).
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { HttpError, request } from "./client";
 import { Pair, PrefStatus } from "./moderation";
@@ -139,7 +139,9 @@ export const prefsApi = {
 export const pk = {
   mine: (termId: number | null) => ["moderation", "my-prefs", termId] as const,
   term: (termId: number | null) => ["moderation", "teacher-prefs", termId] as const,
-  preview: (body: WishIn | null) => ["moderation", "wish-preview", body ? JSON.stringify(body) : null] as const,
+  /** its own root, not "moderation": refreshing the moderation reads must never ask about the form on screen again (#140) */
+  previews: ["wish-preview"] as const,
+  preview: (body: WishIn | null) => ["wish-preview", body ? JSON.stringify(body) : null] as const,
   rooms: ["moderation", "me-rooms"] as const,
 };
 
@@ -154,7 +156,7 @@ export function useTermTeacherPreferences(termId: number | null, enabled = true)
 
 /**
  * The server's own preview of a wish (`?dry_run=1`) for a body the sheet already accepts; `null` asks nothing. A
- * refusal is the error (same codes as a submit). Under ["moderation"], so a submit marks it stale.
+ * refusal is the error (same codes as a submit).
  */
 export function useWishPreview(body: WishIn | null) {
   return useQuery({ queryKey: pk.preview(body), queryFn: () => prefsApi.preview(body!), enabled: body !== null, retry: false, staleTime: 15_000, gcTime: 60_000 });
@@ -165,18 +167,26 @@ export function useWishRooms(enabled = true) {
   return useQuery({ queryKey: pk.rooms, queryFn: prefsApi.rooms, enabled, retry: noRetry, staleTime: 5 * 60_000 });
 }
 
-/** every moderation read (people badges, matchings, Tercihler, /moderation/me counts) changes with a wish */
+/**
+ * Every moderation read (people badges, matchings, Tercihler, /moderation/me counts) changes with a wish. The cached
+ * previews are only marked stale (asked again the next time that form is written), never refetched: the preview still
+ * mounted under a wish that was just sent would answer 409 `duplicate_pending` about the user's own success (#140).
+ */
+function refreshAfterWish(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: pk.previews, refetchType: "none" });
+  return qc.invalidateQueries({ queryKey: ["moderation"] });
+}
 export function useSubmitWish() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: prefsApi.submit, onSuccess: () => qc.invalidateQueries({ queryKey: ["moderation"] }) });
+  return useMutation({ mutationFn: prefsApi.submit, onSuccess: () => refreshAfterWish(qc) });
 }
 export function useWithdrawWish() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: prefsApi.withdraw, onSuccess: () => qc.invalidateQueries({ queryKey: ["moderation"] }) });
+  return useMutation({ mutationFn: prefsApi.withdraw, onSuccess: () => refreshAfterWish(qc) });
 }
 export function useDecideWish() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (v: { id: number; body: DecideIn }) => prefsApi.decide(v.id, v.body), onSuccess: () => qc.invalidateQueries({ queryKey: ["moderation"] }) });
+  return useMutation({ mutationFn: (v: { id: number; body: DecideIn }) => prefsApi.decide(v.id, v.body), onSuccess: () => refreshAfterWish(qc) });
 }
 
 /** `{code, message, message_tr, ...}` of a refusal, or null when the error is not one */

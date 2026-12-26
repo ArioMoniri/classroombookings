@@ -6,6 +6,7 @@
 // T-R1-06 / T-R1-07 (R1-S-33, R1-M-16): on phones the toasts stack above the tab bar (--shell-bottom-h, globals.css)
 // instead of covering it, the close button is named in the user's language ("Bildirimi kapat"), and a toast lasts
 // 4 s by default (a welcome toast passes 3 s itself).
+// Glisse sprint (2026-12): only the front toast blurs what is behind it (glisse/transitions.css).
 // T-R2-05 (R2-A-13, R2-M-13): on coarse pointers the close button is a real 44 × 44 box at the toast's end (sonner's own
 // 20 px circle hung off the top-left corner, where no hit area can grow); the toast pads its end for it.
 
@@ -13,6 +14,7 @@ import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
+import "@/components/ui/glisse/transitions.css"
 
 /** Sonner's phone breakpoint is 600 px: below it the stack sits above the tab bar; above it, the normal inset. */
 export const TOASTER_MOBILE_OFFSET = { bottom: "calc(var(--shell-bottom-h, 0px) + 0.5rem)", left: "1rem", right: "1rem" }

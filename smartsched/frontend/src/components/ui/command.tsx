@@ -1,6 +1,8 @@
 "use client"
 // Source: shadcn/ui command (style base-nova, https://ui.shadcn.com) on cmdk (MIT) — Licence: MIT
 // Modified: yes — Liquid Glass v2 Spotlight/Raycast-style palette: large borderless search, fill selection. API unchanged.
+// Glisse sprint (2026-12): it grows down from its search field (.gl-palette), and results fade at the edges of the list
+// (.gl-edges, glisse/transitions.css) in place of the line under the field (kept where scroll timelines are missing).
 // Phones (2026-10-16): CommandDialog is a full-height bottom sheet (ui/dialog phone layout, MOBILE.md M-04); on
 // touch the input fills its 44 px row and items are at least 44 px tall (M-02: 36 px rows overlapped hit areas).
 
@@ -20,6 +22,7 @@ import {
   InputGroupAddon,
 } from "@/components/ui/input-group"
 import { SearchIcon, CheckIcon } from "lucide-react"
+import "@/components/ui/glisse/transitions.css"
 
 function Command({
   className,
@@ -59,7 +62,7 @@ function CommandDialog({
       </DialogHeader>
       <DialogContent
         className={cn(
-          "top-[16%] translate-y-0 overflow-hidden rounded-3xl! p-0 sm:max-w-xl",
+          "gl-palette top-[16%] translate-y-0 overflow-hidden rounded-3xl! p-0 sm:max-w-xl",
           // phones: the dialog's bottom sheet at its full height (the input stays at the top, above the
           // keyboard, and the sheet does not jump while results filter); the list takes the rest
           // the dialog body is a column (T-R1-03): the Command fills it and the list takes the rest
@@ -105,7 +108,7 @@ function CommandList({
     <CommandPrimitive.List
       data-slot="command-list"
       className={cn(
-        "no-scrollbar max-h-80 scroll-py-1.5 overflow-x-hidden overflow-y-auto pt-1.5 outline-hidden",
+        "gl-edges no-scrollbar max-h-80 scroll-py-6 overflow-x-hidden overflow-y-auto pt-1.5 outline-hidden",
         className
       )}
       {...props}

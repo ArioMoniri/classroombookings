@@ -8,8 +8,10 @@ const state = vi.hoisted(() => ({
   prefs: { linked: true, instructor_id: 41 } as unknown,
   load: { linked: true, instructor_id: 41, term_id: 3, run_id: 12, days: [{ day: 1, periods: 4, minutes: 200 }, { day: 3, periods: 6, minutes: 300 }], total_periods: 10 } as unknown,
   loadError: null as unknown,
+  sessions: [{ id: 2, code: "2026-GUZ", name: "Güz 2026-27" }, { id: 4, code: "2027-BAHAR", name: "Bahar 2027" }],
+  mine: [] as unknown[],
 }));
-vi.mock("@/lib/api/crbs", async (orig) => ({ ...(await orig<typeof import("@/lib/api/crbs")>()), useBookingDashboard: () => ({ data: state.dash, isLoading: false, isError: false }) }));
+vi.mock("@/lib/api/crbs", async (orig) => ({ ...(await orig<typeof import("@/lib/api/crbs")>()), useBookingDashboard: () => ({ data: state.dash, isLoading: false, isError: false }), useBookingContext: () => ({ data: { sessions: state.sessions } }), useBookingDates: () => ({ data: { today: "2026-12-24" }, isLoading: false }), useMyBookings: () => ({ data: state.mine }) }));
 vi.mock("@/lib/api/wave1", async (orig) => ({ ...(await orig<typeof import("@/lib/api/wave1")>()), useMyRequests: () => ({ data: state.requests }) }));
 vi.mock("@/lib/api/teacher-preferences", async (orig) => ({ ...(await orig<typeof import("@/lib/api/teacher-preferences")>()), useMyPreferences: () => ({ data: state.prefs }) }));
 vi.mock("@/lib/api/stats", async (orig) => ({ ...(await orig<typeof import("@/lib/api/stats")>()), useMyLoad: () => ({ data: state.loadError ? undefined : state.load, error: state.loadError, isError: !!state.loadError, isLoading: false, refetch: vi.fn() }) }));
@@ -24,6 +26,8 @@ import { MyStats } from "./my-stats";
 beforeEach(() => {
   state.prefs = { linked: true, instructor_id: 41 };
   state.loadError = null;
+  state.dash = { totals: { active: 3, session: 12, all: 40 }, limits: { max_active_bookings: 5 } };
+  state.mine = [];
 });
 
 describe("CH-11 Özetim tiles", { timeout: 20_000 }, () => {
@@ -41,6 +45,16 @@ describe("CH-11 Özetim tiles", { timeout: 20_000 }, () => {
     expect(within(screen.getByTestId("my-stat-active")).getByText("4")).toBeInTheDocument();
     expect(screen.getByTestId("my-stat-on-behalf")).toHaveTextContent("2 tanesi adınıza yapıldı");
     state.dash = { totals: { active: 3, session: 12, all: 40 }, limits: { max_active_bookings: 5 } };
+  });
+
+  it("#147: the term tile says the term in words and where the upcoming bookings are", () => {
+    state.dash = { totals: { active: 1, session: 0, all: 1, upcoming: 1, session_term: { id: 2, code: "2026-GUZ" } }, limits: { max_active_bookings: 5 } };
+    state.mine = [{ id: 9, type: "single", status: "BOOKED", term_id: 4, date: "2027-02-04", room_id: 1, start_period: 3, end_period: 3 }];
+    render(<MyStats />);
+    const tile = screen.getByTestId("my-stat-term");
+    expect(tile).toHaveTextContent("Bu dönem · Güz 2026-27");
+    expect(tile).not.toHaveTextContent("2026-GUZ");
+    expect(screen.getByTestId("my-stat-other-term")).toHaveTextContent("Bahar 2027 · 1");
   });
 
   it("the quota sentence and how many are left", () => {

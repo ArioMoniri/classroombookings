@@ -1,10 +1,12 @@
 "use client"
 // Source: shadcn/ui popover (style base-nova, https://ui.shadcn.com) — Licence: MIT
-// Modified: yes — Liquid Glass v2: thick glass popup, transitions.dev "Panel reveal" (.t-panel-slide), tint highlight.
+// Modified: yes — Liquid Glass v2: thick glass popup, it grows from its trigger (.gl-pop, glisse/transitions.css), tint highlight.
 
 import * as React from "react"
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import { cn } from "cn"
+
+import "@/components/ui/glisse/transitions.css"
 
 function Popover({ ...props }: PopoverPrimitive.Root.Props) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />
@@ -42,7 +44,7 @@ function PopoverContent({
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            "z-50 flex w-72 origin-(--transform-origin) flex-col gap-2.5 rounded-xl glass-thick t-panel-slide text-label-1 p-2.5 text-sm outline-hidden",
+            "z-50 flex w-72 origin-(--transform-origin) flex-col gap-2.5 rounded-xl glass-thick gl-pop text-label-1 p-2.5 text-sm outline-hidden",
             className
           )}
           {...props}

@@ -449,7 +449,7 @@ function EditForm({ booking: b, fmt, onDone }: { booking: BookingDetail; fmt: Da
         <Button variant="ghost" onClick={onDone}>
           {t("crbs.common.cancel")}
         </Button>
-        <Button onClick={submit} disabled={save.isPending} data-testid="edit-save" aria-busy={save.isPending || undefined}>
+        <Button onClick={submit} busy={save.isPending} data-testid="edit-save">
           <BusyLabel busy={save.isPending} label={t("busy.saving")}>
           {t("crbs.common.save")}</BusyLabel>
         </Button>

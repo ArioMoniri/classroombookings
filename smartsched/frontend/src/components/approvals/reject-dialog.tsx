@@ -95,7 +95,7 @@ export function RejectDialog({
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
             {t("crbs.common.cancel")}
           </Button>
-          <Button type="submit" form={formId} variant="destructive" aria-disabled={invalid || busy || undefined} aria-busy={busy || undefined} className="aria-disabled:opacity-45" data-testid="reject-confirm">
+          <Button type="submit" form={formId} variant="destructive" aria-disabled={invalid || undefined} busy={busy} className="aria-disabled:opacity-45" data-testid="reject-confirm">
             <BusyLabel busy={busy} label={t("busy.rejecting")}>
               {count > 1 ? t("approvals.reject.confirmGroup", { n: count }) : t("approvals.reject.confirm")}
             </BusyLabel>

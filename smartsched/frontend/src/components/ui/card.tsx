@@ -1,23 +1,25 @@
 // Source: shadcn/ui card (style base-nova, https://ui.shadcn.com) — Licence: MIT
 // Modified: yes — design-system overhaul 2026-10-15 (review §2 "Card / material", §4 item 2): the default is
 // `plain` — an opaque surface with a hairline edge and no blur, radius xl (14 × k). The same frosted 32 px card
-// around every block read as a template (anti-pattern A2); glass is for floating chrome, so `glass` stays an
-// explicit opt-in (at most one hero per page, Vercel H8). `ghost` = hairline only, for groups that already sit
+// around every block read as a template (anti-pattern A2). `ghost` = hairline only, for groups that already sit
 // on a surface; `inset` = recessed well. Radii follow the nesting rule: inner radius = outer radius − padding.
+// glisse sprint 2026-12 (docs/design/v3/glisse-sprint-2026-12.md): glass belongs to what floats, so `glass` is now the
+// same solid card as `plain` (the name stays for its callers); a card inside a card is a quiet well without a border.
 import * as React from "react"
 import { cn } from "cn"
+
+import "@/components/ui/glisse/material.css"
 
 type CardVariant = "plain" | "glass" | "ghost" | "inset"
 
 const cardVariant: Record<CardVariant, string> = {
-  /* default: opaque surface + hairline, no backdrop-filter */
-  plain: "bg-(--mat-regular-solid) edge-hairline",
-  /* regular material over the scene (rule G1: regular never floats over content); opt-in */
-  glass: "glass-regular",
+  /* default: opaque surface + soft edge, no backdrop-filter; both values change inside another card (material.css) */
+  plain: "bg-(--card-fill) edge-card",
+  glass: "bg-(--card-fill) edge-card",
   /* a group that already sits on a surface: hairline only */
   ghost: "bg-transparent edge-hairline",
   /* recessed well (filters, previews) */
-  inset: "bg-fill-3 edge-hairline",
+  inset: "bg-fill-3",
 }
 
 function Card({
@@ -106,7 +108,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-footer"
       className={cn(
-        "flex items-center gap-2 bg-fill-3 p-(--card-spacing) hairline-t",
+        "flex items-center gap-2 bg-fill-3 p-(--card-spacing)",
         className
       )}
       {...props}
