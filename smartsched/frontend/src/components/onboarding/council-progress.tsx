@@ -5,6 +5,7 @@
  * One live region says each file as it finishes and then the job (L491).
  */
 import { useState } from "react";
+import { BareButton } from "@/components/shell/bare-button";
 import { Card } from "@/components/ui/card";
 import { Progress, ProgressIndicator, ProgressTrack } from "@/components/ui/progress";
 import { ACTIVE_JOB, type CouncilFile, type CouncilJob, type CouncilStep } from "@/lib/api/council";
@@ -63,7 +64,7 @@ function ordered(files: CouncilFile[]): { f: CouncilFile; depth: number }[] {
   return out;
 }
 
-export function CouncilProgress({ job }: { job: CouncilJob }) {
+export function CouncilProgress({ job, onRows }: { job: CouncilJob; /** show one file's rows; absent while they cannot be read */ onRows?: (file: CouncilFile) => void }) {
   const { t, n } = useI18n();
   const c = useOnboardingCopy();
   const failed = job.files.filter((f) => f.status === "FAILED").length;
@@ -97,6 +98,9 @@ export function CouncilProgress({ job }: { job: CouncilJob }) {
           <tbody>
             {ordered(job.files).map(({ f, depth }) => {
               const notes = readNotes(f);
+              const counts = Object.entries(f.counts)
+                .map(([k, v]) => `${n(v)} ${c.record[k] ?? k}`)
+                .join(" · ");
               const at = settled(f) && f.status !== "FAILED" ? null : stepNow(f.steps);
               return (
               <tr key={f.index} className="align-top edge-hairline-b" data-testid={`file-${f.index}`} data-parent={f.parent ?? undefined}>
@@ -106,12 +110,12 @@ export function CouncilProgress({ job }: { job: CouncilJob }) {
                     <span className="truncate text-label-1">{f.filename}</span>
                     {depth ? <span className="shrink-0 type-caption text-label-2">{c.attachment}</span> : null}
                   </span>
-                  {Object.keys(f.counts).length ? (
-                    <span className="block truncate type-footnote text-label-2 tnum">
-                      {Object.entries(f.counts)
-                        .map(([k, v]) => `${n(v)} ${c.record[k] ?? k}`)
-                        .join(" · ")}
-                    </span>
+                  {counts && onRows ? (
+                    <BareButton onClick={() => onRows(f)} aria-label={c.rowsOf(f.filename, counts)} className="block max-w-full truncate text-left type-footnote text-tint-text tnum underline-offset-2 hover:underline pointer-coarse:min-h-11" data-testid="file-rows">
+                      {counts}
+                    </BareButton>
+                  ) : counts ? (
+                    <span className="block truncate type-footnote text-label-2 tnum">{counts}</span>
                   ) : null}
                   {f.message ? <span className="block type-footnote text-label-2">{f.message}</span> : null}
                   {notes.map((line) => (

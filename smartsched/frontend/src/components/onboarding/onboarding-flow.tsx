@@ -65,6 +65,7 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CommitOut | null>(null);
   const [follow, setFollow] = useState(0);
+  const [rowsFile, setRowsFile] = useState<{ index: number; filename: string } | null>(null);
   const c = useOnboardingCopy();
   const job = useCouncilJob(jobId, follow);
   const status = job.data?.status;
@@ -136,6 +137,10 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
 
   // ① Dosyalar ② İnceleme ③ Fark ④ Kaydet: where the job is (phase19-intake, one header stepper)
   const stepNow = jobId === null || !job.data || ACTIVE_JOB.has(job.data.status) ? 0 : result ? 3 : review.data && review.data.blocking > 0 ? 1 : 2;
+  const showRows = (file: typeof rowsFile) => {
+    setRowsFile(file);
+    focusAfter(["[data-testid='onboarding-rows']"], 0);
+  };
   const rerunning = review.data?.rerun_queued && job.data && ACTIVE_JOB.has(job.data.status);
 
   return (
@@ -145,7 +150,7 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
         subtitle={t("onboarding.subtitle")}
         actions={
           jobId !== null ? (
-            <Button variant="outline" onClick={() => { setJobId(null); setResult(null); }}>
+            <Button variant="outline" onClick={() => { setJobId(null); setResult(null); setRowsFile(null); }}>
               {t("onboarding.newJob")}
             </Button>
           ) : null
@@ -197,7 +202,14 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
           <Skeleton className="h-80 rounded-2xl" />
         </div>
       ) : null}
-      {job.data ? <CouncilProgress job={job.data} /> : null}
+      {job.data ? <CouncilProgress
+        job={job.data}
+        onRows={
+          !ACTIVE_JOB.has(job.data.status) && review.data?.content
+            ? (f) => showRows({ index: f.index, filename: f.filename })
+            : undefined
+        }
+      /> : null}
       {job.data && reviewable && !ACTIVE_JOB.has(job.data.status) && !review.data && !review.isError ? (
         <div className="min-h-[50dvh]" aria-busy="true" data-testid="onboarding-review-loading">
           <Skeleton className="h-80 rounded-2xl" />
@@ -209,7 +221,10 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
           <ReviewPanel review={review.data} busy={busy} onDecide={(d) => void decide(d)} />
           {review.data.content && jobId !== null ? (
             <RowsPanel
+              key={`${jobId}:${rowsFile?.index ?? "all"}`}
               jobId={jobId}
+              file={rowsFile}
+              onAllFiles={() => showRows(null)}
               onChanged={() => {
                 void qc.invalidateQueries({ queryKey: ["council-review", jobId] });
                 void qc.invalidateQueries({ queryKey: rowsKey(jobId) });

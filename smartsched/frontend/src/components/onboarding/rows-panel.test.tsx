@@ -56,6 +56,22 @@ describe("RowsPanel (FLT R4 #95)", () => {
     return onChanged;
   }
 
+  it("shows one file's rows when its counts were pressed, and goes back to all (L581)", async () => {
+    const all = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <I18nProvider initialLocale="tr">
+          <RowsPanel jobId={7} file={{ index: 4, filename: "guz.xlsx" }} onAllFiles={all} onChanged={vi.fn()} />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByTestId("rows-file")).toHaveTextContent("guz.xlsx");
+    await screen.findAllByTestId("council-row");
+    expect(calls.filter((c) => c.url.searchParams.get("limit") === "50").every((c) => c.url.searchParams.get("file") === "4")).toBe(true);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Bütün dosyalar" }));
+    expect(all).toHaveBeenCalled();
+  });
+
   it("opens on every row when nothing is pending", () => {
     expect(defaultRowFilter({ state: { ready: 3104 } })).toBe("all");
     expect(defaultRowFilter({ state: { ready: 3000, pending: 36 } })).toBe("pending");
