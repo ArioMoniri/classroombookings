@@ -81,7 +81,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [ ] Live MySQL CRBS import is implemented (`mysql://` DSN via optional `pymysql`) but only the SQL-dump path is covered by tests; add an integration test against a MySQL service in CI (open 2026-10-15: no MySQL server in this container and `pymysql` is not installed; the read-only `ReadOnlyMysqlSource` of app/services/crbs_upgrade.py and the D16 allowlist are ready for a CI MySQL service — devops)
 - [x] `GET /runs/{id}/export?format=crbs` currently returns the generic CSV; map it to CRBS' booking import format (room name, date, period name, user/department) once the target schema is agreed (done 2026-10-15: CRBS's own export columns `bookings_export.CSV_COLUMNS`, one row per class meeting date, term booking periods, no person data; app/services/exports.py `export_crbs`; tests/test_crbs_export_solver.py::test_run_export_in_crbs_booking_format)
 - [ ] Venue-request parser (`parse_venue_request`) is regex-based; route the `confidence=low` rows through the AI constraint-elicitation tool (ai-engineer) and surface them in the inbox (open 2026-10-15: importer + AI agents' files, app/importers/normalize.py and app/ai/elicit.py)
-- [ ] "Same room as X" requests (`same_room_as`) are stored in notes but not yet turned into `same_room_group` constraints for the solver (open 2026-10-15: the Studio offers the `same_room_as` rule template (app/services/studio_rules.py); creating the rows at import time is the importer agent's planning_list.py)
+- [x] "Same room as X" requests (`same_room_as`) are stored in notes but not yet turned into `same_room_group` constraints for the solver (open 2026-10-15: the Studio offers the `same_room_as` rule template (app/services/studio_rules.py); creating the rows at import time is the importer agent's planning_list.py)
 - [ ] Section identity uses (course, programme, şube); rows that only differ by class year collapse into one section — revisit if the planning office needs them separate (needs decision: does the planning office need sections split by class year? importer identity, app/importers/planning_list.py)
 - [ ] Weekly-grid import stores one `assignment` per cell with `course_codes` list; linking to meeting requests is by (code, day, start period) and takes the first match — add an interactive reconciliation view (open 2026-10-15: board-vs-list differences are reported by `GET /runs/{id}/data-issues` (`board_vs_list`); the interactive view is frontend + importer work)
 - [ ] Job queue is in-process asyncio; swap for Celery/RQ worker (interface in `app/workers/queue.py`) before horizontal scaling (needs decision: Redis/RQ vs a DB-backed queue; imports and commits already hold the cross-process term write lock, app/services/term_lock.py, and the outbox workers claim rows with leases)
@@ -193,7 +193,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [x] Week chips replace the selection by default (shift/⌘ to add) (verified 2026-10-15: `studio/scope-step.tsx` `pickWeek(w, metaKey || ctrlKey || shiftKey)`, scope-weeks.test.ts)
 - [x] Move dialog: free-room finder for the slot, Turkish reasons, date-ranged moves ("from 23 Feb") (verified 2026-10-15: `timetable/move-dialog.tsx` (`useFreeRooms`, "all / only week N / from a date on" scope), Turkish reasons from `model/check.ts`)
 - [x] Exam runs: grid cards use exam capacity (verified 2026-10-15: `timetable/model/index-model.ts` exam_capacity for exam models (see the Phase 9 item))
-- [ ] Export polish: sheets named by date range, a legend sheet, an unplaced-classes sheet
+- [x] Export polish: sheets named by date range, a legend sheet, an unplaced-classes sheet
 - [ ] i18n sweep (no English leaking into Turkish UI) and a Turkish suffix-harmony helper for generated sentences (partly done 2026-10-15: the suffix helper is `components/common/tr-suffix.ts`; templates with a suffix after a placeholder go through `timetable/model/harmonise.ts` (harmonise.test.ts, 94c16e1). Open: a full English-leak sweep)
 
 ### Phase 11 CRBS parity backend backlog (backend-engineer, 2026-10-08)
@@ -239,7 +239,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 ### Reservation panel follow-ups (2026-10-08)
 
 - [x] Click-to-reserve, department view, calendar sync, room details + alternatives, 11 CRBS booking-screen gaps (reserve.spec 14/14).
-- [ ] find_room busy labels ("Ders", "Blok", "Rezervasyon") are Turkish-only: return TR/EN pairs like the reasons.
+- [x] find_room busy labels ("Ders", "Blok", "Rezervasyon") are Turkish-only: return TR/EN pairs like the reasons.
 - [ ] Calendar sync link tokens are shown once (kept in sessionStorage per tab): add "copy again" by re-issuing on demand with a confirm.
 
 ### Test-stack follow-ups (2026-10-08)
@@ -324,7 +324,7 @@ loop), 3, 4, 5, 6, 7, 8, 10, 12, 13, 14; usability U1-U6 and the default term. S
       button (`POST /runs/{id}/cancel`, status `CANCELLED`); exam studio texts use "sınav (talep)" from the summary. (partly done 2026-10-15: pre-check fixes name `applied.scope` in the toast (use-fixes.ts `fixScopeKey`); run cancel button on the run page and the Studio card now POSTs `/runs/{id}/cancel` (the old call was `DELETE` = deleted the run; 7af298a). Open: the confirmed write-through offer, "sınav (talep)" exam studio texts; settings pill and import `on_conflict` belong to the settings / import owners)
 - [ ] **Per-field conflict review** — `on_conflict` (keep|take) applies to the whole import; add a per-field
       keep/take review step before committing.
-- [ ] **Exam-list identity** — `exam_requests.source_key` is still a content hash (like the old meeting key); apply
+- [x] **Exam-list identity** — `exam_requests.source_key` is still a content hash (like the old meeting key); apply
       the M4 identity (course + programme + date + occurrence) and the edit-preserving diff to exam imports.
 - [x] **Chat "exclude" edits** stay term-wide (they re-solve a child run of the term data); they now take an
       imported snapshot (revertable). A child run with draft-scoped exclusions needs a run-level snapshot. (2026-10-15: `include_sections` / `exclude_sections` take
@@ -514,7 +514,7 @@ Docs-refresh hand-off (2026-10-15):
 - [x] The old docs/images/screens/bookings-*.webp and my-bookings-*.webp are outdated: regenerate or delete them (frontend sweep). (checked in code 2026-12-25: `docs/images/screens/MANIFEST.md:3`)
 - [ ] The README table "Measured on the real data" is still the 2026-10-08 data. Re-run tools/validate_planner and real-data feasibility in the stabilisation pass.
 - [x] P19-C1/C2 (done 2026-10-15, c7e114c + checkpoints): CRUD for faculties, programmes, courses, instructors, sections and meeting/exam requests, plus the weekly-pattern expander (services/patterns.py). Evidence: on an empty term, the MBG Tezli YL programme (Bahar rows 188–190) solves OPTIMAL with hard 100, 6/6 placed and planner_check 0 violations; tests/test_p19_catalog_admin.py + test_p19_patterns.py give 87 passed. Purge is refused while ANY run references the row (stricter than briefed; kept).
-- [ ] P19-C3: importer keeps and matches MAN: sections. The guard diff went to the importer agent; afterwards remove the xfail on test_a_later_import_keeps_hand_made_sections.
+- [x] P19-C3: importer keeps and matches MAN: sections. The guard diff went to the importer agent; afterwards remove the xfail on test_a_later_import_keeps_hand_made_sections.
 - [x] P19-C4 (2026-10-15, alembic 0023_learning with P19-L1 and the P19-M2 priority columns; the bridge support for start_period=None is left to the solver-bridge owner; the global programs.canonical_name index stays until the importers look programmes up per faculty): migration batch, landing with the P19-L1 migration on the current head:
   - source_key + archived on faculties, programs, courses and instructors
   - sections.enrolment_estimated
@@ -522,7 +522,7 @@ Docs-refresh hand-off (2026-10-15):
   - programs unique (faculty_id, canonical_name)
   - instructors.user_id
 - [ ] P19-C5: drop the duplicate audit row on programme create (flush hook department.create + explicit program.create); keep one.
-- [ ] P19-C6: a "copy from an earlier programme" endpoint on the catalog_admin services.
+- [x] P19-C6: a "copy from an earlier programme" endpoint on the catalog_admin services.
 - Test infra note: concurrent agents collide on /tmp/pytest-of-root. Use `--basetemp=$(mktemp -d)` while several agents run tests.
 
 ### Persona test: staff user (docs/testing/2026-10-15-persona-user.md: 0 blocker / 7 major / 18 minor), routed 2026-10-15
@@ -737,7 +737,7 @@ Frontend follow-ups:
   - [ ] Soft "one of these room sets" solver kind.
   - [ ] A "Yazılım" room feature for JASP/JAMOVI.
   - [x] An "import as …" button on wrong-file errors. (checked in code 2026-12-25: `smartsched/frontend/src/components/import/import-wizard.tsx:404`)
-  - [ ] Adopt a matching MAN section on import.
+  - [x] Adopt a matching MAN section on import.
   - [x] Council commit lock (intake agent). (checked in code 2026-12-25: `smartsched/backend/app/api/v1/council.py:446`)
 - Agent hygiene, repeated: two agents used broad `pkill -f` (next-server, make check) and may have killed others' processes. Rule for all prompts: kill only your own PIDs.
 
@@ -782,7 +782,7 @@ Open:
 - [ ] P18-DIFF (needs the pod's legacy CRBS on MySQL); MISS-1 UI row; live MySQL CI test
 - [x] A3 notification hub, P2 conflict resolver, P8 booking policies, V2 public view, A4 KVKK retention (checked in code 2026-12-25: `smartsched/backend/app/services/notify_dispatch.py:1`)
 - [ ] DB-backed login limiter
-- [ ] Carry forced overrides from a parent run into child re-solves
+- [x] Carry forced overrides from a parent run into child re-solves
 - [x] Studio audit events (13 gaps, importer) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/studio.py:116`)
 - [x] TEST_POSTGRES_URL in the pod backend gate (devops) (checked in code 2026-12-25: `smartsched/deploy/pod-ci/gates/backend-lib.sh:16`)
 - [x] Frontend: (checked in code 2026-12-25: `smartsched/frontend/src/components/timetable/force-reason.tsx:1`)
@@ -2052,7 +2052,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
 - [x] The full fast suite: 16 failures pass when run alone, so test isolation or ordering leaks. Fix before the stabilisation gate. (checked in code 2026-12-25: `docs/PROGRESS.md:292`)
 - [ ] Still open from before:
   - wire the term lock into council commits
-  - adopt a matching hand-made (MAN:) section on import
+  - adopt a matching hand-made (MAN:) section on import (done 2026-12-26, PR #158)
   - the wizard's "import as …" button
   - store `planner_check` in every run's stats
 
@@ -2699,7 +2699,7 @@ Ledger `calendar-export-res-2026-10-17`. Research, current-state map, design, Tu
   accept: a report under `docs/testing/` with per-step pass / fail, screenshots for both viewports and tickets for the failures.
   files: `docs/testing/2026-10-xx-persona-calendar-export.md`, scratch only otherwise.
 - [ ] CAL-11 · backend · later · CalDAV push (iCloud `caldav.icloud.com`, app-specific password encrypted, `PUT {uid}.ics` with `If-Match`) — deferred: webcal already covers Apple users and app passwords are password-equivalent secrets.
-- [ ] CAL-12 · backend + mail · later · "Takvime ekle" link in the publish digest e-mail (P19-T3) and the W3-MAIL open item (`.ics` add-to-calendar), pointing at the CAL-08 sheet, never at a raw token.
+- [x] CAL-12 · backend + mail · later · "Takvime ekle" link in the publish digest e-mail (P19-T3) and the W3-MAIL open item (`.ics` add-to-calendar), pointing at the CAL-08 sheet, never at a raw token.
 - [x] CAL-13 · backend · next (owner default 2026-10-17 (5)) · "Sınav görevlerim" scope on the same engine: the person's duties of the **active** invigilation plan (`invigilation_plans.is_active`, `invigilation_duties.instructor_id` → `Instructor.user_id`) and their own exams from the active EXAM run; UID `exam-<sha1(term|post_key or exam_request ids|date|ordinal)>@smartsched` in `calendar_class_revisions` (term key prefixed), scope kind `my_duties` added to `calendar_classes.SCOPE_KINDS`, `calendar_feeds.SCOPE_FEED_KIND` (`/calendar/feeds/{token}/duties.ics`), the options, the files and the push scopes; tests need a fixture with a solved, activated invigilation plan. Not built by CAL-B (cal-b-2026-10-17): the Bahar fixture has no published plan without a solver run.
   done (scope `my_duties` "Sınav görevlerim" on the class engine: new `app/services/calendar_duties.py` — duties of the active invigilation plan (only the plan of the published EXAM run when the term has one) one event per post with its instructor ids, plus the person's own exams of the active EXAM run (exam-list instructor cell matched with `invigilation.match_exam_people`, the same tiers the invigilation service uses; an own exam the person also invigilates is shown once, as the duty); UID `exam-<sha1(term_id|p:<post_key> or e:<exam request ids>|date|ordinal)[:20]>@smartsched` in `calendar_class_revisions` (term id in the hash and the row; class and exam rows kept apart by the `exam-` prefix in `calendar_classes.persist_revisions`), SEQUENCE / CANCELLED tombstones as for classes; titles `Gözetmenlik · BME 419` / `Sınav · BME 419`, never another invigilator's name (co-instructor field forced off); `SCOPE_KINDS`, `SCOPE_FEED_KIND`, `SCOPE_SWITCH` + setting `integrations.export_my_duties`, `GET /calendar/feeds/{token}/duties.ics`, `GET /calendar/export/duties.ics` (`sinav-gorevlerim-2026-final.ics`), export options + preview, push scope `my_duties` (`check_export_scopes`, `class_scopes`, `desired_classes`, `queue_classes(duties_only=)`); `invigilation.activate/reassign/add_duty` now go through `events.publish_event` (same audit row) and `workers/integrations` subscribes `invigilation.*` + exam-run moves; no migration, no new mutating route (no DECISIONS row needed); frontend: "Sınav görevlerim" card in the CAL-F sheet + admin switch (lib/api/calendar-export.ts, calendar-export/model.ts, steps.tsx, messages tr/en `calendarExport.scope|what|approve|admin.scope.my_duties*`); pytest tests/test_cal_13_duties.py 5 on the real Final plan (build_final_plan, ~90 s under nice) + calendar/KVKK/invigilation suites 98 passed (test_calendar_connectors::test_callback_errors_and_kvkk_switch failed once in the 16-file run under load, passed alone and with its file; booking push, not touched); vitest calendar-export + calendar-sync-admin 82 passed; ruff, ruff format, mypy, eslint, check-design, whole-project tsc 0; cal-13-2026-10-18)
   open: e2e (resource rule): an academician with duties at 1440 + 390×844 tr-TR adds "Sınav görevlerim" from the sheet and a calendar client subscribes duties.ics.
