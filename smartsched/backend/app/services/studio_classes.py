@@ -10,6 +10,7 @@ Edits made outside the studio before the first studio edit count as "imported" (
 
 from __future__ import annotations
 
+import json
 import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -218,6 +219,7 @@ async def _room_codes(session: AsyncSession) -> dict[int, str]:
 async def rule_matches(session: AsyncSession, draft: StudioDraft) -> dict[int, set[int]]:
     """Targeted rules in play -> request ids they select (draft pins / overrides applied, no exclusions so
     left-out rows still show their rules)."""
+    from app.services.draft_cache import remember
     from app.solver.constraints._common import is_targeted, select_events
 
     in_play = await st.rules_in_play(session, draft)
@@ -226,11 +228,15 @@ async def rule_matches(session: AsyncSession, draft: StudioDraft) -> dict[int, s
     snap = st.draft_snapshot(draft, await st.disabled_builtins(session, draft))
     snap["excluded_event_ids"] = []
     din = await st.build_draft_input(session, draft, snapshot=snap)
-    out: dict[int, set[int]] = {}
-    for c in din.inp.constraints:
-        if c.id is None or not is_targeted(c):
-            continue
-        out[c.id] = {rid for e in select_events(din.inp, c.params) for rid in din.members.get(e.id, [e.id])}
+
+    def match() -> dict[int, set[int]]:
+        return {
+            c.id: {rid for e in select_events(din.inp, c.params) for rid in din.members.get(e.id, [e.id])}
+            for c in din.inp.constraints
+            if c.id is not None and is_targeted(c)
+        }
+
+    out: dict[int, set[int]] = remember(din.memo, "rule_matches:" + json.dumps(snap, sort_keys=True), match)
     return out
 
 

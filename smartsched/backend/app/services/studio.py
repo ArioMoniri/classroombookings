@@ -24,6 +24,7 @@ Runs generated from a draft carry the draft snapshot in ``params["studio"]`` and
 from __future__ import annotations
 
 import logging
+from collections import OrderedDict
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -534,6 +535,8 @@ class DraftInput:
     stats: dict[str, Any] = field(default_factory=dict)  # bridge stats (merged lectures, rooms without capacity)
     #: digest of the rows the input was built from (``draft_cache``); "" = built without the cache
     data_version: str = ""
+    #: results kept with the cached input (``draft_cache.remember``)
+    memo: OrderedDict[str, Any] = field(default_factory=OrderedDict)
 
     def head_of(self) -> dict[int, int]:
         return {rid: ev for ev, ids in self.members.items() for rid in ids}
@@ -729,7 +732,7 @@ async def build_draft_input(
     run = _transient_run(draft)
     base = await draft_cache.bridge_input(session, run)
     out = await _edit_input(session, run, snap, base.inp, base.members)
-    out.data_version = base.data_version
+    out.data_version, out.memo = base.data_version, base.memo
     return out
 
 

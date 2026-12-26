@@ -29,6 +29,7 @@ import copy
 import hashlib
 import json
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -55,7 +56,7 @@ class BridgeInput:
     #: digest of every row the input was built from; changes with any change of them.  "" = the database changed
     #: while the input was built, so the digest may belong to newer rows than the input
     data_version: str
-    #: read-only results computed from this input alone (:func:`derived`)
+    #: read-only results computed from this input and the key alone (:func:`remember`); dropped with the input
     memo: OrderedDict[str, Any] = field(default_factory=OrderedDict)
 
 
@@ -172,4 +173,15 @@ async def bridge_input(session: AsyncSession, run: ScheduleRun) -> BridgeInput:
     return out
 
 
-__all__ = ["BridgeInput", "bridge_input", "clear", "counters"]
+def remember(memo: OrderedDict[str, Any], key: str, make: Callable[[], Any]) -> Any:
+    """``make()`` once per key and input.  The key names everything ``make`` uses besides the input; the result is
+    shared, so nobody may change it."""
+    if key not in memo:
+        memo[key] = make()
+    memo.move_to_end(key)
+    while len(memo) > MAX_DERIVED:
+        memo.popitem(last=False)
+    return memo[key]
+
+
+__all__ = ["BridgeInput", "bridge_input", "clear", "counters", "remember"]
