@@ -47,7 +47,7 @@ export function consentRefusal(err: unknown, locale: string): { text: string; hr
   if (e.code !== "consent_required") return null;
   const d = e.data;
   const en = typeof d.message_en === "string" ? d.message_en : e.message;
-  const text = locale === "tr" ? (e.messageTr ?? en) : en;
+  const text = locale === "tr" ? (e.messageTr ?? e.message) : en;
   const path = typeof d.grant_path === "string" && d.grant_path.startsWith("/") && !d.grant_path.startsWith("//") ? d.grant_path : GRANT_PATH;
   return { text, href: path, purpose: typeof d.purpose === "string" ? d.purpose : null };
 }

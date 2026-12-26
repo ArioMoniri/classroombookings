@@ -221,6 +221,16 @@ TR: dict[str, str] = {
     "booking_cancelled.cause.undo_of.preheader": "Bir işlem geri alındı.",
     "booking_cancelled.cta": "Başka bir derslik bul",
     "booking_cancelled.why": 'Bu e-postayı, "Rezervasyonum iptal edildi" bildirimi açık olduğu için aldınız.',
+    # --- booking_displaced (W3E-20): the published timetable took the room -------------------------------
+    "booking_displaced.subject": "Rezervasyonunuz yayımlanan programla çakışıyor",
+    "booking_displaced.preheader": "Size uygun boş dersliği tek dokunuşla kabul edebilirsiniz.",
+    "booking_displaced.status": "Çakışıyor",
+    "booking_displaced.heading": "Rezervasyonunuz bir dersle çakışıyor",
+    "booking_displaced.intro": (
+        "Ders programı yayımlandı ve şu rezervasyonunuzun dersliğinde aynı saatte ders var:\n{items}\n"
+        "Rezervasyonlarım sayfasında boş bir derslik önerisi varsa kabul edebilirsiniz."
+    ),
+    "booking_displaced.cta": "Rezervasyonlarımı aç",
     # --- 8.14 booking_conflict_resolved ----------------------------------------------------------------
     "booking_conflict_resolved.subject": "Rezervasyonunuz yayınlanan programa göre değişti",
     "booking_conflict_resolved.preheader": "Yeni derslik ve saatler içeride.",
@@ -701,6 +711,15 @@ EN: dict[str, str] = {
     "booking_cancelled.cause.undo_of.preheader": "An action was undone.",
     "booking_cancelled.cta": "Find another room",
     "booking_cancelled.why": 'You received this because "My booking was cancelled" notifications are on.',
+    "booking_displaced.subject": "Your booking clashes with the published timetable",
+    "booking_displaced.preheader": "You can accept a free room with one tap.",
+    "booking_displaced.status": "Clash",
+    "booking_displaced.heading": "Your booking clashes with a class",
+    "booking_displaced.intro": (
+        "The timetable was published and a class is in the room of this booking at the same time:\n{items}\n"
+        "If My bookings suggests a free room, you can accept it there."
+    ),
+    "booking_displaced.cta": "Open my bookings",
     "booking_conflict_resolved.subject": "Your booking changed to fit the published timetable",
     "booking_conflict_resolved.preheader": "New rooms and times inside.",
     "booking_conflict_resolved.status": "Changed",

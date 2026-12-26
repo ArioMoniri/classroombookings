@@ -11,11 +11,17 @@
  *   conflicts left (`unresolved`, with the reason).
  * - `POST …/detect`: scan the published run again after manual timetable edits.
  *
+ * The booking owner's side (any signed-in user, own bookings only):
+ * - `GET /bookings/conflicts/mine` → `{items[], more}`: displaced bookings, each with `suggestion` (a free room) or null.
+ * - `POST /bookings/conflicts/mine/accept {conflict_id, room_id}` → `{status: BOOKED | PENDING, room}`; PENDING when the
+ *   room needs approval. 409 `slot_taken` when the room was taken meanwhile, 404 once nothing is left to do.
+ *
  * Errors are `{detail: {code, message, message_en, message_tr, …}}`: read them with `wave1Error` / `errorText`.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { request } from "./client";
+import { BOOKING_KEYS } from "./crbs";
 import { Bilingual, wave1Error } from "./wave1";
 
 const s = { silent: true } as const;
@@ -148,18 +154,51 @@ export function applyProblems(err: unknown): Problem[] {
   return parsed.success ? parsed.data : [];
 }
 
+export const Displaced = z.object({
+  conflict_id: z.number(),
+  conflict_ids: z.array(z.number()).default([]),
+  booking_ids: z.array(z.number()).default([]),
+  room: z.string().nullish(),
+  dates: z.array(z.string()).default([]),
+  start_period: z.number(),
+  end_period: z.number(),
+  /** the class that now holds the room */
+  held: z.string().nullish(),
+  suggestion: z.object({ room_id: z.number(), room: z.string(), capacity: z.number().nullish(), mode: z.enum(["book", "request"]), reason: Bilingual.nullish() }).nullish(),
+});
+export type Displaced = z.infer<typeof Displaced>;
+const DisplacedOut = z.object({ items: z.array(Displaced).default([]), more: z.number().default(0) });
+const Accepted = z.object({ status: z.string(), booking_ids: z.array(z.number()).default([]), room_id: z.number(), room: z.string() });
+
 export const conflictKeys = {
+  mine: ["conflicts", "mine"] as const,
   summary: ["conflicts", "summary"] as const,
   plan: (run: number) => ["conflicts", "plan", run] as const,
 };
 
 export const conflictsApi = {
+  mine: () => request("/bookings/conflicts/mine", { schema: DisplacedOut, ...s }),
+  accept: (body: { conflict_id: number; room_id: number }) => request("/bookings/conflicts/mine/accept", { method: "POST", body, schema: Accepted, ...s }),
   summary: () => request("/bookings/conflicts/summary", { schema: ConflictSummary, ...s }),
   plan: (run: number) => request(`/bookings/conflicts/${run}/plan`, { schema: ConflictPlan, ...s }),
   auto: (run: number) => request(`/bookings/conflicts/${run}/auto`, { method: "POST", schema: AutoPlan, ...s }),
   apply: (run: number, items: ApplyItem[], dryRun: boolean) => request(`/bookings/conflicts/${run}/apply`, { method: "POST", body: { items, dry_run: dryRun }, schema: ApplyResult, ...s }),
   detect: (run: number) => request<{ run_id: number; new: number; open: number; cleared: number; superseded: number }>(`/bookings/conflicts/${run}/detect`, { method: "POST", ...s }),
 };
+
+/** The caller's displaced bookings with a suggested room (W3E-20). */
+export const useDisplaced = (enabled = true) => useQuery({ queryKey: conflictKeys.mine, queryFn: conflictsApi.mine, enabled, staleTime: 60_000, retry: false });
+
+export function useAcceptRoom() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: conflictsApi.accept,
+    // also after a refusal: the room was taken, so the next suggestion is read
+    onSettled: () => {
+      for (const queryKey of [["conflicts"], ...BOOKING_KEYS]) void qc.invalidateQueries({ queryKey });
+    },
+  });
+}
 
 /** The banner's data; only fetched for planners (`enabled`), a 403 is read as "nothing to show". */
 export function useConflictSummary(enabled: boolean) {

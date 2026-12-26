@@ -20,6 +20,9 @@ import { useMemoryActions, type ResetRow, type ResetScope } from "@/lib/api/lear
 import { useI18n } from "@/lib/i18n/provider";
 import { reasonOk, typedConfirmOk } from "./learning-model";
 
+/** the "Sıfırlandı · Geri al" toast of one reset: whoever undoes that reset elsewhere can take the spent offer away by it */
+export const resetToastId = (resetId: number) => `memory-reset-${resetId}`;
+
 export function ResetDialog({ open, onOpenChange, scope, subject, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; scope: ResetScope | "erase"; subject?: { id: number; label: string }; onDone?: (r: ResetRow) => void }) {
   const { t } = useI18n();
   const { reset, erase, undo } = useMemoryActions();
@@ -58,7 +61,7 @@ export function ResetDialog({ open, onOpenChange, scope, subject, onDone }: { op
       if (scope === "erase") toast.success(t("learning.erase.done", { label }));
       else
         // destructive: the undo stays 10 s (motion.md §3.10 memory.reset-done)
-        toast.success(t("learning.reset.done"), { duration: 10_000, action: { label: t("common.undo"), onClick: () => void undo.mutateAsync(out.id).then(() => toast.success(t("learning.reset.undone"))) } });
+        toast.success(t("learning.reset.done"), { id: resetToastId(out.id), duration: 10_000, action: { label: t("common.undo"), onClick: () => void undo.mutateAsync(out.id).then(() => toast.success(t("learning.reset.undone"))) } });
     } catch (e) {
       if (refusalCode(e) === "reset_word_mismatch") {
         // the server refused the word: same text as the local check, under the field, focus back on the word

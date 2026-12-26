@@ -218,9 +218,12 @@ describe("moderation model", () => {
     expect(unsatisfiedStreak([term(["satisfied"]), term(["unplaced"])])).toBe(0);
   });
 
-  it("reads the publish guard's 409 reasons verbatim (and the scope-reduction variant)", () => {
-    const guard = new HttpError(409, "409", { detail: { message: "run cannot be published", issues: ["run 21 breaks hard rules (hard score 98); fix or re-solve before publishing"] } });
-    expect(refusal(guard, "tr")).toEqual({ message: "run cannot be published", issues: ["run 21 breaks hard rules (hard score 98); fix or re-solve before publishing"], scopeReduction: false });
+  it("reads the publish guard's 409 reasons in the page's language (and the scope-reduction variant)", () => {
+    const issues = ["run 21 breaks hard rules (hard score 98); fix or re-solve before publishing"];
+    const issues_tr = ["Kesin kuralları bozuyor; önce düzeltin ya da yeniden çözün."];
+    const guard = new HttpError(409, "409", { detail: { message: "run cannot be published", message_tr: "Bu çalıştırma yayımlanamaz.", issues, issues_tr } });
+    expect(refusal(guard, "tr")).toEqual({ message: "Bu çalıştırma yayımlanamaz.", issues: issues_tr, scopeReduction: false });
+    expect(refusal(guard, "en")).toEqual({ message: "run cannot be published", issues, scopeReduction: false });
     const scope = new HttpError(409, "409", { detail: { code: "scope_reduction", message: "run 21 covers weeks [3] only", message_tr: "#21 yalnız 3. haftaları kapsıyor", active: {}, new: {} } });
     expect(refusal(scope, "tr")).toMatchObject({ message: "#21 yalnız 3. haftaları kapsıyor", scopeReduction: true });
     expect(refusal(new HttpError(422, "a repair names the changed requests", "a repair names the changed requests"), "en").message).toBe("a repair names the changed requests");

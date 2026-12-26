@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { crbs, useCrbsMutation, useOutbox } from "@/lib/api/crbs";
+import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { useBookingFormat } from "@/components/bookings/use-booking-format";
 import { ChannelsAdmin } from "@/components/channels/channels-admin";
@@ -23,6 +24,12 @@ import { EmailTemplates } from "./email/email-templates";
 import { SmtpWizard } from "./email/smtp-wizard";
 import { Loading, PageTitle, SectionTitle, SelectField } from "./kit";
 import { useErrorToast } from "./admin-gate";
+
+/** the two reasons the backend itself writes on an outbox row; a mail server's own reply stays as it is */
+const OUTBOX_ERRORS: Record<string, MessageKey | undefined> = {
+  "recipient has no e-mail address": "crbs.email.noAddress",
+  "SMTP is not configured": "crbs.email.noServer",
+};
 
 export function EmailSettingsView() {
   const { t } = useI18n();
@@ -112,7 +119,7 @@ function OutboxList() {
                   {m.to_email ?? t("crbs.email.toAdmins")} · {dt(m.created_at)}
                   {m.attempts ? ` · ${t("crbs.email.attempts", { n: m.attempts })}` : ""}
                 </span>
-                {m.error ? <span className="block truncate type-footnote text-status-infeasible-fg">{m.error}</span> : null}
+                {m.error ? <span className="block truncate type-footnote text-status-infeasible-fg">{OUTBOX_ERRORS[m.error] ? t(OUTBOX_ERRORS[m.error]!) : m.error}</span> : null}
               </span>
               <Badge variant="secondary" tone={m.status === "SENT" ? "feasible" : m.status === "FAILED" ? "infeasible" : "warning"}>
                 {m.status === "SENT" ? t("crbs.email.sent") : m.status === "FAILED" ? t("crbs.email.failed") : t("crbs.email.unsent")}

@@ -25,7 +25,7 @@ describe("PeakChip", () => {
     mount({ date: "2026-10-21", start_period: 4, end_period: 4 });
     const chip = await screen.findByTestId("fr-peak");
     expect(chip).toHaveTextContent("Yoğun saat");
-    expect(chip).toHaveTextContent("odaların genellikle %93'si dolu");
+    expect(chip).toHaveTextContent("dersliklerin çoğu genellikle dolu (%93)");
     expect(screen.getByTestId("fr-peak-alt")).toHaveTextContent("Daha sakin: Çarşamba 3. ders.");
     expect(spy).toHaveBeenCalledWith(2);
   });

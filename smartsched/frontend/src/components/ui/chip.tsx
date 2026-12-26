@@ -19,11 +19,9 @@ type ChipProps = Omit<React.ComponentProps<"button">, "onChange"> & {
   selected?: boolean
   onSelectedChange?: (selected: boolean) => void
   icon?: React.ReactNode
-  /** renders a trailing remove button with this accessible label */
-  removeLabel?: string
-  onRemove?: () => void
   size?: "sm" | "md"
-}
+  /** renders a trailing remove button with this accessible label (from the caller: the chip has no language) */
+} & ({ onRemove: () => void; removeLabel: string } | { onRemove?: undefined; removeLabel?: undefined })
 
 function Chip({ className, selected, onSelectedChange, icon, removeLabel, onRemove, size = "md", children, onClick, onPointerDown, onKeyDown, ...props }: ChipProps) {
   // Press (glisse sprint 2026-12-25): light, grow and stretch; a chip with a remove button is two joined halves, so only
@@ -72,7 +70,7 @@ function Chip({ className, selected, onSelectedChange, icon, removeLabel, onRemo
       {onRemove ? (
         <button
           type="button"
-          aria-label={removeLabel ?? "Remove"}
+          aria-label={removeLabel}
           onClick={onRemove}
           className={cn(
             "relative inline-flex items-center justify-center rounded-r-full pr-2 pl-1 text-label-3 transition-colors hover:text-label-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) pointer-coarse:pr-2.5 pointer-coarse:pl-2 [&_svg]:size-3",

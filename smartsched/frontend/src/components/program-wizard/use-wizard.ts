@@ -58,13 +58,13 @@ export function errorText(e: unknown, lang: "tr" | "en" = "tr"): string {
   if (e instanceof HttpError) {
     const raw = e.detail as { detail?: unknown } | undefined;
     const body = raw && typeof raw === "object" && "detail" in raw ? raw.detail : raw;
-    if (typeof body === "string") return body;
+    if (typeof body === "string") return lang === "tr" ? (e.messageTr ?? e.message) : body;
     if (body && typeof body === "object") {
       const b = body as Record<string, unknown>;
       if (lang === "tr" && typeof b.message_tr === "string") return b.message_tr;
-      if (typeof b.message === "string") return b.message;
+      if (lang !== "tr" && typeof b.message === "string") return b.message;
     }
-    return e.message;
+    return lang === "tr" ? (e.messageTr ?? e.message) : e.message;
   }
   return e instanceof Error ? e.message : String(e);
 }

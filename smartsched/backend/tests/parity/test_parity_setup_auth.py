@@ -121,7 +121,7 @@ async def test_disabled_local_accounts_are_refused(env):
         {"email": "pasif.hesap@uni.edu.tr", "password": "parola-1234"},
     ):
         r = await env.client.post("/api/v1/auth/login", json=body)
-        assert (r.status_code, r.json()) == (401, {"detail": "invalid credentials"})
+        assert (r.status_code, r.json()["detail"]) == (401, "invalid credentials")
     # a token issued before the account was disabled stops working too
     assert (await env.client.get("/api/v1/bookings/context", headers=h)).status_code in (401, 403)
     await env.client.put(f"/api/v1/users/{uid}", json={"is_active": True}, headers=env.admin)

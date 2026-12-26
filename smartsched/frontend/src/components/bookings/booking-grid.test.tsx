@@ -139,6 +139,12 @@ describe("timetable cells without a course label (solver rows)", () => {
 });
 
 describe("BookingGrid · flow-loop round 1", () => {
+  it("#11: another faculty's room says whose it is", () => {
+    const g: Grid = { ...grid, rooms: [...grid.rooms, { id: 3, name: "A 202", code: "A202", owner_faculty: "Tıp Fakültesi" }], slots: [...grid.slots, ...[1, 2, 3].map((p): GridSlot => ({ date: D, period_id: p, room_id: 3, status: "unavailable", reason: "permissions" }))] };
+    renderGrid({ grid: g });
+    expect(screen.getByTestId("room-restricted")).toHaveTextContent("Only Tıp Fakültesi may book this room");
+  });
+
   it("#11: a room the viewer may not book names the restriction in its header, visibly and in the button's name", () => {
     const g: Grid = { ...grid, rooms: [...grid.rooms, { id: 3, name: "A 202", code: "A202" }], slots: [...grid.slots, ...[1, 2, 3].map((p): GridSlot => ({ date: D, period_id: p, room_id: 3, status: "unavailable", reason: "permissions" }))] };
     renderGrid({ grid: g });
