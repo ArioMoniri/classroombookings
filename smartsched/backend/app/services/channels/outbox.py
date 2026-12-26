@@ -125,7 +125,7 @@ def kick(session: AsyncSession) -> None:
         s.info.pop(KEY, None)
         _schedule()
 
-    def after_rollback(s: Any) -> None:
+    def after_rollback(s: Any, _previous_transaction: Any = None) -> None:  # after_soft_rollback passes both
         s.info.pop(KEY, None)
 
     event.listen(sync, "after_commit", after_commit, once=True)
