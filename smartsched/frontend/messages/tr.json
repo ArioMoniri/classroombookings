@@ -3503,6 +3503,7 @@
   },
   "notifications": {
     "prefs": {
+      "digest": "Özet", "digestHint": "Rezervasyonlarınız ve okumadığınız bildirimler, saat 08.00’de tek mesajda: uygulamada ve e-postayla. Haftalık özet pazartesi gelir.", "digestOff": "Kapalı", "digestDaily": "Her gün", "digestWeekly": "Haftada bir",
       "quiet": "Sessiz saatler", "quietHint": "Bu saatlerde e-posta ve bağlı kanallarınıza mesaj gelmez; bitince gönderilir. Uygulama içi bildirimler hemen görünür. Acil mesajlar (sistem uyarıları, rezervasyon hatırlatmaları, güvenlik bildirimleri) beklemez.", "quietOn": "Sessiz saatleri kullan", "quietStart": "Başlangıç", "quietEnd": "Bitiş",
       "title": "Bildirimler",
       "lead": "Hangi olayın size hangi kanaldan ulaşacağını seçin. Her değişiklik hemen kaydedilir.",

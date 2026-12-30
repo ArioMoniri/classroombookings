@@ -250,6 +250,17 @@ TR: dict[str, str] = {
     "booking_reminder.cta": "Rezervasyonu görüntüle",
     "booking_reminder.note": "Gerekmiyorsa iptal edin; derslik başkasına açılır.",
     "booking_reminder.why": 'Bu e-postayı, "Rezervasyon hatırlatmaları" bildirimi açık olduğu için aldınız.',
+    # --- 8.27 notification_digest (A3) -----------------------------------------------------------------
+    "notification_digest.subject": "Günlük özet: {bookings} rezervasyon, {unread} okunmamış bildirim",
+    "notification_digest.every.weekly.subject": "Haftalık özet: {bookings} rezervasyon, {unread} okunmamış bildirim",
+    "notification_digest.heading": "Bugünün özeti",
+    "notification_digest.every.weekly.heading": "Bu haftanın özeti",
+    "notification_digest.intro": "Bugünkü rezervasyonlarınız ve okumadığınız bildirimler:\n{items}",
+    "notification_digest.every.weekly.intro": (
+        "Önümüzdeki yedi günün rezervasyonları ve okumadığınız bildirimler:\n{items}"
+    ),
+    "notification_digest.cta": "Rezervasyonlarımı aç",
+    "notification_digest.why": "Bu e-postayı, profilinizde özeti açtığınız için aldınız.",
     # --- 8.26 waitlist_offer (W3E-23) -------------------------------------------------------------------
     "waitlist_offer.subject": "Boşaldı: {room} · {date} {start}",
     "waitlist_offer.preheader": "İlk alan kazanır.",
@@ -748,6 +759,16 @@ EN: dict[str, str] = {
     "booking_reminder.cta": "View booking",
     "booking_reminder.note": "If you no longer need it, cancel it so others can book the room.",
     "booking_reminder.why": 'You received this because "Booking reminders" notifications are on.',
+    "notification_digest.subject": "Daily digest: bookings {bookings}, unread notices {unread}",
+    "notification_digest.every.weekly.subject": "Weekly digest: bookings {bookings}, unread notices {unread}",
+    "notification_digest.heading": "Your day",
+    "notification_digest.every.weekly.heading": "Your week",
+    "notification_digest.intro": "Your bookings today and the notices you have not read:\n{items}",
+    "notification_digest.every.weekly.intro": (
+        "Your bookings of the next seven days and the notices you have not read:\n{items}"
+    ),
+    "notification_digest.cta": "Open my bookings",
+    "notification_digest.why": "You received this because you switched the digest on in your profile.",
     "waitlist_offer.subject": "Free now: {room} · {date} {start}",
     "waitlist_offer.preheader": "First come, first served.",
     "waitlist_offer.heading": "The room you were waiting for is free",

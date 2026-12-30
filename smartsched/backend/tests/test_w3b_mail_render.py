@@ -224,6 +224,7 @@ def test_kind_catalogue_covers_every_system_message() -> None:
         "booking_cancelled",
         "booking_reminder",
         "waitlist_offer",
+        "notification_digest",
         "series_created",
         "series_changed",
         "calendar_consent",
