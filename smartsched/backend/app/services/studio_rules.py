@@ -160,6 +160,54 @@ TEMPLATES: list[dict[str, Any]] = [
         "default_weight": WEIGHT_SCALE["normal"],
     },
     {
+        "id": "rooms_reserved",
+        "topic": "rooms",
+        "kind": "room_reserved_for",
+        "title": _t("Dersliği belirli derslere ayır", "Reserve rooms for some classes"),
+        "sentence": _t("{rooms} yalnızca {applies_to} için", "Only {applies_to} may use {rooms}"),
+        "fields": [
+            _field("rooms", "rooms", "room_ids", required=True),
+            _field("applies_to", "applies_to", "selector", required=True),
+        ],
+        "default_hardness": "hard",
+        "default_weight": WEIGHT_SCALE["normal"],
+        "note": _t("Diğer dersler bu dersliklere konmaz.", "Other classes are kept out of these rooms."),
+    },
+    {
+        "id": "one_of_two_sets",
+        "topic": "rooms",
+        "kind": "room_sets",
+        "title": _t("İki derslik grubundan biri", "One of two room sets"),
+        "sentence": _t(
+            "{applies_to} için ya {rooms} ya da {other_rooms}", "{applies_to}: either {rooms} or {other_rooms}"
+        ),
+        "fields": [
+            _field("applies_to", "applies_to", "selector", required=True),
+            _field("rooms", "rooms", "room_ids", required=True),
+            _field("other_rooms", "rooms", "other_room_ids", required=True),
+        ],
+        "default_hardness": "soft",
+        "default_weight": WEIGHT_SCALE["normal"],
+        "note": _t(
+            "Birden çok dersliğe bölünen sınavlar için: iki grup karıştırılmaz.",
+            "For exams split over several rooms: the two sets are not mixed.",
+        ),
+    },
+    {
+        "id": "prefer_days",
+        "topic": "times",
+        "kind": "day_preference",
+        "title": _t("Gün tercihi", "Prefer some weekdays"),
+        "sentence": _t("{applies_to} için tercih edilen günler: {days}", "Prefer {days} for {applies_to}"),
+        "fields": [
+            APPLIES_TO,
+            _field("days", "days", required=True),
+        ],
+        "default_hardness": "soft",
+        "default_weight": WEIGHT_SCALE["normal"],
+        "note": _t("Yalnızca günü serbest olan dersleri etkiler.", "Affects only classes whose day is free."),
+    },
+    {
         "id": "same_room_as",
         "topic": "rooms",
         "kind": "same_room_group",
@@ -587,7 +635,7 @@ async def copy_rules(session: AsyncSession, body: Any, user: User) -> dict[str, 
         params = {k: v for k, v in (r.params or {}).items() if not str(k).startswith("_")}
         reasons: list[str] = []
         fatal = False
-        room_ids = [int(x) for x in params.get("room_ids") or []] + (
+        room_ids = [int(x) for key in catalog.ROOM_LIST_PARAMS for x in params.get(key) or []] + (
             [int(params["room_id"])] if params.get("room_id") is not None else []
         )
         gone = [x for x in room_ids if x not in rooms or not rooms[x].is_bookable]
@@ -966,12 +1014,17 @@ async def _event_index(session: AsyncSession, ids: Iterable[int]) -> dict[int, d
     return out
 
 
+#: room lists of a rule and their names in a preset
+PORTABLE_ROOMS = {"room_ids": "room_codes", "other_room_ids": "other_room_codes"}
+
+
 async def to_portable(session: AsyncSession, params: dict[str, Any]) -> dict[str, Any]:
     """Ids -> names so a preset transfers across terms."""
     p = {k: v for k, v in (params or {}).items() if not str(k).startswith("_")}
     rooms = {r.id: r.code for r in (await session.execute(select(Room))).scalars()}
-    if "room_ids" in p:
-        p["room_codes"] = [rooms.get(int(r), f"#{r}") for r in p.pop("room_ids") or []]
+    for key, portable in PORTABLE_ROOMS.items():
+        if key in p:
+            p[portable] = [rooms.get(int(r), f"#{r}") for r in p.pop(key) or []]
     if "room_id" in p and p["room_id"] is not None:
         p["room_code"] = rooms.get(int(p.pop("room_id")), None)
     if "event_ids" in p:
@@ -1000,11 +1053,13 @@ async def from_portable(
     """Names -> ids in ``term_id``; returns (params, problems)."""
     p = dict(params or {})
     problems: list[str] = []
-    if "room_codes" in p:
-        codes = [str(c).replace(" ", "").upper() for c in p.pop("room_codes") or []]
+    for key, portable in PORTABLE_ROOMS.items():
+        if portable not in p:
+            continue
+        codes = [str(c).replace(" ", "").upper() for c in p.pop(portable) or []]
         found = {r.code: r.id for r in (await session.execute(select(Room).where(Room.code.in_(codes)))).scalars()}
         problems += [f"room {c} not found" for c in codes if c not in found]
-        p["room_ids"] = [found[c] for c in codes if c in found]
+        p[key] = [found[c] for c in codes if c in found]
     if "room_code" in p:
         code = str(p.pop("room_code") or "").replace(" ", "").upper()
         rid = (await session.execute(select(Room.id).where(Room.code == code))).scalar_one_or_none()

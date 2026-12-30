@@ -71,7 +71,7 @@ def _top(counter: Counter[str], n: int = 3) -> str:
 
 def reason_category(reason: str) -> str:
     """Planner-level category of a pruning reason string (so "not in the pinned room set (room_pin #6)"
-    ×9 collapses into one ``pin`` line): ``locked``, ``pin``, ``forbid``, ``tags``, ``capacity``,
+    ×9 collapses into one ``pin`` line): ``locked``, ``pin``, ``forbid``, ``reserved``, ``tags``, ``capacity``,
     ``blocked``, ``cohort``, ``instructor`` or the constraint kind named in the reason."""
     r = reason.casefold()
     if r.startswith("locked to another room"):
@@ -80,6 +80,8 @@ def reason_category(reason: str) -> str:
         return "pin"
     if "room_forbid" in r:
         return "forbid"
+    if "room_reserved_for" in r:
+        return "reserved"
     if "tag" in r:
         return "tags"
     if "capacity" in r:
@@ -1031,6 +1033,8 @@ def _suggest_from_reasons(prep: Prepared, e: Event, dom: EventDomain) -> list[st
         out.append("widen or remove the room pin")
     if "room_forbid" in kinds:
         out.append("remove the room ban for this event")
+    if "room_reserved_for" in kinds:
+        out.append("add this class to the reserved rooms' rule or make the rule soft")
     for k in ("building_preference", "evening_programs_in_buildings", "room_preference", "day_window", "room_closed"):
         if k in kinds:
             out.append(f"make the {k} rule soft or exempt this event")

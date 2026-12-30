@@ -139,3 +139,30 @@ async def test_section_edit_resolution(session, seed):
     assert e.changes.enrolment == 85 and e.changes.preferred_room_ids == [seed.rooms["A206"]]
     bad = resolve_section_edit(ctx, "exclude", section_edit("exclude", section_ids=[99999]))
     assert bad.status == "needs_review" and not bad.section_ids
+
+
+async def test_reserved_rooms_room_sets_and_weekdays_resolve(session, seed):
+    ctx = await load_term_context(session, seed.term_id)
+    a204, a206 = seed.rooms["A204"], seed.rooms["A206"]
+    psy = empty_selector(program_name="Psikoloji")
+    p = resolve_proposal(
+        ctx, proposal("room_reserved_for", selector=psy, params=empty_params(room_codes=["A 204", "A 206"]))
+    )
+    assert p.status == "ok", p.issues
+    assert p.params["room_ids"] == [a204, a206] and p.params.keys() & {"program", "programs", "cohorts"}
+    # "only for ..." without a "whom" would close the rooms to everyone: never ready to approve
+    nobody = resolve_proposal(ctx, proposal("room_reserved_for", params=empty_params(room_codes=["A 204"])))
+    assert nobody.status != "ok" and any("needs the classes it is about" in i for i in nobody.issues)
+
+    sets = {"room_codes": ["A 204"], "other_room_codes": ["A206"]}
+    p = resolve_proposal(ctx, proposal("room_sets", "soft", selector=psy, params=empty_params(**sets)))
+    assert p.status == "ok" and (p.params["room_ids"], p.params["other_room_ids"]) == ([a204], [a206])
+    for wrong in ([], ["Z 999"]):
+        bad = resolve_proposal(
+            ctx, proposal("room_sets", "soft", selector=psy, params=empty_params(**{**sets, "other_room_codes": wrong}))
+        )
+        assert bad.status != "ok" and any("other_room" in i for i in bad.issues)
+
+    p = resolve_proposal(ctx, proposal("day_preference", "soft", params=empty_params(days=[1, 2, 3, 4])))
+    assert p.status == "ok" and p.params == {"days": [1, 2, 3, 4]}
+    assert resolve_proposal(ctx, proposal("day_preference", "soft")).status != "ok"

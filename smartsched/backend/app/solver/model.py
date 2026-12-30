@@ -177,4 +177,7 @@ CONSTRAINT_KINDS_V1: tuple[str, ...] = (
     "room_closed",
     "day_window",
     "evening_programs_in_buildings",
+    "room_reserved_for",
+    "room_sets",
+    "day_preference",
 )

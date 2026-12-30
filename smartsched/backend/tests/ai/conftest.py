@@ -325,6 +325,7 @@ def empty_params(**kw: Any) -> dict[str, Any]:
         "last_n_weeks": 0,
         "amount": 0,
         "label": "",
+        "other_room_codes": [],
     }
     return {**base, **kw}
 

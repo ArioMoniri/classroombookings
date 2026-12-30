@@ -468,6 +468,7 @@ _EXCLUDED = {
     "locked": ("başka dersliğe kilitli", "locked to another room"),
     "pin": ("sabitlenen derslik değil", "not the pinned room"),
     "forbid": ("yasaklı", "banned"),
+    "reserved": ("başka derslere ayrılmış", "reserved for other classes"),
     "tags": ("özellik (PC, TIP ...) uymuyor", "tags (PC, TIP ...) do not match"),
     "blocked": ("takvimde kapalı", "blocked in the grid"),
 }

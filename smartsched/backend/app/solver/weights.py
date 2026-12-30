@@ -16,13 +16,17 @@ DEFAULT_WEIGHTS: dict[str, int] = {
     "room_pin": 20,
     "room_forbid": 20,
     "room_closed": 20,
+    "room_reserved_for": 20,
     # genuinely soft preferences
     "room_preference": 10,
     "building_preference": 5,
+    "room_sets": 10,
+    "day_preference": 5,
     # accepted learned suggestions (Phase 19, ``Constraint.params["learned"]``) rank below the explicit wishes
     # of this term (policy default Q7: learned 5 < explicit 10)
     "learned_room_preference": 5,
     "learned_building_preference": 2,
+    "learned_day_preference": 2,
     "min_capacity_waste": 1,
     "same_room_group": 8,
     "same_room_across_weeks": 8,

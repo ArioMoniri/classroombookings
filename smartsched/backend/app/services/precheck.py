@@ -237,12 +237,15 @@ def _rooms_fix(ctx: _Ctx, e: sm.Event, unlock: bool) -> dict[str, Any] | None:
 
 def _rule_relax_fixes(ctx: _Ctx, e: sm.Event, kinds: list[str]) -> list[dict[str, Any]]:
     from app.solver.constraints._common import select_events
+    from app.solver.constraints.room_reserved_for import outsiders
 
     out = []
     for c in ctx.din.inp.constraints:
         if c.id is None or not c.hard or c.kind not in kinds:
             continue
-        if e.id not in {x.id for x in select_events(ctx.din.inp, c.params)}:
+        inp = ctx.din.inp  # a reservation binds the classes it does not name
+        bound = outsiders(inp, c) if c.kind == "room_reserved_for" else select_events(inp, c.params)
+        if e.id not in {x.id for x in bound}:
             continue
         out.append(
             _fix(
@@ -412,6 +415,19 @@ def _from_diagnosis(ctx: _Ctx, d: sm.Diagnosis) -> dict[str, Any]:
                 f"{lab} için kurallardan sonra hiç derslik kalmadı ({why}).",
                 f"{lab} has no room left after the rules ({why}).",
             )
+            if "reserved" in (prm.get("excluded") or {}):
+                names = ", ".join(ctx.show(str(x.get("room"))) for x in prm.get("locked_rooms") or [])
+                message = (
+                    _t(
+                        f"{lab} {names} dersliğine kilitli ama bu derslik bir kuralla başka derslere ayrılmış.",
+                        f"{lab} is locked to {names}, but a rule reserves that room for other classes.",
+                    )
+                    if names
+                    else _t(
+                        f"{lab} için uygun dersliklerin hepsi kapalı ya da bir kuralla başka derslere ayrılmış.",
+                        f"Every suitable room for {lab} is closed or reserved for other classes by a rule.",
+                    )
+                )
             rf = _rooms_fix(ctx, e, unlock=e.locked is not None)
             if rf:
                 fixes.append(rf)

@@ -114,7 +114,8 @@ Weighted sum of penalty terms. `weight = base_weight(name) × Constraint.weight`
 (`Constraint.params["learned"]`) `learned_room_preference` 5 / `learned_building_preference` 2 (policy Q7:
 learned < explicit), `stability_room` 20,
 `stability_time` 30, `exam_gap` 10, `max_exams_per_day` 10, `day_window` 5,
-`evening_programs_in_buildings` 5, `peak_smoothing`, `exam_spread` and `seat_peak` 0 = off (see below), and 20–50 for the *softened*
+`evening_programs_in_buildings` 5, `room_sets` 10 per room outside the better set, `day_preference` 5
+(`learned_day_preference` 2), `peak_smoothing`, `exam_spread` and `seat_peak` 0 = off (see below), and 20–50 for the *softened*
 structural rules). The reported
 `objective_breakdown` and both scores are computed by `scoring.evaluate` on the extracted
 assignments, never read back from CP-SAT, so `solve()` and `validate()` agree by construction
@@ -220,6 +221,11 @@ finishes (was `TIMEOUT`); lock mode unchanged (603/608, `OPTIMAL`).
 `capacity`, `fixed_time`, `room_tags`, `room_pin`, `room_forbid` are hard by default and may be
 softened explicitly (`Constraint("capacity", {}, hard=False)` → seats short are penalised). Locked
 assignments always win (also over the request's fixed day/time — a lock is the planner's decision).
+
+`room_reserved_for` (`room_ids` + a selector of who may use them) keeps every other class out; hard by default, and a
+lock into a reserved room is reported, not kept silently.  Without a selector the rule is ignored: it would close the
+rooms to everyone.  `room_sets` (`room_ids` or `other_room_ids`) and `day_preference` (`days`; only classes whose day
+the solver chooses) are always soft.
 
 **Waived rules are always reported (P19-00c).** A built-in hard rule run as soft (for every event or a
 targeted set) is named on every result: `stats.waived_rules` (e.g. `["capacity"]`),

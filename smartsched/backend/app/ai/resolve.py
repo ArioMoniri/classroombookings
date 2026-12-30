@@ -530,11 +530,19 @@ def resolve_proposal(ctx: TermContext, raw: dict[str, Any]) -> ProposedConstrain
         issues.extend(f"room '{e.text}' not found" for e in ents if e.resolved_id is None)
 
     # --- kind-specific params ---------------------------------------------
-    if kind in ("room_pin", "room_forbid", "room_preference"):
+    if kind in ("room_pin", "room_forbid", "room_preference", "room_reserved_for", "room_sets"):
         if room_ids:
             params["room_ids"] = room_ids
         elif not mp.get("room_codes"):
             issues.append(f"{kind} needs at least one room")
+        if kind == "room_sets":
+            more = resolve_rooms(ctx, [str(c) for c in mp.get("other_room_codes") or []])
+            entities.extend(more)
+            if any(e.resolved_id is not None for e in more):
+                params["other_room_ids"] = [e.resolved_id for e in more if e.resolved_id is not None]
+    elif kind == "day_preference":
+        if days:
+            params["days"] = days
     elif kind == "room_closed":
         if room_ids:
             params["room_id"] = room_ids[0]

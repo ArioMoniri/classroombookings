@@ -72,6 +72,16 @@ describe("rule sentence model", () => {
 // recording bug: "No classes after" could be saved with neither time, a blank hard rule the pre-check
 // then reported as a clash. Every template is validated before "Add rule" is enabled.
 describe("template validation (builder save gate)", () => {
+  it("'only X may use this room' needs an X; a second room set is required too", () => {
+    const names = (id: string, params: Record<string, unknown>) => missingRequired(tpl(id), params, ctx).map((f) => f.name);
+    expect(names("rooms_reserved", { room_ids: [1] })).toEqual(["applies_to"]);
+    expect(names("rooms_reserved", { room_ids: [1], programs: ["Tıp"] })).toEqual([]);
+    expect(names("one_of_two_sets", { room_ids: [1], programs: ["Tıp"] })).toEqual(["other_rooms"]);
+    expect(names("prefer_days", { days: [1, 2] })).toEqual([]);
+    expect(plainSentence(tokens(tpl("rooms_reserved"), { room_ids: [1, 9], programs: ["Tıp"] }, ctx))).toBe("Only Tıp may use A 204, A 206");
+    expect(plainSentence(tokens(tpl("one_of_two_sets"), { room_ids: [1], other_room_ids: [9], programs: ["Tıp"] }, ctx))).toBe("Tıp: either A 204 or A 206");
+  });
+
   const codes = (id: string, params: Record<string, unknown>) => templateIssues(tpl(id), params, ctx).map((i) => `${i.code}${i.field ? `:${i.field.name}` : ""}`);
 
   it("no classes after: needs a latest or an earliest time, in the right order", () => {
