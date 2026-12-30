@@ -136,14 +136,14 @@ function CoordinatorConsole({ canEdit }: { canEdit: boolean }) {
   const { t, locale, n } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const router = useRouter();
+  const params = useSearchParams();
+  const reduce = useReduce();
+  const mobile = useTouchList();
   // FL-R19-ADM-001: the row leaves with this page; the person's name takes the focus
   const openPerson = (id: number) => {
     router.push(`/moderation/people/${id}`);
     focusPageHeading(8000, { afterNavigation: true });
   };
-  const params = useSearchParams();
-  const reduce = useReduce();
-  const mobile = useTouchList();
   const phone = usePhone();
   const tab = parseTab(params.get("tab"));
   const { term, termId } = useTermContext();
