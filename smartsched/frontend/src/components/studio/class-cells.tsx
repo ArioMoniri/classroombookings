@@ -1,7 +1,7 @@
 "use client";
 
 import { Lock, LockOpen, RotateCcw } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { NativeSelect } from "@/components/common/native-select";
 import { Button, IconButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,6 @@ import { PERIODS, dayName } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { SlotEditor } from "./slot-picker";
 import { patchFor, weeksLabel } from "./bulk-change";
-import { focusSoon } from "./focus-after";
 import { changedIn, type FieldGroup } from "./use-class-edit";
 import { useMe } from "@/lib/api/hooks";
 import type { RoomNeed } from "@/lib/api/wave1";
@@ -41,21 +40,39 @@ export function dayTimeLabel(r: ClassRow, locale: string, noTime: string, anyTim
   return `${day ? dayName(day, locale, "short") : "—"} P${r.start_period}–P${r.end_period} · ${a?.start ?? ""}–${b?.end ?? ""}`;
 }
 
-/** Wraps an editable cell: amber underline + "↺" when it differs from the imported file. */
+/**
+ * Wraps an editable cell: amber underline + "↺" when it differs from the imported file. The two wrappers are always
+ * there (`contents` while nothing differs): the first change must not remount the cell that was just edited, its focus
+ * would fall to <body> (#74). "↺" leaves with its click, so the focus goes to the cell it belonged to.
+ */
 export function ChangedMark({ row, group, onRevert, children }: { row: ClassRow; group: FieldGroup; onRevert: (fields: string[]) => void; children: ReactNode }) {
   const { t } = useI18n();
+  const cell = useRef<HTMLSpanElement>(null);
   const changed = changedIn(row, group);
-  if (!changed.length) return <>{children}</>;
+  const on = changed.length > 0;
   const imported = changed.map((c) => (Array.isArray(c.imported) ? c.imported.join(", ") : String(c.imported ?? "—"))).join(" · ");
   return (
-    <span className="inline-flex max-w-full items-center gap-1">
-      <span className="border-b-2 border-status-warning-border" title={t("studio.classes.changedFrom", { value: imported })}>
+    <span className={on ? "inline-flex max-w-full items-center gap-1" : "contents"}>
+      <span ref={cell} className={on ? "border-b-2 border-status-warning-border" : "contents"} title={on ? t("studio.classes.changedFrom", { value: imported }) : undefined}>
         {children}
-        <span className="sr-only">, {t("studio.classes.changedFrom", { value: imported })}</span>
+        {on ? <span className="sr-only">, {t("studio.classes.changedFrom", { value: imported })}</span> : null}
       </span>
-      <IconButton size="xs" shape="rect" onClick={() => onRevert(changed.map((c) => c.field))} className="text-status-warning-fg hover:bg-status-warning" label={t("studio.classes.revertField", { field: t(`studio.classes.col.${group}`) })} data-testid="revert-field">
-        <RotateCcw className="size-3" aria-hidden />
-      </IconButton>
+      {on ? (
+        <IconButton
+          size="xs"
+          shape="rect"
+          onClick={() => {
+            // an exam's cell has no control of its own: its row
+            (cell.current?.querySelector<HTMLElement>("button, select, input") ?? cell.current?.closest("tr"))?.focus();
+            onRevert(changed.map((c) => c.field));
+          }}
+          className="text-status-warning-fg hover:bg-status-warning"
+          label={t("studio.classes.revertField", { field: t(`studio.classes.col.${group}`) })}
+          data-testid="revert-field"
+        >
+          <RotateCcw className="size-3" aria-hidden />
+        </IconButton>
+      ) : null}
     </span>
   );
 }
@@ -64,9 +81,17 @@ export function StudentsCell({ row, onSave, warning }: { row: ClassRow; onSave: 
   const { t, n } = useI18n();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(String(row.enrolment ?? ""));
-  // the input unmounts on save, so Enter left focus on <body> (round-3 #74, U-07): the cell's button takes it back
-  // when nothing else got it; a Tab-away save keeps the place the user moved to
+  // the input leaves on Enter and Escape and the focus with it (#74, U-07): the cell's button takes it in that same
+  // commit (two frames later could be a quarter of a second while the list renders); a Tab-away save keeps the place
+  // the user moved to
   const cellId = `students-cell-${row.id}`;
+  const cell = useRef<HTMLButtonElement>(null);
+  const back = useRef(false);
+  useLayoutEffect(() => {
+    if (editing || !back.current) return;
+    back.current = false;
+    cell.current?.focus();
+  }, [editing]);
   if (editing)
     return (
       <Input
@@ -80,17 +105,23 @@ export function StudentsCell({ row, onSave, warning }: { row: ClassRow; onSave: 
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
           e.stopPropagation();
-          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Enter") {
+            // the button has the focus before the key press is over: without this the press would click it, and the
+            // cell would open again
+            e.preventDefault();
+            back.current = true;
+            e.currentTarget.blur();
+          }
           if (e.key === "Escape") {
+            back.current = true;
             setValue(String(row.enrolment ?? ""));
             setEditing(false);
           }
         }}
-        onBlur={(e) => {
+        onBlur={() => {
           setEditing(false);
           const v = value.trim() === "" ? null : Number(value);
           if (v !== row.enrolment && (v === null || Number.isFinite(v))) onSave({ enrolment: v });
-          focusSoon(null, cellId, e.currentTarget);
         }}
         data-testid="students-input"
       />
@@ -98,6 +129,7 @@ export function StudentsCell({ row, onSave, warning }: { row: ClassRow; onSave: 
   return (
     <span className="inline-flex flex-col">
       <BareButton
+        ref={cell}
         id={cellId}
         className="rounded px-1 text-right tabular-nums hover:bg-fill-2"
         onClick={() => {
@@ -344,9 +376,26 @@ export function PinCell({ row, pin, unlocked, roomCode, rooms, onPin, onUnpin, o
   const small = room !== null && hidden.some((r) => r.id === room) && !row.definitive_room_ids.includes(room);
   const why = small ? reason.trim() : "";
   const reasonId = useId();
+  // the cell stays mounted, so every opening starts from the pin as it is now (the `p` key opens it from outside)
+  const reset = () => {
+    setRoom(initialRoom);
+    setReason(pin?.reason ?? "");
+    setShowSmall(false);
+  };
+  const [was, setWas] = useState(open);
+  if (was !== open) {
+    setWas(open);
+    if (open) reset();
+  }
   const label = pin ? (pin.room_ids.length ? pin.room_ids.map(roomCode).join(", ") : pin.day ? `${dayName(pin.day, locale, "short")} P${pin.start_period ?? ""}` : t("studio.pin.pinned")) : null;
   return (
-    <AdaptivePopover open={open} onOpenChange={onOpenChange}>
+    <AdaptivePopover
+      open={open}
+      onOpenChange={(o) => {
+        if (o) reset();
+        onOpenChange?.(o);
+      }}
+    >
       <AdaptiveTrigger render={<BareButton className={cn("inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center", pin ? "bg-status-locked text-status-locked-fg" : "text-label-2 hover:bg-fill-2")} aria-label={pin ? t("studio.pin.pinnedTo", { where: label ?? "" }) : unlocked ? t("studio.pin.unlockedHint") : t("studio.pin.title")} data-testid="pin-button" data-unlocked={!pin && unlocked ? "true" : undefined} />}>
         {pin ? <Lock className="size-3.5" aria-hidden /> : <LockOpen className="size-3.5" aria-hidden />}
         {label ? <span className="max-w-24 truncate">{label}</span> : unlocked ? <span className="max-w-24 truncate">{t("studio.pin.unlocked")}</span> : null}

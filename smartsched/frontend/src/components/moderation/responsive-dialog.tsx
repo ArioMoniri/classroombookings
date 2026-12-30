@@ -13,12 +13,12 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { cn } from "@/lib/utils";
 import { usePhone } from "./use-media";
 
-export function ResponsiveDialog({ open, onOpenChange, title, description, children, footer, alert = false, initialFocus, className, testId }: { open: boolean; onOpenChange: (v: boolean) => void; title: ReactNode; description?: ReactNode; children?: ReactNode; footer: ReactNode; alert?: boolean; initialFocus?: RefObject<HTMLElement | null>; className?: string; testId?: string }) {
+export function ResponsiveDialog({ open, onOpenChange, title, description, children, footer, alert = false, initialFocus, finalFocus, className, testId }: { open: boolean; onOpenChange: (v: boolean) => void; title: ReactNode; description?: ReactNode; children?: ReactNode; footer: ReactNode; alert?: boolean; initialFocus?: RefObject<HTMLElement | null>; /** where the focus goes on close (`true`: the control that opened it), for a trigger that leaves with its row */ finalFocus?: () => HTMLElement | true; className?: string; testId?: string }) {
   const phone = usePhone();
   if (phone) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="bottom" role={alert ? "alertdialog" : "dialog"} initialFocus={initialFocus} className={cn("gap-3 overflow-y-auto p-5", className)} data-testid={testId} data-variant="sheet">
+        <SheetContent side="bottom" role={alert ? "alertdialog" : "dialog"} initialFocus={initialFocus} finalFocus={finalFocus} className={cn("gap-3 overflow-y-auto p-5", className)} data-testid={testId} data-variant="sheet">
           <SheetHeader className="p-0">
             <SheetTitle>{title}</SheetTitle>
             {description ? <SheetDescription>{description}</SheetDescription> : null}
@@ -31,7 +31,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, child
   }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent role={alert ? "alertdialog" : "dialog"} initialFocus={initialFocus} className={cn("sm:max-w-lg", className)} data-testid={testId} data-variant="dialog">
+      <DialogContent role={alert ? "alertdialog" : "dialog"} initialFocus={initialFocus} finalFocus={finalFocus} className={cn("sm:max-w-lg", className)} data-testid={testId} data-variant="dialog">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}

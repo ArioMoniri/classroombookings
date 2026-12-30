@@ -150,7 +150,9 @@ export function PersonProfile({ instructorId }: { instructorId: number }) {
           <SuggestionList termId={current.term_id} personId={instructorId} canAct={canEdit} surface="moderation" />
         ) : (
           <>
-            {canView && current && openSugg > 0 ? <SuggestionList termId={current.term_id} personId={instructorId} canAct={canEdit} surface="moderation" max={2} compact /> : null}
+            {/* not only while a suggestion is open (#115): the list hides itself when it has nothing to show, and after the
+                last decision it still holds the receipt with "Geri al" */}
+            {canView && current && sugg.data ? <SuggestionList termId={current.term_id} personId={instructorId} canAct={canEdit} surface="moderation" max={2} compact /> : null}
             <RequestTimeline terms={terms} canEdit={canEdit} />
           </>
         )}
