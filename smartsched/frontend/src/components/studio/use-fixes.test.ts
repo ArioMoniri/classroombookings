@@ -1,9 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook } from "@testing-library/react";
+import { createElement, type ReactNode } from "react";
 import { api } from "@/lib/api/endpoints";
-import type { ClassRow, Fix } from "@/lib/api/studio-schemas";
-import { classChange, fixScopeKey } from "./use-fixes";
+import type { ClassRow, Fix, PrecheckItem } from "@/lib/api/studio-schemas";
+import { classChange, fixScopeKey, useApplyFix } from "./use-fixes";
 
-afterEach(() => vi.unstubAllGlobals());
+const studio = vi.hoisted(() => ({ ctx: {} as Record<string, unknown> }));
+vi.mock("./studio-context", () => ({ useStudio: () => studio.ctx }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("pre-check fixes (Review follow-ups: version guard, applied.scope)", () => {
   it("sends the draft version the fix was chosen on, so a stale draft answers 409", async () => {
@@ -14,6 +23,27 @@ describe("pre-check fixes (Review follow-ups: version guard, applied.scope)", ()
     }));
     await api.studio.applyFix(3, "COURSE", "item-1", "exclude", { version: 17 }).catch(() => undefined);
     expect(bodies[0]).toEqual({ item_id: "item-1", option: "exclude", version: 17, write_through: false, confirm: false });
+  });
+
+  it("sends the version of the fresh pre-check when the fix is done again after an undo", async () => {
+    const item = { id: "item-1" } as PrecheckItem;
+    const fix = { option: "exclude", label: { tr: "Dışarıda bırak", en: "Leave out" }, action: { type: "exclude", payload: {} } } as unknown as Fix;
+    let redo: (() => Promise<void>) | undefined;
+    const state = {
+      studio: { local: {}, server: { version: 17 } },
+      setPrecheck: vi.fn(),
+      record: (r: { redo: () => Promise<void> }) => {
+        redo = r.redo;
+      },
+    };
+    studio.ctx = { termId: 3, kind: "COURSE", store: { getState: () => state }, dispatch: vi.fn(), flush: vi.fn(), refresh: vi.fn(), classes: [] };
+    const applied = vi.spyOn(api.studio, "applyFix").mockResolvedValue({ applied: { scope: "draft" }, draft: {}, precheck: {} } as never);
+    vi.spyOn(api.studio, "precheck").mockResolvedValue({ version: 21, items: [item] } as never);
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: new QueryClient() }, children);
+    const { result } = renderHook(() => useApplyFix(), { wrapper });
+    await act(async () => void (await result.current.apply(item, fix)));
+    await act(async () => void (await redo?.()));
+    expect(applied.mock.calls.map((c) => c[4])).toEqual([{ version: 17 }, { version: 21 }]);
   });
 
   it("names where the fix landed: this draft or the term's data", () => {

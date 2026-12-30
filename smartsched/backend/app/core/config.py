@@ -91,6 +91,10 @@ class Settings(BaseSettings):
     #: are built from it unless the admin setting integrations.public_url overrides it
     public_url: str | None = None
 
+    #: webhook targets inside the server's own network the operator allows (``activepieces, n8n:5678``; docs/deploy/
+    #: calendar-oauth.md). Empty: none. Cloud metadata and link-local addresses stay refused (services/webhooks.py)
+    webhook_allowed_hosts: str = ""
+
     admin_email: str | None = None
     admin_password: str | None = None
 

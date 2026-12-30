@@ -2,8 +2,10 @@
 
 Signed-in user:
 
-* ``GET  /me/privacy`` -- current notice (my language, else Turkish), ``needs_ack``, my consents, my requests;
-* ``POST /me/privacy/ack`` ``{notice_id}``;
+* ``GET  /me/privacy`` -- current notice (my language, else Turkish), ``needs_ack``, ``postponed``, my consents,
+  my requests;
+* ``POST /me/privacy/ack`` ``{notice_id}``; ``POST /me/privacy/later`` ``{notice_id}`` (``setup.settings``: not asked
+  again for a day);
 * ``POST /me/consents/{purpose}`` / ``DELETE /me/consents/{purpose}`` (``sms``, ``photo``, ``calendar_sync``,
   ``ai_personal``);
 * ``POST /me/data-requests`` ``{kind: export|erase|rectify|info, note}``; ``GET /me/data-requests``;
@@ -94,6 +96,8 @@ async def my_privacy(db: DB, user: CurrentUser) -> dict[str, Any]:
     return {
         "notice": svc.notice_out(notice) if notice else None,
         "needs_ack": await svc.needs_ack(db, user),
+        # an administrator pressed "Daha sonra" for this notice within the last day, on any device
+        "postponed": await svc.notice_postponed(db, user, notice),
         "consents": await svc.consents_of(db, user.id),
         "requests": [svc.dsr_out(r) for r in await svc.mine(db, user)],
         "due_days": svc.DUE_DAYS,
@@ -111,6 +115,17 @@ async def ack_notice(body: AckIn, db: DB, user: CurrentUser) -> dict[str, Any]:
         raise _err(exc) from exc
     await db.commit()
     return {"notice_id": row.notice_id, "acked_at": row.acked_at.isoformat()}
+
+
+@me_router.post("/privacy/later")
+async def postpone_notice(body: AckIn, db: DB, user: SettingsAdmin) -> dict[str, Any]:
+    """Only who writes and publishes the notice may put it off (one day); everybody else reads it now."""
+    try:
+        until = await svc.postpone_notice(db, user, body.notice_id)
+    except svc.KvkkError as exc:
+        raise _err(exc) from exc
+    await db.commit()
+    return {"notice_id": body.notice_id, "until": until.isoformat()}
 
 
 @me_router.post("/consents/{purpose}")

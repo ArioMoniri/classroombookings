@@ -71,7 +71,7 @@ async def login(body: LoginIn, db: DB, request: Request) -> TokenOut:
     from app.core import ratelimit
 
     address = request.client.host if request.client else "?"
-    wait = ratelimit.retry_after(address, body.identifier)
+    wait = await ratelimit.retry_after(db, address, body.identifier)
     if wait:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
@@ -82,9 +82,9 @@ async def login(body: LoginIn, db: DB, request: Request) -> TokenOut:
         out = await _login(body, db, request.headers.get("x-trusted-device"))
     except HTTPException as exc:
         if exc.status_code == status.HTTP_401_UNAUTHORIZED:
-            ratelimit.failure(address, body.identifier)
+            await ratelimit.failure(db, address, body.identifier)
         raise
-    ratelimit.success(address, body.identifier)
+    await ratelimit.success(db, address, body.identifier)
     return out
 
 
@@ -97,7 +97,7 @@ async def _login(body: LoginIn, db: DB, trusted_device: str | None = None) -> To
         if res.ok and res.user is not None:
             user, method = res.user, "ldap"
         elif "user_not_enabled" in res.errors:
-            _spend_hash_time(body.password)  # the directory answers before any bind for a disabled account
+            _spend_hash_time(body.password)  # as after a rejected bind
             raise await _refuse_disabled(db, await find_login_user(db, ident), "ldap")
         elif not res.connection_error:
             ldap_rejected = True

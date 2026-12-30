@@ -24,7 +24,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from weakref import WeakKeyDictionary
 
-from sqlalchemy import delete, event, exists, or_, select, text
+from sqlalchemy import delete, exists, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import rls
@@ -588,25 +588,12 @@ async def sweep_once() -> dict[str, int]:
 
 def kick_after_commit(session: AsyncSession) -> None:
     """Run the sweep on the integrations queue once the caller's transaction commits."""
-    sync = session.sync_session
-    if sync.info.get(JOB_KEY):
-        return
-    sync.info[JOB_KEY] = True
+    from app.workers import integrations as worker
 
     async def job() -> None:
         await sweep_once()
 
-    def after_commit(s: Any) -> None:
-        from app.workers import integrations as worker
-
-        if s.info.pop(JOB_KEY, None):
-            worker.run_detached(job, JOB_KEY)
-
-    def after_rollback(s: Any, _previous: Any = None) -> None:
-        s.info.pop(JOB_KEY, None)
-
-    event.listen(sync, "after_commit", after_commit, once=True)
-    event.listen(sync, "after_soft_rollback", after_rollback, once=True)
+    worker.after_commit(session, JOB_KEY, lambda: worker.run_detached(job, JOB_KEY))
 
 
 async def on_domain_event(session: AsyncSession, _ev: events.DomainEvent) -> None:

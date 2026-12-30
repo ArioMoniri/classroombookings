@@ -203,6 +203,35 @@ async def test_history_shows_planner_edits_and_linked_bookings(real: dict[str, A
     assert any(e.get("action") == "meeting_request.update" for e in it["planner_edits"])
 
 
+async def test_history_shows_what_was_done_to_the_class_on_the_timetable(real: dict[str, Any]) -> None:
+    """ROADMAP P19-02 follow-up: the locks (and moves) of the request's class, one entry per action although the
+    timetable has one row per week; the work on another class and on a copy nobody published stays out."""
+    from app.models import Assignment
+
+    c, h, rid, run_id = real["client"], real["admin"], real["phy102"], real["run_id"]
+    async with dbmod.get_session_factory()() as s:
+        mine = await s.scalars(
+            select(Assignment.id).where(Assignment.run_id == run_id, Assignment.meeting_request_id == rid)
+        )
+        ids = list(mine)
+        q = select(Assignment.id).where(Assignment.run_id == run_id, Assignment.meeting_request_id == real["phar240"])
+        other = list(await s.scalars(q))
+    assert ids and other
+    for locked, which in ((True, ids), (False, ids), (True, other)):
+        r = await c.post(
+            f"/api/v1/runs/{run_id}/assignments/bulk-lock", json={"ids": which, "locked": locked}, headers=h
+        )
+        assert r.status_code == 200, r.text
+    async with dbmod.get_session_factory()() as s:  # a draft made from the published timetable
+        s.add(ScheduleRun(term_id=real["term_id"], horizon="WEEK", status="FEASIBLE", parent_run_id=run_id))
+        await s.commit()
+    r = await c.get(f"/api/v1/moderation/people/{real['ins_phy102']}/history?terms=2026-BAHAR", headers=h)
+    edits = [e for e in _item(r.json()["terms"][0]["items"], rid)["planner_edits"] if e.get("entity") == "assignment"]
+    changed = [e["action"] for e in edits]
+    assert changed[-1] == "assignment.unlock" and set(changed) <= {"assignment.lock", "assignment.unlock"}, edits
+    assert len(edits) == len(changed) <= 2 and edits[-1]["after"] == {"is_locked": False} and edits[-1]["actor"]
+
+
 async def test_people_rows_rate_badge_and_search(real: dict[str, Any]) -> None:
     c, h = real["client"], real["admin"]
     r = await c.get(f"/api/v1/terms/{real['term_id']}/moderation/people", headers=h)

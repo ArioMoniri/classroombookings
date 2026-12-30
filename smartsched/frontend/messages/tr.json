@@ -2890,6 +2890,7 @@
       "mapping": "Sütun eşleme",
       "merge": "Aynı kayıt mı?",
       "person_merge": "Aynı kişi mi? (öğretim elemanları)",
+      "class_match": "Aynı ders mi? (elle girilenler)",
       "issue": "Bulgular",
       "rule": "Kural önerileri",
       "rule_text": "Kural metinleri (yapay zekâ gerekir)",

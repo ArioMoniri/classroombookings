@@ -368,7 +368,9 @@ def localize_item(item: dict[str, Any], lang: str | None) -> dict[str, Any]:
     """A review item with its title (and an issue's severity) for ``lang``; the English stays in ``title_en``."""
     if (lang or "").lower()[:2] != "tr":
         return item
-    title_tr = item.get("title_tr") if item.get("kind") == "person_merge" else None  # the matcher's own Turkish
+    title_tr = (
+        item.get("title_tr") if item.get("kind") in ("person_merge", "class_match") else None
+    )  # their own Turkish
     out = {**item, "title_en": item.get("title"), "title": title_tr or localize(item.get("title"), lang)}
     if isinstance(item.get("severity"), str):
         out["severity_label"] = SEVERITY_TR.get(item["severity"], item["severity"])
