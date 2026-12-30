@@ -39,7 +39,6 @@ COMPARABLE = frozenset({"OPTIMAL", "FEASIBLE", "FEASIBLE_PARTIAL", "INFEASIBLE"}
 MAX_ITEMS = 2000
 
 # the moderation module's read helpers (read-only; one placement rule for the diff and the comparison)
-_cell_set = mod._cell_set  # noqa: SLF001
 _place_out = mod._place_out  # noqa: SLF001
 _in_horizon = mod._in_horizon  # noqa: SLF001
 
@@ -243,6 +242,7 @@ def _classify(
     only_a: list[dict[str, Any]] = []
     only_b: list[dict[str, Any]] = []
     unchanged = neither = 0
+    weeks = mod.common_weeks(rows_a, rows_b)
     by_change: Counter[str] = Counter()
     for rid in keys:
         ra, rb = list(rows_a.get(rid, [])), list(rows_b.get(rid, []))
@@ -257,7 +257,7 @@ def _classify(
         if pa is None:
             only_b.append({**base, "a": None, "b": _place_out(pb, rooms)})
             continue
-        if _cell_set(ra) == _cell_set(rb):
+        if mod.same_cells(ra, rb, weeks):
             unchanged += 1
             continue
         da = sorted({x.date.isoformat() for x in ra if x.date})

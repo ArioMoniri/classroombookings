@@ -33,7 +33,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Any
@@ -417,10 +417,22 @@ def place_of(rows: list[Assignment]) -> Place | None:
             if r not in rids:
                 rids.append(r)
     weeks = sorted({int(w) for a in rows for w in (a.weeks or ([a.week] if a.week else []))})
+    start, end = first.start_period, first.end_period
+    beside = sorted(  # an imported board stores a lesson as one row per period
+        (a.start_period, a.end_period)
+        for a in rows
+        if a.day == first.day and a.week == first.week and a.room_ids == first.room_ids
+    )
+    for lo, hi in beside:  # upwards in one pass: sorted by start
+        if lo <= end + 1 and hi > end and lo > start:
+            end = hi
+    for lo, hi in reversed(beside):
+        if hi >= start - 1 and lo < start:
+            start = lo
     return Place(
         first.day,
-        first.start_period,
-        first.end_period,
+        start,
+        end,
         tuple(rids),
         tuple(weeks),
         all(a.is_locked for a in rows),
@@ -1872,10 +1884,11 @@ async def publish_changes(
     after = await load_term(session, term, run, rooms=rooms)
     before = await load_term(session, term, previous, rooms=rooms) if previous is not None else None
     out: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    weeks = common_weeks(before.rows_by_mr, after.rows_by_mr) if before is not None else set()
     for mr in after.meetings:
         new_rows = after.rows_by_mr.get(mr.id, [])
         old_rows = before.rows_by_mr.get(mr.id, []) if before is not None else []
-        if before is not None and _cell_set(new_rows) == _cell_set(old_rows):
+        if same_cells(old_rows, new_rows, weeks):
             continue
         np_, op = place_of(new_rows), place_of(old_rows)
         if np_ is None and op is None:
@@ -2480,11 +2493,36 @@ def enqueue_resolve(run_id: int) -> None:
 # ------------------------------------------------------------------------------------------- diff (M3)
 
 
-def _cell_set(rows: list[Assignment]) -> frozenset[tuple[int, int, int, tuple[int, ...], tuple[int, ...]]]:
+Cells = frozenset[tuple[int, int, int, tuple[int, ...]]]
+
+
+def _weeks_of(a: Assignment) -> list[int]:
+    return _ints(a.weeks) or [int(a.week or 0)]
+
+
+def _cell_set(rows: Iterable[Assignment], weeks: Set[int]) -> Cells:
+    """Week by week and period by period, only in ``weeks`` (:func:`common_weeks`): an imported board has one row per
+    period and week, often only for the first weeks, and a solver run one row for the whole term. Compared row by row,
+    443 classes of a re-solved Güz board had "moved" when 49 had."""
     return frozenset(
-        (a.day, a.start_period, a.end_period, tuple(sorted(_ints(a.room_ids))), tuple(sorted(_ints(a.weeks))))
+        (w, a.day, p, tuple(sorted(_ints(a.room_ids))))
         for a in rows
+        for w in _weeks_of(a)
+        if w in weeks
+        for p in range(a.start_period, a.end_period + 1)
     )
+
+
+def same_cells(a: Iterable[Assignment], b: Iterable[Assignment], weeks: Set[int]) -> bool:
+    """The class is where it was; two plans that share none of its weeks say nothing about that."""
+    ca = _cell_set(a, weeks)
+    return bool(ca) and ca == _cell_set(b, weeks)
+
+
+def common_weeks(a: Mapping[int, list[Assignment]], b: Mapping[int, list[Assignment]]) -> set[int]:
+    """The weeks both plans say something about (0 = a row without a week)."""
+    wa, wb = ({w for rows in plan.values() for r in rows for w in _weeks_of(r)} for plan in (a, b))
+    return wa & wb
 
 
 def _touch(a: Place, b: Place, ma: MeetingRequest, mb: MeetingRequest) -> str | None:
@@ -2577,9 +2615,14 @@ async def resolve_diff(session: AsyncSession, child: ScheduleRun, compare_to: in
     rep = st.get("repair") or {}
     head_of = {m: h for h, ms in members_of.items() for m in ms}
     labels_by_mr = {mr.id: label_of(mr) for mr in after.meetings}
+    weeks = common_weeks(before.rows_by_mr, after.rows_by_mr)
+    old_cells: dict[int, Cells] = {}
+    new_cells: dict[int, Cells] = {}
     old_place: dict[int, Place | None] = {}
     new_place: dict[int, Place | None] = {}
     for mr in in_scope:
+        old_cells[mr.id] = _cell_set(before.rows_by_mr.get(mr.id, []), weeks)
+        new_cells[mr.id] = _cell_set(after.rows_by_mr.get(mr.id, []), weeks)
         b_rows, a_rows = before.rows_by_mr.get(mr.id, []), after.rows_by_mr.get(mr.id, [])
         old_place[mr.id], new_place[mr.id] = place_of(b_rows), place_of(a_rows)
     for mr in in_scope:
@@ -2627,13 +2670,13 @@ async def resolve_diff(session: AsyncSession, child: ScheduleRun, compare_to: in
         if op is None:
             newly.append({**base_item, "to": _place_out(np_, rooms)})
             continue
-        if _cell_set(b_rows) == _cell_set(a_rows):
+        if old_cells[mr.id] and old_cells[mr.id] == new_cells[mr.id]:
             unchanged += 1
             continue
         causes: list[dict[str, Any]] = []
         if mr.id in changed:
             causes.append({"code": "changed", "text": _t("Değiştirilen talep", "Edited request")})
-        elif _cell_set(b_rows) < _cell_set(a_rows):
+        elif old_cells[mr.id] and old_cells[mr.id] < new_cells[mr.id]:
             # every published cell is kept and weeks it had no room in are placed now (a partially placed class
             # completed by the re-solve): not a move away from anything
             causes.append(
@@ -2649,7 +2692,7 @@ async def resolve_diff(session: AsyncSession, child: ScheduleRun, compare_to: in
             for oid, other_new in new_place.items():
                 if oid == mr.id or other_new is None:
                     continue
-                if old_place.get(oid) == other_new:
+                if old_cells[oid] == new_cells[oid]:
                     continue  # the other class did not move: it is no cause
                 why = _touch(op, other_new, mr, by_mr[oid])
                 if why:
