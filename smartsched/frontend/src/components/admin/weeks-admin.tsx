@@ -4,6 +4,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { crbs, crbsError, useCrbsMutation, useTimetableWeeks, type TimetableWeek } from "@/lib/api/crbs";
@@ -109,10 +110,9 @@ function WeekForm({ week, onDone }: { week: TimetableWeek | null; onDone: () => 
             {t("crbs.common.cancel")}
           </Button>
         ) : null}
-        <Button type="submit" disabled={!name.trim() || save.isPending}>
-          {week ? null : <Plus aria-hidden />}
+        <BusyButton type="submit" disabled={!name.trim()} busy={save.isPending} busyLabel={week ? t("busy.saving") : t("busy.adding")} icon={week ? null : <Plus aria-hidden />}>
           {week ? t("crbs.common.save") : t("crbs.common.add")}
-        </Button>
+        </BusyButton>
       </div>
       <Field label={t("crbs.icons.label")} htmlFor={`wk-icon-${week?.id ?? "new"}`} className="sm:col-span-3">
         <IconPicker id={`wk-icon-${week?.id ?? "new"}`} value={icon} onChange={setIcon} />

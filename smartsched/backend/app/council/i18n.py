@@ -252,6 +252,8 @@ _r(
 _r(r"only the first (?P<n>\d+) parts of the rule text were analysed", "kural metninin yalnız ilk {n} parçası incelendi")
 # --- the job's phase ---------------------------------------------------------------------------------------
 _r(r"file (?P<i>\d+)/(?P<n>\d+): (?P<f>.*)", "dosya {i}/{n}: {f}")
+_r(r"queued", "sırada")
+_r(r"starting", "başlıyor")
 _r(r"cross-file: reconcile, plan, rules, critic", "tüm dosyalar: eşleştirme, dönem planı, kurallar, denetim")
 _r(r"re-reading (?P<n>\d+) file\(s\) with the reviewed mapping", "{n} dosya, onaylanan eşlemeyle yeniden okunuyor")
 # --- critic findings ---------------------------------------------------------------------------------------
