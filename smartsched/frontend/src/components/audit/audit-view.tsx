@@ -26,6 +26,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ACTION_PREFIXES, ACTION_SENTENCES, ARCHIVED_KINDS, archivedCounts, auditQuery, auditReason, auditSubject, auditTail, canUndo, dedupeOptions, diffRows, diffValueText, emptyAuditFilters, ENTITY_ALIASES, ENTITY_TYPES, fieldLabel, isProgramUndo, undoBlockers, undoReasons, type AuditFilterForm } from "./audit-model";
 import { BareButton } from "@/components/shell/bare-button";
+import { focusAfter } from "@/components/bookings/focus-after";
 import { DateField } from "@/components/ui/date-field";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
@@ -41,6 +42,13 @@ export function AuditView() {
   const log = useAuditLog(query);
   const users = useUserSearch({ limit: 500, sort: "displayname" }, can("setup.users"));
   const items = log.data?.pages.flatMap((p) => p.items) ?? [];
+  /** The last page takes the button away: the first row it brought gets the focus, not <body> (motion audit §1, re-run) */
+  const loadMore = async () => {
+    const seen = items.length;
+    const res = await log.fetchNextPage();
+    const first = res.hasNextPage ? undefined : res.data?.pages.flatMap((p) => p.items)[seen];
+    if (first) focusAfter([`[data-testid="audit-event-${first.id}"] button`], 0);
+  };
   const set = <K extends keyof AuditFilterForm>(k: K, v: AuditFilterForm[K]) => setDraft((p) => ({ ...p, [k]: v }));
   const exportHref = wave1.audit.exportUrl({ from: query.from, to: query.to, entity_type: query.entity_type });
   const [undoing, setUndoing] = useState<AuditEvent | null>(null);
@@ -251,7 +259,7 @@ export function AuditView() {
         )}
       </Card>
       {log.hasNextPage ? (
-        <Button variant="outline" className="self-center" busy={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()} data-testid="audit-more">
+        <Button variant="outline" className="self-center" busy={log.isFetchingNextPage} onClick={() => void loadMore()} data-testid="audit-more">
           <BusyLabel busy={log.isFetchingNextPage} label={t("busy.loading")} icon={<ChevronDown aria-hidden />}>
           {t("wave1.audit.more")}</BusyLabel>
         </Button>

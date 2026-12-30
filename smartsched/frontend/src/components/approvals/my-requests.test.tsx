@@ -6,8 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dateFormatter } from "@/components/bookings/date-format";
 import { I18nProvider } from "@/lib/i18n/provider";
 
-const state = vi.hoisted(() => ({ rows: [] as unknown[], withdraw: vi.fn(), withdrawGroup: vi.fn() }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+const state = vi.hoisted(() => ({ rows: [] as unknown[], withdraw: vi.fn(), withdrawGroup: vi.fn(), query: "" }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.query) }));
 vi.mock("@/lib/api/client", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/client")>()),
   request: async (path: string, opts: { method?: string } = {}) => {
@@ -182,5 +182,18 @@ describe("withdraw confirm on a phone (M-04)", () => {
     expect(sheet.className).not.toMatch(/data-starting-style:scale-\[/);
     expect(sheet.className).toMatch(/data-starting-style:scale-y-\[0\.96\]/);
     vi.restoreAllMocks();
+  });
+});
+
+describe("arriving from a link (motion audit #24)", () => {
+  it("the asked row is tinted, and the tint goes after two seconds", async () => {
+    state.query = "request=1";
+    state.rows = [req(1, "PENDING"), req(2, "PENDING")];
+    renderMine();
+    const row = (await screen.findByTestId("my-request-1")).closest("li")!;
+    expect(row).toHaveClass("bg-tint-soft/40");
+    expect(screen.getByTestId("my-request-2").closest("li")).not.toHaveClass("bg-tint-soft/40");
+    await waitFor(() => expect(row).not.toHaveClass("bg-tint-soft/40"), { timeout: 3000 });
+    state.query = "";
   });
 });

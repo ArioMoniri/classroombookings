@@ -53,6 +53,25 @@ describe("ReviewPanel · accept all blocking (FLT R4 #94)", () => {
   });
 });
 
+describe("ReviewPanel · one decision (motion audit #11)", () => {
+  it("the pressed Onayla keeps the focus while the request runs", async () => {
+    function Busy() {
+      const [busy, setBusy] = useState(false);
+      return (
+        <I18nProvider initialLocale="tr">
+          <ReviewPanel review={open} busy={busy} onDecide={() => setBusy(true)} />
+        </I18nProvider>
+      );
+    }
+    render(<Busy />);
+    const accept = screen.getByRole("button", { name: "Onayla" });
+    await userEvent.setup().click(accept);
+    expect(accept).toHaveAttribute("aria-busy", "true");
+    expect(accept).not.toHaveAttribute("disabled");
+    expect(document.activeElement).toBe(accept);
+  });
+});
+
 describe("ReviewPanel · long lists (L581)", () => {
   it("lists every item of a long kind, near the viewport, instead of stopping at 100", () => {
     const items = Array.from({ length: 140 }, (_, i) => ({ ...open.items[0], id: `merge:0:${i}` }));

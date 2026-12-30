@@ -348,6 +348,8 @@ class ClassRequest(BaseModel):
     flexible_day: bool = False
     status: str = "NEW"
     warnings: list[str] = []
+    #: the same warnings as sentences in both languages
+    warning_texts: list[Text2] = []
     notes: str | None = None
     room_count: int | None = None
 

@@ -22,6 +22,7 @@ import { SectionTitle } from "@/components/admin/kit";
 import type { DateFormatter } from "@/components/bookings/date-format";
 import { APPROVAL_KEYS, errorText, pickLang, suggestionsOf, useMyRequests, wave1, wave1Error, type ApprovalRequest } from "@/lib/api/wave1";
 import { useI18n } from "@/lib/i18n/provider";
+import { useReduce } from "@/lib/motion";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { focusAfter } from "@/components/bookings/focus-after";
@@ -34,6 +35,27 @@ export const requestBookingHref = (r: Pick<ApprovalRequest, "bookings" | "bookin
   const id = r.bookings[0]?.id ?? r.booking_id;
   return id ? `/my-bookings?booking=${id}` : null;
 };
+
+const HIGHLIGHT_MS = 2000;
+
+/** motion audit #24: a row opened from a link scrolls into view (smoothly, unless motion is reduced), takes the focus
+ *  and is tinted for two seconds; the tint then fades instead of staying. Returns whether the row is tinted. */
+function useArrival(ref: React.RefObject<HTMLLIElement | null>, arrived: boolean, asked: number | null): boolean {
+  const reduce = useReduce();
+  const [faded, setFaded] = useState<number | null>(null);
+  useEffect(() => {
+    if (!arrived) return;
+    ref.current?.scrollIntoView?.({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    // after the notifications sheet's exit (its close returns the focus to the bell), the row keeps the focus
+    const btn = ref.current?.querySelector<HTMLElement>("button[data-testid]");
+    if (btn?.dataset.testid) focusAfter([`[data-testid="${btn.dataset.testid}"]`], undefined, undefined, { preventScroll: true });
+    const id = window.setTimeout(() => setFaded(asked), HIGHLIGHT_MS);
+    return () => window.clearTimeout(id);
+    // the preference is read when the link arrives; switching it later must not scroll again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrived, asked, ref]);
+  return arrived && faded !== asked;
+}
 
 /** "Aç" at the end of a request's row: a sibling of the button that expands the row, 44 px on touch (MOBILE.md M-02) */
 function OpenBooking({ req, fmt }: { req: ApprovalRequest; fmt: DateFormatter }) {
@@ -93,13 +115,7 @@ function GroupRow({ reqs, fmt, initiallyOpen, asked, openInBookings }: { reqs: A
     setSeenAsked(asked);
     if (initiallyOpen) setExpanded(true);
   }
-  useEffect(() => {
-    if (!initiallyOpen) return;
-    ref.current?.scrollIntoView?.({ block: "center" });
-    // after the notifications sheet's exit (its close returns the focus to the bell), the row keeps the focus
-    const btn = ref.current?.querySelector<HTMLElement>("button[data-testid]");
-    if (btn?.dataset.testid) focusAfter([`[data-testid="${btn.dataset.testid}"]`]);
-  }, [initiallyOpen, asked]);
+  const lit = useArrival(ref, initiallyOpen, asked);
   const r0 = reqs[0]!;
   const status = groupStatus(reqs);
   const openReqs = reqs.filter(isOpen);
@@ -107,7 +123,7 @@ function GroupRow({ reqs, fmt, initiallyOpen, asked, openInBookings }: { reqs: A
   const panel = `req-panel-g${r0.id}`;
   const periodOf = (r: ApprovalRequest) => requestSlots(r).periods;
   return (
-    <li ref={ref} className={cn("hairline-b last:shadow-none", initiallyOpen && "bg-tint-soft/40")} data-request-id={r0.id} data-group-id={r0.group_id ?? undefined} data-status={status ?? "MIXED"} data-testid="my-request-group">
+    <li ref={ref} className={cn("hairline-b last:shadow-none transition-colors duration-(--dur-base)", lit && "bg-tint-soft/40")} data-request-id={r0.id} data-group-id={r0.group_id ?? undefined} data-status={status ?? "MIXED"} data-testid="my-request-group">
       <div className="flex items-center">
         <Button
           variant="ghost" shape="rect" className="h-auto min-w-0 flex-1 shrink rounded-none whitespace-normal font-normal active:not-aria-[haspopup]:scale-100 focus-visible:-outline-offset-2 justify-start gap-3 px-4 py-3 text-left hover:bg-fill-3"
@@ -226,13 +242,7 @@ function RequestRow({ req: r, fmt, initiallyOpen, asked, openInBookings }: { req
     setSeenAsked(asked);
     if (initiallyOpen) setExpanded(true);
   }
-  useEffect(() => {
-    if (!initiallyOpen) return;
-    ref.current?.scrollIntoView?.({ block: "center" });
-    // after the notifications sheet's exit (its close returns the focus to the bell), the row keeps the focus
-    const btn = ref.current?.querySelector<HTMLElement>("button[data-testid]");
-    if (btn?.dataset.testid) focusAfter([`[data-testid="${btn.dataset.testid}"]`]);
-  }, [initiallyOpen, asked]);
+  const lit = useArrival(ref, initiallyOpen, asked);
   const suggestions = r.status === "REJECTED" ? suggestionRooms(suggestionsOf(r)) : [];
   const { first } = requestSlots(r);
   const findHref = (date: string | null) => {
@@ -243,7 +253,7 @@ function RequestRow({ req: r, fmt, initiallyOpen, asked, openInBookings }: { req
   };
   const panel = `req-panel-${r.id}`;
   return (
-    <li ref={ref} className={cn("hairline-b last:shadow-none", initiallyOpen && "bg-tint-soft/40")} data-request-id={r.id} data-status={r.status}>
+    <li ref={ref} className={cn("hairline-b last:shadow-none transition-colors duration-(--dur-base)", lit && "bg-tint-soft/40")} data-request-id={r.id} data-status={r.status}>
       <div className="flex items-center">
         <Button
           variant="ghost" shape="rect" className="h-auto min-w-0 flex-1 shrink rounded-none whitespace-normal font-normal active:not-aria-[haspopup]:scale-100 focus-visible:-outline-offset-2 justify-start gap-3 px-4 py-3 text-left hover:bg-fill-3"

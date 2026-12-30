@@ -1,7 +1,7 @@
 /** T-R2-15 (R2-S-11, R2-M-10, R2-A-12, R2-S-21): the calendar-sync card's disabled state is quiet text (no live
  * region the toast probes count), the copy buttons carry a word and tell a refused clipboard, the link wraps. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
@@ -76,6 +76,10 @@ describe("T-R2-15 calendar-sync card", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
     await user.click(copy);
     expect(toast.success).toHaveBeenCalledWith("Bağlantı kopyalandı");
+    // motion audit T11: the pressed button says it too, then goes back to its label
+    expect(copy).toHaveTextContent("Kopyalandı");
+    expect(screen.getByTestId("sync-copy-webcal-mine")).toHaveTextContent("webcal kopyala");
+    await waitFor(() => expect(copy).toHaveTextContent(/^Kopyala$/), { timeout: 2500 });
   });
   it("HX12B-F03: links made elsewhere: the reset waits behind 'Gelişmiş' as a quiet button; one date is said once", async () => {
     const made = { id: 1, label: "SmartSched", hint: "abcd", created_at: "2026-10-18T10:00:00Z" };

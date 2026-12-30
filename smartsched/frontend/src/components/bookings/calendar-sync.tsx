@@ -17,7 +17,7 @@ import { focusAfter } from "./focus-after";
  * links; after the tab is closed the user makes a new link (or resets them all).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, CalendarSync as CalendarSyncIcon, ChevronDown, Copy, ExternalLink, Link2, RefreshCw, Unplug } from "lucide-react";
+import { CalendarPlus, CalendarSync as CalendarSyncIcon, Check, ChevronDown, Copy, ExternalLink, Link2, RefreshCw, Unplug } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -266,11 +266,19 @@ export function CalendarSyncPanel({ roomId, departmentId }: { roomId?: number | 
 function FeedRow({ id, title, url, name, picker }: { id: string; title: string; url: string; name: string; picker?: React.ReactNode }) {
   const { t } = useI18n();
   const field = useRef<HTMLTextAreaElement>(null);
+  // motion audit T11: the pressed button answers itself ("Kopyalandı") beside the toast
+  const [copied, setCopied] = useState<string | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const id = window.setTimeout(() => setCopied(null), 1500);
+    return () => window.clearTimeout(id);
+  }, [copied]);
   // T-R2-15 (R2-A-12): a refused clipboard (permission, insecure context) is told and the link is selected to copy by hand
   const copy = async (text: string) => {
     try {
       if (!navigator.clipboard) throw new Error("no clipboard");
       await navigator.clipboard.writeText(text);
+      setCopied(text);
       toast.success(t("reserve.sync.copied"));
     } catch {
       field.current?.focus();
@@ -293,13 +301,13 @@ function FeedRow({ id, title, url, name, picker }: { id: string; title: string; 
         {/* the link wraps inside its box (break-all) instead of running past it (R2-S-21) */}
         <Textarea ref={field} readOnly rows={2} value={url} aria-label={`${title}: ${t("reserve.sync.https")}`} onFocus={(e) => e.currentTarget.select()} className="min-h-0 min-w-0 flex-1 resize-none break-all font-mono type-footnote pointer-coarse:min-h-11" data-testid={`sync-url-${id}`} />
         <div className="flex shrink-0 flex-wrap gap-2">
-          <Button variant="outline" className="min-h-11 sm:min-h-0" aria-label={t("reserve.sync.copy", { what: t("reserve.sync.https") })} onClick={() => void copy(url)} disabled={!url} data-testid={`sync-copy-${id}`}>
-            <Copy aria-hidden />
-            {t("reserve.sync.copyShort")}
+          <Button variant="outline" className="min-h-11 sm:min-h-0" aria-label={copied && copied === url ? t("common.copied") : t("reserve.sync.copy", { what: t("reserve.sync.https") })} onClick={() => void copy(url)} disabled={!url} data-testid={`sync-copy-${id}`}>
+            {copied && copied === url ? <Check aria-hidden /> : <Copy aria-hidden />}
+            {copied && copied === url ? t("common.copied") : t("reserve.sync.copyShort")}
           </Button>
-          <Button variant="outline" className="min-h-11 sm:min-h-0" aria-label={t("reserve.sync.copy", { what: t("reserve.sync.webcal") })} onClick={() => void copy(webcal)} disabled={!url} data-testid={`sync-copy-webcal-${id}`}>
-            <CalendarPlus aria-hidden />
-            {t("reserve.sync.copyWebcal")}
+          <Button variant="outline" className="min-h-11 sm:min-h-0" aria-label={copied && copied === webcal ? t("common.copied") : t("reserve.sync.copy", { what: t("reserve.sync.webcal") })} onClick={() => void copy(webcal)} disabled={!url} data-testid={`sync-copy-webcal-${id}`}>
+            {copied && copied === webcal ? <Check aria-hidden /> : <CalendarPlus aria-hidden />}
+            {copied && copied === webcal ? t("common.copied") : t("reserve.sync.copyWebcal")}
           </Button>
         </div>
       </div>

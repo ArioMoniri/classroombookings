@@ -59,7 +59,7 @@ Each material = `background: grain, sheen, tint` + `backdrop-filter` + `box-shad
 | `thin` | `rgba(255,255,255,.50)` | `rgba(34,35,41,.52)` | `blur(16px) saturate(170%)` | none | `#f6f7f9` / `#1a1b20` | secondary panels, filter bars on the scene | scene |
 | `regular` | `rgba(255,255,255,.64)` | `rgba(30,31,37,.66)` | `blur(24px) saturate(180%)` | `--ambient-1` | `#fafbfc` / `#1d1e23` | **cards** (Card default), DiffTable, TaskRows | scene |
 | `thick` | `rgba(255,255,255,.86)` | `rgba(30,31,36,.88)` | `blur(32px) saturate(180%)` | `--ambient-3` | `#ffffff` / `#222328` | popovers, menus, tooltips, dialogs, toasts, composer | scene + content |
-| `chrome` | `rgba(248,249,251,.86)` | `rgba(26,27,32,.88)` | `blur(40px) saturate(200%)` | `--ambient-2` | `#f7f8fa` / `#1b1c21` | sidebar, toolbars, sheets, top bar | scene + content |
+| `chrome` | `rgba(248,249,251,.86)` | `rgba(26,27,32,.88)` | `blur(20px) saturate(160%)` | `--ambient-2` | `#f7f8fa` / `#1b1c21` | sidebar, toolbars, sheets, top bar | scene + content |
 
 - **Grain**: an inline SVG `feTurbulence` tile, 160 px, alpha .045 light and .07 dark. It hides banding in
   the blur and gives the "material" feel. It is removed under reduced transparency.

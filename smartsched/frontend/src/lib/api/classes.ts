@@ -48,6 +48,7 @@ export const ClassRow = z.object({
     flexible_day: z.boolean().default(false),
     status: z.string().default("NEW"),
     warnings: z.array(z.string()).default([]),
+    warning_texts: z.array(z.object({ tr: z.string(), en: z.string() })).default([]),
     notes: z.string().nullable().optional(),
     room_count: z.number().nullable().optional(),
   }),

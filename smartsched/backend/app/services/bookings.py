@@ -249,6 +249,23 @@ async def _request_labels(session: AsyncSession, request_ids: set[int]) -> dict[
     return {int(mid): f"{code}-{sec}" if sec else str(code) for mid, code, sec in rows}
 
 
+async def _class_groups(session: AsyncSession, assignment_ids: set[int]) -> dict[int, dict[str, Any]]:
+    """Persona A-25: whose class holds a slot: assignment id -> {program, years} of its section (absent = unknown)."""
+    from app.models import MeetingRequest, Program, Section  # local: keeps this module's import list unchanged
+
+    rows = await session.execute(
+        select(Assignment.id, Program.name, Section.class_year, Section.class_years)
+        .join(MeetingRequest, MeetingRequest.id == Assignment.meeting_request_id)
+        .join(Section, Section.id == MeetingRequest.section_id)
+        .join(Program, Program.id == Section.program_id)
+        .where(Assignment.id.in_(assignment_ids))
+    )
+    return {
+        int(aid): {"program": name, "years": sorted({int(y) for y in years or []}) or ([year] if year else [])}
+        for aid, name, year, years in rows
+    }
+
+
 async def booking_occupancy(
     session: AsyncSession,
     room_ids: set[int] | None,
@@ -1489,8 +1506,9 @@ async def cancel_many(
             before = snap(b)
             done += await _cancel_rows(session, access, [b], reason)
             items.append((b.id, before, snap(b)))
+    event_id: int | None = None
     if done:
-        await publish_event(
+        event = await publish_event(
             session,
             "booking.cancel",
             "booking",
@@ -1502,8 +1520,10 @@ async def cancel_many(
             notify="booking.cancelled",
             payload={"booking_ids": done, "actor_id": access.user_id, "reason": reason},
         )
+        event_id = event.id if event is not None else None
     await session.commit()
-    return {"cancelled": done, "skipped": skipped}
+    # event_id: what the "Geri al" of the toast sends to POST /audit/{id}/undo
+    return {"cancelled": done, "skipped": skipped, "event_id": event_id}
 
 
 # --------------------------------------------------------------------------------------------------
@@ -2127,6 +2147,8 @@ async def grid(
     d0, d1 = min(dates), max(dates)
     bocc = await booking_occupancy(session, room_ids, d0, d1, viewer=access)
     tocc = await timetable_occupancy(session, room_ids, d0, d1)
+    held_ids = {h.ref_id for held in tocc.values() for h in held if h.kind == "timetable" and h.ref_id}
+    class_groups = await _class_groups(session, held_ids) if held_ids else {}
     limits = await effective_limits(session, access.user)
     left = await remaining_bookings(session, access)
     lo, hi = limits["range_min"], limits["range_max"]
@@ -2162,6 +2184,8 @@ async def grid(
                     slot["booking"] = await booking_out(session, access, b)
                 elif held_t is not None:
                     status, reason, label = "timetable", held_t.kind, held_t.label
+                    if held_t.kind == "timetable" and held_t.ref_id in class_groups:
+                        slot["class_group"] = class_groups[held_t.ref_id]
                 elif not di.open:
                     status, reason = "unavailable", di.reason
                 else:

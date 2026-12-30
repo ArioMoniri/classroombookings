@@ -160,7 +160,10 @@ Feed contents (RFC 5545, validated with the `icalendar` library in the tests):
 * `UID:booking-{id}@smartsched` (stable, the same UID the older feeds used), `SEQUENCE` increments whenever a
   booking's time, room, status, notes, user or department changes, `LAST-MODIFIED` and `DTSTAMP` = that
   change's time (so an unchanged feed is byte-identical and the ETag holds).
-* `SUMMARY:A 101 – P3`, `LOCATION:A 101`, `DESCRIPTION` = notes and the booking's user, each only when the
+* `SUMMARY` = the first line of the note, at most 40 characters, and the room: `Anatomi pratik (A 101)`. Without a
+  note the subscriber may see it is the room and its period: `A 101 – P3`. The calendar file behind an e-mail
+  link never carries the note.
+* `LOCATION:A 101`, `DESCRIPTION` = notes and the booking's user, each only when the
   subscriber may see them (CRBS `view_other_notes` / `view_other_users`, owner always).
 * Text escaping (`\\`, `\;`, `\,`, `\n`), 75-octet folding that never splits a Turkish letter.
 * Window: from `integrations.feed_past_days` (default 90) days ago onwards; cancelled bookings stay

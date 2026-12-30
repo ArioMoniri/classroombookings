@@ -65,3 +65,14 @@ async def test_text_pc_and_the_pc_facet_ask_for_computer_labs(env):  # noqa: F81
     ).json()
     offered = [x for x in out["results"] if x["status"] in ("free", "partial")]
     assert offered and {x["code"] for x in offered} <= PC_LABS
+
+
+async def test_reasons_name_the_feature_never_its_tag(env):  # noqa: F811
+    """Persona A-10: "PC özellikli derslik; istenmedi" showed the solver's tag."""
+    find_api.FIND_LIMIT.reset()
+    _, teacher = await env.user("akademisyen.etiket@uni.edu.tr")
+    body = {"date": WED.isoformat(), "start": "16:50", "end": "18:40", "headcount": 30}
+    out = (await env.client.post(FIND, json=body, headers=teacher)).json()
+    rsn = [x for r in out["results"] if r["code"] in PC_LABS for x in r["reasons"] if "istenmedi" in x["tr"]]
+    assert rsn and all(x["tr"].startswith("Özel derslik (") and "Bilgisayar laboratuvarı" in x["tr"] for x in rsn), rsn
+    assert all("Computer lab" in x["en"] and "PC" not in x["tr"] for x in rsn)

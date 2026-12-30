@@ -46,6 +46,27 @@ TAG_LABELS: dict[str, tuple[str, str]] = {
     "STEP_FREE": ("Engelli erişimi", "accessibility"),
     "GROUND_FLOOR": ("Giriş katı", "accessibility"),
 }
+#: the same tags in English, for the sentences the server writes in both languages
+TAG_LABELS_EN: dict[str, str] = {
+    "PC": "Computer lab",
+    "TIP": "Medical faculty room",
+    "LAB": "Laboratory",
+    "AMPHI": "Amphitheatre",
+    "AMFI": "Amphitheatre",
+    "STEP_FREE": "Step-free access",
+    "GROUND_FLOOR": "Ground floor",
+}
+
+
+def tag_text(tag: str, labels: dict[str, str] | None = None) -> tuple[str, str]:
+    """A solver tag as people name it (TR, EN), never the code: the built-in tags, else the feature the
+    administrator gave it (``labels``: :func:`app.services.room_needs.labels`), else the tag without its prefix."""
+    named = (labels or {}).get(tag)
+    plain = named or tag.split(":", 1)[-1]
+    tr = named or (TAG_LABELS[tag][0] if tag in TAG_LABELS else plain)
+    return tr, TAG_LABELS_EN.get(tag, plain)
+
+
 #: words people type for a tag (Turkish-insensitive), used by the finder's text matching
 TAG_SYNONYMS: dict[str, tuple[str, ...]] = {
     "PC": ("pc", "bilgisayar", "bilg. lab", "bilgisayar lab", "bilgisayar laboratuvarı", "computer", "computer lab"),

@@ -69,6 +69,7 @@ function ItemRow({ item, onDecide, busy }: { item: ReviewItem; onDecide: (d: Dec
   const c = useOnboardingCopy();
   const done = decisionLabel(item, c);
   const memory = memoryOf(item);
+  // `busy`, not `disabled`: a disabled button drops the focus to <body> after every decision (motion audit #11)
   return (
     <div className="space-y-1 py-2" data-testid={`review-${item.id}`} data-open={item.blocking && !item.decision ? "1" : undefined}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -86,7 +87,7 @@ function ItemRow({ item, onDecide, busy }: { item: ReviewItem; onDecide: (d: Dec
               <span>{c.remembered(memory.at, memory.job)}</span>
               {!done ? <span className="text-label-1">{c.stillDecide}</span> : null}
               {!done && memory.suggestion ? (
-                <Button size="xs" variant="secondary" className="pointer-coarse:min-h-11" disabled={busy} onClick={() => onDecide(memory.suggestion as DecisionIn)}>
+                <Button size="xs" variant="secondary" className="pointer-coarse:min-h-11" busy={busy} onClick={() => onDecide(memory.suggestion as DecisionIn)}>
                   {c.applySuggestion}
                 </Button>
               ) : null}
@@ -120,7 +121,7 @@ function ItemRow({ item, onDecide, busy }: { item: ReviewItem; onDecide: (d: Dec
             size="sm"
             variant="outline"
             className="pointer-coarse:min-h-11"
-            disabled={busy}
+            busy={busy}
             data-action="accept"
             onClick={() => {
               const changed = item.kind === "mapping" ? field !== String(item.current?.field ?? "") : item.kind === "classification" ? kind !== item.current?.kind : false;
@@ -132,7 +133,7 @@ function ItemRow({ item, onDecide, busy }: { item: ReviewItem; onDecide: (d: Dec
             {ownChoice(item, "merge", locale) ?? t("onboarding.accept")}
           </Button>
           {rejectable ? (
-            <Button size="sm" variant="ghost" className="pointer-coarse:min-h-11" disabled={busy} onClick={() => onDecide({ id: item.id, action: "reject" })}>
+            <Button size="sm" variant="ghost" className="pointer-coarse:min-h-11" busy={busy} onClick={() => onDecide({ id: item.id, action: "reject" })}>
               <X aria-hidden />
               {ownChoice(item, "keep_new", locale) ?? t("onboarding.reject")}
             </Button>

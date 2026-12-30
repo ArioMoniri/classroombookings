@@ -116,7 +116,7 @@ async def test_features_buildings_and_turkish_text(env):  # noqa: F811
     # the unrequested PC lab ranks after an ordinary room of the same fit
     out5 = (await c.post(FIND, json={"date": WED.isoformat(), "start": 1, "headcount": 40}, headers=env.admin)).json()
     a103 = next(x for x in out5["results"] if x["code"] == "A103")
-    assert any("PC" in r["tr"] for r in a103["reasons"])
+    assert any("Bilgisayar laboratuvarı" in r["tr"] for r in a103["reasons"])  # the name, not the tag (A-10)
 
 
 async def test_recurring_partial_results_and_holidays(env):  # noqa: F811
