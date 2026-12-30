@@ -175,6 +175,7 @@ def build_message(
     subject: str,
     text: str,
     link: str | None = None,
+    unsubscribe: str | None = None,
 ) -> MailMessage:
     msg = MailMessage()
     from_address = str(smtp["from_address"])
@@ -187,6 +188,9 @@ def build_message(
     msg["Message-ID"] = make_msgid(domain=from_address.rsplit("@", 1)[-1] or None)
     msg["Auto-Submitted"] = "auto-generated"
     msg["X-Auto-Response-Suppress"] = "All"
+    if unsubscribe:  # RFC 8058, mails a person can switch off (app.services.mail_links)
+        msg["List-Unsubscribe"] = f"<{unsubscribe}>"
+        msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
     thread = thread_id(link, from_address.rsplit("@", 1)[-1])
     if thread:
         msg["In-Reply-To"] = thread

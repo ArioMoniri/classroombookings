@@ -18,7 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -409,6 +409,34 @@ def merge_blocks(views: list[EventView]) -> list[EventView]:
     return sorted(out, key=lambda x: (x.start, x.booking.id))
 
 
+async def _booking_events(session: AsyncSession, views: list[EventView]) -> list[IcsEvent]:
+    revs = await revisions(session, views)
+    return [
+        IcsEvent(
+            uid=f"booking-{v.booking.id}@smartsched",
+            start=v.start,
+            end=v.end,
+            summary=v.summary,
+            location=v.location,
+            description=v.description,
+            status=v.status,
+            sequence=revs[v.booking.id][0],
+            last_modified=revs[v.booking.id][1],
+        )
+        for v in views
+    ]
+
+
+async def bookings_file(session: AsyncSession, rows: list[Booking]) -> str:
+    """These bookings as one calendar file with the UIDs of the feeds (a subscriber does not see them twice);
+    room, time and state only, without notes."""
+    cache = _Cache(session)
+    views = [v for v in [await event_view(cache, None, b) for b in rows] if v is not None]
+    events = await _booking_events(session, [replace(v, description=None) for v in merge_blocks(views)])
+    tz_name = str(await settings_service.get_value(session, "timezone") or "Europe/Istanbul")
+    return render_calendar("SmartSched", tz_name, events)
+
+
 async def revisions(session: AsyncSession, views: list[EventView]) -> dict[int, tuple[int, datetime]]:
     """``booking_id -> (SEQUENCE, LAST-MODIFIED)``; a changed fingerprint bumps the sequence (persisted)."""
     out: dict[int, tuple[int, datetime]] = {}
@@ -584,21 +612,7 @@ async def build_feed(
             if view is not None:
                 views.append(view)
         views = merge_blocks(views)
-    revs = await revisions(session, views)
-    events = [
-        IcsEvent(
-            uid=f"booking-{v.booking.id}@smartsched",
-            start=v.start,
-            end=v.end,
-            summary=v.summary,
-            location=v.location,
-            description=v.description,
-            status=v.status,
-            sequence=revs[v.booking.id][0],
-            last_modified=revs[v.booking.id][1],
-        )
-        for v in views
-    ]
+    events = await _booking_events(session, views)
     if class_filter is not None:  # A-14 / CAL-01: the published classes
         rooms = {r.id: r for r in (await session.execute(select(Room))).scalars()}
         base, _ = await public_base(session)
