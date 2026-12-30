@@ -22,7 +22,7 @@ Clicks: find a room by feature 3 (desktop, Gelişmiş > chip > Ara), phone 4 (Fi
 ### FL-R11-NAI-001 (major) A blackout day is not shown as closed and its reason is invisible
 - Steps: as admin add a blackout "Bakım" for 2027-02-08 (all rooms). As `personel.test` open `/bookings?date=2027-02-08`; then `/find-room?date=2027-02-08` > Ara.
 - Expected: the day says it is closed, names "Bakım" and offers the next open day (`grid-closed-day`, `grid-closed-day-next`).
-- Actual: desktop draws the whole grid of shield icons; the word "Bakım" is only in each cell's label and in the sheet after a click. Phone says only "Bu gün rezerve edebileceğiniz boş der saati yok." Find-room says "0 boş derslik · 1/1 tarih açık" and offers "Boşalırsa haber ver". No `grid-closed-day*` element. Seen twice.
+- Actual: desktop draws the whole grid of shield icons; the word "Bakım" is only in each cell's label and in the sheet after a click. Phone says only "Bu gün rezerve edebileceğiniz boş ders saati yok." Find-room says "0 boş derslik · 1/1 tarih açık" and offers "Boşalırsa haber ver". No `grid-closed-day*` element. Seen twice.
 - Evidence: `shots/usr2-closed-desktop.png`, `shots/usr2-closed-phone.png`, `shots/usr2-repeat-phone.png`, `shots/usr2-findroom-phone.png`
 - Hint: `components/bookings/closed-day.tsx` `CLOSED_REASONS` holds only `holiday`, `closed`; find-room's open-date count ignores blackouts. With the P10+ quiet-hours rule also on, the day's cells carry two different reasons, so an "all slots blacked out" check must allow for that.
 
