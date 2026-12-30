@@ -210,7 +210,7 @@ async def test_department_channel_gets_one_link_only_post_per_new_request_for_it
         dept = (await s.execute(select(Program).order_by(Program.id).limit(1))).scalar_one()
         dept_id, dept_name = dept.id, dept.name
     approvers = []
-    for email, first in (("cantan.kuzudizen@uni.edu.tr", "Cantan"), ("ilker.ozturk@uni.edu.tr", "İlker")):
+    for email, first in (("cantan.kuzudizen@uni.edu.tr", "Cantan"), ("ilker.ornek@uni.edu.tr", "İlker")):
         _, h = await env.user(
             email,
             role="ADMIN",
