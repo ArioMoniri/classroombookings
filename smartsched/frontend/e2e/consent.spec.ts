@@ -241,6 +241,7 @@ test("4. KVKK queue: an erasure whose calendar grant cannot be read lists the fa
   await page.goto("/admin/kvkk?tab=requests");
   const row = page.getByTestId(`dsr-${erase.id}`);
   await row.getByTestId(`dsr-complete-${erase.id}`).click();
+  await page.getByTestId("dsr-dialog").getByTestId("dsr-word").fill("SİL");
   await page.getByTestId("dsr-dialog").getByTestId("dsr-confirm").click();
   const failures = page.getByTestId("dsr-failures");
   await expect(failures).toContainText("2 adım ilginizi bekliyor");

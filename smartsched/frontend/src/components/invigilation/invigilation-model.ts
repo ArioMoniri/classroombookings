@@ -49,7 +49,8 @@ export function allInstructorsParams(parent: PlanParams | null | undefined): Pla
  */
 export function isBoardRun(r: Pick<ScheduleRun, "params" | "label"> & { stats?: ScheduleRun["stats"]; prompt_text?: string | null; diagnosis?: unknown[] }): boolean {
   const src = (r.params as { source?: unknown } | undefined)?.source;
-  if (src === "GRID_IMPORT" || src === "COUNCIL_BASELINE") return true;
+  // a re-solve of the board takes its params over, the source with them, but its rows come from the solver
+  if (src === "GRID_IMPORT" || src === "COUNCIL_BASELINE") return r.stats?.solver === undefined && r.stats?.events === undefined;
   if (typeof src === "string") return false;
   return r.stats !== undefined && r.stats.solver === undefined && r.stats.events === undefined && !r.prompt_text && !(r.diagnosis?.length ?? 0) && /^grid import/i.test(r.label ?? "");
 }

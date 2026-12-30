@@ -224,12 +224,19 @@ export function FindRoomView() {
     setForm(next);
     void run(next, false, true);
   };
-  const latest = useRef({ reserve, clearText });
+  // #276: every searched day is closed: the same search on the next day one can book on
+  const goDate = (date: string) => {
+    const next: FindForm = { ...f, when: "date", date };
+    setForm(next);
+    void run(next, false, true);
+  };
+  const latest = useRef({ reserve, clearText, goDate });
   useEffect(() => {
-    latest.current = { reserve, clearText };
+    latest.current = { reserve, clearText, goDate };
   });
   const onReserve = useCallback<Reserve>((...a) => void latest.current.reserve(...a), []);
   const onClearText = useCallback(() => latest.current.clearText(), []);
+  const onGoDate = useCallback((date: string) => latest.current.goDate(date), []);
 
   const days = useWeekdayNames();
   const compact = useIsCompact();
@@ -509,7 +516,7 @@ export function FindRoomView() {
           ) : null}
           {found ? (
             <div data-stale={stale ? "true" : undefined} className="flex min-w-0 flex-col gap-3 transition-opacity duration-(--dur-fast) data-[stale=true]:opacity-60" data-testid="fr-results-wrap">
-              <FindResults found={found} termId={termId} canViewRoom={canViewRoom} approvalFirst={approvalFirst} opening={opening} onReserve={onReserve} onClearText={onClearText} />
+              <FindResults found={found} termId={termId} canViewRoom={canViewRoom} approvalFirst={approvalFirst} opening={opening} onReserve={onReserve} onClearText={onClearText} onGoDate={onGoDate} />
             </div>
           ) : null}
         </section>
@@ -575,7 +582,7 @@ type Reserve = (key: string, roomId: number, date: string, start: number, end: n
  * The answer. Memoised (motion audit T3): typing in the form, a switch or the filters sheet no longer renders up to a
  * hundred rows again; a new answer is applied in a transition, and the folded rooms are rendered when they are opened.
  */
-const FindResults = memo(function FindResults({ found, termId, canViewRoom, approvalFirst, opening, onReserve, onClearText }: { found: Found; termId: number | undefined; canViewRoom: boolean; approvalFirst: boolean; opening: string | null; onReserve: Reserve; onClearText: () => void }) {
+const FindResults = memo(function FindResults({ found, termId, canViewRoom, approvalFirst, opening, onReserve, onClearText, onGoDate }: { found: Found; termId: number | undefined; canViewRoom: boolean; approvalFirst: boolean; opening: string | null; onReserve: Reserve; onClearText: () => void; onGoDate: (date: string) => void }) {
   const { t, locale } = useI18n();
   const fmt = useBookingFormat();
   const [othersOpen, setOthersOpen] = useState(false);
@@ -593,6 +600,8 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
   // T-R1-14: the own open requests behind "Talebiniz bekliyor" rows (a link to the request)
   const mine = useMyRequests(results.some((r) => r.status === "mine_pending"));
   const ownRequest = (r: FindRow) => ownRequestFor(r.room_id, result.slots.map((x) => x.date), r.start_period, r.end_period, mine.data ?? []);
+  const allClosed = !result.slots.length && result.closed_dates.length > 0;
+  const blocked = text ? null : result.blocked;
   const alts = result.alternatives;
   const nearAlts = alts.filter((a) => !isFeatureMiss(a));
   const featureMiss = alts.filter(isFeatureMiss);
@@ -616,11 +625,23 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
       {/* AS-17: a hint when the searched time is a peak hour (the results are unchanged) */}
       <PeakChip termId={resultTerm} slot={result.slots[0]} />
       {result.closed_dates.length ? (
-        <Alert tone="warning" title={t("wave1.find.closedTitle", { n: result.closed_dates.length })}>
+        <Alert
+          tone="warning"
+          title={t("wave1.find.closedTitle", { n: result.closed_dates.length })}
+          data-testid="fr-closed"
+        >
           {result.closed_dates
             .slice(0, 6)
             .map((c) => `${fmt.short(c.date)}${c.label ? ` (${pickLang(c.label, locale)})` : c.holiday ? ` (${c.holiday})` : ""}`)
             .join(", ")}
+          {result.next_open ? (
+            // under the reason: beside it the button left the text a 70 px column on a phone
+            <div className="mt-2">
+              <Button size="sm" className="pointer-coarse:min-h-11" onClick={() => onGoDate(result.next_open!)} data-testid="fr-next-open">
+                {t("wave1.find.searchOn", { date: fmt.long(result.next_open) })}
+              </Button>
+            </div>
+          ) : null}
         </Alert>
       ) : null}
       {free.length ? (
@@ -636,8 +657,16 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
         </Card>
       ) : (
         <div className="flex w-full flex-col items-start gap-2" data-testid="fr-none">
-          <p className="type-callout text-label-2">{text ? t("wave1.find.noneText", { text: text }) : t("wave1.find.noneFree")}</p>
-          {slotIn ? <WaitButton slot={{ ...slotIn, headcount: asked.headcount, features: asked.features, buildings: asked.buildings }} /> : null}
+          {/* #277: hours a booking rule closes say so; "no free room" would send the person looking for one */}
+          {allClosed ? null : blocked ? (
+            <p className="type-callout text-label-1" data-testid="fr-blocked">
+              {pickLang(blocked, locale)}
+            </p>
+          ) : (
+            <p className="type-callout text-label-2">{text ? t("wave1.find.noneText", { text: text }) : t("wave1.find.noneFree")}</p>
+          )}
+          {/* waiting helps only for a taken room the person could book once it is free (older servers do not say) */}
+          {slotIn && result.waitable !== false ? <WaitButton slot={{ ...slotIn, headcount: asked.headcount, features: asked.features, buildings: asked.buildings }} /> : null}
           {largest.length ? (
             <>
               <p className="type-callout text-label-1">{t("wave1.find.splitHint", { n: headcount })}</p>

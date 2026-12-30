@@ -9,7 +9,7 @@ Preconditions applied: `approval_mode=all`, starter feature catalogue, `POST /le
 Viewports: desktop 1440×900 and phone 390×844 (isMobile, hasTouch, hover:none/pointer:coarse via CDP, tap only). Tablet was not in this round's brief.
 Evidence root (scratch, not committed): `/tmp/claude-0/-home-user-classroombookings/ac8cf3be-4f7b-53da-a7ff-63cf01e137b0/scratchpad/r1acad.rjTp/ev` — `shots/`, `curl/`, `mail/`, `logs/` (`mobile.jsonl` holds every M-xx probe), `scripts/` (re-runnable Playwright scripts).
 
-Scope note: the Fatih Bey planning scenarios (week 3, PHAR 240 move, nursing rule, Excel export, 102-in-30) belong to the admin tester and were not run here.
+Scope note: the Behçet Bey planning scenarios (week 3, PHAR 240 move, nursing rule, Excel export, 102-in-30) belong to the admin tester and were not run here.
 
 ## BLUF
 

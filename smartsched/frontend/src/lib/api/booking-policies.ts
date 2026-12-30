@@ -53,6 +53,8 @@ export const Policy = z.object({
   scope_type: z.enum(SCOPE_TYPES).catch("all"),
   scope_id: z.number().nullish(),
   tag: z.string().nullish(),
+  /** a room-type rule: how many rooms have the type (0 = it never applies, #284) */
+  matching_rooms: z.number().nullish(),
   role_codes: z.array(z.string()).default([]),
   effect: z.enum(EFFECTS).catch("refuse"),
   min_notice_workdays: z.number().nullish(),

@@ -6,7 +6,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { I18nProvider } from "@/lib/i18n/provider";
-import { matchesMfaFilter, mfaListState, resetProblem, securityAccount, useUserSecurity, type SecurityUser } from "./users-security";
+import { useUserIdentityStatus } from "@/lib/api/identity";
+import { matchesMfaFilter, MfaMethodTag, mfaListState, resetProblem, securityAccount, useUserSecurity, type SecurityUser } from "./users-security";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast: toasts }));
@@ -62,6 +63,8 @@ describe("model", () => {
   it("maps the method view to the account kind and reads the list state", () => {
     expect(securityAccount("microsoft")).toBe("sso");
     expect(securityAccount("microsoftInvite")).toBe("sso");
+    expect(securityAccount("localInvite")).toBe("local"); // #287
+    expect(securityAccount("ssoInvite")).toBe("sso");
     expect(securityAccount("ldap")).toBe("ldap");
     expect(securityAccount("binding")).toBe("local");
     expect(mfaListState({ mfa_state: "pending" })).toBe("pending");
@@ -121,6 +124,25 @@ describe("2FA'yı sıfırla", () => {
     fireEvent.click(screen.getByTestId("reset-confirm"));
     await waitFor(() => expect(calls.find((c) => c.key === "POST /api/v1/admin/users/7/mfa/reset")?.body).toEqual({ reason: "Hesap ele geçirilmiş olabilir", identity_check: "video_call", keep_passkeys: false }));
     expect(toasts.success).toHaveBeenCalledWith("Ayşe Yılmaz için iki aşamalı doğrulama sıfırlandı. Kişiye e-posta gönderildi.");
+  });
+
+  it("#242: the list's 2FA mark is asked again after the reset, so the badge goes without a reload", async () => {
+    let state = "on";
+    routes["GET /api/v1/auth/sso/admin/user-status"] = () => res(200, { "7": { status: "none", auth_methods: ["local"], mfa_state: state, mfa_grace_until: null } });
+    routes["POST /api/v1/admin/users/7/mfa/reset"] = () => ((state = "off"), res(200, { user_id: 7, signed_out: true }));
+    const Badge = () => <MfaMethodTag state={mfaListState(useUserIdentityStatus().data?.["7"])} />;
+    wrap(
+      <>
+        <Badge />
+        <Harness user={LOCAL} />
+      </>,
+    );
+    expect(await screen.findByTestId("mfa-tag")).toBeInTheDocument();
+    fireEvent.click(await screen.findByTestId("block-reset-mfa"));
+    fireEvent.change(await screen.findByTestId("reset-reason"), { target: { value: "telefonunu değiştirdi" } });
+    fireEvent.change(screen.getByTestId("reset-identity"), { target: { value: "in_person" } });
+    fireEvent.click(screen.getByTestId("reset-confirm"));
+    await waitFor(() => expect(screen.queryByTestId("mfa-tag")).toBeNull());
   });
 
   it("maps own_account to its sentence", async () => {

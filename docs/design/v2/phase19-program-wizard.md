@@ -259,7 +259,7 @@ Nasıl devam edilsin?
 | **Error** (autosave failed) | Save status "Kaydedilemedi · Yeniden dene" (warning tone). Fields stay editable and the draft is kept locally until the save succeeds |
 | **Error** (write failed at step 8) | The dialog stays open with the server message. Nothing is written (single transaction). The draft is intact |
 | **Partial** | Steps left empty show "–" in the rail. The summary lists them with "Düzelt". "Yalnızca oluştur" is allowed with warnings, never with errors |
-| **Conflict** | Another user edits the same draft: the rail shows "Fatih Bey bu taslağı düzenliyor (2 dk önce)". Edits are allowed and merged per field, last write wins, and the overwritten value is shown as an info line |
+| **Conflict** | Another user edits the same draft: the rail shows "Behçet Bey bu taslağı düzenliyor (2 dk önce)". Edits are allowed and merged per field, last write wins, and the overwritten value is shown as an info line |
 | **Stale data** | A joint-linked section changed after linking: an inline warning "MBG 014'ün saati değişti (Cum 10:10 → …) · Güncelle" |
 | **Permission denied** | Creating programs needs `planning.edit`. Persistent preferences and new people need `planning.edit`. A user with `planning.view` sees `/programs` read-only with no "Program oluştur". The wizard URL shows 403 |
 | **Done** | After "Yalnızca oluştur": "Program oluşturuldu · 2026-GÜZ · Geri al (30 gün)" with links Programı aç · Çözüm oluştur. After "Oluştur ve çöz": the run island, then the moderation preview |

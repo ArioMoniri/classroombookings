@@ -337,7 +337,7 @@ async def preview(kind: str, body: DraftIn, db: DB, _: MailAdmin) -> dict[str, A
     draft = {k: v for k, v in _draft(spec, body).items() if v}
     strings = {**(await mail.overrides(db, body.locale)), **draft}
     b = await mail.brand(db)
-    ctx = emails.sample_context(kind, body.locale)
+    ctx = emails.sample_context(kind, body.locale, b.base_url)
     if b.org_name:
         ctx["org"] = b.org_name
     r = emails.render(kind, body.locale, strings=strings, brand=b, **ctx)

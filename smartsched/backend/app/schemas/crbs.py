@@ -6,7 +6,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
 from app.importers import normalize as n
 from app.schemas import messages
@@ -442,6 +442,8 @@ class ApplyWeekIn(BaseModel):
 class OrgSettingsIn(BaseModel):
     name: str | None = Field(default=None, max_length=255)
     website: str | None = Field(default=None, max_length=255)
+    #: the institution's own privacy notice page, linked from the sign-in page instead of the published notice
+    kvkk_notice_url: str | None = Field(default=None, max_length=1024)
     displaytype: Literal["day", "room"] | None = None
     d_columns: Literal["periods", "rooms", "days"] | None = None
     timezone: str | None = None
@@ -480,9 +482,9 @@ class OrgSettingsIn(BaseModel):
     #: RF-11: "sign-in from a new device" e-mails for the organisation
     new_device_sign_in_mail: bool | None = None
 
-    @field_validator("website")
+    @field_validator("website", "kvkk_notice_url")
     @classmethod
-    def _website(cls, v: str | None) -> str | None:
+    def _website(cls, v: str | None, info: ValidationInfo) -> str | None:
         """B8: only http(s) links (the login page renders it as a link: no ``javascript:`` / ``data:``)."""
         if v is None:
             return None
@@ -493,7 +495,7 @@ class OrgSettingsIn(BaseModel):
 
         parts = urlsplit(text)
         if parts.scheme.lower() not in ("http", "https") or not parts.netloc:
-            raise ValueError("website must be an http:// or https:// address")
+            raise ValueError(f"{info.field_name} must be an http:// or https:// address")
         return text
 
     @field_validator("languages")

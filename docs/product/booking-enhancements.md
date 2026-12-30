@@ -14,7 +14,7 @@ marked *(vendor)*. Anything I could not confirm is marked **[unverified]**.
 
 Context: one Turkish university with about 60 teaching rooms in buildings A to D (87 in the room master),
 about 1 300 roomed class meetings per term, and an 18-period day from 08:30 to 22:50. The people involved
-are a planning office (Fatih Bey), faculty secretaries, teachers who book rooms, and three exam periods a
+are a planning office (Behçet Bey), faculty secretaries, teachers who book rooms, and three exam periods a
 year (midterm, final, make-up).
 
 ---
@@ -35,7 +35,7 @@ Four themes come out of the research:
    [#82](https://github.com/craigrodway/classroombookings/issues/82)) and for e-mail notifications since
    2020 ([#20](https://github.com/craigrodway/classroombookings/issues/20), still open).
 2. **Self-service that finds rooms** (wave 1 to 2): "find me a room" by capacity, features, building,
-   time and duration, plus Turkish natural-language booking. This is the free-room finder Fatih Bey asked
+   time and duration, plus Turkish natural-language booking. This is the free-room finder Behçet Bey asked
    for in the usability test ("Çarşamba 10:10–12:30 arası 90+ kişilik boş derslik"), opened up to
    teachers.
 3. **Less waste** (wave 2): check-in through QR door signs, auto-release of no-shows, waitlists and
@@ -116,7 +116,7 @@ Notation: **Deps** lists the existing SmartSched pieces each idea relies on: *so
 *glass UI* (`docs/design/v2/liquid-glass.md`), *events* (`bookings_events.emit`), *outbox*
 (`notification_outbox`), *perms* (`bookings_perms.has_permission`, `room_acl`).
 
-### 2.1 Planner (Fatih Bey, the planning office)
+### 2.1 Planner (Behçet Bey, the planning office)
 
 #### P1 · Approval workflows for restricted rooms ★ top 10
 - **Problem.** TIP rooms (anatomy and simulation labs), computer labs (PC tag), the amphitheatres and the
@@ -702,7 +702,7 @@ Order: P10 → T1 → A3 (e-mail, in-app and Teams first) → P7 → P1 → P2 �
 notifications (A3) and must be auditable (P7). KVKK (A4) must be in place before any wave-2 feature
 collects new personal data (phone numbers, availability, check-in traces, AI prompts). Approvals and
 the conflict resolver are what make the planning office willing to hand booking to 600+ teachers;
-without them, CRBS parity stays an admin-only tool. Fatih Bey's free-room finder (T1) ships for him
+without them, CRBS parity stays an admin-only tool. Behçet Bey's free-room finder (T1) ships for him
 first.
 
 **Wave 2: "Self-service and less waste" (about 8 to 10 weeks; Should).**

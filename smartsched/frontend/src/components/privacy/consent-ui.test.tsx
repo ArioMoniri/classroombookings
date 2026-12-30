@@ -161,6 +161,22 @@ describe("CalendarSyncPanel consent step", () => {
     expect(posts()).toEqual([]);
   });
 
+  it("Not now and Escape give the focus back to the button that opened the step and say that nothing was made (#222)", async () => {
+    const user = userEvent.setup();
+    api.sync = sync({ required: true, granted: false });
+    renderIt(<CalendarSyncPanel />, "tr");
+    for (const [opener, step] of [["sync-create", "calendar-consent-step"], ["sync-connect-google", "sync-consent-google"]] as const)
+      for (const decline of [() => user.click(screen.getByTestId("calendar-consent-cancel")), () => user.keyboard("{Escape}")]) {
+        toast.message.mockClear();
+        await user.click(await screen.findByTestId(opener));
+        await screen.findByTestId(step);
+        await decline();
+        await waitFor(() => expect(screen.getByTestId(opener)).toHaveFocus());
+        expect(toast.message).toHaveBeenCalledExactlyOnceWith("Rıza vermediniz; yeni bir bağlantı oluşturulmadı.", { id: "calendar-consent-declined" });
+      }
+    expect(posts()).toEqual([]);
+  });
+
   it("Reset with links made earlier: consent first, then the usual confirmation", async () => {
     const user = userEvent.setup();
     api.sync = sync({ required: true, granted: false }, [{ id: 1, hint: "wxyz" }]);

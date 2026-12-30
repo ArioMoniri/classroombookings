@@ -151,7 +151,7 @@ function UsersTable({ start }: { start?: string }) {
                   state={meterState(pct, soft)}
                   label={
                     <>
-                      <Tokens n={r.tokens} /> {limit ? t("aiAdmin.users.ofLimit", { limit: compactTokens(limit, locale) }) : t("aiAdmin.users.noLimit")}
+                      <Tokens n={r.tokens} /> {r.limits?.blocked ? t("aiAdmin.users.isBlocked") : limit ? t("aiAdmin.users.ofLimit", { limit: compactTokens(limit, locale) }) : t("aiAdmin.users.noLimit")}
                     </>
                   }
                 />

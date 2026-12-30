@@ -101,7 +101,7 @@ async def render_for(session: AsyncSession, kind: str, locale: str | None = None
 
 
 def display_name(user: User | None) -> str:
-    """The name an e-mail greets with ("Merhaba Ayşe Yılmaz,"): full name, else first + last name, else nothing."""
+    """The name an e-mail greets with ("Merhaba Ad Soyad,"): full name, else first + last name, else nothing."""
     if user is None:
         return ""
     return user.full_name or " ".join(x for x in (user.firstname, user.lastname) if x) or ""
@@ -426,10 +426,10 @@ async def send_test(
 
     smtp = await get_group(session, "smtp", reveal=True)
     lang = await resolve_locale(session, locale)
-    ctx = emails.sample_context(kind, lang) if kind != TEST_KIND else {"host": smtp.get("host") or "-"}
+    b = await brand(session)
+    ctx = emails.sample_context(kind, lang, b.base_url) if kind != TEST_KIND else {"host": smtp.get("host") or "-"}
     ctx.pop("base_url", None)
     strings = {**(await overrides(session, lang)), **dict(draft or {})}
-    b = await brand(session)
     if kind != TEST_KIND:
         ctx.setdefault("org", b.org_name or ctx.get("org"))
     rendered = emails.render(kind, lang, strings=strings, brand=b, **ctx)
@@ -536,8 +536,8 @@ def _unsent_q(since: datetime) -> Any:
     return select(NotificationOutbox).where(
         NotificationOutbox.status == "UNSENT",
         NotificationOutbox.to_email.is_not(None),
-        # a reset code is never stored (AU-B: nor the admin-sent reset link)
-        NotificationOutbox.kind.not_in(("password_reset", "password_reset_link_by_admin", TEST_KIND)),
+        # a reset code is never stored (AU-B: nor the admin-sent reset link; #283: nor an invitation's link)
+        NotificationOutbox.kind.not_in(("password_reset", "password_reset_link_by_admin", "invitation", TEST_KIND)),
         NotificationOutbox.created_at >= since,
     )
 

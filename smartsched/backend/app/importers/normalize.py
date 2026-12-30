@@ -1198,7 +1198,7 @@ def looks_like_person(text: str) -> bool:
         return False
     if len(words) == 1 and not _titles:
         return False
-    if sum(1 for w in words if w[:1].isupper()) * 2 < len(words):  # names are capitalised ("ipek Bilge KILIÇ" ok)
+    if sum(1 for w in words if w[:1].isupper()) * 2 < len(words):  # names are capitalised ("ömür Ernur TUĞÇAY" ok)
         return False
     return all(_NAME_WORD.match(w) and tr_casefold(w).rstrip(".") not in _NOT_NAME for w in words)
 
@@ -1291,8 +1291,8 @@ def _split_glued(part: str) -> list[str]:
 
 def split_person_names(value: Any) -> list[str]:
     """Split an instructor cell into people (review M11): ``\\n``, ``/``, ``;``, ``&``, ``,`` and `` ve ``
-    separate names **when the pieces are names** (``Arş. Gör. Ecenur Aydemir, Arş. Gör. Ahmet Can
-    Küçükkurt`` -> 2 people); a title-only piece (``Öğr,Gör. Nihan Laçin``) is glued to the next one, two
+    separate names **when the pieces are names** (``Arş. Gör. İlnaz Elsöken, Arş. Gör. Itır Köşk
+    Pınartaş`` -> 2 people); a title-only piece (``Öğr,Gör. Atıf Güğüm``) is glued to the next one, two
     people written without a separator are split at the second title run, and free text (``Lütfen Program
     Koordinatörü ... için ...``) stays one entry."""
     if value is None:
@@ -1378,17 +1378,34 @@ def canon_faculty(value: Any) -> OrgParse | None:
     return OrgParse(name, key)
 
 
-_EVENING_RX = re.compile(r"\(?\s*(i\.?ö\.?|ikinci öğretim|iö)\s*\)?", re.I)
-
-
 def canon_program(value: Any) -> OrgParse | None:
     text = clean_text(value)
     if not text:
         return None
     low = tr_casefold(text)
-    is_evening = bool(re.search(r"\((iö|i\.ö\.?)\)|ikinci öğretim|\biö\b", low))
+    is_evening = bool(re.search(r"\((iö|i\.ö\.?)\)|ikinci öğretim|\biö\b|\bi\.\s?ö\b", low))
     name = _tr_title(tr_lower(text)) if text.isupper() else text
     return OrgParse(name, _org_key(text), is_evening)
+
+
+_EVENING_FOLDED_RX = re.compile(r"\(?(?<!\w)(?:i\s?\.?\s?o\.?|ikinci ogretim)(?!\w)\s*\)?")
+#: what stands in a programme column without being a programme: the term of the sheet ("Bahar")
+_TERM_WORDS = re.compile(r"(?:guz|bahar|yaz)(?: (?:donemi|yariyili|okulu))?")
+
+
+def program_spelling(name: Any) -> str:
+    """The key under which two spellings of one programme are the same (#296): "Tıbbi … Teknikleri (İ.Ö.)",
+    "… Teknikleri İ.Ö." and "… teknikleri(İÖ)" -> one key; evening and daytime teaching stay two. Only for
+    comparing: ``canonical_name`` keeps the spelling."""
+    text, evening = _EVENING_FOLDED_RX.subn(" ", fold(name))
+    words = re.sub(r"[^\w]+", " ", text).split()
+    if len(words) > 1 and words[-1] == "programi":
+        words.pop()
+    return " ".join([*words, *(["io"] if evening else [])])
+
+
+def is_term_word(value: Any) -> bool:
+    return _TERM_WORDS.fullmatch(fold(value)) is not None
 
 
 def program_key(name: Any) -> str:

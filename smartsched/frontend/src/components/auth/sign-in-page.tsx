@@ -180,7 +180,7 @@ function NoticeAction({ href, children, testId }: { href: string; children: Reac
 }
 
 function Notices({ org, params, error, invite, base, offline }: { org: SignInPageProps["org"]; params: SignInParams; error: SsoErrorCode | null; invite: InviteState; base: string | null; offline: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const orgName = org?.name?.trim() || null;
   const items: ReactNode[] = [];
 
@@ -239,7 +239,7 @@ function Notices({ org, params, error, invite, base, offline }: { org: SignInPag
   if (invite?.state === "valid") {
     items.push(
       <Alert key="invite" tone="info" icon={<Mail />} title={invite.inviter ? t("signin.invite.banner", { inviter: invite.inviter }) : t("signin.invite.bannerNoInviter")} data-testid="signin-invite">
-        {invite.role ? t("signin.invite.details", { role: invite.role, masked: invite.masked ?? "—", n: invite.daysLeft }) : t("signin.invite.detailsNoRole", { masked: invite.masked ?? "—", n: invite.daysLeft })}
+        {invite.role ? t("signin.invite.details", { role: invite.roleLabel?.[locale] || invite.role, masked: invite.masked ?? "—", n: invite.daysLeft }) : t("signin.invite.detailsNoRole", { masked: invite.masked ?? "—", n: invite.daysLeft })}
       </Alert>,
     );
   }

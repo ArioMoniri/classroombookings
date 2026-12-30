@@ -530,6 +530,7 @@ export const ChatResponse = z.object({ messages: z.array(ChatMessage) });
 
 export const Settings = z.object({
   anthropic_api_key_masked: z.string().nullable(),
+  anthropic_api_key_test: z.object({ ok: z.boolean(), detail: z.string() }).nullable().default(null),
   anthropic_model: z.string(),
   available_models: z.array(z.string()).default([]),
   solver_default_time_limit: z.number(),

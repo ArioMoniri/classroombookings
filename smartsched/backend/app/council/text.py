@@ -406,7 +406,7 @@ _TITLE_WORDS = re.compile(
 
 
 def person_key(value: Any) -> str:
-    """Canonical person key: folded, academic titles removed (``Prof. Dr. ATA AKIN`` -> ``ata akin``)."""
+    """Canonical person key: folded, academic titles removed (``Prof. Dr. ITIR ELGÜR`` -> ``itir elgur``)."""
     parsed = n.canon_person_name(value)
     base = parsed.canonical if parsed else (n.clean_text(value) or "")
     key = _TITLE_WORDS.sub(" ", fold(base))

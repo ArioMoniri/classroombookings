@@ -75,8 +75,8 @@ function validIso(y: number, m: number, d: number): string | null {
 }
 
 const COPY = {
-  tr: { open: "Takvimi aç", prev: "Önceki ay", next: "Sonraki ay", today: "Bugün", clear: "Temizle", invalid: "Geçersiz tarih" },
-  en: { open: "Open calendar", prev: "Previous month", next: "Next month", today: "Today", clear: "Clear", invalid: "Invalid date" },
+  tr: { open: "Takvimi aç", prev: "Önceki ay", next: "Sonraki ay", today: "Bugün", clear: "Temizle", invalid: "Geçersiz tarih", between: "{min} ile {max} arasında bir gün seçin", from: "Seçilebilecek ilk gün {min}", until: "Seçilebilecek son gün {max}" },
+  en: { open: "Open calendar", prev: "Previous month", next: "Next month", today: "Today", clear: "Clear", invalid: "Invalid date", between: "Choose a day from {min} to {max}", from: "The first day you can choose is {min}", until: "The last day you can choose is {max}" },
 } as const
 
 type DateFieldProps = {
@@ -84,6 +84,8 @@ type DateFieldProps = {
   onChange: (iso: string) => void
   min?: string
   max?: string
+  /** the month an empty field opens at (a start date), without refusing earlier days as `min` does */
+  openAt?: string
   id?: string
   name?: string
   disabled?: boolean
@@ -92,6 +94,8 @@ type DateFieldProps = {
    *  field's unparsable-text state still applies on its own */
   invalid?: boolean
   size?: FieldSize
+  /** the caller shows why a typed date was refused (null = no refusal); without it the reason is for screen readers only */
+  onRefused?: (why: string | null) => void
   className?: string
   "aria-label"?: string
   "aria-describedby"?: string
@@ -105,12 +109,14 @@ export function DateField({
   onChange,
   min,
   max,
+  openAt,
   id,
   name,
   disabled,
   required,
   invalid: invalidProp = false,
   size = "md",
+  onRefused,
   className,
   locale: localeProp,
   "aria-label": ariaLabel,
@@ -121,7 +127,9 @@ export function DateField({
   const locale = localeProp ?? intlLocale(uiLocale)
   const copy = COPY[locale.startsWith("tr") ? "tr" : "en"]
   const [text, setText] = React.useState(() => formatDateField(value, locale))
-  const [invalid, setInvalid] = React.useState(false)
+  // why the typed text was not taken: text that is no date, or a real date outside min / max (#224)
+  const [refused, setRefused] = React.useState<"unreadable" | "range" | null>(null)
+  const invalid = refused !== null
   const [open, setOpen] = React.useState(false)
   const today = React.useMemo(() => toIso(new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()))), [])
   const [cursor, setCursor] = React.useState(value || today)
@@ -140,29 +148,37 @@ export function DateField({
   if (synced !== `${value}|${locale}`) {
     setSynced(`${value}|${locale}`)
     setText(formatDateField(value, locale))
-    setInvalid(false)
+    setRefused(null)
   }
 
   const inRange = (iso: string) => (!min || iso >= min) && (!max || iso <= max)
   const commit = (raw: string) => {
     if (!raw.trim()) {
-      setInvalid(false)
+      setRefused(null)
       if (value) onChange("")
       return
     }
     const iso = parseDateField(raw, locale)
     if (!iso || !inRange(iso)) {
-      setInvalid(true)
+      setRefused(iso ? "range" : "unreadable")
       return
     }
-    setInvalid(false)
+    setRefused(null)
     if (iso !== value) onChange(iso)
     else setText(formatDateField(iso, locale))
   }
 
+  const why =
+    refused === "unreadable"
+      ? copy.invalid
+      : refused === "range"
+        ? copy[min && max ? "between" : min ? "from" : "until"].replace("{min}", formatDateField(min ?? "", locale)).replace("{max}", formatDateField(max ?? "", locale))
+        : null
+  React.useEffect(() => onRefused?.(why), [onRefused, why])
+
   const openPicker = (next: boolean) => {
     setOpen(next)
-    if (next) setCursor(value || (min && today < min ? min : today))
+    if (next) setCursor(value || openAt || (min && today < min ? min : today))
   }
   React.useEffect(() => {
     if (!open) return
@@ -232,7 +248,7 @@ export function DateField({
         }}
         className={cn(fieldSurface, fieldSize[size], "w-full min-w-0 pr-9 tnum pointer-coarse:pr-11", coarsePhoneText)}
       />
-      {invalid ? <span className="sr-only" role="status">{copy.invalid}</span> : null}
+      {why && !onRefused ? <span className="sr-only" role="status">{why}</span> : null}
       <Popover open={open} onOpenChange={openPicker}>
         <PopoverTrigger
           disabled={disabled}

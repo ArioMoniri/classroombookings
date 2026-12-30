@@ -16,7 +16,11 @@ const PATH_LABELS: ReadonlyMap<string, MessageKey> = new Map(
 );
 
 /** Pages whose H1 is not the sidebar word: the crumb (and the phone bar's title) reads the H1 ("Plan oluşturucu"). */
-const PAGE_TITLES: ReadonlyMap<string, MessageKey> = new Map([["/generate", "studio.title"]]);
+const PAGE_TITLES: ReadonlyMap<string, MessageKey> = new Map([
+  ["/generate", "studio.title"],
+  // #281: no navigation entry (it opens from the user menu), so the phone's bar read the route word "settings"
+  ["/settings", "settings.prefs.title"],
+]);
 
 /**
  * Parent paths without their own navigation entry: `/analytics` and `/exams` only redirect to their one page

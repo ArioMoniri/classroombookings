@@ -243,7 +243,7 @@ def _check_summary(body: dict) -> None:  # type: ignore[type-arg]
     assert t["total"] == 19 and t["ai"] == 3 and t["index"] == 16
     assert t["by_outcome"]["index"] == 15 and t["by_outcome"]["answered"] == 3 and t["by_outcome"]["fallback"] == 1
     assert body["fallback"] == {"count": 1, "share": 0.25, "by_reason": [{"reason": "rate_limited", "count": 1}]}
-    assert body["deflection"] == {"queries": 19, "nav_clicks": 7, "share": round(7 / 19, 2)}
+    assert body["deflection"] == {"queries": 19, "nav_clicks": 7, "share": round(7 / 26, 2)}
     assert body["actions"] == [
         {"action": "create_booking", "preview": 2, "confirm": 1, "undo": 1, "form_open": 0, "cancel": 0, "failed": 1}
     ]
@@ -364,3 +364,14 @@ async def test_hb_14_kvkk_inventory_lists_ai_reservations(session) -> None:
     inv = await kvkk.inventory(session)
     row = next(c for c in inv["classes"] if c["code"] == "ai_reservation")
     assert row["rows"] == {"ai_reservations": 0} and row["label_tr"]
+
+
+def test_258_the_question_tile_reads_right_for_one_and_never_passes_100_percent() -> None:
+    turns = {"total": 1, "ai": 1, "index": 0}
+    defl = {"nav_clicks": 2, "share": telemetry._share(2, 3)}
+    thumbs = {"up": 0, "down": 0}
+    tiles = telemetry._tiles(7, turns, {"count": 1}, defl, [{"confirm": 1, "undo": 0}], thumbs)
+    assert tiles[0]["en"] == "1 question in the last 7 days; 2 times people went straight to a page (67% of all uses)."
+    assert tiles[0]["tr"] == "Son 7 günde 1 soru; 2 kez doğrudan sayfaya gidildi (kullanımların %67)."
+    assert tiles[1]["en"] == "1 answer came from the AI and 0 from the index; it fell back 1 time."
+    assert tiles[2]["en"] == "1 action was confirmed through the helper and 0 undone."

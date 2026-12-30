@@ -1,14 +1,14 @@
-# Planner usability test: "Fatih Bey" against the real backend (2026-10-08, user-tester)
+# Planner usability test: "Behçet Bey" against the real backend (2026-10-08, user-tester)
 
-Persona: Fatih Bey, the classroom planning officer. He is not technical and uses Excel every day. He
+Persona: Behçet Bey, the classroom planning officer. He is not technical and uses Excel every day. He
 used SmartSched end to end on the real 2026 Bahar and Final workbooks, through the UI only. The API
 and DB were used only to confirm what the UI showed.
 
 ## Setup (as run)
 
 - Commit `56e7f36` (detached), isolated worktree.
-- Backend: FastAPI on SQLite, fresh DB in the scratchpad (`fatih.db`), port **8100**, `ENVIRONMENT=dev`,
-  `ADMIN_EMAIL=fatih@smartsched.local`, no `ANTHROPIC_API_KEY`.
+- Backend: FastAPI on SQLite, fresh DB in the scratchpad (`behcet.db`), port **8100**, `ENVIRONMENT=dev`,
+  `ADMIN_EMAIL=behcet@smartsched.local`, no `ANTHROPIC_API_KEY`.
 - Imports, all through `python -m app.cli`:
   - `import room-master tests/fixtures/room_master.csv`: 87 rooms.
   - `import weekly-grid …bahar_derslikler_takvimi_2026.xlsx --term 2026-BAHAR --year 2026`: 19 weeks,
@@ -39,7 +39,7 @@ Runs created during the test:
 
 Severity is the worst finding in the row. B = BLOCKER, M = MAJOR, m = MINOR, P = POLISH.
 
-| # | Step | Fatih expected | What happened | Sev |
+| # | Step | Behçet expected | What happened | Sev |
 |---|---|---|---|---|
 | 1.1 | Log in | Lands on his current term | Login is fine; the wrong-password message is clear Turkish. He lands on **2026-FINAL**, the last imported term (`shots/01c_dashboard.png`) | M |
 | 1.2 | Find the Bahar dashboard | Obvious term switch | The term switcher is easy and the toast confirms "2026-BAHAR dönemine geçildi" (`shots/02b_bahar_dashboard.png`). The subtitle reads "15 haftanın 15. haftası" in October, so the heatmap shows week 15. The two runs are both "Tüm dönem · 100/100" with no "ders/sınav" label | m |
@@ -97,13 +97,13 @@ programme rule. It is the core persona task: keep nursing first-years before 17:
   sides with `str.casefold()` and Turkish-aware İ/ı handling. Add an API test that a template rule
   for a programme/year has `affected_count > 0`.
 
-**B2. Fatih cannot read the run report, so he cannot act on it.**
+**B2. Behçet cannot read the run report, so he cannot act on it.**
 
 - Repro: generate Bahar week 3 (run #5), then open /runs/5.
 - What he sees:
   - The headline is a **green 100/100 ring and a green tick**, while 21 classes are not placed.
   - The diagnosis cards are raw English solver text, for example
-    `input conflict: MAT 112 §1 (#1) (day 4 P7-P9) and MAT 102 §1 (#786) … same instructor 'INS:1 (Elçim Elgün Kırımlı)'; no room choice can resolve this`.
+    `input conflict: MAT 112 §1 (#1) (day 4 P7-P9) and MAT 102 §1 (#786) … same instructor 'INS:1 (Kutsoy Sevmen Tokpınar)'; no room choice can resolve this`.
   - There are internal ids (#1, #198 …), rule codes (`no_instructor_overlap`), the action tag
     "manual", and "Yumuşak · Orta" severity on a "21 cannot be placed" card.
   - The unplaced classes, which are the ones he must act on, are cards 173–193 of 196.
@@ -174,12 +174,12 @@ programme rule. It is the core persona task: keep nursing first-years before 17:
   `room_preference {"event_ids": [30]}`.
 - Request 30 is merged into event 28 ("BES 128 + HEM 106"), so the rule affects 0 classes. Only one of
   the two HEM 106 rows was matched.
-- Repro: upload `scratchpad/files/fatih_tercihler.xlsx`, then accept all.
+- Repro: upload `scratchpad/files/behcet_tercihler.xlsx`, then accept all.
 - Screenshot: `shots/16b_rules_with_upload.png`.
 - Fix: map request ids to merged event ids in `_selector_affected` and in the solver, or store
   request ids and resolve them at build time.
 
-**M7. The infeasible request isn't explained in terms Fatih understands.**
+**M7. The infeasible request isn't explained in terms Behçet understands.**
 
 - "102 students in a 30-seat room" is reported as "kilitli ama bu derslik kullanılamıyor (not in the
   pinned room set (room_pin #6); …×9)" and "(size 137) has no eligible room".
@@ -336,7 +336,7 @@ for exams (`shots/40b_exam_classes.png`).
 ## What felt great
 
 - **Column mapping and review of his own Excel:** Turkish headers were auto-mapped, each rule traces
-  back to "fatih_tercihler.xlsx · 2. satır", and readiness and confidence were clear. He said: "this is
+  back to "behcet_tercihler.xlsx · 2. satır", and readiness and confidence were clear. He said: "this is
   how I'd want to send faculty files in."
 - **Pre-check cards for locked overlaps** read like a colleague's note: "MAT 112 §1 ve HEM 236 ikisi de
   A 204 dersliğine Perşembe 15:10-15:50 saatinde kilitli", with buttons for the fix and an undo toast.

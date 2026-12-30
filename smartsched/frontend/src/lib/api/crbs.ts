@@ -179,6 +179,26 @@ export const BookingContext = z.object({
 });
 export type BookingContext = z.infer<typeof BookingContext>;
 
+/** #276: why a day cannot be booked, for the person who asks (calendar, a weekday without periods, or a booking rule):
+ *  one answer of the server (`app/services/bookable.py`) for the grid, the day chips, the pickers and find-room */
+export const ClosedDay = z.object({ reason: z.string(), tr: z.string(), en: z.string(), name: z.string().nullish() });
+export type ClosedDay = z.infer<typeof ClosedDay>;
+
+/** #277: a booking rule that refuses times of a grid, with the periods and rooms it closes */
+export const RuleNote = z.object({
+  date: z.string(),
+  rule: z.string(),
+  tr: z.string(),
+  en: z.string(),
+  /** a rule about hours: the window without the weekday, so a week says it once for its days */
+  hours: z.object({ start: z.string(), end: z.string() }).nullish(),
+  period_ids: z.array(z.number()),
+  room_ids: z.array(z.number()),
+  /** no room (of any block) can be booked at these times, and none would be once it is free: nothing to wait for */
+  everywhere: z.boolean(),
+});
+export type RuleNote = z.infer<typeof RuleNote>;
+
 export const DateInfo = z.object({
   date: z.string(),
   weekday: z.number(),
@@ -187,6 +207,7 @@ export const DateInfo = z.object({
   holiday: z.string().nullish(),
   open: z.boolean(),
   reason: z.string().nullish(),
+  closed: ClosedDay.nullish(),
 });
 export type DateInfo = z.infer<typeof DateInfo>;
 
@@ -246,7 +267,9 @@ export const Grid = z.object({
   periods: z.array(GridPeriod),
   rooms: z.array(GridRoom),
   slots: z.array(GridSlot),
-  nav: z.object({ prev: z.string().nullish(), next: z.string().nullish() }),
+  rules: z.array(RuleNote).nullish(),
+  /** `next` is the next day of the grid (it may be closed); `next_open`, on a closed day, the next one to book on */
+  nav: z.object({ prev: z.string().nullish(), next: z.string().nullish(), next_open: z.string().nullish() }),
   limits: Limits,
   remaining_bookings: z.number().nullish(),
   problems: z.array(z.string()).default([]),
@@ -743,6 +766,16 @@ export const AccessCheck = z.object({
   from_acl: z.array(z.string()),
   effective: z.record(z.string(), z.record(z.string(), z.boolean())),
   room_bookable: z.boolean(),
+  /** the role in both languages (#239) */
+  role_label: z.object({ tr: z.string(), en: z.string() }).nullish(),
+  /** can this person book this room once, now: the checks a booking makes, in one answer */
+  verdict: z
+    .object({
+      answer: z.enum(["yes", "approval", "no"]),
+      reason: z.string(),
+      rule: z.string().nullish(),
+    })
+    .nullish(),
 });
 export type AccessCheck = z.infer<typeof AccessCheck>;
 
@@ -860,6 +893,8 @@ export interface SetupIn {
 export const OrgSettings = z.object({
   name: z.string().nullish(),
   website: z.string().nullish(),
+  /** the institution's own privacy notice page; empty = the notice published in Admin › KVKK */
+  kvkk_notice_url: z.string().nullish(),
   logo_url: z.string().nullish(),
   displaytype: z.enum(["day", "room"]).default("day"),
   d_columns: z.enum(["periods", "rooms", "days"]).default("periods"),
@@ -1406,7 +1441,10 @@ export interface RoomCreateIn {
   code: string;
   display_name?: string | null;
   capacity?: number;
+  exam_capacity?: number;
   is_bookable?: boolean;
+  /** the group the room will be filed into: "A Blok" also decides the block (#288) */
+  room_group_id?: number;
   /** 409 `building_missing` asked for it: the code names a block that is not in the list yet */
   create_building?: boolean;
 }

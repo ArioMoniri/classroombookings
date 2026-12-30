@@ -139,7 +139,8 @@ class InviteOut(BaseModel):
     provider: str = svc.PROVIDER
     provider_kind: str | None = None
     provider_label: str | None = None
-    #: the outcome of ``send_email`` (``SENT`` / ``UNSENT`` / ``FAILED``); ``None`` when not asked
+    #: the outcome of ``send_email`` (``SENT`` / ``UNSENT`` / ``FAILED`` / ``NO_LINK``: no public address, nothing
+    #: sent); ``None`` when not asked
     email_status: str | None = None
     status: Literal["invited", "invite_expired"]
     created_at: datetime
@@ -159,6 +160,8 @@ class PublicInviteOut(BaseModel):
     start_url: str | None = None
     inviter_name: str | None
     role_name: str | None
+    #: the role in both languages (``bookings_perms.role_label``); a renamed or custom role keeps its own name
+    role_label: dict[str, str] | None = None
     invited_masked: str | None
     #: the invited UPN, passed to the start URL as ``login_hint``
     login_hint: str

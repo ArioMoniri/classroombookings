@@ -27,11 +27,13 @@ import { qk, useTerms } from "@/lib/api/hooks";
 import type { Term, Week } from "@/lib/api/schemas";
 import { useBookingFormat } from "@/components/bookings/use-booking-format";
 import { usePermissions } from "@/lib/permissions";
+import { roomTypeName, useRoomTypes } from "@/lib/api/room-types";
 import { errorText, wave1Error } from "@/lib/api/wave1";
 import { useI18n } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n";
 import { roleLabel } from "@/lib/i18n/roles";
 import { weekList } from "@/lib/i18n/turkish";
+import { RoomTypeWarning } from "./room-type-select";
 import { PolicyForm, type PolicyFormContext } from "./policy-form";
 
 function useFormContext(): PolicyFormContext {
@@ -95,10 +97,10 @@ function useExamTerms(): { term: Term; ranges: ExamRange[] }[] | null {
   return list.map((term, i) => ({ term, ranges: examRanges(weeks[i]?.data ?? []) })).filter((x) => x.ranges.length);
 }
 
-function scopeText(p: Policy, ctx: PolicyFormContext, t: (k: MessageKey, v?: Record<string, string | number>) => string): string {
+function scopeText(p: Policy, ctx: PolicyFormContext, t: (k: MessageKey, v?: Record<string, string | number>) => string, typeName: (tag: string | null | undefined) => string): string {
   if (p.scope_type === "room") return t("policies.scopeLine.room", { name: ctx.rooms.find((r) => r.id === p.scope_id)?.name ?? `#${p.scope_id}` });
   if (p.scope_type === "room_group") return t("policies.scopeLine.room_group", { name: ctx.groups.find((g) => g.id === p.scope_id)?.name ?? `#${p.scope_id}` });
-  if (p.scope_type === "tag") return t("policies.scopeLine.tag", { tag: p.tag ?? "" });
+  if (p.scope_type === "tag") return t("policies.scopeLine.tag", { tag: typeName(p.tag) });
   return t("policies.scopeLine.all");
 }
 
@@ -106,6 +108,7 @@ export function PoliciesAdmin() {
   const { t, locale } = useI18n();
   const q = usePolicies();
   const ctx = useFormContext();
+  const types = useRoomTypes();
   const save = useSavePolicy();
   const del = useDeletePolicy();
   const phone = useIsPhone();
@@ -167,8 +170,9 @@ export function PoliciesAdmin() {
                     {!p.enabled ? <span className="rounded-full bg-fill-2 px-2 type-caption text-label-2">{t("policies.off")}</span> : null}
                   </p>
                   <p className="type-footnote text-label-2">
-                    {[scopeText(p, ctx, t), p.role_codes.length ? t("policies.rolesLine", { roles: p.role_codes.map((c) => ctx.roles?.find((r) => r.code === c)?.name ?? c).join(", ") }) : t("policies.everyone"), p.term_id ? (ctx.terms.find((x) => x.id === p.term_id)?.name ?? null) : null].filter(Boolean).join(" · ")}
+                    {[scopeText(p, ctx, t, (tag) => roomTypeName(tag, types.data, locale)), p.role_codes.length ? t("policies.rolesLine", { roles: p.role_codes.map((c) => ctx.roles?.find((r) => r.code === c)?.name ?? c).join(", ") }) : t("policies.everyone"), p.term_id ? (ctx.terms.find((x) => x.id === p.term_id)?.name ?? null) : null].filter(Boolean).join(" · ")}
                   </p>
+                  {p.scope_type === "tag" && p.matching_rooms === 0 ? <RoomTypeWarning tag={p.tag ?? ""} /> : null}
                   <ul className="mt-1 list-disc pl-4 type-callout text-label-1" data-testid={`policy-summary-${p.id}`}>
                     {(locale === "tr" ? p.summary.tr : p.summary.en).map((line) => (
                       <li key={line}>{line}</li>

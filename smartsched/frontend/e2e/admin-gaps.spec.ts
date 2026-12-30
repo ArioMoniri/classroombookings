@@ -15,7 +15,7 @@ import { pinLanguage } from "./language";
 
 const STAMP = Date.now().toString(36);
 /** this spec's own administrator (English profile language), created through the real API by the seeded admin */
-const ME = { username: `e2e.admingaps.${STAMP}`, email: `e2e.admingaps.${STAMP}@uni.edu.tr`, password: "Yonetici-2026!" };
+const ME = { username: `e2e.admingaps.${STAMP}`, email: `e2e.admingaps.${STAMP}@uni.edu.tr`, password: "Mavi-Kapi-2026!" };
 /** the sorting fixtures: a = disabled, no department; b = enabled, with a department */
 const SA = `e2e.a.srt${STAMP}`;
 const SB = `e2e.b.srt${STAMP}`;

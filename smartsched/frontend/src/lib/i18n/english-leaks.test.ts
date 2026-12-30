@@ -49,7 +49,7 @@ const VENDORED = ["components/charts/evil/", "components/ui/beui/"];
 const LITERALS = new Set([
   "SmartSched", "Microsoft 365", "Google", "STARTTLS", "SSL/TLS", "LDAPv2", "LDAPv3", "· LDAP", "SSO", "HTTP", "esc", "Türkçe", "English", "&nbsp;",
   "Bir hata oluştu · Something went wrong", // global-error.tsx: the language is unknown there
-  "XXXX-XXXX-XXXX-XXXX", "2027-BAHAR", "TEACHER, VIEWER", "sk-ant-•••••••", "sk-ant-…", "2026-2027 GÜZ", "/personel/planlama", "SmartSched.Planner", "SmartSched ({}) · {}",
+  "XXXX-XXXX-XXXX-XXXX", "2027-BAHAR", "TEACHER, VIEWER", "sk-ant-…", "2026-2027 GÜZ", "/personel/planlama", "SmartSched.Planner", "SmartSched ({}) · {}",
 ]);
 const EXAMPLE = /^(https?:\/\/|mysql:\/\/|urn:|[\w.-]+@|[\w.-]+\.(edu|com)(\.tr)?\b|E-posta;Ad Soyad)/;
 const ATTRIBUTES = /^(aria-label|aria-description|aria-roledescription|aria-valuetext|title|placeholder|alt|label|description|hint|caption|summary|emptyText|removeLabel)$/;

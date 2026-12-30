@@ -15,7 +15,7 @@ and testers are read-mostly and may run in `isolation: worktree`.
 | `design-pro` (parallel ×N) | `docs/design/*.md`, `smartsched/frontend/src/components/ui` | researches Mobbin + the reference component sites, extracts patterns, imports MIT components, documents sources/licences |
 | `devops-engineer` | `smartsched/deploy`, `.github/workflows`, `scripts/` | one-click, reproducible, secrets never committed |
 | `strict-reviewer` | nothing (reports) | adversarial; blocks on correctness, security, data-loss, unverified claims; proposes roadmap items |
-| `user-tester` | `docs/testing/*.md` | plays the planner (Fatih Bey persona) end-to-end; reports friction & bugs with repro steps |
+| `user-tester` | `docs/testing/*.md` | plays the planner (Behçet Bey persona) end-to-end; reports friction & bugs with repro steps |
 | `researcher` | `docs/RESEARCH.md` | citations or it didn't happen |
 
 ## Watchdog (continuity of subagents)

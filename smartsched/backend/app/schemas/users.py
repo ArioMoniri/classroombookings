@@ -20,7 +20,7 @@ ROLE_PATTERN = "^(ADMIN|PLANNER|VIEWER|TEACHER)$"
 class ApproverScopeIn(BaseModel):
     type: Literal["all", "room", "room_group", "tag"]
     id: int | None = None
-    tag: str | None = Field(default=None, max_length=16)
+    tag: str | None = Field(default=None, max_length=120)
 
 
 def _email(v: str) -> str:

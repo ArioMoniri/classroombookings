@@ -1,7 +1,7 @@
 # F-09 · Generator Studio → run → run report with an honest verdict → publish, and the partial-publish confirm
 
-Personas: **admin** (Fatih Bey, coordinator), **planner** (permission differences). Viewports: desktop for the full flow; tablet and phone for the run card, the run report and the publish confirm.
-This flow carries Fatih Bey's own scenarios: generate **Bahar week 3**; the Turkish request **"Hemşirelik 1. sınıf dersleri 17:30'dan sonra olmasın"**; the infeasible request **102 students in a 30-seat room on a full day**; publish.
+Personas: **admin** (Behçet Bey, coordinator), **planner** (permission differences). Viewports: desktop for the full flow; tablet and phone for the run card, the run report and the publish confirm.
+This flow carries Behçet Bey's own scenarios: generate **Bahar week 3**; the Turkish request **"Hemşirelik 1. sınıf dersleri 17:30'dan sonra olmasın"**; the infeasible request **102 students in a 30-seat room on a full day**; publish.
 Owner decisions:
 - **Hard-rule integrity.** A run is 100/100 or an explained infeasibility.
 - **Partial publish.** A FEASIBLE_PARTIAL run with hard 100 may be published after an explicit confirm that **lists the unplaced classes**.
@@ -112,4 +112,4 @@ Testable on `b75047b`: yes. Natural-language rules need an AI key: S03's free-te
 
 ## Earlier issues to re-verify here
 
-M-03 (publish button), M-04 (week run replaces term), M-06 / M-07 / M-08 (contradictory counts), M-10 (102-in-30 accepted), M-11 (card count), M-12 (presets crash), M-26 (scope numbers), M-27 (cancel deletes), M-29 (chips without AI), M-30 (published marker), M-49 (partial confirm). Fatih Bey's scenarios: week 3 ✓ S06, nursing ✓ S03/S07, infeasible ✓ S04.
+M-03 (publish button), M-04 (week run replaces term), M-06 / M-07 / M-08 (contradictory counts), M-10 (102-in-30 accepted), M-11 (card count), M-12 (presets crash), M-26 (scope numbers), M-27 (cancel deletes), M-29 (chips without AI), M-30 (published marker), M-49 (partial confirm). Behçet Bey's scenarios: week 3 ✓ S06, nursing ✓ S03/S07, infeasible ✓ S04.

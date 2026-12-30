@@ -388,16 +388,16 @@ const ROOM_KEYS = [["crbs", "admin-rooms"], ["crbs", "room-groups"], ["crbs", "g
 /** CRBS `rooms_add.php` (create): code, display name, group, capacity and bookable; the rest is in the edit sheet. */
 function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]; defaultGroup: string; onClose: () => void }) {
   const { t, locale } = useI18n();
-  const [f, setF] = useState({ code: "", display_name: "", room_group_id: defaultGroup, capacity: "", is_bookable: true });
+  const [f, setF] = useState({ code: "", display_name: "", room_group_id: defaultGroup, capacity: "", exam_capacity: "", is_bookable: true });
   const [error, setError] = useState<string | null>(null);
   // M-46: a code of a block that is not listed also adds the block; the server's sentence says so, the next press does it
   const [newBlock, setNewBlock] = useState<string | null>(null);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
     setF((p) => ({ ...p, [k]: v }));
-    if (k === "code") setNewBlock(null);
+    if (k === "code" || k === "room_group_id") setNewBlock(null);
   };
   const save = useCrbsMutation(async () => {
-    const room = await crbsAdmin.rooms.create({ ...(newBlock ? { create_building: true } : {}), code: f.code.trim(), display_name: f.display_name.trim() || null, capacity: f.capacity ? Math.max(0, Number(f.capacity)) : 0, is_bookable: f.is_bookable });
+    const room = await crbsAdmin.rooms.create({ ...(newBlock ? { create_building: true } : {}), ...(f.room_group_id ? { room_group_id: Number(f.room_group_id) } : {}), code: f.code.trim(), display_name: f.display_name.trim() || null, capacity: f.capacity ? Math.max(0, Number(f.capacity)) : 0, exam_capacity: Math.max(0, Math.round(Number(f.exam_capacity) || 0)), is_bookable: f.is_bookable });
     if (f.room_group_id) await crbs.roomAdmin.updateRoom(room.id, { room_group_id: Number(f.room_group_id) });
     return room;
   }, ROOM_KEYS);
@@ -440,6 +440,9 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
         </Field>
         <Field label={t("admingaps.rooms.capacity")} htmlFor="rm-new-cap">
           <Input id="rm-new-cap" type="number" min={0} inputMode="numeric" value={f.capacity} onChange={(e) => set("capacity", e.target.value)} data-testid="room-new-capacity" />
+        </Field>
+        <Field label={t("crbs.rooms.examCapacity")} htmlFor="rm-new-exam" hint={t("crbs.rooms.examCapacityHint")}>
+          <Input id="rm-new-exam" type="number" min={0} inputMode="numeric" value={f.exam_capacity} onChange={(e) => set("exam_capacity", e.target.value)} data-testid="room-new-exam-capacity" />
         </Field>
       </div>
       <label className="flex items-center justify-between gap-3 type-callout text-label-1">
@@ -838,7 +841,7 @@ function FieldsTab() {
                 <TableHead className="pl-4">{t("crbs.common.name")}</TableHead>
                 <TableHead>{t("crbs.fields.type")}</TableHead>
                 <TableHead className="hidden sm:table-cell">{t("crbs.fields.options")}</TableHead>
-                <TableHead className="w-24 pr-4">
+                <TableHead pin="end" className="w-24 pr-4">
                   <span className="sr-only">{t("crbs.common.actions")}</span>
                 </TableHead>
               </TableRow>
@@ -849,7 +852,7 @@ function FieldsTab() {
                   <TableCell className="pl-4 font-medium text-label-1">{f.name}</TableCell>
                   <TableCell className="text-label-2">{typeLabel[f.type]}</TableCell>
                   <TableCell className="hidden text-label-2 sm:table-cell">{f.options.map((o) => o.value).join(", ")}</TableCell>
-                  <TableCell className="pr-4 text-right whitespace-nowrap">
+                  <TableCell pin="end" className="pr-4 text-right whitespace-nowrap">
                     <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("crbs.rooms.editNamed", { name: f.name })} onClick={() => setEditing(f)}>
                       <Pencil />
                     </Button>

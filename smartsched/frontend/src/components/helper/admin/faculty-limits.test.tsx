@@ -167,12 +167,13 @@ describe("Fakülteler (admin allocation editor)", () => {
     expect(body.strict).toBe(true);
   });
 
-  it("says when the faculties together go over the org budget (saved, a warning when not strict)", async () => {
-    vi.spyOn(aiAdminApi, "saveLimits").mockResolvedValue({ ...limits, warnings: [{ code: "faculty_sum_exceeds_org", message_tr: "Fakültelere dağıtılan pay (1200000 jeton) kurumun aylık bütçesini (1000000 jeton) aşıyor.", message_en: "Over the org budget.", field: "faculties" }] } as Limits);
-    renderHelper(<FacultyLimits data={limits} canEdit />);
-    await screen.findByTestId("faculty-limit-3");
-    fireEvent.click(screen.getByTestId("faculty-limits-save"));
-    expect(await screen.findByTestId("faculty-limits-warning")).toHaveTextContent("kurumun aylık bütçesini (1000000 jeton) aşıyor.");
+  it("says when the faculties together go over the org budget, from the fields, before and after the save (#257)", async () => {
+    const tight = { ...limits, org: { ...limits.org, budget_tokens: 90000, budget_cost_usd: 0 } } as Limits;
+    renderHelper(<FacultyLimits data={tight} canEdit />);
+    const input = await screen.findByLabelText("Eczacılık Fakültesi: aylık pay (yapay zekâ birimi)");
+    expect(screen.getByTestId("faculty-limits-warning")).toHaveTextContent("Fakültelerin payı (100.000 birim) kurumun aylık bütçesinden (90.000 birim) fazla.");
+    fireEvent.change(input, { target: { value: "90000" } });
+    expect(screen.queryByTestId("faculty-limits-warning")).toBeNull();
   });
 
   it("is read-only without the edit right", async () => {

@@ -77,7 +77,7 @@ export function PublicScheduleAdmin() {
   };
 
   return (
-    <Card data-testid="public-schedule-admin">
+    <Card id="public-schedule" className="scroll-mt-4" data-testid="public-schedule-admin">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2">

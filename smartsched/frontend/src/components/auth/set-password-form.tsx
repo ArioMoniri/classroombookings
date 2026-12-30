@@ -13,9 +13,10 @@ import { Alert } from "@/components/ui/alert";
 import { BusyButton } from "@/components/ui/busy-label";
 import { IconButton } from "@/components/ui/button";
 import { Input, useShake } from "@/components/ui/input";
-import { mfaErrorCode, signInStep, type SignInStepOut } from "@/lib/api/auth-security";
+import { mfaErrorCode, mfaErrorText, retryAfterSeconds, signInStep, type SignInStepOut } from "@/lib/api/auth-security";
 import { refusalBody } from "@/lib/api/error-text";
 import { HttpError } from "@/lib/api/client";
+import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { useHydrated } from "@/lib/use-hydrated";
 import { CREDENTIAL_FORM } from "./credential-form";
@@ -23,28 +24,31 @@ import { rich } from "./signin-shell";
 import { useFinishSignIn } from "./use-finish-sign-in";
 import "./auth.css";
 
-/** A few of the most common passwords (NIST: refuse values from breach corpuses); the backend has the last word. */
-const COMMON = new Set(["123456789012", "password1234", "qwertyuiop12", "parola123456", "sifre1234567", "111111111111", "123123123123", "abc123456789", "iloveyou1234", "1q2w3e4r5t6y", "galatasaray1", "fenerbahce19", "besiktas1903", "trabzonspor6"]);
+/** `refused`: the server's rule (common, repeated or sequential, the person's own name; #293) in its own sentence */
+export type PasswordProblem = "short" | "refused";
 
-export type PasswordProblem = "short" | "blocklist" | "username" | null;
+/** What the server refused apart from the password itself. */
+const REFUSED = {
+  expired: "auth.setPassword.expired",
+  codeWrong: "auth.reset.codeWrong",
+  codeExpired: "auth.reset.codeExpired",
+  limited: "auth.reset.limited",
+  offline: "glass.auth.offline",
+  server: "signin.local.server",
+} as const satisfies Record<string, MessageKey>;
+type Refused = keyof typeof REFUSED;
+const isRefused = (p: PasswordProblem | Refused | null): p is Refused => p !== null && p in REFUSED;
 
-export function passwordProblem(pw: string, min: number, username?: string | null): PasswordProblem {
-  if (pw.length < min) return "short";
-  const low = pw.toLocaleLowerCase("tr-TR");
-  const user = (username ?? "").split("@")[0]?.toLocaleLowerCase("tr-TR") ?? "";
-  if (user.length >= 3 && low.includes(user)) return "username";
-  if (COMMON.has(low)) return "blocklist";
-  return null;
-}
-
-export function SetPasswordForm({ mode, token, username, org, minLength = 12, next = null, title = true }: { mode: "reset" | "invite"; token: string; username?: string | null; org?: string | null; minLength?: number; next?: string | null; title?: boolean }) {
-  const { t } = useI18n();
+export function SetPasswordForm({ mode, token, username, org, minLength = 12, next = null, title = true, typedCode = null }: { mode: "reset" | "invite"; token: string; /** mode "reset" with a code the person typed (not the link of the e-mail): called when the code itself is refused */ typedCode?: { onRefused: () => void } | null; username?: string | null; org?: string | null; minLength?: number; next?: string | null; title?: boolean }) {
+  const { t, locale } = useI18n();
   const finish = useFinishSignIn(next);
   const ids = { pw: useId(), hint: useId(), err: useId(), count: useId() };
   const [pw, setPw] = useState("");
   const [show, setShow] = useState(false);
   const [min, setMin] = useState(minLength);
-  const [problem, setProblem] = useState<PasswordProblem | "expired" | null>(null);
+  const [problem, setProblem] = useState<PasswordProblem | Refused | null>(null);
+  const [wait, setWait] = useState(1);
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [signedOutDone, setSignedOutDone] = useState(false);
   const { ref: shakeRef, shake } = useShake<HTMLDivElement>();
@@ -53,9 +57,8 @@ export function SetPasswordForm({ mode, token, username, org, minLength = 12, ne
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    const p = passwordProblem(pw, min, username);
-    if (p) {
-      setProblem(p);
+    if (pw.length < min) {
+      setProblem("short");
       shake();
       return;
     }
@@ -76,9 +79,22 @@ export function SetPasswordForm({ mode, token, username, org, minLength = 12, ne
         const need = refusalBody(err)?.min_length;
         if (typeof need === "number") setMin(need);
         setProblem("short");
-      } else if (code === "password_common" || code === "password_breached") setProblem("blocklist");
-      else if (code === "invalid_code" || code === "invite_invalid" || (err instanceof HttpError && (err.status === 400 || err.status === 404 || err.status === 410))) setProblem("expired");
-      else setProblem("expired");
+      } else if (code?.startsWith("password_") && mfaErrorText(err, locale)) {
+        setRefusal(mfaErrorText(err, locale));
+        setProblem("refused");
+      } else {
+        const status = err instanceof HttpError ? err.status : 0;
+        if (status === 429) {
+          setWait(Math.max(1, Math.ceil((retryAfterSeconds(err) ?? 60) / 60)));
+          setProblem("limited");
+        } else if (status === 0) setProblem("offline");
+        else if (status >= 500) setProblem("server");
+        // #302: a typed code is wrong or spent; of a link the person sees neither, so it needs one answer
+        else if (typedCode && code === "invalid_code") setProblem("codeWrong");
+        else if (typedCode && code === "code_expired") setProblem("codeExpired");
+        else setProblem("expired");
+        if (typedCode && status >= 400 && status < 500 && status !== 429) typedCode.onRefused();
+      }
       shake();
     }
   };
@@ -91,7 +107,8 @@ export function SetPasswordForm({ mode, token, username, org, minLength = 12, ne
     );
   }
 
-  const message = problem === "short" ? t("auth.setPassword.short", { n: min }) : problem === "blocklist" ? t("auth.setPassword.blocklist") : problem === "username" ? t("auth.setPassword.username") : problem === "expired" ? t("auth.setPassword.expired") : null;
+  const message = problem === "short" ? t("auth.setPassword.short", { n: min }) : problem === "refused" ? refusal : null;
+  const refused = isRefused(problem) ? t(REFUSED[problem], { n: wait }) : null;
   return (
     <form {...CREDENTIAL_FORM} onSubmit={onSubmit} noValidate className="flex flex-col gap-4" data-testid="set-password-form">
       {title ? (
@@ -102,9 +119,9 @@ export function SetPasswordForm({ mode, token, username, org, minLength = 12, ne
       ) : null}
       {/* password managers save the pair */}
       <input type="text" name="username" autoComplete="username" value={username ?? ""} readOnly hidden />
-      {problem === "expired" ? (
-        <Alert tone="error" data-testid="set-password-expired">
-          {message}
+      {refused ? (
+        <Alert tone="error" data-testid={problem === "expired" ? "set-password-expired" : "set-password-refused"}>
+          {refused}
         </Alert>
       ) : null}
       <div ref={shakeRef} className="t-input flex flex-col gap-1.5">
@@ -124,10 +141,10 @@ export function SetPasswordForm({ mode, token, username, org, minLength = 12, ne
             value={pw}
             onChange={(e) => {
               setPw(e.target.value);
-              if (problem && problem !== "expired") setProblem(null);
+              if (problem && !refused) setProblem(null);
             }}
-            aria-invalid={(problem && problem !== "expired") || undefined}
-            aria-describedby={[ids.hint, pw.length > 0 && pw.length < min ? ids.count : null, problem && problem !== "expired" ? ids.err : null].filter(Boolean).join(" ")}
+            aria-invalid={message !== null || undefined}
+            aria-describedby={[ids.hint, pw.length > 0 && pw.length < min ? ids.count : null, message ? ids.err : null].filter(Boolean).join(" ")}
             className="pr-12"
             data-testid="set-password-input"
           />
@@ -145,7 +162,7 @@ export function SetPasswordForm({ mode, token, username, org, minLength = 12, ne
             {pw.length}/{min}
           </p>
         ) : null}
-        {problem && problem !== "expired" ? (
+        {message ? (
           <p id={ids.err} className="type-footnote text-status-infeasible-fg" data-testid="set-password-error">
             {message}
           </p>

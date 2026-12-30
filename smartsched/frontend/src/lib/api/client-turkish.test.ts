@@ -47,6 +47,14 @@ describe("the words of a refusal on a Turkish page (L197)", () => {
     expect(serverMessage(e, "en")).toBe("room not found");
   });
 
+  it("shows the coded English sentence on an English page, not the status line (#250)", async () => {
+    document.documentElement.lang = "en";
+    answer(409, { detail: { code: "no_credentials", message_tr: "Önce anahtarı girin.", message_en: "Enter the key first." } });
+    expect((await refused()).message).toBe("Enter the key first.");
+    document.documentElement.lang = "tr";
+    expect((await refused()).message).toBe("Önce anahtarı girin.");
+  });
+
   it("keeps a text the server already wrote in Turkish, not an English one that quotes a Turkish name", () => {
     document.documentElement.lang = "tr";
     expect(new HttpError(503, "Bakım çalışması 14:00'te bitecek").message).toBe("Bakım çalışması 14:00'te bitecek");

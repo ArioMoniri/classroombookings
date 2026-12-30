@@ -51,6 +51,7 @@ from app.models import (
     Term,
     Week,
 )
+from app.services.board_publish import is_grid_import
 from app.services.calendar import date_for, week_index_for_date
 from app.services.calendar_views import DAY_EN, DAY_EN_SHORT, DAY_TR, DAY_TR_SHORT, clock
 from app.services.grid import assignment_weeks
@@ -334,7 +335,7 @@ async def unpublished_board(session: AsyncSession, term_id: int) -> list[Schedul
     out: list[ScheduleRun] = []
     for kind in ("COURSE", "EXAM"):
         mine = sorted((r for r in rows if r.kind == kind), key=lambda r: r.id)
-        grid = [r for r in mine if (r.params or {}).get("source") == "GRID_IMPORT"]
+        grid = [r for r in mine if is_grid_import(r)]
         pick = (grid or mine)[-1:] if mine else []
         out += pick
     return out

@@ -311,7 +311,11 @@ async def test_concurrent_first_run_setup_creates_one_administrator(empty_client
 
     c = empty_client
     bodies = [
-        {"org_name": "Acıbadem Üniversitesi", "admin_email": f"kurulum{i}@uni.edu.tr", "admin_password": "kurulum-1234"}
+        {
+            "org_name": "Acıbadem Üniversitesi",
+            "admin_email": f"kurulum{i}@uni.edu.tr",
+            "admin_password": "mavi-kapi-1234",
+        }
         for i in range(3)
     ]
     rs = await asyncio.gather(*(c.post("/api/v1/org/setup", json=b) for b in bodies))

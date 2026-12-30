@@ -24,7 +24,7 @@ import { usePermissions } from "@/lib/permissions";
 import { useI18n } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { ACTION_PREFIXES, ACTION_SENTENCES, ARCHIVED_KINDS, archivedCounts, auditQuery, auditReason, auditSubject, auditTail, canUndo, dedupeOptions, diffRows, diffValueText, emptyAuditFilters, ENTITY_ALIASES, ENTITY_TYPES, fieldLabel, isProgramUndo, undoBlockers, undoReasons, type AuditFilterForm } from "./audit-model";
+import { ACTION_PREFIX_ENTITY, ACTION_PREFIXES, ACTION_SENTENCES, ARCHIVED_KINDS, archivedCounts, auditQuery, auditReason, auditSubject, auditTail, canUndo, dedupeOptions, diffRows, diffValueText, emptyAuditFilters, ENTITY_ALIASES, ENTITY_TYPES, fieldLabel, isProgramUndo, undoBlockers, undoReasons, type AuditFilterForm, isErasedAccount } from "./audit-model";
 import { BareButton } from "@/components/shell/bare-button";
 import { focusAfter } from "@/components/bookings/focus-after";
 import { DateField } from "@/components/ui/date-field";
@@ -98,7 +98,7 @@ export function AuditView() {
           <option value="">{t("wave1.audit.any")}</option>
           {ACTION_PREFIXES.map((x) => (
             <option key={x} value={x}>
-              {x}*
+              {entityLabel(ACTION_PREFIX_ENTITY[x], t)}
             </option>
           ))}
         </SelectField>
@@ -108,7 +108,7 @@ export function AuditView() {
           <SelectField id="au-actor" value={draft.actorId} onChange={(e) => set("actorId", e.target.value)} data-testid="audit-actor">
             <option value="">{t("wave1.audit.anyone")}</option>
             {/* T-R1-32: two people with one display name are told apart by username / e-mail, and no one is listed twice */}
-            {dedupeOptions(users.data.items.map((u) => ({ value: String(u.id), label: u.displayname || u.full_name || u.username || u.email || `#${u.id}`, hint: u.username || u.email }))).map((o) => (
+            {dedupeOptions(users.data.items.map((u) => ({ value: String(u.id), label: isErasedAccount(u.username) ? `${t("wave1.audit.erasedPerson")} #${u.id}` : u.displayname || u.full_name || u.username || u.email || `#${u.id}`, hint: u.username || u.email }))).map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
@@ -421,9 +421,6 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
       </div>
       {open ? (
         <div id={panel} className="px-4 pb-3">
-          <p className="mb-2 font-mono type-caption text-label-3" data-testid={`audit-action-${e.id}`}>
-            {e.action}
-          </p>
           {rows.length === 0 ? (
             <p className="type-footnote text-label-2">{t("wave1.audit.noDiff")}</p>
           ) : (
@@ -453,8 +450,12 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
               </Table>
             </div>
           )}
+          {/* for a support request: the code the export and the API use, named, after the readable part (#236) */}
+          <p className="mt-2 type-caption text-label-3">
+            {t("wave1.audit.code")}: <span className="font-mono" data-testid={`audit-action-${e.id}`}>{e.action}</span>
+          </p>
           {e.request_id || e.ip_hash ? (
-            <p className="mt-2 type-caption text-label-3">
+            <p className="type-caption text-label-3">
               {e.request_id ? `${t("wave1.audit.requestId")}: ${e.request_id}` : ""}
               {e.request_id && e.ip_hash ? " · " : ""}
               {e.ip_hash ? `${t("wave1.audit.network")}: ${e.ip_hash.slice(0, 12)}` : ""}

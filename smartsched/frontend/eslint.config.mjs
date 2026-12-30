@@ -2,6 +2,9 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+/** names of server times: `at`, `created_at`, `updatedAt`, `lockedUntil`; not TanStack Query's `dataUpdatedAt` (a number of this browser) */
+const SERVER_TIME = "/(^at|_at|_until|(?<!dataUpdated)(?<=[a-z])(At|Until))$/";
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -26,10 +29,16 @@ const eslintConfig = defineConfig([
     rules: {
       "no-restricted-syntax": [
         "error",
-        ...["NewExpression[callee.name='Date'][arguments.length=1]", "CallExpression[callee.object.name='Date'][callee.property.name='parse']"].map((call) => ({
-          selector: `${call} > MemberExpression.arguments[property.name=/(^at|_at|_until)$/]`,
-          message: "Read server times with serverDate() or parseServerTime() from @/lib/server-time.",
-        })),
+        // #256: also the camelCase names of parsed payloads (`updatedAt`, `snoozedUntil`), a bare variable of that name,
+        // and either of them behind `!`, `?.`, `as`, `??` or inside a template (`${r.at}Z`: breaks once a zone is sent)
+        ...["NewExpression[callee.name='Date'][arguments.length=1]", "CallExpression[callee.object.name='Date'][callee.property.name='parse']"].flatMap((call) =>
+          ["", " > TSNonNullExpression.arguments", " > ChainExpression.arguments", " > TSAsExpression.arguments", " > LogicalExpression.arguments", " > TemplateLiteral.arguments"].flatMap((wrap) =>
+            [`MemberExpression${wrap ? "" : ".arguments"}[property.name=${SERVER_TIME}]`, `Identifier${wrap ? "" : ".arguments"}[name=${SERVER_TIME}]`].map((value) => ({
+              selector: `${call}${wrap} > ${value}`,
+              message: "Read server times with serverDate() or parseServerTime() from @/lib/server-time.",
+            })),
+          ),
+        ),
       ],
     },
   },

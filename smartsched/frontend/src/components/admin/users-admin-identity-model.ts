@@ -38,12 +38,16 @@ export function statusView(s: UserIdentityStatus | undefined, active: boolean, n
   }
 }
 
-export type MethodView = "microsoft" | "microsoftInvite" | "binding" | "local" | "ldap" | "none";
+export type MethodView = "microsoft" | "microsoftInvite" | "localInvite" | "ssoInvite" | "binding" | "local" | "ldap" | "none";
 
-/** "Microsoft" · "Microsoft · davet" · "Yerel → Microsoft" (binding scheduled) · "Yerel" · "LDAP". */
+/** "Microsoft" · "Microsoft · davet" (#287: a password invite is "Yerel · davet", another provider's "Kurum hesabı · davet") · "Yerel → Microsoft" (binding scheduled) · "Yerel" · "LDAP". */
 export function methodView(s: UserIdentityStatus | undefined, authSource?: string | null): MethodView {
   if (!s) return authSource === "ldap" ? "ldap" : "local";
-  if (s.status === "invited" || s.status === "invite_expired") return s.invite?.kind === "bind" ? "binding" : "microsoftInvite";
+  if (s.status === "invited" || s.status === "invite_expired") {
+    if (s.invite?.kind === "bind") return "binding";
+    const provider = s.invite?.provider ?? "entra";
+    return provider === "local" ? "localInvite" : provider === "entra" ? "microsoftInvite" : "ssoInvite";
+  }
   if (s.status === "binding" || s.binding_pending) return "binding";
   if (s.auth_methods.includes("microsoft")) return "microsoft";
   if (s.auth_methods.includes("ldap") || authSource === "ldap") return "ldap";

@@ -85,6 +85,12 @@ async def adopt_tags(db: DB, me: FeaturesAdmin) -> list[dict[str, Any]]:
     return [feat.field_out(f) for f in created]
 
 
+@router.get("/features/template", response_model=list[str])
+async def template_names(db: DB, _: FeaturesAdmin) -> list[str]:
+    """What ``POST`` below would add now, so that the screen can name it before it asks (#291)."""
+    return await feat.template_names(db)
+
+
 @router.post("/features/template", response_model=list[FeatureOut])
 async def apply_template(db: DB, me: FeaturesAdmin) -> list[dict[str, Any]]:
     """The suggested catalogue (projeksiyon, akıllı tahta, PC sayısı, ...), only on request; existing names skipped."""

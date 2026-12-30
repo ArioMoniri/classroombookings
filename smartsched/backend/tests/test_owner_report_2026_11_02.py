@@ -390,6 +390,34 @@ async def test_publish_keeps_a_planner_published_run(unpublished):
     assert rows["EXAM"]["action"] == "published"
 
 
+async def test_a_re_solve_of_the_board_is_not_the_board(unpublished):
+    """A re-solve takes the board's params over, its source too: the figures and the publish step still take the
+    uploaded board, never the newer re-solve."""
+    from app.services import utilisation as util
+    from app.services.board_publish import publish_imported_boards
+
+    async def re_solve(s):  # type: ignore[no-untyped-def]
+        board = (await s.execute(select(ScheduleRun).where(ScheduleRun.kind == "COURSE"))).scalars().first()
+        child = ScheduleRun(
+            term_id=board.term_id,
+            kind="COURSE",
+            horizon="TERM",
+            status="FEASIBLE",
+            parent_run_id=board.id,
+            params={**board.params, "moderation": {"base_run_id": board.id}},
+        )
+        s.add(child)
+        await s.flush()
+        return board.id, board.term_id, child.id
+
+    board, term, child = await _session_do(re_solve)
+    data = await _session_do(lambda s: util.room_heatmap(s, term_id=term))
+    ids = {r["run_id"] for r in data["runs"]}
+    assert board in ids and child not in ids and data["overall"]["total"]["occupied"] > 0
+    rows = {x["kind"]: x for x in await _session_do(publish_imported_boards)}
+    assert rows["COURSE"]["run_id"] == board
+
+
 # ------------------------------------------------------------------------------------------------- item 5
 @pytest.mark.parametrize(
     ("text", "codes"),

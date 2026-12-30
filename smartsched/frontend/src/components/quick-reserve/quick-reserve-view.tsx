@@ -25,6 +25,8 @@ import { focusAfter } from "@/components/bookings/focus-after";
 import { timetableMissing } from "@/components/bookings/grid-model";
 import { useNow } from "@/components/bookings/room-info-sheet";
 import { periodVisible, slotLabel, type SlotDisplay } from "@/components/bookings/slot-display";
+import { closedLabel } from "@/components/bookings/closed-day";
+import { blockedHours, periodSpan } from "@/components/bookings/reserve-model";
 import { WaitButton } from "@/components/bookings/wait-button";
 import { useBookingFormat, useProfileLanguage } from "@/components/bookings/use-booking-format";
 import { useSlotDisplay } from "@/components/bookings/use-slot-display";
@@ -41,7 +43,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { request } from "@/lib/api/client";
 import { BOOKING_KEYS, crbs, crbsError, useBookingContext, useBookingDates, useBookingGrid, useCrbsMe, useMyBookings, type GridPeriod } from "@/lib/api/crbs";
 import { useBuildings } from "@/lib/api/hooks";
-import { useFacets, wave1, type FindRow, type WaitIn } from "@/lib/api/wave1";
+import { pickLang, useFacets, wave1, type FindRow, type WaitIn } from "@/lib/api/wave1";
 import { bookingCapabilities } from "@/lib/permissions";
 import { productName } from "@/lib/i18n/product-names";
 import { useI18n } from "@/lib/i18n/provider";
@@ -398,10 +400,13 @@ export function QuickReserveView() {
       ].filter((x): x is string => !!x);
   const notes: { text: string; href?: string }[] = [];
   if (heardInfo?.holiday) notes.push({ text: `${longDay(heardInfo.date)} · ${t("quickReserve.day.holiday", { name: heardInfo.holiday })}` });
-  else if (heardInfo && !heardInfo.open) notes.push({ text: `${longDay(heardInfo.date)} · ${t("quickReserve.day.closed")}` });
+  else if (heardInfo && !heardInfo.open) notes.push({ text: `${longDay(heardInfo.date)} · ${closedLabel(heardInfo, locale) ?? t("quickReserve.day.closed")}` });
   else if (wanted?.problem === "length") notes.push({ text: t("quickReserve.text.length", { max: lengthText(lengths.at(-1) ?? sd.min_length) }), href: `/find-room?date=${day ?? ""}${people ? `&headcount=${people}` : ""}` });
   else if (wanted?.problem && options.length) notes.push({ text: t(`quickReserve.text.${wanted.problem}`) });
   if (heard?.room && roomId == null && !room && query && find.data && !stale) notes.push({ text: t("quickReserve.text.room", { room: heard.room }) });
+  // #276 / #277: why a day or an hour cannot be chosen, in sight (a phone has no hover, and the chip's name is not shown)
+  const closedChips = chips.filter((c) => c.closed && (c.holiday || c.why)).map((c) => `${formatPattern(c.date, "EEE d MMM", locale)} · ${c.holiday ? t("quickReserve.day.holiday", { name: c.holiday }) : closedLabel({ closed: c.why }, locale)}`);
+  const closedHours = g ? blockedHours([g], locale).filter((x) => x.everywhere) : [];
   const questions = (heard?.asks ?? [])
     .filter((a) => (a.day && dayHeld) || (a.time && timeHeld))
     .map((a) => ({
@@ -481,7 +486,7 @@ export function QuickReserveView() {
               }}
               items={chips.map((c) => {
                 const word = c.kind === "today" ? t("quickReserve.day.today") : c.kind === "tomorrow" ? t("quickReserve.day.tomorrow") : formatPattern(c.date, "EEE d", locale);
-                const reason = c.holiday ? t("quickReserve.day.holiday", { name: c.holiday }) : c.closed ? t("quickReserve.day.closed") : null;
+                const reason = c.holiday ? t("quickReserve.day.holiday", { name: c.holiday }) : c.closed ? (closedLabel({ closed: c.why }, locale) ?? t("quickReserve.day.closed")) : null;
                 return { value: c.date, label: word, sub: c.kind === "day" && c.date.slice(0, 7) === today?.slice(0, 7) ? undefined : formatPattern(c.date, "d MMM", locale), name: reason ? t("quickReserve.day.closedName", { day: `${word} ${formatPattern(c.date, "d MMMM", locale)}`, reason }) : `${word}, ${formatPattern(c.date, "d MMMM EEEE", locale)}`, disabled: c.closed, testId: `qr-day-${c.date}` };
               })}
             />
@@ -493,6 +498,11 @@ export function QuickReserveView() {
             </Alert>
           ) : !daysReady ? (
             <Skeleton className="h-11 w-full rounded-full" data-testid="qr-days-loading" />
+          ) : null}
+          {closedChips.length ? (
+            <p className="type-footnote text-label-2" data-testid="qr-closed-days">
+              {closedChips.join(", ")}
+            </p>
           ) : null}
           {term && today && daysReady ? <TermNotice state={over ? "over" : ending ? "ending" : null} term={term} next={next} home={home && home.id !== term.id ? home : null} lastDay={lastDay} onTerm={goTerm} /> : null}
           {movedFrom && day ? (
@@ -573,7 +583,7 @@ export function QuickReserveView() {
                 const label = blocks ? fmt.time(o.time) : text.primary;
                 const sub = blocks ? text.primary : text.secondary ?? undefined;
                 const name = blocks ? `${fmt.time(o.time)}, ${text.a11y}` : text.a11y;
-                return { value: o.key, label, sub: o.full ? t("quickReserve.slot.full") : sub, name: o.full ? t("quickReserve.slot.fullName", { slot: name }) : name, muted: o.full, testId: `qr-slot-${o.key}` };
+                return { value: o.key, label, sub: o.blocked ? t("quickReserve.slot.blocked") : o.full ? t("quickReserve.slot.full") : sub, name: o.blocked ? t("quickReserve.slot.blockedName", { slot: name }) : o.full ? t("quickReserve.slot.fullName", { slot: name }) : name, muted: o.full, testId: `qr-slot-${o.key}` };
               })}
             />
           ) : g ? (
@@ -581,6 +591,11 @@ export function QuickReserveView() {
               {t("quickReserve.slot.none")}
             </p>
           ) : null}
+          {closedHours.map((x) => (
+            <p key={x.text} className="type-footnote text-label-2" data-testid="qr-closed-hours">
+              {t("reserve.free.ruleHours", { periods: periodSpan(x.periods), rule: x.text })}
+            </p>
+          ))}
           {slot && lengths.length > 1 ? (
             <div className="flex flex-col gap-1">
               <span id="qr-length" className="type-footnote font-medium text-label-2">
@@ -659,12 +674,12 @@ export function QuickReserveView() {
           ) : query && find.data && !rooms.length ? (
             <EmptyState
               size="sm"
-              title={t("quickReserve.empty.title")}
-              description={t("quickReserve.empty.otherDay")}
+              title={t(find.data.blocked ? "quickReserve.empty.blocked" : "quickReserve.empty.title")}
+              description={find.data.blocked ? pickLang(find.data.blocked, locale) : t("quickReserve.empty.otherDay")}
               actions={
                 <>
                   {/* W3E-23: any room that fits these filters; the notice comes when one is free */}
-                  {!stale && query.date && span?.length ? <WaitButton slot={{ date: query.date, start_period: span[0]!.start_period, end_period: span[span.length - 1]!.end_period, term_id: query.term_id, headcount: people, features: query.features, buildings: query.buildings }} /> : null}
+                  {!stale && query.date && span?.length && find.data.waitable !== false ? <WaitButton slot={{ date: query.date, start_period: span[0]!.start_period, end_period: span[span.length - 1]!.end_period, term_id: query.term_id, headcount: people, features: query.features, buildings: query.buildings }} /> : null}
                   <Button variant="outline" size="sm" render={<Link href={`/find-room?date=${day ?? ""}${people ? `&headcount=${people}` : ""}`} />} nativeButton={false}>
                     {t("quickReserve.empty.advanced")}
                   </Button>

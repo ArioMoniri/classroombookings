@@ -3,6 +3,7 @@
  * - attaches `Authorization: Bearer <jwt>` from the httpOnly cookie
  * - `auth/login` and `auth/sso/exchange` (the Microsoft sign-in ticket) store the JWT in the cookie and return the
  *   user (plus the exchange's `next` / `welcome` / `inviter_name`), never the token
+ * - `auth/change-password` puts the continued session into the cookie (#298)
  * - forwards the client address from nginx (`x-forwarded-for`, `x-real-ip`; docs/SECURITY.md F3)
  * - redirects pass through (`auth/sso/entra/start` → Microsoft, `…/callback` → the panel), with `Location`
  * There is no mock mode: every request goes to the real backend.
@@ -13,7 +14,7 @@ import { AUTH_COOKIE, COOKIE_MAX_AGE, backendBaseUrl } from "@/lib/server/config
 import { cookieSecure } from "@/lib/server/cookie-secure";
 import { TRUSTED_COOKIE, type TokenAnswer } from "@/components/auth/mfa-model";
 import { maskIdentifier } from "@/lib/api/auth-security";
-import { me, settle } from "@/lib/server/mfa-session";
+import { me, setSession, settle } from "@/lib/server/mfa-session";
 
 /** AU-17 (AU-B API.md §1–§7): answers that carry a session after a second step / enrolment / reset / invite. The
  *  page's own sign-in steps go through app/api/auth/mfa/[step]; these keep direct callers working the same way. */
@@ -111,6 +112,14 @@ async function handle(req: NextRequest, ctx: Ctx): Promise<Response> {
     if (data?.passkey) extra.passkey = data.passkey;
     if (NESTED_SESSION(segment)) extra.ok = true;
     return settle(answer, { masked: null, next: null, secure, from: req.headers }, extra);
+  }
+  if (segment === "auth/change-password" && upstream.ok) {
+    // #298: every token of the person has ended; `session` continues this device, which passed its second step already
+    const data = (await upstream.json().catch(() => null)) as { ok?: boolean; signed_out?: boolean; session?: { access_token?: string; expires_in?: number } } | null;
+    const fresh = data?.session?.access_token;
+    const res = NextResponse.json({ ok: data?.ok ?? true, signed_out: fresh ? false : Boolean(data?.signed_out) });
+    if (fresh) setSession(res, fresh, Math.floor(data?.session?.expires_in ?? 0), secure);
+    return res;
   }
   if (upstream.status === 401 && token) {
     const res = passthrough(upstream);

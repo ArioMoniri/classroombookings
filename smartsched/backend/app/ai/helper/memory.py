@@ -325,37 +325,52 @@ async def on_ai_personal_withdrawn(session: AsyncSession, user_id: int) -> int:
     return int(getattr(res, "rowcount", 0) or 0)
 
 
+def _expired(st: dict[str, Any], now: datetime) -> dict[str, tuple[Any, tuple[Any, ...]]]:
+    """What :func:`purge` removes, per count key: the model and its conditions (:func:`due` counts the same rows)."""
+    return {
+        "helper_notes": (HelperNote, (HelperNote.expires_at <= now,)),
+        "helper_threads": (HelperThread, (HelperThread.last_at < now - timedelta(days=int(st["history_days"])),)),
+        "helper_events_anonymised": (
+            HelperEvent,
+            (
+                HelperEvent.ts < now - EVENTS_ANONYMOUS_AFTER,
+                (HelperEvent.user_id.is_not(None)) | (HelperEvent.note.is_not(None)),
+            ),
+        ),
+    }
+
+
+async def due(session: AsyncSession, now: datetime | None = None) -> dict[str, int]:
+    """How many rows :func:`purge` would remove now (system scope: everybody's); writes nothing."""
+    now = now or utcnow()
+    out: dict[str, int] = {}
+    async with rls.system_scope(session):
+        for key, (model, conds) in _expired(await settings(session), now).items():
+            q = select(func.count()).select_from(model).where(*conds)
+            out[key] = int((await session.execute(q)).scalar_one())
+    return out
+
+
 async def purge(session: AsyncSession, now: datetime | None = None) -> dict[str, int]:
     """Daily (``kvkk.purge_expired``): notes past their 180 days since last use, threads older than the history
     window, and the person's id and feedback note on telemetry older than 90 days. Runs in the system scope; no
     commit."""
     now = now or utcnow()
-    st = await settings(session)
     out: dict[str, int] = {}
     async with rls.system_scope(session):
-        res = await session.execute(
-            delete(HelperNote).where(HelperNote.expires_at <= now).execution_options(synchronize_session=False)
-        )
-        out["helper_notes"] = int(getattr(res, "rowcount", 0) or 0)
-        cutoff = now - timedelta(days=int(st["history_days"]))
-        old = select(HelperThread.id).where(HelperThread.last_at < cutoff)
-        await session.execute(
-            delete(HelperMessage).where(HelperMessage.thread_id.in_(old)).execution_options(synchronize_session=False)
-        )
-        res = await session.execute(
-            delete(HelperThread).where(HelperThread.last_at < cutoff).execution_options(synchronize_session=False)
-        )
-        out["helper_threads"] = int(getattr(res, "rowcount", 0) or 0)
-        res = await session.execute(
-            update(HelperEvent)
-            .where(
-                HelperEvent.ts < now - EVENTS_ANONYMOUS_AFTER,
-                (HelperEvent.user_id.is_not(None)) | (HelperEvent.note.is_not(None)),
-            )
-            .values(user_id=None, note=None)
-            .execution_options(synchronize_session=False)
-        )
-        out["helper_events_anonymised"] = int(getattr(res, "rowcount", 0) or 0)
+        for key, (model, conds) in _expired(await settings(session), now).items():
+            if model is HelperThread:
+                old = select(HelperThread.id).where(*conds)
+                await session.execute(
+                    delete(HelperMessage)
+                    .where(HelperMessage.thread_id.in_(old))
+                    .execution_options(synchronize_session=False)
+                )
+            stmt: Any = delete(model).where(*conds)
+            if model is HelperEvent:
+                stmt = update(model).where(*conds).values(user_id=None, note=None)
+            res = await session.execute(stmt.execution_options(synchronize_session=False))
+            out[key] = int(getattr(res, "rowcount", 0) or 0)
     return out
 
 

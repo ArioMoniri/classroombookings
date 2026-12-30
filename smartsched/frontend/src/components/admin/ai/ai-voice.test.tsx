@@ -112,7 +112,7 @@ vi.mock("@/lib/api/client", async (orig) => {
 });
 
 import { AI_FEATURES, TEXT_FEATURES } from "@/lib/api/ai-admin";
-import { isSpeechModel, routesBody, secondsOf, speechProviders, textProviders } from "./ai-model";
+import { isSpeechModel, ownLimit, routesBody, speechProviders, textProviders } from "./ai-model";
 import { AiAdmin } from "./ai-admin";
 
 function renderIt() {
@@ -149,9 +149,9 @@ describe("voice helpers", () => {
   });
   it("the routes body carries voice_stt; minutes become seconds", () => {
     expect(routesBody(null, { voice_stt: { provider: "openai", model: "gpt-transcribe" } }).features).toEqual({ voice_stt: { provider: "openai", model: "gpt-transcribe" } });
-    expect(secondsOf("10")).toBe(600);
-    expect(secondsOf("")).toBeUndefined();
-    expect(secondsOf("-1")).toBeNull();
+    expect(ownLimit("10", 60)).toBe(600);
+    expect(ownLimit("", 60)).toBeUndefined();
+    expect(ownLimit("-1", 60)).toBe("invalid");
   });
 });
 

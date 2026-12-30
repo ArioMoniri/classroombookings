@@ -240,14 +240,16 @@ class Catalog:
         return f
 
     async def known_program(self, text: Any) -> Program | None:
-        """The programme a file names, when the database has it (also under a name an admin changed)."""
+        """The programme a file names, when the database has it (also under a name an admin changed, or in another
+        spelling: "(İ.Ö.)" / "İ.Ö.", #296)."""
         parsed = n.canon_program(text)
-        if parsed is None:
+        if parsed is None or n.is_term_word(text):
             return None
         if parsed.canonical not in self._programs:
             p = (
                 await self.s.execute(select(Program).where(Program.canonical_name == parsed.canonical))
             ).scalar_one_or_none() or await self._aliased("program", Program, parsed.canonical)
+            p = p or await same_program(self.s, parsed.name)
             if p is None:
                 return None
             self._programs[parsed.canonical] = p
@@ -255,7 +257,7 @@ class Catalog:
 
     async def program(self, text: Any, faculty: Faculty | None = None) -> Program | None:
         parsed = n.canon_program(text)
-        if parsed is None:
+        if parsed is None or n.is_term_word(text):  # "Bahar" in the column is the term, not a programme (#296)
             return None
         p = await self.known_program(text)
         if p is None:
@@ -372,6 +374,16 @@ def mark_master(room: Room, *attrs: str) -> None:
         return
     fields["master"] = sorted(master | wanted)
     room.custom_fields = fields
+
+
+async def same_program(session: AsyncSession, name: Any, *, exclude: int | None = None) -> Program | None:
+    """The programme that already has this name in another spelling (:func:`normalize.program_spelling`, #296)."""
+    key = n.program_spelling(name)
+    if not key:
+        return None
+    rows = (await session.execute(select(Program.id, Program.name).order_by(Program.id))).all()
+    hit = next((i for i, own in rows if i != exclude and n.program_spelling(own) == key), None)
+    return await session.get(Program, hit) if hit is not None else None
 
 
 async def remember_alias(session: AsyncSession, entity: str, old_canonical: str | None, target_id: int) -> None:

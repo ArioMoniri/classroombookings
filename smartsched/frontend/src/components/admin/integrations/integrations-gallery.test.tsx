@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   deliveries: [] as Record<string, unknown>[],
   webhooksEnabled: false,
   zapierRef: null as number | null,
+  calendarOn: false,
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
@@ -47,7 +48,7 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: str
 vi.mock("@/components/identity/identity-providers-panel", () => ({ IdentityProvidersPanel: ({ initialSetup }: { initialSetup: string | null }) => <div data-testid="embed-idp">providers {String(initialSetup)}</div> }));
 vi.mock("@/components/admin/email-settings", () => ({ EmailSettingsPanel: () => <div data-testid="embed-email">SMTP</div> }));
 vi.mock("@/components/settings/calendar-push-admin", () => ({ CalendarPushAdmin: () => <div data-testid="embed-calendar-push">push</div> }));
-vi.mock("@/components/settings/calendar-sync-admin", () => ({ CalendarSyncAdmin: () => <div data-testid="embed-calendar-sync">sync</div> }));
+vi.mock("@/components/settings/calendar-sync-admin", () => ({ CalendarSyncAdmin: () => <div data-testid="embed-calendar-sync">sync</div>, CalendarOffText: () => <span data-testid="embed-off-text">off</span> }));
 vi.mock("@/components/channels/channels-admin", () => ({ ChannelsAdmin: () => <div data-testid="embed-channels">channels</div> }));
 vi.mock("@/components/settings/webhooks-admin", () => ({ WebhooksAdmin: () => <div data-testid="embed-webhooks">webhooks</div> }));
 // IA lane C: the public day view joins the calendar sheet, the AI cards sit under the AI area (own tests each)
@@ -85,6 +86,7 @@ vi.mock("@/lib/api/client", async (orig) => {
   };
 });
 
+import { SETTINGS_INDEX } from "@/components/settings/settings-index";
 import { IntegrationsGallery } from "./integrations-gallery";
 
 function c(key: string, name: string, status: string, extra: Record<string, unknown> = {}) {
@@ -104,8 +106,9 @@ function status() {
         label_tr: "Takvim",
         label_en: "Calendar",
         cards: [
-          c("calendar.google", "Google Takvim", "disabled", { enabled: false, changed_by: "Mehmet Kaya", changed_at: "2026-10-17T16:40:00Z", toggle: { method: "PUT", path: "/calendar/admin/settings", field: "calendar_sync_enabled", enable_in_setup: true } }),
+          c("calendar.google", "Google Takvim", state.calendarOn ? "connected" : "disabled", { enabled: state.calendarOn, changed_by: "Mehmet Kaya", changed_at: "2026-10-17T16:40:00Z", toggle: { method: "PUT", path: "/calendar/admin/settings", field: "calendar_sync_enabled", enable_in_setup: true } }),
           c("calendar.microsoft", "Microsoft 365 takvimi", "not_configured"),
+          c("calendar.public", "Herkese açık günlük görünüm", "disabled", { enabled: false, toggle: { method: "PUT", path: "/public-schedule/admin/settings", field: "enabled", enable_in_setup: true } }),
         ],
       },
       { key: "channels", label_tr: "Kanallar", label_en: "Channels", cards: [c("channels.telegram", "Telegram", "connected", { enabled: true, toggle: { method: "PUT", path: "/channels/admin/telegram", field: "enabled", enable_in_setup: true } })] },
@@ -146,6 +149,7 @@ describe("IntegrationsGallery", () => {
     state.deliveries = [];
     state.webhooksEnabled = false;
     state.zapierRef = null;
+    state.calendarOn = false;
     toast.success.mockReset();
     toast.error.mockReset();
   });
@@ -193,8 +197,8 @@ describe("IntegrationsGallery", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("Telegram kapatılsın mı?");
     expect(state.calls.some((x) => x.method === "PUT")).toBe(false);
-    // the dialog's own ✕ (rendered last) is also named "Kapat"; the destructive action comes first
-    await user.click(within(dialog).getAllByRole("button", { name: "Kapat" })[0]);
+    // the dialog's own ✕ is "Kapat" and cancels, so the action has a name of its own
+    await user.click(within(dialog).getByRole("button", { name: "Bağlantıyı kapat" }));
     await waitFor(() => expect(state.calls).toContainEqual({ path: "/channels/admin/telegram", method: "PUT", body: { enabled: false } }));
     expect(toast.success).toHaveBeenCalledWith("Telegram kapatıldı");
     await waitFor(() => expect(within(tg).getByTestId("connector-primary")).toHaveFocus());
@@ -206,10 +210,36 @@ describe("IntegrationsGallery", () => {
     const sheet = await screen.findByTestId("setup-sheet");
     expect(within(sheet).getByTestId("embed-calendar-sync")).toBeInTheDocument();
     expect(within(sheet).getByTestId("embed-calendar-push")).toBeInTheDocument();
+    expect(within(sheet).queryByTestId("embed-public-schedule")).toBeNull(); // #238: it has its own card
     // Bitti closes the sheet and focus returns to the card
     await user.click(within(sheet).getByTestId("setup-done"));
     expect(state.url).toBe("");
     await waitFor(() => expect(within(google).getByTestId("connector-primary")).toHaveFocus());
+  });
+
+  it("#244: the switch of a calendar card asks about the one calendar sync, with what happens to the links", async () => {
+    const user = userEvent.setup();
+    state.calendarOn = true;
+    renderIt();
+    const google = await screen.findByTestId("connector-calendar.google");
+    await user.click(within(google).getByRole("switch", { name: "Google Takvim: Kullanımda" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Takvim eşitleme kapatılsın mı?");
+    expect(within(dialog).getByTestId("embed-off-text")).toBeInTheDocument();
+  });
+
+  it("#238: the public day view has its own card, and its sheet shows only that panel", async () => {
+    const user = userEvent.setup();
+    renderIt();
+    const card = await screen.findByTestId("connector-calendar.public");
+    expect(card).toHaveTextContent("Herkese açık günlük görünüm");
+    expect(within(card).getByTestId("connector-status")).toHaveTextContent("Kapalı");
+    await user.click(within(card).getByTestId("connector-primary"));
+    const sheet = await screen.findByTestId("setup-sheet");
+    expect(state.url).toBe("setup=calendar.public");
+    expect(within(sheet).getByTestId("embed-public-schedule")).toBeInTheDocument();
+    expect(within(sheet).queryByTestId("embed-calendar-sync")).toBeNull();
+    expect(SETTINGS_INDEX.find((e) => e.id === "public-schedule")?.query).toBe("area=calendar&setup=calendar.public");
   });
 
   it("planning admins see the same cards read-only (no switches, Yalnız görüntüleme)", async () => {
@@ -265,6 +295,21 @@ describe("IntegrationsGallery", () => {
     const sheet = await screen.findByTestId("setup-sheet");
     await waitFor(() => expect(within(sheet).getByTestId("setup-title")).toHaveTextContent("Kimlik sağlayıcıları"));
     expect(await within(sheet).findByTestId("embed-idp")).toBeInTheDocument();
+  });
+
+  // FL-R8-ADM-001, #237: the old /settings?tab=integrations and three entries of the settings search
+  it("an area's own address opens its sheet without the not-found warning", async () => {
+    renderIt("area=calendar&setup=calendar.push");
+    const sheet = await screen.findByTestId("setup-sheet");
+    expect(await within(sheet).findByTestId("embed-calendar-sync")).toBeInTheDocument();
+    expect(within(sheet).getByTestId("setup-title")).toHaveTextContent("Takvim");
+    expect(within(sheet).queryByText(/Bu bağlantı bulunamadı/)).toBeNull();
+  });
+
+  it("a card that is really gone still says so", async () => {
+    renderIt("area=identity&setup=identity.removed");
+    const sheet = await screen.findByTestId("setup-sheet");
+    expect(await within(sheet).findByText(/Bu bağlantı bulunamadı/)).toBeInTheDocument();
   });
 
   it("opens the e-mail card's SMTP panel", async () => {
