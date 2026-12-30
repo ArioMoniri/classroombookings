@@ -226,7 +226,7 @@ const SHOTS = {
   "run-diagnoses": {
     go: async (page, c) => {
       await page.goto(`/runs/${c.weekRun}`);
-      await visible(page, "diagnosis-card");
+      await visible(page, "unplaced-section");
       await scrollTo(page, page.getByTestId("unplaced-section"), 24);
       await settle(page, 800);
     },

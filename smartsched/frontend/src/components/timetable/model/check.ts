@@ -38,6 +38,13 @@ export interface CheckResult {
   culprits: string[];
 }
 
+/** same code and sentence as the server's `app/services/exam_time.py` */
+export const EXAM_TIME = "exam_time";
+const EXAM_TIME_TEXT: Text2 = {
+  tr: "Bu sınavın gününü ve saatini üniversite belirledi. Değiştirirseniz öğrencilere ve gözetmenlere haber verilmesi gerekir.",
+  en: "The university set the day and hour of this exam. If you change them, the students and invigilators must be told.",
+};
+
 const DAY_TR = ["", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const DAY_EN = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -85,6 +92,8 @@ function checkOne(model: CalendarModel, moving: CalEvent, target: MoveTarget, ig
   // another room or hour on the day it already sits on is no move onto the holiday
   const holiday = target.day === moving.day ? null : holidayIssue(model, target.open ? moving.mask : mask, target.day);
   if (holiday) (holiday.severity === "hard" ? hard : soft).push(holiday);
+  // FL-R14-ADM-001: the university sets the time of an exam; only its room changes without force and a reason
+  if (model.exam && !a.open_time && (target.day !== moving.day || target.sp !== moving.sp || target.ep !== moving.ep)) hard.push({ code: EXAM_TIME, severity: "hard", text: EXAM_TIME_TEXT });
   const room = model.roomById.get(target.room);
   if (!room) {
     hard.push({ code: "unknown_room", severity: "hard", text: { tr: "Bilinmeyen derslik", en: "Unknown room" } });

@@ -10,7 +10,7 @@
 import { CalendarClock, Users, Armchair, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ChartCard } from "@/components/charts/chart-card";
 import type { ChartColumn } from "@/components/charts/chart-csv";
@@ -27,9 +27,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { apiText } from "@/lib/api/seasons";
 import { useApplyAdvice, useExamAdvice, useExamForecast, type AdviceApplyIn, type AdviceCard, type AdviceMove, type ExamAdvice } from "@/lib/api/adaptive";
 import { useI18n } from "@/lib/i18n/provider";
+import { usePermissions } from "@/lib/permissions";
 import { examAdvice, type AdviceKind } from "./advisor-model";
 
 const ICON: Record<AdviceKind, typeof CalendarClock> = { peak_day: CalendarClock, seats: Armchair, invigilators: Users };
@@ -161,6 +163,10 @@ function ServerAdvice({ cards, moves, movable, termId, basis }: { cards: AdviceC
   const [asking, setAsking] = useState(false);
   const [move, setMove] = useState<AdviceMove | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
+  // FL-R14-ADM-001: the university set the time; only an administrator changes it, with a reason the audit keeps
+  const canMove = usePermissions().can("planning.admin");
+  const [reason, setReason] = useState("");
+  const reasonId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
   const run = (body: AdviceApplyIn, undo: boolean) =>
     apply.mutate(body, {
@@ -181,12 +187,13 @@ function ServerAdvice({ cards, moves, movable, termId, basis }: { cards: AdviceC
   const ask = (m: AdviceMove) => {
     setMove(m);
     setRefused(null);
+    setReason("");
     setAsking(true);
   };
   const accept = () => {
     if (!move || termId === null || !move.request_ids.length || move.to.start === undefined) return;
     setRefused(null);
-    run({ term_id: termId, request_ids: move.request_ids, date: move.to.date, start_period: move.to.start }, false);
+    run({ term_id: termId, request_ids: move.request_ids, date: move.to.date, start_period: move.to.start, force: true, reason: reason.trim() }, false);
   };
   const slot = (p: AdviceMove["from"]) => {
     const day = p.label?.[lang] || p.label?.tr || p.date;
@@ -237,13 +244,14 @@ function ServerAdvice({ cards, moves, movable, termId, basis }: { cards: AdviceC
         <section aria-labelledby="adv-moves" className="flex flex-col gap-2">
           <h3 id="adv-moves" className="type-headline text-label-1">{t("adaptive.exams.movesTitle")}</h3>
           {basis ? <p className="type-footnote text-label-2">{basis}</p> : null}
+          {canMove ? null : <p className="type-footnote text-label-2" data-testid="advisor-admin-only">{t("adaptive.exams.adminOnly")}</p>}
           <ol className="flex flex-col" data-testid="advisor-moves">
             {shownMoves.map((m) => (
               <li key={m.rank} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline py-2 type-callout" data-testid="advisor-move">
                 <span className="font-semibold tabular-nums text-label-2">#{m.rank}</span>
                 <span className="min-w-0 flex-1 text-label-1">{m.text[lang] || m.text.tr}</span>
                 <span className="flex gap-2">
-                  {m.to.start !== undefined && m.request_ids.length ? (
+                  {canMove && m.to.start !== undefined && m.request_ids.length ? (
                     <Button size="sm" aria-haspopup="dialog" onClick={() => ask(m)} busy={apply.isPending} data-testid="advisor-apply">
                       {t("adaptive.exams.apply")}
                     </Button>
@@ -273,7 +281,7 @@ function ServerAdvice({ cards, moves, movable, termId, basis }: { cards: AdviceC
         footer={
           <>
             <Button ref={cancel} variant="ghost" className="max-md:h-11" onClick={() => setAsking(false)}>{t("common.cancel")}</Button>
-            <BusyButton busy={apply.isPending} busyLabel={t("busy.working")} className="max-md:h-11" onClick={accept} data-testid="advisor-confirm-ok">
+            <BusyButton busy={apply.isPending} busyLabel={t("busy.working")} className="max-md:h-11" disabled={reason.trim().length < 3} onClick={accept} data-testid="advisor-confirm-ok">
               {t("adaptive.exams.confirm.ok")}
             </BusyButton>
           </>
@@ -288,6 +296,10 @@ function ServerAdvice({ cards, moves, movable, termId, basis }: { cards: AdviceC
           </dl>
         ) : null}
         {move && move.request_ids.length > 1 ? <p className="type-footnote text-label-2">{t("adaptive.exams.confirm.rows", { n: n(move.request_ids.length) })}</p> : null}
+        <div className="grid gap-1.5">
+          <label htmlFor={reasonId} className="type-footnote font-semibold text-label-1">{t("adaptive.exams.confirm.reason")}</label>
+          <Textarea id={reasonId} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("adaptive.exams.confirm.reasonHint")} data-testid="advisor-reason" />
+        </div>
         {refused ? <Alert tone="error" data-testid="advisor-refused">{refused}</Alert> : null}
       </ResponsiveDialog>
     </div>

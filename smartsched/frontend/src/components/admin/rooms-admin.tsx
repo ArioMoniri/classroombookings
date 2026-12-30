@@ -441,7 +441,7 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
         <Field label={t("admingaps.rooms.capacity")} htmlFor="rm-new-cap">
           <Input id="rm-new-cap" type="number" min={0} inputMode="numeric" value={f.capacity} onChange={(e) => set("capacity", e.target.value)} data-testid="room-new-capacity" />
         </Field>
-        <Field label={t("crbs.rooms.examCapacity")} htmlFor="rm-new-exam" hint={t("crbs.rooms.examCapacityHint")}>
+        <Field label={t("crbs.rooms.examCapacity")} htmlFor="rm-new-exam" hint={t("crbs.rooms.examCapacityNewHint")}>
           <Input id="rm-new-exam" type="number" min={0} inputMode="numeric" value={f.exam_capacity} onChange={(e) => set("exam_capacity", e.target.value)} data-testid="room-new-exam-capacity" />
         </Field>
       </div>
@@ -506,6 +506,11 @@ function DeleteRoomDialog({ room, onClose }: { room: AdminRoom | null; onClose: 
   );
 }
 
+/** The exam seats beside the seats (FL-R14-ADM-005): a room without them takes no exam, and says so. */
+function examSeatsText(n: number | null | undefined, t: ReturnType<typeof useI18n>["t"]): string {
+  return n ? t("crbs.rooms.examSeats", { n }) : t("crbs.rooms.noExamSeats");
+}
+
 function RoomRow({ room: r, onEdit, onDelete }: { room: AdminRoom; onEdit: () => void; onDelete: () => void }) {
   const { t } = useI18n();
   const { can } = usePermissions();
@@ -517,7 +522,7 @@ function RoomRow({ room: r, onEdit, onDelete }: { room: AdminRoom; onEdit: () =>
           <span className="block type-headline text-label-1" data-testid={`room-title-${r.code}`}>
             {/* T-R1-34: "T 101 · Test dersliği": the code as the backend shows it, then the room's own name */}
             {roomTitle(r)}
-            <span className="ml-2 type-footnote font-normal text-label-3">{t("crbs.grid.seats", { n: r.capacity })}</span>
+            <span className="ml-2 type-footnote font-normal text-label-3">{t("crbs.grid.seats", { n: r.capacity })} · {examSeatsText(r.exam_capacity, t)}</span>
           </span>
           <span className="block truncate type-footnote text-label-2">{[r.room_group ?? t("crbs.rooms.noGroup"), r.location, r.owner_name ? t("crbs.detail.owner", { name: r.owner_name }) : null].filter(Boolean).join(" · ")}</span>
         </span>
@@ -611,7 +616,7 @@ function RoomForm({ room, onClose }: { room: AdminRoom; onClose: () => void }) {
       <SheetHeader className="px-5 pt-5">
         <SheetTitle className="type-title-3">{roomTitle(room)}</SheetTitle>
         <p className="type-footnote text-label-3">
-          {[room.room_group, t("crbs.grid.seats", { n: room.capacity })].filter(Boolean).join(" · ")}
+          {[room.room_group, t("crbs.grid.seats", { n: room.capacity }), examSeatsText(room.exam_capacity, t)].filter(Boolean).join(" · ")}
         </p>
       </SheetHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pb-4">

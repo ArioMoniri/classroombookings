@@ -682,18 +682,31 @@ class ApplyError(Exception):
 
 
 async def apply_to_requests(
-    session: Any, *, term_id: int, request_ids: Sequence[int], new_date: date, start_period: int, actor: Any
+    session: Any,
+    *,
+    term_id: int,
+    request_ids: Sequence[int],
+    new_date: date,
+    start_period: int,
+    actor: Any,
+    force: bool = False,
+    reason: str | None = None,
 ) -> dict[str, Any]:
     """AS20-F04 "Uygula": the planner accepts one advisor move. The exam-list rows of the move (a merge group moves
     as one) go to ``new_date`` with the group's first start at ``start_period``; each row keeps its own length,
     clock times follow the period grid where the row had them. One ``exam_request.update`` audit row per changed
-    row. Returns the move that undoes it (the same call with the old date and start)."""
+    row. Returns the move that undoes it (the same call with the old date and start).
+
+    The university set these times (``app/services/exam_time.py``): without ``force`` and a written ``reason`` the
+    move is refused with ``exam_time`` / ``reason_required``; the audit keeps the reason."""
     from sqlalchemy import select
 
     from app.importers import normalize as n
     from app.models import ExamRequest
+    from app.services import exam_time
     from app.services.events import publish_event
     from app.services.planning_audit import changed_fields
+    from app.services.publish_guard import valid_reason
 
     ids = sorted({int(i) for i in request_ids})
     rows = list(
@@ -710,6 +723,15 @@ async def apply_to_requests(
     if any(_is_locked(r) for r in rows):
         raise ApplyError(
             409, "exam_locked", "Kilitli bir sınav taşınamaz; önce kilidi açın.", "A locked exam cannot be moved."
+        )
+    if not force:
+        raise ApplyError(409, exam_time.CODE, exam_time.MESSAGE_TR, exam_time.MESSAGE_EN)
+    if not valid_reason(reason):
+        raise ApplyError(
+            422,
+            "reason_required",
+            "Sınavın gününü ya da saatini değiştirmek için bir gerekçe yazın.",
+            "Write a reason for changing the day or hour of an exam.",
         )
     starts = [int(r.start_period) for r in rows if r.start_period is not None]
     if not starts or any(r.date is None for r in rows):
@@ -738,15 +760,23 @@ async def apply_to_requests(
                 "exam_request",
                 r.id,
                 before=before,
-                after={**after, "source": "exam_advisor"},
+                after={**after, "source": "exam_advisor", "forced": True},
                 actor=actor,
+                reason=(reason or "").strip(),
                 term_id=term_id,
             )
     await session.commit()
     label = day_label(new_date)
     return {
         "applied": ids,
-        "undo": {"term_id": term_id, "request_ids": ids, "date": old_date.isoformat(), "start_period": head_start},
+        "undo": {
+            "term_id": term_id,
+            "request_ids": ids,
+            "date": old_date.isoformat(),
+            "start_period": head_start,
+            "force": True,
+            "reason": (reason or "").strip(),
+        },
         "message_tr": f"{rows[0].course_code} {label['tr']} gününe taşındı.",
         "message_en": f"{rows[0].course_code} moved to {label['en']}.",
     }

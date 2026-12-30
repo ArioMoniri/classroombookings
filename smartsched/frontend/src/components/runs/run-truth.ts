@@ -267,6 +267,7 @@ export const BROKEN_RULE_TR: Record<string, string> = {
   instructor: "öğretim elemanı çakışması",
   weeks: "dersin haftaları",
   time: "istenen gün / saat",
+  exam_time: "üniversitenin belirlediği sınav saati",
   locked_room: "planlayıcının kilitli dersliği",
   policy_lock_dropped: "kilitli dersin yerleşmesi",
 };

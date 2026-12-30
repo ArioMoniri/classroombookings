@@ -33,6 +33,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import ScheduleRun
+from app.services.tr_grammar import exam_words
 
 #: statuses with a stored timetable the verdict talks about
 WITH_TIMETABLE = frozenset({"OPTIMAL", "FEASIBLE", "FEASIBLE_PARTIAL", "TIMEOUT"})
@@ -65,6 +66,19 @@ CAUSE_LABELS: dict[str, dict[str, str]] = {
         "en": "no enrolment given; a fallback size was used",
     },
 }
+#: the planner's room of an exam is measured by its exam seats (FL-R14-ADM-002)
+_EXAM_D1 = {
+    "tr": "planlayıcının kilitlediği dersliğin sınav kapasitesi yetmiyor ya da özelliği eksik "
+    "(planlama listesindeki seçim korundu)",
+    "en": "the planner's locked room has too few exam seats or lacks a feature (kept as the planning list says)",
+}
+
+
+def _cause_label(cause: str, *, exam: bool) -> dict[str, str]:
+    label = CAUSE_LABELS.get(cause, {"tr": cause, "en": cause})
+    return label if not exam else _EXAM_D1 if cause == "D1" else exam_words(label)
+
+
 RULE_EXCEPTIONS: tuple[str, ...] = ("D1", "D2", "week_split", "outside_pool", "manual")
 
 
@@ -192,7 +206,12 @@ def _unplaced_list(check: Any, stats: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def headline(truth: dict[str, Any]) -> dict[str, str]:
-    """The run's one sentence from its truth (card, report, summary, run list)."""
+    """The run's one sentence from its truth (card, report, summary, run list); a run of exams counts exams."""
+    text = _headline(truth)
+    return exam_words(text) if truth.get("exam") else text
+
+
+def _headline(truth: dict[str, Any]) -> dict[str, str]:
     verdict = truth["verdict"]
     placed, total = truth.get("placed"), truth.get("total")
     if verdict == "none":
@@ -255,6 +274,7 @@ def build(run: ScheduleRun, check: Any, *, status: str | None = None) -> dict[st
     if status not in WITH_TIMETABLE:
         out: dict[str, Any] = {
             "source": "planner_check",
+            "exam": run.kind == "EXAM",
             "verdict": "none",
             "placed": placed_i,
             "total": total_i,
@@ -294,7 +314,7 @@ def build(run: ScheduleRun, check: Any, *, status: str | None = None) -> dict[st
             "classes": len(by_cause[c]),
             "findings": findings_by_cause[c],
             "rule": c in RULE_EXCEPTIONS,
-            "label": CAUSE_LABELS.get(c, {"tr": c, "en": c}),
+            "label": _cause_label(c, exam=run.kind == "EXAM"),
         }
         for c in (*RULE_EXCEPTIONS, "missing_enrolment")
         if c in by_cause
@@ -309,6 +329,7 @@ def build(run: ScheduleRun, check: Any, *, status: str | None = None) -> dict[st
     silent = {int(r) for f in check.findings if f.rule == "unplaced" and not f.reported for r in f.request_ids}
     out = {
         "source": "planner_check",
+        "exam": run.kind == "EXAM",
         "placed": placed_i,
         "total": total_i,
         # decision 2026-10-19 (owner: "the KPI and the list agree the way a planner expects"): Yerleşmeyen counts the

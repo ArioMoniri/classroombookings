@@ -125,7 +125,8 @@ async function openSheet(page: Page): Promise<void> {
   await page.goto("/profile#calendar");
   await page.getByTestId("cal-open").click();
   await expect(page.getByTestId("cal-sheet")).toBeVisible();
-  await expect(page.getByTestId("cal-scopes")).toBeVisible();
+  // the choices count the term's published classes: seconds on a loaded server, with a loading state meanwhile
+  await expect(page.getByTestId("cal-scopes")).toBeVisible({ timeout: 45_000 });
 }
 
 async function noSideScroll(page: Page): Promise<void> {

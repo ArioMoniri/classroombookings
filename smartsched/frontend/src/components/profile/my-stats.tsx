@@ -16,7 +16,8 @@ import { myTiles, otherTermCounts, quotaSentence, termWords, type SessionLike, t
 
 /** the skeleton tiles before the dashboard answers */
 const PENDING: Tile[] = [
-  { key: "active", value: 0, label: "charts.mine.active" },
+  // the label the loaded tile has (FL-R14-NAI-002: "Etkin" became "Yaklaşan" when the number came)
+  { key: "active", value: 0, label: "charts.mine.upcoming" },
   { key: "term", value: 0, label: "charts.mine.term" },
   { key: "open", value: 0, label: "charts.mine.open" },
 ];
@@ -61,7 +62,7 @@ export function MyStats({ headingLevel = 2, showTitle = false }: { headingLevel?
         {/* FLT R2 #39: "Yaklaşan" counts what the list below shows (any creator); "Bu dönem" names the term it counts */}
         {(tiles ?? PENDING).map((tile) => (
           <Card key={tile.key} className="gap-1 px-3 py-3 sm:px-4" data-testid={`my-stat-${tile.key}`}>
-            <dt className="type-footnote text-label-2 [overflow-wrap:anywhere] hyphens-auto">{tile.key === "term" && tile.term ? t("charts.mine.termNamed", { code: tile.term }) : t(tile.label)}</dt>
+            <dt className="type-footnote text-label-2 [overflow-wrap:anywhere] hyphens-auto">{tile.key === "term" && tile.term ? t("charts.mine.termNamed", { code: tile.term }) : t(tile.label)}{tiles == null && tile.key === "term" ? <span aria-hidden> · <Skeleton className="inline-block h-3 w-14 align-middle" /></span> : null}</dt>
             <dd className="type-title-2 font-semibold text-label-1 tabular-nums">{tiles == null ? <Skeleton className="h-[1lh] w-10" /> : n(tile.value)}</dd>
             {tile.key === "term" && term !== undefined && (dash.data?.totals.upcoming ?? 0) > 0 && !dates.isLoading ? (
               <OtherTerms today={dates.data?.today} currentTermId={term?.id ?? null} sessions={sessions} />

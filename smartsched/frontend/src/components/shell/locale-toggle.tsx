@@ -13,13 +13,14 @@ import { useI18n } from "@/lib/i18n/provider";
  * code; its accessible name is the language in itself (aria-label, T-R2-05 / R2-S-19: a title alone is hover-only, MOBILE.md
  * M-11) and it has a 44 px hit area on touch screens.
  */
-export function LocaleToggle({ className }: { className?: string }) {
+export function LocaleToggle({ className, onPick }: { className?: string; /** the language the person chose, once the screen has changed */ onPick?: (next: Locale) => void }) {
   const { locale, setLocale, languages, t } = useI18n();
   const router = useRouter();
   const change = (next: Locale) => {
     if (next === locale) return;
     setLocale(next);
     router.refresh();
+    onPick?.(next);
   };
 
   return (

@@ -24,7 +24,7 @@ export function SectionRail({ current, pages, pathname }: { current: SetupSectio
   const groupLabel = t(GROUP_LABEL_KEY[current.group]);
   // #292: 44 px links on touch; the negative margin takes the extra height back, so the page does not move down
   const crumb = (
-    <nav aria-label={t("crbs.admin.crumb")} data-testid="admin-crumb" className="min-w-0 pointer-coarse:-my-3">
+    <nav aria-label={t("crbs.admin.crumb")} data-testid="admin-crumb" className="min-w-0 pointer-coarse:-my-3.5">
       <ol className="flex min-w-0 items-center gap-1 type-footnote text-label-2">
         <li className="min-w-0 pointer-coarse:min-w-11">
           <Link href="/admin" className="flex min-w-0 items-center rounded-sm outline-hidden pointer-coarse:min-h-11 pointer-coarse:min-w-11 hover:text-label-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">
