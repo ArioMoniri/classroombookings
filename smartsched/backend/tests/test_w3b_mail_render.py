@@ -103,7 +103,7 @@ def test_every_kind_renders_valid_themed_html_and_text(kind: str, locale: str) -
     # EM-14: security and legal kinds cannot be switched off and carry no preferences link
     spec = KINDS[kind]
     if spec.footer in ("security", "legal"):
-        assert "profile?tab=notifications" not in html and ("kapatılamaz" in text or "cannot be turned off" in text)
+        assert "profile#notifications" not in html and ("kapatılamaz" in text or "cannot be turned off" in text)
 
 
 @pytest.mark.parametrize("kind", sorted(KINDS))

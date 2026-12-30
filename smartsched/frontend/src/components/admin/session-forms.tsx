@@ -95,7 +95,8 @@ function SessionForm({ session, onClose, onSaved }: { session: Session | null; o
           <DateField id="ses-start" required value={start} onChange={(v) => (setStart(v), setOutside(null))} data-testid="session-start" />
         </Field>
         <Field label={t("admingaps.sessions.end")} htmlFor="ses-end" error={badDates ? t("admingaps.sessions.endBeforeStart") : null}>
-          <DateField id="ses-end" required min={start || undefined} value={end} onChange={(v) => (setEnd(v), setOutside(null))} data-testid="session-end" />
+          {/* no `min`: DateField would refuse an earlier day in silence and `badDates` would never see it (#243) */}
+          <DateField id="ses-end" required openAt={start || undefined} invalid={badDates} value={end} onChange={(v) => (setEnd(v), setOutside(null))} aria-describedby={badDates ? "ses-end-error" : undefined} data-testid="session-end" />
         </Field>
       </div>
       {!session ? (

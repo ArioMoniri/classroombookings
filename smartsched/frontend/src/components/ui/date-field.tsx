@@ -84,6 +84,8 @@ type DateFieldProps = {
   onChange: (iso: string) => void
   min?: string
   max?: string
+  /** the month an empty field opens at (a start date), without refusing earlier days as `min` does */
+  openAt?: string
   id?: string
   name?: string
   disabled?: boolean
@@ -105,6 +107,7 @@ export function DateField({
   onChange,
   min,
   max,
+  openAt,
   id,
   name,
   disabled,
@@ -162,7 +165,7 @@ export function DateField({
 
   const openPicker = (next: boolean) => {
     setOpen(next)
-    if (next) setCursor(value || (min && today < min ? min : today))
+    if (next) setCursor(value || openAt || (min && today < min ? min : today))
   }
   React.useEffect(() => {
     if (!open) return

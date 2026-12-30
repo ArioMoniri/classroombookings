@@ -273,7 +273,7 @@ Links carry no tracking parameters and no click-tracking redirect (KVKK; also ke
 2. Why (`<kind>.why` or `layout.footer.reason`): "Bu e-postayı, {event_label} bildirimi açık olduğu için aldınız." For
    security/legal kinds: "Bu bir güvenlik e-postasıdır; bildirim tercihlerinden kapatılamaz." / "Bu e-posta yasal bir
    bildirimdir (KVKK); kapatılamaz."
-3. Links: "Bildirim tercihleri" → `{public_url}/profile?tab=notifications` (omitted on non-switchable kinds) · "KVKK
+3. Links: "Bildirim tercihleri" → `{public_url}/profile#notifications` (omitted on non-switchable kinds) · "KVKK
    Aydınlatma Metni" → the org's notice URL.
 4. "Bu ileti otomatik gönderildi; yanıtlar {reply_to} adresine gider." only when a Reply-To is configured, otherwise
    "Bu ileti otomatik gönderildi; yanıtlanmaz."

@@ -164,7 +164,7 @@ async def test_password_reset_is_the_themed_code_mail_and_keeps_no_code(env, mon
     plain, html = _parts(msg)
     code = next(line for line in plain.splitlines() if line and " " not in line)
     assert 'data-block="code"' in html and code in html and "Ümit Işık" in plain
-    assert "güvenlik e-postasıdır" in plain and "profile?tab=notifications" not in html
+    assert "güvenlik e-postasıdır" in plain and "profile#notifications" not in html
     assert msg["Subject"] == "Parola sıfırlama kodunuz"
     (row,) = await _rows("password_reset")
     assert code not in row.body and row.locale == "tr"

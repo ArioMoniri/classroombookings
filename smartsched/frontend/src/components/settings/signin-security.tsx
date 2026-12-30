@@ -13,7 +13,7 @@
  */
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
 import { Alert } from "@/components/ui/alert";
 import { BusyButton } from "@/components/ui/busy-label";
@@ -69,6 +69,16 @@ export function graceEnd(days: number, now: number = Date.now()): string {
 export function SigninSecuritySettings() {
   const q = useMfaPolicy();
   const { t } = useI18n();
+  const title = useRef<HTMLDivElement>(null);
+  const saving = useRef(false);
+  // #245: a saved answer mounts a new editor (the key below), and the save button that had the focus goes with the old
+  // one; the new one is disabled. The card's title takes the focus, without moving the page.
+  useEffect(() => {
+    if (!saving.current) return;
+    saving.current = false;
+    const id = requestAnimationFrame(() => title.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(id);
+  }, [q.dataUpdatedAt]);
   if (q.isLoading)
     return (
       <Card variant="glass">
@@ -79,10 +89,10 @@ export function SigninSecuritySettings() {
       </Card>
     );
   if (!q.data) return <Alert tone="error">{t("auth.policy.loadFailed")}</Alert>;
-  return <PolicyEditor key={q.dataUpdatedAt} saved={toForm(q.data)} counts={{ required_people: q.data.required_people, enrolled_people: q.data.enrolled_people }} />;
+  return <PolicyEditor key={q.dataUpdatedAt} saved={toForm(q.data)} counts={{ required_people: q.data.required_people, enrolled_people: q.data.enrolled_people }} titleRef={title} onSaving={(on) => (saving.current = on)} />;
 }
 
-function PolicyEditor({ saved, counts }: { saved: PolicyForm; counts: { required_people?: number; enrolled_people?: number } }) {
+function PolicyEditor({ saved, counts, titleRef, onSaving }: { saved: PolicyForm; counts: { required_people?: number; enrolled_people?: number }; titleRef: RefObject<HTMLDivElement | null>; onSaving: (on: boolean) => void }) {
   const { t, locale } = useI18n();
   const save = useSaveMfaPolicy();
   const me = useMfaStatus().data;
@@ -106,10 +116,12 @@ function PolicyEditor({ saved, counts }: { saved: PolicyForm; counts: { required
 
   const doSave = async (f: PolicyForm = form) => {
     setAsk(null);
+    onSaving(true); // before the answer is in the cache: it mounts the next editor
     try {
       await save.mutateAsync(policyDiff(saved, f));
       toast.success(t("auth.policy.saved"));
     } catch {
+      onSaving(false);
       toast.error(t("auth.policy.saveFailed"));
     }
   };
@@ -140,7 +152,9 @@ function PolicyEditor({ saved, counts }: { saved: PolicyForm; counts: { required
   return (
     <Card variant="glass" data-testid="signin-security">
       <CardHeader>
-        <CardTitle>{t("auth.policy.title")}</CardTitle>
+        <CardTitle ref={titleRef} role="heading" aria-level={2} tabIndex={-1} className="w-fit rounded-md outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)" data-testid="policy-title">
+          {t("auth.policy.title")}
+        </CardTitle>
         <CardDescription>{t("auth.policy.lead")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">

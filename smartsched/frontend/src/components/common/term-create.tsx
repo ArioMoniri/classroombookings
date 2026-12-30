@@ -139,7 +139,8 @@ function CreateTermForm({ defaultKind, onCancel, onCreated }: { defaultKind: New
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
           <label htmlFor={`${ids}-end`} className="type-footnote font-medium text-label-2">{t("termCreate.end")}</label>
-          <DateField id={`${ids}-end`} required min={start || undefined} value={end} onChange={setEnd} aria-describedby={badDates ? `${ids}-dates` : undefined} data-testid="term-create-end" />
+          {/* no `min`: DateField would refuse an earlier day in silence and `badDates` would never see it (#243) */}
+          <DateField id={`${ids}-end`} required openAt={start || undefined} invalid={badDates} value={end} onChange={setEnd} aria-describedby={badDates ? `${ids}-dates` : undefined} data-testid="term-create-end" />
         </div>
       </div>
       {badDates ? <p id={`${ids}-dates`} role="alert" className="type-footnote text-status-infeasible-fg">{t("termCreate.endBeforeStart")}</p> : null}
