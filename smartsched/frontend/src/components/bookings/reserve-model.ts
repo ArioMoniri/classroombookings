@@ -164,6 +164,9 @@ export interface BlockedHours {
   periods: string[];
   /** it closes every room at these times; else only some rooms */
   everywhere: boolean;
+  /** the dates it was seen on */
+  days: string[];
+  hours: { start: string; end: string } | null;
 }
 
 /** #277: the rules that keep hours out of the free list, each once, with the periods they close. */
@@ -176,11 +179,13 @@ export function blockedHours(grids: Grid[], locale: string): BlockedHours[] {
       if (!open.has(r.date)) continue;
       const text = locale === "tr" ? r.tr : r.en;
       const names = grid.periods.filter((p) => r.period_ids.includes(p.id)).map((p) => p.name);
-      const had = out.get(text);
-      if (!had) out.set(text, { text, periods: names, everywhere: r.everywhere });
+      const key = r.hours ? [r.rule, r.hours.start, r.hours.end, r.everywhere].join("|") : text;
+      const had = out.get(key);
+      if (!had) out.set(key, { text, periods: names, everywhere: r.everywhere, days: [r.date], hours: r.hours ?? null });
       else {
         had.periods.push(...names.filter((n) => !had.periods.includes(n)));
         had.everywhere &&= r.everywhere;
+        if (!had.days.includes(r.date)) had.days.push(r.date);
       }
     }
   }

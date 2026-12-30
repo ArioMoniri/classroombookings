@@ -190,9 +190,11 @@ export const RuleNote = z.object({
   rule: z.string(),
   tr: z.string(),
   en: z.string(),
+  /** a rule about hours: the window without the weekday, so a week says it once for its days */
+  hours: z.object({ start: z.string(), end: z.string() }).nullish(),
   period_ids: z.array(z.number()),
   room_ids: z.array(z.number()),
-  /** no room can be booked at these times, and none would be once it is free: nothing to wait for */
+  /** no room (of any block) can be booked at these times, and none would be once it is free: nothing to wait for */
   everywhere: z.boolean(),
 });
 export type RuleNote = z.infer<typeof RuleNote>;

@@ -257,5 +257,7 @@ describe("round 11: closed days and hours", () => {
     const rules = [{ date: D, rule: "quiet_hours", tr: "x", en: "x", period_ids: [3], room_ids: [1], everywhere: true }];
     const grid = { display: "day", date: D, dates: [day(D, false)], periods, rooms: [{ id: 1, name: "A 101", code: "A101" }], slots, rules, nav: {} } as unknown as import("@/lib/api/crbs").Grid;
     expect(slotOptions(grid, DEFAULT_SLOT_DISPLAY, undefined, true).map((o) => [o.full, !!o.blocked])).toEqual([[false, false], [true, false], [true, true]]);
+    // one block of several on the grid: "full" is not claimed, the rule is
+    expect(slotOptions(grid, DEFAULT_SLOT_DISPLAY, undefined, false).map((o) => [o.full, !!o.blocked])).toEqual([[false, false], [false, false], [true, true]]);
   });
 });

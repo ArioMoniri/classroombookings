@@ -62,7 +62,15 @@ describe("free-slot list · flow-loop round 1", () => {
   it("#277: a week says each rule once and leaves the closed days to their own line", () => {
     const shut = { reason: "blackout", tr: "Kapalı", en: "Closed" };
     const week = [{ ...grid, rules: [rule()] }, { ...grid, rules: [rule({ period_ids: [1, 2] })] }, { ...grid, dates: [{ ...grid.dates[0]!, closed: shut }], rules: [rule({ tr: "Bakım" })] }];
-    expect(blockedHours(week, "tr")).toEqual([{ text: rule().tr, periods: ["P2", "P3", "P1"], everywhere: true }]);
+    expect(blockedHours(week, "tr")).toEqual([{ text: rule().tr, periods: ["P2", "P3", "P1"], everywhere: true, days: [D], hours: null }]);
+  });
+
+  it("#277: the same hours on several days of a week are one line", () => {
+    const hours = { start: "09:30", end: "23:00" };
+    const fri = "2027-02-05";
+    const week = [{ ...grid, rules: [rule({ hours })] }, { ...grid, date: fri, dates: [{ date: fri, weekday: 5, open: true }], rules: [rule({ hours, date: fri, tr: "Cuma" })] }];
+    renderList({ week: true, rules: blockedHours(week, "tr") });
+    expect(screen.getByTestId("free-slots-rules").textContent).toBe("Per, Cum · P2–P3 kapalı: 09:30-23:00 arası rezervasyon yapılmaz");
   });
 
   it("#18: a started period the viewer may still record is listed with the note, like the grid cell", () => {

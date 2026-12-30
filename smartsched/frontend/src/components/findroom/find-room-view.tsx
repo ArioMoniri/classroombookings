@@ -628,18 +628,19 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
           tone="warning"
           title={t("wave1.find.closedTitle", { n: result.closed_dates.length })}
           data-testid="fr-closed"
-          action={
-            result.next_open ? (
-              <Button size="sm" className="pointer-coarse:min-h-11" onClick={() => onGoDate(result.next_open!)} data-testid="fr-next-open">
-                {t("wave1.find.searchOn", { date: fmt.long(result.next_open) })}
-              </Button>
-            ) : null
-          }
         >
           {result.closed_dates
             .slice(0, 6)
             .map((c) => `${fmt.short(c.date)}${c.label ? ` (${pickLang(c.label, locale)})` : c.holiday ? ` (${c.holiday})` : ""}`)
             .join(", ")}
+          {result.next_open ? (
+            // under the reason: beside it the button left the text a 70 px column on a phone
+            <div className="mt-2">
+              <Button size="sm" className="pointer-coarse:min-h-11" onClick={() => onGoDate(result.next_open!)} data-testid="fr-next-open">
+                {t("wave1.find.searchOn", { date: fmt.long(result.next_open) })}
+              </Button>
+            </div>
+          ) : null}
         </Alert>
       ) : null}
       {free.length ? (

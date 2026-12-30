@@ -2633,7 +2633,9 @@
       "matchFullWeek": "{rooms}: bu hafta rezerve edebileceğiniz boş ders saati yok.",
       "elsewhere": "Diğer derslik gruplarında:",
       "ruleHours": "{periods} kapalı: {rule}",
-      "ruleHoursSome": "{periods} bazı dersliklerde kapalı: {rule}"
+      "ruleHoursSome": "{periods} bazı dersliklerde kapalı: {rule}",
+      "ruleHoursDays": "{days} · {periods} kapalı: {start}-{end} arası rezervasyon yapılmaz",
+      "ruleHoursDaysSome": "{days} · {periods} bazı dersliklerde kapalı: {start}-{end} arası rezervasyon yapılmaz"
     },
     "dept": {
       "label": "Bölüm",

@@ -81,8 +81,9 @@ export function slotOptions(grid: Grid, sd: SlotDisplay, now: Now | undefined, a
   const started = (time: string, periodId: number) => isToday && minutes(time) < minutes(now!.time) && !pastOk(periodId);
   const raw = sd.unit === "blocks" ? blockStarts(visible, sd).map((b) => ({ key: `b${b.time}`, periodId: b.periodId, time: b.time })) : [...visible].sort((a, b) => minutes(a.time_start) - minutes(b.time_start)).map((p) => ({ key: `p${p.id}`, periodId: p.id, time: p.time_start.slice(0, 5) }));
   return raw.filter((o) => !started(o.time, o.periodId)).map((o) => {
-    const full = allRooms && !freeIn(o.periodId);
-    return { ...o, full, ...(full && ruled.has(o.periodId) ? { blocked: true } : {}) };
+    // the server looked at every block's rooms for the rule, so this needs no whole-building grid
+    const blocked = ruled.has(o.periodId);
+    return { ...o, full: blocked || (allRooms && !freeIn(o.periodId)), ...(blocked ? { blocked } : {}) };
   });
 }
 

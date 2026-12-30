@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/admin/kit";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { BookTarget } from "./book-sheet";
-import type { DateFormatter } from "./date-format";
+import { formatPattern, type DateFormatter } from "./date-format";
 import { roomMatches, slotKey } from "./grid-model";
 import { isOwnPending, periodSpan, type BlockedHours, type FreeRoom } from "./reserve-model";
 import Link from "next/link";
@@ -41,7 +41,7 @@ const NAMED_ROOMS = 3;
 const roomNames = (rooms: readonly { name: string }[]) => rooms.slice(0, NAMED_ROOMS).map((r) => r.name).join(", ") + (rooms.length > NAMED_ROOMS ? ` +${rooms.length - NAMED_ROOMS}` : "");
 
 export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve, onRoomInfo, approvalFirst = false, requestFor, slotDisplay = DEFAULT_SLOT_DISPLAY, restricted = [], closedDays = [], rules = [], filter = "", groupRooms = [], elsewhere = [], searching = false, onOpenMatch }: { rooms: FreeRoom[]; loading: boolean; week: boolean; fmt: DateFormatter; deptFirst: boolean; onReserve: (target: BookTarget) => void; onRoomInfo: (roomId: number, date: string) => void; approvalFirst?: boolean; requestFor?: (bookingId: number) => number | null; slotDisplay?: SlotDisplay; /** R1 #11: rooms the viewer may not book at all (left out of the list; the summary says so) */ restricted?: readonly { name: string }[]; /** #280: the closed days of the shown week, with why */ closedDays?: readonly { date: string; reason: string }[]; /** #277: the hours a booking rule closes */ rules?: readonly BlockedHours[]; /** R1 #24: a room search ("606" finds C 606) */ filter?: string; /** #125: every room of the shown group, free or not */ groupRooms?: readonly GridRoom[]; /** #125: matches in the other groups */ elsewhere?: readonly GroupMatch[]; /** #125: the building's rooms are still loading */ searching?: boolean; onOpenMatch?: (match: GroupMatch) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   if (loading && !rooms.length) return <Loading label={t("reserve.free.loading")} />;
   const total = rooms.reduce((n, r) => n + r.count, 0);
   // R1 #11 (M-11): the rooms another faculty owns are not silently missing; one line says how many and why
@@ -54,7 +54,11 @@ export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve,
   const ruleNotes = rules.length ? (
     <ul className="flex flex-col gap-0.5 type-footnote text-label-2" data-testid="free-slots-rules">
       {rules.map((r) => (
-        <li key={r.text}>{t(r.everywhere ? "reserve.free.ruleHours" : "reserve.free.ruleHoursSome", { periods: periodSpan(r.periods), rule: r.text })}</li>
+        <li key={r.text}>
+          {r.days.length > 1 && r.hours
+            ? t(r.everywhere ? "reserve.free.ruleHoursDays" : "reserve.free.ruleHoursDaysSome", { days: r.days.map((d) => formatPattern(d, "EEE", locale)).join(", "), periods: periodSpan(r.periods), start: r.hours.start, end: r.hours.end })
+            : t(r.everywhere ? "reserve.free.ruleHours" : "reserve.free.ruleHoursSome", { periods: periodSpan(r.periods), rule: r.text })}
+        </li>
       ))}
     </ul>
   ) : null;

@@ -2634,7 +2634,9 @@
       "matchFullWeek": "{rooms}: no free periods you can reserve this week.",
       "elsewhere": "In other room groups:",
       "ruleHours": "{periods} closed: {rule}",
-      "ruleHoursSome": "{periods} closed in some rooms: {rule}"
+      "ruleHoursSome": "{periods} closed in some rooms: {rule}",
+      "ruleHoursDays": "{days} · {periods} closed: no bookings between {start} and {end}",
+      "ruleHoursDaysSome": "{days} · {periods} closed in some rooms: no bookings between {start} and {end}"
     },
     "dept": {
       "label": "Department",
