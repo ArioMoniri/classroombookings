@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 from datetime import UTC, datetime
 from typing import Annotated, Any
@@ -10,7 +11,9 @@ from fastapi import APIRouter, Body, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.api.deps import DB, Planner, Viewer
 from app.core import error_texts
@@ -39,6 +42,7 @@ from app.services.planning_audit import assignment_snapshot, forced_reason, reco
 from app.services.solver_bridge import PARTIAL_STATUS, run_schedule
 from app.workers.queue import JobState, get_queue, worker_id
 
+log = logging.getLogger("smartsched.runs")
 router = APIRouter(prefix="/runs", tags=["runs"])
 
 #: the forced-move refusal for a planner (round-1 T-R1-29 / round-2 T-R2-30: TR and EN, like ``deps.forbidden``)
@@ -1047,14 +1051,13 @@ async def run_summary(run_id: int, db: DB, _: Viewer) -> dict[str, Any]:
     # round-1 R1-M-04: the verdict comes from the planner-level check of the stored rows (``run_truth``), the same
     # object the run card and GET /runs/{id} (``stats.truth``) show
     truth = await run_truth.run_truth(db, run)
+    store_truth = False
     if truth["verdict"] == "none":
         headline = {"tr": f"Durum: {run.status}", "en": f"Status: {run.status}"}
     else:
         headline = dict(truth["headline"])
         stored = (run.stats or {}).get("truth")
-        if not isinstance(stored, dict) or stored.get("verdict") != truth["verdict"]:
-            run.stats = {**(run.stats or {}), "truth": truth}
-            await db.commit()
+        store_truth = not isinstance(stored, dict) or stored.get("verdict") != truth["verdict"]
     # persona M-07: the summary counts the planner's data issues (an imported board said "Sorunlar 0" while the
     # data-issues report listed its too-small locked rooms)
     from app.services.data_issues import build_data_issues
@@ -1072,7 +1075,8 @@ async def run_summary(run_id: int, db: DB, _: Viewer) -> dict[str, Any]:
             "tr": f"{headline['tr']} · {len(overrides)} gerekçeli zorunlu taşıma",
             "en": f"{headline['en']} · {len(overrides)} forced move(s) with a reason",
         }
-    return {
+    stats = {**(run.stats or {}), "truth": truth} if store_truth else run.stats
+    out = {
         "truth": truth,
         "data_issues": {"issues": n_issues, "by_group": issues.get("by_group") or {}},
         "forced_overrides": overrides,
@@ -1089,5 +1093,15 @@ async def run_summary(run_id: int, db: DB, _: Viewer) -> dict[str, Any]:
         "requests_needing_room": req_total,
         "hard_score": run.hard_score,
         "soft_score": run.soft_score,
-        "stats": run.stats,
+        "stats": stats,
     }
+    if store_truth:
+        # The run list shows the stored verdict. Keeping it is a side job of this read: a run deleted or written by
+        # the worker at the same moment must not turn the report into an error (pod run 265, a 500 here).
+        run.stats = stats
+        try:
+            await db.commit()
+        except (StaleDataError, DBAPIError) as exc:
+            await db.rollback()
+            log.warning("run %s: verdict not stored (%s)", run_id, type(exc).__name__)
+    return out
