@@ -1736,7 +1736,7 @@ _TERM_NAMES = {
            "min_capacity_waste": "boş koltuk", "stability": "değişiklik", "exam_gap": "sınav aralığı",
            "day_window": "gün penceresi", "room_tags": "derslik etiketi", "room_reserved_for": "ayrılmış derslik",
            "room_sets": "derslik grubu", "day_preference": "gün tercihi",
-           "split_rooms_near": "bölünen sınavın salonları"},
+           "split_rooms_near": "bölünen sınavın salonları", "invigilator_peak": "aynı anda gereken gözetmen"},
     "en": {},
 }  # fmt: skip
 

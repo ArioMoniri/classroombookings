@@ -1569,6 +1569,17 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
         # AS-10 what-if draft run (server-written, never a client param): scaled sizes and closed rooms
         events, rooms = await _apply_scenario(session, scenario, events, rooms, members)
         run.stats = {**(run.stats or {}), "scenario": dict(scenario)}
+    if exam:  # not more invigilators at once than the last invigilator plan had people (soft; no plan = no rule)
+        from app.services.invigilation import known_staffing
+
+        if staff := await known_staffing(session, run.term_id):
+            exam_of = {m: h for h, ms in members.items() for m in ms}
+            asked: dict[int, int] = {}
+            for rid, k in staff["requested"]:
+                eid = exam_of.get(rid, rid)
+                asked[eid] = max(k, asked.get(eid, 0))
+            staff["requested"] = [[i, k] for i, k in sorted(asked.items())]
+            constraints.append(sm.Constraint("invigilator_peak", staff, hard=False))
     inp = sm.SolverInput(
         rooms=rooms,
         events=tuple(events),

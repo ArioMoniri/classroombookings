@@ -31,6 +31,7 @@ from app.solver.constraints import (
     exam_gap,
     exam_spread,
     fixed_time,
+    invigilator_peak,
     max_exams_per_day,
     min_capacity_waste,
     no_cohort_overlap,
@@ -137,6 +138,9 @@ HANDLERS: dict[str, Handler] = {
             evening_programs_in_buildings.prune,
         ),
         Handler("room_reserved_for", room_reserved_for.apply, room_reserved_for.score, room_reserved_for.prune),
+        Handler(
+            "invigilator_peak", invigilator_peak.apply, invigilator_peak.score, default_hard=False, may_harden=False
+        ),
         Handler("room_sets", room_sets.apply, room_sets.score, default_hard=False, may_harden=False),
         Handler("day_preference", day_preference.apply, day_preference.score, default_hard=False, may_harden=False),
         Handler(

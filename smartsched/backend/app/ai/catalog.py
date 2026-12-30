@@ -537,6 +537,19 @@ _SPECS: list[KindSpec] = [
         [{"nl": "Sınav günleri dengeli olsun", "params": {}, "hardness": "soft"}],
         selectable=False,
     ),
+    KindSpec(
+        "invigilator_peak",
+        {"tr": "Aynı anda gereken gözetmen", "en": "Invigilators needed at once"},
+        {
+            "tr": "Aynı anda gereken gözetmen sayısı, dönemin son gözetmen planındaki kişi sayısını aşmasın; "
+            "plan yoksa uygulanmaz.",
+            "en": "Keeps the invigilators needed at one time within the people of the term's last invigilator plan; "
+            "not applied without a plan.",
+        },
+        {},
+        [{"nl": "Aynı anda gereken gözetmen sayısı yetsin", "params": {}, "hardness": "soft"}],
+        selectable=False,
+    ),
 ]
 
 
@@ -1042,6 +1055,7 @@ MODEL_FIELDS_BY_KIND: dict[str, str] = {
     "peak_smoothing": "selector only (threshold and weight come from the season profile)",
     "exam_spread": "no fields (runs that choose exam dates)",
     "seat_peak": "no fields (runs that choose exam dates)",
+    "invigilator_peak": "no fields (the number comes from the invigilator plan)",
 }
 
 
