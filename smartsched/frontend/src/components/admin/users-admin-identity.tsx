@@ -62,8 +62,8 @@ export function IdentityStatusCell({ view, inviterName }: { view: StatusView; in
           ? t("sso.users.expiredOn", { date: fmt.short(view.expiredAt.slice(0, 10)) || view.expiredAt.slice(0, 10) })
           : null;
   return (
-    <span className="flex flex-col" data-testid="identity-status" data-status={view.word}>
-      <StatusDot tone={view.tone}>{t(`sso.users.status.${view.word}`)}</StatusDot>
+    <span className="flex flex-col whitespace-normal" data-testid="identity-status" data-status={view.word}>
+      <StatusDot wrap tone={view.tone}>{t(`sso.users.status.${view.word}`)}</StatusDot>
       {sub ? <span className="pl-4 type-footnote text-label-3">{sub}</span> : null}
     </span>
   );
