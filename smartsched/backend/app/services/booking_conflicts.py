@@ -50,6 +50,7 @@ from app.services import audit
 from app.services import bookings as bsvc
 from app.services import notify_dispatch as nd
 from app.services.bookable import Bookable
+from app.services.booking_policies import DAY_EN, DAY_TR
 from app.services.bookings_calendar import CalendarError, applied_schedule, term_info
 from app.services.bookings_perms import Access
 from app.services.events import DomainEvent, publish_event, subscribe
@@ -533,8 +534,8 @@ async def _options(
                             "dates": [d.isoformat()],
                             "score": 0.3 + 0.01 * abs((d - d0).days),
                             "reason": {
-                                "tr": f"{room.display_name} {fr.DAY_TR[d.isoweekday()]} {d:%d.%m} aynı saatte boş",
-                                "en": f"{room.display_name} free on {fr.DAY_EN[d.isoweekday()]} {d:%d.%m} at the "
+                                "tr": f"{room.display_name} {DAY_TR[d.isoweekday()]} {d:%d.%m} aynı saatte boş",
+                                "en": f"{room.display_name} free on {DAY_EN[d.isoweekday()]} {d:%d.%m} at the "
                                 "same time",
                             },
                         }

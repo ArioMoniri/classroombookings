@@ -14,7 +14,7 @@ from datetime import date
 import pytest
 from app.api.v1 import find_room as find_api
 from app.core import db as dbmod
-from app.models import InAppNotification, NotificationOutbox
+from app.models import InAppNotification, NotificationOutbox, Room, RoomGroup
 from sqlalchemy import event, select
 from sqlalchemy.engine import Engine
 
@@ -157,11 +157,17 @@ async def test_quiet_hours_are_named_and_do_not_close_the_day(env):  # noqa: F81
 async def test_a_rule_for_the_block_on_the_grid_leaves_the_other_blocks_open(env):  # noqa: F811
     """The grid shows one block: its rule must not read as "closed everywhere" in a screen that offers every room."""
     _, ayse = await env.user("ayse.yilmaz@uni.edu.tr")
-    grid = await _get(env, GRID, ayse, display="day", date=WED.isoformat())
-    block = grid["room_group_id"]
-    assert block and {r["room_group_id"] for r in grid["rooms"]} == {block}
+    async with dbmod.get_session_factory()() as s:
+        blocks = [RoomGroup(name="A Blok", pos=0), RoomGroup(name="B Blok", pos=1)]
+        s.add_all(blocks)
+        await s.flush()
+        for i, room in enumerate(await s.scalars(select(Room).order_by(Room.id))):
+            room.room_group_id = blocks[i % 2].id
+        block = blocks[0].id
+        await s.commit()
     await _policy(env, name="Blok", scope_type="room_group", scope_id=block, quiet_hours=[EVENING])
     grid = await _get(env, GRID, ayse, display="day", date=WED.isoformat(), room_group_id=block)
+    assert {r["room_group_id"] for r in grid["rooms"]} == {block}
     (note,) = grid["rules"]
     assert set(note["room_ids"]) <= {r["id"] for r in grid["rooms"]} and note["everywhere"] is False
 
