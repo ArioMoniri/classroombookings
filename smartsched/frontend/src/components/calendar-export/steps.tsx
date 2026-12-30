@@ -125,7 +125,9 @@ export function WhatStep({ choices, onPick, notLinked, contactEmail }: { choices
               ? t("calendarExport.what.my_classes", { n: c.hours })
               : t("calendarExport.what.my_classesPlain")
             : c.kind === "department_classes"
-              ? t("calendarExport.what.department_classes", { department: c.departmentName ?? "" })
+              ? c.departmentName
+                ? t("calendarExport.what.department_classes", { department: c.departmentName })
+                : t("calendarExport.what.department_classesPlain")
               : c.kind === "my_duties"
                 ? t("calendarExport.what.my_duties")
                 : t("calendarExport.what.my_bookings");

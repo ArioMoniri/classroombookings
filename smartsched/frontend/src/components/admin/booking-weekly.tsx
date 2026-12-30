@@ -34,7 +34,8 @@ function BookingWeeklyCharts() {
   const { t, locale } = useI18n();
   const f = useChartFormat();
   const ctx = useBookingContext();
-  const term = ctx.data?.sessions.find((s) => s.is_current) ?? null;
+  // #214: the term the backend opens on, also between two terms (no session contains today then)
+  const term = ctx.data?.sessions.find((s) => s.id === ctx.data.current_term_id) ?? ctx.data?.sessions.find((s) => s.is_current) ?? null;
   const q = useWeeklyBookingStats(term?.id ?? null, !!term);
   const missing = q.isError && isMissingRoute(q.error);
   const rows = useMemo(() => (q.data ? weeklyRows(q.data, t) : []), [q.data, t]);

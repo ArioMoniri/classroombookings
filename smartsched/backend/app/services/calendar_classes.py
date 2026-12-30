@@ -10,6 +10,12 @@ Stable identity (§3.3). A class occurrence's UID is ``class-<sha1(term | key | 
 week apart (by date, start period, row). It contains no run id, assignment id or room, so a re-publish, a room move
 or a move to another day of the same week keeps it.
 
+One lecture, one event (#228). A joint lecture is listed once per programme in the plan: rows of the same course in the
+same rooms at the same time (the rule of ``calendar_views.joint_partners``). They are one occurrence with every
+department, section and teacher, under the UID of the oldest request (:func:`_lead`), so a programme that joins later
+does not change it. The other rows' UIDs leave the plan like any removed class: subscribed calendars get them once as
+CANCELLED and connected accounts delete them.
+
 Revisions (``calendar_class_revisions``): the fingerprint covers date, start, end, rooms, codes, section, title,
 departments, teachers and status; a change bumps SEQUENCE and LAST-MODIFIED. An occurrence that leaves the published
 plan gets ``ended_at`` (+1 SEQUENCE) and is sent as ``STATUS:CANCELLED`` for ``feed_cancelled_grace_days``; a scope
@@ -135,6 +141,16 @@ def department_not_allowed_error(program_id: int, name: str | None = None) -> Sc
     )
 
 
+def no_department_error() -> ScopeError:
+    """The account has no department and teaches in none: there is nothing to ask a permission for."""
+    return ScopeError(
+        403,
+        "no_department",
+        "Your account has no department; ask the planning office.",
+        "Hesabınız bir bölüme bağlı değil; planlama ofisine başvurun.",
+    )
+
+
 # --------------------------------------------------------------------------------------------------
 # Occurrences
 # --------------------------------------------------------------------------------------------------
@@ -180,6 +196,35 @@ def class_uid(term_id: int, key: str, week: int | str, ordinal: int) -> str:
     return f"class-{digest}@{UID_HOST}"
 
 
+def _lead(key: str) -> tuple[int, int, str]:
+    """Which row of a joint lecture gives its UID: the oldest meeting request, else the first board row."""
+    kind, _, rest = key.partition(":")
+    return (0, int(rest), "") if kind == "r" and rest.isdigit() else (1, 0, key)
+
+
+def _lecture(item: dict[str, Any]) -> tuple[Any, ...]:
+    """Rows with the same key are one lecture: the same course(s) in the same rooms at the same time."""
+    return item["start"], item["end"], tuple(sorted(item["room_ids"])), item["codes"]
+
+
+def _join(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """The rows of one joint lecture (one per programme) as one: the lead's identity, everybody's departments,
+    teachers and sections (the sections only when every row has one)."""
+    if len(rows) == 1:
+        return rows[0]
+    rows = sorted(rows, key=lambda x: (_lead(x["key"]), x["idx"]))
+    deps = dict(sorted({p: d for x in rows for p, d in zip(x["program_ids"], x["departments"], strict=False)}.items()))
+    labels = {x["section"] for x in rows}
+    return {
+        **rows[0],
+        "section": None if None in labels else ", ".join(sorted(labels)),
+        "program_ids": tuple(deps),
+        "departments": tuple(deps.values()),
+        "instructor_ids": tuple(sorted({i for x in rows for i in x["instructor_ids"]})),
+        "assignment_ids": tuple(x["a"].id for x in rows),
+    }
+
+
 def _fingerprint(payload: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
@@ -222,7 +267,8 @@ async def term_occurrences(
     session: AsyncSession, term: Term, run: ScheduleRun, *, d_from: date | None = None, d_to: date | None = None
 ) -> list[ClassOccurrence]:
     """Every published class meeting of ``term`` (``run`` = its active COURSE run), dates from the shared
-    occupancy engine (``bookings.timetable_occupancy``: weeks, dated rows), one occurrence per row and date.
+    occupancy engine (``bookings.timetable_occupancy``: weeks, dated rows), one occurrence per row and
+    date; the rows of a joint lecture are one.
     ``d_from`` / ``d_to``: read only these dates (:func:`live_occurrences`)."""
     from app.services import bookings as booking_svc
     from app.services.bookings_calendar import term_info
@@ -355,11 +401,14 @@ async def term_occurrences(
             }
         )
     ordinal: dict[tuple[str, Any], int] = defaultdict(int)
-    out: list[ClassOccurrence] = []
+    lectures: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
     for item in sorted(raw, key=lambda x: (x["key"], str(x["week"]), x["sort"])):
         slot = (item["key"], item["week"])
-        idx = ordinal[slot]
+        item["idx"] = ordinal[slot]
         ordinal[slot] += 1
+        lectures[_lecture(item)].append(item)
+    out: list[ClassOccurrence] = []
+    for item in map(_join, lectures.values()):
         fp = _fingerprint(
             {
                 "date": item["date"].isoformat(),
@@ -379,7 +428,7 @@ async def term_occurrences(
         a = item["a"]
         out.append(
             ClassOccurrence(
-                uid=class_uid(term.id, item["key"], item["week"], idx),
+                uid=class_uid(term.id, item["key"], item["week"], item["idx"]),
                 term_id=term.id,
                 run_id=run.id,
                 assignment_id=a.id,
@@ -395,7 +444,11 @@ async def term_occurrences(
                 departments=item["departments"],
                 instructor_ids=item["instructor_ids"],
                 fingerprint=fp,
-                legacy_uids=tuple((r, f"class-{a.id}-{r}-{item['date']:%Y%m%d}@{UID_HOST}") for r in item["room_ids"]),
+                legacy_uids=tuple(
+                    (r, f"class-{aid}-{r}-{item['date']:%Y%m%d}@{UID_HOST}")
+                    for aid in item.get("assignment_ids", (a.id,))
+                    for r in item["room_ids"]
+                ),
             )
         )
     out.sort(key=lambda o: (o.start, o.uid))

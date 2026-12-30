@@ -13,7 +13,7 @@ import { AUTH_COOKIE, COOKIE_MAX_AGE, backendBaseUrl } from "@/lib/server/config
 import { cookieSecure } from "@/lib/server/cookie-secure";
 import { TRUSTED_COOKIE, type TokenAnswer } from "@/components/auth/mfa-model";
 import { maskIdentifier } from "@/lib/api/auth-security";
-import { settle } from "@/lib/server/mfa-session";
+import { me, settle } from "@/lib/server/mfa-session";
 
 /** AU-17 (AU-B API.md §1–§7): answers that carry a session after a second step / enrolment / reset / invite. The
  *  page's own sign-in steps go through app/api/auth/mfa/[step]; these keep direct callers working the same way. */
@@ -82,15 +82,14 @@ async function handle(req: NextRequest, ctx: Ctx): Promise<Response> {
         } catch {
           /* no identifier: no account line */
         }
-        return settle(data, { masked: identifier ? maskIdentifier(identifier) : null, next: null, secure });
+        return settle(data, { masked: identifier ? maskIdentifier(identifier) : null, next: null, secure, from: req.headers });
       }
       return NextResponse.json({ detail: "Login response missing token" }, { status: 502 });
     }
     let user: unknown = data.user ?? null;
     if (!user) {
       // FastAPI's TokenOut carries no user: resolve it with the fresh token.
-      const me = await resolve(new Request(new URL(`${backendBaseUrl()}/api/v1/auth/me`), { headers: { authorization: `Bearer ${data.access_token}`, accept: "application/json" } }));
-      if (me.ok) user = await me.json();
+      user = await me(data.access_token, req.headers);
     }
     // AU-16: the one-time "IdP asserted no MFA" notice travels with the exchange answer
     const idpMfa = data.idp_mfa_missing ? { idp_mfa_missing: true, idp_mfa_message_tr: data.idp_mfa_message_tr ?? null, idp_mfa_message_en: data.idp_mfa_message_en ?? null } : {};
@@ -111,7 +110,7 @@ async function handle(req: NextRequest, ctx: Ctx): Promise<Response> {
     if (data?.recovery_codes) extra.recovery_codes = data.recovery_codes;
     if (data?.passkey) extra.passkey = data.passkey;
     if (NESTED_SESSION(segment)) extra.ok = true;
-    return settle(answer, { masked: null, next: null, secure }, extra);
+    return settle(answer, { masked: null, next: null, secure, from: req.headers }, extra);
   }
   if (upstream.status === 401 && token) {
     const res = passthrough(upstream);

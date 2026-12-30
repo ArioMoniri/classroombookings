@@ -327,7 +327,7 @@ describe("CalendarExportSheet", () => {
             fields: [{ key: "course_code" }, { key: "section" }, { key: "room" }, { key: "time" }, { key: "department" }, { key: "course_title" }, { key: "link" }],
           },
         },
-        { kind: "department_classes", available: false, reason: { code: "department_not_allowed", message_tr: "Bu bölümün derslerini dışa aktarma yetkiniz yok. Bölüm başkanınızdan isteyin.", message_en: "no" }, departments: [], default_department_id: null },
+        { kind: "department_classes", available: false, reason: { code: "no_department", message_tr: "Hesabınız bir bölüme bağlı değil; planlama ofisine başvurun.", message_en: "no" }, departments: [], default_department_id: null },
         { kind: "my_bookings", available: true, reason: null, preview: { upcoming_count: 0, sample: null, fields: [{ key: "room" }, { key: "time" }] } },
       ],
       channels: { push: { google: { label: "Google", configured: false }, microsoft: { label: "Microsoft 365", configured: true }, freshness_tr: "x" }, link: { available: true }, file: { available: true } },
@@ -335,7 +335,10 @@ describe("CalendarExportSheet", () => {
     const user = userEvent.setup();
     renderSheet();
     expect(await screen.findByTestId("cal-scope-department_classes")).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByTestId("cal-scope-reason-department_classes")).toHaveTextContent("Bu bölümün derslerini dışa aktarma yetkiniz yok.");
+    // #229: no department: a full sentence without a name, and the reason that fits
+    expect(screen.getByTestId("cal-scope-department_classes")).toHaveTextContent("Bir bölümün tüm dersleri");
+    expect(screen.getByTestId("cal-scope-department_classes")).not.toHaveTextContent("bölümünün tüm dersleri");
+    expect(screen.getByTestId("cal-scope-reason-department_classes")).toHaveTextContent("Hesabınız bir bölüme bağlı değil; planlama ofisine başvurun.");
     await user.click(screen.getByTestId("cal-scope-my_classes"));
     expect(within(screen.getByTestId("cal-channels")).getAllByRole("button").map((b) => b.getAttribute("data-testid"))).toEqual(["cal-channel-push:microsoft", "cal-channel-link", "cal-channel-file"]);
     await user.click(screen.getByTestId("cal-channel-link"));

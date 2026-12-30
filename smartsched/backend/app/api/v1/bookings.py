@@ -241,23 +241,22 @@ async def context(db: DB, access: Acc) -> dict[str, Any]:
     """Sessions the user may use, room groups, display settings, the user's limits and active count."""
     org = await get_group(db, "org")
     view_all = access.can("system.view_all_sessions")
-    current = await cal.current_term_ids(db, await svc.today(db))  # CRBS: computed from the dates (audit B3)
-    sessions = []
-    for term in (await db.execute(select(Term).order_by(Term.start_date.desc().nullslast(), Term.id))).scalars():
-        info = await term_info(db, term)
-        if info is None or not (view_all or info.is_selectable):
-            continue
-        sessions.append(
-            {
-                "id": term.id,
-                "code": term.code,
-                "name": term.name,
-                "start": info.start.isoformat(),
-                "end": info.end.isoformat(),
-                "is_current": term.id in current,
-                "is_selectable": info.is_selectable,
-            }
-        )
+    today = await svc.today(db)
+    current = await cal.current_term_ids(db, today)  # CRBS: computed from the dates (audit B3)
+    infos = await cal.usable_terms(db, view_all=view_all)
+    default = cal.default_term(infos, current, today)
+    sessions = [
+        {
+            "id": info.term.id,
+            "code": info.term.code,
+            "name": info.term.name,
+            "start": info.start.isoformat(),
+            "end": info.end.isoformat(),
+            "is_current": info.term.id in current,
+            "is_selectable": info.is_selectable,
+        }
+        for info in infos
+    ]
     rooms = await svc.visible_rooms(db, access)
     gids = sorted({r.room_group_id for r in rooms if r.room_group_id is not None})
     groups = (
@@ -270,9 +269,7 @@ async def context(db: DB, access: Acc) -> dict[str, Any]:
     )
     return {
         "sessions": sessions,
-        "current_term_id": next(
-            (s["id"] for s in sessions if s["is_current"]), sessions[0]["id"] if sessions else None
-        ),
+        "current_term_id": default.term.id if default is not None else None,
         # room_count: CRBS shows "Name (n)" on the room-group tabs (Grid.php:112)
         "room_groups": [
             {
