@@ -6946,8 +6946,8 @@
       "ledger": "Roadmap lane: studio data and room features",
       "resumed": false,
       "status": "finished",
-      "finished_at": "2026-12-30 03:08",
-      "left_off": "RM-DATA: PR #174 https://github.com/ArioMoniri/classroombookings/pull/174, head e37f9102, base merged up to 183cf31f, mergeable. Not merged. DONE (finished ROADMAP lines: 313, 315, 568, 179, 83; issue #162) - L313: readiness and stored fixes expire when any row behind them changes. - L315: one cached solver input for all studio reads. Fastest call before/after: rules 0.52/0.13 s, summary 0.37/0.07…"
+      "finished_at": "2026-12-30 06:24",
+      "left_off": "RM-OPS hand-off. PR https://github.com/ArioMoniri/classroombookings/pull/180 (branch claude/rm-ops, head adb654c2, base merged, mergeable, label stream/design). GitHub shows no check runs on the head commit. DONE 1. Venue text: cells saying no classroom is needed plan no room. 47 rows of the three real lists change; the planner had given none of them a room. Class list (1,512 Bahar classes, 15 cal…"
     },
     {
       "id": "a8074058e6ab84788",
