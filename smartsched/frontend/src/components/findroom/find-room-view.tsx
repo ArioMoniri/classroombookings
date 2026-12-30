@@ -41,7 +41,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { useReduce } from "@/lib/motion";
 import { holidayName } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
-import { altWhyQuery, asRequestable, buildQuery, calendarRefusal, clockDefaults, emptyForm, regridForm, firstFreeDate, formFromRecent, isFeatureMiss, largestRooms, ownRequestFor, buildingLabel, periodOptions, recentParts, roomHref, SHOWN, slotsFor, spanRefusal, whyQuery, wholeSpan, type FindForm, type FormError, type TimeMode, type WhenMode } from "./find-room-model";
+import { altWhyQuery, asRequestable, buildQuery, calendarRefusal, clockDefaults, emptyForm, regridForm, searchFromParams, searchToParams, firstFreeDate, formFromRecent, isFeatureMiss, largestRooms, ownRequestFor, buildingLabel, periodOptions, recentParts, roomHref, SHOWN, slotsFor, spanRefusal, whyQuery, wholeSpan, type FindForm, type FormError, type TimeMode, type WhenMode } from "./find-room-model";
 import { BareButton } from "@/components/shell/bare-button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -114,6 +114,9 @@ export function FindRoomView() {
   const [dated, setDated] = useState(false);
   // #153: until the clock answers the date is the link's or empty, never an invented day (the field showed 01.01.2026)
   const linkedDate = params.get("date");
+  // R18 NAI-002: the search made on this page is in the address and its answer in the cache for some minutes, so Back
+  // from a room's page shows the same rooms at once; they are asked for again behind it
+  const [opened] = useState(() => ({ body: searchFromParams(params), key: params.toString() }));
   const blank = emptyForm(linkedDate ?? "");
   // the form starts on the booking clock's "today" (the backend's, so the e2e clock and the term agree) or the link's
   // ?date= (ISO or GG.AA.YYYY); a switch flipped before the clock answered keeps its value but gets the real date
@@ -124,7 +127,7 @@ export function FindRoomView() {
     const text = params.get("text");
     const head = params.get("headcount");
     // a date the person typed meanwhile stays
-    setForm((p) => (p ? { ...p, date: p.date || init.date, weekday: p.weekday === blank.weekday ? init.weekday : p.weekday, dateFrom: p.dateFrom || init.dateFrom, dateTo: p.dateTo || init.dateTo } : { ...init, text: text ?? "", headcount: head ?? "" }));
+    setForm((p) => (p ? { ...p, date: p.date || init.date, weekday: p.weekday === blank.weekday ? init.weekday : p.weekday, dateFrom: p.dateFrom || init.dateFrom, dateTo: p.dateTo || init.dateTo } : opened.body ? formFromRecent(opened.body, init) : { ...init, text: text ?? "", headcount: head ?? "" }));
   }
   // RF-16b: a late period grid moves the default clock fields the person has not changed (and the placeholders)
   const gridVersion = usePeriodGridVersion();
@@ -147,7 +150,7 @@ export function FindRoomView() {
   const [formError, setFormError] = useState<FormError | null>(null);
   // FLT R2 #33: the API's 409 `calendar` (the date is in no open term) is shown on the date field, not in the results
   const [dateError, setDateError] = useState<string | null>(null);
-  const [found, setFound] = useState<Found | null>(null);
+  const [found, setFound] = useState<Found | null>(() => (opened.body ? (qc.getQueryData<Found>(answerKey(opened.key)) ?? null) : null));
   // T3: a new answer renders in slices, so a tap or a key is answered in between; the button stays busy until it shows
   const [applying, startApply] = useTransition();
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -181,11 +184,15 @@ export function FindRoomView() {
     setDateError(null);
     setAsking(true);
     lastQuery.current = built;
+    const address = searchToParams(built.query);
+    if (address !== window.location.search.slice(1)) window.history.replaceState(null, "", `${window.location.pathname}?${address}`);
     const mine = ++search.current;
     try {
       const res = await wave1.find.search(built.query);
       if (mine !== search.current) return;
-      startApply(() => setFound({ res, asked: built.query, headcount: Number(next.headcount) || 0, text: next.text.trim() }));
+      const answer: Found = { res, asked: built.query, headcount: Number(next.headcount) || 0, text: next.text.trim() };
+      startApply(() => setFound(answer));
+      qc.setQueryData(answerKey(address), answer);
       void qc.invalidateQueries({ queryKey: w1Keys.recent });
       const glide = scroll && window.matchMedia("(max-width: 1023px)").matches;
       if (glide) resultsRef.current?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
@@ -246,10 +253,18 @@ export function FindRoomView() {
     setForm(next);
     void run(next, false, true);
   };
-  const latest = useRef({ reserve, clearText, goDate });
+  const latest = useRef({ reserve, clearText, goDate, again: () => run(f, false) });
   useEffect(() => {
-    latest.current = { reserve, clearText, goDate };
+    latest.current = { reserve, clearText, goDate, again: () => run(f, false) };
   });
+  // once, when the form stands (the kinds of the features decide how they are asked for)
+  const againReady = opened.body !== null && dated && !facets.isPending;
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!againReady || asked.current) return;
+    asked.current = true;
+    void latest.current.again();
+  }, [againReady]);
   const onReserve = useCallback<Reserve>((...a) => void latest.current.reserve(...a), []);
   const onClearText = useCallback(() => latest.current.clearText(), []);
   const onGoDate = useCallback((date: string) => latest.current.goDate(date), []);
@@ -595,6 +610,7 @@ interface Found {
   headcount: number;
   text: string;
 }
+const answerKey = (search: string) => ["find-room", "answer", search] as const;
 type Reserve = (key: string, roomId: number, date: string, start: number, end: number, request?: boolean) => void;
 
 /**

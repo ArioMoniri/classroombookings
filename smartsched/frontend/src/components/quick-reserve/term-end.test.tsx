@@ -4,7 +4,7 @@
  * the same refusal as on the real stack.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDay } from "./quick-reserve-model";
@@ -271,4 +271,22 @@ it("#322: the date field is announced with the label people see", async () => {
   await screen.findByTestId("qr-days");
   await user.click(await screen.findByTestId("qr-date-open"));
   expect(await screen.findByTestId("qr-date")).toHaveAccessibleName("Başka bir tarih");
+});
+
+describe("R18 NAI-003 the choice survives Back", () => {
+  it("the day and the slot go into the address and are chosen again when the page opens from it", async () => {
+    today = "2026-10-05";
+    window.history.replaceState(null, "", "/reserve?keep=1");
+    const user = mount();
+    await user.click(await screen.findByTestId("qr-day-2026-10-07"));
+    await user.click(await screen.findByTestId("qr-slot-p5"));
+    const q = new URLSearchParams(window.location.search);
+    expect([q.get("date"), q.get("slot"), q.get("keep")]).toEqual(["2026-10-07", "p5", "1"]);
+    cleanup();
+    url.search = window.location.search.slice(1);
+    mount();
+    expect(await screen.findByTestId("qr-day-2026-10-07")).toBeChecked();
+    await waitFor(() => expect(screen.getByTestId("qr-slot-p5")).toBeChecked());
+    window.history.replaceState(null, "", "/");
+  });
 });

@@ -91,6 +91,51 @@ describe("FL-R14 an exam search says what it left out", () => {
   });
 });
 
+describe("R18 NAI-002 Back and a reload keep the search", () => {
+  const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const page = (c: QueryClient) => render(<QueryClientProvider client={c}><I18nProvider initialLocale="tr"><FindRoomView /></I18nProvider></QueryClientProvider>);
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/find-room");
+    api.search.mockReset();
+  });
+
+  it("the search goes into the address; coming back shows its rooms at once and asks again", async () => {
+    api.url = "";
+    api.search.mockResolvedValueOnce(ok([row("A105", "A 105", 5, 80, "free")]));
+    const c = client();
+    const user = userEvent.setup();
+    const first = page(c);
+    await user.type(await screen.findByTestId("fr-headcount"), "42");
+    await user.click(screen.getByTestId("fr-search"));
+    await screen.findByTestId("fr-room-A105");
+    expect(new URLSearchParams(window.location.search).get("headcount")).toBe("42");
+    const asked = api.search.mock.calls[0]![0];
+    first.unmount();
+
+    api.url = window.location.search.slice(1);
+    api.search.mockReturnValueOnce(new Promise(() => undefined)); // the second answer is slow
+    page(c);
+    expect(screen.getByTestId("fr-headcount")).toHaveValue(42);
+    expect(screen.getByTestId("fr-room-A105")).toBeInTheDocument();
+    await waitFor(() => expect(api.search).toHaveBeenCalledTimes(2));
+    expect(api.search.mock.calls[1]![0]).toEqual(asked);
+  });
+
+  it("a reload searches again; a link with a date only fills in the form", async () => {
+    api.search.mockResolvedValue(ok([row("A105", "A 105", 5, 80, "free")]));
+    api.url = "date=2027-02-04&start=7&end=8&headcount=12&include_busy=true";
+    const { unmount } = page(client());
+    expect(await screen.findByTestId("fr-room-A105")).toBeInTheDocument();
+    expect(api.search.mock.calls[0]![0]).toMatchObject({ date: "2027-02-04", start: 7, end: 8, headcount: 12, include_busy: true });
+    unmount();
+    api.search.mockClear();
+    api.url = "date=2027-02-04&headcount=60";
+    page(client());
+    await screen.findByTestId("fr-search");
+    expect(api.search).not.toHaveBeenCalled();
+  });
+});
+
 describe("W3E-23 a full slot can be waited for", () => {
   it("a busy room and a search without a free room have the button; several dates do not", async () => {
     api.url = "date=2027-02-04&headcount=40";

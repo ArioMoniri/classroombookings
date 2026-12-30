@@ -59,6 +59,7 @@ import { readReserveText, type Ask, type AskOption, type Heard } from "./reserve
 import { ReserveTextBox } from "./reserve-text-box";
 import { TodayStrip } from "./today-strip";
 import { splitUsual, hourChoices, roomKey, wantedSlot, addDay, dayChips, lastSchoolDay, nextTerm, scheduleDay, schoolWeekdays, termForDay, defaultSlot, findQuery, lengthChoices, rankRooms, roomAction, slotOptions, spanFor, type SlotOption } from "./quick-reserve-model";
+import { readChoice, useReserveAddress } from "./reserve-address";
 
 const PEOPLE = [0, 10, 20, 40, 80] as const;
 /** ia-simplify §4.4: the short list is five rooms; "Tümünü göster" opens the rest */
@@ -92,6 +93,7 @@ export function QuickReserveView() {
   const ctx = useBookingContext();
   const { display: sd } = useSlotDisplay();
   const [pickedDay, setPickedDay] = useState<string | null>(params.get("date"));
+  const [opened] = useState(() => readChoice(params));
   // W3E-16: what the one-line box read. It lies under the taps: a field the person sets by hand wins, a new line takes
   // back only the fields it names
   const [line, setLine] = useState("");
@@ -159,7 +161,7 @@ export function QuickReserveView() {
   const openAfter = dayShut && (daysReady || daysFailed) ? (dates.data?.dates.find((d) => d.date > day! && d.date >= today! && d.open && !d.holiday && (!school || school.has(d.weekday)))?.date ?? null) : null;
   const options = useMemo(() => (g && !dayShut ? slotOptions(g, sd, now, allRooms) : []), [g, dayShut, sd, now, allRooms]);
   const visible = useMemo(() => (g ? g.periods.filter((p) => periodVisible(p, sd)) : []), [g, sd]);
-  const [pickedSlot, setPickedSlot] = useState<string | null>(null);
+  const [pickedSlot, setPickedSlot] = useState<string | null>(opened.slot);
   const tapped = options.find((o) => o.key === pickedSlot) ?? null;
   const timeHeld = !tapped && !!heard?.asks.some((a) => a.time);
   const heardTime = heard?.time;
@@ -167,7 +169,8 @@ export function QuickReserveView() {
   const wanted = useMemo(() => (heardTime && !timeHeld ? wantedSlot(heardTime, options, visible, sd, weekday, tapped) : null), [heardTime, timeHeld, options, visible, sd, weekday, tapped]);
   const slot: SlotOption | null = tapped ?? (timeHeld ? null : wanted ? wanted.slot : defaultSlot(options));
   const lengths = useMemo(() => (slot ? lengthChoices(visible, slot, sd) : []), [visible, slot, sd]);
-  const [pickedLength, setPickedLength] = useState<number | null>(null);
+  const [pickedLength, setPickedLength] = useState<number | null>(opened.length);
+  useReserveAddress({ day: pickedDay ?? (pickedSlot ? day : null), slot: pickedSlot, length: pickedLength });
   const length = pickedLength && lengths.includes(pickedLength) ? pickedLength : (wanted?.length ?? lengths[0] ?? null);
   const span = useMemo(() => (slot && length ? spanFor(visible, slot, length, sd) : null), [visible, slot, length, sd]);
   // the "Bugün" strip (ia-simplify §4.4) reads today's grid (the same query as `grid` while today is the chosen day)
