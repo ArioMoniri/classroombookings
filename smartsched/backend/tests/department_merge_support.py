@@ -236,7 +236,12 @@ async def seed(s: AsyncSession) -> SimpleNamespace:
                 kind="no_late_classes",
                 params={"cohorts": [cohort, f"PROG:{keep.canonical_name}:Y1", f"PROG:{day.canonical_name}:Y1"]},
             ),
-            ConstraintRow(term_id=term.id, kind="prefer_rooms", params={"program": "DENEME LABORATUVAR TEKNİKLERİ İ.Ö."}, source="TEACHER"),
+            ConstraintRow(
+                term_id=term.id,
+                kind="prefer_rooms",
+                params={"program": "DENEME LABORATUVAR TEKNİKLERİ İ.Ö."},
+                source="TEACHER",
+            ),
             ConstraintRow(term_id=term.id, kind="prefer_rooms", params={"program": DAY}),
             StudioPreset(
                 name="Hazır",
