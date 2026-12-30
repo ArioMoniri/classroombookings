@@ -297,7 +297,12 @@ test("approval-first 4. calendar sync needs the KVKK acknowledgement and shows t
   const s = await api<{ calendar_sync_enabled: boolean; calendar_sync_signoff: { by_user_id: number; legal_basis: string } }>("GET", "/calendar/admin/settings");
   expect(s.calendar_sync_enabled).toBe(true);
   expect(s.calendar_sync_signoff.by_user_id).toBe(ctx.adminId);
+  // switching off asks first (#244): what happens to the links that exist
   await card.getByTestId("calendar-sync-switch").click();
+  const off = page.getByRole("alertdialog");
+  await expect(off.getByTestId("calendar-off-text")).toBeVisible();
+  expect((await api<{ calendar_sync_enabled: boolean }>("GET", "/calendar/admin/settings")).calendar_sync_enabled).toBe(true);
+  await off.getByRole("button", { name: "Kapat" }).click();
   await expect(card.getByTestId("calendar-signoff")).toContainText("kapattı");
 });
 
