@@ -1,7 +1,7 @@
 # F-10 · Timetable: open a class, move it with the keyboard, forced move with a reason (admin), undo; export the week
 
 Personas: **admin** (coordinator; the only one who may force), **planner** (refused force), **academician** (must not reach planner controls). Viewports: desktop for the keyboard and drag parts; tablet and phone for the day/agenda view, the inspector and the move dialog.
-This flow carries two of Fatih Bey's scenarios: **move PHAR 240 to A 206 from 23 Feb** (needs-doc M3) and **export the week to Excel** (M-32).
+This flow carries two of Behçet Bey's scenarios: **move PHAR 240 to A 206 from 23 Feb** (needs-doc M3) and **export the week to Excel** (M-32).
 Owner rules:
 - **Hard-rule integrity.** Every mutation rescores. A forced hard clash makes the run unpublishable, or shows the clash with its reason (M-02).
 - **Who may force.** A non-forced move with a hard conflict is a preview (200, `ok:false`). Only an administrator may force, and only with a reason (422 without one).

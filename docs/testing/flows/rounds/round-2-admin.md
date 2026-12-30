@@ -1,6 +1,6 @@
 # Flow loop round 2 · admin · 2026-10-17
 
-Ledger: `flow-r2-admin-2026-10-17` · persona tester (admin: Fatih Bey as classroom planning officer, system administrator and approver for every room; plus the limited admin helper for F-11) · plan: [README](../README.md), [MOBILE](../MOBILE.md), brief `scratchpad/briefs/ROUND2.md`
+Ledger: `flow-r2-admin-2026-10-17` · persona tester (admin: Behçet Bey as classroom planning officer, system administrator and approver for every room; plus the limited admin helper for F-11) · plan: [README](../README.md), [MOBILE](../MOBILE.md), brief `scratchpad/briefs/ROUND2.md`
 Snapshot: `deb38315` (`deb38315eac87ed0e924cdf87e886b3e46545094`, `claude/focused-wright-ktt0ss`), frozen worktree in the scratchpad (removed at the end) · main stack API :19230, web :19231 (`REC_TEACHER=1 REC_LANG=tr REC_CAL_SIGNOFF=0`), fresh stack API :19232, web :19233 (`--fresh`, F-08 only; F-07 ran on the main stack because its preconditions need rooms and the published Bahar/Güz plans) · SMTP sink :2528 · load 0.1–7.7 on 4 cores (2–4 while the flows ran; 7+ only during the two frontend builds), so M-14 timings are advisory and were not run (README §8)
 Dates (README §4.3): TODAY 2026-10-17 · D1 2026-10-22 · D2 2026-10-26 · D3 2026-11-05 · D4 2026-11-12 · D5 2026-11-19 · D6 2026-11-26 · Chromium 141 (chromium-1194), Playwright 1.56 library, `scripts/record/lib/touch.mjs` contexts (`assertTouch` before every phone measurement, `shot()` for full-page screenshots)
 Data: all three real terms (Bahar 2026, Güz 2026-27, Final 2026) and the room master. Runs made by `stack.sh runs` before the snapshot: #7 Bahar week 3 (688/716, hard 100), #8 Bahar term (683/717, hard 100, published = B0), #9 Güz week 3 (524/530), #10 Güz term (517/530, published = G0). Made during the round: #11 Bahar week 3 from the Studio (688/716, hard 100), #12 Bahar term cancelled, #13 planner week run, Güz re-solves #11 (= N), #12 (pin + rerun, published in F-05 S12), #13 (F-07 Part C preview, discarded).
@@ -26,7 +26,7 @@ What still blocks a confident go-live from the admin's chair:
 
 Also open from round 1: R1-M-07 (KVKK AI default still "Evet sayılır: geri alınmadıkça dahil", waiting for the owner), R1-M-26 (a two-period request is still two conflict rows; T-R1-13), R1-M-35 (calendar push tenant text), and the parts named in the re-verification table (R1-M-14 unplaced list shorter than its count, R1-M-17 English server strings, R1-M-20 room code loses its space, R1-M-21 no disabled-permission reasons, R1-M-29 solver tab inputs 14 px, R1-M-38 week export file name).
 
-## Fatih Bey's scenarios
+## Behçet Bey's scenarios
 
 | Scenario | Result |
 |---|---|

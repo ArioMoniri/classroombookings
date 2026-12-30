@@ -47,7 +47,7 @@ classroombookings, and in the one you built."
 | Approver (any role + `approvals.decide`) | "Where do requests wait for me, and what happens when I reject one?" | Only a badge on "Onaylar" | An "Ayrıca: Onay kutusu" card, 2 extra tour steps, a checklist item "İlk talebi karara bağlayın" |
 | Department admin (custom role: book for others / recurring) | "Book a term-long series for a colleague" | The fields only appear inside the booking sheet | Cards for "Başkası adına", recurring series and the department calendar |
 | Planner (planning office) | "From files to a published timetable" | Ten planning entries at once | Cards in pipeline order: Dosyalardan kur → Talepler → Oluştur → Haftalık program → Yayınla |
-| Admin, Fatih Bey | "What do I set up first, and is everyone finding their way?" | The CRBS setup menu was the only map | Cards by the four CRBS setup groups, a 6-step tour of `/admin`, and the welcome admin page with completion rates |
+| Admin, Behçet Bey | "What do I set up first, and is everyone finding their way?" | The CRBS setup menu was the only map | Cards by the four CRBS setup groups, a 6-step tour of `/admin`, and the welcome admin page with completion rates |
 
 Non-goals: video tutorials, a help centre or docs site, in-app chat, product analytics beyond the guide's own
 completion counts, and guides on kiosk, public or slot-display screens.

@@ -1,7 +1,7 @@
 """KVKK upload guard for recording and test stacks (FIX-J, round-4 E2EA-F01 / E2EA2-F02).
 
-The seed workbooks under ``tests/fixtures`` name every instructor. A recording stack (scripts/record/stack.sh)
-imports them once, masks the database to title + initials, and keeps masked copies of the workbooks in
+The seed workbooks under ``tests/fixtures`` name every instructor (invented names since 2026-12). A recording stack
+(scripts/record/stack.sh) imports them once, masks the database to title + initials, and keeps masked copies of the workbooks in
 ``$REC_WORKDIR/fixtures``. Re-uploading a raw workbook through /import or the council would bring the full
 names back (and store them in the preview job and the upload folder), so with ``KVKK_UPLOAD_GUARD=1`` such an
 upload is refused before anything is stored or parsed:

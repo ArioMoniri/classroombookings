@@ -1,6 +1,6 @@
 # R02 · admin · persona round 2 · 2026-12-23
 
-Persona: ADM (Fatih Bey, planning officer and system administrator, approver for every room) · cases R02-ADM-1…8 of [CASE-BANK-2026-12.md](CASE-BANK-2026-12.md) plus the 10-minute Kurulum/IA task block · plan: [README](../README.md), [MOBILE](../MOBILE.md). (The October `round-2-admin.md` is a different round and stays as it is.)
+Persona: ADM (Behçet Bey, planning officer and system administrator, approver for every room) · cases R02-ADM-1…8 of [CASE-BANK-2026-12.md](CASE-BANK-2026-12.md) plus the 10-minute Kurulum/IA task block · plan: [README](../README.md), [MOBILE](../MOBILE.md). (The October `round-2-admin.md` is a different round and stays as it is.)
 Snapshot: `465f94de` (built frontend copy + live backend; PRs 1–7: shell hubs, Kurulum sections, Tercihler, reserve strip, AI readiness) · shared stack web :3610, API :8610, SMTP sink `scratchpad/mail-r2` (0 files before and after the round) · Chromium headless shell 1243 (Playwright 1.56.1 library, `executablePath` set).
 Host: `uptime` 12:13 UTC: up 31 min, load 1.82/4 cores (quiet; timing rows usable).
 Dates (README §4.3 inside `BT` = 2027-BAHAR, id 4, active, 01.02–14.05.2027): TODAY 2026-12-23 · D1 2027-02-04 · D2 2027-02-08 · D3 2027-02-18 · D4 2027-02-25 · D5 2027-03-04 · D6 2027-03-11. No holiday falls inside D1–D6 (the 23 Nisan holiday is outside), so the "1 atlanır (tatil)" row of ADM-2 is N/A. Rooms: A 202 id 11 (96 seats), A 206 id 15, A 207 id 16 (approval room). Users: admin 1, personel.test 2, planner.test 4.

@@ -8,14 +8,14 @@ recording or screenshot.
 DB is the throwaway SQLite database of the recording stack ($REC_WORKDIR/rec.db, see stack.sh). Never point it
 at product data. Every instructor keeps its row, its id and its title; only the name changes:
 
-    title "Dr. Öğr. Üyesi", full_name "Ahmet Can Küçükkurt"  ->  full_name "A. C. K."  (shown "Dr. Öğr. Üyesi A. C. K.")
+    title "Dr. Öğr. Üyesi", full_name "Itır Köşk Pınartaş"  ->  full_name "I. K. P."  (shown "Dr. Öğr. Üyesi I. K. P.")
 
 The masked value is derived from the real name, so nothing is invented, and two instructors with the same
 initials stay two rows (the ids differ), so the solver sees exactly the same data. The same replacement runs
 over every text and JSON column (imported source rows, exam requests' instructor text, grid block labels, run
-results): any run of two or more consecutive words of an instructor's name, in any casing ("Elif DORMAN",
-"Merve ANTMEN" for "Fatma Merve Antmen"), becomes its initials, and so does a lone surname right after an initial
-or a title ("D. D. Deliormanlı"), and a first name before "hoca" ("EMRAH HOCA" -> "E. HOCA").
+results): any run of two or more consecutive words of an instructor's name, in any casing ("Ömür KUZUBAŞ",
+"Gülkız MAVİOBA" for "Buket Gülkız Mavioba"), becomes its initials, and so does a lone surname right after an initial
+or a title ("D. D. Küçükyaprak"), and a first name before "hoca" ("SUTAN HOCA" -> "S. HOCA").
 JSON cells are decoded first, so \\u-escaped names are found too. Instructors' e-mail addresses and phone
 numbers are cleared.
 
@@ -79,7 +79,7 @@ NOT_A_NAME = re.compile(
     r"(?i)(bölüm|fakülte|okul|enstitü|merkez|hastane|koordinat|müdür|daire|birim|department|faculty|school|"
     r"program|ders|staj|lab|kulüp|toplantı|sınav|seminer|eğitim|klinik|ünite|anabilim)"
 )
-# a first name used with "hoca" ("EMRAH HOCA", "syb emre hoca dersi") -> its initial
+# a first name used with "hoca" ("SUTAN HOCA", "syb barış hoca dersi") -> its initial
 HOCA = re.compile(r"(?<!\w)[^\W\d_]{2,}(?=\s+hoca(?:sı|nın|ya|yla)?(?!\w))")
 TEXT_TYPES = ("CHAR", "TEXT", "JSON", "CLOB")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
@@ -103,13 +103,13 @@ def is_title(w: str) -> bool:
 
 
 def initial(w: str) -> str:
-    """'Küçükkurt' -> 'K.'; hyphenated parts get one each ('Yılmaz-Kaya' -> 'Y.-K.')."""
+    """'Pınartaş' -> 'P.'; hyphenated parts get one each ('Yılmaz-Kaya' -> 'Y.-K.')."""
     parts = [p for p in w.split("-") if any(ch.isalpha() for ch in p)]
     return "-".join(upper_tr(next(ch for ch in p if ch.isalpha())) + "." for p in parts)
 
 
 def initials(name: str) -> str:
-    """'Ahmet Can KÜÇÜKKURT' -> 'A. C. K.'; leading title fragments ('Üye.') are kept; '-' and digits dropped."""
+    """'Itır Köşk PINARTAŞ' -> 'I. K. P.'; leading title fragments ('Üye.') are kept; '-' and digits dropped."""
     out: list[str] = []
     lead = True
     for w in name.split():
@@ -204,7 +204,7 @@ def mask_person(full: str, keys: dict[str, str]) -> str:
 
 
 def names_in_text(text: str) -> list[str]:
-    """Free-text instructor cells ('Prof.Dr.Irmak D. Subaşı, Öğr. Gör. X Y') -> the names without titles."""
+    """Free-text instructor cells ('Prof.Dr.Irmak D. Altsel, Öğr. Gör. X Y') -> the names without titles."""
     spaced = re.sub(r"\.(?=[^\W\d_])", ". ", text)
     out = []
     for seg in re.split(r"[,;/&\n]+|\s+ve\s+|\s+-\s+", spaced):
@@ -246,20 +246,20 @@ class Masker:
             ws = name_words(full)
             if ws and len(ws[-1]) >= 3:
                 surnames.add(lower_tr(ws[-1]))
-            # every run of 2+ consecutive name words ("Merve Antmen" inside "Fatma Merve Antmen")
+            # every run of 2+ consecutive name words ("Gülkız Mavioba" inside "Buket Gülkız Mavioba")
             for i in range(len(ws)):
                 for j in range(i + 2, len(ws) + 1):
                     runs.add(lower_tr(" ".join(ws[i:j])))
         self.runs = bounded(runs) if runs else None
-        # a lone surname right after an initial or a title: "D. D. Deliormanlı", "Dr. Arslan"
-        # ("D. D. Deliormanlı", "Ö.KURT")
+        # a lone surname right after an initial or a title: "D. D. Küçükyaprak", "Dr. Arslan"
+        # ("D. D. Küçükyaprak", "A.AYER")
         self.lone = (
             re.compile(r"(?:(?<=[^\W\d_]\. )|(?<=[^\W\d_]\.))(?:" + trie_pattern(surnames) + r")(?!\w)")
             if surnames
             else None
         )
         self.surnames = surnames
-        # a capitalised word + a surname that is not also an ordinary word ("Fatih DeMİR" in a grid note);
+        # a capitalised word + a surname that is not also an ordinary word ("Behçet OrAK" in a grid note);
         # vocabulary = words of course, programme, faculty and room names ("Modern Türk Edebiyatı" stays)
         pair = {x for x in surnames if x not in vocabulary and len(x) >= 4}
         self.pair = re.compile(r"(?<!\w)[^\W\d_]{2,}\s+(?:" + trie_pattern(pair) + r")(?!\w)") if pair else None

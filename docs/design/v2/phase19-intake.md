@@ -19,7 +19,7 @@ Material, colour and type: [`liquid-glass.md`](liquid-glass.md). Motion: [`motio
 
 | # | As a… | I want to… | So that… | Acceptance |
 |---|---|---|---|---|
-| I1 | scheduler (Fatih Bey) | drop `bahar_derslik_planlama_listesi_v5.xlsx`, `room_master.csv` and a faculty's PDF in one go | I don't have to sort files by type first | 3 rows appear immediately. Each shows a format chip (`XLSX`, `CSV`, `PDF`), a predicted route and live progress |
+| I1 | scheduler (Behçet Bey) | drop `bahar_derslik_planlama_listesi_v5.xlsx`, `room_master.csv` and a faculty's PDF in one go | I don't have to sort files by type first | 3 rows appear immediately. Each shows a format chip (`XLSX`, `CSV`, `PDF`), a predicted route and live progress |
 | I2 | scheduler | see what each file was recognised as | I can catch a wrong guess early | the file row reads e.g. "Ders planlama listesi · 1.524 talep · 1.271 şube · 5 satır atlandı" or "Oda listesi · 87 oda" |
 | I3 | scheduler | check where a value came from | I trust the import as much as my Excel | the row's Kaynak cell reads `v5.xlsx · Sayfa1 · R545`. Selecting it shows the original cell (A 206) highlighted among its neighbours (R544 A 205, R546 D 106) |
 | I4 | scheduler | tell AI-read rows from directly-read rows at a glance | I review the risky ones first | a **YZ** badge (sparkle + word + %) or a **Doğrudan** badge (sheet icon + word). The filter "Yalnızca YZ" sits one click away |
@@ -108,8 +108,8 @@ Job status → what the user can do:
 │       │ │                                              Dönem ipucu [2026 ▾]   (YZ ile oku ve başlat)│ │
 │       │ ╰────────────────────────────────────────────────────────────────────────────────────────╯ │
 │       │ Son işler                                                                                  │
-│       │ 15 Eki 14:31  bahar_requests_en.csv +1   İnceleme · 5 bekliyor   Fatih Bey        Aç ›     │
-│       │ 8 Eki 10:17   room_master.csv +1         Kaydedildi · 2026-BAHAR  Fatih Bey        Aç ›     │
+│       │ 15 Eki 14:31  bahar_requests_en.csv +1   İnceleme · 5 bekliyor   Behçet Bey        Aç ›     │
+│       │ 8 Eki 10:17   room_master.csv +1         Kaydedildi · 2026-BAHAR  Behçet Bey        Aç ›     │
 └───────┴────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -184,7 +184,7 @@ The existing `classification`, `mapping` and `plan` review kinds render here. `m
 - Entity segmented control: Talepler · Şubeler · Dersler · Hocalar · Odalar · Kurallar.
 - Changed rows render with the ported `beautifului/diff-table`: `requested_room_text: "A 105" → "A 105 (Bilg. Lab)"`, `enrolment: 80 → 130`. One checkbox per row lets the coordinator exclude it from the commit (QuickBooks pattern in import-wizard.md).
 - **Dosyada yok** (in the database but not in the file) is never deleted by default. The coordinator can only opt in to "Arşivle", with a confirm.
-- **Protected edits**: when a changed field was last edited by a person in SmartSched (audit source `manual`), the row shows "Elle düzeltilmiş · 3 Eki, Fatih Bey" and defaults to **keep the current value**.
+- **Protected edits**: when a changed field was last edited by a person in SmartSched (audit source `manual`), the row shows "Elle düzeltilmiş · 3 Eki, Behçet Bey" and defaults to **keep the current value**.
 
 **⑤ Kaydet** keeps today's `CommitPanel` content (term group, term code/name/weeks, "Kuralları da ekle") and adds the final count sentence and a confirm dialog:
 
@@ -276,7 +276,7 @@ Nothing paid is used. kobra "Magnetic Dropzone" is still reference-only (SOURCES
 | **Partial** | Some files done, some failed or skipped: the commit bar counts only usable rows ("2 / 3 dosya hazır · 1 dosya okunamadı, kaydedilmeyecek"). AI turned off by an admin: those files show "YZ kapalı · okunmadı" and are excluded |
 | **Partial** (unassigned) | Files without a term block commit, and the bar links straight to Eşleme › Dosyalar → dönem |
 | **Permission denied** | `planning.view` only: every decision control is disabled, and a top note reads "Bu işi görüntüleyebilirsiniz. Onaylamak ve kaydetmek için **planlama düzenleme** izni gerekir." No permission at all: the route returns 403 to the standard forbidden page. AI switch off for the org: the "Yapay zekâ kullan" switch is disabled with "Yönetici kapattı" |
-| **Stale** | Someone else decided rows meanwhile (`review.saved` changed): a toast "Fatih Bey 12 satırı onayladı · Yenile" |
+| **Stale** | Someone else decided rows meanwhile (`review.saved` changed): a toast "Behçet Bey 12 satırı onayladı · Yenile" |
 
 ## 10. Accessibility
 

@@ -1,6 +1,6 @@
 # Flow loop round 1 · admin · 2026-10-16
 
-Ledger: `flow-r1-admin-2026-10-16` · persona tester (admin: Fatih Bey as system administrator and planning coordinator) · plan: [README](../README.md), [MOBILE](../MOBILE.md)
+Ledger: `flow-r1-admin-2026-10-16` · persona tester (admin: Behçet Bey as system administrator and planning coordinator) · plan: [README](../README.md), [MOBILE](../MOBILE.md)
 Snapshot: `e77bb92` (`e77bb92ca4c99767929e7895c6a63c5658d583a1`, origin/claude/gracious-cerf-w1598m), frozen worktree in the scratchpad · stack API :19102, web :19103 (ports given by the orchestrator), SQLite in a `mktemp` folder · load 5–13 on 4 cores during the round, so timings are advisory (README §8)
 Dates (README §4.3): TODAY 2026-10-16 · D1 2026-10-22 · D3 2026-11-05 · Chromium 141 (chromium-1194), Playwright 1.56 library
 Data: all three real terms (Bahar 2026, Güz 2026-27, Final 2026) and the room master. Runs:
@@ -33,7 +33,7 @@ Evidence root (scratch, not committed): `/tmp/claude-0/-home-user-classroombooki
 Five issues stand in the way of a go-live:
 1. **R1-M-01 (blocker): the booking-conflict resolver cannot resolve anything from the UI.** "Önerilenleri uygula" makes a dry run that answers 500 (`TypeError … _after_rollback() takes 1 positional argument but 2 were given`), and the page prints "500 Internal Server Error". After a publish over real bookings, the admin has no UI path.
 2. **R1-M-02: a week run cannot be published from the UI.** The confirm sends no scope confirmation. The 409 `scope_reduction` is shown as "Bu kaydı bu arada başka biri değiştirdi."
-3. **R1-M-03 (Fatih Bey's infeasible scenario): the 100-students-in-30-seats hard pin is still accepted.** The rule path and the template take it, the pre-check never names it, and the run silently drops the class with hard 100. The diagnosis even calls B 201 a room that fits. The meeting edit path refuses it correctly.
+3. **R1-M-03 (Behçet Bey's infeasible scenario): the 100-students-in-30-seats hard pin is still accepted.** The rule path and the template take it, the pre-check never names it, and the run silently drops the class with hard 100. The diagnosis even calls B 201 a room that fits. The meeting edit path refuses it correctly.
 4. **R1-M-04 / R1-M-05: the verdicts and scores still cannot be trusted.**
    - The run card says "hiçbir kural bozulmadı" while the report lists 78 over-capacity classes, and the counts differ between the card, the report and the API.
    - A move the server called "uygun" dropped the published run to hard 99 with no explanation.
@@ -59,7 +59,7 @@ Earlier issues verified fixed on this snapshot:
 
 Still open: M-06/M-08 (R1-M-04), M-10 (R1-M-03), M-29 (R1-M-13), M-36 (R1-M-17), M-38 (R1-M-21) and M-02, which is still reachable through R1-M-05.
 
-## Fatih Bey's scenarios
+## Behçet Bey's scenarios
 
 | Scenario | Result |
 |---|---|

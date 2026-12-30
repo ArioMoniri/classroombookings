@@ -43,7 +43,7 @@ Reopened round-1 ids: R1-S-04 (re-solve after one wish still loses 17 placed cla
 | MOBILE.md M-01…M-14 on every route | M-01/03/04/06/07/08/11/13/14 pass everywhere; M-02 (44 px), M-05 (primary reachable), M-09 (tab-bar labels), M-12 (keyboard clearance) fail on the routes named in the issues | R2-S-03…R2-S-08, R2-S-19 |
 | Round-1 re-verification (F-05 S06–S10, F-08 fresh stack, F-09, F-10, /runs/compare, /exams/invigilation, learning, relaxation) | 27 verified · 6 reopened · 3 inconclusive · 3 open suggestions | see the table below |
 
-### Scenario results (Fatih Bey, re-run as the planning staff where the round-1 id needed it)
+### Scenario results (Behçet Bey, re-run as the planning staff where the round-1 id needed it)
 
 | Scenario | Result |
 |---|---|

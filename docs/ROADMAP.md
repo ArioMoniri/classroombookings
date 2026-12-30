@@ -4191,7 +4191,7 @@ Source: docs/testing/e2e-queue/results-2026-10-18.md (AU-B, AS-B, HB-02 note, co
   writes nothing at the first commit); the question the second commit raises against the person the first one
   created inherits that answer (legacy_id), so no second 409; commit.concerns() reads `file_indexes`;
   tests/council/test_fix_a_person_merge_across_groups.py on the real Bahar row 1100 / Güz row 274 (ACU 313,
-  "Nermin Kılıç Akdoğan" / "NERMİN KILIÇ AKOĞLAN"); unit level, e2e queued; fix-a-2026-10-18)
+  "N. K. A." / "N. K. A."); unit level, e2e queued; fix-a-2026-10-18)
 - [x] Council note 2: the Güz workbooks created `2026-2027-GUZ` next to the seeded `2026-GUZ`.
   done (orchestrator decision: new app/council/term_match.py matches a planner group to an existing term by season
   words in any spelling (Güz/GUZ/Fall/Autumn, İ/ı/NBSP folded), the calendar year (academic year either way) or an
