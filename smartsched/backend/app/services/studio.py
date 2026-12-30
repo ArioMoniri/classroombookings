@@ -32,7 +32,6 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.models import (
     ConstraintRow,
@@ -1220,25 +1219,6 @@ async def summary(session: AsyncSession, draft: StudioDraft) -> dict[str, Any]:
         ),
         "disabled_builtin_kinds": builtins,
     }
-
-
-async def load_meetings(session: AsyncSession, term_id: int) -> list[MeetingRequest]:
-    from app.models import Program, SectionInstructor
-
-    q = (
-        select(MeetingRequest)
-        .join(Section, Section.id == MeetingRequest.section_id)
-        .where(Section.term_id == term_id, MeetingRequest.archived.is_(False))
-        .options(
-            selectinload(MeetingRequest.section).selectinload(Section.course),
-            selectinload(MeetingRequest.section).selectinload(Section.program).selectinload(Program.faculty),
-            selectinload(MeetingRequest.section)
-            .selectinload(Section.instructors)
-            .selectinload(SectionInstructor.instructor),
-        )
-        .order_by(MeetingRequest.id)
-    )
-    return list((await session.execute(q)).scalars())
 
 
 __all__ = [
