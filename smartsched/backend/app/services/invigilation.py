@@ -971,6 +971,18 @@ REASON_TEXT = {
 }
 
 
+#: why somebody is above the fair share (``inv.explain_load``)
+LOAD_REASON = {
+    "locked": ("kilitli görevleri tek başına payı aşıyor", "their locked duties alone exceed the share"),
+    "only_one": ("görevlerini alabilecek başka kişi yok", "nobody else may take their duties"),
+    "others_full": (
+        "görevlerini alabilecek herkes o saatte görevli, sınırında ya da payı aşacak",
+        "everybody who may take their duties is on duty then, at a limit, or would exceed the share",
+    ),
+    "open": ("görevlerini alabilecek boş kişi var", "somebody free could take a duty over"),
+}
+
+
 def _reasons(ex: Mapping[str, int], lang: str) -> str:
     i = 0 if lang == "tr" else 1
     parts = [f"{v} {REASON_TEXT.get(k, (k, k))[i]}" for k, v in ex.items()]
@@ -1104,6 +1116,46 @@ def describe(d: inv.InvigDiagnosis, params: Mapping[str, Any], labels: Mapping[i
                 "text": _t("Kilidi kaldırıp yeniden çalıştırın", "Unlock it and re-run"),
             }
         )
+    elif d.code == "load_imbalance":
+        why_tr = "; ".join(f"{LOAD_REASON[k][0]}: {v} kişi" for k, v in pr["reasons"].items())
+        why_en = "; ".join(f"{LOAD_REASON[k][1]}: {v}" for k, v in pr["reasons"].items())
+        tr = (
+            f"{pr['above']} kişi adil payın üstünde; en yoğun kişi {pr['max_periods']} periyot (adil pay "
+            f"{pr['fair_share']}). Neden: {why_tr}"
+        )
+        en = (
+            f"{pr['above']} person(s) are above the fair share; the busiest has {pr['max_periods']} periods (fair "
+            f"share {pr['fair_share']}). Reason: {why_en}"
+        )
+        if pr["reasons"].get("locked"):
+            sug.append(
+                {
+                    "code": "unlock_load",
+                    "text": _t(
+                        "Payı aşan kişilerin kilitli görevlerinden bazılarının kilidini kaldırıp yeniden çalıştırın",
+                        "Unlock some duties of the people above the share and re-run",
+                    ),
+                }
+            )
+        if pr["reasons"].get("only_one") or pr["reasons"].get("others_full"):
+            sug.append(
+                {
+                    "code": "add_staff",
+                    "text": _t(
+                        "Bu saatlerde boş kişileri havuza ekleyin", "Add people free at those times to the pool"
+                    ),
+                }
+            )
+        if pr["reasons"].get("open"):
+            sug.append(
+                {
+                    "code": "hand_over",
+                    "text": _t(
+                        "Payı aşan kişilerin görevlerini boş kişilere devredin",
+                        "Hand duties of the people above the share to people who are free",
+                    ),
+                }
+            )
     elif d.code == "lock_stale":
         tr = f"Kilitli görev artık programla eşleşmiyor (sınav taşınmış olabilir): {d.post_keys[0]}"
         en = f"A locked duty no longer matches the timetable (the exam may have moved): {d.post_keys[0]}"
@@ -1141,13 +1193,15 @@ def plan_brief(plan: InvigilationPlan) -> dict[str, Any]:
         "params": plan.params or {},
         "error": plan.error,
         "created_at": plan.created_at.isoformat() if plan.created_at else None,
+        "started_at": plan.started_at.isoformat() if plan.started_at else None,
         "finished_at": plan.finished_at.isoformat() if plan.finished_at else None,
         "counts": {
             "posts": st.get("posts"),
             "required": st.get("required"),
             "filled": st.get("filled"),
             "missing": st.get("missing"),
-            "people": st.get("people"),
+            # "Görev alan kişi": the people with a duty, not the pool (``pool.size``); 0 in an empty plan (#194)
+            "people": len(st["loads"]) if "loads" in st else None,
             "eligible_people": st.get("eligible_people"),
         },
         "headline": st.get("headline"),
@@ -1769,6 +1823,7 @@ def _score(built: Built, rows: Sequence[tuple[str, str, bool]], previous: Sequen
         "missing": required - filled,
         "max_periods": round(max(scaled), 2) if scaled else 0,
         "fair_share_periods": round(lb, 2),
+        "load_diagnosis": inv.explain_load(inp, el, plan, _plan_map(built, [(a, b) for a, b, lk in rows if lk])),
     }
 
 
@@ -1781,8 +1836,10 @@ async def _rescore(session: AsyncSession, plan: InvigilationPlan, built: Built) 
         previous = _duty_inputs(await _duties(session, plan.parent_plan_id))[1]
     sc = await asyncio.to_thread(_score, built, rows, previous)
     shortfall = sc["shortfall"]
+    # who is above the fair share, read again from the edited plan (#192)
+    load_diags = [describe(d, plan.params or {}, {}) for d in sc.pop("load_diagnosis")]
     diags = []
-    for x in plan.diagnosis or []:
+    for x in [*(x for x in plan.diagnosis or [] if x.get("code") != "load_imbalance"), *load_diags]:
         if x.get("code") in SHORTAGE_CODES and x.get("post_keys"):
             x = {**x, "resolved": all(not shortfall.get(k) for k in x["post_keys"])}
         diags.append(x)

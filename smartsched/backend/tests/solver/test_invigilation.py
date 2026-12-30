@@ -18,9 +18,14 @@ from app.solver.invigilation import (
     Post,
     StaffingRule,
     build_posts,
+    deterministic_budget,
+    eligibility,
+    excess,
+    greedy,
     solve_invigilation,
     split_seats,
     validate,
+    wall_net,
 )
 
 D1 = dt.date(2026, 6, 3)
@@ -262,6 +267,74 @@ def test_own_exam_weight_zero_removes_the_preference():
     assert res.status == "OPTIMAL" and res.objective_breakdown["own_exam"] == 0
 
 
+# ------------------------------------------------------------------------------------------- fair share before wishes
+
+
+def _owned(n: int, others: int) -> tuple[list[Post], tuple[Person, ...]]:
+    """``n`` exams of one instructor on ``n`` days (2 periods each) and ``others`` people free all the time."""
+    posts = [post(f"own{k}", D1 + dt.timedelta(days=k), owners=frozenset({"o"})) for k in range(n)]
+    return posts, (Person("INS:1", "O", "o"), *people(others))
+
+
+def test_own_exams_never_push_a_person_above_the_fair_share():
+    """#192 with the default weights: six instructors of six exams each took all six (the busiest load is paid once,
+    the own-exam bonus six times) while 30 people had no duty at all."""
+    posts = [
+        post(f"o{k}-{n}", D1 + dt.timedelta(days=n), 2, 2, owners=frozenset({f"o{k}"}))
+        for k in range(6)
+        for n in range(6)
+    ]
+    ppl = (*(Person(f"INS:{k}", f"O{k}", f"o{k}") for k in range(6)), *people(30))
+    i = inp(posts, ppl)
+    res = solve_invigilation(i)
+    assert res.stats["fair_share_periods"] == 1 and res.stats["missing"] == 0
+    assert {v["periods"] for v in res.loads.values()} == {1}
+    assert all(res.loads[f"INS:{k}"]["own_exam"] == 1 for k in range(6))  # the wish still counts within the share
+    assert not [d for d in res.diagnoses if d.code == "load_imbalance"]
+    # the start of CP-SAT keeps it too, so a search that ends early cannot bring it back
+    el = eligibility(i)
+    assert excess(i, el, greedy(i, el)) == (0, 0)
+
+
+def test_no_weight_buys_load_above_the_fair_share():
+    posts, ppl = _owned(8, 7)
+    res = solve_invigilation(inp(posts, ppl, weights={"own_exam": 1000}))
+    assert res.stats["missing"] == 0 and max(v["periods"] for v in res.loads.values()) == 2
+
+
+def test_a_previous_plan_never_pushes_a_person_above_the_fair_share():
+    posts, ppl = _owned(6, 5)
+    prev = tuple(Duty(p.key, "STAFF:1") for p in posts)
+    res = solve_invigilation(inp(posts, ppl, previous=prev, own_exam="allow", weights={"stability": 1000}))
+    assert res.stats["missing"] == 0 and max(v["periods"] for v in res.loads.values()) == 2
+
+
+def test_the_fair_share_never_costs_cover():
+    """Two of the three posts can only be taken by one person: all are staffed, and the load is explained."""
+    busy = tuple(Busy(d, 1, 18, "teaching") for d in (D1, D2))
+    ppl = (Person("STAFF:1", "A", "a", "staff"), *(replace(p, busy=busy) for p in people(4)[1:]))
+    posts = [post("a", D1), post("b", D2), post("c", D2 + dt.timedelta(days=1))]
+    res = solve_invigilation(inp(posts, ppl))
+    assert res.status == "OPTIMAL" and res.stats["missing"] == 0
+    assert res.loads["STAFF:1"]["periods"] == 4  # the third post went to somebody else
+    d = next(d for d in res.diagnoses if d.code == "load_imbalance")
+    assert d.severity == "warning" and d.person_ids == ["STAFF:1"]
+    assert d.params == {"above": 1, "max_periods": 4, "fair_share": 2, "reasons": {"only_one": 1}}
+
+
+def test_a_load_above_the_share_names_locks_and_full_colleagues():
+    posts = [post(f"p{k}", D1 + dt.timedelta(days=k)) for k in range(4)]
+    locks = tuple(Duty(f"p{k}", "STAFF:1", True) for k in range(3))
+    res = solve_invigilation(inp(posts, people(4), locks=locks))
+    d = next(d for d in res.diagnoses if d.code == "load_imbalance")
+    assert d.severity == "warning" and d.params["reasons"] == {"locked": 1}
+    assert res.loads["STAFF:1"]["duties"] == 3  # the locks hold, the fourth duty went elsewhere
+    # three duties of 2 periods for two people: somebody has 4 of a share of 3, and the other would have 4 as well
+    res = solve_invigilation(inp(posts[:3], people(2)))
+    d = next(d for d in res.diagnoses if d.code == "load_imbalance")
+    assert d.severity == "info" and d.params["reasons"] == {"others_full": 1}
+
+
 # ------------------------------------------------------------------------------------------- determinism / scale
 
 
@@ -288,6 +361,18 @@ def test_deterministic():
     i = _synthetic(80, 40)
     a, b = solve_invigilation(i), solve_invigilation(i)
     assert a.duties == b.duties and a.objective_breakdown == b.objective_breakdown and a.status == b.status
+
+
+def test_the_time_limit_is_wall_time():
+    """#193: a limit of 20 s ran 110-170 s: it was used as deterministic seconds with a net of 8 times the limit."""
+    i = _synthetic(10, 5)
+    assert deterministic_budget(replace(i, time_limit_s=20.0)) < 20  # charged as wall seconds
+    assert wall_net(20.0) == 30 and wall_net(2.0) == 12
+    big = replace(_synthetic(300, 200), time_limit_s=1.0)
+    a, b = solve_invigilation(big), solve_invigilation(big)
+    assert a.stats["variables"] < sum(len(c) for c in eligibility(big).cands.values())  # a part of the candidates
+    assert a.stats["wall_s"] < wall_net(1.0) + 5
+    assert a.duties == b.duties and a.stats["wall_stops"] == b.stats["wall_stops"] == 0
 
 
 @pytest.mark.slow

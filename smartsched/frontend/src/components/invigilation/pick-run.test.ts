@@ -23,6 +23,8 @@ describe("pickExamRun with imported boards (T-R1-42)", () => {
   it("prefers the term's solved exam run over its newer imported board", () => {
     expect(pickExamRun([board(9, 3), run(7, 3, "EXAM", "FEASIBLE_PARTIAL")], 3, null)?.id).toBe(7);
     expect(pickExamRun([board(9, 3)], 3, null)?.id).toBe(9);
+    // #194: an empty plan made on the board does not make the board the default
+    expect(pickExamRun([board(9, 3), run(7, 3, "EXAM", "FEASIBLE_PARTIAL")], 3, 9)?.id).toBe(7);
     expect(pickExamRun([board(9, 3), run(7, 1, "EXAM")], 2, null)?.id).toBe(7);
   });
 });

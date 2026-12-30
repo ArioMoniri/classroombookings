@@ -162,6 +162,22 @@ async def test_final_plan_respects_own_exams_under_prefer(real):
     assert d["objective_breakdown"]["own_exam"] < 0
 
 
+async def test_final_loads_stay_near_the_fair_share(real):
+    """#192 / #193 on the real Final with every instructor in the pool: full cover, nobody above the fair share (or a
+    diagnosis names why), and the solve ends near its limit."""
+    async with dbmod.get_session_factory()() as s:
+        run = await s.get(ScheduleRun, real["exam_run"])
+        assert run is not None
+        built = await svc.build_input(s, run, {"instructor_pool": "all"})
+    res = inv.solve_invigilation(built.inp)
+    st = res.stats
+    assert st["missing"] == 0 and st["wall_s"] < 45
+    above = [d for d in res.diagnoses if d.code == "load_imbalance"]
+    assert st["max_periods"] <= st["fair_share_periods"] or above
+    assert st["max_periods"] <= st["fair_share_periods"] + 3
+    assert sum(x["own_exam"] for x in res.loads.values()) > 0  # the wish still counts
+
+
 async def test_plan_is_deterministic(real):
     async with dbmod.get_session_factory()() as s:
         run = await s.get(ScheduleRun, real["exam_run"])

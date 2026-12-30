@@ -38,6 +38,7 @@ async def test_empty_plan_is_named_and_never_published(real):  # noqa: F811
     assert r.status_code in (200, 201, 202), r.text
     d = await _wait(c, r.json()["plan_id"])
     assert d["empty"] is True and d["counts"]["posts"] == 0, d
+    assert d["counts"]["people"] == 0, d["counts"]  # #194: it named the 537 people of the pool as on duty
     assert d["hard_score"] is None and d["soft_score"] is None
     assert d["headline"]["tr"].startswith("Atanacak görev yok") and "tümü atandı" not in d["headline"]["tr"]
     assert f"#{run_id}" in d["empty_reason"]["tr"]

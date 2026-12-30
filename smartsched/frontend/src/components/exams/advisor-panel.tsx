@@ -3,13 +3,14 @@
  * AS-17 `/exams/advisor` "Sınav yükü ve öneriler" (docs/research/2026-10-17-adaptive-scheduling.md §3.5): the exams
  * per day (ChartCard, the table twin and CSV included), advice cards for the peak day, slots whose seats exceed the
  * exam rooms and invigilators short, and the exam-slot holds (the room-periods the `slots` mode frees for bookings).
- * Nothing moves by itself: a planner accepts one ranked move with "Uygula" (AS20-F04; the toast's "Geri al" undoes
- * it). AS20-F05: the peak day leads; at most 5 cards and 10 moves show until "Tümünü göster".
+ * Nothing moves by itself: "Uygula" on a ranked move opens a confirmation with the exam, its slot now and the new one,
+ * and only "Sınavı taşı" there sends it (AS20-F04, #189; the toast's "Geri al" undoes it). Locked exams are never
+ * offered; when that leaves nothing, the page says so and how to unlock one. AS20-F05: the peak day leads; at most 5 cards and 10 moves show until "Tümünü göster".
  */
 import { CalendarClock, Users, Armchair, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ChartCard } from "@/components/charts/chart-card";
 import type { ChartColumn } from "@/components/charts/chart-csv";
@@ -17,13 +18,17 @@ import { LazyBarChart } from "@/components/charts/chart-lazy";
 import { singleConfig } from "@/components/charts/chart-tokens";
 import { PageHeader } from "@/components/common/page-header";
 import { ConfidenceNote, NoTerms } from "@/components/analytics/forecast-bits";
+import { ResponsiveDialog } from "@/components/moderation/responsive-dialog";
 import { useActiveTerm } from "@/components/shell/term-switcher";
+import { focusSoon } from "@/components/studio/focus-after";
+import { Alert } from "@/components/ui/alert";
+import { BusyButton } from "@/components/ui/busy-label";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiText } from "@/lib/api/seasons";
-import { useApplyAdvice, useExamAdvice, useExamForecast, type AdviceApplyIn, type AdviceCard, type AdviceMove } from "@/lib/api/adaptive";
+import { useApplyAdvice, useExamAdvice, useExamForecast, type AdviceApplyIn, type AdviceCard, type AdviceMove, type ExamAdvice } from "@/lib/api/adaptive";
 import { useI18n } from "@/lib/i18n/provider";
 import { examAdvice, type AdviceKind } from "./advisor-model";
 
@@ -82,10 +87,10 @@ export function ExamAdvisorView() {
         <>
           <ConfidenceNote confidence={d.confidence} basis={d.basis?.[lang]} needs={d.needs?.[lang]} />
           <section aria-labelledby="adv-cards" className="flex flex-col gap-2">
-            <h2 id="adv-cards" className="type-title-3 text-label-1">{t("adaptive.exams.adviceTitle")}</h2>
+            <h2 id="adv-cards" tabIndex={-1} className="rounded-md type-title-3 text-label-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus)">{t("adaptive.exams.adviceTitle")}</h2>
             <p className="type-footnote text-label-2">{t("adaptive.exams.adviceHint")}</p>
             {fromServer ? (
-              <ServerAdvice cards={fromServer.cards} moves={fromServer.suggestions} termId={termId} basis={fromServer.basis?.[lang]} />
+              <ServerAdvice cards={fromServer.cards} moves={fromServer.suggestions} movable={fromServer.movable} termId={termId} basis={fromServer.basis?.[lang]} />
             ) : advice.length === 0 ? (
               <p className="type-callout text-label-1" data-testid="advisor-calm">{t("adaptive.exams.calm")}</p>
             ) : (
@@ -143,15 +148,20 @@ const cardRank = (kind: string) => {
   return i < 0 ? CARD_ORDER.length : i;
 };
 
-/** the AS-12 advisor's own cards and its ranked moves: "Uygula" moves the exam (undo in the toast), the link edits it */
-function ServerAdvice({ cards, moves, termId, basis }: { cards: AdviceCard[]; moves: AdviceMove[]; termId: number | null; basis?: string }) {
-  const { t, locale } = useI18n();
+/** the AS-12 advisor's own cards and its ranked moves: "Uygula" asks first, then moves the exam (undo in the toast) */
+function ServerAdvice({ cards, moves, movable, termId, basis }: { cards: AdviceCard[]; moves: AdviceMove[]; movable?: ExamAdvice["movable"]; termId: number | null; basis?: string }) {
+  const { t, n, locale } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const [allCards, setAllCards] = useState(false);
   const [allMoves, setAllMoves] = useState(false);
   const apply = useApplyAdvice();
   const sorted = useMemo(() => cards.map((c, i) => ({ c, i })).sort((a, b) => cardRank(a.c.kind) - cardRank(b.c.kind) || a.i - b.i).map((x) => x.c), [cards]);
   const edit = (ids: number[]) => `/requests?kind=exams${ids[0] ? `&id=${ids[0]}` : ""}${termId ? `&term=${termId}` : ""}`;
+  // the move waiting for the planner's yes; `move` stays while the dialog closes, so its text does not vanish first
+  const [asking, setAsking] = useState(false);
+  const [move, setMove] = useState<AdviceMove | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   const run = (body: AdviceApplyIn, undo: boolean) =>
     apply.mutate(body, {
       onSuccess: (out) => {
@@ -159,17 +169,48 @@ function ServerAdvice({ cards, moves, termId, basis }: { cards: AdviceCard[]; mo
           toast.success(t("adaptive.exams.undone"));
           return;
         }
+        setAsking(false);
+        // the applied move leaves the list, and its button with it: the keyboard goes to the section's heading
+        focusSoon(document.getElementById("adv-cards"), undefined, document.body);
         toast.success((lang === "tr" ? out.message_tr : out.message_en) || t("adaptive.exams.applied"), {
           action: { label: t("common.undo"), onClick: () => run(out.undo, true) },
         });
       },
-      onError: (e) => toast.error(apiText(e, locale)),
+      onError: (e) => (undo ? toast.error(apiText(e, locale)) : setRefused(apiText(e, locale))),
     });
-  const accept = (m: AdviceMove) => {
-    if (termId === null || !m.request_ids.length || m.to.start === undefined) return;
-    run({ term_id: termId, request_ids: m.request_ids, date: m.to.date, start_period: m.to.start }, false);
+  const ask = (m: AdviceMove) => {
+    setMove(m);
+    setRefused(null);
+    setAsking(true);
   };
-  if (!cards.length && !moves.length) return <p className="type-callout text-label-1" data-testid="advisor-calm">{t("adaptive.exams.calm")}</p>;
+  const accept = () => {
+    if (!move || termId === null || !move.request_ids.length || move.to.start === undefined) return;
+    setRefused(null);
+    run({ term_id: termId, request_ids: move.request_ids, date: move.to.date, start_period: move.to.start }, false);
+  };
+  const slot = (p: AdviceMove["from"]) => {
+    const day = p.label?.[lang] || p.label?.tr || p.date;
+    return p.start === undefined ? day : t("adaptive.exams.confirm.slot", { day, start: p.start, end: p.end ?? p.start });
+  };
+  const locked = movable?.locked ?? 0;
+  const allLocked = locked > 0 && locked === movable?.exams;
+  // why there is no move: every exam is locked (and how to unlock one), or nothing helps among the unlocked ones
+  const why = moves.length ? null : allLocked ? t("adaptive.exams.allLocked") : locked > 0 && cards.length ? t("adaptive.exams.noMoves", { locked: n(locked), n: n(movable?.exams ?? 0) }) : null;
+  const whyLine = why ? (
+    <div className="flex flex-col items-start gap-2 rounded-xl bg-fill-3 px-4 py-3" data-testid="advisor-locked" data-all={allLocked}>
+      <p className="type-callout text-label-1">{why}</p>
+      <Button size="sm" variant="secondary" nativeButton={false} render={<Link href={`/classes?view=all&kind=exams${termId ? `&term=${termId}` : ""}`} />} data-testid="advisor-locked-link">
+        {t("adaptive.exams.openList")} <ArrowRight aria-hidden />
+      </Button>
+    </div>
+  ) : null;
+  if (!cards.length && !moves.length)
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="type-callout text-label-1" data-testid="advisor-calm">{t("adaptive.exams.calm")}</p>
+        {whyLine}
+      </div>
+    );
   const shownCards = allCards ? sorted : sorted.slice(0, CARDS_SHOWN);
   const shownMoves = allMoves ? moves : moves.slice(0, MOVES_SHOWN);
   return (
@@ -203,7 +244,7 @@ function ServerAdvice({ cards, moves, termId, basis }: { cards: AdviceCard[]; mo
                 <span className="min-w-0 flex-1 text-label-1">{m.text[lang] || m.text.tr}</span>
                 <span className="flex gap-2">
                   {m.to.start !== undefined && m.request_ids.length ? (
-                    <Button size="sm" onClick={() => accept(m)} disabled={apply.isPending} data-testid="advisor-apply">
+                    <Button size="sm" aria-haspopup="dialog" onClick={() => ask(m)} busy={apply.isPending} data-testid="advisor-apply">
                       {t("adaptive.exams.apply")}
                     </Button>
                   ) : null}
@@ -218,7 +259,37 @@ function ServerAdvice({ cards, moves, termId, basis }: { cards: AdviceCard[]; mo
             <Button size="sm" variant="secondary" className="self-start" onClick={() => setAllMoves(true)} data-testid="advisor-moves-all">{t("adaptive.showAll", { n: moves.length })}</Button>
           ) : null}
         </section>
-      ) : null}
+      ) : (
+        whyLine
+      )}
+      <ResponsiveDialog
+        open={asking}
+        onOpenChange={(o) => !o && !apply.isPending && setAsking(false)}
+        alert
+        initialFocus={cancel}
+        title={t("adaptive.exams.confirm.title", { exam: move?.label ?? "" })}
+        description={t("adaptive.exams.confirm.body")}
+        testId="advisor-confirm"
+        footer={
+          <>
+            <Button ref={cancel} variant="ghost" className="max-md:h-11" onClick={() => setAsking(false)}>{t("common.cancel")}</Button>
+            <BusyButton busy={apply.isPending} busyLabel={t("busy.working")} className="max-md:h-11" onClick={accept} data-testid="advisor-confirm-ok">
+              {t("adaptive.exams.confirm.ok")}
+            </BusyButton>
+          </>
+        }
+      >
+        {move ? (
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 type-callout">
+            <dt className="text-label-2">{t("adaptive.exams.confirm.from")}</dt>
+            <dd className="text-label-1" data-testid="advisor-confirm-from">{slot(move.from)}</dd>
+            <dt className="text-label-2">{t("adaptive.exams.confirm.to")}</dt>
+            <dd className="font-semibold text-label-1" data-testid="advisor-confirm-to">{slot(move.to)}</dd>
+          </dl>
+        ) : null}
+        {move && move.request_ids.length > 1 ? <p className="type-footnote text-label-2">{t("adaptive.exams.confirm.rows", { n: n(move.request_ids.length) })}</p> : null}
+        {refused ? <Alert tone="error" data-testid="advisor-refused">{refused}</Alert> : null}
+      </ResponsiveDialog>
     </div>
   );
 }
