@@ -273,7 +273,7 @@ test("T-R2-06 /reset-password: own hint without LDAP, '24 saat', a short code is
   const r = await ctx.api.post(`${API}/auth/password-reset/confirm`, { data: { token: "12", password: "Flow-2026!pw" } });
   expect(r.status()).toBe(400);
   const body = await r.text();
-  expect(body).toContain("Kod hatalı ya da süresi dolmuş. Yenisini isteyin.");
+  expect(body).toContain("Kod hatalı. Size gelen kodla karşılaştırın ya da yeni bir kod isteyin.");
   expect(body).not.toContain("String should");
 });
 

@@ -3,8 +3,9 @@
  * the holder of the slot: `conflict.kind` = timetable | block | booking + `label`), so the message is built
  * here from the code instead of showing the English `message`.
  */
+import { pageIsTurkish } from "@/lib/api/client";
 import type { CrbsError } from "@/lib/api/crbs";
-import { translate, type MessageKey, type Vars } from "@/lib/i18n";
+import type { MessageKey, Vars } from "@/lib/i18n";
 
 type T = (key: MessageKey, vars?: Vars) => string;
 
@@ -71,8 +72,9 @@ export function bookingErrorMessage(err: CrbsError, t: T, ctx: ErrorContext = {}
   if (err.code === "conflict") return t("crbs.errors.conflict_race");
   if (err.code && err.code.startsWith("edit_")) return t("crbs.errors.edit_field");
   if (err.status === 503) return t("crbs.errors.maintenance_with", { message: err.message });
-  // most callers pass only `t`: its language is the one whose words it returns
-  const turkish = ctx.locale ? ctx.locale === "tr" : t("crbs.errors.holiday") === translate("tr", "crbs.errors.holiday");
+  // most callers pass only `t`: the page says its own language (#301: comparing the words of `t` with the Turkish ones
+  // took every English page for a Turkish one, because a page loads only its own language)
+  const turkish = ctx.locale ? ctx.locale === "tr" : pageIsTurkish();
   // E2EB-F07: calendar refusals now carry their own words (message_tr / message_en); the template put the English
   // `message` inside the Turkish line ("… rezerve edilemez (no term covers 18.10.2026).")
   if (err.code === "calendar") {

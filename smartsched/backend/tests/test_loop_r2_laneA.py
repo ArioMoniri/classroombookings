@@ -13,7 +13,7 @@ async def test_short_reset_code_is_a_coded_400(env):  # noqa: F811
         assert r.status_code == 400, r.text
         detail = r.json()["detail"]
         assert detail["code"] == "invalid_code"
-        assert detail["message_tr"] == "Kod hatalı ya da süresi dolmuş. Yenisini isteyin."
+        assert detail["message_tr"] == "Kod hatalı. Size gelen kodla karşılaştırın ya da yeni bir kod isteyin."
         assert "String should" not in r.text
     # a wrong but well-formed code answers the very same shape
     r = await c.post(

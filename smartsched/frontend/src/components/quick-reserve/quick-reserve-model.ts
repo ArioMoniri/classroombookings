@@ -16,6 +16,8 @@ export interface DayChip {
   closed: boolean;
   holiday: string | null;
   reason: string | null;
+  /** #276: the server's words for a closed day (a blackout, an exam week) */
+  why?: DateInfo["closed"];
 }
 
 /** ISO weekdays (1 = Monday) the schedule has periods on, from the periods' `days`; null when unknown. */
@@ -33,8 +35,10 @@ export function dayChips(dates: readonly DateInfo[], today: string, count = 7, s
     const weekend = d.weekday === 6 || d.weekday === 7;
     if (!d.open && weekend && !d.holiday) continue;
     if (school && !school.has(d.weekday)) continue;
-    out.push({ date: d.date, kind: d.date === today ? "today" : d.date === tomorrow ? "tomorrow" : "day", closed: !d.open || !!d.holiday, holiday: d.holiday ?? null, reason: d.reason ?? null });
-    if (out.length >= count) break;
+    out.push({ date: d.date, kind: d.date === today ? "today" : d.date === tomorrow ? "tomorrow" : "day", closed: !d.open || !!d.holiday, holiday: d.holiday ?? null, reason: d.reason ?? null, ...(d.closed ? { why: d.closed } : {}) });
+    // #276: a run of closed days (a blackout week) never fills the row: the last chip is the first day one can book on
+    if (out.length > count) out.splice(count - 1, 1);
+    if (out.length >= count && out.some((c) => !c.closed)) break;
   }
   return out;
 }
@@ -54,6 +58,8 @@ export interface SlotOption {
   time: string;
   /** no room in the grid is free then (only claimed when the grid holds every room) */
   full: boolean;
+  /** #277: a booking rule closes this time in every room; it is not "full", and waiting would not help */
+  blocked?: boolean;
 }
 
 export interface Now {
@@ -71,9 +77,14 @@ export function slotOptions(grid: Grid, sd: SlotDisplay, now: Now | undefined, a
   const isToday = !!now && now.date === grid.date;
   const pastOk = (periodId: number) => grid.slots.some((s) => s.period_id === periodId && s.date === grid.date && s.past && isSelectable(s));
   const freeIn = (periodId: number) => grid.slots.some((s) => s.period_id === periodId && s.date === grid.date && isSelectable(s));
+  const ruled = new Set((grid.rules ?? []).filter((r) => r.everywhere && r.date === grid.date).flatMap((r) => r.period_ids));
   const started = (time: string, periodId: number) => isToday && minutes(time) < minutes(now!.time) && !pastOk(periodId);
   const raw = sd.unit === "blocks" ? blockStarts(visible, sd).map((b) => ({ key: `b${b.time}`, periodId: b.periodId, time: b.time })) : [...visible].sort((a, b) => minutes(a.time_start) - minutes(b.time_start)).map((p) => ({ key: `p${p.id}`, periodId: p.id, time: p.time_start.slice(0, 5) }));
-  return raw.filter((o) => !started(o.time, o.periodId)).map((o) => ({ ...o, full: allRooms && !freeIn(o.periodId) }));
+  return raw.filter((o) => !started(o.time, o.periodId)).map((o) => {
+    // the server looked at every block's rooms for the rule, so this needs no whole-building grid
+    const blocked = ruled.has(o.periodId);
+    return { ...o, full: blocked || (allRooms && !freeIn(o.periodId)), ...(blocked ? { blocked } : {}) };
+  });
 }
 
 export function defaultSlot(options: readonly SlotOption[]): SlotOption | null {

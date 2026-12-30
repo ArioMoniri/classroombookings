@@ -144,10 +144,10 @@ test("a teacher without a linked instructor sees the 'not linked' empty state on
   await login(page);
   await pinTermCode(page, TERM_CODE); // the spec works on TERM_CODE; the shell would open the current term by date
   const email = `p19-teacher-${Date.now()}@uni.edu.tr`;
-  const made = await call(page, "POST", "/users", { email, full_name: "P19 Öğretmen", role: "TEACHER", password: "Teacher-2026!" });
+  const made = await call(page, "POST", "/users", { email, full_name: "P19 Öğretmen", role: "TEACHER", password: "Mavi-Kapi-2026!" });
   expect(made.status, JSON.stringify(made.body)).toBe(201);
   await page.context().clearCookies();
-  await login(page, email, "Teacher-2026!");
+  await login(page, email, "Mavi-Kapi-2026!");
   await page.goto("/moderation");
   await expect(page.getByTestId("my-requests")).toBeVisible();
   // PER-F02: no dead end for an unlinked account; Taleplerim says where its planning requests will appear

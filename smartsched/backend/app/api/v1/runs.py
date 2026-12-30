@@ -835,7 +835,7 @@ async def _capacity_conflict(
     """Persona M-09: a lecture moved into rooms that cannot seat it breaks a hard rule. Keeping the rooms the class
     already has stays allowed (the planner's own room is an accepted, reported exception)."""
     from app.services import calendar_views as cv
-    from app.services.tr_grammar import dative
+    from app.services import pin_guard
 
     if not room_ids or set(room_ids) <= {int(r) for r in a.room_ids or []}:
         return []
@@ -845,7 +845,8 @@ async def _capacity_conflict(
     if not size or seats >= size:
         return []
     codes = " + ".join(ctx.code(r) for r in room_ids)
-    return [{"kind": "capacity", "message": f"{size} öğrenci {seats} kişilik {dative(codes)} sığmaz"}]
+    said = pin_guard.capacity_message(size, seats, codes)  # #301: both languages, like every other conflict
+    return [{"kind": "capacity", "message": said["tr"], "message_tr": said["tr"], "message_en": said["en"]}]
 
 
 async def _check_force(db: AsyncSession, user: Any, reason: str | None, conflicts: list[dict[str, Any]]) -> None:
@@ -862,6 +863,8 @@ async def _check_force(db: AsyncSession, user: Any, reason: str | None, conflict
                 "message": f"forcing a move that breaks {', '.join(rules)} needs a written reason",
                 "rules": rules,
                 "conflicts": [c.get("message") for c in conflicts],
+                "conflicts_tr": [c.get("message_tr") or c.get("message") for c in conflicts],
+                "conflicts_en": [c.get("message_en") or c.get("message") for c in conflicts],
             },
         )
 

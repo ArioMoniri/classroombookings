@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
 import { crbs, useBookingContext, useCrbsMe, useOrgI18n, useProfile } from "@/lib/api/crbs";
 import { displayLocale, type Locale } from "@/lib/i18n";
@@ -43,6 +44,7 @@ export async function applySessionLanguage(userId: number, locale: Locale, setLo
  */
 export function useProfileLanguage(): void {
   const { locale, setLocale } = useI18n();
+  const router = useRouter();
   const me = useCrbsMe();
   const profile = useProfile();
   const org = useOrgI18n(undefined);
@@ -63,6 +65,8 @@ export function useProfileLanguage(): void {
     } catch {
       /* ignore */
     }
-    if (wanted !== locale) setLocale(wanted);
-  }, [userId, wanted, locale, setLocale]);
+    if (wanted === locale) return;
+    setLocale(wanted);
+    router.refresh(); // the tab title is the server's (#306)
+  }, [userId, wanted, locale, setLocale, router]);
 }
