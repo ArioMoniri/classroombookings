@@ -66,6 +66,8 @@ async def test_a_stored_rule_that_matches_nothing_says_so_and_can_still_be_chang
 
 
 async def test_an_approver_scope_given_by_its_label_covers_the_rooms(env) -> None:  # type: ignore[no-untyped-def]  # noqa: F811
-    uid, _ = await env.user("onayci@uni.edu.tr", role="ADMIN", approves_for=[{"type": "tag", "tag": "Bilgisayar laboratuvarı"}])
+    uid, _ = await env.user(
+        "onayci@uni.edu.tr", role="ADMIN", approves_for=[{"type": "tag", "tag": "Bilgisayar laboratuvarı"}]
+    )
     r = await env.client.get(f"/api/v1/users/{uid}", headers=env.admin)
     assert r.json()["approves_for"] == [{"type": "tag", "id": None, "tag": "PC"}], r.text

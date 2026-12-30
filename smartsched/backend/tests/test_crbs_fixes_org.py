@@ -462,7 +462,11 @@ async def test_missing6_installer_requirements_step(empty_client, tmp_path, monk
     monkeypatch.setattr(get_settings(), "upload_dir", str(blocker / "uploads"))
     out = (await c.get("/api/v1/org/setup/requirements")).json()
     assert out["ok"] is False and out["requirements"]["folder_uploads"]["status"] == "err"
-    body = {"org_name": "Acıbadem Üniversitesi", "admin_email": "kurulum@uni.edu.tr", "admin_password": "mavi-kapi-1234"}
+    body = {
+        "org_name": "Acıbadem Üniversitesi",
+        "admin_email": "kurulum@uni.edu.tr",
+        "admin_password": "mavi-kapi-1234",
+    }
     r = await c.post("/api/v1/org/setup", json=body)
     assert r.status_code == 409 and "folder_uploads" in r.text
     assert (await c.get("/api/v1/org/public")).json()["setup_required"] is True

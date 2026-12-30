@@ -19,7 +19,6 @@ from app.importers import normalize as n
 from app.models import Building, RoomGroup
 from app.models.catalog import Room
 
-
 _BLOCK_RX = re.compile(r"^\s*([A-Za-z])\s*(?:blok|block|bina)?\s*$", re.I)
 
 

@@ -64,9 +64,9 @@ from app.services import notify_dispatch as nd
 from app.services.bookings_calendar import CalendarError, date_infos, holidays_by_date, term_info
 from app.services.bookings_perms import SKIP_APPROVAL, Access, load_access
 from app.services.bookings_settings import get_value
-from app.services.room_types import RoomType, UnknownRoomType, find, resolve, room_types, rooms_with
 from app.services.channels import text as ctext
 from app.services.events import publish_event
+from app.services.room_types import RoomType, UnknownRoomType, find, resolve, room_types, rooms_with
 
 DECIDE = "approvals.decide"
 APPROVED = "APPROVED"

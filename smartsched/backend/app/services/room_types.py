@@ -38,7 +38,9 @@ class UnknownRoomType(Exception):
         have_tr = ", ".join(f"{t.tr} ({t.rooms})" for t in types)
         have_en = ", ".join(f"{t.en} ({t.rooms})" for t in types)
         self.tr = f"“{text}” türünde derslik yok, bu yüzden kural hiçbir dersliğe uygulanmaz. " + (
-            f"Derslik türleri: {have_tr}." if types else "Henüz hiçbir dersliğin türü yok; önce derslik özelliklerini girin."
+            f"Derslik türleri: {have_tr}."
+            if types
+            else "Henüz hiçbir dersliğin türü yok; önce derslik özelliklerini girin."
         )
         self.en = f"No room has the type “{text}”, so the rule would apply to no room. " + (
             f"Room types: {have_en}." if types else "No room has a type yet; enter the room features first."

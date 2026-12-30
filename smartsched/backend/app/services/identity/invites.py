@@ -28,11 +28,12 @@ from app.services.bookings_settings import get_value
 from app.services.calendar_feeds import public_base
 
 MAX_ROWS = 200
-#: outcome of an invitation that was not e-mailed because the panel has no public address (#283): the mail would hold no link
+#: outcome of an invitation that was not e-mailed because the panel has no public address (#283): the mail would
+#: hold no link
 NO_LINK = "NO_LINK"
 NO_ADDRESS = {
-    "tr": "Panelin genel adresi ayarlanmadığı için e-postaya bağlantı konamaz. Adresi Entegrasyonlar › Takvim bölümünde "
-    "girin ya da bağlantıyı kopyalayıp iletin.",
+    "tr": "Panelin genel adresi ayarlanmadığı için e-postaya bağlantı konamaz. Adresi "
+    "Entegrasyonlar › Takvim bölümünde girin ya da bağlantıyı kopyalayıp iletin.",
     "en": "The public address of the panel is not set, so the e-mail cannot hold a link. Enter it in Integrations › "
     "Calendar, or copy the link and pass it on.",
 }

@@ -47,7 +47,12 @@ async def test_every_way_a_password_is_set_follows_it(env) -> None:  # type: ign
     c, admin = env.client, env.admin
     weak, code = "123456789012", "password_pattern"
     # an administrator creates, edits, sets
-    _refused(await c.post(f"{API}/users", json={"email": "bir@uni.edu.tr", "password": weak, "role": "TEACHER"}, headers=admin), code)
+    _refused(
+        await c.post(
+            f"{API}/users", json={"email": "bir@uni.edu.tr", "password": weak, "role": "TEACHER"}, headers=admin
+        ),
+        code,
+    )
     good = {"email": "bir.kisi@uni.edu.tr", "password": "mavi-kapi-2026", "role": "TEACHER"}
     r = await c.post(f"{API}/users", json=good, headers=admin)
     assert r.status_code == 201, r.text

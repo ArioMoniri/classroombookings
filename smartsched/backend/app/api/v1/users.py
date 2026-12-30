@@ -156,7 +156,8 @@ IDENTITY_FILTERS = ("invited", "self_signup", "sso", "binding", "local", "ldap")
 
 def identity_method(st: dict[str, Any] | None, auth_source: str | None) -> str:
     """The sign-in method the Users screen shows (``methodView`` in users-admin-identity-model.ts):
-    ``microsoft`` | ``microsoft_invite`` | ``local_invite`` | ``sso_invite`` | ``binding`` | ``ldap`` | ``local`` | ``none``."""
+    ``microsoft`` | ``microsoft_invite`` | ``local_invite`` | ``sso_invite`` | ``binding`` | ``ldap`` | ``local`` |
+    ``none``."""
     if st is None:
         return "ldap" if auth_source == "ldap" else "local"
     status = st.get("status")

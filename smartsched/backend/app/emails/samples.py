@@ -61,9 +61,7 @@ _BY_KIND: dict[str, dict[str, dict[str, Any] | Any]] = {
     },
     "approval_submitted": {"*": {"what": _WHAT, "cta_url": f"{BASE}/bookings/mine?request=7"}},
     "approval_requested": {"*": {"who": "{user}", "what": _WHAT, "cta_url": f"{BASE}/approvals?request=7"}},
-    "approval_approved": {
-        "*": {"who": "{approver}", "what": _WHAT, "cta_url": f"{BASE}/bookings/mine?request=7"}
-    },
+    "approval_approved": {"*": {"who": "{approver}", "what": _WHAT, "cta_url": f"{BASE}/bookings/mine?request=7"}},
     "approval_rejected": {
         "*": {
             "who": "{approver}",

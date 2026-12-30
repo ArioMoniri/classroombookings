@@ -27,8 +27,8 @@ from app.models.catalog import Room
 from app.models.policies import BookingPolicy
 from app.services import audit
 from app.services import booking_policies as svc
-from app.services.room_types import room_types
 from app.services.bookings_calendar import CalendarError, resolve_term
+from app.services.room_types import room_types
 
 router = APIRouter(prefix="/booking-policies", tags=["booking-policies"])
 SettingsAdmin = Annotated[User, Depends(require_permission("setup.settings"))]

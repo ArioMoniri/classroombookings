@@ -5,7 +5,6 @@ location, icon, notes, photo, custom fields and the room access-control list."""
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Annotated, Any
 

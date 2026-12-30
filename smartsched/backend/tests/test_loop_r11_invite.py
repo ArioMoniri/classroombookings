@@ -36,7 +36,9 @@ async def test_without_an_address_no_invitation_leaves_and_the_link_can_be_copie
     assert r.status_code == 409 and r.json()["detail"]["code"] == "no_public_url", r.text
     assert "adres" in r.json()["detail"]["tr"]
     r = await idp.client.post(
-        f"{INV}/bulk", json={"csv": "E-posta\nbir@uni.edu.tr\n", "provider": "local", "send_email": True}, headers=idp.admin
+        f"{INV}/bulk",
+        json={"csv": "E-posta\nbir@uni.edu.tr\n", "provider": "local", "send_email": True},
+        headers=idp.admin,
     )
     assert r.json()["created"][0]["email_status"] == "NO_LINK" and FakeSMTP.sent == []
     # with the address the same invitation goes out, with its link
@@ -65,7 +67,9 @@ async def test_an_invitation_that_waited_for_smtp_is_never_queued_without_its_li
     r = await idp.client.post(INV, json={"email": "bekleyen@uni.edu.tr", "send_email": True}, headers=idp.admin)
     assert r.json()["email_status"] == "UNSENT"
     async with dbmod.get_session_factory()() as s:
-        assert (await s.execute(select(NotificationOutbox).where(NotificationOutbox.kind == "invitation"))).scalars().all()
+        assert (
+            (await s.execute(select(NotificationOutbox).where(NotificationOutbox.kind == "invitation"))).scalars().all()
+        )
         assert await unsent_count(s) == 0
 
 
