@@ -1556,8 +1556,8 @@ async def _write_patch(
     # an edited exam of an imported board is one row from here on: its cells would repeat the new room
     exams = [a for a in state.rows if a.exam_request_id is not None and event_of.get(a.id) in plan.moved]
     whole = {a.id for a in exams}
-    rows = [*(a for a in state.rows if a.id not in whole), *merge_board_cells(exams)]
-    for a in sorted(rows, key=lambda a: a.id):
+    kept = [*(a for a in state.rows if a.id not in whole), *merge_board_cells(exams)]
+    for a in sorted(kept, key=lambda a: a.id):
         eid = event_of.get(a.id)
         edited = plan.moved.get(eid) if eid is not None else None
         start, end, rooms = a.start_period, a.end_period, [int(r) for r in a.room_ids or []]
