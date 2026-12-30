@@ -3,6 +3,7 @@
 // (AU-15: no network shown, "Oturumu kapat", "Diğer cihazlardan çıkış yap") and the recovery-code file.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { forgetReauth, rememberedPassword } from "./reauth-dialog";
@@ -275,5 +276,50 @@ describe("helpers", () => {
     expect(codesFileName(null, "en")).toBe("smartsched-recovery-codes-smartsched.txt");
     const txt = codesFileText(CODES.slice(0, 2), { header: "SmartSched kurtarma kodları", org: "Örnek", accountLabel: "Hesap", account: "fatih", dateLabel: "Tarih", date: "18 Ekim 2026", note: "Her kod bir kez kullanılır." });
     expect(txt.split("\n")).toEqual(["SmartSched kurtarma kodları — Örnek", "Hesap: fatih", "Tarih: 18 Ekim 2026", "", ` 1. ${CODES[0]}`, ` 2. ${CODES[1]}`, "", "Her kod bir kez kullanılır.", ""]);
+  });
+});
+
+describe("removing a passkey (#230, #231)", () => {
+  const PK = (id: number, name: string) => ({ id, name, created_at: "2026-10-17T08:00:00", last_used_at: null, transports: [], backed_up: true, aaguid: null });
+  const open = async (passkeys: object[], over: object = {}) => {
+    let left = passkeys;
+    routes["GET /api/v1/auth/mfa"] = () => res(200, { ...STATUS, ...over, passkeys: left });
+    routes["POST /api/v1/auth/passkeys/1/remove"] = () => {
+      left = left.filter((x) => (x as { id: number }).id !== 1);
+      return res(204);
+    };
+    wrap();
+    const user = userEvent.setup();
+    await user.click((await screen.findAllByTestId("passkey-menu"))[0]!);
+    await user.click(await screen.findByTestId("passkey-remove"));
+    return { user, dialog: await screen.findByTestId("passkey-remove-dialog") };
+  };
+
+  it("the focus goes to the next passkey", async () => {
+    const { user } = await open([PK(1, "Chrome · Linux"), PK(2, "Telefon")]);
+    await user.click(screen.getByTestId("passkey-remove-confirm"));
+    await waitFor(() => expect(screen.getAllByTestId("passkey-row")).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId("passkey-menu")).toHaveFocus(), { timeout: 3000 });
+  });
+
+  it("optional policy: the last one says that only the password is asked; then the focus is on the add button", async () => {
+    const { user, dialog } = await open([PK(1, "Chrome · Linux")]);
+    expect(dialog).toHaveTextContent("Kaldırırsanız girişte yalnızca parolanız sorulur.");
+    expect(dialog).not.toHaveTextContent("yeniden kurmanız");
+    await user.click(screen.getByTestId("passkey-remove-confirm"));
+    await waitFor(() => expect(screen.queryByTestId("passkey-row")).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("passkey-add")).toHaveFocus(), { timeout: 3000 });
+  });
+
+  it("required for this role: says to add another method first and offers no removal the server would refuse", async () => {
+    const { dialog } = await open([PK(1, "Chrome · Linux")], { required: true });
+    expect(dialog).toHaveTextContent("Kurumunuz bu hesap için ikinci adımı zorunlu tutuyor.");
+    expect(screen.queryByTestId("passkey-remove-confirm")).toBeNull();
+  });
+
+  it("with an authenticator app beside it nothing is said about the last method", async () => {
+    const { dialog } = await open([PK(1, "Chrome · Linux")], { required: true, totp: { enabled: true, enabled_at: "2026-10-17T08:00:00" } });
+    expect(dialog).not.toHaveTextContent("son ikinci adım");
+    expect(screen.getByTestId("passkey-remove-confirm")).toBeInTheDocument();
   });
 });
