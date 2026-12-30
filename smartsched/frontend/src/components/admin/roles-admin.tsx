@@ -29,7 +29,7 @@ import { BareButton } from "@/components/shell/bare-button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useIsCompact, useIsPhone } from "@/components/bookings/use-is-phone";
 
-const GROUP_KEYS: Record<string, MessageKey> = {
+export const GROUP_KEYS: Record<string, MessageKey> = {
   system: "crbs.perm.group.system",
   setup: "crbs.perm.group.setup",
   planning: "crbs.perm.group.planning",
@@ -40,6 +40,9 @@ const GROUP_KEYS: Record<string, MessageKey> = {
   rooms: "crbs.perm.group.rooms",
   audit: "crbs.perm.group.audit",
   approvals: "crbs.perm.group.approvals",
+  // #290: shown as raw "ai" and "calendar"
+  ai: "crbs.perm.group.ai",
+  calendar: "crbs.perm.group.calendar",
   // approval-first bookings (bookings.skip_approval)
   bookings: "approvals.perm.group_bookings",
 };
