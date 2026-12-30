@@ -3620,7 +3620,7 @@
         "offBody": "Kişilerin takvim abonelik bağlantıları hemen çalışmaz olur; Google ve Microsoft 365 takvimlerine gönderim de durur.",
         "offKept": "Bağlantılar silinmez: eşitlemeyi yeniden açtığınızda aynı bağlantılar çalışır. Google ve Microsoft 365 takvimlerine daha önce gönderilen etkinlikler orada kalır, ama güncellenmez.",
         "offCount": "Şu an {links} abonelik bağlantısı ve {accounts} bağlı takvim hesabı var.",
-        "offConfirm": "Kapat",
+        "offConfirm": "Eşitlemeyi kapat",
         "signedOn": "{who}, {date} tarihinde açtı ve KVKK onayını verdi.",
         "signedOff": "{who}, {date} tarihinde kapattı.",
         "legal": "Hukuki dayanak: {basis}",
@@ -6175,7 +6175,7 @@
     "confirmOff": {
       "title": "{name} kapatılsın mı?",
       "body": "Bu ayar kurumun tamamı için geçerli; kapatınca hiçbir kullanıcı için çalışmaz. İstediğiniz zaman yeniden açabilirsiniz.",
-      "confirm": "Kapat",
+      "confirm": "Bağlantıyı kapat",
       "cancel": "Vazgeç"
     },
     "toast": {
@@ -6301,7 +6301,7 @@
     "off": {
       "title": "{name} ile giriş kapatılsın mı?",
       "body": "Bu yöntemle bağlı {n} hesap var; yalnızca bu yöntemle giren kişiler giriş yapamaz. Açık oturumlar kapanmaz.",
-      "confirm": "Kapat"
+      "confirm": "Girişi kapat"
     },
     "wizard": {
       "title": "{name} ile giriş",
