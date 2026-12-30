@@ -543,8 +543,8 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
     )
     size = p.get("size")
     out: dict[str, str] | None = None
-    if said := (BOARD_REASONS | EXAM_REASONS).get(str(code)):
-        return {"tr": said[0], "en": said[1]}
+    if board := (BOARD_REASONS | EXAM_REASONS).get(str(code)):
+        return {"tr": board[0], "en": board[1]}
     if code == "partial":
         st = ctx.stats
         placed, total = st.get("placed"), st.get("events_total")
