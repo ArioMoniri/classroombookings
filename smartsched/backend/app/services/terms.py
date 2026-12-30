@@ -7,7 +7,7 @@ start; else the most recently started one; else the newest row.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -31,6 +31,23 @@ def term_end(t: Term) -> date | None:
     return None
 
 
+def by_dates[T](items: Sequence[T], span: Callable[[T], tuple[date, date, int]], on: date) -> T | None:
+    """The date part of the rule, for anything with a ``span`` = (start, end, id): the one that contains ``on`` (the
+    latest-starting one when they overlap), else the next to start, else the most recently started one."""
+
+    def key(item: T) -> tuple[date, int]:
+        start, _end, item_id = span(item)
+        return start, item_id
+
+    containing = [i for i in items if span(i)[0] <= on <= span(i)[1]]
+    if containing:
+        return max(containing, key=key)
+    upcoming = [i for i in items if span(i)[0] > on]
+    if upcoming:
+        return min(upcoming, key=key)
+    return max(items, key=key, default=None)
+
+
 def current_term(terms: Sequence[Term], on: date | None = None) -> Term | None:
     if not terms:
         return None
@@ -38,16 +55,12 @@ def current_term(terms: Sequence[Term], on: date | None = None) -> Term | None:
     active = [t for t in terms if t.is_active]
     if active:
         return max(active, key=lambda t: t.id)
-    dated = [t for t in terms if t.start_date]
-    containing = [t for t in dated if t.start_date <= on <= (term_end(t) or t.start_date)]  # type: ignore[operator]
-    if containing:
-        return max(containing, key=lambda t: (t.start_date, t.id))
-    upcoming = [t for t in dated if t.start_date > on]  # type: ignore[operator]
-    if upcoming:
-        return min(upcoming, key=lambda t: (t.start_date, t.id))
-    if dated:
-        return max(dated, key=lambda t: (t.start_date, t.id))
-    return max(terms, key=lambda t: t.id)
+
+    def span(t: Term) -> tuple[date, date, int]:
+        assert t.start_date is not None
+        return t.start_date, term_end(t) or t.start_date, t.id
+
+    return by_dates([t for t in terms if t.start_date], span, on) or max(terms, key=lambda t: t.id)
 
 
 async def load_current_term(session: AsyncSession, on: date | None = None) -> Term | None:
