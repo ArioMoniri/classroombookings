@@ -10,7 +10,8 @@
  *   identity   → W3-IDP's IdentityProvidersPanel (every sign-in provider, its guided setup, invitations), opened
  *                at the card's provider (`identity.<name>` → initialSetup)
  *   email      → W3-MAIL's EmailSettingsPanel (SMTP preset wizard, test, templates; components/admin/email-settings)
- *   calendar   → calendar sync sign-off + Google / Microsoft 365 OAuth clients (components/settings/calendar-*)
+ *   calendar   → calendar sync sign-off + Google / Microsoft 365 OAuth clients (components/settings/calendar-*);
+ *                `calendar.public` → the public day view alone (components/public-schedule)
  *   channels   → notification channels (components/channels/channels-admin)
  *   automation → the guided n8n / Activepieces / Pipedream / Zapier setup, or every webhook (webhooks-admin)
  */
@@ -151,15 +152,15 @@ function AreaContent({ area, card }: { area: AreaKey; card: ConnectorCard | null
         </div>
       );
     case "calendar":
+      // #238: the public day view has its own card (off by default, switching it on records a KVKK sign-off)
+      if (card?.key === "calendar.public") return <PublicScheduleAdmin />;
       // IA lane C: the former Ayarlar › Takvim ve entegrasyonlar cards (sync with its KVKK sign-off and export block,
-      // the OAuth clients, the public day view) live here; one placeholder until their answers are in (F-MB-1)
+      // the OAuth clients) live here; one placeholder until their answers are in (F-MB-1)
       return (
         <CalendarSettle>
           <div className="grid gap-5">
             <CalendarSyncAdmin />
             <CalendarPushAdmin />
-            {/* V2 public day view: off by default, switching it on records a KVKK sign-off */}
-            <PublicScheduleAdmin />
           </div>
         </CalendarSettle>
       );

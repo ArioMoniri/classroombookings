@@ -409,7 +409,36 @@ async def calendar_cards(session: AsyncSession) -> list[dict[str, Any]]:
                 who_when,
             )
         )
+    out.append(await _public_view_card(session))
     return out
+
+
+async def _public_view_card(session: AsyncSession) -> dict[str, Any]:
+    """The public day view (#238): it needs no provider, so it is a card of its own, not a part of Google's setup."""
+    from app.services import public_schedule
+
+    on = bool((await public_schedule.settings(session))["enabled"])
+    return _changed(
+        {
+            "key": "calendar.public",
+            "name_tr": "Herkese açık günlük görünüm",
+            "name_en": "Public day view",
+            "summary_tr": "Dersliklerin günlük doluluğunu oturum açmadan gösterir; kişi adı göstermez.",
+            "summary_en": "Shows the rooms' day without signing in; it shows no names.",
+            "status": "connected" if on else "disabled",
+            "enabled": on,
+            "detail_tr": "Açık: /public sayfaları herkese görünür." if on else "Kapalı: /public sayfaları açılmaz.",
+            "detail_en": "On: everyone can see the /public pages." if on else "Off: the /public pages do not open.",
+            "setup_href": _tab_href("calendar", "calendar.public"),
+            "toggle": {
+                "method": "PUT",
+                "path": "/public-schedule/admin/settings",
+                "field": "enabled",
+                "enable_in_setup": True,  # switching on records a KVKK sign-off
+            },
+        },
+        await _last_change(session, AuditEvent.action == "public_schedule.settings"),
+    )
 
 
 # --------------------------------------------------------------------------------------------------- channels
