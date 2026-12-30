@@ -30,7 +30,7 @@ from app.schemas.runs import (
     RunCreated,
     RunOut,
 )
-from app.services import audit, run_truth
+from app.services import audit, exam_time, run_truth
 from app.services import settings_service as ss
 from app.services.calendar import day_label
 from app.services.conflicts import check_room_conflicts
@@ -717,6 +717,16 @@ async def move_assignment(run_id: int, aid: int, body: MoveIn, db: DB, user: Pla
     else:
         conflicts += await _capacity_conflict(db, run, a, room_ids)
     conflicts = await _conflict_messages(db, conflicts)
+    if exam_time.changes(run, a, day, sp, ep):  # FL-R14-ADM-001: the university set this time
+        conflicts.insert(
+            0,
+            {
+                "kind": exam_time.CODE,
+                "message": exam_time.MESSAGE_TR,
+                "message_tr": exam_time.MESSAGE_TR,
+                "message_en": exam_time.MESSAGE_EN,
+            },
+        )
     # round-1 R1-M-05: the run's own hard-rule evaluation (planner level) on the moved row, e.g. a LOCKED class
     # leaving its definitive room; a check that passes here keeps the hard score
     from app.services import move_guard

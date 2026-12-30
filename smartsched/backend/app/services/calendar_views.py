@@ -91,6 +91,7 @@ from app.schemas.calendar import (
     Text2,
     UndoToken,
 )
+from app.services import exam_seats, exam_time
 from app.services.calendar import date_for, term_monday, week_index_for_date
 from app.services.grid import assignment_weeks, enrich_assignments
 from app.services.term_weeks import weeks_without_sheet
@@ -522,6 +523,7 @@ def _compact(ctx: RunContext, rows: list[Assignment], reasons: dict[int, list[st
                 reasons=reasons.get(a.id, []),
                 tags=[str(t) for t in a.tags or []],
                 needs_pc=bool(m and m.needs_pc),
+                open_time=ctx.exam and not exam_time.is_set(ctx.run, a.exam_request_id),
                 joint=sorted(o.id for o in ctx.joint_partners(a)),
             )
         )
@@ -822,6 +824,8 @@ class Candidate:
     exam_id: int | None = None
     #: rows of one joint lecture moving together share this key: they sit in one room at one time on purpose
     joint: int | None = None
+    #: an exam that would leave the day or hour the university set (FL-R14-ADM-001)
+    retimed: bool = False
 
 
 def _dates(ctx: RunContext, weeks: list[int], day: int) -> set[date]:
@@ -851,6 +855,8 @@ def check_candidate(
             )
         )
         return hard, soft
+    if c.retimed:
+        hard.append(Issue(code=exam_time.CODE, severity="hard", text=_t(exam_time.MESSAGE_TR, exam_time.MESSAGE_EN)))
     if not c.rooms:
         hard.append(Issue(code="no_room", severity="hard", text=_t("Derslik seçilmedi", "No room selected")))
     wset = set(c.weeks)
@@ -1286,6 +1292,7 @@ def plan_moves(ctx: RunContext, items: list[MoveItemIn]) -> list[PlannedMove]:
             current_rooms=ints(base.room_ids),
             exam_id=base.exam_request_id,
             joint=joint_of.get(base.id),
+            retimed=any(exam_time.changes(ctx.run, m, day, sp, ep) for m, _ in parts),
         )
         plans.append(
             PlannedMove(
@@ -1450,6 +1457,11 @@ def plan_item_out(
 
 def _checks(ctx: RunContext, a: Assignment) -> list[dict[str, Any]]:
     m = ctx.meeting_of(a)
+    ex = ctx.exams.get(a.exam_request_id or 0)
+    asked = m.req_room_ids if m else ints(ex.requested_room_ids) if ex else []
+    decided = m.definitive_ids if m else ints(ex.definitive_room_ids) if ex else []
+    building = m.req_building if m else ex.requested_building if ex else None
+    needs_pc = m.needs_pc if m else bool(ex and "PC" in (ex.requested_tags or []))
     rids = ints(a.room_ids)
     codes = [ctx.code(r) for r in rids]
     cap = sum(ctx.cap(r) for r in rids)
@@ -1460,36 +1472,47 @@ def _checks(ctx: RunContext, a: Assignment) -> list[dict[str, Any]]:
         out.append({"key": key, "state": state, "text": {"tr": tr, "en": en}})
 
     # persona A-05: a wish and the planning office's own room are two different sentences
-    if m and m.req_room_ids:
-        names = ", ".join(ctx.code(r) for r in sorted(set(m.req_room_ids)))
-        ok = bool(set(m.req_room_ids) & set(rids))
+    if asked:
+        names = ", ".join(ctx.code(r) for r in sorted(set(asked)))
+        ok = bool(set(asked) & set(rids))
         add(
             "requested_room",
             "ok" if ok else "fail",
             f"İstenen derslik ({names}) {'verildi' if ok else 'verilemedi'}",
             f"Requested room ({names}) {'honoured' if ok else 'not honoured'}",
         )
+    elif ex is not None and (ex.requested_venue_text or "").strip() and not building:
+        text = (ex.requested_venue_text or "").strip()
+        add(
+            "requested_room",
+            "na",
+            f"İstenen yer “{text}” kayıtlı bir derslikle eşleşmedi",
+            f"The requested place “{text}” matches no registered room",
+        )
     else:
         add("requested_room", "na", "Belirli bir derslik istenmedi", "No specific room requested")
-    if m and m.definitive_ids:
-        names = ", ".join(ctx.code(r) for r in sorted(set(m.definitive_ids)))
-        ok = bool(set(m.definitive_ids) & set(rids))
+    if decided:
+        names = ", ".join(ctx.code(r) for r in sorted(set(decided)))
+        ok = bool(set(decided) & set(rids))
         add(
             "definitive_room",
             "ok" if ok else "fail",
             f"Kesinleşen derslik ({names}) {'korundu' if ok else 'korunmadı'}",
             f"Definitive room ({names}) {'kept' if ok else 'not kept'}",
         )
-    if m and m.req_building:
+    if building:
         blds = {ctx.code(r).split(" ")[0] for r in rids}
-        ok = m.req_building.upper() in {b.upper() for b in blds}
+        ok = building.upper() in {b.upper() for b in blds}
         add(
             "building",
             "ok" if ok else "fail",
-            f"İstenen bina {m.req_building} {'uyuyor' if ok else 'uymuyor'}",
-            f"Requested building {m.req_building} {'matched' if ok else 'not matched'}",
+            f"İstenen bina {building} {'uyuyor' if ok else 'uymuyor'}",
+            f"Requested building {building} {'matched' if ok else 'not matched'}",
         )
-    if size and cap:
+    if ex is not None and size and cap and size > cap:
+        said = exam_seats.sentence(cap, size, planner=exam_seats.planner_room(ex, rids))
+        add("capacity", "fail", said["tr"], said["en"])
+    elif size and cap:
         pct = round(100 * size / cap)
         add(
             "capacity",
@@ -1497,7 +1520,7 @@ def _checks(ctx: RunContext, a: Assignment) -> list[dict[str, Any]]:
             f"Kapasite: {size}/{cap} (%{pct})",
             f"Capacity: {size}/{cap} ({pct}%)",
         )
-    if m and m.needs_pc:
+    if needs_pc:
         ok = all("PC" in (ctx.rooms[r].tags or []) for r in rids if r in ctx.rooms)
         add(
             "pc",
@@ -2071,14 +2094,19 @@ def _reason_issue(
     rooms: dict[int, Room],
     names: dict[int, tuple[str, str | None]] | None = None,
     own: str | None = None,
+    planner: bool | None = None,
 ) -> Issue:
     """Map the grid enrichment's English reason codes to planner sentences.
 
     ``names`` maps assignment ids to (label, course name) so a room overlap names the other class;
-    when both carry the same course name the sentence says it may be a joint lecture."""
+    when both carry the same course name the sentence says it may be a joint lecture. ``planner`` (exams only) tells
+    whether the planner chose the room the exam sits in."""
     if reason.startswith("capacity:"):
         m = re.search(r"(\d+)\s*>\s*(\d+)", reason)
         size, cap = (m.group(1), m.group(2)) if m else ("?", "?")
+        if planner is not None:
+            said = exam_seats.sentence(cap, size, planner=planner)
+            return Issue(code="capacity", severity="soft", text=_t(said["tr"], said["en"]))
         return Issue(
             code="capacity",
             severity="soft",
@@ -2149,7 +2177,11 @@ async def _exam_rows(
                 mine = [a for a in mine if overlap(a.start_period, a.end_period, ex.start_period, ex.end_period)]
             matched = "board" if mine else matched
         placement = _placement_from(mine, rooms, True, matched) if mine else None
-        issues = [_reason_issue(r, rooms) for a in mine for r in reasons.get(a.id, [])]
+        issues = [
+            _reason_issue(r, rooms, planner=exam_seats.planner_room(ex, a.room_ids))
+            for a in mine
+            for r in reasons.get(a.id, [])
+        ]
         if ex.no_exam or not ex.needs_room:
             status = "no_room_needed"
         elif run is None:

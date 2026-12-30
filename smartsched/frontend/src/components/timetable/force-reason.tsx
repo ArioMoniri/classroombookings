@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n/provider";
+import { EXAM_TIME } from "./model/check";
 
 type Ask = { conflicts: string[]; rules: string[]; resolve: (reason: string | null) => void };
 const useForce = create<{ ask: Ask | null; set: (a: Ask | null) => void }>((set) => ({ ask: null, set: (ask) => set({ ask }) }));
@@ -29,7 +30,7 @@ export function forceRefusal(detail: unknown): { rules: string[]; conflicts: str
 }
 
 export function ForceReasonHost() {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const tr = locale === "tr";
   const ask = useForce((s) => s.ask);
   const set = useForce((s) => s.set);
@@ -41,12 +42,13 @@ export function ForceReasonHost() {
     setReason("");
   };
   const ok = reason.trim().length >= 3;
+  const examTime = !!ask?.rules.includes(EXAM_TIME);
   return (
     <Dialog open={ask !== null} onOpenChange={(o) => !o && close(null)}>
       <DialogContent className="sm:max-w-md" data-testid="force-reason">
         <DialogHeader>
-          <DialogTitle>{tr ? "Kurala rağmen taşı" : "Move despite the rules"}</DialogTitle>
-          <DialogDescription>{tr ? "Bu taşıma zorunlu bir kuralı bozuyor. Yalnız yöneticiler yapabilir; gerekçe çalıştırma raporunda listelenir." : "This move breaks a hard rule. Only administrators can do it; the reason is listed in the run report."}</DialogDescription>
+          <DialogTitle>{examTime ? t("calendar.move.forceExam") : tr ? "Kurala rağmen taşı" : "Move despite the rules"}</DialogTitle>
+          <DialogDescription>{examTime ? t("calendar.move.forceExamTitle") : tr ? "Bu taşıma zorunlu bir kuralı bozuyor. Yalnız yöneticiler yapabilir; gerekçe çalıştırma raporunda listelenir." : "This move breaks a hard rule. Only administrators can do it; the reason is listed in the run report."}</DialogDescription>
         </DialogHeader>
         {ask && (ask.conflicts.length || ask.rules.length) ? (
           <ul className="grid gap-1 rounded-lg bg-status-warning px-3 py-2 type-callout text-status-warning-fg" data-testid="force-rules">
@@ -59,7 +61,7 @@ export function ForceReasonHost() {
           </ul>
         ) : null}
         <label htmlFor={id} className="type-callout font-medium text-label-1">{tr ? "Gerekçe" : "Reason"}</label>
-        <Textarea id={id} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tr ? "Ör. bölüm başkanı onayladı, öğrenciler iki gruba bölünecek" : "e.g. approved by the head of department, students split in two groups"} rows={3} autoFocus data-testid="force-reason-input" />
+        <Textarea id={id} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={examTime ? t("calendar.move.forceExamPlaceholder") : tr ? "Ör. bölüm başkanı onayladı, öğrenciler iki gruba bölünecek" : "e.g. approved by the head of department, students split in two groups"} rows={3} autoFocus data-testid="force-reason-input" />
         <DialogFooter>
           <Button variant="outline" onClick={() => close(null)}>{tr ? "Vazgeç" : "Cancel"}</Button>
           <Button variant="destructive" disabled={!ok} onClick={() => close(reason.trim())} data-testid="force-reason-confirm">{tr ? "Gerekçeyle taşı" : "Move with this reason"}</Button>

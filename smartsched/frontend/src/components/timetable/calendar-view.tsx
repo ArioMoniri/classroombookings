@@ -41,7 +41,7 @@ import { QuickCreate, type CreateRequest } from "./quick-create";
 import { ShortcutsSheet } from "./shortcuts-sheet";
 import { ForceReasonHost } from "./force-reason";
 import { TimeGrid, type CreateIntent, type GridColumn, type MoveIntent, type TimeGridHandle } from "./time-grid";
-import { checkMove, spanText } from "./model/check";
+import { EXAM_TIME, checkMove, spanText } from "./model/check";
 import { compareRuns } from "./model/compare";
 import { dateOf, minutesNow, rangeTitle, todayIso, weekDayOf, weekTypeKey } from "./model/dates";
 import { EMPTY_FILTERS, activeFilterCount, eventFilter, eventPasses, queryMatchesRoom, roomPasses, searchTarget, type CalendarFilters } from "./model/filters";
@@ -390,7 +390,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
           setMoveFor(m.ev);
           return;
         }
-        toast.error(t("calendar.move.cannot", { reason }), { description: t("calendar.move.forceAdmin") });
+        toast.error(t("calendar.move.cannot", { reason }), { description: t(m.check.hard.some((h) => h.code === EXAM_TIME) ? "calendar.move.forceExamAdmin" : "calendar.move.forceAdmin") });
         return;
       }
       const bad = m.extra.filter((x) => !checkMove(model, x.ev, { ...x.target, mask: x.ev.mask }, new Set([m.ev.a.id, ...m.extra.map((y) => y.ev.a.id)])).ok);
