@@ -42,7 +42,7 @@ export function useApplyFix() {
         await flush();
         const before = store.getState().studio.local;
         // the version the fix was chosen on: a draft changed in another tab answers 409 instead of being overwritten
-        const res = await api.studio.applyFix(termId, kind, item.id, fix.option, { version: store.getState().studio.server?.version });
+        const res = await api.studio.applyFix(termId, kind, item.id, fix.option, { version: store.getState().studio.server?.version ?? 0 });
         dispatch({ type: "saved", draft: res.draft, sent: [] });
         qc.setQueryData(sk.draft(termId, kind), res.draft);
         store.getState().setPrecheck(res.precheck);
@@ -56,7 +56,7 @@ export function useApplyFix() {
             store.getState().setPrecheck(p);
             const again = p.items.find((x) => x.id === item.id);
             if (again) {
-              const r = await api.studio.applyFix(termId, kind, item.id, fix.option);
+              const r = await api.studio.applyFix(termId, kind, item.id, fix.option, { version: p.version });
               dispatch({ type: "saved", draft: r.draft, sent: [] });
               store.getState().setPrecheck(r.precheck);
               await refresh();

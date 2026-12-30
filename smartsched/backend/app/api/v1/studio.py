@@ -232,9 +232,9 @@ async def studio_precheck_fix(
     if_match: str | None = Header(default=None),
 ) -> dict[str, Any]:
     """Apply one fix option of a pre-check item **into the draft only** (exclusion, draft pin/override,
-    per-draft rule switch, built-in switch for ADMIN), then re-run the pre-check. ``version`` / ``If-Match``
-    guard against a draft changed meanwhile (409). ``write_through`` + ``confirm`` write class / exam edits
-    into the term's data instead (never unlocking a LOCKED class term-wide)."""
+    per-draft rule switch, built-in switch for ADMIN), then re-run the pre-check. ``version`` / ``If-Match`` is
+    required (428) and guards against a draft changed meanwhile (409). ``write_through`` + ``confirm`` write
+    class / exam edits into the term's data instead (never unlocking a LOCKED class term-wide)."""
     uid = user.id
     draft = await _draft(db, term_id, uid, kind)
     expected = body.version if body.version is not None else _etag(if_match)

@@ -134,12 +134,16 @@ async def test_m5_fix_stays_in_the_draft_and_write_through_needs_confirm(bahar):
     c, h = bahar.client, bahar.planner
     url = f"/api/v1/terms/{bahar.term_id}/studio/precheck/fix"
     phar, item, version = await _locked_small_item(bahar)
-    # stale If-Match -> 409; write-through without confirm -> 428
+    # no version -> 428 (L318); stale If-Match -> 409; write-through without confirm -> 428
+    r = await c.post(url, json={"item_id": item["id"], "option": "rooms"}, headers=h)
+    assert r.status_code == 428 and "version" in r.json()["detail"], r.text
     r = await c.post(
         url, json={"item_id": item["id"], "option": "rooms"}, headers={**h, "If-Match": f'"{version + 7}"'}
     )
     assert r.status_code == 409, r.text
-    r = await c.post(url, json={"item_id": item["id"], "option": "rooms", "write_through": True}, headers=h)
+    r = await c.post(
+        url, json={"item_id": item["id"], "option": "rooms", "write_through": True, "version": version}, headers=h
+    )
     assert r.status_code == 428
     # another planner's draft is not affected by a draft-only fix
     r = await c.post(url, json={"item_id": item["id"], "option": "rooms", "version": version}, headers=h)
@@ -155,10 +159,12 @@ async def test_m5_fix_stays_in_the_draft_and_write_through_needs_confirm(bahar):
 async def test_m5_confirmed_write_through_never_unlocks(bahar):
     c, h = bahar.client, bahar.planner
     url = f"/api/v1/terms/{bahar.term_id}/studio/precheck/fix"
-    phar, item, _ = await _locked_small_item(bahar)
+    phar, item, version = await _locked_small_item(bahar)
     rooms = next(f for f in item["fixes"] if f["option"] == "rooms")["action"]["payload"]["patch"]["requested_room_ids"]
     r = await c.post(
-        url, json={"item_id": item["id"], "option": "rooms", "write_through": True, "confirm": True}, headers=h
+        url,
+        json={"item_id": item["id"], "option": "rooms", "version": version, "write_through": True, "confirm": True},
+        headers=h,
     )
     assert r.status_code == 200, r.text
     assert r.json()["applied"]["scope"] == "term"

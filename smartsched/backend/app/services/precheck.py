@@ -853,7 +853,9 @@ async def apply_fix(
     requests are not touched. ``write_through`` (with ``confirm``) writes class / exam edits into the term
     data instead (with an imported snapshot, so "revert" works); a planner's LOCK is never downgraded
     term-wide - unlocking always stays a draft override."""
-    if expected_version is not None and expected_version != draft.version:
+    if expected_version is None:
+        raise st.StudioError(428, "version (or If-Match) is required")
+    if expected_version != draft.version:
         raise st.StudioError(409, {"message": "the draft changed since the pre-check was run", "current": None})
     if write_through and not confirm:
         raise st.StudioError(428, "write_through changes the term's data for everyone: send confirm=true")
