@@ -10,11 +10,11 @@ import httpx
 import pytest
 from app.core import db as dbmod
 from app.core import rls
-from app.models import AuditEvent, CalendarCleanup
+from app.models import AuditEvent, CalendarCleanup, CalendarConnection, CalendarEventLink
 from app.models.base import utcnow
 from app.services import calendar_connectors as svc
 from app.workers import integrations as worker
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
 
 from tests.crbs_env import env  # noqa: F401
 from tests.integrations_support import client_factory
@@ -169,3 +169,16 @@ async def test_a_released_savepoint_does_not_start_the_work_before_the_commit(se
     await session.rollback()
     await session.commit()
     assert kicks == ["kick"]  # what was rolled back needs no drain
+
+
+async def test_a_full_sync_pushes_its_bookings_in_the_same_run(env, monkeypatch):  # noqa: F811
+    """Its booking jobs are due a moment after the pass started: they waited for the timer (or for luck)."""
+    fake, uid, _ = await _google_connected(env, monkeypatch, "ismail.isik@uni.edu.tr", "İsmail Işık")
+    async with dbmod.get_session_factory()() as s:
+        conn = (await s.scalars(select(CalendarConnection).where(CalendarConnection.user_id == uid))).one()
+        await s.execute(delete(CalendarEventLink).where(CalendarEventLink.connection_id == conn.id))
+        fake.events.clear()
+        assert await svc.queue_full_sync(s, conn) == 1
+        await s.commit()
+    await worker.wait_idle()
+    assert len(fake.events) == 1

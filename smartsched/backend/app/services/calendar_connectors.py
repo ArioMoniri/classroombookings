@@ -1831,9 +1831,9 @@ async def drain_due(now: datetime, limit: int) -> int:
                 await session.commit()
                 done += 1
     if done:
-        # a full sync may have queued booking jobs: run them in this pass too
+        # a full sync may have queued booking jobs, due after this pass started: run them now, not at the next timer
         async with factory() as session:
-            more = (await session.execute(worker.due(CalendarSyncJob, now).limit(1))).first()
+            more = (await session.execute(worker.due(CalendarSyncJob, max(now, utcnow())).limit(1))).first()
         if more is not None:
             worker.schedule_drain()
     return done
