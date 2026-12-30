@@ -16,10 +16,10 @@ const room = (id: number, code: string, capacity: number): Room => ({ id, buildi
 const cls = (id: number, code: string, enrolment: number, day: number, time: string): ClassRow =>
   ({ id, kind: "COURSE", course_code: code, course_name: code, section_label: "1", program_name: "Hemşirelik", class_years: [], days: [day], day, start_period: 1, end_period: 2, time_label: time, weeks: [], enrolment, needs_room: true, is_evening: false, flexible_day: false, requested_room_ids: [], requested_room_codes: [] }) as unknown as ClassRow;
 
-function wrap(ui: React.ReactNode, classes: ClassRow[]) {
+function wrap(ui: React.ReactNode, classes: ClassRow[] | undefined, classesError = false) {
   return render(
     <I18nProvider initialLocale="tr">
-      <StudioDataContext.Provider value={{ rooms: [room(1, "B 201", 30), room(2, "C 403", 120)], classes, termWeeks: [], sentence: fallbackSentence, advanced: false }}>{ui}</StudioDataContext.Provider>
+      <StudioDataContext.Provider value={{ rooms: [room(1, "B 201", 30), room(2, "C 403", 120)], classes, classesError, termWeeks: [], sentence: fallbackSentence, advanced: false }}>{ui}</StudioDataContext.Provider>
     </I18nProvider>,
   );
 }
@@ -46,6 +46,16 @@ describe("T-R2-30: capacity in the pin template and the move dialog", () => {
     wrap(<SlotEditor field={{ name: "course", type: "courses", param: "event_ids", required: true }} value={[]} onChange={() => undefined} />, classes);
     expect(screen.getByTestId("course-option-521")).toHaveTextContent("Pzt 08:30–10:20");
     expect(screen.getByTestId("course-option-264")).toHaveTextContent("Çar 13:30–15:20");
+    expect(screen.queryByTestId("course-options-note")).toBeNull();
+  });
+
+  it.each([
+    ["is loading", undefined, false, "Yükleniyor…"],
+    ["could not be loaded", undefined, true, "Ders listesi yüklenemedi."],
+    ["has no match", [], false, "Eşleşen ders yok."],
+  ] as const)("the course picker says so when the class list %s", (_when, classes, failed, text) => {
+    wrap(<SlotEditor field={{ name: "course", type: "courses", param: "event_ids", required: true }} value={[]} onChange={() => undefined} />, classes ? [...classes] : undefined, failed);
+    expect(screen.getByTestId("course-options-note")).toHaveTextContent(text);
   });
 
   it("a too-small target room is a hard issue of the move", () => {

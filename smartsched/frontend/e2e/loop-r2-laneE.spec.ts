@@ -21,7 +21,7 @@
  *     npx playwright test e2e/loop-r2-laneE.spec.ts
  */
 import { expect, request as pwRequest, test, type APIRequestContext, type Page } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, login, settled } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, explained, login, settled } from "./helpers";
 import { pinLanguage } from "./language";
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
@@ -266,7 +266,17 @@ test("T-R2-30 · the pin template marks 'sığmaz' for B 201 with ING 302 and of
   const courseBox = page.locator('[data-testid="rule-builder"] input[aria-label="Ara: Ders"]');
   await courseBox.fill("ING 302");
   const course = page.locator('[data-testid^="course-option-"]').first();
-  await expect(course).toContainText(/P\d|\d\d:\d\d/);
+  await explained(
+    page,
+    () => expect(course).toContainText(/P\d|\d\d:\d\d/),
+    async () => ({
+      wantTerm: ctx.bahar.id,
+      shownTerm: await page.evaluate(() => (JSON.parse(localStorage.getItem("smartsched.ui") ?? "{}") as { state?: { termId?: number } }).state?.termId ?? -1),
+      builders: await page.getByTestId("rule-builder").count(),
+      options: await page.locator('[data-testid^="course-option-"]').count(),
+      note: (await page.getByTestId("course-options-note").allInnerTexts()).join(),
+    }),
+  );
   await course.locator("input").check();
   // the room: B 201 (30 seats) → sığmaz
   const roomBox = page.locator('[data-testid="rule-builder"] input[aria-label="Ara: Derslik"]');
@@ -425,6 +435,9 @@ test("T-R2-28 · /classes on the phone is M-02 clean; at 1440 the second Tab rea
 test("T-R2-29 · Studio steps 2–3 and the solver tab on the phone: M-02 clean, 16 px inputs, real default weights under Ağırlık", async ({ browser }) => {
   const phoneCtx = await browser.newContext(PHONE);
   const phone = await phoneCtx.newPage();
+  // the term's draft was left on another step: choosing the term here must not carry the person there
+  const left = await call<{ version: number }>("GET", `/terms/${ctx.bahar.id}/studio?kind=COURSE`);
+  expect((await call("PUT", `/terms/${ctx.bahar.id}/studio`, { version: left.body.version, kind: "COURSE", last_step: "rules" })).status).toBe(200);
   await login(phone);
   await phone.goto("/generate");
   await phone.getByTestId("scope-step").waitFor({ timeout: 60_000 });

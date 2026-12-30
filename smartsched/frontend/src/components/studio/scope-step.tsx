@@ -28,7 +28,8 @@ export function nextWeeks(chosen: number[], i: number, additive: boolean): numbe
   return chosen.includes(i) ? chosen.filter((x) => x !== i) : [...chosen, i].sort((a, b) => a - b);
 }
 
-export function ScopeStep({ onKind }: { onKind: (k: "COURSE" | "EXAM") => void }) {
+/** `onTerm`: called before the term changes, so the page stays on this step (the other term's draft remembers its own). */
+export function ScopeStep({ onKind, onTerm }: { onKind: (k: "COURSE" | "EXAM") => void; onTerm: () => void }) {
   const { t, n, locale } = useI18n();
   const { terms } = useActiveTerm();
   const setTermId = useUiStore((s) => s.setTermId);
@@ -85,6 +86,7 @@ export function ScopeStep({ onKind }: { onKind: (k: "COURSE" | "EXAM") => void }
             defaultKind={kind === "EXAM" ? "FINAL" : "REGULAR"}
             data-testid="scope-term"
             onChange={(id) => {
+              onTerm();
               setTermId(id);
               toast(t("nav.switched", { term: terms.find((x) => x.id === id)?.name ?? "" }));
             }}
