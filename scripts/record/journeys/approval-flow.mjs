@@ -6,7 +6,7 @@
 // Changing user happens off camera (Recorder.cut); the captions say whose screen it is.
 import { api, cancelMine, dayGrid, freeRun, nextTeachingDay, slotKey, switchUser, tr } from "./_shared.mjs";
 
-export const STAFF = { username: "akademik.personel", email: "akademik.personel@smartsched.local", firstname: "Akademik", lastname: "Personel", password: "Akademik-2026!" };
+export const STAFF = { username: "akademik.personel", email: "akademik.personel@smartsched.local", firstname: "Akademik", lastname: "Personel", password: "Yesil-Kapi-2026!" };
 
 export default {
   id: "approval-flow",
