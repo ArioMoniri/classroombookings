@@ -248,7 +248,7 @@ function SheetDescription({
   return (
     <SheetPrimitive.Description
       data-slot="sheet-description"
-      className={cn("type-callout leading-[18px] text-label-2", className)}
+      className={cn("type-callout leading-[1.125rem] text-label-2", className)}
       {...props}
     />
   )

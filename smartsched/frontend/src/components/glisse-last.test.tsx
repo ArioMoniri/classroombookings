@@ -63,3 +63,29 @@ describe("one place, one number format, one surface", () => {
     expect(cal.slice(cal.indexOf(".dark {"))).toMatch(/--cal-canvas: var\(--mat-regular-solid\)/);
   });
 });
+
+describe("200 % text on a phone (glisse last pass 2)", () => {
+  it("the bell's count is capped, so it never covers the bell", () => {
+    const bell = src("components/notifications/notification-bell.tsx");
+    expect(bell).toContain("min-w-[min(1rem,20px)]");
+    expect(bell).toContain("leading-[min(1rem,20px)]");
+  });
+
+  it("a tab's badge stays in its own column in a narrow bar", () => {
+    expect(src("components/shell/tab-bar.tsx")).toMatch(/BADGE_NARROW = "@max-\[18rem\]:right-0 .*@max-\[18rem\]:translate-x-0/);
+  });
+
+  it("the date chip gives its glyph's room to the date", () => {
+    expect(src("components/bookings/date-picker.tsx")).toContain("max-[18rem]:hidden @max-[16rem]/controls:hidden");
+    expect(src("components/bookings/bookings-view.tsx")).toContain('compact && "@container/controls"');
+  });
+
+  it("the floating actions fit one row: a 44 px target and the tab's short word", () => {
+    expect(src("components/admin/kit.tsx")).toContain("max-[18rem]:[&_[data-slot=button]]:min-h-[44px]");
+    expect(src("components/bookings/bookings-view.tsx")).toContain('<span className="hidden max-[18rem]:inline">{t("nav.tab.reserve")}</span>');
+  });
+
+  it("descriptions keep a line height that grows with the text", () => {
+    for (const f of ["dialog", "sheet", "empty-state"]) expect(src(`components/ui/${f}.tsx`)).not.toMatch(/leading-\[\d+px\]/);
+  });
+});

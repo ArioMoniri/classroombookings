@@ -611,7 +611,9 @@ export function BookingsView() {
             {caps.single ? (
               <Button size="sm" render={<Link href={g ? `/reserve?date=${display === "day" ? g.date : (g.dates[0]?.date ?? g.date)}` : "/reserve"} />} nativeButton={false} data-testid="bookings-quick-reserve">
                 <Zap aria-hidden />
-                {t("quickReserve.title")}
+                {/* at 150 % text and more the short word of the tab, so both actions fit one row */}
+                <span className="max-[18rem]:hidden">{t("quickReserve.title")}</span>
+                <span className="hidden max-[18rem]:inline">{t("nav.tab.reserve")}</span>
               </Button>
             ) : null}
             {/* T1: the same day in "Find a room" (wave 1) */}
@@ -633,7 +635,7 @@ export function BookingsView() {
       {/* one row: the time and the view in the capsule, the block tabs beside it (they scroll sideways when the row is
           short). Below lg the capsule is alone and tint-only: the page keeps two blurred bars (blur-budget.ts).
           It rests under the top bar: at top-2 it covered the search and the notifications of a scrolled page */}
-      <div className="sticky top-[calc(var(--shell-top-h)+0.25rem)] z-30 flex min-w-0 items-center gap-3 print:static" data-testid="bookings-controls">
+      <div className={cn("sticky top-[calc(var(--shell-top-h)+0.25rem)] z-30 flex min-w-0 items-center gap-3 print:static", compact && "@container/controls")} data-testid="bookings-controls">
         {compact ? (
           <Toolbar placement="inline" data-print-hide className={cn("h-auto w-full flex-nowrap gap-1 p-1", TINT_ONLY_OVER_CONTENT)} aria-label={t("crbs.toolbar.label")} data-testid="bookings-toolbar">
             {navPrev}
@@ -649,7 +651,7 @@ export function BookingsView() {
               <SlidersHorizontal aria-hidden />
               {/* E2EB-F09: at 320 px the label took the date chip's room ("2."); below 22.5rem it is icon-only, the
                   name stays for screen readers */}
-              <span className="max-[22.5rem]:sr-only">{activeFilters ? t("reserve.filters.openCount", { n: activeFilters }) : t("reserve.filters.open")}</span>
+              <span className="max-[22.5rem]:sr-only @max-[20.5rem]/controls:sr-only">{activeFilters ? t("reserve.filters.openCount", { n: activeFilters }) : t("reserve.filters.open")}</span>
             </ToolbarButton>
           </Toolbar>
         ) : (

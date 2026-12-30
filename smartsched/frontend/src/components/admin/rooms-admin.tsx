@@ -445,12 +445,15 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
             ))}
           </SelectField>
         </Field>
-        <Field label={t("admingaps.rooms.capacity")} htmlFor="rm-new-cap">
-          <Input id="rm-new-cap" type="number" min={0} inputMode="numeric" value={f.capacity} onChange={(e) => set("capacity", e.target.value)} data-testid="room-new-capacity" />
-        </Field>
-        <Field label={t("crbs.rooms.examCapacity")} htmlFor="rm-new-exam" hint={t("crbs.rooms.examCapacityNewHint")}>
-          <Input id="rm-new-exam" type="number" min={0} inputMode="numeric" value={f.exam_capacity} onChange={(e) => set("exam_capacity", e.target.value)} data-testid="room-new-exam-capacity" />
-        </Field>
+        {/* a phone shows the two numbers side by side: the form fits without the footer standing on its last switch */}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3 sm:contents">
+          <Field label={t("admingaps.rooms.capacity")} htmlFor="rm-new-cap">
+            <Input id="rm-new-cap" type="number" min={0} inputMode="numeric" value={f.capacity} onChange={(e) => set("capacity", e.target.value)} data-testid="room-new-capacity" />
+          </Field>
+          <Field label={t("crbs.rooms.examCapacity")} htmlFor="rm-new-exam" hint={t("crbs.rooms.examCapacityNewHint")}>
+            <Input id="rm-new-exam" type="number" min={0} inputMode="numeric" value={f.exam_capacity} onChange={(e) => set("exam_capacity", e.target.value)} data-testid="room-new-exam-capacity" />
+          </Field>
+        </div>
       </div>
       <label className="flex items-center justify-between gap-3 type-callout text-label-1">
         {t("crbs.rooms.bookable")}

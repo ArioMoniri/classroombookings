@@ -102,7 +102,10 @@ function TabLabel({ children }: { children: string }) {
   );
 }
 /** the glyph box: 20 px icons (tokens §A3) on one line for every tab, the detached search included */
-const ICON = "relative flex [&_svg]:size-5 [&_svg]:stroke-[1.75]";
+const ICON = "relative flex [&_svg]:size-5 @max-[18rem]:[&_svg]:size-[min(1.25rem,30px)] [&_svg]:stroke-[1.75]";
+/** glisse last pass 2: at 200 % text a column is 66 px and "99+" lay over the next tab's icon. In a bar that narrow the
+ *  badge keeps to its own column (at its end) and grows no further than the label does. */
+const BADGE_NARROW = "@max-[18rem]:right-0 @max-[18rem]:h-auto @max-[18rem]:min-w-0 @max-[18rem]:translate-x-0 @max-[18rem]:px-[5px] @max-[18rem]:text-[min(0.6875rem,3.8cqi)] @max-[18rem]:leading-[1.3]";
 /** routes whose screen carries its own bottom bar (studio-bottom-bar, the wizard's step capsule) */
 const OWN_BOTTOM_BAR = ["/generate", "/programs/new"] as const;
 export const hasOwnBottomBar = (pathname: string | null) => !!pathname && OWN_BOTTOM_BAR.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -146,7 +149,7 @@ export function TabBar() {
           // after the label in the DOM (innerText starts with the label), drawn from the glyph's right edge outwards: its
           // right edge sits 8 px right of the centre and translate-x-full moves it out, so it touches the 20 px glyph's
           // corner instead of covering it ("99+" hid the inbox), over a ring of the bar's material
-          <span aria-hidden className="absolute top-0.5 right-[calc(50%-0.5rem)] h-4 min-w-5 translate-x-full rounded-full bg-status-warning px-1 text-center type-caption leading-4 font-semibold text-status-warning-fg tnum ring-2 ring-(--mat-chrome-solid)" data-testid="tab-badge">
+          <span aria-hidden className={cn("absolute top-0.5 right-[calc(50%-0.5rem)] h-4 min-w-5 translate-x-full rounded-full bg-status-warning px-1 text-center type-caption leading-4 font-semibold text-status-warning-fg tnum ring-2 ring-(--mat-chrome-solid)", BADGE_NARROW)} data-testid="tab-badge">
             {extra.count > 99 ? "99+" : extra.count}
           </span>
         ) : null}

@@ -131,7 +131,7 @@ describe("the bell below md (T-R1-04)", () => {
     wrap(<NotificationBell />);
     const bell = screen.getByTestId("notification-bell");
     await waitFor(() => expect(screen.getByTestId("notification-count")).toHaveTextContent("1"));
-    expect(screen.getByTestId("notification-count")).toHaveClass("text-[11px]");
+    expect(screen.getByTestId("notification-count")).toHaveClass("text-[min(0.6875rem,13px)]");
     await userEvent.click(bell);
     const panel = await screen.findByTestId("notification-panel");
     expect(panel).toHaveAttribute("data-variant", "sheet");

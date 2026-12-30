@@ -26,6 +26,8 @@ import { useT } from "@/lib/i18n/provider";
  *  the squircle factor). */
 export const pageActionsCapsule = cn(
   "flex flex-wrap items-center gap-2 max-lg:fixed max-lg:inset-x-4 max-lg:bottom-[calc(var(--shell-bottom-h)+0.75rem)] max-lg:z-20 max-lg:ml-auto max-lg:w-fit max-lg:justify-end max-lg:rounded-3xl max-lg:glass-chrome max-lg:p-1.5 max-lg:shadow-elev-2",
+  // 150 % text and more: the 44 px target stays 44 px (it is 2.75rem), the words grow in it; two rows of 88 px covered the page
+  "max-[18rem]:[&_[data-slot=button]]:min-h-[44px] max-[18rem]:p-2 max-[18rem]:gap-2",
   TINT_ONLY_BELOW_LG,
 );
 
