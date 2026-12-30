@@ -218,7 +218,7 @@ async def transcribe(
     lang: str | None,
 ) -> dict[str, Any]:
     from app.ai.client import estimate_stt_cost
-    from app.core.db import get_session_factory
+    from app.core.db import get_session_factory, release
     from app.services import ai_usage as meter
     from app.services import kvkk
 
@@ -323,6 +323,7 @@ async def transcribe(
             ) from None
         vocabulary = await catalog_terms(session) if setup.settings["vocabulary"] == "catalog" else []
         timeout = float(setup.caps.get("timeout_s") or 60)
+        await release(session)  # the provider may take a minute; nothing below reads through this session
         # 8. the provider, one fallback
         result: Transcript | None = None
         served: Attempt | None = None

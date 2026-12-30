@@ -121,3 +121,22 @@ async def test_no_free_connection_is_a_503_that_names_the_holders(client, tmp_pa
         await b.close()
     assert dbmod.pool_holders() == "nobody"
     assert (await client.get("/api/v1/terms", headers=h)).status_code == 200
+
+
+async def test_pause_gives_the_connection_back_and_keeps_objects_and_unwritten_changes(client):  # noqa: F811
+    pool = dbmod.get_engine().pool
+    run_id, _job = await _rows()
+    async with dbmod.get_session_factory()() as s:
+        run = await s.get(ScheduleRun, run_id)
+        assert pool.checkedout() == 1  # type: ignore[attr-defined]
+        await dbmod.pause(s)
+        assert pool.checkedout() == 0 and run.stats == {"progress": 10}  # type: ignore[attr-defined]
+        run.stats = {"progress": 20}
+        await dbmod.pause(s)  # nothing may be stored before the caller says so
+        assert s.dirty and (await _stats(run_id)) == {"progress": 10}
+
+
+async def _stats(run_id: int) -> Any:
+    async with dbmod.get_session_factory()() as s:
+        run = await s.get(ScheduleRun, run_id)
+        return run.stats if run else None

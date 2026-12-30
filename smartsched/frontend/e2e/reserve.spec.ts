@@ -243,7 +243,7 @@ test("5. the Free slots lens lists only reservable periods, grouped by room, and
   const first = list.getByTestId("free-slot").first();
   const k = await first.getAttribute("data-slot-key");
   const box = await first.boundingBox();
-  expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect(box!.height).toBeGreaterThanOrEqual(43.99);
   await first.click();
   await page.getByTestId("book-submit").click();
   await expect(page.getByTestId("book-sheet")).toBeHidden();

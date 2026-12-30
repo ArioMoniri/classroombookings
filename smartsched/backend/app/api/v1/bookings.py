@@ -352,6 +352,7 @@ async def slot_display(db: DB) -> dict[str, Any]:
     out["first_period"], out["last_period"] = first, last
     out["hide_short"] = bool(raw.get("hide_short"))
     out["hide_weekend"] = bool(raw.get("hide_weekend"))
+    out["user_override"] = bool(raw.get("user_override"))
     view = str(raw.get("default_view_desktop") or "").strip().lower()
     out["default_view_desktop"] = view if view in _DESKTOP_VIEWS else None  # None: the organisation's display type
     out["min_length"] = _int_in(raw.get("min_length"), 1, _LENGTH_MAX, 1)

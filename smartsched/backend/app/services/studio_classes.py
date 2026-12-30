@@ -1,11 +1,14 @@
 """Studio class list (step 2): filtered rows with draft state, bulk edits with an imported snapshot, revert.
 
-Edits write through to ``meeting_requests`` / ``sections`` (so the inbox, grid and studio agree). Before
-the first studio edit of a row the current (imported) values are captured in ``imported_snapshots``
-(``entity`` = ``meeting`` / ``section``); ``changed_fields`` compares against it and ``revert`` restores
-it. A snapshot whose ``fingerprint`` (hash of the imported source row) no longer matches - the planning
+Edits write through to ``meeting_requests`` / ``sections`` (so the inbox, grid and studio agree). The imported
+values of a row are kept in ``imported_snapshots`` (``entity`` = ``meeting`` / ``section`` / ``exam``), written by
+the import itself; ``changed_fields`` compares against it and ``revert`` restores it. A row imported before the
+imports wrote it, or typed by hand, gets its snapshot right before the first studio edit (:func:`ensure_snapshots`).
+A snapshot whose ``fingerprint`` (hash of the imported source row) no longer matches - the planning
 list was re-imported with different content - is stale: it is ignored and replaced on the next edit.
-Edits made outside the studio before the first studio edit count as "imported" (lazy capture).
+
+Exams are listed with what differs from the exam list (an enrolment or room count changed in the chat or by a fix) and
+can be reverted; their date, time and rooms are not edited here.
 """
 
 from __future__ import annotations
@@ -29,8 +32,10 @@ from app.importers.identity import (
     SECTION_FIELDS,
     expand_coupled,
     meeting_snapshot_fp,
+    meeting_snapshot_values,
     plain,
     section_snapshot_fp,
+    section_snapshot_values,
 )
 from app.importers.normalize import PERIODS, tr_casefold, tr_upper
 from app.models import (
@@ -52,6 +57,8 @@ from app.services import room_needs
 from app.services import studio as st
 
 EDITABLE = (*SECTION_FIELDS, *MEETING_FIELDS)
+#: what the chat and the pre-check fixes change on an exam
+EXAM_FIELDS = ("enrolment", "requested_room_count")
 
 
 def _would_be(mr: MeetingRequest, w: dict[str, Any]) -> Any:
@@ -107,8 +114,8 @@ def meeting_fp(mr: Any) -> str:
 
 @dataclass
 class Snapshots:
-    meetings: dict[int, ImportedSnapshot]
-    sections: dict[int, ImportedSnapshot]
+    meetings: dict[int, Any]  # an ImportedSnapshot or its values and fingerprint (_snapshot_rows)
+    sections: dict[int, Any]
 
 
 async def load_snapshots(session: AsyncSession, meetings: Iterable[MeetingRequest]) -> Snapshots:
@@ -160,6 +167,23 @@ def changed_fields(mr: Any, snaps: Snapshots) -> list[dict[str, Any]]:
     return out
 
 
+async def exam_changes(session: AsyncSession, exams: Iterable[ExamRequest]) -> dict[int, list[dict[str, Any]]]:
+    """Exam id -> what differs from the exam list (exams that do not differ are left out)."""
+    by_id = {ex.id: ex for ex in exams}
+    out: dict[int, list[dict[str, Any]]] = {}
+    snaps = select(ImportedSnapshot).where(ImportedSnapshot.entity == "exam", ImportedSnapshot.entity_id.in_(by_id))
+    for snap in (await session.execute(snaps)).scalars() if by_id else ():
+        ex, values = by_id[snap.entity_id], snap.values or {}
+        diff = [
+            {"field": f, "imported": values[f], "current": _plain(getattr(ex, f))}
+            for f in EXAM_FIELDS
+            if f in values and _plain(getattr(ex, f)) != values[f]
+        ]
+        if diff:
+            out[ex.id] = diff
+    return out
+
+
 async def ensure_snapshots(session: AsyncSession, mr: MeetingRequest, snaps: Snapshots) -> None:
     """Capture the pre-edit values of ``mr`` and its section once (lazily, before the first edit). An
     existing valid snapshot is kept; a stale one (re-imported source row) is replaced."""
@@ -177,7 +201,7 @@ async def ensure_snapshots(session: AsyncSession, mr: MeetingRequest, snaps: Sna
             row = ImportedSnapshot(entity="section", entity_id=sec.id)
             session.add(row)
         if row.fingerprint != fp or not row.values:
-            row.values, row.fingerprint = {f: _plain(getattr(sec, f)) for f in SECTION_FIELDS}, fp
+            row.values, row.fingerprint = section_snapshot_values(sec), fp
         snaps.sections[sec.id] = row
     if mr.id not in snaps.meetings:
         fp = meeting_fp(mr)
@@ -192,10 +216,7 @@ async def ensure_snapshots(session: AsyncSession, mr: MeetingRequest, snaps: Sna
             mrow = ImportedSnapshot(entity="meeting", entity_id=mr.id)
             session.add(mrow)
         if mrow.fingerprint != fp or not mrow.values:
-            values = {f: _plain(getattr(mr, f)) for f in MEETING_FIELDS}
-            values["_start_time"] = _plain(mr.start_time)
-            values["_end_time"] = _plain(mr.end_time)
-            mrow.values, mrow.fingerprint = values, fp
+            mrow.values, mrow.fingerprint = meeting_snapshot_values(mr), fp
         snaps.meetings[mr.id] = mrow
 
 
@@ -233,12 +254,19 @@ _MEETING_COLUMNS = tuple(
 _SECTION_COLUMNS = ("id", "program_id", "label", "class_year", "class_years", "enrolment", "mode", "source_key")
 
 
+async def _snapshot_rows(session: AsyncSession, entity: str, ids: Any) -> dict[int, Any]:
+    q = select(ImportedSnapshot.entity_id, ImportedSnapshot.values, ImportedSnapshot.fingerprint).where(
+        ImportedSnapshot.entity == entity, ImportedSnapshot.entity_id.in_(ids)
+    )
+    return {i: SimpleNamespace(values=values, fingerprint=fp) for i, values, fp in await session.execute(q)}
+
+
 async def _list_meetings(session: AsyncSession, term_id: int) -> tuple[list[Any], Snapshots]:
     """Every class of the term with the attributes a list row reads, and its valid snapshots.
 
     Plain column rows, not ORM objects: a term has 1,500 classes with 4,500 related objects, and building those took
     longer than everything else in the request. The imported source row (the largest column) is read only for the
-    few sections with a snapshot, whose fingerprint needs it. Read only: nothing here may be edited."""
+    few sections that differ from their snapshot, whose fingerprint needs it. Read only: nothing here may be edited."""
     here = select(Section.id).where(Section.term_id == term_id)
     courses = {
         r.id: r
@@ -286,29 +314,11 @@ async def _list_meetings(session: AsyncSession, term_id: int) -> tuple[list[Any]
     ]
     by_id = {m.id: m for m in meetings}
     of_term = select(MeetingRequest.id).where(MeetingRequest.section_id.in_(here))
-    ms = {
-        s.entity_id: s
-        for s in (
-            await session.execute(
-                select(ImportedSnapshot).where(
-                    ImportedSnapshot.entity == "meeting", ImportedSnapshot.entity_id.in_(of_term)
-                )
-            )
-        ).scalars()
-        if s.entity_id in by_id
-    }
-    ss = {
-        s.entity_id: s
-        for s in (
-            await session.execute(
-                select(ImportedSnapshot).where(
-                    ImportedSnapshot.entity == "section", ImportedSnapshot.entity_id.in_(here)
-                )
-            )
-        ).scalars()
-        if s.entity_id in sections
-    }
-    edited = {*ss, *(by_id[i].section_id for i in ms)}
+    ms, ss = await _snapshot_rows(session, "meeting", of_term), await _snapshot_rows(session, "section", here)
+    # every imported class has a snapshot; whether it is still the file's row matters only where something differs
+    edited = {m.section_id for m in meetings if changed_fields(m, Snapshots(ms, ss))}
+    ms = {k: v for k, v in ms.items() if k in by_id and by_id[k].section_id in edited}
+    ss = {k: v for k, v in ss.items() if k in edited}
     for part in batched(sorted(edited), 500):
         for i, row in await session.execute(select(Section.id, Section.source_row).where(Section.id.in_(part))):
             sections[i].source_row = row
@@ -499,6 +509,7 @@ async def _exam_page(
     excluded = {int(i) for i in draft.excluded_event_ids or []}
     pinned = st.placement_pin_ids(draft.pins)
     rules = await rule_matches(session, draft)
+    changes = await exam_changes(session, exams)
     rows: list[dict[str, Any]] = []
     for ex in exams:
         prog = ex.program
@@ -539,7 +550,7 @@ async def _exam_page(
                 "included": ex.id not in excluded,
                 "schedulable": bool(ex.needs_room and ex.date and ex.start_period and ex.end_period),
                 "pinned": ex.id in pinned,
-                "changed_fields": [],
+                "changed_fields": changes.get(ex.id, []),
                 "rule_ids": sorted(cid for cid, ids in rules.items() if ex.id in ids),
             }
         )
@@ -547,7 +558,7 @@ async def _exam_page(
         "total": len(rows),
         "in_plan": sum(1 for r in rows if r["included"] and r["schedulable"]),
         "left_out": sum(1 for r in rows if not r["included"]),
-        "changed": 0,
+        "changed": len(changes),
         "pinned": sum(1 for r in rows if r["pinned"]),
         "locked": sum(1 for r in rows if r["locked"]),
         "needs_review": sum(1 for r in rows if r["status"] == "NEEDS_REVIEW"),
@@ -790,6 +801,27 @@ async def rows_for(session: AsyncSession, ids: list[int], user: User) -> list[di
     return [_meeting_row(meetings[i], rooms, excluded, pinned, snaps, {}) for i in ids if i in meetings]
 
 
+async def revert_exams(
+    session: AsyncSession, ids: list[int], fields: list[str] | None, user: User
+) -> list[dict[str, Any]]:
+    """The exam list's values again (:data:`EXAM_FIELDS`)."""
+    if bad := [f for f in fields or [] if f not in EXAM_FIELDS]:
+        raise st.StudioError(422, f"unknown field(s) {bad}; revertable: {list(EXAM_FIELDS)}")
+    exams = {ex.id: ex for ex in (await session.execute(select(ExamRequest).where(ExamRequest.id.in_(ids)))).scalars()}
+    if missing := [i for i in ids if i not in exams]:
+        raise st.StudioError(404, f"exam request(s) not found: {missing}")
+    for eid, diff in (await exam_changes(session, exams.values())).items():
+        for d in diff:
+            if fields is None or d["field"] in fields:
+                setattr(exams[eid], d["field"], d["imported"])
+    await session.commit()
+    draft = await st.get_draft(session, exams[ids[0]].term_id, user.id, "EXAM") if ids else None
+    if draft is None:
+        return []
+    page = await _exam_page(session, draft, ClassFilters(ids=ids), limit=len(ids), offset=0)
+    return list(page["items"])
+
+
 async def revert(session: AsyncSession, ids: list[int], fields: list[str] | None, user: User) -> list[dict[str, Any]]:
     if fields is not None:
         bad = [f for f in fields if f not in EDITABLE]
@@ -844,5 +876,6 @@ __all__ = [
     "class_page",
     "fold",
     "revert",
+    "revert_exams",
     "rule_matches",
 ]

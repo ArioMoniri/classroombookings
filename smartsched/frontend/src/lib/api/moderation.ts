@@ -280,6 +280,9 @@ export const DiffOut = z.object({
 });
 export type DiffOut = z.infer<typeof DiffOut>;
 
+const PriorityItem = z.object({ request_id: z.number(), priority: z.union([z.number(), z.string()]).nullable() });
+export type PriorityItem = z.infer<typeof PriorityItem>;
+export const BulkPriorityOut = z.object({ changed: z.number(), previous: z.array(PriorityItem) });
 export const PriorityOut = z.object({ priority: z.number().nullable(), previous: z.number().nullable() }).passthrough();
 
 export type Subject = "person" | "program";
@@ -435,6 +438,8 @@ export const moderationApi = {
   matching: (termId: number, requestId: number, runId?: number | null) => request(`/terms/${termId}/moderation/matchings/${requestId}`, { query: { run_id: runId ?? undefined }, schema: MatchingDetail, silent: true }),
   setSectionPriority: (sectionId: number, priority: TierCode | null, note?: string) => request(`/moderation/sections/${sectionId}/priority`, { method: "PUT", body: { priority, note: note || null }, schema: PriorityOut }),
   setRequestPriority: (requestId: number, priority: TierCode | null, note?: string) => request(`/moderation/requests/${requestId}/priority`, { method: "PUT", body: { priority, note: note || null }, schema: PriorityOut }),
+  /** several requests in one step; `previous` of the answer sent back is the undo */
+  setRequestPriorities: (items: PriorityItem[]) => request("/moderation/priorities/bulk", { method: "POST", body: { items }, schema: BulkPriorityOut, silent: true }),
   setSubjectPriority: (subject: Subject, id: number, termId: number, priority: TierCode | null, note?: string) =>
     request(`/moderation/${subject === "person" ? "people" : "programs"}/${id}/priority`, { method: "PUT", body: { term_id: termId, priority, note: note || null }, schema: SubjectPriorityOut, silent: true }),
   priorities: (termId: number, subject?: Subject) => request(`/terms/${termId}/moderation/priorities`, { query: { subject }, schema: z.object({ term_id: z.number(), items: z.array(Override) }), silent: true }),

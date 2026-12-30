@@ -2,10 +2,12 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/lib/api/endpoints";
 import type { ClassRow } from "@/lib/api/studio-schemas";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { FixForEveryone } from "./fix-for-everyone";
 import { useHumanSummary } from "./generate-step";
+import { runOps, type Op } from "./studio-history";
 import { createStudioStore } from "./studio-store";
 
 const h = vi.hoisted(() => ({ studio: {} as Record<string, unknown>, edit: vi.fn() }));
@@ -33,6 +35,28 @@ describe("a fix for everyone", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Dönemin verisine yaz" }));
     expect(h.edit).toHaveBeenCalledExactlyOnceWith(rows, { enrolment: 40 }, "Kontenjanı 40 yap");
     await waitFor(() => expect(store.getState().fixOffer).toBeNull());
+  });
+});
+
+describe("an exam fix for everyone", () => {
+  it("writes each exam request once and its undo puts the old number of salons back", async () => {
+    const store = h.studio.store as ReturnType<typeof createStudioStore>;
+    const record = vi.fn();
+    h.studio.record = record;
+    const put = vi.spyOn(api.requests, "updateExam").mockResolvedValue({} as never);
+    render(<I18nProvider initialLocale="tr"><FixForEveryone /></I18nProvider>);
+    const exams = [{ id: 7, requested_room_count: 1 }, { id: 8 }] as ClassRow[];
+    act(() => store.setState({ fixOffer: { rows: exams, exam: { requested_room_count: 3 }, label: "En fazla 3 salon" } }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("2 sınav talebinin dönem verisi değişir");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Dönemin verisine yaz" }));
+    await waitFor(() => expect(store.getState().fixOffer).toBeNull());
+    expect(h.edit).not.toHaveBeenCalled();
+    expect(put.mock.calls).toEqual([[7, { requested_room_count: 3 }], [8, { requested_room_count: 3 }]]);
+    const [label, undo] = record.mock.calls[0] as [string, Op[]];
+    expect(label).toBe("En fazla 3 salon");
+    put.mockClear();
+    expect(await runOps(store, undo)).toEqual(["classes", "summary"]);
+    expect(put.mock.calls).toEqual([[7, { requested_room_count: 1 }], [8, { requested_room_count: null }]]);
   });
 });
 

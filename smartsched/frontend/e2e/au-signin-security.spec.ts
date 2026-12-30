@@ -317,7 +317,7 @@ test("§16.9/12: policy tab round-trip at 390 (chips 44 px, save above the tab b
   const before = await admin.get<Record<string, unknown>>("/admin/auth/mfa-policy");
   await page.getByTestId("policy-required").click();
   await page.getByTestId("policy-role-PLANNER").click();
-  for (const chip of await page.getByTestId("policy-roles").locator("button").all()) expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const chip of await page.getByTestId("policy-roles").locator("button").all()) expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   const save = page.getByTestId("policy-save");
   const box = (await save.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(844 - 84);

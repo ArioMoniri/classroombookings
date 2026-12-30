@@ -18,7 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -42,7 +42,7 @@ from app.models.base import utcnow
 from app.models.booking import BOOKED, CANCELLED, PENDING
 from app.models.catalog import Room
 from app.services import bookings as booking_svc
-from app.services import settings_service
+from app.services import settings_service, slot_labels
 from app.services.bookings_collation import tr_sort_key
 from app.services.bookings_export import IcsEvent, render_calendar
 from app.services.bookings_perms import Access
@@ -272,6 +272,7 @@ class EventView:
     description: str | None
     status: str  # CONFIRMED | TENTATIVE | CANCELLED
     fingerprint: str  # of the full content (independent of the viewer)
+    slot: str = ""  # how the period is named (app.services.slot_labels); "" = by its time only
 
 
 def _display(u: User | None) -> str | None:
@@ -294,6 +295,16 @@ class _Cache:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self._rows: dict[tuple[type, int], Any] = {}
+        self._slots: tuple[slot_labels.SlotNames, str] | None = None
+
+    async def slot(self, period: BookingPeriod) -> str:
+        """The period's name as the administrator wants slots named, in the organisation's language (a feed has
+        many readers)."""
+        if self._slots is None:
+            lang = str(await get_value(self.session, "org", "default_language") or "tr")
+            self._slots = (await slot_labels.load(self.session), lang)
+        names, lang = self._slots
+        return names.name(period, lang)
 
     async def get(self, model: type, key: int | None) -> Any:
         if key is None:
@@ -337,17 +348,19 @@ async def event_view(cache: _Cache, access: Access | None, b: Booking) -> EventV
         lines.append(_display(user) or "")
     if dep is not None:
         lines.append(dep.name)
+    slot = await cache.slot(period)
     return EventView(
         booking=b,
         room=room,
         period=period,
         start=start,
         end=end,
-        summary=f"{room.display_name} – {period.name}",
+        summary=f"{room.display_name} – {slot}" if slot else room.display_name,
         location=room.display_name,
         description="\n".join(x for x in lines if x) or None,
         status=status,
         fingerprint=fingerprint,
+        slot=slot,
     )
 
 
@@ -385,14 +398,43 @@ def merge_blocks(views: list[EventView]) -> list[EventView]:
                 period=first.period,
                 start=first.start,
                 end=final.end,
-                summary=f"{first.room.display_name} – {first.period.name}–{final.period.name}",
+                summary=f"{first.room.display_name} – {first.slot}–{final.slot}" if first.slot else first.summary,
                 location=first.location,
                 description="\n".join(notes) or None,
                 status=first.status,
                 fingerprint=hashlib.sha256("|".join(x.fingerprint for x in block).encode()).hexdigest(),
+                slot=first.slot,
             )
         )
     return sorted(out, key=lambda x: (x.start, x.booking.id))
+
+
+async def _booking_events(session: AsyncSession, views: list[EventView]) -> list[IcsEvent]:
+    revs = await revisions(session, views)
+    return [
+        IcsEvent(
+            uid=f"booking-{v.booking.id}@smartsched",
+            start=v.start,
+            end=v.end,
+            summary=v.summary,
+            location=v.location,
+            description=v.description,
+            status=v.status,
+            sequence=revs[v.booking.id][0],
+            last_modified=revs[v.booking.id][1],
+        )
+        for v in views
+    ]
+
+
+async def bookings_file(session: AsyncSession, rows: list[Booking]) -> str:
+    """These bookings as one calendar file with the UIDs of the feeds (a subscriber does not see them twice);
+    room, time and state only, without notes."""
+    cache = _Cache(session)
+    views = [v for v in [await event_view(cache, None, b) for b in rows] if v is not None]
+    events = await _booking_events(session, [replace(v, description=None) for v in merge_blocks(views)])
+    tz_name = str(await settings_service.get_value(session, "timezone") or "Europe/Istanbul")
+    return render_calendar("SmartSched", tz_name, events)
 
 
 async def revisions(session: AsyncSession, views: list[EventView]) -> dict[int, tuple[int, datetime]]:
@@ -570,21 +612,7 @@ async def build_feed(
             if view is not None:
                 views.append(view)
         views = merge_blocks(views)
-    revs = await revisions(session, views)
-    events = [
-        IcsEvent(
-            uid=f"booking-{v.booking.id}@smartsched",
-            start=v.start,
-            end=v.end,
-            summary=v.summary,
-            location=v.location,
-            description=v.description,
-            status=v.status,
-            sequence=revs[v.booking.id][0],
-            last_modified=revs[v.booking.id][1],
-        )
-        for v in views
-    ]
+    events = await _booking_events(session, views)
     if class_filter is not None:  # A-14 / CAL-01: the published classes
         rooms = {r.id: r for r in (await session.execute(select(Room))).scalars()}
         base, _ = await public_base(session)

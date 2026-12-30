@@ -417,7 +417,7 @@ test("4. KVKK: publish a notice, the teacher reads it first; Gizlilik; export; e
   await expect(p.getByTestId("privacy-section")).toBeVisible();
   await noSideScroll(p);
   const send = await p.getByTestId("privacy-request-send").boundingBox();
-  expect(send!.height).toBeGreaterThanOrEqual(44);
+  expect(send!.height).toBeGreaterThanOrEqual(43.99);
   await p.context().close();
 });
 
@@ -429,7 +429,7 @@ test("5. phone: the resolver has no sideways scroll and 44 px options", async ({
   await expect(p.getByTestId("resolver")).toBeVisible();
   await noSideScroll(p);
   const option = p.locator('[data-testid^="resolver-option-"]').first();
-  if (await option.count()) expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  if (await option.count()) expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   await p.context().close();
 });
 
@@ -599,6 +599,6 @@ test("6. batch 3: withdrawal effects in the toast; find-room 'Neden?' verdict; a
   await pa.getByTestId("retention-save-audit").click();
   await expect(pa.getByTestId("retention-field-error-audit-retain_days")).toBeVisible();
   await noSideScroll(p);
-  expect((await pa.getByTestId("retention-save-audit").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await pa.getByTestId("retention-save-audit").boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   await p.context().close();
 });

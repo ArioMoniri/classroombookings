@@ -45,6 +45,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "DELETE /api/v1/approval-rules/{rule_id}": (E, "app.api.v1.approvals"),
     "POST /api/v1/me/notifications/read": (N, "the user's own in-app notifications"),
     "PUT /api/v1/me/notification-preferences": (T, "Setting (user.<id>.notification_prefs)"),
+    "POST /api/v1/mail/off/{token}": (E, "app.services.mail_links"),
     # audit (P7)
     "POST /api/v1/audit/{event_id}/undo": (E, "app.services.bookings_undo"),
     # auth
@@ -241,6 +242,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     # moderation (P19-M1..M3)
     "PUT /api/v1/moderation/sections/{section_id}/priority": (E, "app.services.moderation"),
     "PUT /api/v1/moderation/requests/{request_id}/priority": (E, "app.services.moderation"),
+    "POST /api/v1/moderation/priorities/bulk": (E, "app.services.moderation"),
     "POST /api/v1/terms/{term_id}/moderation/resolve": (E, "app.services.moderation"),
     "PUT /api/v1/moderation/matchings/{request_id}": (E, "app.services.moderation"),
     # P19 backend gaps: person / programme priority (person.priority, program.priority with the term)

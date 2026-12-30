@@ -18,6 +18,8 @@ a stale answer is worse than a slow one.
 The build runs in a session of its own on the caller's connection: same transaction and row-level-security context,
 but an empty identity map, so an object the caller loaded earlier cannot hand old values to the build.
 
+:func:`reread` offers the same check to any other read-only result (the data-issues report of a run).
+
 The digest doubles as the data version of a stored pre-check (``studio_drafts.last_precheck["data"]``): readiness
 and fixes computed on other data are not used any more (ROADMAP MINOR 9).
 """
@@ -29,7 +31,7 @@ import copy
 import hashlib
 import json
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -44,6 +46,8 @@ from app.solver import model as sm
 MAX_ENTRIES = 8
 #: results derived from one input that are kept with it (one per draft snapshot)
 MAX_DERIVED = 16
+#: other read-only results kept per process (:func:`reread`)
+MAX_RESULTS = 8
 
 _Stmt = tuple[str, Any]
 
@@ -61,34 +65,38 @@ class BridgeInput:
 
 
 @dataclass
-class _Entry:
+class _Entry[T]:
     reads: list[_Stmt]
-    value: BridgeInput
+    value: T
+    #: digest of the rows the value was read from; "" = it must not be cached
+    version: str
 
 
 @dataclass
-class _Slot:
+class _Slot[T]:
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    entry: _Entry | None = None
+    entry: _Entry[T] | None = None
 
 
-_slots: OrderedDict[tuple[Any, ...], _Slot] = OrderedDict()
+_slots: OrderedDict[tuple[Any, ...], _Slot[Any]] = OrderedDict()
+_results: OrderedDict[tuple[Any, ...], _Slot[Any]] = OrderedDict()
 #: how often an input was served from the cache / built (tests, the timing in the PR)
 counters = {"hit": 0, "build": 0}
 
 
 def clear() -> None:
     _slots.clear()
+    _results.clear()
     counters.update(hit=0, build=0)
 
 
-def _slot(key: tuple[Any, ...]) -> _Slot:
-    slot = _slots.get(key)
+def _slot(slots: OrderedDict[tuple[Any, ...], _Slot[Any]], key: tuple[Any, ...], limit: int) -> _Slot[Any]:
+    slot = slots.get(key)
     if slot is None:
-        slot = _slots[key] = _Slot()
-    _slots.move_to_end(key)
-    while len(_slots) > MAX_ENTRIES:
-        _slots.popitem(last=False)
+        slot = slots[key] = _Slot()
+    slots.move_to_end(key)
+    while len(slots) > limit:
+        slots.popitem(last=False)
     return slot
 
 
@@ -128,9 +136,36 @@ def _reads_only(statement: str) -> bool:
     return statement.lstrip().upper().startswith("SELECT")
 
 
-async def _build(session: AsyncSession, run: ScheduleRun) -> _Entry:
-    """A fresh build; ``value.data_version`` is "" when it must not be cached."""
+async def _begin_snapshot(conn: AsyncConnection) -> bool:
+    """SQLite: one read transaction for all that follows, so writes of other requests cannot mix into it. ``False`` =
+    not available (another database, or the caller's own transaction is open). The caller ends it with COMMIT."""
+    if conn.dialect.name != "sqlite":
+        return False
+    driver = (await conn.get_raw_connection()).driver_connection
+    if driver is None or driver.in_transaction:
+        return False
+    await conn.exec_driver_sql("BEGIN")
+    return True
+
+
+async def _read[T](
+    session: AsyncSession, make: Callable[[AsyncSession], Awaitable[T]], *, snapshot: bool = False
+) -> _Entry[T]:
+    """``make`` on a session of its own, with the statements it sent; ``version`` is "" when it must not be cached:
+    something was written meanwhile. With ``snapshot`` the read and its check see one state of the database, so only a
+    database without snapshots has to give up then."""
     conn = await session.connection()
+    fixed = snapshot and await _begin_snapshot(conn)
+    try:
+        return await _read_on(conn, session, make, fixed)
+    finally:
+        if fixed:  # a later write of the caller must not start from this old state
+            await conn.exec_driver_sql("COMMIT")
+
+
+async def _read_on[T](
+    conn: AsyncConnection, session: AsyncSession, make: Callable[[AsyncSession], Awaitable[T]], fixed: bool
+) -> _Entry[T]:
     before = await _db_stamp(conn)
     reads: list[_Stmt] = []
 
@@ -142,23 +177,45 @@ async def _build(session: AsyncSession, run: ScheduleRun) -> _Entry:
         assert own_conn is not None
         event.listen(own_conn, "before_cursor_execute", record)
         try:
-            inp, members = await solver_bridge.build_solver_input(own, run)
+            value = await make(own)
             one_connection = (await own.connection()).sync_connection is own_conn
         finally:
             event.remove(own_conn, "before_cursor_execute", record)
     clean = one_connection and all(_reads_only(s) and p is not None for s, p in reads)
     version = await _digest(conn, reads) if clean else ""
-    if before is None or before != await _db_stamp(conn):
+    if not fixed and (before is None or before != await _db_stamp(conn)):
         version = ""
+    return _Entry(reads, value, version)
+
+
+async def _build(session: AsyncSession, run: ScheduleRun) -> _Entry[BridgeInput]:
+    async def make(own: AsyncSession) -> BridgeInput:
+        inp, members = await solver_bridge.build_solver_input(own, run)
+        return BridgeInput(inp, members, dict(run.stats or {}), "")
+
+    entry = await _read(session, make)
+    entry.value.data_version = entry.version
     counters["build"] += 1
-    return _Entry(reads, BridgeInput(inp, members, dict(run.stats or {}), version))
+    return entry
+
+
+async def reread[T](session: AsyncSession, key: tuple[Any, ...], make: Callable[[AsyncSession], Awaitable[T]]) -> T:
+    """``make(session)``, or its last result while every row it read is unchanged. ``make`` depends on ``key`` and the
+    database alone; two requests that ask at once share one computation. The result is shared: nobody may change it."""
+    slot: _Slot[T] = _slot(_results, (id(asyncio.get_running_loop()), *key), MAX_RESULTS)
+    async with slot.lock:
+        entry = slot.entry
+        if entry is None or await _digest(await session.connection(), entry.reads) != entry.version:
+            entry = await _read(session, make, snapshot=True)  # any sign-in would void a report of seconds
+            slot.entry = entry if entry.version else None
+    return entry.value
 
 
 async def bridge_input(session: AsyncSession, run: ScheduleRun) -> BridgeInput:
     """``build_solver_input(session, run)`` for a **transient** run (nothing is persisted), from the cache when every
     row it was built from is unchanged.  ``run.stats`` is filled as by the bridge.  The result is shared between
     callers: ``inp`` is frozen, ``members`` / ``stats`` are copies."""
-    slot = _slot(_key(run))
+    slot: _Slot[BridgeInput] = _slot(_slots, _key(run), MAX_ENTRIES)
     async with slot.lock:  # the studio asks for classes, rules, summary and pre-check at once: one of them builds
         entry = slot.entry
         if entry is not None and await _digest(await session.connection(), entry.reads) == entry.value.data_version:
@@ -184,4 +241,4 @@ def remember(memo: OrderedDict[str, Any], key: str, make: Callable[[], Any]) -> 
     return memo[key]
 
 
-__all__ = ["BridgeInput", "bridge_input", "clear", "counters", "remember"]
+__all__ = ["BridgeInput", "bridge_input", "clear", "counters", "remember", "reread"]

@@ -212,8 +212,8 @@
   title: {tr: Profil, en: Profile}
   path: {tr: [Profil], en: [Profile]}
   synonyms:
-    tr: [hesabım, profilim, adımı değiştir, e-posta adresim, kişisel bilgiler, dil seçimi]
-    en: [my account, my profile, change my name, my email, personal details, language]
+    tr: [hesabım, profilim, adımı değiştir, e-posta adresim, kişisel bilgiler, dil seçimi, çıkış yap]
+    en: [my account, my profile, change my name, my email, personal details, language, sign out]
   steps:
     tr: ["Sağ üstteki kullanıcı menüsünü açın.", "Profil'i seçin."]
     en: ["Open the user menu at the top right.", "Choose Profile."]
@@ -275,8 +275,8 @@
   title: {tr: Bağlı kanallar, en: Linked channels}
   path: {tr: [Profil, Bağlı kanallar], en: [Profile, Linked channels]}
   synonyms:
-    tr: [sms bağla, whatsapp bağla, telegram bağla, telefon numaram, mesaj kanalı]
-    en: [link sms, link whatsapp, link telegram, my phone number]
+    tr: [sms, sms bağla, whatsapp bağla, telegram bağla, telefon numaram, mesaj kanalı]
+    en: [sms, link sms, link whatsapp, link telegram, my phone number]
   steps:
     tr: ["Profil'i açın.", "Bağlı kanallar bölümünden bir kanal ekleyin."]
     en: ["Open Profile.", "Add a channel under Linked channels."]
@@ -620,8 +620,8 @@
   title: {tr: Tercihler, en: Preferences}
   path: {tr: [Tercihler], en: [Preferences]}
   synonyms:
-    tr: [ayarlar, kişisel ayarlar, dil, görünüm, tema, erişilebilirlik]
-    en: [settings, personal settings, language, appearance, theme, accessibility]
+    tr: [ayarlar, kişisel ayarlar, dil, görünüm, tema, karanlık mod, erişilebilirlik]
+    en: [settings, personal settings, language, appearance, theme, dark mode, accessibility]
   steps:
     tr: ["Kullanıcı menüsünden Tercihler'i açın."]
     en: ["Open Preferences from the user menu."]
@@ -965,7 +965,7 @@
   path: {tr: [Kurulum, Kurum, E-posta], en: [Setup, Organisation, E-mail]}
   synonyms:
     tr: [smtp, e-posta sunucusu, e-posta şablonları, mail ayarları, test e-postası]
-    en: [smtp, mail server, email templates, mail settings, test email]
+    en: [smtp, email, mail server, email templates, mail settings, test email]
   steps:
     tr: ["Kurulum › E-posta'yı açın."]
     en: ["Open Setup › E-mail."]

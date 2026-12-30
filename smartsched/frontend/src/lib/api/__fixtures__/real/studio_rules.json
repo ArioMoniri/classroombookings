@@ -1,0 +1,233 @@
+{
+ "rules": [
+  {
+   "id": 1,
+   "kind": "room_preference",
+   "params": {
+    "event_ids": [
+     43
+    ],
+    "kinds": [
+     "course"
+    ],
+    "room_ids": [
+     5
+    ]
+   },
+   "hardness": "soft",
+   "weight": 5,
+   "source": "FILE",
+   "source_ref": {
+    "file": "bahar_derslik_planlama_listesi_v5.xlsx",
+    "sheet": "Sayfa1",
+    "row": 45,
+    "column": "Derse Özel Açıklama",
+    "excerpt": "Bu ders PSI 276 Psikolojide İstatistik Uygulamaları dersinin uygulamalı kısmı içindir, laboratuvar gerektiği için yeni bir satırda tekrar eklenmiştir. Mümkünse A105 lavoratuvarları kullanılabilir.",
+    "review": "pending",
+    "key": "planning-list|PL:2026-BAHAR:id:716c2098dd744858310b#0|Derse Özel Açıklama|0",
+    "imported": {
+     "kind": "room_preference",
+     "params": {
+      "event_ids": [
+       43
+      ],
+      "kinds": [
+       "course"
+      ],
+      "room_ids": [
+       5
+      ]
+     },
+     "hardness": "soft",
+     "nl_text": "Not"
+    }
+   },
+   "nl_text": "Not",
+   "enabled": true,
+   "in_play": true,
+   "override": null,
+   "title": {
+    "tr": "Derslik tercihi",
+    "en": "Room preference"
+   },
+   "affected_count": 1
+  },
+  {
+   "id": 5,
+   "kind": "room_tags",
+   "params": {
+    "event_ids": [
+     126
+    ],
+    "kinds": [
+     "course"
+    ],
+    "required_tags": [
+     "PC"
+    ],
+    "feature": "pc"
+   },
+   "hardness": "soft",
+   "weight": 8,
+   "source": "FILE",
+   "source_ref": {
+    "file": "bahar_derslik_planlama_listesi_v5.xlsx",
+    "sheet": "Sayfa1",
+    "row": 131,
+    "column": "Derse Özel Açıklama",
+    "excerpt": "C 202 BİLG. LAB BU DERSTE ZORUNLU",
+    "review": "pending",
+    "key": "planning-list|PL:2026-BAHAR:id:702cd031096a5b2617af#0|Derse Özel Açıklama|1",
+    "imported": {
+     "kind": "room_tags",
+     "params": {
+      "event_ids": [
+       126
+      ],
+      "kinds": [
+       "course"
+      ],
+      "required_tags": [
+       "PC"
+      ],
+      "feature": "pc"
+     },
+     "hardness": "soft",
+     "nl_text": "Not"
+    }
+   },
+   "nl_text": "Not",
+   "enabled": true,
+   "in_play": true,
+   "override": null,
+   "title": {
+    "tr": "Derslik etiketleri",
+    "en": "Room tags"
+   },
+   "affected_count": 1
+  },
+  {
+   "id": 7,
+   "kind": "building_preference",
+   "params": {
+    "event_ids": [
+     286
+    ],
+    "kinds": [
+     "course"
+    ],
+    "buildings": [
+     "A"
+    ]
+   },
+   "hardness": "soft",
+   "weight": 5,
+   "source": "FILE",
+   "source_ref": {
+    "file": "bahar_derslik_planlama_listesi_v5.xlsx",
+    "sheet": "Sayfa1",
+    "row": 296,
+    "column": "Derse Özel Açıklama",
+    "excerpt": "A veya C blokta derslik verilmesi talep edilmektedir.",
+    "review": "pending",
+    "key": "planning-list|PL:2026-BAHAR:id:e0f6054c5f8f79b03f67#0|Derse Özel Açıklama|0",
+    "imported": {
+     "kind": "building_preference",
+     "params": {
+      "event_ids": [
+       286
+      ],
+      "kinds": [
+       "course"
+      ],
+      "buildings": [
+       "A"
+      ]
+     },
+     "hardness": "soft",
+     "nl_text": "Not"
+    }
+   },
+   "nl_text": "Not",
+   "enabled": true,
+   "in_play": true,
+   "override": null,
+   "title": {
+    "tr": "Bina tercihi",
+    "en": "Building preference"
+   },
+   "affected_count": 1
+  },
+  {
+   "id": 11,
+   "kind": "building_preference",
+   "params": {
+    "event_ids": [
+     356
+    ],
+    "kinds": [
+     "course"
+    ],
+    "avoid_buildings": [
+     "B"
+    ]
+   },
+   "hardness": "soft",
+   "weight": 5,
+   "source": "FILE",
+   "source_ref": {
+    "file": "bahar_derslik_planlama_listesi_v5.xlsx",
+    "sheet": "Sayfa1",
+    "row": 366,
+    "column": "Derse Özel Açıklama",
+    "excerpt": "Mümkünse B Blok olmasın",
+    "review": "pending",
+    "key": "planning-list|PL:2026-BAHAR:id:3702b514a2055daeb3e0#0|Derse Özel Açıklama|0",
+    "imported": {
+     "kind": "building_preference",
+     "params": {
+      "event_ids": [
+       356
+      ],
+      "kinds": [
+       "course"
+      ],
+      "avoid_buildings": [
+       "B"
+      ]
+     },
+     "hardness": "soft",
+     "nl_text": "Not"
+    }
+   },
+   "nl_text": "Not",
+   "enabled": true,
+   "in_play": true,
+   "override": null,
+   "title": {
+    "tr": "Bina tercihi",
+    "en": "Building preference"
+   },
+   "affected_count": 1
+  }
+ ],
+ "builtins": [
+  {
+   "kind": "no_room_overlap",
+   "title": {
+    "tr": "Bir derslikte aynı anda tek ders",
+    "en": "One class per room at a time"
+   },
+   "enabled": true,
+   "disableable": false
+  }
+ ],
+ "counts": {
+  "must": 0,
+  "try": 51,
+  "turned_off": 0,
+  "builtin": 4,
+  "builtin_off": 0,
+  "matches_none": 0
+ }
+}

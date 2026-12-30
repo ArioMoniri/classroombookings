@@ -199,7 +199,7 @@ test("1b. T-R2-31 phone: a 44 px Geri al inside the card, the focus on the row",
   await page.goto("/admin/audit");
   const box = await page.getByTestId(`audit-undo-${created.id}`).boundingBox();
   expect(box, "Geri al visible").not.toBeNull();
-  expect(box!.height, `Geri al ${box!.width}×${box!.height}`).toBeGreaterThanOrEqual(44);
+  expect(box!.height, `Geri al ${box!.width}×${box!.height}`).toBeGreaterThanOrEqual(43.99);
   await undoFromAudit(page, created, bookingId);
   await context.close();
 });

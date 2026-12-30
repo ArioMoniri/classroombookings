@@ -34,6 +34,11 @@ const telegram = {
   transfer_missing: OPEN,
   missing: ["transfer"],
 };
+/** every save moves `updated_at`; the sign-off is stored once it was sent */
+const channel = () => {
+  const signed = state.puts.some((p) => "kvkk_signoff" in (p.body as object));
+  return { ...telegram, updated_at: `2026-12-30T08:00:0${state.puts.length}`, kvkk_signoff: signed ? { signed: true, legal_basis: "m. 9", officer: null } : null };
+};
 vi.mock("@/lib/api/client", async (orig) => {
   const real = await orig<typeof import("@/lib/api/client")>();
   return {
@@ -43,8 +48,8 @@ vi.mock("@/lib/api/client", async (orig) => {
       const parse = (v: unknown) => (o?.schema ? o.schema.parse(v) : v);
       if (path === "/ai/admin/providers") return parse({ providers: [provider("anthropic", true), provider("openai", false)], kvkk_mechanisms: ["standard_contract", "adequacy"] });
       if (path === "/ai/admin/providers/anthropic") return parse(provider("anthropic", true));
-      if (path === "/channels/admin") return parse({ channels: [telegram], public_url: "https://planlama.example", kvkk_mechanisms: ["standard_contract", "adequacy"] });
-      if (path === "/channels/admin/telegram") return parse(telegram);
+      if (path === "/channels/admin") return parse({ channels: [channel()], public_url: "https://planlama.example", kvkk_mechanisms: ["standard_contract", "adequacy"] });
+      if (path === "/channels/admin/telegram") return parse(channel());
       if (path === "/channels/admin/deliveries") return parse([]);
       throw new Error(`unexpected ${path}`);
     },
@@ -89,5 +94,15 @@ describe("transfer register", () => {
     await userEvent.selectOptions(form.getByLabelText("Sıfır veri saklama (ZDR)"), "true");
     await userEvent.click(screen.getByTestId("channel-transfer-save-telegram"));
     await waitFor(() => expect(state.puts).toEqual([{ path: "/channels/admin/telegram", body: { transfer: { region: "test", zdr: true } } }]));
+  });
+
+  it("signing off keeps what was already chosen in the transfer entry", async () => {
+    renderIt(<ChannelsAdmin />);
+    await userEvent.click(await screen.findByTestId("channel-toggle-telegram"));
+    await userEvent.type(screen.getByTestId("kvkk-basis-telegram"), "m. 9");
+    await userEvent.selectOptions(screen.getByTestId("ai-transfer-mech-telegram"), "adequacy");
+    await userEvent.click(screen.getByTestId("kvkk-sign-telegram"));
+    expect(await screen.findByTestId("kvkk-withdraw-telegram")).toBeInTheDocument(); // the stored sign-off is on the page
+    expect(screen.getByTestId("ai-transfer-mech-telegram")).toHaveValue("adequacy");
   });
 });

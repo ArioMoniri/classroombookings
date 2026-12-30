@@ -45,6 +45,15 @@ from app.workers.queue import public_error
 log = logging.getLogger(__name__)
 T = TypeVar("T")
 #: file message for an AI-route file without a readable table while the model is off (T-R1-21)
+#: a timetable board in a format without the cell marks the .xlsx board has (tags from fill colours, notes from
+#: comments): said on the file, only for a board, and for .xls / .ods only when the file has such marks
+BOARD_CSV = "a CSV board has no fill colours or cell comments; if yours uses them, upload the .xlsx file"
+BOARD_LOST = {
+    ("comments",): "the cell comments of this board were not read; upload it as .xlsx to keep them",
+    ("fills",): "the fill colours of this board were not read; upload it as .xlsx to keep them",
+    ("comments", "fills"): "the fill colours and cell comments of this board were not read; upload it as .xlsx to "
+    "keep them",
+}
 AI_OFF_UNREAD = "AI is off: this file was not read (no table the server can read)"
 
 
@@ -371,7 +380,7 @@ async def process_file(ctx: Ctx, entry: dict[str, Any]) -> None:
     )
     await _artifact(ctx, "rule_texts", {"texts": texts}, file_index=i)
     kinds = sorted({a.kind for a in analyses}) if analyses else ([shape] if shape else [])
-    message = None
+    message = board_marks(rendered, analyses)
     if not records and entry.get("route_kind") == "ai" and not ctx.llm_ok()[0]:
         # an AI-route file (PDF / DOCX / TXT / EML) with no table the server can read, and no model to read the
         # prose: a file-level warning in review, never AI rows (T-R1-21)
@@ -384,6 +393,12 @@ async def process_file(ctx: Ctx, entry: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 # Cross-file steps
 # ---------------------------------------------------------------------------
+
+
+def board_marks(rendered: Rendered, analyses: list[SheetAnalysis]) -> str | None:
+    if not any(a.kind == "timetable_grid" for a in analyses):
+        return None
+    return BOARD_CSV if rendered.format == "csv" else BOARD_LOST.get(tuple(sorted(rendered.lost)))
 
 
 def _axis_slots(

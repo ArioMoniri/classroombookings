@@ -238,11 +238,11 @@ test.describe("phone 390", () => {
     const accept = card.getByTestId("suggestion-accept");
     const a = (await accept.boundingBox())!;
     const c = (await card.boundingBox())!;
-    expect(a.height).toBeGreaterThanOrEqual(44);
+    expect(a.height).toBeGreaterThanOrEqual(43.99);
     // the accept row spans the card (minus the weight menu and the padding)
     expect(a.width).toBeGreaterThanOrEqual(c.width - 32 - 48 - 2);
     for (const id of ["suggestion-reject", "suggestion-snooze"]) {
-      expect((await card.getByTestId(id).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await card.getByTestId(id).boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

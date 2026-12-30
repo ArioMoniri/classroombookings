@@ -761,6 +761,9 @@ def test_pod_status_block_shows_runs_running_gates_shard_progress_and_live_failu
     failed_live = logs / "91" / "e2e-real-1.log"
     failed_live.write_text(shard_log(10, [f"e2e/c.spec.ts:2:1 \u203a broken {i}" for i in range(8)]),
                            encoding="utf-8")
+    unit = logs / "91" / "backend-unit-2.log"
+    unit.write_text("E       AssertionError: ada.b@uni.edu.tr\nFAILED tests/test_a.py::test_mail - ada.b@uni.edu.tr\n"
+                    "1 failed, 900 passed in 1500.00s\n", encoding="utf-8")
     db.executemany("INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?)", [
         (90, "claude/gracious-cerf-w1598m", "e" * 40, "failure", 1, 1, now - 7200, now - 7000, now - 3000,
          "failed: e2e-real-1"),
@@ -772,6 +775,7 @@ def test_pod_status_block_shows_runs_running_gates_shard_progress_and_live_failu
         (91, 0, "prepare", "success", 1, now - 1400, now - 1300, 0, ""),
         (91, 1, "e2e-real-1", "failure", 1, now - 1300, now - 100, 1, str(failed_live)),
         (91, 2, "e2e-real-2", "running", 1, now - 1260, None, None, str(live)),
+        (91, 3, "backend-unit-2", "failure", 1, now - 1260, now - 60, 1, str(unit)),
     ])
     db.commit()
     db.close()
@@ -781,6 +785,8 @@ def test_pod_status_block_shows_runs_running_gates_shard_progress_and_live_failu
     assert lines[1].startswith("#91 ") and " running " in lines[1] and lines[2].startswith("#90 ")
     assert "failed: e2e-real-1" in lines[2] and "took 66m40s" in lines[2]
     assert any(line.startswith("==== RUNNING run #91") for line in lines)
+    # a failed backend part is named while the rest still runs, without the values pytest prints after the name
+    assert "      FAILED tests/test_a.py::test_mail" in lines and "ada.b" not in out
     shard = next(line for line in lines if "e2e-real-2" in line and "shard" in line)
     assert "shard 2: 143/150 done, 3 failed" in shard and "21m" in shard
     # failures of the running run show before it ends: the failed gate's and the running shard's titles

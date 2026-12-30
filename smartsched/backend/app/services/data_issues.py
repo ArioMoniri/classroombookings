@@ -15,6 +15,7 @@ listed on its own.
 
 from __future__ import annotations
 
+import asyncio
 import io
 import re
 from collections.abc import Iterable
@@ -1704,6 +1705,7 @@ async def board_checks(session: AsyncSession, run: ScheduleRun) -> dict[str, lis
         return c
 
     for w, blocks in sorted(by_week.items()):
+        await asyncio.sleep(0)  # a term's board is long: other requests get their turn between two weeks
         # rooms of a course on a day (a class spread over several board rooms is no single-room class)
         spread: dict[tuple[Any, str], list[_BoardBlock]] = {}
         for b in blocks:
@@ -2436,6 +2438,17 @@ async def build_data_issues(session: AsyncSession, run: ScheduleRun) -> dict[str
     }
 
 
+async def data_issues_report(session: AsyncSession, run_id: int) -> dict[str, Any]:
+    """:func:`build_data_issues` of the stored run, computed once while its rows are unchanged: the run page asks for
+    the report and for the summary (which counts it) at the same moment, and each took seconds. Read-only."""
+    from app.services.draft_cache import reread
+
+    async def make(own: AsyncSession) -> dict[str, Any]:
+        return await build_data_issues(own, await own.get_one(ScheduleRun, run_id))
+
+    return await reread(session, ("data_issues", run_id), make)
+
+
 async def unplaced_rows(
     session: AsyncSession, run: ScheduleRun, weeks: Iterable[int] | None = None
 ) -> list[dict[str, Any]]:
@@ -2573,4 +2586,4 @@ def to_xlsx(report: dict[str, Any]) -> bytes:
     return buf.getvalue()
 
 
-__all__ = ["GROUPS", "build_data_issues", "classify", "message_tr", "to_xlsx", "unplaced_rows"]
+__all__ = ["GROUPS", "build_data_issues", "classify", "data_issues_report", "message_tr", "to_xlsx", "unplaced_rows"]

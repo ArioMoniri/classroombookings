@@ -197,7 +197,7 @@ export function ScopeStep({ onKind, onTerm }: { onKind: (k: "COURSE" | "EXAM") =
           {summaryData?.last_good_run ? (
             <p className="mt-2 text-sm">
               <Link href={`/runs/${summaryData.last_good_run.id}`} className="text-tint-text underline-offset-2 hover:underline">
-                {t("studio.scope.lastRun", { id: summaryData.last_good_run.id, when: relDays(summaryData.last_good_run.finished_at, locale) })}
+                {t("studio.scope.lastRun", { id: summaryData.last_good_run.id, when: relDays(summaryData.last_good_run.finished_at, locale) }).replace(/[\s·]+$/, "") /* an imported plan has no finishing time */}
               </Link>
               {summaryData.last_good_run.status === "FEASIBLE_PARTIAL" ? (
                 <span className="text-status-warning-fg"> · {t("glass.studio.lastPartial")}</span>

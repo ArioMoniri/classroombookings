@@ -9,7 +9,8 @@ conflicts and returned the greedy plan.  So the options are cut *before* a model
    change their rooms, then also their day;
 3. still left out: exams of a lower priority may give way (``SolverInput.relaxation_policy``);
 4. the same step moves an exam off a day on which its cohort sits several, when another day is better;
-5. each day's rooms are solved on their own until the budget is used.
+5. where more invigilators are needed at once than there are (``invigilator_peak``), an exam moves to another time;
+6. each day's rooms are solved on their own until the budget is used.
 
 A step counts only if the whole timetable still keeps every hard rule and its total penalty drops (or an exam more is
 placed), checked by :func:`app.solver.scoring.evaluate`; never assumed.
@@ -33,6 +34,8 @@ from app.solver import policy
 from app.solver.build import Clock, Prepared, build_model, make_solver, prepare
 from app.solver.constraints._exam_days import free_day
 from app.solver.constraints.exam_spread import units
+from app.solver.constraints.invigilator_peak import KIND as STAFF
+from app.solver.constraints.invigilator_peak import Staffing, staffing
 from app.solver.greedy import greedy_assignments
 from app.solver.model import Assignment, Event, SolverInput
 from app.solver.scoring import evaluate
@@ -51,6 +54,8 @@ DAY_S = 1.5
 PLACE_SHARE = 0.4
 #: share of the rest for moving exams off full days
 SPREAD_SHARE = 0.25
+#: share of what is then left for moving exams off hours with too few invigilators
+STAFF_SHARE = 0.25
 #: days tried per exam that is moved, and days paired with another one for an exam that found no place
 DAYS_TRIED = 4
 
@@ -93,17 +98,26 @@ class _Search:
 
     # ------------------------------------------------------------------ one step
     def step(
-        self, days: frozenset[int], free: dict[int, frozenset[int]], limit_s: float, *, give_way: bool = False
+        self,
+        days: frozenset[int],
+        free: dict[int, frozenset[int]],
+        limit_s: float,
+        *,
+        give_way: bool = False,
+        moving: int | None = None,
     ) -> dict[int, Assignment]:
         """Solve the events of ``days`` with only ``free`` (event -> days it may take) open; ``{}`` = no answer.
-        ``give_way``: free events may be left out, ranked by the relaxation policy."""
+        ``give_way``: free events may be left out, ranked by the relaxation policy. ``moving``: this event's hour is
+        open also on the day it has."""
         events: list[Event] = []
         hints: list[Assignment] = []
         for e in self.inp.events:
             a = self.at.get(e.id)
             if e.id in free:
                 may = free[e.id]
-                if len(may) == 1 and a is not None and a.day in may:  # stays where it is: only its rooms are open
+                if (
+                    len(may) == 1 and a is not None and a.day in may and e.id != moving
+                ):  # stays where it is: only its rooms are open
                     day = next(iter(may))
                     e = replace(e, fixed_day=day, fixed_start=a.start, allowed_days=may)
                 else:
@@ -159,7 +173,7 @@ class _Search:
             both = frozenset({day, other})
             free = {i: both if free_day(self.events[i]) and both <= self._days(i) else d for i, d in free.items()}
         free[e.id] = frozenset({day})
-        new = self.step(frozenset(days), free, limit_s)
+        new = self.step(frozenset(days), free, limit_s, moving=e.id)
         return self.take(new)
 
     def _rooms_only(self, day: int, spans: list[tuple[int, int]], e: Event) -> dict[int, frozenset[int]]:
@@ -253,6 +267,50 @@ class _Search:
                     return e.id, d
         return None
 
+    def staff(self, until: float) -> None:
+        """Hours that need more invigilators than there are: move one exam to an hour that has some left."""
+        rule = next((s for c in self.prep.constraints if c.kind == STAFF and (s := staffing(c))), None)
+        if rule is None or not self.inp.weights.get(STAFF, 1):
+            return
+        tried: set[tuple[int, int]] = set()
+        while self.clock.elapsed() < until and (move := self._next_relief(rule, tried)) is not None:
+            tried.add(move)
+            i, only = move[0], frozenset({move[1]})
+            self.take(self.step(only, {i: only}, INSERT_S, moving=i))  # the others keep their rooms: a small model
+
+    def _next_relief(self, rule: Staffing, tried: set[tuple[int, int]]) -> tuple[int, int] | None:
+        """The (exam, day) whose move takes the most invigilators off the hours that lack some."""
+
+        def over(units: int) -> int:
+            return max(0, -(-(units - rule.limit * rule.students) // rule.students))
+
+        load: dict[tuple[int, int], int] = defaultdict(int)
+        need = {
+            e.id: e.size if e.share_room else rule.least(e) * rule.students
+            for e in self.inp.events
+            if e.kind == "exam" and e.needs_room and e.id in self.at
+        }
+        for i, n in need.items():
+            a = self.at[i]
+            for p in range(a.start, a.end + 1):
+                load[(a.day, p)] += n
+        best: tuple[int, int, int] | None = None
+        for i, n in need.items():
+            a = self.at[i]
+            here = {(a.day, p) for p in range(a.start, a.end + 1)}
+            saved = sum(over(load[s]) - over(load[s] - n) for s in here)
+            if not saved or self.events[i].locked is not None:
+                continue
+            for t in self.prep.doms.domain(i).times:
+                if (i, t.day) in tried or (t.day, t.start) == (a.day, a.start):
+                    continue
+                there = {(t.day, p) for p in t.periods}
+                gain = sum(over(load[s]) - over(load[s] - n) for s in here - there)
+                gain -= sum(over(load[s] + n) - over(load[s]) for s in there - here)
+                if gain > 0 and (best is None or (-gain, i, t.day) < best):
+                    best = (-gain, i, t.day)
+        return None if best is None else best[1:]
+
     def rooms(self) -> None:
         """The rooms of each day at its current times, a larger day longer; again while that helps and time is left."""
         rounds = 0
@@ -290,6 +348,7 @@ def search_dates(
     s.stats["date_place_clock_s"] = round(clock.elapsed(), 3)
     s.spread(clock.elapsed() + s.left() * SPREAD_SHARE)
     s.stats["date_spread_clock_s"] = round(clock.elapsed(), 3)
+    s.staff(clock.elapsed() + s.left() * STAFF_SHARE)
     s.rooms()
     s.stats.update(date_penalty=s.cost, date_search_s=round(time.perf_counter() - t0, 3))
     return [s.at[e.id] for e in inp.events if e.id in s.at], s.stats

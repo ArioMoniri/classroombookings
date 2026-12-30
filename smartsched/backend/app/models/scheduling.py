@@ -105,6 +105,8 @@ class MeetingRequest(TimestampMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     source_key: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
     source_row_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: where the last import read it: {"file", "sheet", "row"} (sheet null for a file without sheets)
+    source_ref: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
     #: P19-C4: number of consecutive periods of a time-flexible request (``start_period`` may then be null; the
     #: solver bridge owner decides how such a request is placed)
@@ -154,6 +156,8 @@ class ExamRequest(TimestampMixin, Base):
     source_row: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     source_key: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
     source_row_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: where the last import read it: {"file", "sheet", "row"} (sheet null for a file without sheets)
+    source_ref: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
 
     term: Mapped[Term] = relationship()

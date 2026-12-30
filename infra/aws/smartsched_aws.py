@@ -1316,6 +1316,7 @@ for rid, branch, sha, st, created, started, finished, summary in db.execute(
 done_re = re.compile(r"^\s+(✓|✔|✘|-|ok|x)\s+\d+ ")
 total_re = re.compile(r"Running (\d+) tests?")
 fail_re = re.compile(r"^\s+(\u2718|x)\s+\d+ ")
+unit_re = re.compile(r"^(FAILED|ERROR) tests/|^\s*FAIL\s+\S")
 for rid, branch, sha, started in db.execute(
         "SELECT id, branch, sha, started_at FROM runs WHERE state = 'running' ORDER BY id"):
     print(f"==== RUNNING run #{rid} {branch}@{sha[:7]} for {mins(now - started if started else None)}")
@@ -1332,6 +1333,8 @@ for rid, branch, sha, started in db.execute(
             except OSError:
                 text = []
         titles = [ln for ln in text if fail_re.match(ln) and "(retry" not in ln]
+        if "unit" in name:  # the names of the failed tests, without the values pytest prints after them
+            titles = list(dict.fromkeys(ln.split(" - ")[0] for ln in text if unit_re.match(ln)))
         if name.startswith("e2e-real") and st == "running":
             total = next((int(m.group(1)) for ln in text for m in [total_re.search(ln)] if m), None)
             ran = [ln for ln in text if done_re.match(ln) and "(retry" not in ln]

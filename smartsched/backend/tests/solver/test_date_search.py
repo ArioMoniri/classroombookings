@@ -171,3 +171,23 @@ def test_strict_runs_store_nothing_and_say_why() -> None:
     res = solve_dates(replace(_inp(rivals), best_effort=False), solve)
     assert not res.assignments and res.status in ("INFEASIBLE", "TIMEOUT")
     assert any(d.severity == "error" for d in res.diagnoses)
+
+
+def test_exams_leave_an_hour_that_lacks_invigilators() -> None:
+    """L73: 10 exams of 20 students, five days, any hour of the morning, one invigilator."""
+    rooms = tuple(room(i, f"B{i}", 60, exam_capacity=30) for i in range(1, 9))
+    staff = {"limit": 1, "students_per_invigilator": 20, "min_per_room": 1, "requested": []}
+    exams = [_exam(i, 20, f"PROG:P{i}:Y1", fixed_start=None, share_room=False, max_rooms=1) for i in range(1, 11)]
+    exams = [replace(e, earliest_start=1, latest_end=6) for e in exams]
+
+    def crowd(*rules: Constraint, **weights: int) -> int:
+        inp = _inp(exams, *rules, rooms=rooms, limit=6.0)
+        res = solve_dates(replace(inp, weights={"exam_spread": 10, **weights}), solve)
+        assert len(res.assignments) == 10 and res.hard_score == 100
+        assert "invigilator_peak" not in res.objective_breakdown
+        busy = [(a.date, p) for a in res.assignments for p in range(a.start, a.end + 1)]
+        return max(busy.count(x) for x in busy)
+
+    rule = Constraint("invigilator_peak", staff, False)
+    assert crowd() > 1 and crowd(rule, invigilator_peak=0) > 1
+    assert crowd(rule) == 1

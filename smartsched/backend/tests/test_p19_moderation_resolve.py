@@ -8,12 +8,14 @@ and give every move outside the edit a cause.
 from __future__ import annotations
 
 import importlib
+import threading
 
 from app.models import ScheduleRun
 from app.services import moderation as m
 from app.solver import model as sm
 from app.solver.model import Assignment, Block
 
+from tests.api_fixtures import client  # noqa: F401
 from tests.solver.conftest import event, make_input, room
 
 rp = importlib.import_module("app.solver.repair")  # the package re-exports the function under this name
@@ -191,3 +193,60 @@ def test_policy_names_published_kept_in_a_lock_clash_at_equal_priority() -> None
     by_id = {e.id: e for e in inp.events}
     r = policy.loss_reason(inp, by_id[2290], [2183], by_id)
     assert r["reason"] == "published_kept" and r["winners"] == [2183]
+
+
+async def test_the_checks_around_the_solve_leave_the_event_loop_free(client, monkeypatch) -> None:  # noqa: F811
+    """The solve ran in a thread but the checks before and after it did not: ``keep_published`` stood on the event loop
+    for 35 s on a full term, and every request of every user waited (then ran into the pool's 30 s limit)."""
+    from app.core.db import get_session_factory
+    from app.models import Term
+    from app.services import solver_bridge
+    from app.workers import run_jobs
+
+    async with get_session_factory()() as s:
+        term = Term(code="2026-BAHAR", name="Bahar")
+        s.add(term)
+        await s.flush()
+        base = ScheduleRun(term_id=term.id, kind="COURSE", status="FEASIBLE")
+        s.add(base)
+        await s.flush()
+        params = {"moderation": {"base_run_id": base.id, "changed_request_ids": [1602], "mode": "repair"}}
+        run = ScheduleRun(term_id=term.id, kind="COURSE", status="PENDING", params=params)
+        s.add(run)
+        await s.commit()
+        run_id = run.id
+    published, child = _r3_rows()
+    stored: list[sm.SolverResult] = []
+
+    async def input_for(_session, _run):  # type: ignore[no-untyped-def]
+        return _r3_input(), {}
+
+    async def solve(*_a, **_kw):  # type: ignore[no-untyped-def]
+        return _result(child)
+
+    async def persist(_session, _run, result, _members):  # type: ignore[no-untyped-def]
+        stored.append(result)
+        return len(result.assignments)
+
+    ran_in: dict[str, threading.Thread] = {}
+
+    def watch(owner, name):  # type: ignore[no-untyped-def]
+        real = getattr(owner, name)
+
+        def call(*a, **kw):  # type: ignore[no-untyped-def]
+            ran_in[name] = threading.current_thread()
+            return real(*a, **kw)
+
+        monkeypatch.setattr(owner, name, call)
+
+    monkeypatch.setattr(m, "_input_for", input_for)
+    monkeypatch.setattr(m, "base_assignments", lambda _inp, _base: published)
+    monkeypatch.setattr(run_jobs, "solve_off_loop", solve)
+    monkeypatch.setattr(solver_bridge, "persist_result", persist)
+    for owner, name in ((m, "violating"), (m, "slot_blockers"), (rp, "keep_published"), (rp, "moved_diff")):
+        watch(owner, name)
+    out = await m.run_resolve(get_session_factory(), run_id)
+    assert out["assignments"] == 3
+    assert {a.event_id for a in stored[0].assignments} == {2183, 2498, 1602}  # the published classes kept their cells
+    assert set(ran_in) == {"violating", "slot_blockers", "keep_published", "moved_diff"}
+    assert threading.current_thread() not in ran_in.values()

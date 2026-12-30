@@ -150,5 +150,25 @@ describe("eventGroup", () => {
     await userEvent.selectOptions(pick, "Haftada bir");
     expect(state.put).toHaveBeenCalledWith({ digest: "weekly" });
     await waitFor(() => expect(pick).toHaveValue("weekly"));
+    expect(screen.queryByTestId("prefs-line-digest")).toBeNull(); // wide: nothing to open
+  });
+
+  it("on a phone the digest and the quiet hours are one line each with the current value", async () => {
+    const wide = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ ...wide(q), matches: /max-width|width </.test(q) })) as typeof window.matchMedia;
+    try {
+      state.prefs = { ...base(), digest: "weekly", quiet: { enabled: true, start: "22:00", end: "07:00" } };
+      renderPanel();
+      const digest = await screen.findByTestId("prefs-line-digest");
+      expect(digest).not.toHaveAttribute("open");
+      expect(digest.querySelector("summary")).toHaveTextContent("ÖzetHaftada bir");
+      const quiet = screen.getByTestId("prefs-line-quiet");
+      expect(quiet).not.toHaveAttribute("open");
+      expect(quiet.querySelector("summary")).toHaveTextContent("Sessiz saatler22:00–07:00");
+      await userEvent.click(quiet.querySelector("summary")!);
+      expect(screen.getByTestId("pref-quiet-start")).toBeVisible();
+    } finally {
+      window.matchMedia = wide;
+    }
   });
 });

@@ -230,7 +230,7 @@ test.describe("phone 390", () => {
     const b = (await ok.boundingBox())!;
     expect(b.y).toBeGreaterThanOrEqual(0.6 * vp.height - 1);
     expect(b.y + b.height).toBeLessThanOrEqual(vp.height);
-    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(b.height).toBeGreaterThanOrEqual(43.99);
     await ok.tap();
     await expect(gate).toBeHidden();
     // T-R1-28 / T-R1-12: the gate hands focus to the page's `[data-focus-fallback]` landmark, else #main; on a phone

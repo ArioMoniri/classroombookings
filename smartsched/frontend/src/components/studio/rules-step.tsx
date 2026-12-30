@@ -2,7 +2,7 @@
 
 import { ChevronDown, Copy, FileUp, LayoutTemplate, Lock, Search } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { NativeSelect } from "@/components/common/native-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -102,6 +102,7 @@ export function RulesStep({ builderPrefill, onBuilderConsumed }: { builderPrefil
   const nlTray = tray.filter((i) => i.origin === "nl");
   const upTray = tray.filter((i) => i.origin === "upload");
   const noKey = settings.data ? !settings.data.anthropic_api_key_masked : false;
+  const onPoint = useCallback((quote: string | null) => store.setState({ sourceQuote: quote }), [store]);
   const onReject = (keys: string[]) => store.getState().setTrayState(keys, "rejected");
   const onUpdate = (key: string, proposal: ProposedConstraint) => store.getState().updateTray(key, { proposal } as Partial<TrayItem>);
   const firstVisit = rules !== undefined && rules.rules.length === 0 && tray.length === 0;
@@ -180,7 +181,7 @@ export function RulesStep({ builderPrefill, onBuilderConsumed }: { builderPrefil
         />
       ) : null}
       <LayoutGroup id="studio-rules">
-      <ReviewTray items={nlTray} meta={meta} onAccept={(items) => actions.accept(items)} onReject={onReject} onUpdate={onUpdate} />
+      <ReviewTray items={nlTray} meta={meta} onAccept={(items) => actions.accept(items)} onReject={onReject} onUpdate={onUpdate} onPoint={onPoint} />
 
       <PolicySwitches />
 
