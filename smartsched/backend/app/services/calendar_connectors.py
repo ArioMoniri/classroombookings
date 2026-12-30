@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import hashlib
+import json
 import logging
 import secrets
 from dataclasses import dataclass
@@ -29,7 +30,7 @@ from urllib.parse import quote, urlencode
 from zoneinfo import ZoneInfo
 
 import httpx
-from sqlalchemy import delete, func, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import rls
@@ -37,6 +38,7 @@ from app.core.db import get_session_factory
 from app.core.security import decrypt_secret, encrypt_secret
 from app.models import (
     Booking,
+    CalendarCleanup,
     CalendarConnection,
     CalendarEventLink,
     CalendarSyncJob,
@@ -1101,8 +1103,8 @@ async def _disconnect(
 ) -> dict[str, Any]:
     """Delete the stored tokens, links and jobs now; delete the events SmartSched pushed into the user's calendar
     (``remove_events``; ROADMAP calendar-sync follow-up) and then revoke the grant at the provider -- in the
-    background, or awaited first with ``wait=True`` (the KVKK erasure records what the provider answered; after
-    ``timeout`` seconds, default :data:`WAIT_CLEANUP_S`, the rest is finished in the background).
+    background (a durable job, :func:`_queue_cleanup`), or awaited first with ``wait=True`` (the KVKK erasure records
+    what the provider answered; after ``timeout`` seconds, default :data:`WAIT_CLEANUP_S`, the rest becomes that job).
 
     The outcome: ``{provider, events, events_removed, events_failed, revoke, errors}``; ``revoke`` is ``queued``
     (background), ``done``, ``failed``, ``not_supported`` (Microsoft has no grant revocation endpoint: deleting the
@@ -1110,13 +1112,12 @@ async def _disconnect(
     ``APP_SECRET``: nothing can be revoked or removed) or ``none`` (no grant was stored)."""
     provider = PROVIDERS[conn.provider]
     timeout = WAIT_CLEANUP_S if timeout is None else timeout
-    plain: dict[str, str] = {}
-    unreadable = False
-    for name, enc in (("refresh", conn.refresh_token_enc), ("access", conn.access_token_enc)):
+    readable, unreadable = False, False
+    for enc in (conn.refresh_token_enc, conn.access_token_enc):
         if not enc:
             continue
         try:
-            plain[name] = decrypt_secret(enc)
+            readable = bool(decrypt_secret(enc)) or readable
         except ValueError:
             unreadable = True
     links = [
@@ -1128,16 +1129,19 @@ async def _disconnect(
     owned = conn.calendar_id if (conn.owned_calendar and conn.calendar_id and remove_events) else None
     # CAL-06: SmartSched's own calendar goes in one call (with every event in it), unlike AutoCalEx (research §2.2)
     targets = [] if owned else (links if remove_events else [])
-    cfg = await client_config(session, provider) if (targets or owned) else None
     # a detached copy of the credentials: the row itself is deleted below
-    ghost = CalendarConnection(
-        provider=conn.provider,
-        user_id=conn.user_id,
-        access_token_enc=conn.access_token_enc,
-        refresh_token_enc=conn.refresh_token_enc,
-        token_expires_at=conn.token_expires_at,
+    work = _Cleanup(
+        provider,
+        CalendarConnection(
+            provider=conn.provider,
+            user_id=conn.user_id,
+            access_token_enc=conn.access_token_enc,
+            refresh_token_enc=conn.refresh_token_enc,
+            token_expires_at=conn.token_expires_at,
+        ),
+        owned,
+        list(targets),
     )
-    key = f"integrations:revoke:{conn.provider}:{conn.user_id}"
     out: dict[str, Any] = {
         "provider": conn.provider,
         "events": len(targets),
@@ -1148,79 +1152,207 @@ async def _disconnect(
     }
     if owned is not None:  # the outcome keeps its shape for legacy connections (KVKK erasure records it)
         out["calendar_deleted"] = False
-    token = plain.get("refresh") or plain.get("access")
-
-    async def cleanup(res: dict[str, Any], items: list[tuple[str, str]]) -> None:
-        """Remove ``items`` from the external calendar, then revoke the grant; ``res`` is updated as it goes (a
-        timed-out wait keeps the counts so far)."""
-        async with http_client() as client:
-            if owned is not None and cfg is not None:
-                try:
-                    await provider.delete_calendar(Api(ghost, provider, cfg, client), owned)
-                    res["calendar_deleted"] = True
-                except (ProviderError, httpx.HTTPError) as exc:
-                    res["errors"].append(str(exc)[:200] or type(exc).__name__)
-            if items and cfg is None:
-                res["events_failed"] += len(items)
-                res["errors"].append(f"{provider.label} is not configured any more: the pushed events stay")
-            elif items and cfg is not None:
-                api = Api(ghost, provider, cfg, client)
-                for calendar_id, external_id in items:
-                    try:
-                        await provider.delete(api, calendar_id, external_id)
-                        res["events_removed"] += 1
-                    except (ProviderError, httpx.HTTPError) as exc:
-                        res["events_failed"] += 1  # the grant no longer works, or the provider is down
-                        if len(res["errors"]) < 5:
-                            res["errors"].append(str(exc)[:200] or type(exc).__name__)
-            if not provider.can_revoke:
-                res["revoke"] = "not_supported"
-                return
-            try:
-                await provider.revoke(client, token or "")
-                res["revoke"] = "done"
-            except (ProviderError, httpx.HTTPError) as exc:
-                res["revoke"] = "failed"
-                res["errors"].append(str(exc)[:200] or type(exc).__name__)
-
-    def in_background(items: list[tuple[str, str]]) -> None:
-        async def job() -> None:
-            res: dict[str, Any] = {**out, "events": len(items), "events_removed": 0, "events_failed": 0, "errors": []}
-            await cleanup(res, items)
-            if res["events_failed"] or res["revoke"] == "failed":
-                log.warning("calendar disconnect %s: %s", key, res)
-
-        worker.run_detached(job, key)
-
-    if owned is not None and token and not wait:
-        out["revoke"] = "queued"
-        in_background([])
-        await session.execute(delete(CalendarSyncJob).where(CalendarSyncJob.connection_id == conn.id))
-        await session.execute(delete(CalendarEventLink).where(CalendarEventLink.connection_id == conn.id))
-        await session.delete(conn)
-        await session.flush()
-        return out
-    if wait and token:
-        # before the rows go: no write is pending in this transaction while the provider answers
-        try:
-            await asyncio.wait_for(cleanup(out, targets), timeout)
-        except TimeoutError:
-            out["errors"].append(f"the provider did not finish within {timeout:g} s: finishing in the background")
-            out["revoke"] = "queued"
-            in_background(targets[out["events_removed"] + out["events_failed"] :])
-    await session.execute(delete(CalendarSyncJob).where(CalendarSyncJob.connection_id == conn.id))
-    await session.execute(delete(CalendarEventLink).where(CalendarEventLink.connection_id == conn.id))
-    await session.delete(conn)
-    await session.flush()
-    if not token:
+    if not readable:
         out["revoke"] = "unreadable" if unreadable else "none"
         if targets:
             out["events_failed"] = len(targets)
             out["errors"].append("the stored grant cannot be read: the pushed events stay")
-    elif not wait:
+    elif wait:
+        cfg = await client_config(session, provider) if (targets or owned) else None
+        # before the rows go: no write is pending in this transaction while the provider answers
+        try:
+            await asyncio.wait_for(work.run(cfg, out), timeout)
+        except TimeoutError:
+            out["errors"].append(f"the provider did not finish within {timeout:g} s: finishing in the background")
+            out["revoke"] = "queued"
+            await _queue_cleanup(session, work)
+    else:
         out["revoke"] = "queued"
-        in_background(targets)
+        await _queue_cleanup(session, work)
+    await session.execute(delete(CalendarSyncJob).where(CalendarSyncJob.connection_id == conn.id))
+    await session.execute(delete(CalendarEventLink).where(CalendarEventLink.connection_id == conn.id))
+    await session.delete(conn)
+    await session.flush()
     return out
+
+
+@dataclass
+class _Cleanup:
+    """What is left to do at the provider after a connection was removed: delete SmartSched's own calendar or the
+    pushed events, then revoke the grant. ``items`` and ``owned`` shrink as the work goes on, so an interrupted run is
+    continued, not repeated (a second DELETE of the same event answers 404 / 410 and counts as done)."""
+
+    provider: Provider
+    ghost: CalendarConnection
+    owned: str | None
+    items: list[tuple[str, str]]
+
+    async def run(
+        self, cfg: ClientConfig | None, res: dict[str, Any], *, retry_later: bool = False, revoke: bool = True
+    ) -> bool:
+        """One pass; ``res`` is updated as it goes (a timed-out wait keeps the counts so far). True = finished.
+        With ``retry_later`` a passing failure (no answer, 429, 5xx) stays for the next pass, and the grant is revoked
+        only when nothing is left that needs it (``revoke=False``: the person has a new connection on it)."""
+        provider, kept = self.provider, 0
+
+        def failed(exc: Exception) -> bool:
+            """Note the error; True = keep the step for the next pass."""
+            if len(res["errors"]) < 5:
+                res["errors"].append(str(exc)[:200] or type(exc).__name__)
+            return retry_later and (not isinstance(exc, ProviderError) or exc.retryable)
+
+        async with http_client() as client:
+            if cfg is None and (self.items or self.owned):
+                res["events_failed"] += len(self.items)
+                res["errors"].append(f"{provider.label} is not configured any more: the pushed events stay")
+                self.items, self.owned = [], None
+            elif cfg is not None:
+                api = Api(self.ghost, provider, cfg, client)
+                if self.owned is not None:
+                    try:
+                        await provider.delete_calendar(api, self.owned)
+                        res["calendar_deleted"] = True
+                        self.owned = None
+                    except (ProviderError, httpx.HTTPError) as exc:
+                        res["calendar_deleted"] = False
+                        if failed(exc):
+                            return False
+                        self.owned = None
+                while len(self.items) > kept:
+                    calendar_id, external_id = self.items[kept]
+                    try:
+                        await provider.delete(api, calendar_id, external_id)
+                        res["events_removed"] += 1
+                    except (ProviderError, httpx.HTTPError) as exc:
+                        if failed(exc):
+                            kept += 1
+                            continue
+                        res["events_failed"] += 1  # the grant no longer works, or the provider is down
+                    del self.items[kept]
+            if kept:
+                return False
+            if not revoke:
+                res["revoke"] = "kept"
+                return True
+            if not provider.can_revoke:
+                res["revoke"] = "not_supported"
+                return True
+            enc = self.ghost.refresh_token_enc or self.ghost.access_token_enc
+            try:
+                await provider.revoke(client, decrypt_secret(enc) if enc else "")
+                res["revoke"] = "done"
+            except (ProviderError, httpx.HTTPError) as exc:
+                res["revoke"] = "failed"
+                return not failed(exc)
+            except ValueError:  # one of the two tokens cannot be read
+                res["revoke"] = "failed"
+        return True
+
+    def pack(self) -> str:
+        """Everything needed to go on, encrypted: tokens, and calendar ids that are often the person's address."""
+        at = self.ghost.token_expires_at
+        return encrypt_secret(
+            json.dumps(
+                {
+                    "user": self.ghost.user_id,
+                    "access": self.ghost.access_token_enc,
+                    "refresh": self.ghost.refresh_token_enc,
+                    "expires": at.isoformat() if at else None,
+                    "owned": self.owned,
+                    "items": self.items,
+                }
+            )
+        )
+
+    @classmethod
+    def unpack(cls, provider: str, payload_enc: str) -> _Cleanup:
+        d = json.loads(decrypt_secret(payload_enc))
+        ghost = CalendarConnection(
+            provider=provider,
+            user_id=d["user"],
+            access_token_enc=d["access"],
+            refresh_token_enc=d["refresh"],
+            token_expires_at=datetime.fromisoformat(d["expires"]) if d["expires"] else None,
+        )
+        return cls(PROVIDERS[provider], ghost, d["owned"], [(c, e) for c, e in d["items"]])
+
+
+async def _queue_cleanup(session: AsyncSession, work: _Cleanup) -> None:
+    """Keep the rest as a durable job (alembic 0056) of the caller's transaction: it starts after the commit, is tried
+    again when the provider does not answer, and is picked up after a restart."""
+    async with rls.system_scope(session):  # the table is closed to signed-in people's SQL
+        session.add(CalendarCleanup(provider=work.provider.name, payload_enc=work.pack(), next_attempt_at=utcnow()))
+        await session.flush()
+    worker.kick_after_commit(session)
+
+
+async def drain_cleanups(now: datetime, limit: int) -> int:
+    """The due provider cleanups. A row goes when its work is done, or given up after the last attempt (audited
+    without a person: the row does not say whose calendar it was)."""
+    factory = get_session_factory()
+    async with factory() as session:
+        ids = list(
+            (
+                await session.execute(worker.due(CalendarCleanup, now).order_by(CalendarCleanup.id).limit(limit))
+            ).scalars()
+        )
+    done = 0
+    for row_id in ids:
+        async with factory() as session:
+            if not await worker.claim(session, CalendarCleanup, row_id, now):
+                continue
+            row = await session.get(CalendarCleanup, row_id)
+            if row is None:
+                continue
+            retry_at = worker.next_attempt(row.attempts + 1, now)
+            res: dict[str, Any] = {"events_removed": 0, "events_failed": 0, "revoke": "none", "errors": []}
+            work: _Cleanup | None = None
+            try:
+                work = _Cleanup.unpack(row.provider, row.payload_enc)
+                cfg = await client_config(session, work.provider)
+                again = select(CalendarConnection.id).where(
+                    CalendarConnection.user_id == work.ghost.user_id, CalendarConnection.provider == row.provider
+                )
+                # connected again since: the providers know one grant per person, a late revoke would end the new one
+                revoke = await session.scalar(again) is None
+                await session.commit()  # no transaction stays open while the provider answers
+                budget = worker.LEASE.total_seconds() * 0.8  # ends before another worker may take the row over
+                finished = await asyncio.wait_for(
+                    work.run(cfg, res, retry_later=retry_at is not None, revoke=revoke), budget
+                )
+            except TimeoutError:
+                res["errors"].append("the provider did not finish in time")
+                finished = retry_at is None
+            except Exception as exc:  # noqa: BLE001 - unreadable (APP_SECRET changed) or a bug: must not wedge the row
+                log.exception("calendar cleanup %s failed", row_id)
+                res["errors"].append(f"internal error: {type(exc).__name__}")
+                finished = work is None or retry_at is None
+            if finished:
+                undone = res["events_failed"] or res.get("calendar_deleted") is False
+                if undone or res["revoke"] not in ("done", "not_supported", "kept"):
+                    after = {"provider": row.provider, **res}
+                    log.warning("calendar cleanup %s given up: %s", row_id, after)
+                    await audit.record(session, "calendar.cleanup_failed", "calendar_cleanup", row_id, after=after)
+                await session.delete(row)
+            else:
+                assert work is not None and retry_at is not None
+                row.attempts += 1
+                row.payload_enc = work.pack()  # without the finished steps, with refreshed tokens
+                row.last_error = "; ".join(res["errors"])[:500] or None
+                row.status, row.next_attempt_at, row.locked_until = PENDING, retry_at, None
+            await session.commit()
+            done += 1
+    return done
+
+
+async def next_cleanup_due() -> datetime | None:
+    """Also the end of a lease: a row a stopped process held is taken over then, without waiting for other work."""
+    async with get_session_factory()() as session:
+        at = case(
+            (CalendarCleanup.status == RUNNING, CalendarCleanup.locked_until), else_=CalendarCleanup.next_attempt_at
+        )
+        soonest: datetime | None = (await session.execute(select(func.min(at)))).scalar_one_or_none()
+        return soonest
 
 
 # --------------------------------------------------------------------------------------------------

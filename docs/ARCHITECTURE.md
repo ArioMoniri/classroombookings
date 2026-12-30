@@ -104,7 +104,7 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 
 <!-- AUTO:migrations -->
 
-51 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0055_login_failures`**. A new migration goes on top of it (`alembic heads` must print one line).
+52 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0056_ops_state`**. A new migration goes on top of it (`alembic heads` must print one line).
 
 | # | Revision | Revises | Summary (first line of the docstring) |
 |---:|---|---|---|
@@ -159,6 +159,7 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 | 49 | `0053_user_departments` | `0052_import_undo` | Further departments of an account (academician needs Q11; app/services/department_scope.py) |
 | 50 | `0054_room_option_tags` | `0053_user_departments` | One solver tag per option of a choice feature (P19-T5; app/services/room_needs.py) |
 | 51 | `0055_login_failures` | `0054_room_option_tags` | Failed logins, counted for all workers (app/core/ratelimit.py) |
+| 52 | `0056_ops_state` | `0055_login_failures` | Durable provider cleanup (app/services/calendar_connectors.py) |
 
 <!-- /AUTO:migrations -->
 

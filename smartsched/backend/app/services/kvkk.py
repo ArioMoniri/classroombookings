@@ -144,7 +144,7 @@ DATA_CLASSES: dict[str, dict[str, Any]] = {
     "calendar": {
         "tr": "Takvim abonelik bağlantıları ve Google / Microsoft bağlantıları",
         "en": "Calendar feed links and Google / Microsoft connections",
-        "tables": ["calendar_feed_tokens", "calendar_connections", "calendar_event_links"],
+        "tables": ["calendar_feed_tokens", "calendar_connections", "calendar_event_links", "calendar_cleanups"],
         "legal_basis": "KVKK m.5/1 açık rıza; yurt dışı aktarım m.9 (7499 sayılı Kanun)",
         "retention": None,
         "kept": "kişi bağlantıyı kaldırana kadar",
