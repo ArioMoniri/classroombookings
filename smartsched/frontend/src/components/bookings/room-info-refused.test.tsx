@@ -2,7 +2,7 @@
  *  claiming that no other room is free. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { dateFormatter } from "./date-format";
 import { RoomInfoSheet } from "./room-info-sheet";
@@ -10,7 +10,12 @@ import { RoomInfoSheet } from "./room-info-sheet";
 const room = { id: 5, name: "A 101", code: "A101", capacity: 40, tags: [], fields: [] };
 const refusal = { detail: { code: "calendar", message: "outside", message_tr: "28.12.2026 tarihi Güz 2026-27 döneminin dışında.", message_en: "28.12.2026 is outside the term." } };
 
-afterEach(() => vi.unstubAllGlobals());
+// the server says the page's language here (app/layout.tsx); the provider keeps it
+beforeEach(() => void (document.documentElement.lang = "tr"));
+afterEach(() => {
+  document.documentElement.lang = "";
+  vi.unstubAllGlobals();
+});
 
 describe("RoomInfoSheet on a day outside the term", () => {
   it("shows the refusal once and no 'no other room is free'", async () => {

@@ -323,10 +323,12 @@ describe("Rezervasyonlarım · round 4", () => {
 
   it("#88: a refusal shows the server's sentence and no download, never a fake success", async () => {
     state.status = 403;
+    document.documentElement.lang = "tr"; // as the server renders a Turkish page
     tr(<MyBookingsView />);
     await userEvent.click(screen.getByTestId("export-csv"));
     await waitFor(() => expect(state.toasts.err).toHaveLength(1));
     expect(state.toasts.err[0]).toMatch(/dışa aktarma/i);
+    document.documentElement.lang = "";
     expect(state.toasts.ok).toEqual([]);
     expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
   });

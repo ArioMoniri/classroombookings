@@ -24,7 +24,7 @@ export function daysAround(sessions: readonly BookingSession[], day: string): { 
 export function GridRefused({ error, day, sessions, formatDate, onGo }: { error: unknown; day: string; sessions: readonly BookingSession[]; formatDate: (day: string) => string; onGo: (to: { date: string; term: number }) => void }) {
   const { t, locale } = useI18n();
   const err = crbsError(error);
-  const text = bookingErrorMessage(err, t, { formatDate });
+  const text = bookingErrorMessage(err, t, { formatDate, locale });
   if (err.code !== "calendar") return <Alert tone="error">{text}</Alert>;
   const { own, before, after } = daysAround(sessions, day);
   const last = before ? scheduleDay(before.end, before) : null;
