@@ -96,11 +96,11 @@ export function PrivacyNoticeGate() {
     </>
   );
   const body = <Markdown source={notice.body_md} className="type-callout text-label-1" />;
-  // blocking: closing (Escape, outside press) is ignored; only "Okudum" (or an admin's "Daha sonra") ends it
+  // blocking: closing (Escape, outside press) is ignored; only "Okudum" (or an admin's "Daha sonra") ends it; Back stays a way out of the page
   const keep = () => undefined;
   if (phone)
     return (
-      <Sheet open onOpenChange={keep}>
+      <Sheet open onOpenChange={keep} backCloses={false}>
         <SheetContent side="bottom" showCloseButton={false} initialFocus={okRef} className="inset-x-0! bottom-0! max-h-[calc(100dvh-1rem)]! gap-0 rounded-b-none!" data-testid="notice-gate">
           <SheetHeader className="px-5 pt-3 pb-2">
             <SheetTitle>{notice.title}</SheetTitle>
@@ -112,7 +112,7 @@ export function PrivacyNoticeGate() {
       </Sheet>
     );
   return (
-    <Dialog open onOpenChange={keep}>
+    <Dialog open onOpenChange={keep} backCloses={false}>
       <DialogContent showCloseButton={false} initialFocus={okRef} className="flex max-h-[85dvh] flex-col sm:max-w-2xl" data-testid="notice-gate">
         <DialogHeader>
           <DialogTitle>{notice.title}</DialogTitle>

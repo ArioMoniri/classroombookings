@@ -30,6 +30,7 @@ import { PromptComposer } from "@/components/ui/beautifului/prompt-composer";
 import { Button, IconButton } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { trapTabKey } from "@/components/ui/focus-trap";
+import { useBackCloses } from "@/components/ui/use-back-closes";
 import { useMediaQuery } from "@/components/ui/use-media-query";
 import { useHelperActions, useHelperMemory } from "@/lib/api/helper";
 import { usePermissions } from "@/lib/api/shell-extra";
@@ -386,6 +387,9 @@ export function HelperSheet() {
     if (lastPath.current !== pathname && !desktop && useHelperStore.getState().open) useHelperStore.getState().closeSheet();
     lastPath.current = pathname;
   }, [pathname, desktop]);
+
+  // the full-screen sheet of a phone covers the page: Back closes it. The desktop panel stands next to the page.
+  useBackCloses(open && !desktop, () => close());
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape" && !e.defaultPrevented) {

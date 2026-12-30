@@ -26,6 +26,7 @@ import { usePressOnce } from "@/components/ui/press-once"
 import { Button } from "@/components/ui/button"
 import { KeyboardClearance } from "@/components/ui/keyboard-clearance"
 import { useFooterLift } from "@/components/ui/footer-lift"
+import { useBackClosesRoot, type BackCloses } from "@/components/ui/use-back-closes"
 import { useFocusTrap } from "@/components/ui/focus-trap"
 import { XIcon } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
@@ -37,8 +38,10 @@ function DialogCloseLabel() {
   return <>{t("common.close")}</>
 }
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+/** Browser / phone Back closes it like Esc (use-back-closes). `backCloses={false}`: only for one that ignores closing. */
+function Dialog({ open, defaultOpen, onOpenChange, actionsRef, backCloses, ...props }: DialogPrimitive.Root.Props & BackCloses) {
+  const root = useBackClosesRoot({ open, defaultOpen, onOpenChange, actionsRef, backCloses })
+  return <DialogPrimitive.Root data-slot="dialog" {...props} {...root} />
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {

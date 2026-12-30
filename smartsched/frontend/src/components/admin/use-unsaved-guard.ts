@@ -1,12 +1,15 @@
 "use client";
 import { useEffect } from "react";
+import { useBackCloses } from "@/components/ui/use-back-closes";
 
 /**
  * Admin persona M-48: a toggled setting was lost when the administrator navigated away before "Save". While
  * `dirty`, leaving the page asks first: a reload or tab close through `beforeunload`, an in-app link (sidebar,
- * breadcrumbs, any `<a href>`) through a capturing click listener and `window.confirm`.
+ * breadcrumbs, any `<a href>`) through a capturing click listener and `window.confirm`, browser / phone Back
+ * through lib/back-close (R18 ACA-001).
  */
 export function useUnsavedGuard(dirty: boolean, message: string): void {
+  useBackCloses(dirty, () => (window.confirm(message) ? "leave" : undefined));
   useEffect(() => {
     if (!dirty) return;
     const beforeUnload = (e: BeforeUnloadEvent) => {
