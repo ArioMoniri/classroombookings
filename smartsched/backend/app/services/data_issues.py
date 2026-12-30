@@ -42,6 +42,7 @@ from app.models import (
     SectionInstructor,
 )
 from app.services.board_links import is_manual, manual_links
+from app.services.board_publish import is_grid_import
 from app.services.calendar import period_times
 from app.services.tr_grammar import dative
 
@@ -1436,7 +1437,7 @@ async def _board_run(session: AsyncSession, run: ScheduleRun) -> ScheduleRun | N
         .scalars()
         .all()
     )
-    return next((r for r in rows if (r.params or {}).get("source") == "GRID_IMPORT"), None)
+    return next((r for r in rows if is_grid_import(r)), None)
 
 
 @dataclass
