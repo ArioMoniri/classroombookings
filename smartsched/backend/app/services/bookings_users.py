@@ -427,6 +427,14 @@ async def _revoke_open_tokens(session: AsyncSession, user_id: int, now: datetime
         old.used_at = now
 
 
+async def reset_code_spent(session: AsyncSession, token: str) -> bool:
+    """A code that was issued once and no longer works: expired, used, or replaced by a newer one."""
+    row = (
+        await session.execute(select(PasswordResetToken).where(PasswordResetToken.token_hash == _hash(token.strip())))
+    ).scalar_one_or_none()
+    return row is not None and (row.used_at is not None or row.expires_at < utcnow())
+
+
 async def consume_reset_token(session: AsyncSession, token: str, new_password: str) -> User | None:
     row = (
         await session.execute(select(PasswordResetToken).where(PasswordResetToken.token_hash == _hash(token.strip())))

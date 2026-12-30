@@ -61,7 +61,7 @@ from app.services.bookings_settings import (
     set_user_value,
     smtp_configured,
 )
-from app.services.bookings_users import consume_reset_token, find_login_user, issue_reset_token
+from app.services.bookings_users import consume_reset_token, find_login_user, issue_reset_token, reset_code_spent
 
 router = APIRouter(prefix="/org", tags=["org"])
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
@@ -693,18 +693,27 @@ async def reset_request(body: ResetRequestIn, db: DB, request: Request) -> dict[
     return {"detail": "if the account exists, instructions were sent or an administrator was notified"}
 
 
+#: #302: a code nobody was given. The same answer whatever account the caller has in mind: a code carries no name.
 _INVALID_CODE = {
     "code": "invalid_code",
-    "message": "invalid or expired code",
-    "message_en": "The code is wrong or has expired. Request a new one.",
-    "message_tr": "Kod hatalı ya da süresi dolmuş. Yenisini isteyin.",
+    "message": "invalid code",
+    "message_en": "The code is wrong. Compare it with the one you were sent, or ask for a new one.",
+    "message_tr": "Kod hatalı. Size gelen kodla karşılaştırın ya da yeni bir kod isteyin.",
+}
+#: only for someone who holds a code that was really issued, so it tells nobody else anything
+_EXPIRED_CODE = {
+    "code": "code_expired",
+    "message": "expired or used code",
+    "message_en": "This code has expired or was already used. Ask for a new one.",
+    "message_tr": "Bu kodun süresi dolmuş ya da kod daha önce kullanılmış. Yeni bir kod isteyin.",
 }
 
 
 @auth_router.post("/password-reset/confirm")
 async def reset_confirm(body: ResetConfirmIn, db: DB) -> dict[str, Any]:
     """Public. A code that is too short or too long is refused exactly like a wrong one (T-R2-06, R2-M-22: the
-    schema's min_length answered a raw English 422)."""
+    schema's min_length answered a raw English 422). A code that was issued but has expired or was used says so
+    (#302); tries per address stay limited (``security_http`` ``reset_confirm``)."""
     token = body.token.strip()
     if not 8 <= len(token) <= 128:
         raise HTTPException(400, _INVALID_CODE)
@@ -716,7 +725,7 @@ async def reset_confirm(body: ResetConfirmIn, db: DB) -> dict[str, Any]:
             raise exc.http() from exc
     user = await consume_reset_token(db, token, body.password)
     if user is None:
-        raise HTTPException(400, _INVALID_CODE)
+        raise HTTPException(400, _EXPIRED_CODE if await reset_code_spent(db, token) else _INVALID_CODE)
     # AU-B: remembered devices end with the old password; the answer signs the person in through the same gate as
     # the password step (a second factor is still asked when it is on: ASVS 6.4.3)
     await _mfa.on_password_changed(db, user)
