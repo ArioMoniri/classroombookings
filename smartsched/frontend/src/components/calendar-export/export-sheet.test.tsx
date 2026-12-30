@@ -174,6 +174,16 @@ describe("CalendarExportSheet", () => {
     expect(screen.getByTestId("cal-link-note")).toHaveTextContent("Bağlantıyı açmayın, abone olun");
   });
 
+  it("#248 Rezervasyonlarım: the approval names the booking's note and does not say that notes stay here", async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    await user.click(await screen.findByTestId("cal-scope-my_bookings"));
+    await user.click(await screen.findByTestId("cal-channel-link"));
+    expect(await screen.findByTestId("cal-fields")).toHaveTextContent("Rezervasyonun notu (etkinliğin başlığı ve açıklaması)");
+    expect(screen.getByTestId("cal-never")).toHaveTextContent("onu rezervasyonun notuna yazmayın");
+    expect(screen.getByTestId("cal-never")).not.toHaveTextContent("gönderilmez");
+  });
+
   it("CAL-13 Sınav görevlerim: its own card, the duty consent and never-sent line, a my_duties link", async () => {
     api.options = baseOptions({
       scopes: [...(baseOptions().scopes as unknown[]), { kind: "my_duties", available: true, preview: { upcoming_count: 7, fields: ["course_code", "room", "time", "department"] } }],

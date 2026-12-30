@@ -3584,12 +3584,17 @@
         "switchHint": "While off, calendar feeds do not answer and nothing is sent to any calendar.",
         "noticeTitle": "Turn calendar sync on?",
         "readFirst": "Read the notice below before turning it on.",
-        "notice": "When on, the date, time, room and notes of bookings are sent to the calendars users connect (Google Calendar, Microsoft 365; their servers are abroad) and to personal subscription feeds. This is a transfer of personal data abroad. Turning it off stops the feeds at once.",
+        "notice": "When on, people's bookings (date, time, room, department and the booking's note) and their classes and exam duties (without notes) are sent to the calendars they connect (Google Calendar, Microsoft 365; their servers are abroad) and to personal subscription feeds. This is a transfer of personal data abroad. Turning it off stops the feeds at once.",
         "legalBefore": "Legal basis: KVKK Art. 9 as amended by Law 7499 (cross-border transfer). The sign-off is stored with your name and the date and written to the audit log.",
         "ack": "I have read the notice and give the KVKK sign-off for the institution.",
         "enable": "Turn on and record the sign-off",
         "savedOn": "Calendar sync is on; the sign-off was recorded.",
         "savedOff": "Calendar sync is off.",
+        "offTitle": "Switch calendar sync off?",
+        "offBody": "People's calendar subscription links stop working at once, and nothing more is sent to Google and Microsoft 365 calendars.",
+        "offKept": "The links are not deleted: the same links work again when you switch the sync back on. Events already sent to Google and Microsoft 365 calendars stay there but are no longer updated.",
+        "offCount": "There are {links} subscription links and {accounts} connected calendar accounts now.",
+        "offConfirm": "Switch off",
         "signedOn": "Turned on by {who} on {date}, with the KVKK sign-off.",
         "signedOff": "Turned off by {who} on {date}.",
         "legal": "Legal basis: {basis}",
@@ -4424,7 +4429,9 @@
         "exams_without_room": "Exams without a room",
         "exams_without_date": "Exams without a date",
         "pool_empty": "The pool is empty",
-        "load_imbalance": "Load above the fair share"
+        "load_imbalance": "Load above the fair share",
+        "pool_match": "People not found on the instructor list",
+        "other": "Other finding"
       }
     },
     "posts": {
@@ -4931,7 +4938,7 @@
   "privacy": {
     "calendarConsent": {
       "title": "Calendar sync needs your consent",
-      "body": "A private calendar link or a Google / Microsoft connection shares your bookings (title, room, date and time) with the calendar app you choose. Its legal basis is your explicit consent (KVKK).",
+      "body": "A private calendar link or a Google / Microsoft connection shares your bookings (the booking's note, room, department, date and time) with the calendar app you choose. Its legal basis is your explicit consent (KVKK).",
       "withdraw": "You can withdraw it at any time; your links then stop working and connected calendars are disconnected.",
       "grant": "Give consent and continue",
       "cancel": "Not now"
@@ -6486,12 +6493,13 @@
         "department": "Department name",
         "co_instructors": "Names of the other instructors",
         "link": "A SmartSched link",
-        "booking_title": "Booking title",
+        "booking_title": "The booking's note (the event's title and description)",
         "duty": "Course code, exam time and room"
       },
       "never": "No student data, notes or names of other instructors are sent.",
       "neverWithCo": "No student data or notes are sent.",
       "neverDuties": "No student data, notes or names of other invigilators are sent.",
+      "noteSent": "Keep anything you do not want in your calendar out of the booking's note.",
       "sample": "Sample event",
       "sampleNone": "No upcoming events this term yet; they are added once published.",
       "section": "Section",
@@ -6589,7 +6597,7 @@
       },
       "rulePermissionHint": "Grant it in Administration › Roles and permissions.",
       "fields": "Details sent",
-      "fieldsHint": "Course code, section, room, day and time are always sent. Student data and notes are never sent.",
+      "fieldsHint": "Class events always carry the course code, section, room, day and time. Class and exam duty events carry no student data or notes. Booking events carry the booking's note in the title and the description.",
       "field": {
         "title": "Course title",
         "department": "Department name",

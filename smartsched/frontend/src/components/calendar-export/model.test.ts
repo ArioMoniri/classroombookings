@@ -103,7 +103,7 @@ describe("approvalFields", () => {
     expect(approvalFields({ kind: "my_classes", fields: ["code", "room", "student_names"] })).toEqual(["code", "room"]);
   });
   it("has its own list for bookings", () => {
-    expect(approvalFields({ kind: "my_bookings", fields: null })).toEqual(["booking_title", "room", "time"]);
+    expect(approvalFields({ kind: "my_bookings", fields: null })).toEqual(["booking_title", "room", "time", "department"]);
   });
   it("CAL-13: a duty has its own bullet (code, exam time, room), never the class 'code and section' one", () => {
     expect(approvalFields({ kind: "my_duties", fields: null })).toEqual(["duty", "department"]);

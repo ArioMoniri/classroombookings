@@ -283,7 +283,9 @@ export function ApproveStep({
         ))}
       </ul>
       <p className="type-footnote text-label-2" data-testid="cal-never">
-        {choice.kind === "my_duties"
+        {choice.kind === "my_bookings"
+          ? t("calendarExport.approve.noteSent") // a booking's note is the event's title and description (#248)
+          : choice.kind === "my_duties"
           ? t("calendarExport.approve.neverDuties")
           : fields.includes("co_instructors")
             ? t("calendarExport.approve.neverWithCo")

@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   deliveries: [] as Record<string, unknown>[],
   webhooksEnabled: false,
   zapierRef: null as number | null,
+  calendarOn: false,
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
@@ -47,7 +48,7 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: str
 vi.mock("@/components/identity/identity-providers-panel", () => ({ IdentityProvidersPanel: ({ initialSetup }: { initialSetup: string | null }) => <div data-testid="embed-idp">providers {String(initialSetup)}</div> }));
 vi.mock("@/components/admin/email-settings", () => ({ EmailSettingsPanel: () => <div data-testid="embed-email">SMTP</div> }));
 vi.mock("@/components/settings/calendar-push-admin", () => ({ CalendarPushAdmin: () => <div data-testid="embed-calendar-push">push</div> }));
-vi.mock("@/components/settings/calendar-sync-admin", () => ({ CalendarSyncAdmin: () => <div data-testid="embed-calendar-sync">sync</div> }));
+vi.mock("@/components/settings/calendar-sync-admin", () => ({ CalendarSyncAdmin: () => <div data-testid="embed-calendar-sync">sync</div>, CalendarOffText: () => <span data-testid="embed-off-text">off</span> }));
 vi.mock("@/components/channels/channels-admin", () => ({ ChannelsAdmin: () => <div data-testid="embed-channels">channels</div> }));
 vi.mock("@/components/settings/webhooks-admin", () => ({ WebhooksAdmin: () => <div data-testid="embed-webhooks">webhooks</div> }));
 // IA lane C: the public day view joins the calendar sheet, the AI cards sit under the AI area (own tests each)
@@ -104,7 +105,7 @@ function status() {
         label_tr: "Takvim",
         label_en: "Calendar",
         cards: [
-          c("calendar.google", "Google Takvim", "disabled", { enabled: false, changed_by: "Mehmet Kaya", changed_at: "2026-10-17T16:40:00Z", toggle: { method: "PUT", path: "/calendar/admin/settings", field: "calendar_sync_enabled", enable_in_setup: true } }),
+          c("calendar.google", "Google Takvim", state.calendarOn ? "connected" : "disabled", { enabled: state.calendarOn, changed_by: "Mehmet Kaya", changed_at: "2026-10-17T16:40:00Z", toggle: { method: "PUT", path: "/calendar/admin/settings", field: "calendar_sync_enabled", enable_in_setup: true } }),
           c("calendar.microsoft", "Microsoft 365 takvimi", "not_configured"),
         ],
       },
@@ -146,6 +147,7 @@ describe("IntegrationsGallery", () => {
     state.deliveries = [];
     state.webhooksEnabled = false;
     state.zapierRef = null;
+    state.calendarOn = false;
     toast.success.mockReset();
     toast.error.mockReset();
   });
@@ -212,6 +214,17 @@ describe("IntegrationsGallery", () => {
     await waitFor(() => expect(within(google).getByTestId("connector-primary")).toHaveFocus());
   });
 
+  it("#244: the switch of a calendar card asks about the one calendar sync, with what happens to the links", async () => {
+    const user = userEvent.setup();
+    state.calendarOn = true;
+    renderIt();
+    const google = await screen.findByTestId("connector-calendar.google");
+    await user.click(within(google).getByRole("switch", { name: "Google Takvim: Kullanımda" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Takvim eşitleme kapatılsın mı?");
+    expect(within(dialog).getByTestId("embed-off-text")).toBeInTheDocument();
+  });
+
   it("planning admins see the same cards read-only (no switches, Yalnız görüntüleme)", async () => {
     state.perms = ["planning.admin"];
     renderIt();
@@ -265,6 +278,21 @@ describe("IntegrationsGallery", () => {
     const sheet = await screen.findByTestId("setup-sheet");
     await waitFor(() => expect(within(sheet).getByTestId("setup-title")).toHaveTextContent("Kimlik sağlayıcıları"));
     expect(await within(sheet).findByTestId("embed-idp")).toBeInTheDocument();
+  });
+
+  // FL-R8-ADM-001, #237: the old /settings?tab=integrations and three entries of the settings search
+  it("an area's own address opens its sheet without the not-found warning", async () => {
+    renderIt("area=calendar&setup=calendar.push");
+    const sheet = await screen.findByTestId("setup-sheet");
+    expect(await within(sheet).findByTestId("embed-calendar-sync")).toBeInTheDocument();
+    expect(within(sheet).getByTestId("setup-title")).toHaveTextContent("Takvim");
+    expect(within(sheet).queryByText(/Bu bağlantı bulunamadı/)).toBeNull();
+  });
+
+  it("a card that is really gone still says so", async () => {
+    renderIt("area=identity&setup=identity.removed");
+    const sheet = await screen.findByTestId("setup-sheet");
+    expect(await within(sheet).findByText(/Bu bağlantı bulunamadı/)).toBeInTheDocument();
   });
 
   it("opens the e-mail card's SMTP panel", async () => {

@@ -1036,24 +1036,37 @@ async def preview(
                 sample = {"summary": o.summary(), "location": o.location, "start": o.start.isoformat(),
                           "end": o.end.isoformat(), "text_tr": tr, "text_en": en}  # fmt: skip
     sent = [k for k, on in fields.items() if on and (kind != "my_bookings" or k in ("room", "time", "department"))]
+    # a booking's note is its event's title and description (:func:`event_view`); classes and duties carry none (#248)
+    labels = dict(cc.FIELD_LABELS)
+    if kind in NOTE_SCOPES:
+        labels["booking_title"] = ("Rezervasyonun notu", "The booking's note")
+        sent = ["booking_title", *sent]
     return {
         "scope_kind": kind,
         "scope_id": scope_id,
         "upcoming_count": count,
         "sample": sample,
-        "fields": [{"key": k, "label_tr": cc.FIELD_LABELS[k][0], "label_en": cc.FIELD_LABELS[k][1]} for k in sent],
-        "never_tr": "Öğrenci bilgisi, not ve diğer gözetmenlerin adları gönderilmez."
+        "fields": [{"key": k, "label_tr": labels[k][0], "label_en": labels[k][1]} for k in sent],
+        "never_tr": "Rezervasyon etkinliklerinde, okuyabildiğiniz rezervasyon notu yer alır. "
+        "Öğrenci listesi gönderilmez."
+        if kind in NOTE_SCOPES
+        else "Öğrenci bilgisi, not ve diğer gözetmenlerin adları gönderilmez."
         if kind == "my_duties"
         else "Öğrenci bilgisi, not ve diğer öğretim elemanlarının adları gönderilmez."
         if not fields["co_instructors"]
         else "Öğrenci bilgisi ve notlar gönderilmez.",
-        "never_en": "No student data, notes or other invigilators' names are sent."
+        "never_en": "Booking events carry the booking's note where you may read it. No student list is sent."
+        if kind in NOTE_SCOPES
+        else "No student data, notes or other invigilators' names are sent."
         if kind == "my_duties"
         else "No student data, notes or other instructors' names are sent."
         if not fields["co_instructors"]
         else "No student data or notes are sent.",
     }
 
+
+#: export scopes with booking events, which carry the booking's note (``mine`` / ``room`` / ``room_group`` feeds)
+NOTE_SCOPES = frozenset(k for k, feed in SCOPE_FEED_KIND.items() if feed in BOOKING_KINDS)
 
 #: research §2.2: how soon each channel shows a change (the client decides when it polls a link)
 FRESHNESS = {
