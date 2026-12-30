@@ -382,7 +382,8 @@ test("admin gaps 11. departments: create, edit and delete (S-16)", async ({ page
   await page.locator("#dep-desc").fill("Uçtan uca test");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(row).toContainText("Uçtan uca test");
-  await row.getByRole("button", { name: `Delete ${name}` }).click();
+  await row.getByRole("button", { name: `Actions for ${name}` }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(row).toHaveCount(0);
 });

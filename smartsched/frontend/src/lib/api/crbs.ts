@@ -650,6 +650,17 @@ export const Department = z.object({
 });
 export type Department = z.infer<typeof Department>;
 
+/** #359: a department as the merge sheet shows it; `classes` in every term. */
+export const DepartmentBrief = z.object({ id: z.number(), name: z.string(), classes: z.number(), faculty: z.string().nullish() });
+export type DepartmentBrief = z.infer<typeof DepartmentBrief>;
+export const DepartmentPair = z.object({ keep: DepartmentBrief, other: DepartmentBrief });
+export type DepartmentPair = z.infer<typeof DepartmentPair>;
+export const DepartmentMergeOptions = z.object({ department: DepartmentBrief, options: z.array(DepartmentBrief.extend({ same_name: z.boolean() })) });
+/** `counts`: what moves, by kind (only kinds with something); `both`: what each has and the kept one's stays. */
+export const DepartmentMergePreview = DepartmentPair.extend({ counts: z.record(z.string(), z.number()), both: z.record(z.string(), z.number()) });
+export type DepartmentMergePreview = z.infer<typeof DepartmentMergePreview>;
+export const DepartmentMerged = z.object({ id: z.number(), name: z.string(), counts: z.record(z.string(), z.number()) });
+
 export const Holiday = z.object({ id: z.number(), term_id: z.number(), name: z.string(), date_start: z.string(), date_end: z.string() });
 export type Holiday = z.infer<typeof Holiday>;
 
@@ -1081,6 +1092,10 @@ export const crbs = {
     create: (body: { name: string; description?: string | null; icon?: string | null }) => send("POST", "/departments", body, Department),
     update: (id: number, body: { name?: string; description?: string | null; icon?: string | null }) => send("PUT", `/departments/${id}`, body, Department),
     remove: (id: number) => send("DELETE", `/departments/${id}`),
+    doubles: () => json("/departments/doubles", z.array(DepartmentPair)),
+    mergeOptions: (id: number) => json(`/departments/${id}/merge-options`, DepartmentMergeOptions),
+    mergePreview: (keep: number, other: number) => json(`/departments/${keep}/merge-preview`, DepartmentMergePreview, { other_id: other }),
+    merge: (keep: number, other: number, expected: Record<string, number>) => send("POST", `/departments/${keep}/merge`, { other_id: other, expected }, DepartmentMerged),
   },
   holidays: {
     list: (termId?: number) => json("/holidays", z.array(Holiday), { term_id: termId }),

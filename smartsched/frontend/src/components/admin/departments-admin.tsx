@@ -1,11 +1,12 @@
 "use client";
 /** /admin/departments (CRBS `Departments`): a department is a programme of the planning lists. */
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Combine, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { crbs, crbsError, useCrbsMutation, useDepartments, type Department } from "@/lib/api/crbs";
@@ -14,6 +15,7 @@ import { useIsPhone } from "@/components/bookings/use-is-phone";
 import { bookingErrorMessage } from "@/components/bookings/booking-errors";
 import { Alert, ConfirmDialog, Field, Loading, PageTitle } from "./kit";
 import { useErrorToast } from "./admin-gate";
+import { DepartmentDoubles, DepartmentMergeSheet, type MergeStart } from "./department-merge";
 import { EntityIcon, IconPicker } from "./icons";
 
 const fold = (s: string) => s.toLocaleLowerCase("tr-TR");
@@ -24,6 +26,7 @@ export function DepartmentsAdmin() {
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Department | "new" | null>(null);
   const [deleting, setDeleting] = useState<Department | null>(null);
+  const [merging, setMerging] = useState<MergeStart | null>(null);
   const toastError = useErrorToast();
   const phone = useIsPhone();
   const del = useCrbsMutation((d: Department) => crbs.departments.remove(d.id), [["crbs", "departments"]]);
@@ -40,6 +43,7 @@ export function DepartmentsAdmin() {
           </Button>
         }
       />
+      <DepartmentDoubles onOpen={(pair) => setMerging({ pair })} />
       <Input type="search" className="max-w-sm" aria-label={t("crbs.common.search")} placeholder={t("crbs.departments.search")} value={q} onChange={(e) => setQ(e.target.value)} />
       <Card className="py-0">
         {list.isLoading ? (
@@ -59,12 +63,7 @@ export function DepartmentsAdmin() {
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center">
-                  <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("crbs.departments.editNamed", { name: d.name })} onClick={() => setEditing(d)}>
-                    <Pencil />
-                  </Button>
-                  <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("crbs.departments.deleteNamed", { name: d.name })} onClick={() => setDeleting(d)}>
-                    <Trash2 />
-                  </Button>
+                  <RowActions dep={d} onEdit={() => setEditing(d)} onMerge={() => setMerging({ department: d })} onDelete={() => setDeleting(d)} />
                 </span>
               </li>
             ))}
@@ -93,12 +92,7 @@ export function DepartmentsAdmin() {
                   <TableCell className="hidden text-label-2 md:table-cell">{d.description ?? ""}</TableCell>
                   <TableCell className="text-right tabular-nums text-label-2">{d.user_count}</TableCell>
                   <TableCell className="pr-4 text-right whitespace-nowrap">
-                    <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("crbs.departments.editNamed", { name: d.name })} onClick={() => setEditing(d)}>
-                      <Pencil />
-                    </Button>
-                    <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("crbs.departments.deleteNamed", { name: d.name })} onClick={() => setDeleting(d)}>
-                      <Trash2 />
-                    </Button>
+                    <RowActions dep={d} onEdit={() => setEditing(d)} onMerge={() => setMerging({ department: d })} onDelete={() => setDeleting(d)} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -109,6 +103,7 @@ export function DepartmentsAdmin() {
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent>{editing !== null ? <DepartmentForm key={editing === "new" ? "new" : editing.id} dep={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}</DialogContent>
       </Dialog>
+      {merging ? <DepartmentMergeSheet start={merging} onClose={() => setMerging(null)} /> : null}
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
@@ -120,6 +115,33 @@ export function DepartmentsAdmin() {
         onConfirm={() => deleting && del.mutate(deleting, { onSuccess: () => setDeleting(null), onError: (e) => (toastError(e), setDeleting(null)) })}
       />
     </div>
+  );
+}
+
+/** Edit in one tap; merging and deleting, the two that take a department away, behind the row's menu. */
+function RowActions({ dep, onEdit, onMerge, onDelete }: { dep: Department; onEdit: () => void; onMerge: () => void; onDelete: () => void }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("crbs.departments.editNamed", { name: dep.name })} onClick={onEdit}>
+        <Pencil />
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("crbs.departments.actionsFor", { name: dep.name })} />}>
+          <MoreHorizontal />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-auto">
+          <DropdownMenuItem onClick={onMerge} data-testid={`department-merge-open-${dep.id}`}>
+            <Combine aria-hidden />
+            {t("crbs.departments.merge.menu")}
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onClick={onDelete}>
+            <Trash2 aria-hidden />
+            {t("crbs.common.delete")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
 }
 
