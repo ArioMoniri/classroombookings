@@ -639,7 +639,7 @@ function ClassTableImpl(p: ClassTableProps) {
               aria-selected={selected}
               data-testid="classes-row"
               data-class-id={r.id}
-              className={cn("group/row left-0 grid grid-cols-(--cols) hairline-b hover:bg-fill-3", selected && "bg-tint-soft", p.activeId === r.id && "bg-fill-2")}
+              className={cn("group/row left-0 grid grid-cols-(--cols) hairline-b", selected ? "bg-tint-soft" : "hover:bg-fill-3", p.activeId === r.id && "bg-fill-2")}
               style={{ ...style, width: totalW }}
               onClick={(e) => {
                 setCursor((cc) => ({ ...cc, row: vi.index }));
