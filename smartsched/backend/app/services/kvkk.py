@@ -49,7 +49,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import rls
 from app.core.config import get_settings
 from app.core.export_safety import safe_writer
-from app.core.security import hash_password, revoke_tokens
+from app.core.security import decrypt_secret, hash_password, revoke_tokens
 from app.importers import normalize as tr_norm
 from app.models import (
     ApprovalRequest,
@@ -1172,6 +1172,15 @@ def _csv(rows: list[dict[str, Any]]) -> str:
     return buf.getvalue()
 
 
+def _masked_phone(enc: str | None) -> str | None:
+    from app.services.channels.links import phone_hint
+
+    try:
+        return phone_hint(decrypt_secret(enc)) if enc else None
+    except ValueError:  # APP_SECRET changed since: the number cannot be read any more
+        return None
+
+
 async def export_data(session: AsyncSession, user: User) -> dict[str, Any]:
     """The person's own records. Other people on shared items (approvers, the one who booked for them) appear as
     their role ("Onaycı", "Yönetici"), never by name or e-mail."""
@@ -1246,6 +1255,40 @@ async def export_data(session: AsyncSession, user: User) -> dict[str, Any]:
     cdel = (await session.execute(select(ChannelDelivery).where(ChannelDelivery.user_id == uid))).scalars()
     data["channel_deliveries"] = [
         {"channel": d.kind, "event": d.event, "status": d.status, "created_at": d.created_at} for d in cdel
+    ]
+    mails = (
+        await session.execute(
+            select(NotificationOutbox)
+            .where(
+                or_(NotificationOutbox.user_id == uid, NotificationOutbox.to_email == user.email)
+                if user.email
+                else NotificationOutbox.user_id == uid
+            )
+            .order_by(NotificationOutbox.id)
+        )
+    ).scalars()
+    data["emails"] = [
+        {
+            "kind": m.kind,
+            "subject": m.subject,
+            "body": m.body,
+            "details": m.details,
+            "status": m.status,
+            "created_at": m.created_at,
+            "sent_at": m.sent_at,
+        }
+        for m in mails
+    ]
+    codes = (await session.execute(select(ChannelLinkCode).where(ChannelLinkCode.user_id == uid))).scalars()
+    data["channel_link_codes"] = [
+        {
+            "kind": x.kind,
+            "address": _masked_phone(x.address_enc),
+            "created_at": x.created_at,
+            "expires_at": x.expires_at,
+            "used_at": x.used_at,
+        }
+        for x in codes
     ]
     chans = (await session.execute(select(UserChannel).where(UserChannel.user_id == uid))).scalars()
     data["channels"] = [
@@ -1904,6 +1947,15 @@ EXPORT_FILES: dict[str, tuple[str, str]] = {
     "channel_deliveries": (
         "SMS / Telegram gibi kanallara gönderim kayıtları.",
         "Deliveries to channels such as SMS or Telegram.",
+    ),
+    "emails": (
+        "Size gönderilen ya da gönderilecek e-postalar: konu, metin ve ayrıntı kartı (derslik, tarih, ders saati, "
+        "talep no).",
+        "E-mails sent or waiting to be sent to you: subject, text and details card (room, date, period, request no).",
+    ),
+    "channel_link_codes": (
+        "Kanal bağlamak için istediğiniz doğrulama kodları: kanal, maskeli numara, zamanlar (kodlar saklanmaz).",
+        "Codes you asked for to link a channel: channel, masked number, times (the codes are not kept).",
     ),
     "channels": (
         "Bağladığınız bildirim kanalları (adresler maskeli).",

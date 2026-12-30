@@ -202,6 +202,9 @@ async def send_due_reminders(session: AsyncSession, now: datetime | None = None)
         .scalars()
         .all()
     )
+    from app.services import approvals
+    from app.services.mail_details import FACTS
+
     sent = 0
     for b, p in due:
         if reminder_key(b) in done:
@@ -223,7 +226,13 @@ async def send_due_reminders(session: AsyncSession, now: datetime | None = None)
             link=f"/bookings/mine?booking={b.id}",
             locale=lang,
             booking_id=b.id,
-            data={"booking_ids": [b.id], "room_id": b.room_id, "date": b.date.isoformat(), "lead_hours": lead},
+            data={
+                "booking_ids": [b.id],
+                "room_id": b.room_id,
+                "date": b.date.isoformat(),
+                "lead_hours": lead,
+                **{k: v for k, v in (await approvals.summary(session, room, [b], lang))[1].items() if k in FACTS},
+            },
             when=when,
             room=room.display_name,
             date=fmt.long(b.date),
@@ -471,7 +480,8 @@ async def approval_submitted(session: AsyncSession, entries: Sequence[tuple[Any,
     for _r, rm, rows, _u in entries:
         by_room.setdefault(rm.id, (rm, []))[1].extend(rows)
     lang = await _lang(session, requester)
-    what = "; ".join([(await approvals.summary(session, rm, rows, lang))[0] for rm, rows in by_room.values()])
+    parts = [await approvals.summary(session, rm, rows, lang) for rm, rows in by_room.values()]
+    what = "; ".join(p[0] for p in parts)
     ids = sorted(e[0].id for e in entries)
     first = min((b for e in entries for b in e[2]), key=lambda b: (b.date, b.start_period))
     gid = approvals._group_of(req, first)
@@ -496,6 +506,7 @@ async def approval_submitted(session: AsyncSession, entries: Sequence[tuple[Any,
         booking_id=first.id,
         request_id=req.id,
         data={
+            **({k: parts[0][1][k] for k in ("room", "dates", "periods")} if len(parts) == 1 else {}),
             "request_id": req.id,
             "request_ids": ids,
             "series_id": req.series_id,
