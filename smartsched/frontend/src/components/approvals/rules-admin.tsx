@@ -22,6 +22,7 @@ import { errorText, useApprovalRules, useApprovers, wave1, wave1Error, w1Keys, t
 import { usePermissions } from "@/lib/permissions";
 import { useI18n } from "@/lib/i18n/provider";
 import { normaliseScopes, ruleCovered, ruleTarget, stepApprovers } from "./approvals-model";
+import { RoomTypeSelect, RoomTypeWarning } from "@/components/policies/room-type-select";
 import { ScopePicker, scopeLabel, useScopeLookups, type ScopeLookups } from "./scope-picker";
 
 const RULE_KEYS = [w1Keys.rules, ["w1", "approvals"]];
@@ -89,6 +90,7 @@ export function ApprovalRulesAdmin() {
                         {r.name ? ` · ${target.label}` : ""}
                         {` · ${r.term_id != null ? (l.term(r.term_id) ?? `#${r.term_id}`) : t("wave1.rules.everyTerm")}`}
                       </span>
+                      {r.entity_type === "tag" && r.matching_rooms === 0 ? <RoomTypeWarning tag={r.tag ?? ""} /> : null}
                     </TableCell>
                     <TableCell className="hidden text-label-2 md:table-cell">
                       {r.steps
@@ -216,7 +218,7 @@ function RuleForm({ rule, approvers, lookups: l, onClose }: { rule: Rule | null;
     name: f.name.trim() || null,
     entity_type: f.entity_type,
     entity_id: f.entity_type === "tag" ? null : f.entity_id ? Number(f.entity_id) : null,
-    tag: f.entity_type === "tag" ? f.tag.trim().toUpperCase() || null : null,
+    tag: f.entity_type === "tag" ? f.tag || null : null,
     term_id: f.term_id ? Number(f.term_id) : null,
     steps: steps.map((s): StepIn => ({ approvers: s.mode === "users" ? { type: "users", ids: s.ids } : { type: "designated" }, min_approvals: Math.max(1, s.min) })),
     hold_minutes: num(f.hold_minutes, 10080),
@@ -258,12 +260,7 @@ function RuleForm({ rule, approvers, lookups: l, onClose }: { rule: Rule | null;
           </Field>
           {f.entity_type === "tag" ? (
             <Field label={t("wave1.rules.tag")} htmlFor="rule-tag" hint={t("wave1.rules.tagHint")}>
-              <Input id="rule-tag" list="rule-tags" maxLength={16} value={f.tag} onChange={(e) => set("tag", e.target.value)} data-testid="rule-tag" />
-              <datalist id="rule-tags">
-                {l.tags.map((x) => (
-                  <option key={x} value={x} />
-                ))}
-              </datalist>
+              <RoomTypeSelect id="rule-tag" value={f.tag} onChange={(v) => set("tag", v)} testId="rule-tag" />
             </Field>
           ) : (
             <Field label={f.entity_type === "room" ? t("wave1.rules.kind.room") : t("wave1.rules.kind.room_group")} htmlFor="rule-entity">

@@ -21,6 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Alert } from "@/components/ui/alert";
 import { LIMITS, parseLimit, SCOPE_TYPES, toPayload, validatePolicy, type LimitKey, type PolicyFormError, type PolicyIn, type ScopeType } from "@/lib/api/booking-policies";
 import { useI18n } from "@/lib/i18n/provider";
+import { RoomTypeSelect } from "./room-type-select";
 import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -150,7 +151,7 @@ export function PolicyForm({
             ))}
           </NativeSelect>
         ) : null}
-        {p.scope_type === "tag" ? <Input aria-label={t("policies.form.tag")} placeholder={t("policies.form.tagPlaceholder")} value={p.tag ?? ""} maxLength={32} onChange={(e) => set("tag", e.target.value)} data-testid="policy-scope-tag" /> : null}
+        {p.scope_type === "tag" ? <RoomTypeSelect label={t("policies.scope.tag")} value={p.tag ?? ""} onChange={(v) => set("tag", v || null)} testId="policy-scope-tag" /> : null}
         {errorFor("scope") ? <p className="type-footnote text-status-infeasible-fg" role="alert">{errorFor("scope")}</p> : null}
       </fieldset>
 

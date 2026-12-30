@@ -58,6 +58,7 @@ from app.models.catalog import Room
 from app.models.policies import BookingPolicy
 from app.services.bookings_perms import Access
 from app.services.bookings_settings import get_value, set_group
+from app.services.room_types import RoomType, UnknownRoomType, resolve, rooms_with
 
 SCOPES = ("all", "room", "room_group", "tag")
 EFFECTS = ("refuse", "request")
@@ -146,8 +147,9 @@ def _int_or_none(data: dict[str, Any], key: str, lo: int, hi: int) -> int | None
     return iv
 
 
-async def validate(session: AsyncSession, data: dict[str, Any]) -> dict[str, Any]:
-    """Normalised column values of a policy (422 :class:`PolicyError` on bad input)."""
+async def validate(session: AsyncSession, data: dict[str, Any], *, keep_tag: str | None = None) -> dict[str, Any]:
+    """Normalised column values of a policy (422 :class:`PolicyError` on bad input). ``keep_tag``: the room type an
+    existing rule has (#284: it may stay although no room has it any more)."""
     out: dict[str, Any] = {}
     name = n.clean_text(data.get("name")) if data.get("name") is not None else None
     if not name:
@@ -169,12 +171,13 @@ async def validate(session: AsyncSession, data: dict[str, Any]) -> dict[str, Any
             raise PolicyError("scope_id", "room group not found", "derslik grubu bulunamadı")
         out["scope_id"] = int(gid)
     elif scope == "tag":
-        tag = n.tr_upper(n.clean_text(data.get("tag")) or "") if data.get("tag") else ""
-        if not tag:
-            raise PolicyError(
-                "tag", "a room-type rule needs a tag (e.g. TIP, PC)", "derslik türü kuralı için etiket gerekli"
-            )
-        out["tag"] = tag[:32]
+        text = n.clean_text(data.get("tag")) or "" if data.get("tag") else ""
+        if not text:
+            raise PolicyError("tag", "choose a room type", "derslik türünü seçin")
+        try:
+            out["tag"] = (await resolve(session, text, keep=keep_tag))[:32]
+        except UnknownRoomType as exc:
+            raise PolicyError("tag", exc.en, exc.tr) from exc
     if data.get("term_id") is not None:
         from app.models import Term
 
@@ -245,8 +248,11 @@ def _parse_date(value: Any) -> date:
     return date.fromisoformat(text)
 
 
-def policy_out(p: BookingPolicy) -> dict[str, Any]:
+def policy_out(p: BookingPolicy, types: list[RoomType] | None = None) -> dict[str, Any]:
+    """``types`` (:func:`app.services.room_types.room_types`): adds how many rooms a room-type rule reaches."""
+    reach = {"matching_rooms": rooms_with(p.tag, types) if p.scope_type == "tag" else None} if types is not None else {}
     return {
+        **reach,
         "id": p.id,
         "name": p.name,
         "enabled": p.enabled,

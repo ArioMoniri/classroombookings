@@ -3167,7 +3167,7 @@
       "nameHint": "İsteğe bağlı, örn. Tıp Fakültesi derslikleri",
       "appliesTo": "Kapsam",
       "tag": "Derslik türü",
-      "tagHint": "Bir yerleştirme etiketi, örn. TIP ya da PC",
+      "tagHint": "Dersliklerde bulunan türler; yanında derslik sayısı.",
       "steps": "Onay adımları",
       "addStep": "Adım ekle",
       "minApprovals": "Gereken onay",
@@ -3182,7 +3182,7 @@
       "selfApprove": "Onaycılar kendi taleplerini onaylayabilir",
       "selfApproveHint": "Aksi halde başka bir onaycı karar verir.",
       "needTarget": "Dersliği ya da derslik grubunu seçin.",
-      "needTag": "Derslik türünü yazın, örn. TIP.",
+      "needTag": "Derslik türünü seçin.",
       "needUsers": "Her adım için en az bir onaycı seçin.",
       "deleteTitle": "{name} kuralı silinsin mi?",
       "deleteBody": "Oradaki yeni rezervasyonlar hemen onaylanır. Açık talepler yapıldıkları kuralı korur.",
@@ -3209,7 +3209,7 @@
       "add": "Ekle",
       "remove": "{name} kaldır",
       "groupN": "{name} (grup)",
-      "tagN": "{tag} derslikleri",
+      "tagN": "{tag} (tür)",
       "noneRemoves": "Derslik yok: bu, onaycılığı kaldırır.",
       "needsRight": "Onaycı olabilmesi için önce rolüne \"Rezervasyon taleplerini onayla ya da reddet\" iznini verin.",
       "needsRightLink": "Rolleri aç"
@@ -4775,7 +4775,7 @@
       "err": {
         "name": "Kurala bir ad verin.",
         "scope_id": "Dersliği ya da derslik grubunu seçin.",
-        "tag": "Derslik türü etiketini yazın.",
+        "tag": "Derslik türünü seçin.",
         "empty": "En az bir sınır, sessiz saat ya da kapalı tarih girin.",
         "quiet": "Her sessiz saat aralığının bir günü, bir başlangıcı ve farklı bir bitişi olmalı.",
         "blackout": "Her kapalı tarihin bir başlangıcı olmalı; bitiş başlangıçtan önce olamaz."
@@ -4881,7 +4881,8 @@
     "verb": {
       "request": "Talep et · Onay gerekir",
       "book": "Rezerve et"
-    }
+    },
+    "roomType": { "pick": "Derslik türü seçin", "option": "{name} · {n} derslik", "gone": "{name} · hiçbir derslikte yok", "warning": "Hiçbir dersliğin türü “{name}” değil; bu kural şu anda hiçbir dersliğe uygulanmıyor. Listeden bir tür seçin.", "none": "Henüz hiçbir dersliğin türü yok. Türler, dersliklerin özelliklerinden gelir.", "noneLink": "Derslik özelliklerini aç" }
   },
   "publicSchedule": {
     "periodSpan": "{from}.–{to}. ders",

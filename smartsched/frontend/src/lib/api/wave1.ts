@@ -363,6 +363,8 @@ export const Rule = z.object({
   entity_type: z.enum(["room", "room_group", "tag"]).catch("room"),
   entity_id: z.number().nullish(),
   tag: z.string().nullish(),
+  /** a room-type rule: how many rooms have the type (0 = it never applies, #284) */
+  matching_rooms: z.number().nullish(),
   term_id: z.number().nullish(),
   steps: z.array(z.object({ approvers: z.object({ type: z.string(), ids: z.array(z.number()).optional() }).passthrough(), min_approvals: z.number().default(1) }).passthrough()),
   hold_minutes: z.number(),

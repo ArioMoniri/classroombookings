@@ -3168,7 +3168,7 @@
       "nameHint": "Optional, e.g. Medical faculty rooms",
       "appliesTo": "Applies to",
       "tag": "Room type",
-      "tagHint": "A solver tag, e.g. TIP or PC",
+      "tagHint": "The types that rooms have, with the number of rooms.",
       "steps": "Approval steps",
       "addStep": "Add a step",
       "minApprovals": "Approvals needed",
@@ -3183,7 +3183,7 @@
       "selfApprove": "Approvers may approve their own requests",
       "selfApproveHint": "Otherwise another approver decides.",
       "needTarget": "Choose the room or room group.",
-      "needTag": "Write the room type, e.g. TIP.",
+      "needTag": "Choose the room type.",
       "needUsers": "Choose at least one named approver for each step.",
       "deleteTitle": "Delete the rule {name}?",
       "deleteBody": "New bookings there are confirmed at once. Open requests keep the rule they were made under.",
@@ -3210,7 +3210,7 @@
       "add": "Add",
       "remove": "Remove {name}",
       "groupN": "{name} (group)",
-      "tagN": "{tag} rooms",
+      "tagN": "{tag} (type)",
       "noneRemoves": "No rooms: this removes the designation.",
       "needsRight": "To make this person an approver, first give their role the \"Approve or reject booking requests\" right.",
       "needsRightLink": "Open roles"
@@ -4776,7 +4776,7 @@
       "err": {
         "name": "Give the rule a name.",
         "scope_id": "Choose the room or room group.",
-        "tag": "Write the room type tag.",
+        "tag": "Choose the room type.",
         "empty": "Set at least one limit, quiet hour or closed date.",
         "quiet": "Every quiet window needs a weekday, a start and a different end.",
         "blackout": "Every closed date needs a start, and the end cannot be before it."
@@ -4882,7 +4882,8 @@
     "verb": {
       "request": "Request · needs approval",
       "book": "Reserve"
-    }
+    },
+    "roomType": { "pick": "Choose a room type", "option": "{name} · {n, plural, one {# room} other {# rooms}}", "gone": "{name} · in no room", "warning": "No room has the type “{name}”; this rule applies to no room at the moment. Choose a type from the list.", "none": "No room has a type yet. Types come from the features of the rooms.", "noneLink": "Open room features" }
   },
   "publicSchedule": {
     "periodSpan": "Periods {from}–{to}",
