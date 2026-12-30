@@ -77,6 +77,20 @@ function mount(locale: "tr" | "en" = "tr") {
   return user;
 }
 
+describe("FL-R14 an exam search says what it left out", () => {
+  it("rooms too small and rooms without an exam capacity are counted; a full fit says nothing", async () => {
+    api.url = "date=2027-02-04&headcount=60&purpose=exam";
+    const answer = ok([row("A105", "A 105", 5, 80, "free")]);
+    api.search.mockResolvedValueOnce({ ...answer, summary: { ...answer.summary, left_out: { too_small: 12, no_exam_capacity: 29 } } });
+    const user = mount();
+    await user.click(await screen.findByTestId("fr-search"));
+    expect(await screen.findByTestId("fr-left-out")).toHaveTextContent("41 derslik bu sınava uymuyor: 12 dersliğin sınav kapasitesi yetmiyor, 29 dersliğin sınav kapasitesi girilmemiş.");
+    api.search.mockResolvedValueOnce({ ...answer, summary: { ...answer.summary, left_out: { too_small: 0, no_exam_capacity: 0 } } });
+    await user.click(screen.getByTestId("fr-search"));
+    await waitFor(() => expect(screen.queryByTestId("fr-left-out")).toBeNull());
+  });
+});
+
 describe("W3E-23 a full slot can be waited for", () => {
   it("a busy room and a search without a free room have the button; several dates do not", async () => {
     api.url = "date=2027-02-04&headcount=40";

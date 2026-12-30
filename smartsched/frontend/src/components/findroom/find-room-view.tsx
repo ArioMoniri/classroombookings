@@ -575,7 +575,7 @@ type Reserve = (key: string, roomId: number, date: string, start: number, end: n
  * hundred rows again; a new answer is applied in a transition, and the folded rooms are rendered when they are opened.
  */
 const FindResults = memo(function FindResults({ found, termId, canViewRoom, approvalFirst, opening, onReserve, onClearText }: { found: Found; termId: number | undefined; canViewRoom: boolean; approvalFirst: boolean; opening: string | null; onReserve: Reserve; onClearText: () => void }) {
-  const { t, locale } = useI18n();
+  const { t, n, locale } = useI18n();
   const fmt = useBookingFormat();
   const [othersOpen, setOthersOpen] = useState(false);
   const { res: result, asked, headcount, text } = found;
@@ -596,6 +596,8 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
   const nearAlts = alts.filter((a) => !isFeatureMiss(a));
   const featureMiss = alts.filter(isFeatureMiss);
   const multi = result.slots.length > 1;
+  const { too_small: tooSmall = 0, no_exam_capacity: noExam = 0 } = result.summary?.left_out ?? {};
+  const leftOut = [tooSmall ? t("wave1.find.leftOutSmall", { n: n(tooSmall) }) : null, noExam ? t("wave1.find.leftOutNoExam", { n: n(noExam) }) : null].filter(Boolean);
   // W3E-23: one full slot can be waited for: one date and fixed times, not an exam or a word search
   const one = result.slots.length === 1 ? result.slots[0]! : null;
   const slotIn: WaitIn | null = one && result.duration_periods === one.end_period - one.start_period + 1 && asked.purpose !== "exam" && !asked.text ? { ...one, term_id: resultTerm } : null;
@@ -609,6 +611,12 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
         {result.time ? (
           <p className="type-footnote text-label-3 tabular-nums">
             {fmt.time(result.time.start)}–{fmt.time(result.time.end)}
+          </p>
+        ) : null}
+        {/* FL-R14: an exam search with 60 people showed 3 rooms and never said that 29 have no exam capacity on record */}
+        {leftOut.length ? (
+          <p className="w-full type-footnote text-label-2" data-testid="fr-left-out">
+            {t("wave1.find.leftOut", { n: n(tooSmall + noExam), why: leftOut.join(", ") })}
           </p>
         ) : null}
       </div>

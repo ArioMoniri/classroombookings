@@ -773,6 +773,9 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
             key=lambda x: (-x["capacity"], x["pos"], tr_sort_key(x["name"])),
         )[:LARGEST_N]
     ]
+    # FL-R14 (academician, friction): an exam search says how many rooms it left out for their exam seats, and why
+    unfit = Counter(x["status"] for x in results)
+    left_out = {"too_small": unfit["too_small"], "no_exam_capacity": unfit["capacity_unknown"]} if exam else None
     if not q.include_busy:
         kept = [x for x in results if x["status"] in ("free", "requestable", "partial", "mine_pending")]
         if free_count == 0 and q.headcount > 0:
@@ -829,6 +832,8 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
             "text_en": f"{free_count} free rooms · {len(open_dates)}/{len(dates)} dates open",
             #: rooms left out because another faculty owns them (room_faculty)
             "faculty_hidden": len(faculty_hidden),
+            #: exam search: rooms with too few exam seats / with no exam capacity on record (null for teaching)
+            "left_out": left_out,
         },
         "results": results,
         "alternatives": alternatives,
