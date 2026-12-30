@@ -242,6 +242,8 @@ export const ExamAdvice = z.object({
   basis: Pair.nullable().catch(null).optional(),
   cards: z.array(AdviceCard).catch([]).default([]),
   suggestions: z.array(AdviceMove).catch([]).default([]),
+  /** sittings of the term and how many are locked (never offered a move); absent on an older backend (#189) */
+  movable: z.object({ exams: z.number(), locked: z.number() }).nullable().catch(null).optional(),
 });
 export type ExamAdvice = z.infer<typeof ExamAdvice>;
 
