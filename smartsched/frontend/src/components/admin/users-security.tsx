@@ -29,6 +29,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { HttpError } from "@/lib/api/client";
 import { authSecurity, authSecurityKeys, IDENTITY_CHECKS, maskIdentifier, mfaErrorCode, retryAfterSeconds, useAdminMfa, type AdminMfa, type IdentityCheck } from "@/lib/api/auth-security";
+import { identityKeys } from "@/lib/api/identity";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -56,6 +57,9 @@ export function mfaListState(s: unknown): MfaListState | null {
   const v = s && typeof s === "object" ? (s as { mfa_state?: unknown }).mfa_state : undefined;
   return v === "on" || v === "off" || v === "pending" ? v : null;
 }
+
+/** The states `MfaMethodTag` draws a mark for. */
+export const mfaMarked = (state: MfaListState | null): boolean => state === "on" || state === "pending";
 
 export function matchesMfaFilter(state: MfaListState | null, filter: MfaFilter): boolean {
   return filter === "" || state === filter;
@@ -349,6 +353,9 @@ function ResetMfaForm({ user, onClose }: { user: SecurityUser; onClose: () => vo
       await authSecurity.adminReset(user.id, { reason: reason.trim(), identity_check: check as IdentityCheck, keep_passkeys: keepOffered && keep });
       toast.success(t("auth.admin.resetDone", { name: user.name }));
       void qc.invalidateQueries({ queryKey: authSecurityKeys.admin(user.id) });
+      // #242: the list's own 2FA mark, and the list itself (its server filter by 2FA state)
+      void qc.invalidateQueries({ queryKey: identityKeys.userStatus });
+      void qc.invalidateQueries({ queryKey: ["crbs", "users"] });
       onClose();
     } catch (err) {
       setError(resetErrorKey(err));

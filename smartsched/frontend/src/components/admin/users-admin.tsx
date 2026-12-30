@@ -48,7 +48,7 @@ import { useAuthProviders, useInvites, useUserIdentityStatus, type Invite, type 
 import { invitePrefill, roleValueFor, type InvitePrefill } from "@/lib/handover";
 import { BindDialog, BreakGlassWarning, IdentitiesSection, IdentityMenuItems, IdentityStatusCell, IdentityTags, InviteSheet, MethodCell, RevokeDialog } from "./users-admin-identity";
 import { breakGlassMissing, identityQuery, invitesByUser, methodView, statusView, type IdentityFilter, type MethodFilter } from "./users-admin-identity-model";
-import { matchesMfaFilter, MfaFilterSelect, MfaMethodTag, mfaListState, securityAccount, useUserSecurity, type MfaFilter, type SecurityUser } from "./users-security";
+import { matchesMfaFilter, MfaFilterSelect, mfaMarked, MfaMethodTag, mfaListState, securityAccount, useUserSecurity, type MfaFilter, type SecurityUser } from "./users-security";
 import { useI18n } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n";
 import { permissionList, roleLabel } from "@/lib/i18n/roles";
@@ -434,6 +434,12 @@ export function UsersAdmin() {
                       {u.role_name ? roleLabel(t, { code: u.role, name: u.role_name }) : t("crbs.users.noRole")}
                       {!manageable(u) ? ` · ${t("crbs.users.privileged")}` : ""}
                     </span>
+                    {/* #247: below lg the sign-in method column, which carries the 2FA mark, is hidden */}
+                    {usersAdmin && mfaMarked(mfaListState(statusOf(u))) ? (
+                      <span className="mt-1 block lg:hidden" data-testid="user-mfa-inline">
+                        <MfaMethodTag state={mfaListState(statusOf(u))} graceUntil={mfaGrace(u)} />
+                      </span>
+                    ) : null}
                     {/* phones: the status column is hidden, so a pending / expired / disabled state shows here */}
                     {usersAdmin && idStatus.data && statusView(statusOf(u), u.is_active).word !== "active" ? (
                       <span className="mt-1 block sm:hidden">
