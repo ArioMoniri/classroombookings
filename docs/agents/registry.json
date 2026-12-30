@@ -6908,8 +6908,8 @@
       "ledger": "Roadmap lane: natural-language booking",
       "resumed": false,
       "status": "finished",
-      "finished_at": "2026-12-30 03:13",
-      "left_off": "RM-BOOK batch 2 is pushed as PR #175: https://github.com/ArioMoniri/classroombookings/pull/175 (`claude/rm-booking-2`, head 0155eaaf, label `stream/design`, GitHub says mergeable). All five items are done, one commit each. **The 174 paths** were my half-finished merge of the older base, with no stray files. I aborted it and merged 8ef0b605. The base has since gained 183cf31f (one test and agent do…"
+      "finished_at": "2026-12-30 09:06",
+      "left_off": "**`loop-r1-laneD` test 2, \"database is locked\"** The log does not name the lock holder. My best suspect is `GET /api/v1/calendar/export/options`, which is a GET that writes; I have not proved it. My stack is down, so I did not rerun the test. I changed nothing in the repo. ## (a) What the log has I only have the backend log of the last run (`ld`, the spec file alone), because each run overwrote th…"
     },
     {
       "id": "a4e84cb3a8b881333",
@@ -7228,6 +7228,14 @@
       "status": "finished",
       "finished_at": "2026-12-30 07:22",
       "left_off": "<summary> ## 1. Primary Request and Intent I am a sub-agent (lane **E2E-LOCAL**, slug `e2e-green`), launched by a coordinator session (\"main\"). Overall job: make the pod's Playwright gates e2e-real-1/2/3 green (they block the deploy); decide per failure: product regression (fix product + unit test), stale expectation (update spec, naming the PR), or environment. **Never skip, weaken or delete a ch…"
+    },
+    {
+      "id": "a1ca9cce24287ed69",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 09:05",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (lane **RM-NOTIFY**) of SmartSched (FastAPI + Next.js room booking and timetabling, repo `/home/user/classroombookings`). My caller is the coordinator. The final report goes only through `SubagentHandback({message})`, which ends the run, so it must be the last step; do not send the same report with SendMessage too. All lane work is finishe…"
     }
   ]
 }
