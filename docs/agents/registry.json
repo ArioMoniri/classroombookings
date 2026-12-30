@@ -7247,7 +7247,9 @@
       "goal": "You are a builder on SmartSched (FastAPI + Next.js) in /home/user/classroombookings. The owner asked to finish every remaining roadmap item. Your stream: the older open lines about accounts, channels and mails. Read first: /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md, BUILDER.md and round-7/LANE…",
       "ledger": "Roadmap leftovers: accounts, channels, mails",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-30 11:09",
+      "left_off": "PR: https://github.com/ArioMoniri/classroombookings/pull/212 (`claude/left-accounts`, head 86480a69, mergeable; no CI checks had been reported on it). Label `stream/design`, the nearest of the four. Worktree removed, branch kept. **1732/1905 SSO** - Done before: password route `api/v1/auth.py:111`; `auth` block `api/v1/org.py:95`; invite resend `api/v1/sso.py:240`. - Built: Entra certificate sign-…"
     },
     {
       "id": "a75ab50b061d67136",
@@ -7260,6 +7262,14 @@
       "ledger": "Roadmap leftovers: old screen audits",
       "resumed": false,
       "status": "running"
+    },
+    {
+      "id": "ae06b389c99bf1888",
+      "description": "general-purpose",
+      "subagent_type": "general-purpose",
+      "status": "finished",
+      "finished_at": "2026-12-30 11:01",
+      "left_off": "PR https://github.com/ArioMoniri/classroombookings/pull/211 is open and mergeable, with labels set. It covers all four issues and needs no migration. - **#191**: the importer wrote one week row per sheet. `app/services/term_weeks.py` now adds the missing lecture weeks, marked \"no sheet\", in the board import, the AI import, a term length change and once at server start. A copy of an older database …"
     }
   ]
 }
