@@ -50,14 +50,14 @@ const STEPS: MessageKey[] = ["import.stepKind", "import.stepUpload", "import.ste
 function Stepper({ step }: { step: number }) {
   const { t } = useI18n();
   return (
-    <ol className="mb-6 flex items-center gap-2 type-footnote" aria-label={t("glass.import.steps")}>
+    <ol className="mb-6 flex items-center gap-2 type-footnote max-[18rem]:gap-1" aria-label={t("glass.import.steps")}>
       {STEPS.map((key, i) => (
-        <li key={key} aria-current={i === step ? "step" : undefined} className="flex items-center gap-2">
+        <li key={key} aria-current={i === step ? "step" : undefined} className="flex items-center gap-2 max-[18rem]:gap-1">
           <span className={cn("flex size-6 items-center justify-center rounded-full font-semibold tabular-nums", i < step ? "bg-tint text-tint-foreground" : i === step ? "bg-tint-soft text-tint-text" : "bg-fill-2 text-label-3")}>
             {i < step ? <Check className="size-3.5" aria-hidden /> : i + 1}
           </span>
           <span className={cn("hidden sm:inline", i === step ? "font-medium text-label-1" : "text-label-3")}>{t(key)}</span>
-          {i < STEPS.length - 1 ? <span className={cn("h-px w-6 sm:w-10", i < step ? "bg-tint" : "bg-hairline-strong")} aria-hidden /> : null}
+          {i < STEPS.length - 1 ? <span className={cn("h-px w-6 max-[18rem]:w-2 sm:w-10", i < step ? "bg-tint" : "bg-hairline-strong")} aria-hidden /> : null}
         </li>
       ))}
     </ol>

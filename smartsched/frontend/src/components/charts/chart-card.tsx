@@ -257,7 +257,7 @@ export function ChartCard<R>(props: ChartCardProps<R>) {
         {period || ready || reserve ? (
           <div className="flex items-center gap-2 max-md:w-full">
             {period ? (
-              <div data-chart-period className="max-md:flex-1">
+              <div data-chart-period className="max-md:min-w-0 max-md:flex-1">
                 <PeriodPicker id={id} value={period.value} options={period.options} onChange={period.onChange} label={period.label ?? t("charts.period.label")} />
               </div>
             ) : null}

@@ -262,12 +262,12 @@ function AreaSection({
   const key = area.key as AreaKey;
   const hid = `integrations-${key}-h`;
   return (
-    <section aria-labelledby={hid} className="grid gap-3" data-testid={`integrations-area-${key}`}>
+    <section aria-labelledby={hid} className="grid grid-cols-1 gap-3" data-testid={`integrations-area-${key}`}>
       <h2 id={hid} className={heading ? "type-title-3 text-label-1" : "sr-only"}>
         {t(`integrations.tab.${key}`)}
       </h2>
       <p className="type-footnote text-label-2">{t(`integrations.tabLead.${key}`)}</p>
-      <ul className={phone ? "grid gap-2" : "grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}>
+      <ul className={phone ? "grid grid-cols-1 gap-2" : "grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}>
         {area.cards.map((c) => (
           <li key={c.key}>
             <ConnectorCardView ref={(el) => registerTrigger(c.key, el)} card={c} row={phone} canEdit={canEdit} busy={busyKey === c.key} onPrimary={onPrimary} onSwitch={onSwitch} />

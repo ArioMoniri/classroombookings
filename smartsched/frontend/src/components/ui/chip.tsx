@@ -32,7 +32,7 @@ function Chip({ className, selected, onSelectedChange, icon, removeLabel, onRemo
   // not the ::after), so no screen needs its own `pointer-coarse:min-h-11` any more
   const height = size === "sm" ? "h-6 pointer-coarse:h-7 pointer-coarse:min-h-11 type-footnote px-2.5" : "h-7 pointer-coarse:min-h-11 type-callout px-3"
   return (
-    <span data-slot="chip" className="inline-flex shrink-0 items-center">
+    <span data-slot="chip" className="inline-flex shrink-0 items-center max-[18rem]:max-w-full">
       <button
         type="button"
         data-press={feel}
@@ -45,6 +45,8 @@ function Chip({ className, selected, onSelectedChange, icon, removeLabel, onRemo
           "relative inline-flex items-center gap-1.5 rounded-full font-medium whitespace-nowrap select-none transition-[background-color,color,scale,translate] duration-(--press-ms,var(--dur-fast)) ease-(--press-ease,var(--spring-snappy)) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-3.5 [&_svg]:shrink-0",
           coarseHitArea,
           height,
+          // like Button: at 150 % text and more a long label takes a second line
+          "max-[18rem]:h-auto max-[18rem]:py-1 max-[18rem]:text-left max-[18rem]:whitespace-normal",
           selected
             ? "bg-tint-soft text-tint-text shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--accent)_30%,transparent)]"
             : "bg-fill-2 text-label-1 shadow-[inset_0_0_0_1px_var(--hairline)] hover:bg-fill-1",

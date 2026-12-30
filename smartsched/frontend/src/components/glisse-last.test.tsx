@@ -4,9 +4,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
+import { PageTitle } from "@/components/admin/kit";
 import { BuildingBars } from "@/components/dashboard/dashboard-charts";
 import { QuietNumbers } from "@/components/dashboard/dashboard-view";
 import { currentHref } from "@/components/shell/sidebar";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import type { DashboardSummary } from "@/lib/api/schemas";
 import { I18nProvider } from "@/lib/i18n/provider";
 
@@ -87,5 +90,19 @@ describe("200 % text on a phone (glisse last pass 2)", () => {
 
   it("descriptions keep a line height that grows with the text", () => {
     for (const f of ["dialog", "sheet", "empty-state"]) expect(src(`components/ui/${f}.tsx`)).not.toMatch(/leading-\[\d+px\]/);
+  });
+});
+
+describe("no page wider than the phone at 200 % text", () => {
+  it("a button and a chip put a long label on a second line instead of widening the page", () => {
+    render(<><Button>Düzenlemelerden ağırlık öner</Button><Chip>Birkaç dönemdir karşılanmayan</Chip></>);
+    const wraps = ["max-[18rem]:h-auto", "max-[18rem]:whitespace-normal"];
+    expect(screen.getByRole("button", { name: "Düzenlemelerden ağırlık öner" })).toHaveClass("max-[18rem]:max-w-full", ...wraps);
+    expect(screen.getByRole("button", { name: "Birkaç dönemdir karşılanmayan" })).toHaveClass(...wraps);
+  });
+
+  it("an address under a page's title breaks where it must", () => {
+    render(<PageTitle title="Profil" subtitle="a.t@example.edu" />);
+    expect(screen.getByText("a.t@example.edu")).toHaveClass("[overflow-wrap:anywhere]");
   });
 });

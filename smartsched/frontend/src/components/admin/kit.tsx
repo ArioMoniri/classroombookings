@@ -36,7 +36,7 @@ export function PageTitle({ title, subtitle, actions, className }: { title: stri
     <header className={cn("mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="min-w-0">
         <h1 className="type-title-1 text-label-1 lg:type-large-title">{title}</h1>
-        {subtitle ? <p className="mt-1 type-callout text-label-2">{subtitle}</p> : null}
+        {subtitle ? <p className="mt-1 type-callout text-label-2 [overflow-wrap:anywhere]">{subtitle}</p> : null}
       </div>
       {actions ? (
         <div data-slot="page-actions" className={pageActionsCapsule}>
@@ -49,7 +49,7 @@ export function PageTitle({ title, subtitle, actions, className }: { title: stri
 
 export function SectionTitle({ children, actions, id }: { children: ReactNode; actions?: ReactNode; id?: string }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-3">
+    <div className="mb-3 flex items-center justify-between gap-3 max-[18rem]:flex-wrap">
       <h2 id={id} className="type-title-3 text-label-1">
         {children}
       </h2>
