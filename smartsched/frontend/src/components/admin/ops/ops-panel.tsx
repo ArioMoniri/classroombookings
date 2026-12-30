@@ -34,6 +34,7 @@ import { usePermissions } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { plainErrorKey } from "./ops-error-plain";
 import { CARD_ORDER, TONE, cardStatus, formatBytes, formatUptime, overall, sameOrigin, type CardKey } from "./ops-model";
+import { AiSpendCard } from "./ai-spend-card";
 import { RequestsChart } from "./requests-chart";
 
 const OPS_PERMS = ["setup.settings", "planning.admin"];
@@ -81,6 +82,7 @@ function OpsPanelBody() {
       {status.isError && !forbidden ? <Alert tone="error">{t("ops.loadError")}</Alert> : null}
       {status.data ? <StatusCards s={status.data} /> : null}
       {status.data?.alerts.length ? <Alerts s={status.data} /> : null}
+      <AiSpendCard />
       <RequestsChart />
       <ErrorGroups onFindInLogs={findInLogs} />
       <GrafanaSection />

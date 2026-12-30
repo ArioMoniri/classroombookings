@@ -41,6 +41,7 @@ from app.api.v1.imports import locked_409
 from app.core import kvkk_guard, safe_files
 from app.core.config import get_settings
 from app.core.db import get_session_factory
+from app.core.error_texts import refusal
 from app.council import airows, formats, formats_mail, i18n, memory_admin, storage
 from app.council import text as tx
 from app.council.commit import CommitError, commit
@@ -193,9 +194,11 @@ async def create_job(
             # depth, ICS expansion, image pixels) in the rlimit child, before a job exists (app/council/formats.py)
             fmt = await safe_files.run_isolated(formats.precheck, name, data)
         except RenderError as exc:  # in the uploader's language (T-R1-26: a renamed photo is refused by name)
-            raise HTTPException(400, f"{name}: {i18n.localize(str(exc), lang)}") from exc
+            text = str(exc)
+            raise refusal(400, f"{name}: {i18n.localize(text, lang)}", f"{name}: {i18n.localize(text, 'tr')}") from exc
         except safe_files.UnsafeFileError as exc:
-            raise HTTPException(exc.status, f"{name}: {exc.message}") from exc
+            tr = f"{name}: {i18n.localize(exc.message, 'tr')}"
+            raise refusal(exc.status, f"{name}: {exc.message}", tr) from exc
         try:  # KVKK guard of recording / test stacks (FIX-J E2EA-F01); the except below removes the files
             kvkk_guard.check(data, name)
         except kvkk_guard.KvkkRefused as exc:
@@ -225,7 +228,8 @@ async def create_job(
             try:
                 size = await safe_files.save_upload(f, target, limit)
             except safe_files.UnsafeFileError as exc:
-                raise HTTPException(exc.status, f"{name}: {exc.message}") from exc
+                tr = f"{name}: {i18n.localize(exc.message, 'tr')}"
+                raise refusal(exc.status, f"{name}: {exc.message}", tr) from exc
             yield name, size, target.read_bytes()  # at most `limit` bytes
         if token:
             ext, data, meta = await take(request, user, token)

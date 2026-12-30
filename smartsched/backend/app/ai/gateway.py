@@ -27,6 +27,7 @@ Every change is audited by the admin API (``app/api/v1/ai_admin.py``).
 
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
@@ -344,6 +345,33 @@ async def provider_usable(session: AsyncSession, provider: str) -> bool:
     if provider in ("vertex", "google_stt") and not cfg.get("project_id"):
         return False
     return has_credentials(provider, await provider_secrets(session, provider))
+
+
+async def _place(session: AsyncSession, provider: str) -> dict[str, Any] | None:
+    """One provider as the AI notice names it, or ``None`` when nothing can be sent to it."""
+    if provider not in PROVIDERS or not await provider_usable(session, provider):
+        return None
+    cfg = await provider_config(session, provider)
+    record = await transfer_record(session, provider)
+    local = provider == "openai_compatible" and await asyncio.to_thread(is_local_url, cfg.get("base_url"))
+    spec = PROVIDERS[provider]
+    return {
+        "provider": provider,
+        "label_tr": spec.label_tr,
+        "label_en": spec.label_en,
+        # what an administrator wrote down: the provider's own setting, else the KVKK transfer record; never a guess
+        "region": str(cfg.get("region") or record.get("region") or "").strip() or None,
+        "local": local,
+    }
+
+
+async def destination(session: AsyncSession, feature: str) -> dict[str, Any]:
+    """Where a request of ``feature`` goes (W3E-01): the provider in use and its fallback; both ``None`` = no AI."""
+    route = (await resolve_route(session, feature)).route
+    back = route.fallback()
+    primary = await _place(session, route.provider)
+    fallback = await _place(session, back.provider) if back and back.provider != route.provider else None
+    return {"feature": feature, "primary": primary, "fallback": fallback}
 
 
 _NOT_SPEECH = (

@@ -40,7 +40,11 @@ describe("invigilation client", () => {
     expect(errorText(e, "tr")).toMatch(/atanamaz/);
     expect(errorText(e, "en")).toMatch(/cannot take/);
     expect(errorProblems(e)).toEqual(["INS:5 on two duties at 2026-06-01 P1"]);
-    expect(errorText(new HttpError(404, "404", "plan 9 not found"), "tr")).toBe("plan 9 not found");
+    expect(errorText(new HttpError(404, "404", "plan 9 not found"), "en")).toBe("plan 9 not found");
+    // L197: a Turkish page never shows the English sentence
+    document.documentElement.lang = "tr";
+    expect(errorText(new HttpError(404, "404", "plan 9 not found"), "tr")).toBe("Aradığınız kayıt bulunamadı.");
+    document.documentElement.lang = "";
   });
 
   it("places a hand-filled duty on its post and takes the re-scored brief (real POST …/duties answer)", () => {

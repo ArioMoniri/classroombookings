@@ -180,10 +180,15 @@ def _install_error_handlers(app: FastAPI) -> None:
     from fastapi.responses import JSONResponse
     from sqlalchemy.orm.exc import StaleDataError
 
+    from app.core import error_texts
+
     async def stale(_request: Request, _exc: Exception) -> JSONResponse:
-        return JSONResponse({"detail": "the record changed since you loaded it; reload and retry"}, status_code=409)
+        text = "the record changed since you loaded it; reload and retry"
+        return JSONResponse({"detail": text, "message_tr": error_texts.turkish(text)}, status_code=409)
 
     app.add_exception_handler(StaleDataError, stale)
+    # L197: a refusal that has only an English sentence gets its Turkish one beside it
+    error_texts.install(app)
 
 
 def create_app() -> FastAPI:

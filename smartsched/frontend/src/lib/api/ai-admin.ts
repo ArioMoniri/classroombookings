@@ -17,7 +17,8 @@
  * - `GET/PUT /ai/admin/limits`, `POST /ai/admin/limits/topup {tokens, cost_usd, reason}`.
  * - `GET/PUT /ai/admin/guardrails`, `POST /ai/admin/guardrails/check {text, feature, surface}` (dry run),
  *   `POST /ai/admin/redteam` (the shipped corpus through the guard).
- * Every signed-in user: `GET /ai/me/usage` (own usage, limits, banner `state`).
+ * Every signed-in user: `GET /ai/me/usage` (own usage, limits, banner `state`) and `GET /ai/me/destination?feature=`
+ * → `{feature, primary, fallback}` (provider and recorded region of the AI notice; both null = no AI configured).
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -272,6 +273,12 @@ export const MyUsage = z.object({
 });
 export type MyUsage = z.infer<typeof MyUsage>;
 
+/** Where a request goes, as the notice names it (W3E-01). `region` is what an administrator recorded, or null. */
+export const AiPlace = z.object({ provider: z.string(), label_tr: z.string(), label_en: z.string(), region: z.string().nullable(), local: z.boolean().default(false) });
+export type AiPlace = z.infer<typeof AiPlace>;
+export const AiDestination = z.object({ feature: z.string(), primary: AiPlace.nullable(), fallback: AiPlace.nullable() });
+export type AiDestination = z.infer<typeof AiDestination>;
+
 /** AI readiness (owner report 2026-12): every gate between a saved key and an AI answer, with its repair
  * (`GET /ai/admin/readiness`, app/ai/readiness.py). `fail` = no AI answer can be produced; `warn` / `info` do not
  * block. A `fix` is a link to the screen that holds the switch, or a one-click `action` for
@@ -323,6 +330,7 @@ export const aiAdminApi = {
   check: (body: { text: string; feature: string; surface: "user" | "upload" }) => request("/ai/admin/guardrails/check", { method: "POST", body, schema: GuardCheck, ...s }),
   redteam: () => request("/ai/admin/redteam", { method: "POST", schema: RedTeam, ...s }),
   me: () => request("/ai/me/usage", { schema: MyUsage, ...s }),
+  destination: (feature: string) => request("/ai/me/destination", { query: { feature }, schema: AiDestination, ...s }),
 };
 
 export const aiKeys = {
@@ -335,6 +343,7 @@ export const aiKeys = {
   limits: ["ai-admin", "limits"] as const,
   guardrails: ["ai-admin", "guardrails"] as const,
   me: ["ai-me"] as const,
+  destination: (feature: string) => ["ai-admin", "destination", feature] as const,
   readiness: ["ai-admin", "readiness"] as const,
 };
 export const useAiReadiness = (enabled = true) => useQuery({ queryKey: aiKeys.readiness, queryFn: aiAdminApi.readiness, enabled });
@@ -348,6 +357,8 @@ export const useAiRefusals = () => useQuery({ queryKey: aiKeys.refusals, queryFn
 export const useAiLimits = () => useQuery({ queryKey: aiKeys.limits, queryFn: aiAdminApi.limits });
 export const useAiGuardrails = () => useQuery({ queryKey: aiKeys.guardrails, queryFn: aiAdminApi.guardrails });
 export const useMyAiUsage = (enabled = true) => useQuery({ queryKey: aiKeys.me, queryFn: aiAdminApi.me, enabled, staleTime: 30_000 });
+/** under `aiKeys.all`: saving a provider or a route refreshes the notice too */
+export const useAiDestination = (feature: string) => useQuery({ queryKey: aiKeys.destination(feature), queryFn: () => aiAdminApi.destination(feature), staleTime: 5 * 60_000, retry: false });
 
 /** Refetch everything of this screen after a write. Not awaited on purpose: the editors are keyed by the server
  * data and remount on the refetch, and a mutation's per-call `onSuccess` (the toast) is skipped once its component

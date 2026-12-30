@@ -32,6 +32,8 @@ export const Pin = z.object({
   required_tags: z.array(z.string()).nullable().optional(),
   size: z.number().nullable().optional(),
   max_rooms: z.number().nullable().optional(),
+  /** why an administrator keeps the class in a room that is too small (#76) */
+  reason: z.string().nullable().optional(),
 });
 export type Pin = z.infer<typeof Pin>;
 

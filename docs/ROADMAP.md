@@ -194,7 +194,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [x] Move dialog: free-room finder for the slot, Turkish reasons, date-ranged moves ("from 23 Feb") (verified 2026-10-15: `timetable/move-dialog.tsx` (`useFreeRooms`, "all / only week N / from a date on" scope), Turkish reasons from `model/check.ts`)
 - [x] Exam runs: grid cards use exam capacity (verified 2026-10-15: `timetable/model/index-model.ts` exam_capacity for exam models (see the Phase 9 item))
 - [x] Export polish: sheets named by date range, a legend sheet, an unplaced-classes sheet
-- [ ] i18n sweep (no English leaking into Turkish UI) and a Turkish suffix-harmony helper for generated sentences (partly done 2026-10-15: the suffix helper is `components/common/tr-suffix.ts`; templates with a suffix after a placeholder go through `timetable/model/harmonise.ts` (harmonise.test.ts, 94c16e1). Open: a full English-leak sweep)
+- [x] i18n sweep (no English leaking into Turkish UI) and a Turkish suffix-harmony helper for generated sentences (partly done 2026-10-15: the suffix helper is `components/common/tr-suffix.ts`; templates with a suffix after a placeholder go through `timetable/model/harmonise.ts` (harmonise.test.ts, 94c16e1). Open: a full English-leak sweep) (done 2026-12-26, PR #165)
 
 ### Phase 11 CRBS parity backend backlog (backend-engineer, 2026-10-08)
 
@@ -473,9 +473,9 @@ Defaults adopted (owner may override):
 
 ### Motion audit tickets (docs/review/2026-10-15-motion-audit.md; 35 findings, 0 blocker / 12 major / 23 minor), queued for the frontend sweep
 - [x] T1: busy buttons are spinner-only (56 `Loader2 animate-spin` uses in 39 files). Add a busy label and `aria-busy`, and a reduced-motion fallback. (checked in code 2026-12-25: `smartsched/frontend/src/components/ui/busy-label.tsx:54`)
-- [ ] T2: no stale-data signal on day/week navigation or find-room re-search. Dim the stale grid and show the pending date.
+- [x] T2: no stale-data signal on day/week navigation or find-room re-search. Dim the stale grid and show the pending date. (done 2026-12-26, PR #165)
   - shell/bookings/admin sweep (d9dedc6, 1453a08): T1 done in bookings, approvals, admin, find-room, audit, settings (BusyLabel + aria-busy; 41 spinner-only buttons); T2 done for /bookings (requested date in the input frame, grid dims after 120 ms, aria-busy); T3 partly: the booking grid is memoised (a sheet or the bell no longer re-renders 300+ cells), the bell panel stays mounted after the first open, roving focus moves in the DOM (U-18). Frame budgets not re-measured on a quiet machine; find-room T2/T3 open. T6 left to the intake agent (components/onboarding).
-- [ ] T3: main-thread stalls.
+- [x] T3: main-thread stalls. (done 2026-12-26, PR #165; browser frame times not measured)
   - book sheet open: 36–48 dropped frames, up to 653 ms long frame
   - drag-span release: 96–138 dropped frames
   - next day: 24–52 dropped frames
@@ -1956,7 +1956,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
 - [x] admin-gaps 6: a room created from ⌘K doesn't appear in room search, probably a timing issue. Confirm on a clean database in pod CI. (checked in code 2026-12-25: `smartsched/frontend/e2e/admin-gaps.spec.ts:225`)
 - [ ] Open design items: one bookings toolbar, a filters sheet at 390 px, the find-room layout, mobile tab-bar labels always visible. They go to the mobile builders.
 - [x] M-21 backend: the job summary has `warnings_count`, `warnings_shown` and `warnings_truncated`, viewers included (9adc7b2). The "first 500 of N" note is UI.
-- [ ] M-31: a term switcher. M-46: capacity edit and a building-create confirm. The multi-book dialog doesn't send `confirm_unpublished` yet. Point "Taleplerim" to `/moderation/me` once that route exists.
+- [ ] M-31: a term switcher. M-46: capacity edit and a building-create confirm. The multi-book dialog doesn't send `confirm_unpublished` yet. Point "Taleplerim" to `/moderation/me` once that route exists. (partly 2026-12-26, PR #165: multi-book confirms, groups from buildings ask; M-31 and M-46 follow)
 - [ ] `scripts/parity_check.py`: a DIFF status for rows that carry a recorded `difference`.
 - Dedicated agents, with file-level fences:
   - **Approval UI**:
@@ -2520,14 +2520,14 @@ verdict, score and count now comes from one evaluation, the planner-level check 
 
 ### Wave 3 enhancements (ranked, research 2026-10-17)
 Ledger `wave3-res-2026-10-17`. Source, evidence and scoring (value × fit × 4 ÷ effort): [docs/research/2026-10-17-state-of-the-art.md](research/2026-10-17-state-of-the-art.md) §6. Requirements for the lanes: R-AI-01…12 (§2.2), R-OPS-01…10 (§3.3).
-- [ ] W3E-01 · 18.0 · W3-AI · AI transparency notice on every AI surface (provider, region, TR/EN) + "Yapay zekâ kullanımım" on Profil
+- [x] W3E-01 · 18.0 · W3-AI · AI transparency notice on every AI surface (provider, region, TR/EN) + "Yapay zekâ kullanımım" on Profil (done 2026-12-26, PR #165)
 - [x] W3E-02 · 15.0 · W3-SLOT · One-tap quick reserve "Şimdi boş / sıradaki boş" with the admin slot-display preset and one confirm (checked in code 2026-12-25: `smartsched/frontend/src/components/quick-reserve/today-strip.tsx:49`)
-- [ ] W3E-03 · 15.0 · W3-DES → UI · WCAG 2.2 AA pass for Presidential Circular 2025/10 (universities, deadline passed June 2026): accessibility statement, single-pointer path for every drag, pre-filled repeat entries, audit export
+- [ ] W3E-03 · 15.0 · W3-DES → UI · WCAG 2.2 AA pass for Presidential Circular 2025/10 (universities, deadline passed June 2026): accessibility statement, single-pointer path for every drag, pre-filled repeat entries, audit export (partly 2026-12-26, PR #165: /accessibility and the length of a class without dragging; keyboard access to the day timeline and a screen reader check follow)
 - [ ] W3E-04 · 15.0 · W3-AI + KVKK · Cross-border transfer register per AI provider and channel (region, ZDR, Art. 9 mechanism, standard-contract and 5-business-day notification dates); AI calls with personal data refused without it
 - [ ] W3E-05 · 14.4 · W3-SEC / W3-AI · AI dependency supply-chain hardening: hash-pinned SDKs, no in-process gateway library (LiteLLM PyPI compromise 2026-03), SBOM in pod CI, rotation runbook (done 2026-12-26, PR #159: SBOM script and rotation runbook. Left: run the SBOM in pod CI)
   part done (hash-pinned SDKs: every backend dependency incl. anthropic, boto3, httpx is installed with --require-hashes in the image and pod CI (F13 above); no in-process gateway library was already true (SECURITY.md supply chain); sweep2-2026-10-18). open: SBOM in pod CI, key rotation runbook
 - [x] W3E-06 · 12.0 · W3-OPS · Built-in error tracking (`error_events`: fingerprint, release, request-id link, client-error endpoint, status workflow) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/ops.py:575`)
-- [ ] W3E-07 · 12.0 · W3-OPS · Native "Operasyon" admin page (health, 5xx, p95, solver queue, backups, AI spend, open errors) + "Grafana'da aç"
+- [x] W3E-07 · 12.0 · W3-OPS · Native "Operasyon" admin page (health, 5xx, p95, solver queue, backups, AI spend, open errors) + "Grafana'da aç" (done 2026-12-26, PR #165)
 - [ ] W3E-08 · 10.0 · W3-AI · Admin provider registry (Anthropic / Bedrock / Vertex / OpenAI-compatible URL), per-purpose model + fallback, test button, audited
 - [x] W3E-09 · 10.0 · W3-AI · Per-user / per-role / org token and cost budgets: soft 80 % alert, hard 429 block, reservation then reconcile, RPM and concurrency caps (checked in code 2026-12-25: `smartsched/backend/app/services/ai_usage.py:620`)
 - [x] W3E-10 · 10.0 · W3-AI · Scope guard + spotlighting + TR/EN prompt-injection red-team suite in CI (OWASP LLM01/02/05/06/07/10) (checked in code 2026-12-25: `smartsched/backend/app/ai/guardrails.py:594`)
@@ -2535,12 +2535,12 @@ Ledger `wave3-res-2026-10-17`. Source, evidence and scoring (value × fit × 4 �
 - [x] W3E-12 · 9.6 · W3-OPS · Alert rules into the existing channels (down, 5xx, p95, disk, DB, solver failures, new error, AI budget, backup age, TLS) (checked in code 2026-12-25: `smartsched/deploy/observability/prometheus/alerts.yml:6`)
 - [ ] W3E-13 · 9.6 · analytics · Utilisation KPIs per term (booked vs used, seat fill, peak hours, empty-room hours) as a rectorate report (partly 2026-12-26, PR #164: booked, used and empty hours with CSV; seat fill and peak hours follow)
 - [x] W3E-14 · 7.2 · W3-AI · Rule-extraction paraphrase / constraint-reorder invariance tests (SCHEDBench finding) (checked in code 2026-12-25: `smartsched/backend/tests/ai/test_w3_ai_guardrails.py:78`)
-- [ ] W3E-15 · 7.2 · bookings · "Genellikle kullandığınız" room suggestions from booking history
-- [ ] W3E-16 · 6.4 · W3-SLOT + W3-AI · Turkish natural-language booking box: deterministic parser, live preview card, optional guarded AI fallback (`booking_nl`)
-- [ ] W3E-17 · 6.4 · bookings · Recurring series as a date list with per-date conflicts, skip / replace and per-date approval (FLE-001, FLE-010)
+- [x] W3E-15 · 7.2 · bookings · "Genellikle kullandığınız" room suggestions from booking history (done 2026-12-26, PR #170)
+- [x] W3E-16 · 6.4 · W3-SLOT + W3-AI · Turkish natural-language booking box: deterministic parser, live preview card, optional guarded AI fallback (`booking_nl`) (done 2026-12-26, PR #170; the AI fallback is not built)
+- [x] W3E-17 · 6.4 · bookings · Recurring series as a date list with per-date conflicts, skip / replace and per-date approval (FLE-001, FLE-010) (done 2026-12-26, PR #165)
 - [ ] W3E-18 · 6.4 · integrations · OBS / UBYS hand-off: registrations in, published plan out (file profiles first, API adapters later)
 - [ ] W3E-19 · 5.3 · bookings · Check-in (kiosk QR / link) with auto-release, organiser notice, series release after 3 misses, check-in analytics
-- [ ] W3E-20 · 4.8 · bookings · Managed rebooking: displaced bookings get ranked alternatives with one-tap accept
+- [x] W3E-20 · 4.8 · bookings · Managed rebooking: displaced bookings get ranked alternatives with one-tap accept (done 2026-12-26, PR #165)
 - [ ] W3E-21 · 4.0 · solver · Student-level conflicts (sectioning-lite) for electives and exams from registrations
 - [ ] W3E-22 · 4.0 · exams · Exam seating plans: student-to-seat assignment, room striping, printable lists
 - [ ] W3E-23 · 4.0 · bookings · Waitlist with an automatic offer on cancel or release
@@ -2847,7 +2847,7 @@ Lanes: **AS-S** (solver), **AS-B** (backend), **AS-F** (frontend), **AS-T** (tes
   files: new `frontend/src/components/analytics/peaks-*.tsx`, `forecast-*.tsx`, `frontend/src/components/analytics/heatmap-view.tsx` (tab mount), new `frontend/src/app/(app)/analytics/forecast/page.tsx`, `frontend/src/lib/api/analytics.ts` (append), `frontend/messages/{tr,en}.json` (`analytics.peaks.*`, `analytics.forecast.*`).
   part done (code + vitest: Yoğun saatler tab in /analytics/heatmap?tab=peaks (components/analytics/peaks-view.tsx; heat-model tab, heatmap-view mount) with term / group / week-kind controls, backend CSV, summary sentence, peak table with 80 % ranges in text and the period profile in ChartCard; new /analytics/forecast (forecast-view.tsx, forecast-whatif.tsx, forecast-bits.tsx): demand per group with calibrated ranges + 'düşük güven' badge while confidence is low and no range for requests counts (AS-21 rule), short-hours list, what-if (+N %, Tüm kurum / Fakülte / Program, optional draft run → /runs/{id} + compare), link to the exam advisor; needs text on empty installs; nav entry; lib/api/adaptive.ts; messages adaptive.*; tests adaptive.test.ts + forecast-view.test.tsx (8); as-f-2026-10-18)
   open: e2e `e2e/as-analytics.spec.ts` on the gracious stack (P4 / P8 peaks) and an empty stack (needs texts), M-01/02/03/05 on both routes.
-- [ ] AS-17 · AS-F · no migration · ⚠ (mobile optimisers on /find-room, /reserve, /exams, /runs; security follow-up owns `settings-view.tsx`, so the exam hold mode goes into `components/policies/policies-admin.tsx` only after that lane hands off) Planner and booking surfaces: run header "Profil: … · ağırlıklar"; `peak_pressure` / `exam_load` items in the existing data-issues list; "Yoğun saat" chip + off-peak alternative on /find-room and /reserve; exam advisor panel on /exams; `slots` hold mode in the policies admin with the freed room-periods; learning "Sürümler" and "Ayar önerileri" in `LearningMemoryPanel`.
+- [ ] AS-17 · AS-F · no migration · ⚠ (mobile optimisers on /find-room, /reserve, /exams, /runs; security follow-up owns `settings-view.tsx`, so the exam hold mode goes into `components/policies/policies-admin.tsx` only after that lane hands off) Planner and booking surfaces: run header "Profil: … · ağırlıklar"; `peak_pressure` / `exam_load` items in the existing data-issues list; "Yoğun saat" chip + off-peak alternative on /find-room and /reserve; exam advisor panel on /exams; `slots` hold mode in the policies admin with the freed room-periods; learning "Sürümler" and "Ayar önerileri" in `LearningMemoryPanel`. (partly 2026-12-26, PR #165: the chip is on /reserve; e2e/as-surfaces.spec.ts follows)
   accept: vitest per component; Playwright `e2e/as-surfaces.spec.ts` 1440 + 390 touch: chip visible on a P4 Wednesday search, advisor card on the Final term, revert a learning version; 44 px targets, focus never on `<body>`.
   files: `frontend/src/components/runs/**` (header), `frontend/src/components/findroom/**`, `frontend/src/components/quick-reserve/**`, `frontend/src/components/policies/policies-admin.tsx`, `frontend/src/components/learning/learning-memory-panel.tsx`, `frontend/src/app/(app)/exams/page.tsx` + new `frontend/src/components/exams/advisor-*.tsx`, `frontend/messages/{tr,en}.json`.
   part done (code + vitest: run header line runs/run-profile.tsx ('Profil: … v2 · ağırlıklar (n değişik)' with sources, peak smoothing when > 0, skipped weeks); peak_pressure / exam_load listed last in issue-groups.tsx; find-room 'Yoğun saat' chip + calmer span (findroom/peak-chip.tsx); new /exams/advisor (exams/advisor-panel.tsx, advisor-model.ts): AS-12 cards + ranked moves from GET /analytics/forecast/exams/advice with 'Talebi düzenle' links, load-derived cards while that route 404s, exams-per-day ChartCard, holds line; exam hold mode `slots` (booking-policies.ts schema no longer folds slots to off; policies-admin.tsx mode + policies/exam-slots.tsx buffer / effect / freed room-periods); learning/learning-versions.tsx (Öğrenmeyi yenile, nightly switch, Sürümler with Bu sürüme dön, Ayar önerileri behind Gelişmiş) + learning/learning-habits.tsx (per-habit Kapat / Düzelt / Ağırlığı ayarla / Varsayılana dön) in LearningMemoryPanel; lib/api/learning-versions.ts; tests run-profile, advisor-panel, peak-chip, exam-slots, learning-versions (24); as-f-2026-10-18)

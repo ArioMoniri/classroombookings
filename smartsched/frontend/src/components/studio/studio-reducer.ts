@@ -170,7 +170,7 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       // removes the placement only; an unlock / seats / tags fix on the same class stays
       const prev = l.pins.find((p) => p.event_id === action.eventId);
       if (!prev) return state;
-      const rest: Pin | null = hasOverrides(prev) ? { ...prev, room_ids: [], day: null, start_period: null } : null;
+      const rest: Pin | null = hasOverrides(prev) ? { ...prev, room_ids: [], day: null, start_period: null, reason: undefined } : null;
       return edit(state, { ...l, pins: replacePin(l.pins, action.eventId, rest) }, "pins");
     }
     case "dropOverrides": {

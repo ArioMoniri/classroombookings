@@ -75,6 +75,15 @@ async def faculty_name(session: AsyncSession, faculty_id: int | None) -> str | N
     return f.name if f is not None else None
 
 
+async def owner_names(session: AsyncSession, rooms: list[Room]) -> dict[int, str]:
+    """Faculty id -> name for the owner faculties of ``rooms`` (one query, none when no room has an owner)."""
+    ids = {r.owner_faculty_id for r in rooms if r.owner_faculty_id is not None}
+    if not ids:
+        return {}
+    rows = await session.execute(select(Faculty.id, Faculty.name).where(Faculty.id.in_(ids)))
+    return {int(i): str(n) for i, n in rows}
+
+
 async def refusal(session: AsyncSession, access: Access, room: Room) -> dict[str, Any] | None:
     """``None`` when allowed, else the 403 detail (``code``, ``message``, ``message_tr``, ``message_en``)."""
     if await allowed(session, access, room):
@@ -103,6 +112,7 @@ __all__ = [
     "allowed",
     "faculty_name",
     "is_admin",
+    "owner_names",
     "refusal",
     "restricted_room_ids",
     "user_faculty_id",

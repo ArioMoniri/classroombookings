@@ -28,6 +28,7 @@ import { periodVisible, slotLabel, type SlotDisplay } from "@/components/booking
 import { WaitButton } from "@/components/bookings/wait-button";
 import { useBookingFormat, useProfileLanguage } from "@/components/bookings/use-booking-format";
 import { useSlotDisplay } from "@/components/bookings/use-slot-display";
+import { PeakChip } from "@/components/findroom/peak-chip";
 import { BareButton } from "@/components/shell/bare-button";
 import { Button } from "@/components/ui/button";
 import { BusyButton } from "@/components/ui/busy-label";
@@ -600,6 +601,8 @@ export function QuickReserveView() {
               {t("quickReserve.length.mapped", { range: spanText(span, { ...sd, label: "both", time_format: "range" }) })}
             </p>
           ) : null}
+          {/* AS-17: the same hint as on Boş derslik bul; the rooms and the booking are unchanged */}
+          <PeakChip termId={termId ?? undefined} slot={day && span?.length ? { date: day, start_period: span[0]!.start_period, end_period: span[span.length - 1]!.end_period } : undefined} />
         </section>
 
         {/* 2 · Nerede? */}

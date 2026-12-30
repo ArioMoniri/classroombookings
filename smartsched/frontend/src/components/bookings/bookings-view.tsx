@@ -444,7 +444,8 @@ export function BookingsView() {
       onValueChange={selectGroup}
       options={groups.map((gr) => {
         const name = gr.id === 0 ? t("crbs.grid.ungrouped") : gr.name;
-        return { value: String(gr.id), label: gr.room_count != null ? t("reserve.toolbar.groupCount", { name, n: gr.room_count }) : name, icon: <Layers aria-hidden /> };
+        // no glyph on the page's own row: it was the same on every tab, and its 80 px folded the tabs into a select at 1280 px (#146)
+        return { value: String(gr.id), label: gr.room_count != null ? t("reserve.toolbar.groupCount", { name, n: gr.room_count }) : name, icon: labelledBy ? <Layers aria-hidden /> : undefined };
       })}
     />
   );
@@ -626,7 +627,10 @@ export function BookingsView() {
             ) : null}
             <ToolbarButton onClick={openFilters} aria-haspopup="dialog" data-testid="toolbar-more">
               <SlidersHorizontal aria-hidden />
-              {activeFilters ? `${t("glass.shell.more")} · ${activeFilters}` : t("glass.shell.more")}
+              {/* the blocks are the page's main choice (#146): below 1440 px this button gives them its room; the count
+                  stays in sight and the name stays for screen readers */}
+              <span className="max-[89.99rem]:sr-only">{t("glass.shell.more")}{activeFilters ? " · " : null}</span>
+              {activeFilters || null}
             </ToolbarButton>
           </Toolbar>
         )}

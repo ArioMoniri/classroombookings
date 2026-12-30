@@ -32,6 +32,8 @@ import { useBookingFormat } from "@/components/bookings/use-booking-format";
 import { Alert, ConfirmDialog, FieldRow, Loading, PageTitle, SectionTitle, SelectField } from "./kit";
 import { useErrorToast } from "./admin-gate";
 import { changeCount, changes, initialPainter, monthsBetween, painterReducer, type Brush as BrushValue } from "./date-painter";
+import { todayIso } from "@/components/timetable/model/dates";
+import { defaultTerm } from "./default-term";
 import { DeleteSessionDialog, SessionDialog } from "./session-forms";
 import { BareButton } from "@/components/shell/bare-button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -47,7 +49,7 @@ export function SessionsAdmin() {
   const fmt = useBookingFormat();
   const sessions = useSessions();
   const [pick, setPick] = useState<number | null>(null);
-  const current = sessions.data?.find((s) => s.term_id === pick) ?? sessions.data?.find((s) => s.is_selectable) ?? sessions.data?.[0];
+  const current = sessions.data?.find((s) => s.term_id === pick) ?? defaultTerm(sessions.data, todayIso());
   // CRBS Sessions::add / edit / delete (UI gap audit #3)
   const [editing, setEditing] = useState<Session | "new" | null>(null);
   const [deleting, setDeleting] = useState<Session | null>(null);

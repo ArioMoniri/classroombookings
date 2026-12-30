@@ -25,7 +25,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { HttpError } from "@/lib/api/client";
+import { HttpError, pageIsTurkish } from "@/lib/api/client";
 import { SQL_DUMP, changedTables, crbsUpgrade, importerRows, type UpgradeReport, type UpgradeSource } from "@/lib/api/crbs-upgrade";
 import { usePermissions } from "@/lib/api/shell-extra";
 import { useI18n } from "@/lib/i18n/provider";
@@ -43,10 +43,10 @@ function errorKey(e: unknown): { key: "dsnForbidden" | "dsnRefused" | "changed" 
   if (e.status === 0) return { key: "offline" };
   if (e.status === 403) return { key: "dsnForbidden" };
   if (e.status === 413) return { key: "tooLarge" };
-  if (e.status === 409 && /fingerprint|differs/i.test(e.message)) return { key: "changed" };
+  if (e.status === 409 && /fingerprint|differs/i.test(e.raw)) return { key: "changed" };
   if (e.status === 409 || e.status === 423) return { key: "locked" };
-  if (e.status === 422 && detail && typeof detail === "object" && "issues" in detail) return { key: "dsnRefused", issues: ((detail as { issues?: unknown }).issues as string[] | undefined) ?? [] };
-  if (e.status === 422 && /pymysql|connect|refused/i.test(e.message)) return { key: "unavailable" };
+  if (e.status === 422 && detail && typeof detail === "object" && "issues" in detail) return { key: "dsnRefused", issues: pageIsTurkish() ? (e.messageTr ? [e.messageTr] : []) : (((detail as { issues?: unknown }).issues as string[] | undefined) ?? []) };
+  if (e.status === 422 && /pymysql|connect|refused/i.test(e.raw)) return { key: "unavailable" };
   if (e.status === 400 || e.status === 422) return { key: "badDump" };
   return { key: "failed" };
 }

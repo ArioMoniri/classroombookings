@@ -84,6 +84,7 @@ ignore = ["B008", "E741"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501"]
 "alembic/*" = ["E501", "I"]
+"app/core/error_texts.py" = ["E501"]  # one sentence per line
 
 [tool.mypy]
 python_version = "3.12"

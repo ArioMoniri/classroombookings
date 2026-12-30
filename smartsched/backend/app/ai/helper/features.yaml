@@ -201,7 +201,7 @@
     tr: ["Rezervasyonlar › Taleplerim'i açın.", "Her talebin durumu ve kararı görünür."]
     en: ["Open Bookings › My requests.", "Each request shows its status and decision."]
   anchor: nav-my-requests
-  permission: [book_single.create, book_recur.create]
+  permission: [book_single.create, book_recur.create, planning.department]
   hide_with: planning.view
   actions: [my_requests_status, withdraw_my_request]
   since: "2026.10"
@@ -787,13 +787,13 @@
 - id: admin.rooms
   kind: page
   route: /admin/rooms
-  title: {tr: Salonlar, en: Rooms}
-  path: {tr: [Kurulum, Salonlar], en: [Setup, Rooms]}
+  title: {tr: Derslikler, en: Rooms}
+  path: {tr: [Kurulum, Derslikler], en: [Setup, Rooms]}
   synonyms:
     tr: [lab, salon, derslik, oda, room, salon ekle, derslik ekle, oda ekle, salon grupları, amfi, laboratuvar, salon özellikleri düzenle, salonu rezervasyona kapat]
     en: [rooms, add room, room groups, lecture hall, lab, room fields, close a room for bookings]
   steps:
-    tr: ["Kurulum › Salonlar'ı açın.", "Salon ekle'ye basın."]
+    tr: ["Kurulum › Derslikler'i açın.", "Yeni derslik'e basın."]
     en: ["Open Setup › Rooms.", "Press Add room."]
   anchor: admin-group-resources
   permission: [setup.rooms, setup.rooms_acl]
@@ -804,7 +804,7 @@
   kind: page
   route: /admin/access
   title: {tr: Erişim denetimi, en: Access checker}
-  path: {tr: [Kurulum, Salonlar, Erişim], en: [Setup, Rooms, Access]}
+  path: {tr: [Kurulum, Derslikler, Erişim], en: [Setup, Rooms, Access]}
   synonyms:
     tr: [izin, erişim, access, kim ayırabilir, salon erişimi, erişim kuralları, salon izinleri, kim rezerve edebilir]
     en: [who can book, room access, access rules, room permissions, access control]
@@ -820,7 +820,7 @@
   kind: page
   route: /admin/approval-rules
   title: {tr: Onay kuralları, en: Approval rules}
-  path: {tr: [Kurulum, Salonlar, Onay kuralları], en: [Setup, Rooms, Approval rules]}
+  path: {tr: [Kurulum, Derslikler, Onay kuralları], en: [Setup, Rooms, Approval rules]}
   synonyms:
     tr: [onay gerektiren salonlar, onaylayıcı ata, onay akışı, onay modu, tüm talepler onaya gitsin]
     en: [rooms that need approval, assign approver, approval workflow, approval mode]
@@ -836,7 +836,7 @@
   kind: page
   route: /admin/booking-rules
   title: {tr: Rezervasyon kuralları, en: Booking rules}
-  path: {tr: [Kurulum, Salonlar, Rezervasyon kuralları], en: [Setup, Rooms, Booking rules]}
+  path: {tr: [Kurulum, Derslikler, Rezervasyon kuralları], en: [Setup, Rooms, Booking rules]}
   synonyms:
     tr: [rezervasyon sınırları, önceden bildirim, ne kadar ileri rezervasyon, sessiz saatler, kapalı tarihler, sınav dönemi modu]
     en: [booking limits, booking notice, how far ahead, quiet hours, closed dates, exam period mode]

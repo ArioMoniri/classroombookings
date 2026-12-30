@@ -1,6 +1,6 @@
 "use client";
 /**
- * AS-17 "Yoğun saat" on /find-room: when the searched weekday and periods are a peak of the published history
+ * AS-17 "Yoğun saat" on /find-room and /reserve: when the searched weekday and periods are a peak of the published history
  * (`GET /analytics/peaks/campus`, `peak: true`; AS20-F03: that route is open to everyone signed in, the planner's
  * `/analytics/peaks` answered 403 to the academicians who book rooms), one quiet line says so and names the nearest calmer span
  * of the same day. A hint only: the search and its results are unchanged. Silent when the backend has no history
@@ -28,7 +28,7 @@ export function PeakChip({ termId, slot }: { termId: number | undefined; slot: {
         <Flame className="size-3.5" aria-hidden />
         {t("adaptive.find.chip")}
       </span>
-      <span>{t("adaptive.find.body", { pct: `%${n(top)}` })}</span>
+      <span>{t("adaptive.find.body", { pct: locale === "tr" ? `%${n(top)}` : `${n(top)}%` })}</span>
       {span ? <span className="text-label-1" data-testid="fr-peak-alt">{t("adaptive.find.alt", { day: dayName, span })}</span> : null}
     </p>
   );

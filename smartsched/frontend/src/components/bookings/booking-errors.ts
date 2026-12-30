@@ -71,11 +71,11 @@ export function bookingErrorMessage(err: CrbsError, t: T, ctx: ErrorContext = {}
   if (err.code === "conflict") return t("crbs.errors.conflict_race");
   if (err.code && err.code.startsWith("edit_")) return t("crbs.errors.edit_field");
   if (err.status === 503) return t("crbs.errors.maintenance_with", { message: err.message });
+  // most callers pass only `t`: its language is the one whose words it returns
+  const turkish = ctx.locale ? ctx.locale === "tr" : t("crbs.errors.holiday") === translate("tr", "crbs.errors.holiday");
   // E2EB-F07: calendar refusals now carry their own words (message_tr / message_en); the template put the English
   // `message` inside the Turkish line ("… rezerve edilemez (no term covers 18.10.2026).")
   if (err.code === "calendar") {
-    // most callers pass only `t`: its language is the one whose words it returns
-    const turkish = ctx.locale ? ctx.locale === "tr" : t("crbs.errors.holiday") === translate("tr", "crbs.errors.holiday");
     const own = turkish ? err.data.message_tr : err.data.message_en;
     if (typeof own === "string" && own) return own;
   }
@@ -91,7 +91,7 @@ export function bookingErrorMessage(err: CrbsError, t: T, ctx: ErrorContext = {}
   }
   // wave 1 (docs/product/wave1-api.md): `{code, message, message_tr}`, shown as the backend wrote it
   const tr = typeof err.data.message_tr === "string" ? err.data.message_tr : null;
-  if (tr && err.code !== "conflict") return ctx.locale === "tr" ? tr : err.message;
+  if (tr && err.code !== "conflict") return turkish ? tr : err.message;
   if (err.status === 0) return t("crbs.errors.offline");
   // the backend's 403 detail says what is missing (e.g. the no-escalation rule lists the permissions)
   if (err.status === 403) {

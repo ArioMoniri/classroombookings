@@ -27,7 +27,7 @@ import { usePermissions } from "@/lib/permissions";
 import { useActiveTerm } from "@/components/shell/term-switcher";
 import { IntakeMemoryPanel } from "@/components/onboarding/intake-memory";
 import { resetStatus } from "./learning-model";
-import { ResetDialog } from "./reset-dialog";
+import { ResetDialog, resetToastId } from "./reset-dialog";
 import { LearningHabits } from "./learning-habits";
 import { LearningVersions } from "./learning-versions";
 
@@ -133,19 +133,8 @@ export function LearningMemoryPanel({ heading = "h2" }: { heading?: "h1" | "h2" 
   const [erasePerson, setErasePerson] = useState<Instructor | null>(null);
   const [term, setTerm] = useState<string>("");
   const [dialog, setDialog] = useState<{ scope: ResetScope | "erase"; subject?: { id: number; label: string } } | null>(null);
-  // #144: the "Sıfırlandı · Geri al" toast of each reset made here, so undoing it in its row takes the spent offer away.
-  // ResetDialog shows that toast right after `onDone`, in the same task: a microtask later it is the newest one.
-  const resetToasts = useRef(new Map<number, string | number>());
-  const rememberToast = (reset: ResetRow) =>
-    queueMicrotask(() => {
-      const newest = toast.getToasts().at(-1);
-      if (newest) resetToasts.current.set(reset.id, newest.id);
-    });
-  const dropToast = (id: number) => {
-    const shown = resetToasts.current.get(id);
-    if (shown !== undefined) toast.dismiss(shown);
-    resetToasts.current.delete(id);
-  };
+  // #144: undoing a reset in its row takes the spent "Sıfırlandı · Geri al" toast away
+  const dropToast = (id: number) => void toast.dismiss(resetToastId(id));
   const termNames = new Map((terms.data ?? []).map((x) => [x.id, x.code]));
 
   if (loading) return <Skeleton className="h-64 w-full" />;
@@ -231,7 +220,7 @@ export function LearningMemoryPanel({ heading = "h2" }: { heading?: "h1" | "h2" 
         </div>
       </section>
 
-      {dialog ? <ResetDialog open onOpenChange={(o) => !o && setDialog(null)} scope={dialog.scope} subject={dialog.subject} onDone={rememberToast} /> : null}
+      {dialog ? <ResetDialog open onOpenChange={(o) => !o && setDialog(null)} scope={dialog.scope} subject={dialog.subject} /> : null}
     </div>
   );
 }

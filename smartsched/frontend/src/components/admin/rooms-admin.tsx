@@ -136,13 +136,17 @@ function GroupsTab() {
   const fromBuildings = useCrbsMutation(() => crbs.roomAdmin.groupsFromBuildings(), keys);
   const del = useCrbsMutation((g: RoomGroup) => crbs.roomAdmin.deleteGroup(g.id), keys);
   const list = order ?? groups.data ?? [];
-  const ungrouped = (rooms.data ?? []).filter((r) => r.room_group_id == null).length;
+  const loose = (rooms.data ?? []).filter((r) => r.room_group_id == null);
+  const ungrouped = loose.length;
+  /** M-46: the groups are only made after this question, which names each building and its rooms without a group */
+  const [askBuildings, setAskBuildings] = useState(false);
+  const perBuilding = [...loose.reduce((m, r) => (r.building_code ? m.set(r.building_code, (m.get(r.building_code) ?? 0) + 1) : m), new Map<string, number>())].sort(([a], [b]) => a.localeCompare(b, "tr"));
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="type-callout text-label-2">{t("crbs.rooms.groupsLead", { n: ungrouped })}</p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={fromBuildings.isPending} onClick={() => fromBuildings.mutate(undefined, { onSuccess: (g) => toast.success(t("crbs.rooms.fromBuildingsDone", { n: g.length })), onError: toastError })} data-testid="groups-from-buildings">
+          <Button variant="outline" onClick={() => setAskBuildings(true)} data-testid="groups-from-buildings">
             <Building2 aria-hidden />
             {t("crbs.rooms.fromBuildings")}
           </Button>
@@ -194,6 +198,23 @@ function GroupsTab() {
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">{editing !== null ? <GroupForm key={editing === "new" ? "new" : editing.id} group={editing === "new" ? null : editing} rooms={rooms.data ?? []} onClose={() => setEditing(null)} /> : null}</DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={askBuildings}
+        onOpenChange={setAskBuildings}
+        title={t("crbs.rooms.fromBuildingsAsk")}
+        description={perBuilding.length ? t("crbs.rooms.fromBuildingsBody", { list: perBuilding.map(([b, n]) => `${b} (${n})`).join(", ") }) : t("crbs.rooms.fromBuildingsNothing")}
+        confirmLabel={t("crbs.rooms.fromBuildingsYes")}
+        busy={fromBuildings.isPending}
+        onConfirm={() =>
+          fromBuildings.mutate(undefined, {
+            onSuccess: (g) => {
+              setAskBuildings(false);
+              toast.success(t("crbs.rooms.fromBuildingsDone", { n: g.length }));
+            },
+            onError: toastError,
+          })
+        }
+      />
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}

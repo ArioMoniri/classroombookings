@@ -392,6 +392,8 @@ def test_channel_registry_is_the_extension_point():
         "timetable.published",
         # P2 conflict resolver: one digest per owner (app.services.booking_conflicts)
         "booking.conflict_resolved",
+        # W3E-20: its owner hears that a published timetable took the room
+        "booking.displaced",
         # P19-T2 "Tercih ekle" decisions (app.services.teacher_preferences.decide)
         "preference.accepted",
         "preference.rejected",

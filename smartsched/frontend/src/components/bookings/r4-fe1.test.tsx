@@ -213,7 +213,7 @@ describe("/bookings · round 6", () => {
     await userEvent.click(screen.getByTestId("toolbar-more"));
     const sheet = within(await screen.findByTestId("filters-sheet"));
     for (const id of moved) expect(sheet.getByTestId(id)).toBeInTheDocument();
-    expect(sheet.getByRole("tab", { name: "Salona göre" })).toBeInTheDocument();
+    expect(sheet.getByRole("tab", { name: "Dersliğe göre" })).toBeInTheDocument();
   });
 
   it("GLISSE-6: Görünüm (slot display) stays an administrator's control", async () => {
@@ -294,7 +294,7 @@ describe("Rezervasyonlarım · round 4", () => {
     const button = screen.getByTestId("export-csv");
     expect(button.className).toContain("pointer-coarse:min-h-11");
     await userEvent.click(button);
-    await waitFor(() => expect(state.fetches.filter((u) => u.includes("export.csv"))).toEqual(["/api/v1/bookings/export.csv?mine=1"]));
+    await waitFor(() => expect(state.fetches.filter((u) => u.includes("export.csv"))).toEqual(["/api/v1/bookings/export.csv?mine=1&lang=tr"]));
     await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1));
     expect(state.toasts.err).toEqual([]);
   });
