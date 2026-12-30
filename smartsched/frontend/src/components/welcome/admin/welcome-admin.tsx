@@ -6,7 +6,8 @@
  */
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import { NoAccess, PageTitle } from "@/components/admin/kit";
+import { PageTitle } from "@/components/admin/kit";
+import { NoAccess } from "@/components/common/no-access";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useWelcomeEvent } from "@/lib/api/welcome";
 import { useI18n } from "@/lib/i18n/provider";

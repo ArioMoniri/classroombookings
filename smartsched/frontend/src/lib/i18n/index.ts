@@ -109,7 +109,7 @@ export interface LocaleInfo {
 
 export const LOCALE_INFO: Record<Locale, LocaleInfo> = {
   tr: { name: "Türkçe", tag: "tr" },
-  en: { name: "English", tag: "en" },
+  en: { name: "English", tag: "en-GB" },
 };
 
 export function isLocale(value: string | undefined | null): value is Locale {
@@ -133,9 +133,9 @@ export function displayLocale(value: string | undefined | null): Locale | null {
   return normalizeLocale(value) ?? "en";
 }
 
-/** BCP 47 tag of a locale for `Intl`. */
-export function intlLocale(locale: Locale): string {
-  return LOCALE_INFO[locale]?.tag ?? locale;
+/** BCP 47 tag of a locale for `Intl`. English is British: "en" alone is American to Intl and writes the month first. */
+export function intlLocale(locale: string): string {
+  return LOCALE_INFO[locale as Locale]?.tag ?? locale;
 }
 
 function lookup(dict: DeepPartial<Messages> | Messages, key: string): string | undefined {

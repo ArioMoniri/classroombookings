@@ -215,6 +215,8 @@ export const PLANNING_ROUTES: readonly { prefix: string; permission: string | st
   // #57: the catalogue is read-only for room.view (rooms.py RoomsPublicReader); editing stays behind planning.edit / setup.rooms in the pages
   { prefix: "/rooms", permission: ["planning.view", "setup.rooms", "room.view"] },
   { prefix: "/classes", permission: "planning.view" },
+  // R17 NAI-001: the page's own note spoke of resetting and deleting to someone who only opened an address
+  { prefix: "/moderation/learning", permission: "planning.admin" },
 ];
 
 /**

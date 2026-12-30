@@ -268,7 +268,7 @@ function WishFormBody({ classes, initial, department, onClose }: { classes: read
         <div className="flex flex-col gap-1.5" data-testid="wish-rooms">
           <label htmlFor={`${ids}-room-q`} className="type-headline">{t("moderation.wish.rooms", { n: MAX_ROOMS })}</label>
           {roomCount ? (
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("moderation.wish.roomsPicked", { n: n(roomCount) })} data-testid="wish-rooms-picked">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("moderation.wish.roomsPicked", { n: roomCount })} data-testid="wish-rooms-picked">
               {form.roomIds.map((id, i) => (
                 <Chip key={id} size="sm" className="pointer-coarse:h-9" removeLabel={t("moderation.wish.removeRoom", { room: roomNames[i] ?? "" })} onRemove={() => set({ roomIds: form.roomIds.filter((x) => x !== id) })}>
                   {roomNames[i]}
@@ -313,7 +313,7 @@ function WishFormBody({ classes, initial, department, onClose }: { classes: read
                 return (
                   <section key={g.building} aria-labelledby={head} data-testid="wish-room-group" data-building={g.building}>
                     <h4 id={head} className="px-2 pt-1.5 pb-0.5 type-footnote font-semibold text-label-2">
-                      {t("moderation.wish.roomGroup", { name: g.name || t("moderation.wish.building", { b: g.building }), n: n(g.rooms.length) })}
+                      {t("moderation.wish.roomGroup", { name: g.name || t("moderation.wish.building", { b: g.building }), n: g.rooms.length })}
                     </h4>
                     <ul className="flex flex-col">
                       {g.rooms.map((r) => {

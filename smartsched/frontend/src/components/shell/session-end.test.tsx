@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { request } from "@/lib/api/client";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { noteSessionEnd, sessionEndsAt } from "@/lib/session-end";
-import { clearUnsent, unsentOf } from "@/lib/unsent-text";
+import { clearUnsent, dropKept, unsentOf } from "@/lib/unsent-text";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error: vi.fn(), dismiss: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
@@ -190,6 +190,17 @@ describe("after signing in again", () => {
     view();
     await waitFor(() => expect(sessionStorage).toHaveLength(0));
     expect(screen.getByTestId("state")).toHaveTextContent(/^12$/);
+    expect(screen.queryByTestId("unsent-text")).toBeNull();
+  });
+
+  it("R15 NAI-002: the note of a sheet that is closed now is listed with its slot and says how it comes back", async () => {
+    sessionStorage.setItem("smartsched.unsentText", JSON.stringify({ user: "7", path: "/bookings", at: Date.now(), fields: [{ key: "k", label: "Notlar · A 107 · 04.03.2027 · P5", value: "Seminer notu", was: "", keep: "book|x" }] }));
+    view();
+    const box = await screen.findByTestId("unsent-text");
+    expect(box).toHaveTextContent("Notlar · A 107 · 04.03.2027 · P5");
+    expect(box).toHaveTextContent("yeniden açtığınızda yazınız yerine gelir");
+    // the request was sent from the sheet: nothing is left to list
+    act(() => dropKept("book|x"));
     expect(screen.queryByTestId("unsent-text")).toBeNull();
   });
 

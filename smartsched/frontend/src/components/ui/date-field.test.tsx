@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
-import { DateField } from "./date-field";
+import { DateField, stopAtRefusedDate } from "./date-field";
 
 const mount = (invalid?: boolean) =>
   render(
@@ -28,7 +28,7 @@ describe("DateField invalid", () => {
     expect(input).toHaveAttribute("aria-invalid", "true");
   });
 
-  it("a real date outside min / max names the days that can be chosen; unreadable text stays invalid (#224)", async () => {
+  it("a real date outside min / max names the days that can be chosen; unreadable text is named (#224)", async () => {
     render(
       <I18nProvider initialLocale="tr">
         <DateField value="2026-12-30" min="2026-12-23" max="2027-04-29" onChange={() => undefined} data-testid="df" aria-label="Tarih" />
@@ -37,10 +37,40 @@ describe("DateField invalid", () => {
     const input = screen.getByTestId("df");
     await userEvent.clear(input);
     await userEvent.type(input, "01.01.2030{Enter}");
-    expect(screen.getByRole("status")).toHaveTextContent("23.12.2026 ile 29.04.2027 arasında bir gün seçin");
+    expect(screen.getByRole("alert")).toHaveTextContent("23.12.2026 ile 29.04.2027 arasında bir gün seçin");
     await userEvent.clear(input);
     await userEvent.type(input, "abc{Enter}");
-    expect(screen.getByRole("status")).toHaveTextContent("Geçersiz tarih");
+    expect(screen.getByRole("alert")).toHaveTextContent("Bu bir tarih değil. Örnek: 15.10.2026");
+  });
+
+  it("FL-R17-ACA-001: unreadable text is told to the screen, stops the form and takes the focus until it is right", async () => {
+    const onRefused = vi.fn();
+    const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
+    render(
+      <I18nProvider initialLocale="en">
+        <form onSubmit={onSubmit}>
+          <DateField value="2027-02-04" onChange={() => undefined} onRefused={onRefused} data-testid="df" aria-label="Date" />
+          <button type="submit">Search</button>
+        </form>
+      </I18nProvider>,
+    );
+    const input = screen.getByTestId<HTMLInputElement>("df");
+    await userEvent.clear(input);
+    await userEvent.type(input, "31/02/2027");
+    await userEvent.tab();
+    expect(screen.getByRole("alert")).toHaveTextContent("This is not a date. Example: 15/10/2026");
+    expect(onRefused).toHaveBeenLastCalledWith(expect.any(String));
+    expect(input.validity.customError).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    // a button outside a form asks the same
+    expect(stopAtRefusedDate()).toBe(true);
+    expect(input).toHaveFocus();
+    await userEvent.clear(input);
+    await userEvent.type(input, "5/2/2027{Enter}");
+    expect(onRefused).toHaveBeenLastCalledWith(null);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(stopAtRefusedDate()).toBe(false);
   });
 
   it("a default that arrives late does not replace a date that is being typed", async () => {

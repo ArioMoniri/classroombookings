@@ -4,7 +4,7 @@
  * `ai.usage_faculty` see their faculty and split its allowance; administrators reach the same view under
  * Yönetim › Yapay zekâ › Limitler. The backend checks the faculty scope again on every call.
  */
-import { NoAccess } from "@/components/admin/kit";
+import { NoAccess } from "@/components/common/no-access";
 import { FacultyUsageView } from "@/components/helper/admin/faculty-usage";
 import { usePermissions } from "@/lib/permissions";
 import { useI18n } from "@/lib/i18n/provider";

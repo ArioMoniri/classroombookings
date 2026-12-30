@@ -6,6 +6,7 @@
  */
 import type { ReactNode } from "react";
 import { Field } from "@/components/admin/kit";
+import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { Transfer } from "@/lib/api/ai-admin";
@@ -76,7 +77,11 @@ export function TransferFields({
       </Field>
       {(["region", "retention", "contract_date", "notification_date", "note"] as const).map((k) => (
         <Field key={k} label={t(`aiAdmin.transfer.${k}`)} htmlFor={`${id}-tr-${k}`}>
-          <Input id={`${id}-tr-${k}`} type={k.endsWith("_date") ? "date" : "text"} value={draft[k] ?? ""} disabled={disabled} onChange={(e) => set(k, e.target.value)} />
+          {k === "contract_date" || k === "notification_date" ? (
+            <DateField id={`${id}-tr-${k}`} value={draft[k] ?? ""} disabled={disabled} onChange={(v) => set(k, v)} />
+          ) : (
+            <Input id={`${id}-tr-${k}`} value={draft[k] ?? ""} disabled={disabled} onChange={(e) => set(k, e.target.value)} />
+          )}
         </Field>
       ))}
     </div>

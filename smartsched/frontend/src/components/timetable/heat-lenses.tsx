@@ -10,6 +10,7 @@ import { memo, useMemo, useState, type PointerEvent as ReactPointerEvent } from 
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
+import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { dayName, formatDate } from "@/lib/time";
 import { holidayLine, holidayName } from "@/lib/holiday";
@@ -245,7 +246,7 @@ function MonthHeatImpl(p: HeatLensProps & { month: string; onMonth: (m: string) 
   const [y, m] = p.month.split("-").map(Number);
   const cells = useMemo(() => monthGrid(y, m), [y, m]);
   const max = useMax(p.model, p.heat, p.metric, p.unplacedByDay);
-  const title = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(parseIso(`${p.month}-01`));
+  const title = new Intl.DateTimeFormat(intlLocale(locale), { month: "long", year: "numeric", timeZone: "UTC" }).format(parseIso(`${p.month}-01`));
   const shift = (n: number) => {
     const d = new Date(Date.UTC(y, m - 1 + n, 1));
     p.onMonth(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);

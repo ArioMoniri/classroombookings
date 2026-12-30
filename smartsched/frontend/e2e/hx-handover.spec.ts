@@ -28,9 +28,10 @@ test.beforeAll(async () => {
   const teacher = (await api.json<{ code: string | null; permissions: string[] }[]>("GET", "/roles")).find((r) => r.code === "TEACHER")!;
   roleId = (await api.json<{ id: number }>("POST", "/roles", { name: `HX onaylayıcı ${Date.now()}`, permissions: [...new Set([...teacher.permissions, "approvals.decide"])] })).id;
   await api.json("PUT", `/users/${onay.id}`, { role_id: roleId });
-  await api.json("PUT", `/approvals/approvers/${onay.id}`, { scopes: [{ type: "all" }] });
   const token = await api.tokenFor(hoca.username);
   slots = await freeSlots(api, token, 2);
+  // only these two rooms: the helper lists five requests, and other specs may leave theirs waiting
+  await api.json("PUT", `/approvals/approvers/${onay.id}`, { scopes: slots.map((x) => ({ type: "room", id: x.roomId })) });
   for (const s of slots) {
     const card = await api.json<{ type: string; token: string }>("POST", "/helper/actions/create_booking/card", { args: { room: String(s.roomId), date: DAY, start: s.time } }, token);
     expect(card.type).toBe("confirm");

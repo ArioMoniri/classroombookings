@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useStore } from "zustand";
+import { stopAtRefusedDate } from "@/components/ui/date-field";
 import { useMe, usePrograms, useRooms, useWeeks } from "@/lib/api/hooks";
 import { api } from "@/lib/api/endpoints";
 import { sk, useStudioClasses, useStudioDraft, useStudioMeta, useStudioRules, useStudioSummary } from "@/lib/api/studio-hooks";
@@ -196,6 +197,7 @@ export function StudioProvider({ termId, kind, term, children }: { termId: numbe
 
   const goStep = useCallback(
     (s: StudioStep, extra?: Record<string, string | null>) => {
+      if (stopAtRefusedDate()) return;
       const next = new URLSearchParams(params.toString());
       next.set("step", s);
       if (s !== "classes") next.delete("rule");

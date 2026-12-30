@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { stopAtRefusedDate } from "@/components/ui/date-field";
 import { api } from "@/lib/api/endpoints";
 import { useI18n } from "@/lib/i18n/provider";
 import { ConfirmDialog } from "./confirm-dialog";
@@ -65,7 +66,7 @@ export function GenerateProvider({ children }: { children: ReactNode }) {
   }, [summary.lastGoodRunId, local.params, termId, kind, store, qc, goStep, t, router]);
 
   const generate = useCallback(async () => {
-    if (busy) return;
+    if (busy || stopAtRefusedDate()) return;
     // the button is disabled; ⌘↵ says why nothing starts
     if (blockedBy) return void toast(blockedBy);
     setBusy(true);

@@ -7,7 +7,8 @@
  */
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Alert, Loading, NoAccess, PageTitle } from "@/components/admin/kit";
+import { Alert, Loading, PageTitle } from "@/components/admin/kit";
+import { NoAccess } from "@/components/common/no-access";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

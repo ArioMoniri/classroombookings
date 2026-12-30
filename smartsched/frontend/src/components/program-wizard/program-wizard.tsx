@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils";
 import { CommittedView, GenerateStep, StepGlyph, statusWord } from "./generate-step";
 import { CohortsStep, ConstraintsStep, CoursesStep, InstructorsStep, ProgramStep, RoomsStep, SectionsStep } from "./steps";
 import { errorText, useWizard, type SaveState } from "./use-wizard";
-import { STEPS, newPayload, parseStep, stepState, type Payload, type Step } from "./wizard-model";
+import { STEPS, afterTry, newPayload, parseStep, stepState, type Payload, type Step } from "./wizard-model";
 import { serverDate } from "@/lib/server-time";
 
 function relTime(at: string, locale: string): string {
@@ -290,12 +290,15 @@ function WizardBody({ initial }: { initial: DraftOut }) {
   const [committed, setCommitted] = useState<CommitOut | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
-  const v = draft.validation;
+  const full = draft.validation;
+  const [tried, setTried] = useState<ReadonlySet<Step>>(() => new Set(STEPS.slice(0, STEPS.indexOf(step))));
+  const v = afterTry(full, tried);
   const p = draft.payload;
 
   const go = (next: Step) => {
     setDir(STEPS.indexOf(next) >= STEPS.indexOf(step) ? 1 : -1);
     setSummary(null);
+    setTried((x) => new Set([...x, step]));
     setStepsOpen(false);
     setStep(next);
     router.replace(`/programs/new/${draft.id}?step=${next}`, { scroll: false });
@@ -335,8 +338,9 @@ function WizardBody({ initial }: { initial: DraftOut }) {
   const next = async (force = false) => {
     if (!force) {
       const fresh = await revalidate(step).catch(() => null);
-      const errs = (fresh ?? v).issues.filter((i) => i.step === step && i.level === "error");
+      const errs = (fresh ?? full).issues.filter((i) => i.step === step && i.level === "error");
       if (errs.length) {
+        setTried((x) => new Set([...x, step]));
         setSummary(errs.map((i) => i.path));
         window.requestAnimationFrame(() => summaryRef.current?.focus());
         return;
@@ -370,7 +374,7 @@ function WizardBody({ initial }: { initial: DraftOut }) {
     : step === "cohorts" ? <CohortsStep {...props} />
     : step === "rooms" ? <RoomsStep {...props} rooms={rooms.data ?? []} />
     : step === "constraints" ? <ConstraintsStep {...props} draftId={draft.id} precheck={precheck} onPrecheck={setPrecheck} onFix={go} />
-    : <GenerateStep draftId={draft.id} termId={draft.termId} termCode={termCode} p={p} v={v} flush={flush} onFix={go} onCommitted={setCommitted} />;
+    : <GenerateStep draftId={draft.id} termId={draft.termId} termCode={termCode} p={p} v={full} flush={flush} onFix={go} onCommitted={setCommitted} />;
 
   const errs = summary ? v.issues.filter((i) => i.step === step && i.level === "error") : [];
   const idx = STEPS.indexOf(step);
@@ -420,7 +424,7 @@ function WizardBody({ initial }: { initial: DraftOut }) {
           ) : null}
           {errs.length ? (
             <div ref={summaryRef} tabIndex={-1} role="alert" className="flex flex-col gap-1 rounded-xl border border-status-infeasible-border bg-status-infeasible p-3 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)" data-testid="error-summary">
-              <p className="type-callout font-semibold text-status-infeasible-fg">{t("programWizard.errorSummary", { n: n(errs.length) })}</p>
+              <p className="type-callout font-semibold text-status-infeasible-fg">{t("programWizard.errorSummary", { n: errs.length })}</p>
               <ul className="flex flex-col gap-0.5">
                 {errs.map((i, k) => (
                   <li key={`${i.path}-${k}`}>
