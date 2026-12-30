@@ -386,6 +386,7 @@ TR: dict[str, str] = {
     "{} must be between 0 and 200": "0 ile 200 arasında bir değer girin.",
     "{} must be between {} and {}": "{1} ile {2} arasında bir değer girin.",
     # --- studio
+    "AI intake is switched off by the administrator": "Yönetici, metinlerin yapay zekâyla okunmasını kapattı.",
     "built-in rule(s) {} cannot be switched off": "Bu yerleşik kurallar kapatılamaz: {0}",
     "built-in rule(s) {} cannot be switched off (switchable: {})": "Bu yerleşik kurallar kapatılamaz: {0}",
     "class ids not in this term: {}": "Seçilen derslerin bir bölümü bu dönemde değil.",

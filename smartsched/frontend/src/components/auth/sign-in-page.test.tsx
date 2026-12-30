@@ -279,6 +279,19 @@ describe("SignInPage (docs/design/v2/sign-in.md)", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Sunucuya ulaşılamıyor."));
   });
 
+  it("a server error is not called a wrong password", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    view(org(), "method=local");
+    fireEvent.change(screen.getByTestId("login-identifier"), { target: { value: "ayilmaz" } });
+    fireEvent.change(screen.getByTestId("login-password"), { target: { value: "x" } });
+    await act(async () => {
+      fireEvent.submit(screen.getByTestId("login-form"));
+    });
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Sunucuda bir hata oluştu"));
+    expect(screen.getByRole("alert")).not.toHaveTextContent("yanlış");
+    expect(screen.getByTestId("login-identifier")).not.toHaveAttribute("aria-invalid", "true");
+  });
+
   it("labels exactly one field as the password; the toggle names its action and controls it", () => {
     view(org(), "method=local", null, "en");
     expect(screen.getByLabelText("Password", { exact: true })).toBe(screen.getByTestId("login-password"));

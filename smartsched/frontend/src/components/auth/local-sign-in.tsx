@@ -40,7 +40,7 @@ import { PasskeyDoor, tryConditionalCreate, usePasskeySignIn } from "./passkey-d
 import { LAST_METHOD_COOKIE, retryMinutes } from "./signin-model";
 import { useFinishSignIn } from "./use-finish-sign-in";
 
-type LocalError = { kind: "credentials" } | { kind: "rate"; minutes: number; until: number; identifier: string } | { kind: "offline" };
+type LocalError = { kind: "credentials" } | { kind: "rate"; minutes: number; until: number; identifier: string } | { kind: "offline" } | { kind: "server" };
 
 const normId = (v: string) => v.trim().toLocaleLowerCase("tr-TR");
 
@@ -166,6 +166,8 @@ export function LocalSignInForm({ next, primary, resetLink, lastMethodLocal, aut
         const minutes = retryMinutes(out.retryAfter);
         return fail({ kind: "rate", minutes, until: Date.now() + minutes * 60_000, identifier: normId(identifier) });
       }
+      // the server failed (a 500): the password was not judged, so it must not be called wrong (pod run #265, w3-ai 3)
+      if (out.status >= 500) return fail({ kind: "server" });
       return fail({ kind: "credentials" });
     }
     // §4.3 item 4: a silent passkey offer after a password sign-in (passwordless allowed only); never blocks
@@ -184,7 +186,7 @@ export function LocalSignInForm({ next, primary, resetLink, lastMethodLocal, aut
     setCaps(state || (letter ? byCase : false));
   };
 
-  const message = error?.kind === "credentials" ? t("signin.local.credentials") : error?.kind === "offline" ? t("signin.local.offline") : rate ? t("signin.local.rateLimited", { n: minutesLeft }) : null;
+  const message = error?.kind === "credentials" ? t("signin.local.credentials") : error?.kind === "offline" ? t("signin.local.offline") : error?.kind === "server" ? t("signin.local.server") : rate ? t("signin.local.rateLimited", { n: minutesLeft }) : null;
   const invalid = error?.kind === "credentials" || undefined;
   const describedBy = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ") || undefined;
 

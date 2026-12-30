@@ -85,6 +85,9 @@ test.beforeAll(async () => {
     expect(r.status(), await r.text()).toBe(201);
     if (role === "PLANNER") plannerId = ((await r.json()) as { id: number }).id;
   }
+  // the stub is a loopback server: the provider needs the opt-in for a local address (an earlier spec used to leave it on)
+  const local = await admin.put(`${API}/ai/admin/providers/openai_compatible`, { data: { allow_local: true } });
+  expect(local.status(), await local.text()).toBe(200);
   await admin.dispose();
 });
 

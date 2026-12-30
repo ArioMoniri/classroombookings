@@ -15,8 +15,8 @@
  *     npx playwright test e2e/shell-admin-sweep.spec.ts
  */
 import path from "node:path";
-import { expect, test } from "@playwright/test";
-import { FIXTURES, REAL, SKIP_REASON, login } from "./helpers";
+import { expect, test, type Response } from "@playwright/test";
+import { FIXTURES, REAL, SKIP_REASON, explained, login } from "./helpers";
 import { pinLanguage } from "./language";
 
 const CRBS_SQL = process.env.E2E_CRBS_SQL_DIR ?? path.resolve(process.cwd(), "../../crbs-core/application/modules/install/resources");
@@ -37,8 +37,24 @@ test("sweep 1. CRBS legacy upgrade: install SQL dump → dry-run diff → confir
   // a live database is refused unless an administrator allow-listed its host (review D16)
   await page.getByRole("tab", { name: /Canlı veritabanı|Live database/ }).click();
   await page.getByTestId("crbs-upgrade-dsn").fill("mysql://crbs:secret@db.example.invalid:3306/crbs");
+  const upgradeState = async () => ({
+    screen: await page.getByTestId("crbs-upgrade").count(),
+    dsnField: await page.getByTestId("crbs-upgrade-dsn").count(),
+    error: await page.getByTestId("crbs-upgrade-error").count(),
+    busy: await page.locator('[data-testid="crbs-upgrade-dry-run"][aria-busy="true"]').count(),
+  });
+  const refusal = page.waitForResponse((r) => r.url().endsWith("/api/v1/crbs-upgrade") && r.request().method() === "POST", { timeout: 30_000 });
   await page.getByTestId("crbs-upgrade-dry-run").click();
-  await expect(page.getByTestId("crbs-upgrade-error")).toContainText("crbs_dsn_allowed_hosts", { timeout: 30_000 });
+  let refused!: Response;
+  await explained(page, async () => (refused = await refusal), upgradeState);
+  expect(refused.status()).toBe(422);
+  expect(((await refused.json()) as { detail: { code: string } }).detail.code).toBe("crbs_dsn_refused");
+  // the message names the setting by its label and its page (since #165 an interface text shows no raw setting name)
+  await explained(
+    page,
+    () => expect(page.getByTestId("crbs-upgrade-error")).toContainText(/Planlama ayarları.*İzin verilen veritabanı sunucuları|Allowed database servers.*Planning settings/),
+    upgradeState,
+  );
   // the default path: SQL dump files
   await page.getByRole("tab", { name: /SQL dökümü|SQL dump/ }).click();
   await page.getByTestId("file-input").setInputFiles([path.join(CRBS_SQL, "structure.sql"), path.join(CRBS_SQL, "data.sql")]);
