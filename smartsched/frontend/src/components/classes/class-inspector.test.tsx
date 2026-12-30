@@ -128,7 +128,7 @@ describe("ClassInspector notes (A-04)", () => {
 
   it("persona A-19: an import warning is said once, in the reader's language", () => {
     const text = { tr: "Hafta değeri anlaşılamadı; bütün haftalar alındı", en: "Weeks value not understood; all weeks assumed" };
-    const warned = { ...row, req: { ...row.req, warnings: ["row 11: weeks value 0; assuming all"], warning_texts: [text] }, issues: [{ code: "parse", severity: "soft" as const, text }] };
+    const warned = { ...row, req: { ...row.req, warnings: ["row 11: weeks value 0; assuming all"], warning_texts: [text] }, issues: [{ code: "parse", severity: "soft" as const, text, weeks: [] }] };
     wrap(<ClassInspector {...base({ assignment: undefined, row: warned, runId: null, surface: "classes" })} />);
     expect(screen.getAllByText(text.en)).toHaveLength(1);
     expect(screen.queryByText(/assuming all/)).toBeNull();
