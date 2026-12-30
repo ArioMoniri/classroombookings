@@ -1,5 +1,6 @@
 /** Week/date helpers for titles, the mini-month, Month lens and scrubber (dates are ISO "YYYY-MM-DD", UTC). */
 import type { IndexWeek } from "@/lib/api/calendar";
+import { intlLocale } from "@/lib/i18n";
 
 export function parseIso(iso: string): Date {
   const [y, m, d] = iso.split("-").map(Number);
@@ -53,14 +54,14 @@ export function weekDayOf(weeks: readonly IndexWeek[], isoDate: string): { week:
 export function rangeTitle(startIso: string, endIso: string, locale: string): string {
   const a = parseIso(startIso);
   const b = parseIso(endIso);
-  const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { timeZone: "UTC", ...o }).format(d);
+  const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlLocale(locale), { timeZone: "UTC", ...o }).format(d);
   if (a.getUTCFullYear() !== b.getUTCFullYear()) return `${fmt(a, { day: "numeric", month: "short", year: "numeric" })}–${fmt(b, { day: "numeric", month: "short", year: "numeric" })}`;
   if (a.getUTCMonth() !== b.getUTCMonth()) return `${fmt(a, { day: "numeric", month: "short" })}–${fmt(b, { day: "numeric", month: "short" })} ${b.getUTCFullYear()}`;
   return `${a.getUTCDate()}–${fmt(b, { day: "numeric", month: "long", year: "numeric" })}`;
 }
 
 export function dayTitle(isoDate: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(parseIso(isoDate));
+  return new Intl.DateTimeFormat(intlLocale(locale), { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(parseIso(isoDate));
 }
 
 /** Month grid: Monday-start weeks covering the month (5 or 6 rows × 7). */

@@ -15,7 +15,8 @@ import { canAccessRoute, hasPermission, usePermissions } from "@/lib/permissions
 import { useI18n } from "@/lib/i18n/provider";
 import { bookingErrorMessage } from "@/components/bookings/booking-errors";
 import { useProfileLanguage } from "@/components/bookings/use-booking-format";
-import { Loading, NoAccess } from "./kit";
+import { Loading } from "./kit";
+import { NoAccess } from "@/components/common/no-access";
 import { SectionRail } from "./section-rail";
 import { setupSectionFor, setupSectionsFor, wave1Requirement } from "./wave1-sections";
 

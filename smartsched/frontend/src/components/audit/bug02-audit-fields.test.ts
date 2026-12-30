@@ -4,6 +4,7 @@
  * (`refs`, app/services/audit_refs.py) reads as the name, an id it did not name stays a number.
  */
 import { describe, expect, it } from "vitest";
+import { dateFormatter } from "@/components/bookings/date-format";
 import { ACTION_PREFIX_ENTITY, ACTION_PREFIXES, AUDIT_FIELD_KEYS, diffRows, diffValueText, fieldLabel, isErasedAccount } from "./audit-model";
 import { entityLabel } from "./audit-view";
 import { translate, type MessageKey } from "@/lib/i18n";
@@ -51,4 +52,15 @@ describe("BUG-02 audit diff labels", () => {
     expect(diffValueText("notes", null, e.refs)).toBe("—");
     expect(diffValueText("is_bookable", true, undefined, { yes: "evet", no: "hayır" })).toBe("evet");
   });
+});
+
+it("R15 ADM-007: a time in a diff cell is written with the page's date patterns, never as the raw stamp", () => {
+  const dates = dateFormatter(null, "tr");
+  const cell = (v: unknown) => diffValueText("expires_at", v, undefined, undefined, dates);
+  // the deadline is on the booking clock: 11:50 in every browser zone
+  expect(cell("2027-02-09T11:50:00+03:00")).toBe(dates.wallTime("2027-02-09T11:50:00+03:00"));
+  expect(cell("2027-02-09T11:50:00+03:00")).toMatch(/^9 Şub 2027 11:50$/);
+  expect(cell("2027-02-09")).toBe("09.02.2027");
+  expect(cell("2027-02-09T11:50:00")).not.toContain("T");
+  expect(cell("P5")).toBe("P5");
 });

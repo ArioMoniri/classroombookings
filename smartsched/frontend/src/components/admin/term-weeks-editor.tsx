@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BusyLabel, busyProps } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
+import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { refusalCode, serverMessage } from "@/lib/api/error-text";
 import { TERM_WEEK_KINDS, termWeeksApi, termWeeksKey, useTermWeeks, type TermWeek } from "@/lib/api/rf-admin";
@@ -211,7 +212,7 @@ function AddWeek({ termId, weeks }: { termId: number; weeks: TermWeek[] }) {
           ) : null}
         </Field>
         <Field label={t("rf.weeks.startDate")} htmlFor={`${id}-start`}>
-          <Input id={`${id}-start`} type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+          <DateField id={`${id}-start`} value={start} onChange={setStart} data-testid="term-week-start" />
         </Field>
         <Field label={t("rf.weeks.kindLabel")} htmlFor={`${id}-kind`}>
           <NativeSelect id={`${id}-kind`} value={kind} onChange={(e) => setKind(e.target.value)}>

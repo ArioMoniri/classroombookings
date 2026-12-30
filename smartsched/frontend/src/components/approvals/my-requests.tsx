@@ -58,6 +58,21 @@ function useArrival(ref: React.RefObject<HTMLLIElement | null>, arrived: boolean
   return arrived && faded !== asked;
 }
 
+/** R17 NAI-002: the note the person typed, in every state of the request (one line when the periods share it) */
+function OwnNote({ reqs }: { reqs: ApprovalRequest[] }) {
+  const { t } = useI18n();
+  const notes = [...new Set(reqs.flatMap((r) => r.bookings.map((b) => b.notes?.trim() ?? "")).filter(Boolean))];
+  if (!notes.length) return null;
+  return (
+    <div className="type-callout" data-testid="my-request-note">
+      <p className="type-footnote font-medium text-label-2">{t("crbs.book.notes")}</p>
+      {notes.map((x) => (
+        <p key={x} className="wrap-anywhere whitespace-pre-wrap text-label-1">{x}</p>
+      ))}
+    </div>
+  );
+}
+
 /** "Aç" at the end of a request's row: a sibling of the button that expands the row, 44 px on touch (MOBILE.md M-02) */
 function OpenBooking({ req, fmt }: { req: ApprovalRequest; fmt: DateFormatter }) {
   const { t } = useI18n();
@@ -159,6 +174,7 @@ function GroupRow({ reqs, mine, fmt, initiallyOpen, asked, openInBookings }: { r
           <SuggestedRooms reqs={reqs} mine={mine} fmt={fmt} focusTo={`[data-testid="my-request-${r0.id}"]`} />
           {/* #15 (R01-ACA-5): the primary action withdraws the whole request and comes first; "Yalnız P3" is secondary,
               inside its period below (the per-period one came first and the obvious tap half-withdrew the request) */}
+          <OwnNote reqs={reqs} />
           {openReqs.length ? <WithdrawButton reqs={openReqs} label={openReqs.length > 1 ? t("wave1.mine.withdrawAll", { n: openReqs.length }) : t("wave1.mine.withdraw")} focusTo={`[data-testid="my-request-${r0.id}"]`} /> : null}
           {reqs.map((r) => (
             <div key={r.id} className="flex flex-col gap-2 rounded-lg bg-fill-3 px-3 py-2" data-request-id={r.id} data-status={r.status}>
@@ -278,6 +294,7 @@ function RequestRow({ req: r, mine, fmt, initiallyOpen, asked, openInBookings }:
       </div>
       {expanded ? (
         <div id={panel} className="flex flex-col gap-3 px-4 pb-4">
+          <OwnNote reqs={[r]} />
           <RequestReason req={r} />
           <RequestTimeline req={r} fmt={fmt} />
           <SuggestedRooms reqs={[r]} mine={mine} fmt={fmt} focusTo={`[data-testid="my-request-${r.id}"]`} />

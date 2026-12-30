@@ -157,6 +157,18 @@ export function FindRoomView() {
   const stale = useBusyDelay(busy && found !== null, 120);
   const lastQuery = useRef<ReturnType<typeof buildQuery> | null>(null);
   const resultsRef = useRef<HTMLElement>(null);
+  // FL-R17-ACA-001: text that is no date leaves the form's date as it was. The rooms shown (or on their way) are for that
+  // date, not for what the field says, so they go; the form does not submit until the field is right (ui/date-field)
+  const search = useRef(0);
+  const onRefused = useCallback((why: string | null) => {
+    if (!why) return;
+    search.current++;
+    setFound(null);
+    setAsking(false);
+    setDateError(null);
+  }, []);
+  /** a recent search fills the form: fields that hold unreadable text start again */
+  const [filled, setFilled] = useState(0);
 
   const run = async (next: FindForm = f, scroll = true, focus = scroll) => {
     const built = buildQuery(next, termId, kinds);
@@ -169,8 +181,10 @@ export function FindRoomView() {
     setDateError(null);
     setAsking(true);
     lastQuery.current = built;
+    const mine = ++search.current;
     try {
       const res = await wave1.find.search(built.query);
+      if (mine !== search.current) return;
       startApply(() => setFound({ res, asked: built.query, headcount: Number(next.headcount) || 0, text: next.text.trim() }));
       void qc.invalidateQueries({ queryKey: w1Keys.recent });
       const glide = scroll && window.matchMedia("(max-width: 1023px)").matches;
@@ -179,6 +193,7 @@ export function FindRoomView() {
       // refresh after closing the sheet leaves the focus where the sheet put it
       if (focus) focusAfter(['[data-testid="fr-summary"]'], 0, undefined, { preventScroll: glide });
     } catch (e) {
+      if (mine !== search.current) return;
       const err = wave1Error(e);
       const calendar = calendarRefusal(err, locale);
       if (calendar) {
@@ -187,7 +202,7 @@ export function FindRoomView() {
       } else if (err.status === 429) setSearchError(t("wave1.find.rateLimited"));
       else setSearchError(errorText(err, locale));
     } finally {
-      setAsking(false);
+      if (mine === search.current) setAsking(false);
     }
   };
 
@@ -343,7 +358,9 @@ export function FindRoomView() {
                   <Field label={t("wave1.find.date")} htmlFor="fr-date" error={formError === "date" ? t(ERROR_KEY.date) : null}>
                     {/* FLT R2 #33: a 409 `calendar` marks the field itself (aria-invalid on the input, the field surface paints it) */}
                     <DateField
+                      key={filled}
                       id="fr-date"
+                      onRefused={onRefused}
                       value={f.date}
                       onChange={(v) => {
                         setDateError(null);
@@ -378,10 +395,10 @@ export function FindRoomView() {
                   <div className="flex flex-col gap-2">
                     <div className="grid grid-cols-2 gap-2">
                       <Field label={t("wave1.find.from")} htmlFor="fr-from" error={formError === "range" ? t(ERROR_KEY.range) : null}>
-                        <DateField id="fr-from" value={f.dateFrom} onChange={(v) => set("dateFrom", v)} />
+                        <DateField key={`from${filled}`} onRefused={onRefused} id="fr-from" value={f.dateFrom} onChange={(v) => set("dateFrom", v)} />
                       </Field>
                       <Field label={t("wave1.find.to")} htmlFor="fr-to">
-                        <DateField id="fr-to" value={f.dateTo} min={f.dateFrom || undefined} onChange={(v) => set("dateTo", v)} />
+                        <DateField key={`to${filled}`} onRefused={onRefused} id="fr-to" value={f.dateTo} min={f.dateFrom || undefined} onChange={(v) => set("dateTo", v)} />
                       </Field>
                     </div>
                     <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("wave1.find.onDays")}>
@@ -495,6 +512,7 @@ export function FindRoomView() {
             facets={facets.data ?? []}
             onPick={(body) => {
               const next = formFromRecent(body, f);
+              setFilled((n) => n + 1);
               setForm(next);
               void run(next);
             }}

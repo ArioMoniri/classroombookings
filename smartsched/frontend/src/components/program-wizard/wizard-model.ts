@@ -511,6 +511,21 @@ export function hasError(v: Validation | null | undefined, path: string): boolea
 export function stepState(v: Validation | null | undefined, step: Step): StepState | undefined {
   return v?.steps.find((s) => s.step === step);
 }
+const NOT_FILLED_YET = new Set(["no_name", "no_faculty", "no_courses"]);
+/**
+ * R15 ADM-006: what is still empty is not a mistake before the person had a turn at it. The "fill this in" errors of a
+ * step count once the step was tried (Devam was pressed on it, or it was left); every other error shows at once.
+ */
+export function afterTry(v: Validation, tried: ReadonlySet<Step>): Validation {
+  const show = (i: DraftIssue) => !(i.level === "error" && NOT_FILLED_YET.has(i.code) && !tried.has(i.step as Step));
+  if (v.issues.every(show)) return v;
+  const steps = v.steps.map((s): StepState => {
+    const errors = s.errors.filter(show);
+    if (errors.length === s.errors.length) return s;
+    return { ...s, errors, status: errors.length ? "error" : s.warnings.length ? "warning" : "empty" };
+  });
+  return { ...v, issues: v.issues.filter(show), steps };
+}
 /** the first error of a step that names a field (Devam with errors focuses it) */
 export function firstErrorPath(v: Validation | null | undefined, step: Step): string | null {
   return (v?.issues ?? []).find((i) => i.step === step && i.level === "error" && i.path)?.path ?? null;

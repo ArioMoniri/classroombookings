@@ -11,6 +11,7 @@ import { Button, IconButton } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { dayName } from "@/lib/time";
 import { holidayLine } from "@/lib/holiday";
@@ -80,7 +81,7 @@ function MiniMonth({ model, week, day, heat, todayIso, onPick }: { model: Calend
   const [month, setMonth] = useState(start.slice(0, 7));
   const [y, m] = month.split("-").map(Number);
   const cells = useMemo(() => monthGrid(y, m), [y, m]);
-  const title = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 1)));
+  const title = new Intl.DateTimeFormat(intlLocale(locale), { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 1)));
   const shift = (n: number) => {
     const d = new Date(Date.UTC(y, m - 1 + n, 1));
     setMonth(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);

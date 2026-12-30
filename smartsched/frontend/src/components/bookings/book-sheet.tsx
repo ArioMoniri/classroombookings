@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BusyLabel, busyProps } from "@/components/ui/busy-label";
 import { Chip } from "@/components/ui/chip";
+import { NoteBack } from "@/components/common/note-back";
 import { useShake } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -43,7 +44,8 @@ import { RecurringPreviewTable } from "./recurring-preview-table";
 import { freeRun, roomDay, toggleRange } from "./reserve-model";
 import { useIsPhone } from "./use-is-phone";
 import { cellSelector, focusAfter } from "./focus-after";
-import { DateField } from "@/components/ui/date-field";
+import { dropKept, useKept } from "@/lib/unsent-text";
+import { DateField, stopAtRefusedDate } from "@/components/ui/date-field";
 
 type Kind = "single" | "recurring";
 type StartMode = "date" | "session" | "custom";
@@ -71,7 +73,7 @@ export function BookSheet({ target, onOpenChange, fmt, onOtherRooms }: { target:
         initialFocus={() => popupRef.current?.querySelector<HTMLElement>("[data-book-title]") ?? popupRef.current ?? true}
         data-testid="book-sheet"
       >
-        {target ? <BookForm key={key} target={target} fmt={fmt} onDone={() => onOpenChange(false)} onBooked={(s) => focusAfter([cellSelector(s)])} onOtherRooms={onOtherRooms} /> : null}
+        {target ? <BookForm key={key} target={target} fmt={fmt} onDone={() => onOpenChange(false)} onBooked={(s) => focusAfter([cellSelector(s), `[data-room-row="${s.room_id}"] button`])} onOtherRooms={onOtherRooms} /> : null}
       </SheetContent>
     </Sheet>
   );
@@ -108,7 +110,11 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
   const kinds: Kind[] = [...(chosen.every((s) => s.allow_single) ? (["single"] as const) : []), ...(chosen.every((s) => s.allow_recur) ? (["recurring"] as const) : [])];
   const [kindState, setKind] = useState<Kind>(kinds[0] ?? "single");
   const kind = kinds.includes(kindState) ? kindState : (kinds[0] ?? "single");
-  const [notes, setNotes] = useState("");
+  // R15 NAI-002: a note typed for this room, day and period before the session ended is back when the sheet opens again
+  const keep = `book|${slotKey(target.slot)}`;
+  const kept = useKept(keep);
+  const [typedNotes, setNotes] = useState<string | null>(null);
+  const notes = typedNotes ?? kept ?? "";
   const canDept = kind === "single" ? caps.setDepartment.single : caps.setDepartment.recurring;
   const canUser = kind === "single" ? caps.setUser.single : caps.setUser.recurring;
   const [dept, setDept] = useState<string>("");
@@ -191,6 +197,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
   }, BOOKING_KEYS);
 
   const runPreview = () => {
+    if (stopAtRefusedDate()) return;
     setError(null);
     previewM.mutate(undefined, {
       onSuccess: (plan) => {
@@ -203,6 +210,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
   };
 
   const submit = () => {
+    if (stopAtRefusedDate()) return;
     setError(null);
     if (isSpan) {
       spanM.mutate(undefined, {
@@ -210,6 +218,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
           const created = Array.isArray(res.created) ? (res.created as { status?: unknown }[]) : [];
           if (created.some((b) => b.status === "PENDING")) toast.success(t("wave1.book.requested", { room: room?.name ?? "" }));
           else toast.success(t("reserve.book.doneN", { room: room?.name ?? "", date: fmt.weekday(first.date), n: chosen.length }));
+          dropKept(keep);
           onDone();
           onBooked(first);
         },
@@ -223,6 +232,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
           // 202 PENDING: a request the approvers decide (P1)
           if (b.status === "PENDING") toast.success(t("wave1.book.requested", { room: b.room_name }));
           else toast.success(t("crbs.book.done", { room: b.room_name, date: fmt.weekday(b.date), period: b.period_name ?? "" }));
+          dropKept(keep);
           onDone();
           onBooked(first);
         },
@@ -234,6 +244,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
       onSuccess: (res) => {
         if (res.status === "PENDING") toast.success(t("wave1.book.requestedSeries", { room: room?.name ?? "", n: res.created.length }));
         else toast.success(t("crbs.recur.done", { created: res.created.length, skipped: res.skipped.length }));
+        dropKept(keep);
         onDone();
         onBooked(first);
       },
@@ -371,7 +382,8 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
           </Field>
         ) : null}
         <Field label={t("crbs.book.notes")} htmlFor="book-notes" hint={t("crbs.book.notesHint", { n: 255 - notes.length })}>
-          <Textarea id="book-notes" maxLength={255} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("crbs.book.notesPlaceholder")} />
+          <Textarea id="book-notes" data-keep={keep} data-keep-place={`${roomName(target.slot.room_id) ?? ""} · ${fmt.short(target.slot.date)}${periods.has(target.slot.period_id) ? ` · ${periods.get(target.slot.period_id)!.name}` : ""}`} maxLength={255} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("crbs.book.notesPlaceholder")} />
+          <NoteBack shown={kept !== null && notes === kept} />
         </Field>
         {kind === "recurring" ? (
           <fieldset className="flex flex-col gap-3">

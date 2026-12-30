@@ -30,7 +30,7 @@ describe("toCsv", () => {
   it("en: `,` separator and decimal point", () => {
     const lines = toCsv(rows, columns, "en").slice(1).split("\r\n");
     expect(lines[0]).toBe("Gün,Gün (ISO),Sohbet,Pay (%),Not");
-    expect(lines[1]).toBe("\"Tuesday, October 13\",2026-10-13,37120.5,42,normal");
+    expect(lines[1]).toBe("Tuesday 13 October,2026-10-13,37120.5,42,normal");
   });
 
   it("names the file after the chart and its range", () => {
