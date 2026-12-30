@@ -19,7 +19,7 @@ from app.models import AuditEvent, Booking, BookingPeriod, BookingSeries
 from app.models.base import utcnow
 from app.models.booking import BOOKED, CANCELLED
 from app.models.catalog import Room
-from app.services import audit
+from app.services import audit, slot_labels
 from app.services import bookings as bsvc
 from app.services.bookings_perms import Access
 from app.services.bookings_settings import get_value
@@ -210,8 +210,10 @@ async def _undo_cancel(session: AsyncSession, access: Access, ev: AuditEvent, ro
             exc = _err(
                 409,
                 "conflict",
-                f"{room.display_name} on {b.date:%d.%m.%Y} P{b.start_period}-P{b.end_period} is taken now",
-                f"{room.display_name} {b.date:%d.%m.%Y} P{b.start_period}-P{b.end_period} artık dolu",
+                f"{room.display_name} on {b.date:%d.%m.%Y} "
+                f"{slot_labels.span(b.start_period, b.end_period, 'en')} is taken now",
+                f"{room.display_name} {b.date:%d.%m.%Y} "
+                f"{slot_labels.span(b.start_period, b.end_period, 'tr')} artık dolu",
                 conflict=held.as_dict(),
             )
             await _attach_alternatives(session, access, exc, bsvc.snap(b))

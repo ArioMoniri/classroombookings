@@ -152,6 +152,21 @@ describe("the sheet's ways in", () => {
     expect(screen.queryByTestId("helper-file-drop")).toBeNull();
   });
 
+  it("#272: a file is taken anywhere on the sheet: its title, its examples, its lower half", async () => {
+    await openSheet();
+    const sheet = screen.getByTestId("helper-sheet");
+    const spots = [sheet.querySelector("header h2")!, screen.getByTestId("helper-empty"), sheet.querySelector("footer")!];
+    for (const spot of spots) {
+      fireEvent.dragEnter(spot, { dataTransfer: { types: ["Files"], files: [] } });
+      expect(screen.getByTestId("helper-file-drop")).toBeInTheDocument();
+      fireEvent.dragLeave(spot, { dataTransfer: { types: ["Files"], files: [] } });
+      expect(screen.queryByTestId("helper-file-drop")).toBeNull();
+    }
+    fireEvent.drop(spots[2]!, { dataTransfer: { types: ["Files"], files: [xlsx()] } });
+    expect(await screen.findByTestId("helper-card-file-detected")).toBeInTheDocument();
+    expect(classifyCalls()).toHaveLength(1);
+  });
+
   it("a drop classifies the file once and the card arrives with the focus on its title", async () => {
     await openSheet();
     const log = screen.getByTestId("helper-log");

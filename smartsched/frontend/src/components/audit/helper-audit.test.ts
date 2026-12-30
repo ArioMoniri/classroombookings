@@ -26,6 +26,11 @@ describe("helper events in the audit log (HB18-F06)", () => {
     expect(auditSentence("helper.action.remember_note", "helper_action", tr)).toBe("Not kaydedildi");
     expect(auditSentence("helper.action.remember_note.undo", "helper_action", tr)).toBe("Not geri alındı");
     expect(auditSentence("helper.threads_deleted", "helper_thread", tr)).toBe("Sohbet geçmişi silindi");
+    // #267
+    expect(auditSentence("helper.notes_deleted", "helper_note", tr)).toBe("Yardımcı notları silindi");
+    expect(auditSentence("helper.notes_deleted", "helper_note", en)).toBe("Helper notes deleted");
+    expect(entityLabel("helper_note", tr)).toBe("Yardımcı notları");
+    expect(helperTail({ action: "helper.notes_deleted", entity_type: "helper_note", entity_id: "7", after: { notes: 2 }, before: null }, tr)).toBe("");
     expect(auditSentence("helper.action.create_booking", "helper_action", en)).toBe("Booked with the helper");
   });
 

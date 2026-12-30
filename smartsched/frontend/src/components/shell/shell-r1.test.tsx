@@ -66,7 +66,7 @@ describe("tab bar (MOBILE.md M-09)", () => {
     nav.pathname = "/moderation/me";
     stubFetch(ACADEMICIAN);
     wrap(<TabBar />);
-    await waitFor(() => expect(screen.getByTestId("tab-nav-moderation-me")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId("tab-nav-my-classes")).toBeInTheDocument());
     // ia-simplify §3.2: Rezerve et · Taleplerim · Derslerim · Derslik (+ Diğer)
     expect(tabs().map((a) => a.getAttribute("href"))).toEqual(["/reserve", "/moderation/me", "/my-classes", "/find-room"]);
     const navEl = screen.getByRole("navigation", { name: "Sekmeler" });

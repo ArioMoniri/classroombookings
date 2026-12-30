@@ -52,7 +52,7 @@ from app.models import (
     Term,
     User,
 )
-from app.services import constraint_guard
+from app.services import constraint_guard, slot_labels
 from app.services.events import publish_event
 
 SOURCE = "TEACHER"
@@ -447,8 +447,11 @@ def _texts(kind: str, labels: list[str], wish: Mapping[str, Any], rooms: Mapping
     if kind == "building_preference":
         names = ", ".join(wish.get("buildings") or [])
         return _t(f"{what}: {names} blok tercihi", f"{what}: building {names} preferred")
-    span = f"P{wish.get('earliest', 1)}–P{wish.get('latest', PERIODS)}"
-    return _t(f"{what}: ders saatleri {span} arasında", f"{what}: classes within {span}")
+    first, last = int(wish.get("earliest", 1)), int(wish.get("latest", PERIODS))
+    return _t(
+        f"{what}: ders saatleri {slot_labels.span(first, last, 'tr')} aralığında",
+        f"{what}: classes within {slot_labels.span(first, last, 'en').lower()}",
+    )
 
 
 # --------------------------------------------------------------------------------------------- submit / list / withdraw

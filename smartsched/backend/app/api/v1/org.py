@@ -68,7 +68,8 @@ auth_router = APIRouter(prefix="/auth", tags=["auth"])
 SettingsAdmin = Annotated[User, Depends(require_permission("setup.settings"))]
 AuthAdmin = Annotated[User, Depends(require_permission("setup.authentication"))]
 
-CHANGELOG = Path(__file__).resolve().parents[3] / "CHANGELOG.md"
+#: inside the package: the image copies `app/` only, so the old `backend/CHANGELOG.md` never reached production (#269)
+CHANGELOG = Path(__file__).resolve().parents[2] / "whats_new" / "en.md"
 #: the web page that shows the published privacy notice without a session (``GET /public/privacy-notice``)
 NOTICE_PAGE = "/privacy-notice"
 SHOW_NAME_PERMS = ("book_single.view_other_users", "book_recur.view_other_users")
@@ -500,15 +501,41 @@ def parse_changelog(text: str) -> list[dict[str, Any]]:
     return entries
 
 
-def _entries() -> list[dict[str, Any]]:
-    return parse_changelog(CHANGELOG.read_text(encoding="utf-8")) if CHANGELOG.exists() else []
+#: headings whose lines are for some people only (#269): one of these permissions, or any that starts with the prefix.
+#: Every other heading ("Everyone", "Teachers") is for all: its own name says who it is about.
+_FOR_PLANNERS = ("Planning office", "Planlama ofisi")
+_FOR_ADMINS = ("Administrators", "Yöneticiler")
+
+
+def _for_me(section: str, perms: frozenset[str] | set[str]) -> bool:
+    if section in _FOR_PLANNERS:
+        return "planning.view" in perms
+    if section in _FOR_ADMINS:
+        return any(p.startswith("setup.") for p in perms)
+    return True
+
+
+def _entries(perms: frozenset[str] | set[str], language: str = "en") -> tuple[list[dict[str, Any]], str]:
+    """(the releases with the lines this person can use, the language they are in)."""
+    path = CHANGELOG.with_name("tr.md")
+    if language != "tr" or not path.exists():
+        path, language = CHANGELOG, "en"
+    out = []
+    for e in parse_changelog(path.read_text(encoding="utf-8")) if path.exists() else []:
+        sections = {k: v for k, v in e["sections"].items() if _for_me(k, perms)}
+        if sections or not e["sections"]:
+            out.append({**e, "sections": sections})
+    return out, language
 
 
 @router.get("/changelog")
-async def changelog(db: DB, user: CurrentUser) -> dict[str, Any]:
-    """Unread = the newest entry is not the version the user marked as seen (audit B12: a date alone missed a
-    second release on the same day). Users who marked an older build (date only) fall back to the date."""
-    entries = _entries()
+async def changelog(db: DB, user: CurrentUser, access: CurrentAccess, language: str = "en") -> dict[str, Any]:
+    """The releases in ``language`` ("tr" / "en"; the answer's ``language`` says which one it is in), without the
+    lines for planners and administrators a person has no permission for (#269).
+
+    Unread = the newest entry is not the version the user marked as seen (audit B12: a date alone missed a second
+    release on the same day). Users who marked an older build (date only) fall back to the date."""
+    entries, written_in = _entries(access.perms, language)
     seen_at = await get_user_value(db, user.id, "changelog_viewed_at")
     seen_version = await get_user_value(db, user.id, "changelog_viewed_version")
     latest = next((e["date"] for e in entries if e.get("date")), None)
@@ -519,6 +546,7 @@ async def changelog(db: DB, user: CurrentUser) -> dict[str, Any]:
         unread = bool(latest) and (seen_at is None or seen_at[:10] < str(latest))
     return {
         "entries": entries,
+        "language": written_in,
         "latest": latest,
         "latest_version": latest_version,
         "viewed_at": seen_at,
@@ -528,11 +556,11 @@ async def changelog(db: DB, user: CurrentUser) -> dict[str, Any]:
 
 
 @router.post("/changelog/seen")
-async def changelog_seen(db: DB, user: CurrentUser) -> dict[str, Any]:
+async def changelog_seen(db: DB, user: CurrentUser, access: CurrentAccess) -> dict[str, Any]:
     from app.models.base import utcnow
 
     stamp = utcnow().replace(microsecond=0).isoformat()
-    entries = _entries()
+    entries, _language_ = _entries(access.perms)
     version = entries[0]["version"] if entries else None
     await set_user_value(db, user.id, "changelog_viewed_at", stamp)
     await set_user_value(db, user.id, "changelog_viewed_version", version)

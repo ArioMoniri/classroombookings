@@ -2,7 +2,7 @@
 /**
  * The requester's side of P1 in My bookings: my requests (GET /approvals/mine), newest first, each with its
  * timeline, a Withdraw button while it is open and, when it was rejected, the rooms the approver (or the
- * service) suggested, each opening Find a room prefilled. `?request=<id>` (the in-app notification) opens
+ * service) suggested, each with one button that asks for it (#312). `?request=<id>` (the in-app notification) opens
  * and scrolls to that request. Without any request the section is not shown (CRBS default: no approvals).
  * A rejected request shows its reason (code label + text) and who decided, on the card itself and in the
  * expanded timeline (owner requirement 2026-10-15). Withdraw asks first (a bottom sheet on phones, M-04).
@@ -10,7 +10,7 @@
  * On Taleplerim (`openInBookings`) each row also has "Aç", to its booking in My bookings (#127).
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Search, Undo2 } from "lucide-react";
+import { ChevronDown, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -20,15 +20,16 @@ import { Card } from "@/components/ui/card";
 import { BusyLabel } from "@/components/ui/busy-label";
 import { SectionTitle } from "@/components/admin/kit";
 import type { DateFormatter } from "@/components/bookings/date-format";
-import { APPROVAL_KEYS, errorText, pickLang, suggestionsOf, useMyRequests, wave1, wave1Error, type ApprovalRequest } from "@/lib/api/wave1";
+import { APPROVAL_KEYS, errorText, useMyRequests, wave1, wave1Error, type ApprovalRequest } from "@/lib/api/wave1";
 import { useI18n } from "@/lib/i18n/provider";
 import { useReduce } from "@/lib/motion";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { focusAfter } from "@/components/bookings/focus-after";
-import { asItStands, groupInbox, groupStatus, isOpen, requestSlots, suggestionRooms } from "./approvals-model";
+import { asItStands, groupInbox, groupStatus, isOpen, requestSlots } from "./approvals-model";
 import { GroupSlotLine, RequestReason, RequestTimeline, SlotLine, StatusPill } from "./request-parts";
 import { ResponsiveDialog } from "./responsive-dialog";
+import { SuggestedRooms } from "./suggested-rooms";
 
 /** The booking a request made, in My bookings (its detail sheet opens on arrival); null when the request carries none. */
 export const requestBookingHref = (r: Pick<ApprovalRequest, "bookings" | "booking_id">): string | null => {
@@ -91,9 +92,9 @@ export function MyRequests({ fmt, testId = "my-requests", openInBookings = false
         <ul>
           {entries.map((e) =>
             e.requests.length > 1 ? (
-              <GroupRow key={e.key} reqs={e.requests} fmt={fmt} asked={asked} openInBookings={openInBookings} initiallyOpen={e.requests.some((r) => r.id === asked)} />
+              <GroupRow key={e.key} reqs={e.requests} mine={rows} fmt={fmt} asked={asked} openInBookings={openInBookings} initiallyOpen={e.requests.some((r) => r.id === asked)} />
             ) : (
-              <RequestRow key={e.key} req={e.requests[0]!} fmt={fmt} asked={asked} openInBookings={openInBookings} initiallyOpen={e.requests[0]!.id === asked} />
+              <RequestRow key={e.key} req={e.requests[0]!} mine={rows} fmt={fmt} asked={asked} openInBookings={openInBookings} initiallyOpen={e.requests[0]!.id === asked} />
             ),
           )}
         </ul>
@@ -103,7 +104,7 @@ export function MyRequests({ fmt, testId = "my-requests", openInBookings = false
 }
 
 /** One submission of several periods: one status (or the periods' own when they differ), one slot line. */
-function GroupRow({ reqs, fmt, initiallyOpen, asked, openInBookings }: { reqs: ApprovalRequest[]; fmt: DateFormatter; initiallyOpen: boolean; asked: number | null; openInBookings: boolean }) {
+function GroupRow({ reqs, mine, fmt, initiallyOpen, asked, openInBookings }: { reqs: ApprovalRequest[]; mine: ApprovalRequest[]; fmt: DateFormatter; initiallyOpen: boolean; asked: number | null; openInBookings: boolean }) {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(initiallyOpen);
   const [, startTransition] = useTransition();
@@ -155,6 +156,7 @@ function GroupRow({ reqs, fmt, initiallyOpen, asked, openInBookings }: { reqs: A
       {expanded ? (
         <div id={panel} className="flex flex-col gap-4 px-4 pb-4">
           {status ? <RequestReason req={withReason} /> : null}
+          <SuggestedRooms reqs={reqs} mine={mine} fmt={fmt} focusTo={`[data-testid="my-request-${r0.id}"]`} />
           {/* #15 (R01-ACA-5): the primary action withdraws the whole request and comes first; "Yalnız P3" is secondary,
               inside its period below (the per-period one came first and the obvious tap half-withdrew the request) */}
           {openReqs.length ? <WithdrawButton reqs={openReqs} label={openReqs.length > 1 ? t("wave1.mine.withdrawAll", { n: openReqs.length }) : t("wave1.mine.withdraw")} focusTo={`[data-testid="my-request-${r0.id}"]`} /> : null}
@@ -194,7 +196,15 @@ function WithdrawButton({ reqs, label, focusTo, secondary = false }: { reqs: App
       // the Withdraw button goes away with the open state: focus the request's own row (motion audit T4)
       focusAfter([focusTo]);
     } catch (e) {
-      toast.error(errorText(wave1Error(e), locale));
+      const err = wave1Error(e);
+      toast.error(errorText(err, locale));
+      // #313: the request was decided meanwhile (or is gone): there is nothing left to confirm, so the row shows the
+      // state it really has; another failure keeps the dialog for a second try
+      if (err.status === 409 || err.status === 404) {
+        await Promise.all(APPROVAL_KEYS.map((k) => qc.invalidateQueries({ queryKey: k })));
+        setConfirm(false);
+        focusAfter([focusTo]);
+      }
     } finally {
       setBusy(false);
     }
@@ -229,8 +239,8 @@ function WithdrawButton({ reqs, label, focusTo, secondary = false }: { reqs: App
   );
 }
 
-function RequestRow({ req: r, fmt, initiallyOpen, asked, openInBookings }: { req: ApprovalRequest; fmt: DateFormatter; initiallyOpen: boolean; asked: number | null; openInBookings: boolean }) {
-  const { t, locale } = useI18n();
+function RequestRow({ req: r, mine, fmt, initiallyOpen, asked, openInBookings }: { req: ApprovalRequest; mine: ApprovalRequest[]; fmt: DateFormatter; initiallyOpen: boolean; asked: number | null; openInBookings: boolean }) {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(initiallyOpen);
   // the timeline renders as a transition, so the tap answers at once (academician A-32: a 451 ms frame)
   const [, startTransition] = useTransition();
@@ -243,14 +253,6 @@ function RequestRow({ req: r, fmt, initiallyOpen, asked, openInBookings }: { req
     if (initiallyOpen) setExpanded(true);
   }
   const lit = useArrival(ref, initiallyOpen, asked);
-  const suggestions = r.status === "REJECTED" ? suggestionRooms(suggestionsOf(r)) : [];
-  const { first } = requestSlots(r);
-  const findHref = (date: string | null) => {
-    const q = new URLSearchParams();
-    if (date ?? first?.date) q.set("date", (date ?? first?.date)!);
-    if (first?.headcount) q.set("headcount", String(first.headcount));
-    return `/find-room?${q.toString()}`;
-  };
   const panel = `req-panel-${r.id}`;
   return (
     <li ref={ref} className={cn("hairline-b last:shadow-none transition-colors duration-(--dur-base)", lit && "bg-tint-soft/40")} data-request-id={r.id} data-status={r.status}>
@@ -278,28 +280,7 @@ function RequestRow({ req: r, fmt, initiallyOpen, asked, openInBookings }: { req
         <div id={panel} className="flex flex-col gap-3 px-4 pb-4">
           <RequestReason req={r} />
           <RequestTimeline req={r} fmt={fmt} />
-          {suggestions.length ? (
-            <div className="flex flex-col gap-1.5" data-testid="request-suggestions">
-              <p className="type-footnote font-medium text-label-2">{t("wave1.mine.suggested")}</p>
-              <ul className="flex flex-col gap-1">
-                {suggestions.map((s) => (
-                  <li key={`${s.roomId}-${s.date}-${s.start}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-fill-3 px-3 py-2">
-                    <span className="min-w-0">
-                      <span className="block type-callout text-label-1">
-                        {s.name}
-                        {s.date ? <span className="ml-1.5 type-footnote text-label-3 tabular-nums">{fmt.short(s.date)}{s.start ? ` · P${s.start}${s.end && s.end !== s.start ? `–P${s.end}` : ""}` : ""}</span> : null}
-                      </span>
-                      {s.reason ? <span className="block type-footnote text-label-2">{pickLang(s.reason, locale)}</span> : null}
-                    </span>
-                    <Button size="sm" variant="outline" render={<Link href={findHref(s.date)} />} nativeButton={false}>
-                      <Search aria-hidden />
-                      {t("wave1.mine.findAgain")}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          <SuggestedRooms reqs={[r]} mine={mine} fmt={fmt} focusTo={`[data-testid="my-request-${r.id}"]`} />
           {isOpen(r) ? <WithdrawButton reqs={[r]} label={t("wave1.mine.withdraw")} focusTo={`[data-testid="my-request-${r.id}"]`} /> : null}
         </div>
       ) : null}

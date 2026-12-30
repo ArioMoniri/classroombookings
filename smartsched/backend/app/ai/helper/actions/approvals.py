@@ -30,6 +30,18 @@ def _when(req: dict[str, Any]) -> tuple[s.Txt, str]:
     return cards.txt(tr + more, en + more), cards.clean(f"{b['time_start'] or ''}–{b['time_end'] or ''}".strip("–"))
 
 
+async def own_waiting(ctx: Ctx, until: date | None = None) -> list[tuple[dict[str, Any], s.Txt, str]]:
+    """The person's own requests that still wait for a decision (and, with ``until``, start by then), the next one
+    first: the request, its day and its time."""
+    rows = []
+    for r in await asvc.mine(ctx.session, ctx.access):
+        days = [b["date"] for b in r.get("bookings") or []]
+        if r["status"] != PENDING or (until is not None and days and min(days) > until.isoformat()):
+            continue
+        rows.append((min(days, default=""), r))
+    return [(r, *_when(r)) for _day, r in sorted(rows, key=lambda x: (x[0], x[1]["id"]))]
+
+
 def _status(code: str) -> s.Txt:
     return cards.txt(
         asvc.STATUS_TR.get(code, code.lower()).capitalize(), asvc.STATUS_EN.get(code, code.lower()).capitalize()

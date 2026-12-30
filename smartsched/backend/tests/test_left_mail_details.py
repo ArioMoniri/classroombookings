@@ -52,7 +52,7 @@ def test_rows_read_in_both_languages() -> None:
     assert mail_details.rows(f, "tr", shipped("tr")) == [
         ("Derslik", "A 102"),
         ("Tarih", "19.02.2026"),
-        ("Ders saati", "P1 08:30-09:10"),
+        ("Ders saati", "1. ders 08:30-09:10"),
         ("Talep no", "#7"),
     ]
     en = mail_details.rows(f, "en", shipped("en"))
@@ -82,7 +82,7 @@ async def test_approval_mails_carry_the_card_and_the_export_covers_it(env, monke
     for msg in (*_sent_to("onayci@uni.edu.tr"), *_sent_to("talep@uni.edu.tr")):
         plain, html = _parts(msg)
         assert 'data-block="details"' in html and html.count('data-block="details"') == 1
-        assert f"Derslik: A 102\nTarih: 19.02.2026\nDers saati: P1 08:30-09:10\nTalep no: #{req['id']}" in plain
+        assert f"Derslik: A 102\nTarih: 19.02.2026\nDers saati: 1. ders 08:30-09:10\nTalep no: #{req['id']}" in plain
     async with dbmod.get_session_factory()() as s:
         user = await s.get(User, aid)
         assert user is not None

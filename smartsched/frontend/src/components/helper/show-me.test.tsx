@@ -2,6 +2,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as landing from "@/components/common/hash-landing";
 import { api } from "@/lib/api/endpoints";
 import { useHelperStore } from "./helper-store";
 import { ShowMeHost } from "./show-me";
@@ -63,6 +64,20 @@ describe("Göster", () => {
     await waitFor(() => expect(useHelperStore.getState().showMe).toBeNull());
     expect(document.activeElement).toBe(target);
     expect(target).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("#265: the ring's own scroll ends the landing on a section of the address", async () => {
+    const stop = vi.spyOn(landing, "stopLanding");
+    renderHelper(
+      <>
+        <button type="button" data-tour="admin-holidays-add">Tatil ekle</button>
+        <ShowMeHost />
+      </>,
+    );
+    act(() => useHelperStore.getState().startShowMe("admin.holidays", false));
+    await screen.findByTestId("tour-ring");
+    expect(stop).toHaveBeenCalled();
+    stop.mockRestore();
   });
 
   it("E2EB-F06: an anchor that is a container ends with the focus on its first control", async () => {

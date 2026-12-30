@@ -94,12 +94,18 @@ class DecideIn(BaseModel):
     note: str | None = Field(default=None, max_length=1000)
     #: reject: why (free text; required when ``reason_code`` is missing or "other"); wins over ``note``
     reason: str | None = Field(default=None, max_length=1000)
-    #: reject: room_unavailable | capacity | policy | other (validated by the service, 422 in Turkish and English)
+    #: reject: room_unavailable | room_closed | capacity | policy | other (validated by the service, 422 in Turkish
+    #: and English)
     reason_code: str | None = Field(default=None, max_length=32)
     #: approve: "approve in another room / time"; reject: the suggestion shown to the requester
     alternative: AlternativeIn | None = None
     #: recurring requests: approve only these dates (the others are declined), or reject only these (the others wait on)
     instances: list[dt.date] | None = Field(default=None, max_length=200)
+
+
+class SuggestionIn(BaseModel):
+    #: one of the rooms suggested with the rejection
+    room_id: int
 
 
 class RuleCheckOut(BaseModel):

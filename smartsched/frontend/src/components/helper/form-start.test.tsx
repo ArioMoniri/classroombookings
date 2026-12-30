@@ -80,6 +80,41 @@ describe("#162: a day outside the term next to the period dropdown", () => {
   });
 });
 
+describe("#261: a period or a time on a day that cannot be booked", () => {
+  const refused = () => new HttpError(409, "calendar", { detail: { code: "calendar", message: "x", message_tr: "31.12.2026 hiçbir dönemin içinde değil.", message_en: "No term covers 31.12.2026." } });
+
+  async function run(hints: { period?: number; time?: string }) {
+    vi.spyOn(crbs.bookings, "rooms").mockResolvedValue([]);
+    vi.spyOn(crbs.bookings, "context").mockResolvedValue({ sessions: [{ id: 2, code: "B", name: "Bahar 2099", start: "2099-02-02", end: "2099-05-30", is_current: false, is_selectable: true }] } as never);
+    const periods = [["P1", "08:30:00"], ["P2", "09:20:00"], ["P3", "10:10:00"]].map(([name, time_start], i) => ({ id: i + 1, name, time_start, time_end: time_start }));
+    vi.spyOn(crbs.bookings, "grid").mockImplementation(async (q) => {
+      if (q.date !== "2099-02-02") throw refused();
+      return { periods } as never;
+    });
+    const cardCall = vi.spyOn(helperApi, "card").mockResolvedValueOnce(card("form_start")).mockRejectedValueOnce(refused());
+    const box: { runner: ReturnType<typeof useHelperRunner> | null } = { runner: null };
+    renderHelper(
+      <>
+        <Grab onRunner={(r) => (box.runner = r)} />
+        <Harness />
+      </>,
+    );
+    await act(async () => {
+      await box.runner!.runAction("create_booking", { room: "A 204", date: "2026-10-19" }, { hints });
+    });
+    return cardCall;
+  }
+
+  it.each([[{ period: 3 }], [{ time: "10:10" }]])("%j fills the start and says why at the day", async (hints) => {
+    const cardCall = await run(hints);
+    expect(cardCall).toHaveBeenLastCalledWith("create_booking", { room: "12", date: "2026-10-19", start: "10:10" });
+    expect(await screen.findByTestId("helper-field-start")).toHaveValue("10:10");
+    expect(screen.getByTestId("helper-field-date")).toHaveValue("2026-10-19");
+    expect(screen.getByTestId("helper-field-error-date")).toHaveTextContent("31.12.2026 hiçbir dönemin içinde değil.");
+    expect(screen.queryByTestId("helper-note-line")).toBeNull();
+  });
+});
+
 describe("create_booking with a start time", () => {
   it("asks for a time (no period dropdown) and submits start", async () => {
     const cardCall = vi.spyOn(helperApi, "card").mockResolvedValue({ ...card("confirm"), expires_at: future() } as HelperCard);
