@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Draft, Precheck, StudioRule, StudioSummary } from "@/lib/api/studio-schemas";
 import type { Week } from "@/lib/api/schemas";
-import { deriveSummary, estimateWords, initialStudioState, isPlacementPin, patchFor, pinOverrides, resolveWeeks, studioReducer, type StudioState } from "./studio-reducer";
+import { deriveSummary, estimateWords, initialStudioState, isPlacementPin, patchFor, precheckOutdated, pinOverrides, resolveWeeks, studioReducer, type StudioState } from "./studio-reducer";
 
 const draft = (over: Partial<Draft> = {}): Draft => ({
   draft_id: 9,
@@ -135,6 +135,7 @@ describe("deriveSummary: a half-loaded term (round-1 R1-S-21 / R1-S-22, T-R1-47)
     weeks: [],
     holiday_weeks: [],
     readiness: "unknown",
+    data_version: "",
     estimate_s: { low: 20, high: 70 },
     sentence: { tr: "", en: "" },
     human_summary: { tr: "", en: "" },
@@ -170,6 +171,7 @@ describe("deriveSummary (the 'What will happen' reducer)", () => {
     weeks: [],
     holiday_weeks: [],
     readiness: "unknown",
+    data_version: "",
     estimate_s: { low: 20, high: 70 },
     sentence: { tr: "", en: "" },
     human_summary: { tr: "", en: "" },
@@ -196,6 +198,20 @@ describe("deriveSummary (the 'What will happen' reducer)", () => {
     estimate_s: { low: 90, high: 300 },
     summary: { tr: "", en: "" },
     duration_s: 0,
+    data_version: "",
+  });
+
+  it("a pre-check is outdated only when a later summary shows other data", () => {
+    const pc = { ...precheck(3, "ready"), data_version: "aaa" };
+    expect(precheckOutdated(pc, 1000, { ...summary, data_version: "bbb" }, 2000)).toBe(true);
+    expect(precheckOutdated(pc, 1000, { ...summary, data_version: "aaa" }, 2000)).toBe(false);
+    // the summary is the older of the two: the check already ran on the new data
+    expect(precheckOutdated(pc, 1000, { ...summary, data_version: "bbb" }, 900)).toBe(false);
+    // unknown on either side, or another draft: nothing to compare
+    expect(precheckOutdated(pc, 1000, summary, 2000)).toBe(false);
+    expect(precheckOutdated(precheck(3, "ready"), 1000, { ...summary, data_version: "bbb" }, 2000)).toBe(false);
+    expect(precheckOutdated(pc, 1000, { ...summary, draft_id: 10, data_version: "bbb" }, 2000)).toBe(false);
+    expect(precheckOutdated(null, 0, { ...summary, data_version: "bbb" }, 2000)).toBe(false);
   });
 
   it("counts live from the local draft: left-out, pins, overrides and per-draft offs", () => {

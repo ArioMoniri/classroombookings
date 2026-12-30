@@ -193,7 +193,7 @@ export type DateInfo = z.infer<typeof DateInfo>;
 export const TimetableWeek = z.object({ id: z.number(), name: z.string(), bgcol: z.string(), fgcol: z.string(), icon: z.string().nullish() });
 export type TimetableWeek = z.infer<typeof TimetableWeek>;
 
-export const DatesOut = z.object({ term_id: z.number(), today: z.string(), next_open: z.string().nullable().optional(), weeks: z.array(TimetableWeek), dates: z.array(DateInfo) });
+export const DatesOut = z.object({ /** null: no term covers today */ term_id: z.number().nullable(), today: z.string(), next_open: z.string().nullable().optional(), weeks: z.array(TimetableWeek), dates: z.array(DateInfo) });
 export type DatesOut = z.infer<typeof DatesOut>;
 
 export const SlotStatus = z.enum(["available", "booked", "timetable", "unavailable"]);
@@ -1300,8 +1300,8 @@ export const useBooking = (id: number | null) =>
   useQuery({ queryKey: crbsKeys.booking(id ?? 0), queryFn: () => crbs.bookings.get(id ?? 0), enabled: id !== null, retry: false });
 export const useSeries = (id: number | null, enabled: boolean) =>
   useQuery({ queryKey: crbsKeys.series(id ?? 0), queryFn: () => crbs.bookings.series(id ?? 0), enabled: id !== null && enabled, retry: false });
-export const useMyBookings = (q: { from?: string; to?: string; status?: "BOOKED" | "CANCELLED" | "ALL" }) =>
-  useQuery({ queryKey: crbsKeys.mine(q), queryFn: () => crbs.bookings.mine(q), retry: false });
+export const useMyBookings = (q: { from?: string; to?: string; status?: "BOOKED" | "CANCELLED" | "ALL" }, enabled = true) =>
+  useQuery({ queryKey: crbsKeys.mine(q), queryFn: () => crbs.bookings.mine(q), enabled, retry: false });
 export const useBookingDashboard = () => useQuery({ queryKey: crbsKeys.dashboard, queryFn: crbs.bookings.dashboard, retry: false });
 export const useBookingConflicts = (termId: number | undefined, enabled = true) =>
   useQuery({ queryKey: crbsKeys.conflicts(termId), queryFn: () => crbs.bookings.conflicts(termId), enabled, retry: false });
