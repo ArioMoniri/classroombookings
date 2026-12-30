@@ -2,6 +2,25 @@
 
 `en.md` dosyasının Türkçesi: aynı sürümler, aynı başlıklar, aynı sayıda satır.
 
+## [0.8.0] 2026-12-30
+
+### Herkes
+- Rezervasyon talebiniz başka bir derslik önerilerek reddedilirse o dersliği tek düğmeyle isteyebilirsiniz.
+- Resmî tatiller bütün programlarda işaretlidir; o günlere rezervasyon yapılamaz.
+- İki kez basılan düğme bir kez sayılır: tek rezervasyon, tek talep.
+
+### Öğretim elemanları
+- Tatile denk gelen dersler Derslerim'den ve bağlı takviminizden kalkar.
+
+### Planlama ofisi
+- Akademik takvimi yükleyin; içindeki tatiller tek tek sorulur. Yalnızca kabul ettikleriniz eklenir.
+- Bir sınavın gününü ya da saatini yalnızca yönetici, yazılı bir gerekçeyle değiştirebilir. Derslik değişikliği için ikisi de gerekmez.
+- İçe aktarılan sınav programı her sınavın dersliğini, dersliği olmayan sınavın da nedenini gösterir.
+
+### Yöneticiler
+- Aynı olan iki bölüm birleştirilebilir. Dersler, kişiler ve rezervasyonlar kalan bölüme geçer.
+- Bir tatil kaydedilmeden önce o günlerdeki rezervasyonları ve talepleri görürsünüz.
+
 ## [0.7.0] 2026-12-30
 
 ### Herkes
