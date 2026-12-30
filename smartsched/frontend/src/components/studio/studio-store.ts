@@ -6,6 +6,7 @@
  * A store (instead of useReducer) lets the autosaver and `flush()` read the latest state synchronously.
  */
 import { createStore } from "zustand/vanilla";
+import type { RowsAround } from "./source-rows";
 import type { ProposedConstraint } from "@/lib/api/schemas";
 import type { ClassRow, MeetingPatch, Precheck, ProposedSectionEdit, Unparsed } from "@/lib/api/studio-schemas";
 import type { Op } from "./studio-history";
@@ -28,6 +29,8 @@ export type TrayItem = {
   file?: string;
   state: "pending" | "accepted" | "rejected";
   createdIds?: number[];
+  /** uploaded tables: the header and the rows around the one it was read from */
+  around?: RowsAround;
 } & ({ type: "rule"; proposal: ProposedConstraint } | { type: "edit"; edit: ProposedSectionEdit } | { type: "unparsed"; unparsed: Unparsed });
 
 /** A rule whose POST is in flight or whose refetch has not landed yet: the Kurallar counter counts it at once

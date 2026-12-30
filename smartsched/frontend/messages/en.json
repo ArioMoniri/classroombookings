@@ -677,7 +677,12 @@
       "needsAi": "Reading Word, PDF or text files needs AI. Paste the text instead, or ask an admin to turn AI on.",
       "scanned": "We couldn't find any text in this PDF (it may be a scan). Try the original Word/Excel, or paste the text.",
       "looksLikePlanningList": "This looks like a full planning list. Import it in Import instead?",
+      "used": "Files used in this term's rules ({n})",
+      "usedRules": "{n, plural, one {# rule} other {# rules}}",
       "stage": {
+        "file": "Reading the file…",
+        "rules": "Finding rules…",
+        "rulesPart": "Finding rules (part {part} of {parts})…",
         "uploading": "Uploading {pct} %",
         "reading": "Reading and finding rules…",
         "ready": "Ready: {ready} ready, {look} need a look, {unread} couldn't be read",
@@ -743,6 +748,7 @@
       "setField": "Set {field} to {value}",
       "empty": "Nothing in this tab.",
       "sourceTitle": "Where this came from",
+      "around": "Its place in the file: the header, the row that was read and the rows next to it",
       "sourceHelp": "The highlighted text is what SmartSched read in the file."
     },
     "provenance": {

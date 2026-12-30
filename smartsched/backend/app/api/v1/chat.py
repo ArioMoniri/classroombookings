@@ -14,11 +14,11 @@ from collections.abc import AsyncIterator
 from pathlib import PurePath
 from typing import Any, Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Path, UploadFile
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai import catalog
+from app.ai import catalog, upload_progress
 from app.ai.chat import ChatError, apply_diff, chat_history, explain_run, handle_chat
 from app.ai.client import AIClient, AIConfigError, AIRefusal, AIUpstreamError, get_client
 from app.ai.edits import apply_section_edits
@@ -47,6 +47,7 @@ from app.schemas.ai import (
     ExplainIn,
     ExplainOut,
     IngestOut,
+    UploadStageOut,
 )
 
 router = APIRouter(tags=["ai"])
@@ -57,6 +58,8 @@ log = logging.getLogger(__name__)
 #: a loaded host (a spoken injection came back as 200 + an error event, vo-mounts 3 on pod CI, 2026-10-19). Nothing is
 #: shown before the first event anyway, so the wait only moves the moment the headers go out.
 PRE_STREAM_WAIT_S = 15.0
+#: an upload's name, chosen by the browser
+UPLOAD_ID = r"^[A-Za-z0-9-]{8,64}$"
 
 NO_KEY = "No Anthropic API key is configured. An admin can add one under Settings > AI (Ayarlar > Yapay zekâ)."
 #: where an administrator sees every gate and its repair (``GET /ai/admin/readiness``, the card on /admin/ai)
@@ -303,11 +306,13 @@ async def post_elicit_accept(term_id: int, body: AcceptIn, db: DB, user: Planner
 async def post_preferences_upload(
     term_id: int,
     db: DB,
-    _: Planner,
+    user: Planner,
     file: UploadFile = File(...),
     lang: str = Form("tr"),
+    upload_id: str | None = Form(default=None, pattern=UPLOAD_ID),
 ) -> IngestOut:
-    """Preference file (.xlsx/.csv/.docx/.pdf/.txt/.md) -> proposals + section edits with source refs."""
+    """Preference file (.xlsx/.csv/.docx/.pdf/.txt/.md) -> proposals + section edits with source refs. With an
+    ``upload_id`` chosen by the client, ``GET …/preferences/uploads/{upload_id}`` tells what is being done."""
     await _term(db, term_id)
     if PurePath(file.filename or "").suffix.lower() not in SUPPORTED:
         raise HTTPException(400, "unsupported file type; use .xlsx, .csv, .docx, .pdf, .txt or .md")
@@ -320,9 +325,17 @@ async def post_preferences_upload(
         raise HTTPException(exc.status, exc.message) from exc
     # D7 / P19-A1: with AI intake off (the default) no client is built and nothing leaves the server
     client = await _client(db) if await ai_allowed(db, "intake") else None
+    uid = user.id
+    upload_progress.report(uid, upload_id, "file")
     try:
         return await extract_preferences(
-            db, term_id, data, file.filename or "upload", "en" if lang == "en" else "tr", client=client
+            db,
+            term_id,
+            data,
+            file.filename or "upload",
+            "en" if lang == "en" else "tr",
+            client=client,
+            on_part=lambda part, parts: upload_progress.report(uid, upload_id, "rules", part, parts),
         )
     except UnsafeFileError as exc:
         raise HTTPException(exc.status, exc.message) from exc
@@ -330,6 +343,17 @@ async def post_preferences_upload(
         raise HTTPException(400, str(exc)) from exc
     except (AIRefusal, AIUpstreamError) as exc:
         raise _ai_error(exc) from exc
+    finally:
+        upload_progress.finish(uid, upload_id)
+
+
+@router.get("/terms/{term_id}/preferences/uploads/{upload_id}", response_model=UploadStageOut)
+async def get_preferences_upload(term_id: int, user: Planner, upload_id: str = Path(pattern=UPLOAD_ID)) -> Any:
+    """The stage of the caller's own running upload; 404 once it has finished (its POST carries the result)."""
+    now = upload_progress.read(user.id, upload_id)
+    if now is None:
+        raise HTTPException(404, "upload not found")
+    return now
 
 
 @router.get("/terms/{term_id}/venue-requests/unclear")

@@ -790,6 +790,7 @@ async def _map_rows(
     mapping: dict[str, Any],
 ) -> dict[str, Any]:
     from app.ai.resolve import load_term_context, resolve_proposal, resolve_section_edit
+    from app.ai.source_rows import SourceTable, source_rows
 
     cols = {
         str(k): int(v) for k, v in (mapping.get("columns") or {}).items() if v is not None and str(k) in MAPPING_ROLES
@@ -940,6 +941,12 @@ async def _map_rows(
         "section_edits": edits,
         "unparsed": unparsed,
         "counts": {"ready": ready, "needs_look": look, "couldnt_read": len(unparsed)},
+        "source_rows": [
+            t.model_dump()
+            for t in source_rows(
+                [SourceTable(sheet, header, rows)], (x["source_ref"] for x in (*proposals, *edits, *unparsed))
+            )
+        ],
     }
 
 

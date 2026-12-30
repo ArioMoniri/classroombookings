@@ -676,7 +676,12 @@
       "needsAi": "Word, PDF veya metin dosyalarını okumak için YZ gerekir. Metni yapıştırın ya da yöneticiden YZ'yi açmasını isteyin.",
       "scanned": "Bu PDF'te metin bulamadık (taranmış olabilir). Asıl Word/Excel dosyasını deneyin ya da metni yapıştırın.",
       "looksLikePlanningList": "Bu bir planlama listesine benziyor. İçe Aktar bölümünden yüklemek ister misiniz?",
+      "used": "Bu dönemin kurallarında kullanılan dosyalar ({n})",
+      "usedRules": "{n} kural",
       "stage": {
+        "file": "Dosya okunuyor…",
+        "rules": "Kurallar aranıyor…",
+        "rulesPart": "Kurallar aranıyor (bölüm {part}/{parts})…",
         "uploading": "Yükleniyor %{pct}",
         "reading": "Okunuyor ve kurallar aranıyor…",
         "ready": "Hazır: {ready} hazır, {look} bakılmalı, {unread} okunamadı",
@@ -742,6 +747,7 @@
       "setField": "{field} = {value}",
       "empty": "Bu sekmede bir şey yok.",
       "sourceTitle": "Bu nereden geldi",
+      "around": "Dosyadaki yeri: başlık, okunan satır ve komşu satırlar",
       "sourceHelp": "İşaretli metin, SmartSched'in dosyada okuduğu kısımdır."
     },
     "provenance": {
