@@ -43,7 +43,7 @@ import { useMe, useTerms } from "@/lib/api/hooks";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
-import { CHANGE_KINDS, CLASS_FILTERS, classRows, metricValue, verdict, type ClassFilter, type ClassRow, type Verdict } from "./compare-model";
+import { CHANGE_KINDS, CLASS_FILTERS, classRows, metricValue, verdict, whenDetail, type ClassFilter, type ClassRow, type Verdict } from "./compare-model";
 import { RunPairPicker } from "./run-pair-picker";
 import { useRunText } from "./run-text";
 
@@ -234,13 +234,21 @@ function Metrics({ metrics }: { metrics: Metric[] }) {
 
 /* ------------------------------------------------------------------ classes */
 
-function PlaceCell({ p, emphasise }: { p: Place | null; emphasise?: "time" | "room" | "both" | null }) {
+function PlaceCell({ p, detail, emphasise }: { p: Place | null; detail: string; emphasise?: "time" | "room" | "both" | "weeks" | null }) {
   const { t, locale } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   if (!p) return <span className="type-footnote text-label-3">{t("compare.notPlaced")}</span>;
   return (
     <span className="flex min-w-0 flex-col leading-tight">
-      <span className={cn("truncate", (emphasise === "time" || emphasise === "both") && "font-semibold")}>{pairOf(p.when, lang)}</span>
+      <span className="truncate" title={detail ? `${pairOf(p.when, lang)} · ${detail}` : undefined}>
+        <span className={cn((emphasise === "time" || emphasise === "both") && "font-semibold")}>{pairOf(p.when, lang)}</span>
+        {detail ? (
+          <span className={cn("type-footnote text-label-2", emphasise === "weeks" && "font-semibold text-label-1")} data-testid="compare-when-detail">
+            {" · "}
+            {detail}
+          </span>
+        ) : null}
+      </span>
       <span className={cn("truncate type-footnote text-label-2", (emphasise === "room" || emphasise === "both") && "font-semibold text-label-1")}>
         {p.rooms.join(", ") || "—"}
         {p.locked ? <Lock aria-label={t("compare.locked")} className="ml-1 inline size-3 align-[-1px]" /> : null}
@@ -249,7 +257,7 @@ function PlaceCell({ p, emphasise }: { p: Place | null; emphasise?: "time" | "ro
   );
 }
 
-const emphasisOf = (c: ChangeKind | undefined) => (c === "time" ? "time" : c === "room" ? "room" : c === "time_room" ? "both" : null);
+const emphasisOf = (c: ChangeKind | undefined) => (c === "time" ? "time" : c === "room" ? "room" : c === "time_room" ? "both" : c === "weeks" ? "weeks" : null);
 
 function ClassesSection({ data, week }: { data: CompareData; week: number | null }) {
   const { t, n, locale } = useI18n();
@@ -261,8 +269,10 @@ function ClassesSection({ data, week }: { data: CompareData; week: number | null
   const rows = useMemo(() => classRows(data, filter, change, query), [data, filter, change, query]);
   const c = data.classes.counts;
   const noun = data.kind === "EXAM" ? "exam" : "class";
-  const columns = useMemo<DataColumn<ClassRow>[]>(
-    () => [
+  const exam = data.kind === "EXAM";
+  const columns = useMemo<DataColumn<ClassRow>[]>(() => {
+    const detailOf = (r: ClassRow, side: "a" | "b") => (r[side] ? whenDetail(r[side], r[side === "a" ? "b" : "a"], exam, lang) : "");
+    return [
       { id: "label", header: t(`compare.col.${noun}`), pin: "left", priority: 1, grow: 2, minSize: 120, maxSize: 420, text: (r) => r.label, sortValue: (r) => r.label, cell: (r) => <span className="truncate font-medium" title={r.label}>{r.label}</span> },
       {
         id: "change",
@@ -274,14 +284,13 @@ function ClassesSection({ data, week }: { data: CompareData; week: number | null
         cell: (r) => <Badge tone={r.bucket === "moved" ? "tint" : r.bucket === "only_in_a" ? "warning" : "feasible"}>{r.change_text ? pairOf(r.change_text, lang) : t(`compare.bucket.${r.bucket}`)}</Badge>,
         extra: 16,
       },
-      { id: "a", header: t("compare.col.a"), priority: 2, grow: 1, minSize: 150, text: (r) => (r.a ? `${pairOf(r.a.when, lang)} ${r.a.rooms.join(", ")}` : t("compare.notPlaced")), sortValue: (r) => (r.a ? r.a.day * 100 + r.a.start_period : 9999), cell: (r) => <PlaceCell p={r.a} emphasise={emphasisOf(r.change)} /> },
-      { id: "b", header: t("compare.col.b"), priority: 2, grow: 1, minSize: 150, text: (r) => (r.b ? `${pairOf(r.b.when, lang)} ${r.b.rooms.join(", ")}` : t("compare.notPlaced")), sortValue: (r) => (r.b ? r.b.day * 100 + r.b.start_period : 9999), cell: (r) => <PlaceCell p={r.b} emphasise={emphasisOf(r.change)} /> },
-      ...(data.kind === "EXAM"
+      { id: "a", header: t("compare.col.a"), priority: 2, grow: 1, minSize: 150, text: (r) => (r.a ? `${pairOf(r.a.when, lang)} ${detailOf(r, "a")} ${r.a.rooms.join(", ")}` : t("compare.notPlaced")), sortValue: (r) => (r.a ? r.a.day * 100 + r.a.start_period : 9999), cell: (r) => <PlaceCell p={r.a} detail={detailOf(r, "a")} emphasise={emphasisOf(r.change)} /> },
+      { id: "b", header: t("compare.col.b"), priority: 2, grow: 1, minSize: 150, text: (r) => (r.b ? `${pairOf(r.b.when, lang)} ${detailOf(r, "b")} ${r.b.rooms.join(", ")}` : t("compare.notPlaced")), sortValue: (r) => (r.b ? r.b.day * 100 + r.b.start_period : 9999), cell: (r) => <PlaceCell p={r.b} detail={detailOf(r, "b")} emphasise={emphasisOf(r.change)} /> },
+      ...(exam
         ? [{ id: "enrol", header: t("compare.col.enrolment"), align: "end" as const, priority: 4 as const, text: (r: ClassRow) => String(r.enrolment ?? "—"), sortValue: (r: ClassRow) => r.enrolment ?? -1, cell: (r: ClassRow) => <span className="tnum">{r.enrolment ?? "—"}</span> }]
         : []),
-    ],
-    [t, lang, noun, data.kind],
-  );
+    ];
+  }, [t, lang, noun, exam]);
   return (
     <section className="flex flex-col gap-3" aria-label={t("compare.tab.classes")}>
       <p className="type-footnote text-label-2">

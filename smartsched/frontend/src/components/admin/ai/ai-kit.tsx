@@ -7,6 +7,7 @@
 import { Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
+import { useAiDestination, type AiPlace } from "@/lib/api/ai-admin";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -80,13 +81,37 @@ export function StatusWord({ tone, children, testId }: { tone: keyof typeof DOT 
   );
 }
 
-/** R-AI-10: the transparency notice on every AI screen. */
-export function AiNotice({ className }: { className?: string }) {
+function usePlaceText() {
+  const { t, locale } = useI18n();
+  return (p: AiPlace) => {
+    const name = locale === "tr" ? p.label_tr : p.label_en;
+    if (p.local) return t("aiAdmin.destination.local", { name });
+    return p.region ? t("aiAdmin.destination.region", { name, region: p.region }) : t("aiAdmin.destination.noRegion", { name });
+  };
+}
+
+/**
+ * R-AI-10: the transparency notice on every AI screen. It names the provider and region this `feature` is configured
+ * to use (W3E-01), or says there is none; while that is unknown it keeps to the general text instead of guessing.
+ */
+export function AiNotice({ className, feature = "other" }: { className?: string; feature?: string }) {
   const { t } = useI18n();
+  const place = usePlaceText();
+  const d = useAiDestination(feature).data;
+  const main = d?.primary ?? d?.fallback;
   return (
     <p className={cn("flex items-start gap-2 type-footnote text-label-2", className)} data-testid="ai-notice">
       <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-      <span>{t("aiAdmin.notice")}</span>
+      <span>
+        {t("aiAdmin.notice")}
+        {d ? (
+          <span data-testid="ai-destination">
+            {" "}
+            {main ? t("aiAdmin.destination.line", { place: place(main) }) : t("aiAdmin.destination.none")}
+            {d.primary && d.fallback ? ` ${t("aiAdmin.destination.fallback", { place: place(d.fallback) })}` : null}
+          </span>
+        ) : null}
+      </span>
     </p>
   );
 }

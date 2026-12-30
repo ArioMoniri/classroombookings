@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 from datetime import UTC, datetime
 from typing import Annotated, Any
@@ -10,10 +11,13 @@ from fastapi import APIRouter, Body, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.api.deps import DB, Planner, Viewer
-from app.core.db import get_session_factory
+from app.core import error_texts
+from app.core.db import get_session_factory, release
 from app.models import Assignment, ExamRequest, MeetingRequest, Room, ScheduleRun, Section, Term
 from app.schemas.runs import (
     TERMINAL_STATUSES,
@@ -26,7 +30,7 @@ from app.schemas.runs import (
     RunCreated,
     RunOut,
 )
-from app.services import audit
+from app.services import audit, exam_time, run_truth
 from app.services import settings_service as ss
 from app.services.calendar import day_label
 from app.services.conflicts import check_room_conflicts
@@ -38,6 +42,7 @@ from app.services.planning_audit import assignment_snapshot, forced_reason, reco
 from app.services.solver_bridge import PARTIAL_STATUS, run_schedule
 from app.workers.queue import JobState, get_queue, worker_id
 
+log = logging.getLogger("smartsched.runs")
 router = APIRouter(prefix="/runs", tags=["runs"])
 
 #: the forced-move refusal for a planner (round-1 T-R1-29 / round-2 T-R2-30: TR and EN, like ``deps.forbidden``)
@@ -173,7 +178,20 @@ def placement(run: ScheduleRun) -> tuple[int | None, int | None, bool]:
 
 async def runs_out(db: AsyncSession, runs: list[ScheduleRun]) -> list[RunOut]:
     codes = await _term_codes(db, runs)
-    return [run_out(r, codes) for r in runs]
+    # a term's runs carry thousands of diagnoses, each suggestion of which is parsed: not on the event loop
+    out = await asyncio.to_thread(lambda: [run_out(r, codes) for r in runs])
+    linked = await _runs_with_exams(db, [r.id for r in runs if r.kind == "EXAM"])
+    return [r.model_copy(update={"exam_links": r.id in linked}) if r.kind == "EXAM" else r for r in out]
+
+
+async def _runs_with_exams(db: AsyncSession, run_ids: list[int]) -> set[int]:
+    """The runs of ``run_ids`` with a placement of an exam of the list."""
+    if not run_ids:
+        return set()
+    row = select(Assignment.id).where(
+        Assignment.run_id == ScheduleRun.id, Assignment.archived.is_(False), Assignment.exam_request_id.is_not(None)
+    )
+    return set((await db.execute(select(ScheduleRun.id).where(ScheduleRun.id.in_(run_ids), row.exists()))).scalars())
 
 
 @router.get("", response_model=list[RunOut])
@@ -360,7 +378,9 @@ async def activate_run(
     run = await _run(db, run_id)
     blockers = await publish_blockers(db, run)
     if blockers:
-        raise HTTPException(409, {"message": "run cannot be published", "issues": blockers})
+        issues_tr = [error_texts.turkish(b) or run_truth.message_tr(b.partition(": ")[2] or b) for b in blockers]
+        detail = {"message": "run cannot be published", "issues": blockers, "issues_tr": issues_tr}
+        raise HTTPException(409, {**detail, "message_tr": "Bu çalıştırma yayımlanamaz."})
     if run.is_active:
         return ActivateOut(**(await runs_out(db, [run]))[0].model_dump())
     scope = (ScheduleRun.term_id == run.term_id, ScheduleRun.kind == run.kind)
@@ -401,12 +421,15 @@ async def activate_run(
         )
         res = await db.execute(
             update(ScheduleRun)
-            .where(ScheduleRun.id == run.id, ScheduleRun.status.in_(PUBLISHABLE))
+            .where(ScheduleRun.id == run.id, ScheduleRun.status.in_(PUBLISHABLE), ScheduleRun.is_active.is_(False))
             .values(is_active=True)
             .execution_options(synchronize_session=False)
         )
-        if not getattr(res, "rowcount", 0):  # cancelled or re-run meanwhile
+        if not getattr(res, "rowcount", 0):  # published by a double press, or cancelled / re-run meanwhile
             await db.rollback()
+            await db.refresh(run)
+            if run.is_active:  # FL-R17-ADM-002: nothing to do, so no second audit row, mail, webhook or feed push
+                return ActivateOut(**(await runs_out(db, [run]))[0].model_dump())
             raise HTTPException(409, f"run {run_id} changed while it was being published; try again")
         await publish_event(
             db,
@@ -438,6 +461,13 @@ async def activate_run(
 async def run_events(run_id: int, db: DB, _: Viewer) -> StreamingResponse:
     """Server-sent events with solver phase/progress until the run reaches a terminal status."""
     run = await _run(db, run_id)
+    first = {
+        "run_id": run_id,
+        "status": run.status,
+        "progress": (run.stats or {}).get("progress", 0),
+        "phase": (run.stats or {}).get("phase"),
+    }
+    await release(db)  # the stream lives as long as the solve; it borrows its own connection per look
     queue = get_queue()
     factory = get_session_factory()
 
@@ -445,14 +475,8 @@ async def run_events(run_id: int, db: DB, _: Viewer) -> StreamingResponse:
         key = f"run:{run_id}"
         q = queue.subscribe(key)
         try:
-            first = {
-                "run_id": run_id,
-                "status": run.status,
-                "progress": (run.stats or {}).get("progress", 0),
-                "phase": (run.stats or {}).get("phase"),
-            }
             yield f"event: status\ndata: {json.dumps(first)}\n\n"
-            if run.status in TERMINAL:
+            if first["status"] in TERMINAL:
                 return
             while True:
                 try:
@@ -468,15 +492,15 @@ async def run_events(run_id: int, db: DB, _: Viewer) -> StreamingResponse:
                             break
             async with factory() as s:
                 row = await s.get(ScheduleRun, run_id)
-                if row is not None:
-                    done = {
-                        "run_id": run_id,
-                        "status": row.status,
-                        "hard_score": row.hard_score,
-                        "soft_score": row.soft_score,
-                        "progress": 100,
-                    }
-                    yield f"event: done\ndata: {json.dumps(done)}\n\n"
+            if row is not None:
+                done = {
+                    "run_id": run_id,
+                    "status": row.status,
+                    "hard_score": row.hard_score,
+                    "soft_score": row.soft_score,
+                    "progress": 100,
+                }
+                yield f"event: done\ndata: {json.dumps(done)}\n\n"
         finally:
             queue.unsubscribe(key, q)
 
@@ -629,7 +653,8 @@ async def _assignment(db: AsyncSession, run_id: int, aid: int) -> Assignment:
 
 
 async def _conflict_messages(db: AsyncSession, conflicts: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Add a human-readable ``message`` (and the other assignment's label) to every conflict."""
+    """Add a human-readable ``message`` (and the other assignment's label) to every conflict. Sections taught together
+    are several rows with one name at one hour in one room: the planner reads (and the audit counts) them once."""
     ids = [int(c["id"]) for c in conflicts if c.get("kind") == "assignment"]
     labels: dict[int, str] = {}
     if ids:
@@ -639,7 +664,8 @@ async def _conflict_messages(db: AsyncSession, conflicts: list[dict[str, Any]]) 
     names: dict[int, str] = {}
     if room_ids:
         names = {r.id: r.display_name for r in (await db.execute(select(Room).where(Room.id.in_(room_ids)))).scalars()}
-    out = []
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
     for c in conflicts:
         when = f"{day_label(int(c.get('day') or 0))} P{c.get('start_period')}-P{c.get('end_period')}"
         rid = int(c["room_id"]) if c.get("room_id") else None
@@ -647,11 +673,15 @@ async def _conflict_messages(db: AsyncSession, conflicts: list[dict[str, Any]]) 
         if c.get("kind") == "assignment":
             label = labels.get(int(c["id"]), c.get("label") or f"#{c['id']}")
             msg = f"{room} is taken by {label} ({when})"
-            out.append(
-                {**c, "room": room, "label": label, "with_assignment_id": c["id"], "with_label": label, "message": msg}
-            )
+            if msg in seen:
+                continue
+            seen.add(msg)
+            named = {**c, "room": room, "label": label, "with_assignment_id": c["id"], "with_label": label}
+            out.append({**named, "message": msg, "message_tr": f"{room} dolu: {label} ({when})", "message_en": msg})
         elif c.get("kind") == "block":
-            out.append({**c, "message": f"{room} is blocked: {c.get('label')} ({when})"})
+            msg = f"{room} is blocked: {c.get('label')} ({when})"
+            tr = f"{room} kapalı: {c.get('label')} ({when})"
+            out.append({**c, "message": msg, "message_tr": tr, "message_en": msg})
         else:
             out.append({**c, "message": c.get("message") or str(c.get("kind"))})
     return out
@@ -706,7 +736,19 @@ async def move_assignment(run_id: int, aid: int, body: MoveIn, db: DB, user: Pla
         conflicts += [{"kind": "seats", "message": r} for r in seat]
     else:
         conflicts += await _capacity_conflict(db, run, a, room_ids)
+    if day != a.day or not set(weeks) <= {int(w) for w in (a.weeks or ([a.week] if a.week else []))}:
+        conflicts += await _holiday_conflict(db, run, weeks, day)
     conflicts = await _conflict_messages(db, conflicts)
+    if exam_time.changes(run, a, day, sp, ep):  # FL-R14-ADM-001: the university set this time
+        conflicts.insert(
+            0,
+            {
+                "kind": exam_time.CODE,
+                "message": exam_time.MESSAGE_TR,
+                "message_tr": exam_time.MESSAGE_TR,
+                "message_en": exam_time.MESSAGE_EN,
+            },
+        )
     # round-1 R1-M-05: the run's own hard-rule evaluation (planner level) on the moved row, e.g. a LOCKED class
     # leaving its definitive room; a check that passes here keeps the hard score
     from app.services import move_guard
@@ -776,7 +818,7 @@ async def move_assignment(run_id: int, aid: int, body: MoveIn, db: DB, user: Pla
         before=before,
         after=after,
         actor=user,
-        reason=f"{(body.reason or '').strip()} ({forced_reason(conflicts)})" if conflicts else None,
+        reason=f"{(body.reason or '').strip()} ({forced_reason(conflicts, body.lang)})" if conflicts else None,
         term_id=run.term_id,
     )
     if conflicts:
@@ -807,13 +849,30 @@ async def move_assignment(run_id: int, aid: int, body: MoveIn, db: DB, user: Pla
     )
 
 
+async def _holiday_conflict(db: AsyncSession, run: ScheduleRun, weeks: list[int], day: int) -> list[dict[str, Any]]:
+    """ADM-002: nothing is moved onto a holiday or into a closed week, as in the bulk move. A move of several weeks of
+    which only some are closed goes through: the class does not meet on those dates."""
+    from app.models import Week
+    from app.services import closed_days
+
+    term = await db.get(Term, run.term_id)
+    if term is None:
+        return []
+    rows = list((await db.execute(select(Week).where(Week.term_id == term.id).order_by(Week.index))).scalars())
+    asked = weeks or [w.index for w in rows] or list(range(1, (term.week_count or 14) + 1))
+    issue = closed_days.move_issue(await closed_days.closed_slots(db, term, rows), asked, day)
+    if issue is None or issue.severity != "hard":
+        return []
+    return [{"kind": issue.code, "message": issue.text.tr, "message_tr": issue.text.tr, "message_en": issue.text.en}]
+
+
 async def _capacity_conflict(
     db: AsyncSession, run: ScheduleRun, a: Assignment, room_ids: list[int]
 ) -> list[dict[str, Any]]:
     """Persona M-09: a lecture moved into rooms that cannot seat it breaks a hard rule. Keeping the rooms the class
     already has stays allowed (the planner's own room is an accepted, reported exception)."""
     from app.services import calendar_views as cv
-    from app.services.tr_grammar import dative
+    from app.services import pin_guard
 
     if not room_ids or set(room_ids) <= {int(r) for r in a.room_ids or []}:
         return []
@@ -823,7 +882,8 @@ async def _capacity_conflict(
     if not size or seats >= size:
         return []
     codes = " + ".join(ctx.code(r) for r in room_ids)
-    return [{"kind": "capacity", "message": f"{size} öğrenci {seats} kişilik {dative(codes)} sığmaz"}]
+    said = pin_guard.capacity_message(size, seats, codes)  # #301: both languages, like every other conflict
+    return [{"kind": "capacity", "message": said["tr"], "message_tr": said["tr"], "message_en": said["en"]}]
 
 
 async def _check_force(db: AsyncSession, user: Any, reason: str | None, conflicts: list[dict[str, Any]]) -> None:
@@ -840,6 +900,8 @@ async def _check_force(db: AsyncSession, user: Any, reason: str | None, conflict
                 "message": f"forcing a move that breaks {', '.join(rules)} needs a written reason",
                 "rules": rules,
                 "conflicts": [c.get("message") for c in conflicts],
+                "conflicts_tr": [c.get("message_tr") or c.get("message") for c in conflicts],
+                "conflicts_en": [c.get("message_en") or c.get("message") for c in conflicts],
             },
         )
 
@@ -887,8 +949,6 @@ async def _rescore(db: AsyncSession, run: ScheduleRun) -> Any:
         },
         "manual_edits": int((run.stats or {}).get("manual_edits") or 0) + 1,
     }
-    from app.services import run_truth
-
     run.stats = {**run.stats, "truth": run_truth.build(run, check)}
     if before_hard != run.hard_score:
         # the score change is an audited fact with its cause (published or not)
@@ -1044,22 +1104,19 @@ async def run_summary(run_id: int, db: DB, _: Viewer) -> dict[str, Any]:
     placed, total, partial = placement(run)
     # round-1 R1-M-04: the verdict comes from the planner-level check of the stored rows (``run_truth``), the same
     # object the run card and GET /runs/{id} (``stats.truth``) show
-    from app.services import run_truth
-
     truth = await run_truth.run_truth(db, run)
+    store_truth = False
     if truth["verdict"] == "none":
         headline = {"tr": f"Durum: {run.status}", "en": f"Status: {run.status}"}
     else:
         headline = dict(truth["headline"])
         stored = (run.stats or {}).get("truth")
-        if not isinstance(stored, dict) or stored.get("verdict") != truth["verdict"]:
-            run.stats = {**(run.stats or {}), "truth": truth}
-            await db.commit()
+        store_truth = not isinstance(stored, dict) or stored.get("verdict") != truth["verdict"]
     # persona M-07: the summary counts the planner's data issues (an imported board said "Sorunlar 0" while the
     # data-issues report listed its too-small locked rooms)
-    from app.services.data_issues import build_data_issues
+    from app.services.data_issues import data_issues_report
 
-    issues = (await build_data_issues(db, run)).get("totals") or {}
+    issues = (await data_issues_report(db, run.id)).get("totals") or {}
     n_issues = int(issues.get("issues") or 0)
     if n_issues:
         headline = {
@@ -1072,7 +1129,8 @@ async def run_summary(run_id: int, db: DB, _: Viewer) -> dict[str, Any]:
             "tr": f"{headline['tr']} · {len(overrides)} gerekçeli zorunlu taşıma",
             "en": f"{headline['en']} · {len(overrides)} forced move(s) with a reason",
         }
-    return {
+    stats = {**(run.stats or {}), "truth": truth} if store_truth else run.stats
+    out = {
         "truth": truth,
         "data_issues": {"issues": n_issues, "by_group": issues.get("by_group") or {}},
         "forced_overrides": overrides,
@@ -1089,5 +1147,15 @@ async def run_summary(run_id: int, db: DB, _: Viewer) -> dict[str, Any]:
         "requests_needing_room": req_total,
         "hard_score": run.hard_score,
         "soft_score": run.soft_score,
-        "stats": run.stats,
+        "stats": stats,
     }
+    if store_truth:
+        # The run list shows the stored verdict. Keeping it is a side job of this read: a run deleted or written by
+        # the worker at the same moment must not turn the report into an error.
+        run.stats = stats
+        try:
+            await db.commit()
+        except (StaleDataError, DBAPIError) as exc:
+            await db.rollback()
+            log.warning("run %s: verdict not stored (%s)", run_id, type(exc).__name__)
+    return out

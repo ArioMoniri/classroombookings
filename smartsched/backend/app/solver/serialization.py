@@ -83,6 +83,7 @@ def event_to_dict(e: Event) -> dict[str, Any]:
         d[k] = sorted(getattr(e, k))
     d["preferred_room_ids"] = list(e.preferred_room_ids)
     d["fixed_date"] = e.fixed_date.isoformat() if e.fixed_date else None
+    d["allowed_dates"] = [[w, x.isoformat()] for w, x in e.allowed_dates]
     d["locked"] = assignment_to_dict(e.locked) if e.locked else None
     return d
 
@@ -101,6 +102,7 @@ def event_from_dict(d: Mapping[str, Any]) -> Event:
         earliest_start=int(d.get("earliest_start", 1)),
         latest_end=int(d.get("latest_end", 18)),
         fixed_date=_date(d.get("fixed_date")),
+        allowed_dates=tuple((int(w), date.fromisoformat(str(x))) for w, x in d.get("allowed_dates", [])),
         required_tags=frozenset(str(t) for t in d.get("required_tags", [])),
         forbidden_tags=frozenset(str(t) for t in d.get("forbidden_tags", [])),
         required_room_ids=frozenset(int(x) for x in d.get("required_room_ids", [])),

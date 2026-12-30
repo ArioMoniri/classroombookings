@@ -81,7 +81,8 @@ Top to bottom, one column (MOBILE M-10), no horizontal page scroll (M-01):
      are 44 px high on coarse pointers (`--control-h-md`). Today is labelled, not just coloured.
    - Slot strip: chips for the visible periods of that day, labelled per `slot-display.md` (default "3. ders ·
      10:10"). Started slots are hidden unless the user may book the past. Slots with no free room for this user are
-     shown disabled with the word "Dolu" (so the day reads correctly), and are skipped by the smart default.
+     shown dimmed with the word "Dolu" (so the day reads correctly), and are skipped by the smart default. They can be
+     tapped: step 2 then offers to wait for the slot (§13).
    - Optional "Süre" control only if the admin enabled multi-period quick bookings (`booking.slot_display.quick_span`,
      see slot-display.md §5): a `SegmentedControl` "1 ders · 2 ders · 3 ders". Off by default; quick reserve books one slot.
 3. **Step 2 · Nerede?** header row: count ("12 boş derslik", `aria-live=polite`) and one **"Filtreler"** chip (M-04:
@@ -99,13 +100,22 @@ Top to bottom, one column (MOBILE M-10), no horizontal page scroll (M-01):
    - Footnote under the button when relevant: remaining quota "Bu hafta 2 rezervasyon hakkınız kaldı"
      (`grid.remaining_bookings`), or the approver for "Talep et" ("Onaycı: Yapı İşleri · en geç 2 gün önce").
 
+**The one-line box (W3E-16).** Above the steps there is one text field and, before the person types, nothing else. A
+line such as "yarın 14:00-16:00 40 kişilik projektörlü derslik" fills the fields of steps 1 and 2; under it the page
+says what it understood, asks when a day or an hour has more than one reading ("gelecek cuma", "2'de", "öğleden sonra"),
+and lists the words it did not use. It never books. The reader is `components/quick-reserve/reserve-text.ts` (no AI,
+no network; word lists shared with `components/helper/intents.ts`). Rules: days are read from the institution's date and
+the open terms; a field that is still a question stays empty; a tap wins over the line; a length beyond
+`booking.slot_display.quick_span` is said, not cut. An AI fallback (`booking_nl`) is not built: it would take the unused
+words and the open questions of `readReserveText` and answer in the same `Heard` shape.
+
 ### 4.2 Desktop (1440 × 900, `wireframes/quick-reserve-1440.svg`)
 
 Content width max 1200 px, centred, three columns in one row, all visible without scrolling at 900 px height:
 
 | Column | Width | Content |
 |---|---|---|
-| 1 Ne zaman? | 320 | Day list (vertical radio list: Bugün, Yarın, 5 more days, "Tarih seç…" with `DateField`), slot list (vertical radio list with label + time, "Dolu" rows disabled) |
+| 1 Ne zaman? | 320 | Day list (vertical radio list: Bugün, Yarın, 5 more days, "Tarih seç…" with `DateField`), slot list (vertical radio list with label + time, "Dolu" rows dimmed) |
 | 2 Nerede? | flexible (≥ 440) | Toolbar: count, filter chips inline (Kişi: Hepsi / ≤ 20 / ≤ 40 / 40+, Bina, Özellik) because there is room; table-like rows (code, name, building, capacity, tags, approval badge) |
 | 3 Onayla | 360, sticky | `Card` (plain): summary (room, day, slot, time), approval explanation (`Alert tone="info"` when Talep), note `Textarea`, primary `Button size="lg"`, secondary link "Daha fazla seçenek" (to `/bookings?date=&room=&period=`) |
 
@@ -118,6 +128,11 @@ the last 60 days (R5, from `/bookings/mine`), direct booking before "Talep" (few
 that still fits the "Kişi" filter, then room code. Rooms the user can see but not book are **not** listed (the grid already
 filters by permission); rooms refused by a policy are listed only under "Neden bazı derslikler yok?" (a disclosure that
 lists the refusal reasons, `policy.reason`), so the user understands a short list.
+
+**Usual rooms (W3E-15).** Up to three rooms the person books most often lead the list under "Genellikle kullandığınız";
+the others follow under "Diğer boş derslikler". `POST /rooms/find` with `usual: true` names them: the person's own live
+bookings of the last 365 days, counted in days, at least two, and only rooms that are free (or requestable) for this very
+search. Without such a history there is no heading. No room is preselected.
 
 ## 5. States
 
@@ -358,3 +373,22 @@ booking rights, on a stack with a published run and at least one approval-rule r
 | QR-14 | Over-ceiling | no animation on the page lasts > 300 ms (motion audit template) |
 | QR-15 | English | switch to EN: every string from §7 is translated; no raw keys (`quickReserve.` never visible) |
 | QR-16 | Slot labels follow the admin setting | set `booking.slot_display.mode=time` in admin: slot chips read "10:10–10:50" instead of "3. ders · 10:10" (slot-display.md SD-checks) |
+
+## 13. Waiting for a full slot (W3E-23; `app/services/booking_waits.py`, keys `waits.*`)
+
+A person who finds the wanted slot full can ask to be told when it is free. Nothing is booked or held by itself.
+
+| Where | What is shown |
+|---|---|
+| `/reserve`, no room free for the chosen slot | "Boşalırsa haber ver" beside "Gelişmiş arama": any room that fits the filters |
+| `/reserve`, the chosen room was just taken (409) | the same button inside the conflict message: that room |
+| `/find-room`, one date, no free room, or a "Dolu" row | the same button: any room that fits the search, or that room |
+| after the tap | one line in its place: "Sıradasınız. Boşalırsa bildirim gelir; ilk alan kazanır." and "Vazgeç" |
+| Rezervasyonlarım, only while there are rows | the slot, "Sıradasınız" or the running offer ("Boşaldı. 08:30 saatine kadar alabilirsiniz; ilk alan kazanır."), "Rezerve et" / "Talep et", "Vazgeç" |
+
+Rules: at most 5 slots per person; only for a slot in which the person could book or request a room. The first person
+in line whose rules allow a free room gets one notice (`waitlist.offer`, bell and e-mail by their settings) and 30
+minutes, never past the start of the slot. The time runs from 08:00 for an offer raised between 22:00 and 08:00, or from
+the end of the person's quiet hours. An unanswered offer ends the wait and the next person is asked. A room somebody else
+took meanwhile leaves the person at the same place in line. The booking itself is the normal one, so a room that needs
+approval gets a request.

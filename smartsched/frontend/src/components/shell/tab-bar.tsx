@@ -14,7 +14,7 @@ import { BareButton } from "./bare-button";
 import { TINT_ONLY_OVER_CONTENT, useTintOnlyChrome } from "./blur-budget";
 import { useUiStore } from "@/stores/ui";
 import { usePermissions } from "@/lib/api/shell-extra";
-import { currentHref, navTestId, useInstructorLinked, useNavBadges } from "./sidebar";
+import { currentHref, navTestId, useInstructorLink, useNavBadges } from "./sidebar";
 import { SETUP_PERMISSIONS } from "@/lib/permissions";
 import { tourAnchorFor } from "@/components/welcome";
 
@@ -32,7 +32,7 @@ const T = {
   timetable: { href: "/timetable", labelKey: "nav.tab.timetable", icon: CalendarDays, permission: "planning.view" },
   reserve: { href: "/reserve", labelKey: "nav.tab.reserve", icon: Zap, permission: "book_single.create" },
   approvals: { href: "/approvals", labelKey: "nav.tab.approvals", icon: Stamp, badge: "approvals", permission: "approvals.decide" },
-  myRequests: { href: "/moderation/me", labelKey: "nav.tab.myRequests", icon: ClipboardList, permission: ["book_single.create", "book_recur.create"] },
+  myRequests: { href: "/moderation/me", labelKey: "nav.tab.myRequests", icon: ClipboardList, permission: ["book_single.create", "book_recur.create", "planning.department"] },
   myClasses: { href: "/my-classes", labelKey: "nav.tab.myClasses", icon: CalendarDays, permission: ["book_single.create", "book_recur.create"] },
   // a staff account without an instructor link: the bookings grid where Derslerim would be
   calendar: { href: "/bookings", labelKey: "nav.child.calendar", icon: CalendarRange },
@@ -45,8 +45,8 @@ const T = {
 
 /**
  * The four tabs for a user (§3.2): planners Özet · Rezervasyon · Talepler · Çizelge; academicians Rezerve et ·
- * Taleplerim · Derslerim (Takvim when not linked) · Oda bul; approvers without planning rights Rezerve et · Onaylar ·
- * Taleplerim · Oda bul. Anyone else (a users-only admin) fills from the bookings grid, Rezervasyonlarım, Oda bul,
+ * Taleplerim · Derslerim (Takvim when not linked) · Derslik bul; approvers without planning rights Rezerve et · Onaylar ·
+ * Taleplerim · Derslik bul. Anyone else (a users-only admin) fills from the bookings grid, Rezervasyonlarım, Derslik bul,
  * Kurulum and Profil. Each tab needs its page's permission; one href appears once.
  */
 export function tabsFor(can: Can, opts: { linked?: boolean } = {}): Tab[] {
@@ -58,7 +58,9 @@ export function tabsFor(can: Can, opts: { linked?: boolean } = {}): Tab[] {
       ? [T.reserve, T.approvals, T.myRequests, T.findRoom]
       : can("book_single.create")
         ? [T.reserve, T.myRequests, classes, T.findRoom]
-        : [];
+        : can("planning.department")
+          ? [T.myRequests]
+          : [];
   const fill: Tab[] = [T.bookings, T.myBookings, T.findRoom, T.setup, T.profile];
   const out: Tab[] = [];
   for (const tab of [...wanted, ...fill]) {
@@ -102,11 +104,14 @@ export function TabBar() {
   const tintOnly = useTintOnlyChrome();
   const morph = reduce ? { duration: 0 } : springs.glassMorph;
   const { can, perms } = usePermissions();
-  const linked = useInstructorLinked();
+  const { linked, asking } = useInstructorLink();
   const tabs = tabsFor(can, { linked });
-  const activeHref = currentHref(pathname, search, tabs.map((tab) => tab.href));
+  // #321: Derslerim or Takvim, whichever the account has: until that is known the column stays empty instead of showing
+  // a tab that changes under the finger
+  const unknown = (tab: Tab) => asking && tab.href === T.myClasses.href;
+  const activeHref = currentHref(pathname, search, tabs.filter((tab) => !unknown(tab)).map((tab) => tab.href));
   // on a page that is not a tab (Profil, Boş derslik bul, Kurulum…) "Diğer" is the current item (MOBILE.md M-09)
-  const moreActive = !activeHref;
+  const moreActive = !activeHref && !(tabs.some(unknown) && currentHref(pathname, search, [T.myClasses.href, T.calendar.href]));
 
   const item = (key: string, label: string, icon: ReactNode, active: boolean, extra: { href?: string; onClick?: () => void; count?: number; badge?: Tab["badge"]; testId?: string }) => {
     // the badge comes after the label in the DOM (MOBILE.md M-09: innerText starts with the label, T-R1-06);
@@ -162,7 +167,14 @@ export function TabBar() {
       <LayoutGroup id="tab-bar">
         <nav aria-label={t("glass.shell.tabs")} data-glass="chrome" className={cn("glass-chrome [--mat-chrome:var(--mat-thick)] pointer-events-auto min-w-0 flex-1 rounded-full p-1 sm:max-w-md sm:flex-none [@media(max-height:500px)]:p-0", tintOnly && TINT_ONLY_OVER_CONTENT)}>
           <ul className="grid grid-flow-col auto-cols-[minmax(0,1fr)] items-center gap-0.5 @min-[18rem]:auto-cols-[minmax(max-content,1fr)]">
-            {tabs.map((tab) => item(tab.href, t(tab.labelKey), <tab.icon />, tab.href === activeHref, { href: tab.href, count: tab.badge ? badges[tab.badge] : undefined, badge: tab.badge, testId: `tab-${navTestId(tab.href)}` }))}
+            {tabs.map((tab) => unknown(tab) ? (
+              <li key="linked" aria-hidden className="flex min-w-0 list-none" data-testid="tab-pending">
+                <span className={ITEM}>
+                  <span className="size-5 rounded-full bg-fill-3" />
+                  <span className="h-2 w-8 rounded-full bg-fill-3" />
+                </span>
+              </li>
+            ) : item(tab.href, t(tab.labelKey), <tab.icon />, tab.href === activeHref, { href: tab.href, count: tab.badge ? badges[tab.badge] : undefined, badge: tab.badge, testId: `tab-${navTestId(tab.href)}` }))}
             {item("more", t("glass.shell.more"), <MoreHorizontal />, moreActive, { onClick: () => setDrawerOpen(true), testId: "open-drawer" })}
           </ul>
         </nav>

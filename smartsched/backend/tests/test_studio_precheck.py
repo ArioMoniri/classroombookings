@@ -25,17 +25,19 @@ def _items_for(pre, event_id):
 
 
 async def _fix(b, item_id, option, headers=None):
+    headers = headers or b.planner
+    draft = (await b.client.get(f"/api/v1/terms/{b.term_id}/studio", headers=headers)).json()
     return await b.client.post(
         f"/api/v1/terms/{b.term_id}/studio/precheck/fix",
-        json={"item_id": item_id, "option": option},
-        headers=headers or b.planner,
+        json={"item_id": item_id, "option": option, "version": draft["version"]},
+        headers=headers,
     )
 
 
 async def test_precheck_finds_too_big_class_and_leave_out_fix(bahar):
     pre = await _precheck(bahar)
     assert pre["readiness"] == "blocked" and pre["counts"]["events"] > 600 and pre["duration_s"] < 10
-    assert pre["estimate_s"]["low"] < pre["estimate_s"]["high"] and pre["estimate_s"]["words"]["en"]
+    assert pre["estimate_s"]["low"] is None and "not enough" in pre["estimate_s"]["words"]["en"]  # nothing ran yet
     assert all(it["message"]["tr"] and it["message"]["en"] and it["title"]["en"] for it in pre["items"])
     assert sum(g["count"] for g in pre["groups"]) == len(pre["items"]) and pre["groups"][0]["severity"] == "error"
     # pick a plain single-request class that the real term does not already flag
@@ -146,3 +148,14 @@ async def test_builtin_fix_is_admin_only(bahar):
         n["meetings"],
     )
     assert "classes" in s["sentence"]["en"] and "ders" in s["sentence"]["tr"]
+
+
+def test_reasons_are_told_in_the_reader_s_words():
+    from app.services.precheck import _why
+
+    tr, en = _why(["room blocked at every allowed time (block)", "room blocked at every allowed time (block)"])
+    assert (tr, en) == ("o saatte kapalı", "closed at that time")  # one reason once, no solver vocabulary
+    assert (
+        _why({"not enough seats (capacity)": 3, "something new": 1})[0] == "yeterli koltuk yok; kurallar izin vermiyor"
+    )
+    assert _why(None)[1] == "the rules do not allow it"

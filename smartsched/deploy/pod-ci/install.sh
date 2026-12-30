@@ -72,6 +72,14 @@ fi
 
 install -m 644 "$HERE"/systemd/*.service "$HERE"/systemd/*.timer "$HERE"/systemd/*.path /etc/systemd/system/
 systemctl daemon-reload
+# Ubuntu's automatic security updates stay on, but their restart helper must not stop a running CI run: on 2026-12-26
+# 06:35:18 a libexpat1 update made needrestart end the worker 36 minutes into run #256. The worker is started anew for
+# every queue activation (at most 5 minutes apart when idle), so it picks up an updated library by itself.
+install -d -m 755 /etc/needrestart/conf.d
+cat > /etc/needrestart/conf.d/smartsched-ci.conf <<'NEEDRESTART'
+# written by smartsched/deploy/pod-ci/install.sh
+$nrconf{override_rc}{qr(^smartsched-ci-worker\.service$)} = 0;
+NEEDRESTART
 if [[ $NO_START -eq 0 ]]; then
   systemctl enable --now smartsched-ci-web.service smartsched-ci-poll.timer smartsched-ci-worker.timer \
     smartsched-ci-worker.path smartsched-ci-update.path smartsched-upload-purge.timer smartsched-backup.timer

@@ -27,6 +27,7 @@ export { RUN_STATUS_KIND, partialCounts, runStatusBadge };
 import { isImportBoard } from "./run-kinds";
 import { coarseHitArea } from "@/components/ui/hit-area";
 import { cn } from "@/lib/utils";
+import { serverDate } from "@/lib/server-time";
 export { isImportBoard };
 
 
@@ -38,7 +39,7 @@ export function horizonLabel(r: ScheduleRun, t: (k: "generate.week" | "generate.
 
 function seconds(r: ScheduleRun): number | null {
   if (!r.finished_at) return null;
-  return Math.max(0, Math.round((new Date(r.finished_at).getTime() - new Date(r.created_at).getTime()) / 1000));
+  return Math.max(0, Math.round((serverDate(r.finished_at).getTime() - serverDate(r.created_at).getTime()) / 1000));
 }
 
 /** "44 sn" / "1 dk 12 sn" in Turkish, "44 s" / "1 min 12 s" in English. */
@@ -53,7 +54,7 @@ export function useDuration() {
 
 export function durationLabel(r: ScheduleRun): string {
   if (!r.finished_at) return "—";
-  const s = Math.max(0, Math.round((new Date(r.finished_at).getTime() - new Date(r.created_at).getTime()) / 1000));
+  const s = Math.max(0, Math.round((serverDate(r.finished_at).getTime() - serverDate(r.created_at).getTime()) / 1000));
   return s >= 60 ? `${Math.floor(s / 60)} dk ${s % 60} sn` : `${s} sn`;
 }
 
@@ -142,9 +143,9 @@ export function RunsList() {
         id: "created",
         header: t("runs.created"),
         priority: 2,
-        text: (r) => dateFmt.format(new Date(r.created_at)),
+        text: (r) => dateFmt.format(serverDate(r.created_at)),
         sortValue: (r) => r.created_at,
-        cell: (r) => <time dateTime={r.created_at} className="truncate text-label-2">{dateFmt.format(new Date(r.created_at))}</time>,
+        cell: (r) => <time dateTime={r.created_at} className="truncate text-label-2">{dateFmt.format(serverDate(r.created_at))}</time>,
       },
     ],
     [t, duration, dateFmt],

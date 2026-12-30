@@ -4,7 +4,7 @@
  * programme with no file to import. The landing lists "Taslaklarım" (server drafts, resumable on any device,
  * "kaldığınız yer: Kohortlar") and "Oluşturulanlar" (committed programmes, with their 30-day undo). A draft is
  * a vertical rail of the eight server steps (✓ / ⚠ n / ✕ n / –) with the autosave line, the step content and a
- * preview column; on phones a compact "6/8 · Odalar" stepper that opens the step list as a bottom sheet, and a
+ * preview column; on phones a compact "6/8 · Derslikler" stepper that opens the step list as a bottom sheet, and a
  * floating Geri / Devam capsule. Nothing touches the term until the last step commits the draft.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,9 +34,10 @@ import { CommittedView, GenerateStep, StepGlyph, statusWord } from "./generate-s
 import { CohortsStep, ConstraintsStep, CoursesStep, InstructorsStep, ProgramStep, RoomsStep, SectionsStep } from "./steps";
 import { errorText, useWizard, type SaveState } from "./use-wizard";
 import { STEPS, newPayload, parseStep, stepState, type Payload, type Step } from "./wizard-model";
+import { serverDate } from "@/lib/server-time";
 
 function relTime(at: string, locale: string): string {
-  const s = Math.round((Date.now() - new Date(at).getTime()) / 1000);
+  const s = Math.round((Date.now() - serverDate(at).getTime()) / 1000);
   const rtf = new Intl.RelativeTimeFormat(locale === "tr" ? "tr" : "en", { numeric: "auto" });
   return s < 60 ? rtf.format(0, "minute") : s < 3600 ? rtf.format(-Math.round(s / 60), "minute") : s < 86_400 ? rtf.format(-Math.round(s / 3600), "hour") : rtf.format(-Math.round(s / 86_400), "day");
 }
@@ -148,7 +149,7 @@ export function draftHref(d: DraftListItem): string {
 function DraftRow({ d, onDelete }: { d: DraftListItem; onDelete?: () => void }) {
   const { t, locale } = useI18n();
   const step = parseStep(d.step);
-  const when = d.updated_at ? new Date(d.updated_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" }) : null;
+  const when = d.updated_at ? serverDate(d.updated_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" }) : null;
   return (
     <li className="flex flex-wrap items-center gap-2 border-b border-hairline py-2 type-callout" data-testid="draft-row" data-draft-id={d.id}>
       <span className="min-w-0 flex-1">
@@ -362,7 +363,7 @@ function WizardBody({ initial }: { initial: DraftOut }) {
 
   const props = { p, update, v, termId: draft.termId };
   const body =
-    step === "program" ? <ProgramStep {...props} termCode={termCode} />
+    step === "program" ? <ProgramStep {...props} termCode={termCode} draftId={draft.id} />
     : step === "courses" ? <CoursesStep {...props} draftId={draft.id} />
     : step === "sections" ? <SectionsStep {...props} />
     : step === "instructors" ? <InstructorsStep {...props} />
@@ -434,8 +435,8 @@ function WizardBody({ initial }: { initial: DraftOut }) {
           <motion.div key={step} initial={reduce ? { opacity: 0 } : { opacity: 0, x: 8 * dir }} animate={{ opacity: 1, x: 0 }} transition={reduce ? tween.reduced : springs.smooth}>
             {body}
           </motion.div>
-          {/* footer: inline on desktop; a floating capsule above the tab bar on phones (M-05, M-06) */}
-          <div className="flex justify-between gap-2 border-t border-hairline pt-3 max-lg:sticky max-lg:bottom-[calc(5.25rem+env(safe-area-inset-bottom))] max-lg:z-20 max-lg:rounded-full max-lg:border-0 max-lg:glass-chrome max-lg:[--mat-chrome-filter:none] max-lg:[--mat-chrome:var(--mat-chrome-solid)] max-lg:p-1.5" data-testid="wizard-footer">
+          {/* footer: inline on desktop; a floating capsule at the bottom edge on phones, where the tab bar is not drawn (M-05, M-06) */}
+          <div className="flex justify-between gap-2 border-t border-hairline pt-3 max-lg:sticky max-lg:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] max-lg:z-20 max-lg:rounded-full max-lg:border-0 max-lg:glass-chrome max-lg:[--mat-chrome-filter:none] max-lg:[--mat-chrome:var(--mat-chrome-solid)] max-lg:p-1.5" data-testid="wizard-footer">
             <Button variant="ghost" onClick={back} disabled={step === "program"} data-testid="wizard-back"><ChevronLeft aria-hidden />{t("common.back")}</Button>
             {step !== "generate" ? <Button onClick={() => void next()} data-testid="wizard-next">{t("common.next")}<ChevronRight aria-hidden /></Button> : null}
           </div>

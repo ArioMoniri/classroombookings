@@ -30,8 +30,8 @@ const rows = [
 describe("DailyChart on the ChartCard shell (CH-05)", { timeout: 20_000 }, () => {
   it("stacks the active features in the fixed order with their own colours; table + CSV columns are the features + total", () => {
     render(<DailyChart rows={rows} loading={false} />);
-    const fig = screen.getByRole("figure", { name: "Günlük token kullanımı" });
-    expect(fig).toHaveAccessibleDescription(/^Bu dönemde 1,67\sB token; en çok Kurallar/);
+    const fig = screen.getByRole("figure", { name: "Günlük kullanım (yapay zekâ birimi)" });
+    expect(fig).toHaveAccessibleDescription(/^Bu dönemde 1,67\sB yapay zekâ birimi; en çok Kurallar/);
     const bar = screen.getByTestId("bar");
     expect(bar).toHaveAttribute("data-stack", "stacked");
     expect(bar).toHaveAttribute("data-series", "chat,rules,intake,explain,vision,other");
@@ -43,7 +43,7 @@ describe("DailyChart on the ChartCard shell (CH-05)", { timeout: 20_000 }, () =>
 
   it("F-CH-4: five features are five named columns + Toplam (no Diğer); the CSV header says so", () => {
     render(<DailyChart rows={[row("2026-10-12", { chat: 5, rules: 4, explain: 3, booking_nl: 2, voice_stt: 1 }), row("2026-10-13", { chat: 5 }), row("2026-10-14", { rules: 1 })]} loading={false} />);
-    const fig = screen.getByRole("figure", { name: "Günlük token kullanımı" });
+    const fig = screen.getByRole("figure", { name: "Günlük kullanım (yapay zekâ birimi)" });
     expect(screen.getByTestId("bar")).toHaveAttribute("data-series", "chat,rules,explain,booking_nl,voice_stt");
     const heads = within(within(fig).getByRole("table")).getAllByRole("columnheader").map((h) => h.textContent);
     expect(heads).toEqual(["Gün", "Sohbet", "Kurallar", "Açıklama", "booking_nl", "voice_stt", "Toplam"]);

@@ -14,7 +14,7 @@ import { Alert, Field, Loading, SelectField } from "@/components/admin/kit";
 import { useBookingFormat } from "@/components/bookings/use-booking-format";
 import { Badge } from "@/components/ui/badge";
 import { BusyLabel } from "@/components/ui/busy-label";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -182,20 +182,20 @@ function ProviderStep({ presets, value, onPick }: { presets: Preset[]; value: st
       <legend className="mb-3 type-callout text-label-2">{t("email.preset.title")}</legend>
       <div role="radiogroup" className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {presets.map((p) => (
-          <Button
+          <BareButton
             key={p.id}
-                        role="radio"
+            role="radio"
             aria-checked={value === p.id}
             onClick={() => onPick(p)}
             data-testid={`mail-preset-${p.id}`}
-            className={cn("h-auto whitespace-normal flex min-h-14 flex-col items-start gap-1 rounded-xl border px-3 py-2 text-left", value === p.id ? "border-tint bg-tint-soft" : "border-hairline-strong hover:bg-fill-2")}
+            className={cn("flex min-h-14 flex-col items-start gap-1 rounded-xl border px-3 py-2 text-left", value === p.id ? "border-tint bg-tint-soft" : "border-hairline-strong hover:bg-fill-2")}
           >
             <span className="flex w-full items-center justify-between gap-2 type-headline text-label-1">
               {p.label}
               {p.abroad ? <Badge variant="outline">{t("email.preset.abroad")}</Badge> : null}
             </span>
             <span className="type-footnote text-label-3">{p.host ? `${p.host} · ${p.port}` : "—"}</span>
-          </Button>
+          </BareButton>
         ))}
       </div>
     </fieldset>

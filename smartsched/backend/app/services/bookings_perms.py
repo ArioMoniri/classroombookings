@@ -82,6 +82,12 @@ CALENDAR_PERMISSIONS: tuple[tuple[str, str], ...] = (
 AI_FACULTY_PERMISSIONS: tuple[tuple[str, str], ...] = (
     ("ai.usage_faculty", "See my faculty's AI usage and split its allocation"),
 )
+#: department secretaries (academician needs Q11, app/services/department_scope.py): the classes of the person's own
+#: departments and proposals for them, nothing else. Never implied by, and never implying, ``planning.view``.
+DEPARTMENT_PLANNING = "planning.department"
+DEPARTMENT_PERMISSIONS: tuple[tuple[str, str], ...] = (
+    (DEPARTMENT_PLANNING, "See the class requests of my own departments and propose preferences for them"),
+)
 ALL_PERMISSIONS: tuple[tuple[str, str], ...] = (
     CRBS_PERMISSIONS
     + SMARTSCHED_PERMISSIONS
@@ -89,6 +95,7 @@ ALL_PERMISSIONS: tuple[tuple[str, str], ...] = (
     + APPROVAL_FIRST_PERMISSIONS
     + CALENDAR_PERMISSIONS
     + AI_FACULTY_PERMISSIONS
+    + DEPARTMENT_PERMISSIONS
 )
 PERMISSION_NAMES: frozenset[str] = frozenset(n for n, _ in ALL_PERMISSIONS)
 
@@ -100,14 +107,14 @@ PERMISSION_TR: dict[str, str] = {
     "setup.authentication": "Oturum açma ayarları (LDAP)",
     "setup.departments": "Bölümler",
     "setup.roles": "Roller ve izinler",
-    "setup.rooms": "Salonlar, gruplar ve özel alanlar",
-    "setup.rooms_acl": "Salon erişimi",
+    "setup.rooms": "Derslikler, gruplar ve özel alanlar",
+    "setup.rooms_acl": "Derslik erişimi",
     "setup.schedules": "Ders saatleri",
     "setup.sessions": "Dönemler, tatiller ve hafta tarihleri",
     "setup.settings": "Kurum ayarları",
     "setup.timetable_weeks": "Ders haftaları",
     "setup.users": "Kullanıcılar",
-    "room.view": "Salonları ve rezervasyonlarını görme",
+    "room.view": "Derslikleri ve rezervasyonlarını görme",
     "book_single.create": "Tek seferlik: oluşturma",
     "book_single.edit_other_booking": "Tek seferlik: başkasınınkini düzenleme",
     "book_single.cancel_other_booking": "Tek seferlik: başkasınınkini iptal",
@@ -133,6 +140,7 @@ PERMISSION_TR: dict[str, str] = {
     SKIP_APPROVAL: "Onaysız doğrudan rezervasyon",
     "calendar.department_feed": "Bölüm ders takvimini dışa aktarma",
     "ai.usage_faculty": "Fakültemin yapay zekâ kullanımını görme ve paylaştırma",
+    DEPARTMENT_PLANNING: "Kendi bölümlerinin taleplerini görme ve öneri gönderme",
 }
 PERMISSION_EN: dict[str, str] = dict(ALL_PERMISSIONS)
 
@@ -142,10 +150,15 @@ def permission_text(name: str) -> dict[str, str]:
     return {"tr": PERMISSION_TR.get(name, name), "en": PERMISSION_EN.get(name, name)}
 
 
-def permission_list(names: Iterable[str]) -> dict[str, str]:
-    """Several permissions as one ``{"tr", "en"}`` text (refusals that name what is missing)."""
+def permission_list(names: Iterable[str], limit: int | None = None) -> dict[str, str]:
+    """Several permissions as one ``{"tr", "en"}`` text (refusals that name what is missing); ``limit``: the first
+    ones and how many more there are (a role such as Administrator lacks forty)."""
     items = [permission_text(n) for n in sorted(names)]
-    return {"tr": ", ".join(i["tr"] for i in items), "en": ", ".join(i["en"] for i in items)}
+    shown = items[:limit]
+    out = {"tr": ", ".join(i["tr"] for i in shown), "en": ", ".join(i["en"] for i in shown)}
+    if rest := len(items) - len(shown):
+        out = {"tr": f"{out['tr']} ve {rest} izin daha", "en": f"{out['en']} and {rest} more"}
+    return out
 
 
 GROUP_ORDER = (
@@ -215,6 +228,16 @@ ROLE_DEFAULTS: dict[str, dict[str, Any]] = {
     },
 }
 ROLE_CODES = tuple(ROLE_DEFAULTS)
+#: a ready-made custom role, created once together with its permission: afterwards an administrator may rename, edit
+#: or delete it like any custom role and it does not come back. (permission, name, description, permissions)
+COMPANION_ROLES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
+    (
+        DEPARTMENT_PLANNING,
+        "Bölüm sekreteri",
+        "Yalnızca kendi bölümlerinin taleplerini görür ve öneri gönderir",
+        (DEPARTMENT_PLANNING, "room.view"),
+    ),
+)
 
 #: display names of the built-in roles (round-1 R1-M-16 / R1-A-10, T-R1-30). The stored ``code`` and the seeded
 #: English ``name`` stay as they are (CRBS parity, imports); what a person reads is localised like the frontend's
@@ -252,6 +275,7 @@ async def ensure_permissions_and_roles(session: AsyncSession) -> dict[str, Role]
     """Idempotent seed of the permission catalogue and the four default roles (never touches custom roles;
     existing seeded roles keep admin edits, except that Administrator always holds every permission)."""
     perms = {p.name: p for p in (await session.execute(select(Permission))).scalars()}
+    known = set(perms)
     for name, desc in ALL_PERMISSIONS:
         if name not in perms:
             perms[name] = Permission(name=name, group=perm_group(name), description=desc)
@@ -270,6 +294,10 @@ async def ensure_permissions_and_roles(session: AsyncSession) -> dict[str, Role]
                 session.add(role)
                 role.permissions = [perms[n] for n in sorted(spec["permissions"])]
             roles[code] = role
+    for trigger, name, description, names in COMPANION_ROLES:
+        if trigger in known or (await session.execute(select(Role.id).where(Role.name == name))).first():
+            continue
+        session.add(Role(name=name, description=description, permissions=[perms[n] for n in names]))
     admin = roles["ADMIN"]
     have = {p.name for p in admin.permissions}
     if have != set(PERMISSION_NAMES):

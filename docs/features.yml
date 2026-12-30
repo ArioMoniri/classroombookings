@@ -92,7 +92,7 @@
   evidence: smartsched/frontend/e2e/analytics.spec.ts
   note: "/runs/compare (also from the runs list), /analytics/heatmap (rooms + instructor load, live board or one run), /exams/invigilation (pool, plans, lock / reassign, re-run, publish, roster CSV); backend tests/test_invigilation_api.py"
 
-- feature: "Structured intake through the Ingestion Council: xlsx, xls, ods, csv, tsv, json, xml and ics, read without AI, with a dry-run diff"
+- feature: "Structured intake through the Ingestion Council: xlsx, xls, ods, csv, tsv, html, json, xml and ics, read without AI, with a dry-run diff"
   area: intake
   status: done
   phase: "P19 I1-I5"

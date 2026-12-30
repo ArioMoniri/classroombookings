@@ -193,7 +193,8 @@ export function writeField(field: TemplateField, params: Params, value: unknown,
 }
 
 export function isEmptyValue(field: TemplateField, value: unknown): boolean {
-  if (field.type === "applies_to") return false; // "all classes" is a valid choice
+  // "all classes" is a valid choice, unless the rule is about some classes ("only X may use this room")
+  if (field.type === "applies_to") return field.required && (value as AppliesTo | null)?.mode === "all";
   if (value === null || value === undefined || value === "") return true;
   return Array.isArray(value) && value.length === 0;
 }

@@ -18,6 +18,8 @@ export interface ChipItem<V extends string> {
   /** the full accessible name (defaults to the visible text) */
   name?: string;
   disabled?: boolean;
+  /** looks unavailable but can be chosen (a full slot: one can wait for it) */
+  muted?: boolean;
   testId?: string;
 }
 
@@ -85,6 +87,7 @@ export function ChipRadioGroup<V extends string>({
             className={cn(
               "relative inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1 text-left whitespace-nowrap select-none outline-hidden pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--focus)",
               checked ? "bg-tint-soft font-semibold text-tint-text inset-ring-2 inset-ring-(--accent)" : "bg-fill-2 text-label-1 inset-ring inset-ring-(--hairline) hover:bg-fill-1",
+              item.muted && !checked && "bg-fill-3 text-label-2",
               item.disabled && "cursor-not-allowed bg-fill-3 text-label-3 hover:bg-fill-3",
             )}
           >

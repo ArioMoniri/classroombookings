@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ScheduleRun } from "@/lib/api/schemas";
+import { isImportBoard } from "@/components/runs/run-kinds";
 import { latestPlan, shownWeek } from "./dashboard-model";
 
 const run = (over: Partial<ScheduleRun>): ScheduleRun => ({
@@ -32,6 +33,14 @@ const board = (over: Partial<ScheduleRun>) => run({ stats: {}, prompt_text: null
 describe("dashboard plan (T-R1-39)", () => {
   it("talks about the published imported board, not 'no timetable yet'", () => {
     expect(latestPlan([board({ id: 4, kind: "EXAM" }), board({ id: 3, is_active: true })])?.id).toBe(3);
+  });
+
+  it("an imported board with findings of its check is still an imported board", () => {
+    const found = [{ code: "missing_enrolment", severity: "warning", message: "x" }] as unknown as ScheduleRun["diagnosis"];
+    const params = { source: "GRID_IMPORT" } as ScheduleRun["params"];
+    expect(isImportBoard(board({ params, diagnosis: found }))).toBe(true);
+    expect(isImportBoard(board({ params, diagnosis: found, parent_run_id: 3 }))).toBe(false); // solved again from the board
+    expect(isImportBoard(run({ params, diagnosis: found }))).toBe(false);
   });
 
   it("prefers the published run over a newer unpublished solver run, course first", () => {

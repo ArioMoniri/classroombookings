@@ -11,8 +11,10 @@ import { motion } from "motion/react";
 import { useState } from "react";
 import { BareButton } from "@/components/ui/button";
 import type { HistoryItem, HistoryTerm } from "@/lib/api/moderation";
+import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { springs, useReduce } from "@/lib/motion";
+import { serverDate } from "@/lib/server-time";
 import { dayName } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { isUnsatisfied, pairText, placeText, reasonText, requestedText } from "./moderation-model";
@@ -40,6 +42,9 @@ export function TimelineRow({ it, termId, canEdit }: { it: HistoryItem; termId: 
   const { t, locale } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const name = `${it.label}, ${pairText(it.verdict_text, lang)}`;
+  // the day in Istanbul with its year: the page spans terms (#226)
+  const day = (iso: string | null | undefined) => (iso ? new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeZone: "Europe/Istanbul" }).format(serverDate(iso)) : null);
+  const recorded = day(it.recorded_at);
   return (
     <li aria-label={name} className="flex flex-col gap-0.5 border-b border-hairline py-2 last:border-b-0" data-testid="timeline-row" data-verdict={it.verdict}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -75,13 +80,14 @@ export function TimelineRow({ it, termId, canEdit }: { it: HistoryItem; termId: 
           {it.teacher_preferences.map((w) => (
             <li key={w.id} className="flex flex-wrap items-center gap-1.5 type-footnote text-label-2">
               <WishStatusBadge status={w.status} />
-              <span className="min-w-0">{pairText(w.text, lang)}{w.status === "rejected" && w.reason ? ` · ${t("moderation.review.decidedReason", { reason: w.reason })}` : ""}</span>
+              <span className="min-w-0">{pairText(w.text, lang)}{w.status === "rejected" && w.reason ? ` · ${t("moderation.review.decidedReason", { reason: w.reason })}` : ""}{w.submitted_at ? ` · ${t("moderation.wish.submittedAt", { date: day(w.submitted_at) ?? "" })}` : ""}</span>
             </li>
           ))}
         </ul>
       ) : null}
       <p className="type-caption text-label-3">
         {it.raw.row ? t("moderation.provenance", { row: it.raw.row }) : t("moderation.manual")}
+        {recorded ? ` · ${t("moderation.timeline.recorded", { date: recorded })}` : ""}
         {it.planner_edits.length ? ` · ${t("moderation.timeline.edits", { n: it.planner_edits.length })}` : ""}
       </p>
     </li>

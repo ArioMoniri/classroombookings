@@ -33,6 +33,7 @@ def test_audit_steps_run_both_audits_and_never_fail(tmp_path: Path) -> None:
         runs = [c for c in (sub / "docker.log").read_text().splitlines() if c.startswith("run ")]
         assert any("pip-audit --no-deps -r smartsched/backend/requirements.lock" in c for c in runs), runs
         assert any("npm audit --omit=dev" in c for c in runs), runs
+        assert any("python -I scripts/security/sbom.py --out /w/sbom" in c for c in runs), runs
         assert "report only" in r.stdout
         if fail:
             assert "did not complete" in r.stdout

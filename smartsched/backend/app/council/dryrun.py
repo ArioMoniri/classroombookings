@@ -21,7 +21,9 @@ same counts (``result.changes``), so a dry-run and the commit that follows can b
 
 ``result`` keeps the commit's term, files and counts, and ``baseline_run`` (app/council/baseline.py): the run the
 schedule maps would go to (``run_id``; ``null`` with ``run_created`` when a new baseline run would be made), its
-create / update / unchanged / linked counts, or ``skipped`` with ``baseline.mode = skip``.
+create / update / unchanged / linked counts, or ``skipped`` with ``baseline.mode = skip``; and ``calendar``: the
+holidays the commit would add, those already there, those it would leave out and why, and the rows it only counts
+(:mod:`app.council.holidays`).
 """
 
 from __future__ import annotations
@@ -52,7 +54,9 @@ IGNORED = frozenset(
     }
 )
 #: columns that change on every import without changing the content (a re-keyed row is not an update)
-META = frozenset({"source_key", "source_row_index", "parse_warnings", "source_row", "updated_at", "created_at"})
+META = frozenset(
+    {"source_key", "source_row_index", "parse_warnings", "source_row", "source_ref", "updated_at", "created_at"}
+)
 _KEYS = ("source_key", "code", "canonical_name", "label", "full_name", "name", "key")
 
 
@@ -210,7 +214,7 @@ def summarize(rec: ChangeRecorder, result: dict[str, Any], on_conflict: str) -> 
     for r in rows:
         if r["change"] == "conflict":
             r["conflicts"] = [
-                {kk: c.get(kk) for kk in ("field", "planner", "file", "previous_import", "resolution")}
+                {kk: c.get(kk) for kk in ("field", "planner", "file", "previous_import", "resolution", "choice")}
                 for c in conflicts
                 if (_entity_of_conflict(c), c.get("id")) == (r["entity"], r["id"])
             ]
@@ -260,6 +264,7 @@ async def dry_run(session_factory: Any, job_id: int, **kwargs: Any) -> dict[str,
         "notes",
         "constraints_created",
         "baseline_run",
+        "calendar",
     )
     out = {k: result.get(k) for k in keep}
     base = out.get("baseline_run")

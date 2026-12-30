@@ -90,7 +90,7 @@ export const NAV_HUBS: NavHub[] = [
   // HX-10: a faculty's AI quota managers (ai.usage_faculty); administrators have it under /admin/ai › Limitler
   { id: "ai-usage", href: "/ai/faculty", labelKey: "nav.hub.aiUsage", icon: PieChart, permission: "ai.usage_faculty", hideWith: "planning.admin" },
   // T-R1-06: "g t" opens Taleplerim for an academician and Çizelge for a planner (hideWith keeps the two apart)
-  { id: "my-requests", href: "/moderation/me", labelKey: "crbs.nav.myRequests", icon: ClipboardList, key: "t", permission: BOOK, hideWith: "planning.view" },
+  { id: "my-requests", href: "/moderation/me", labelKey: "crbs.nav.myRequests", icon: ClipboardList, key: "t", permission: [...BOOK, "planning.department"], hideWith: "planning.view" },
   // PER-F09: the academician's own classes in one week; the shell drops it while GET /me/classes/week says not linked
   { id: "my-classes", href: "/my-classes", labelKey: "myClasses.title", icon: CalendarDays, permission: BOOK, hideWith: "planning.view" },
   // weekly for anyone who books (a users-only admin has the grid; the page itself is open to every signed-in user)
@@ -188,10 +188,12 @@ export function visibleNavGroups(can: Can, opts: NavOptions = {}): NavGroup[] {
 /** every visible row in order (hubs and children), for ⌘K and the g-key shortcuts */
 export const visibleNavItems = (can: Can, opts?: NavOptions): NavItem[] => visibleNavGroups(can, opts).flatMap((g) => g.items).filter((item, at, all) => all.findIndex((x) => x.href === item.href) === at);
 
-/** The home for a user: planners /dashboard, anyone who may book /reserve, otherwise the bookings grid (§3.1). */
+/** The home for a user: planners /dashboard, anyone who may book /reserve, a secretary the department's requests, otherwise the bookings grid (§3.1). */
 export function homeHref(can: Can): string {
   if (can("planning.view")) return "/dashboard";
   if (can("book_single.create")) return "/reserve";
+  // a department secretary who does not book rooms: the department's requests
+  if (can("planning.department")) return "/moderation/me";
   return "/bookings";
 }
 

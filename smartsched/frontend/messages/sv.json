@@ -30,6 +30,9 @@
     "classes": {
       "col": {
         "weeks": "Veckor"
+      },
+      "change": {
+        "weeks": "Veckor"
       }
     },
     "mapping": {
@@ -71,7 +74,8 @@
       "miniMonth": "Månad"
     },
     "move": {
-      "day": "Dag"
+      "day": "Dag",
+      "onlyWeek": "Vecka"
     },
     "scrubber": "Vecka"
   },
@@ -81,6 +85,12 @@
     },
     "col": {
       "weeks": "Veckor"
+    },
+    "history": {
+      "field": {
+        "day": "Dag",
+        "weeks": "Veckor"
+      }
     }
   },
   "roomsV2": {
@@ -102,7 +112,10 @@
     },
     "audit": {
       "f": {
-        "days": "Dagar"
+        "days": "Dagar",
+        "day": "Dag",
+        "minutes": "Minuter",
+        "weeks": "Veckor"
       }
     }
   },

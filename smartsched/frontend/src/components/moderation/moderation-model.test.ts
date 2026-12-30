@@ -37,6 +37,7 @@ const place = (over: Partial<Place> = {}): Place => ({ day: 2, start_period: 4, 
 
 /** PHAR 114 §2 (Bahar R1156): asked A 306 + C 602 on Tuesday P4–P5, not placed (real row, moderation spec §0) */
 const phar114 = (over: Partial<Matching> = {}): Matching => ({
+  joint: null,
   request_id: 1156,
   section_id: 77,
   term_id: 1,
@@ -144,7 +145,7 @@ describe("moderation model", () => {
       { request_id: 404, label: "SOS 404 §1", in_scope: false, instructor_ids: [6], from: place({ rooms: ["C 602"] }), to: place({ rooms: ["C 501"] }), causes: [] },
     ],
     newly_placed: [{ request_id: 1156, label: "PHAR 114 §2", in_scope: true, instructor_ids: [9], to: place() }],
-    unplaceable: [{ request_id: 9, label: "ENG 106", in_scope: false, instructor_ids: [9], was_placed: false, from: null, reason: { code: "no_room", text: { tr: "Bu saatte 70 kişilik boş oda yok", en: "No free room for 70 at this time" }, culprits: [], policy_step: null } }],
+    unplaceable: [{ request_id: 9, label: "ENG 106", in_scope: false, instructor_ids: [9], was_placed: false, from: null, reason: { code: "no_room", text: { tr: "Bu saatte 70 kişilik boş derslik yok", en: "No free room for 70 at this time" }, culprits: [], policy_step: null } }],
     affected_instructor_ids: [5, 6, 9],
     waived_rules: [],
     diagnosis: [],
@@ -159,7 +160,7 @@ describe("moderation model", () => {
     ]);
     expect(g.moved[0]!.reason).toContain("PHAR 114 §2 dersliği aldığı için");
     expect(g.newly_placed[0]).toMatchObject({ label: "PHAR 114 §2", before: "—", reason: "Değiştirilen talep" });
-    expect(g.unplaceable[0]).toMatchObject({ label: "ENG 106", after: "—", reason: "Bu saatte 70 kişilik boş oda yok" });
+    expect(g.unplaceable[0]).toMatchObject({ label: "ENG 106", after: "—", reason: "Bu saatte 70 kişilik boş derslik yok" });
   });
 
   it("publishes only a finished, unpublished preview; edits only on a draft child", () => {
@@ -218,9 +219,12 @@ describe("moderation model", () => {
     expect(unsatisfiedStreak([term(["satisfied"]), term(["unplaced"])])).toBe(0);
   });
 
-  it("reads the publish guard's 409 reasons verbatim (and the scope-reduction variant)", () => {
-    const guard = new HttpError(409, "409", { detail: { message: "run cannot be published", issues: ["run 21 breaks hard rules (hard score 98); fix or re-solve before publishing"] } });
-    expect(refusal(guard, "tr")).toEqual({ message: "run cannot be published", issues: ["run 21 breaks hard rules (hard score 98); fix or re-solve before publishing"], scopeReduction: false });
+  it("reads the publish guard's 409 reasons in the page's language (and the scope-reduction variant)", () => {
+    const issues = ["run 21 breaks hard rules (hard score 98); fix or re-solve before publishing"];
+    const issues_tr = ["Kesin kuralları bozuyor; önce düzeltin ya da yeniden çözün."];
+    const guard = new HttpError(409, "409", { detail: { message: "run cannot be published", message_tr: "Bu çalıştırma yayımlanamaz.", issues, issues_tr } });
+    expect(refusal(guard, "tr")).toEqual({ message: "Bu çalıştırma yayımlanamaz.", issues: issues_tr, scopeReduction: false });
+    expect(refusal(guard, "en")).toEqual({ message: "run cannot be published", issues, scopeReduction: false });
     const scope = new HttpError(409, "409", { detail: { code: "scope_reduction", message: "run 21 covers weeks [3] only", message_tr: "#21 yalnız 3. haftaları kapsıyor", active: {}, new: {} } });
     expect(refusal(scope, "tr")).toMatchObject({ message: "#21 yalnız 3. haftaları kapsıyor", scopeReduction: true });
     expect(refusal(new HttpError(422, "a repair names the changed requests", "a repair names the changed requests"), "en").message).toBe("a repair names the changed requests");

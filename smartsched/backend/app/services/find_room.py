@@ -34,16 +34,19 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.importers import normalize as n
-from app.models import Booking, BookingPeriod, Building, Program, User
+from app.models import Booking, Building, Program, User
 from app.models.booking import BOOKED
 from app.models.catalog import Room
 from app.services import bookings as bsvc
+from app.services import room_needs
 from app.services import rooms_features as feat
-from app.services.bookings_calendar import CalendarError, TermInfo, applied_schedule, date_infos, resolve_term
+from app.services.bookable import Bookable, Closed, calendar_label, rule_words
+from app.services.booking_policies import DAY_EN, DAY_TR, PolicyIndex, Violation
+from app.services.bookings_calendar import CalendarError, TermInfo, applied_schedule, resolve_term
 from app.services.bookings_collation import tr_sort_key
 from app.services.bookings_perms import Access
 from app.services.calendar import date_for
@@ -51,8 +54,6 @@ from app.services.calendar import date_for
 MAX_DATES = 120
 SURPLUS_PENALTY = 0.15
 BUILDING_BONUS = 0.2
-DAY_TR = {1: "Pazartesi", 2: "Salı", 3: "Çarşamba", 4: "Perşembe", 5: "Cuma", 6: "Cumartesi", 7: "Pazar"}
-DAY_EN = {1: "Monday", 2: "Tuesday", 3: "Wednesday", 4: "Thursday", 5: "Friday", 6: "Saturday", 7: "Sunday"}
 
 
 class FindError(Exception):
@@ -110,6 +111,7 @@ class FindQuery:
     flex_periods: int = 2
     other_days: bool = False
     limit: int = 50
+    usual: bool = False  # W3E-15: name the caller's usual rooms among the free ones
 
 
 def _reason(tr: str, en: str) -> dict[str, str]:
@@ -269,6 +271,33 @@ def _tags_from_words(words: list[str]) -> set[str]:
     return out
 
 
+USUAL_ROOMS = 3
+USUAL_DAYS = 365
+USUAL_MIN = 2  # one booking is not a habit
+
+
+async def usual_rooms(session: AsyncSession, access: Access, today: date) -> list[int]:
+    """W3E-15 "Genellikle kullandığınız": the rooms the caller books most, most used first. Read from the caller's own
+    live bookings only (``user_id``, stated here because the RLS policy on ``bookings`` lets every booking-module member
+    read all rows, docs/SECURITY.md §4). A use is a day, so the periods of one session count once; ties go to the room
+    used last. The caller still has to check that a room is visible and free: :func:`find_rooms` does."""
+    if access.user_id is None:
+        return []
+    uses = func.count(func.distinct(Booking.date))
+    q = (
+        select(Booking.room_id)
+        .where(
+            Booking.user_id == access.user_id,
+            Booking.status == BOOKED,
+            Booking.date >= today - timedelta(days=USUAL_DAYS),
+        )
+        .group_by(Booking.room_id)
+        .having(uses >= USUAL_MIN)
+        .order_by(uses.desc(), func.max(Booking.date).desc(), Booking.room_id)
+    )
+    return list((await session.execute(q)).scalars())
+
+
 async def _usual_building(session: AsyncSession, access: Access, today: date) -> str | None:
     since = datetime.combine(today - timedelta(days=90), time())
     q = (
@@ -297,7 +326,7 @@ class _Cand:
     building: str | None
     cap: int
     static: str | None = None  # capacity_unknown | too_small | feature_missing
-    missing: list[str] = field(default_factory=list)
+    missing: list[tuple[str, str]] = field(default_factory=list)  # (TR, EN) names, never a tag code
     short_pct: float = 0.0
 
 
@@ -331,61 +360,34 @@ def _free_on(occ: list[bsvc.Held], s: int, e: int) -> bsvc.Held | None:
     return next((h for h in occ if h.overlaps(s, e)), None)
 
 
-async def _busy_label(session: AsyncSession, access: Access, held: bsvc.Held, room: Room) -> str:
+async def _busy_label(session: AsyncSession, access: Access, held: bsvc.Held, room: Room) -> dict[str, str]:
+    """What holds the room, as a TR/EN pair like the reasons (a course code or a person's name is the same in both)."""
     if held.kind != "booking":
-        return held.label or ("Ders" if held.kind == "timetable" else "Blok")
+        if held.label:
+            return _reason(held.label, held.label)
+        return _reason("Ders", "Class") if held.kind == "timetable" else _reason("Blok", "Block")
     b = await session.get(Booking, held.ref_id)
     if b is None:
-        return "Rezervasyon"
-    parts = ["Rezervasyon" if b.status == BOOKED else "Onay bekleyen talep"]
+        return _reason("Rezervasyon", "Booking")
+    what = (
+        _reason("Rezervasyon", "Booking") if b.status == BOOKED else _reason("Onay bekleyen talep", "Pending request")
+    )
+    who: list[str] = []
     if bsvc.can_view_user(access, b, room):
         u = await session.get(User, b.user_id) if b.user_id else None
         if u is not None:
-            parts.append(u.full_name or u.username or u.email or "")
+            who.append(u.full_name or u.username or u.email or "")
         if b.department_id:
             dep = await session.get(Program, b.department_id)
             if dep is not None:
-                parts.append(dep.name)
-    return " · ".join(p for p in parts if p)
+                who.append(dep.name)
+    return {lang: " · ".join(p for p in (word, *who) if p) for lang, word in what.items()}
 
 
-class _SlotPeriods:
-    """Booking period ids of a slot in a room: the room's applied schedule (per room group, cached), its bookable
-    periods offered that weekday that lie inside ``start..end`` on the 18-period grid."""
-
-    def __init__(self, session: AsyncSession, info: TermInfo) -> None:
-        self.session, self.info = session, info
-        self._schedule: dict[int | None, int | None] = {}
-        self._periods: dict[int, list[BookingPeriod]] = {}
-
-    async def ids(self, room: Room, d: date, start: int, end: int) -> list[int]:
-        group = room.room_group_id
-        if group not in self._schedule:
-            sch = await applied_schedule(self.session, self.info, room)
-            self._schedule[group] = sch.id if sch is not None else None
-        sid = self._schedule[group]
-        if sid is None:
-            return []
-        if sid not in self._periods:
-            q = select(BookingPeriod).where(BookingPeriod.schedule_id == sid)
-            self._periods[sid] = sorted(
-                (await self.session.execute(q)).scalars(), key=lambda p: (p.start_period, p.end_period, p.id)
-            )
-        wd = d.isoweekday()
-        return [
-            p.id
-            for p in self._periods[sid]
-            if p.bookable and wd in (p.days or []) and start <= p.start_period and p.end_period <= end
-        ]
-
-    async def days(self, room: Room) -> set[int] | None:
-        """BUG-01: the ISO weekdays the room's applied schedule offers a bookable period on (CRBS shows no column for
-        the others: a Monday-Friday schedule closes Saturday and Sunday); ``None`` when the room has no schedule or
-        its schedule no bookable period (nothing to tell, the booking check refuses it anyway)."""
-        await self.ids(room, date.min, 0, -1)  # loads (and caches) the room's schedule and periods
-        sid = self._schedule[room.room_group_id]
-        offered = {int(x) for p in self._periods.get(sid or -1, []) if p.bookable for x in (p.days or [])}
-        return offered or None
+async def _period_ids(may: Bookable, room: Room, d: date, start: int, end: int) -> list[int]:
+    """Booking period ids of a slot in a room: the bookable periods its applied schedule offers that weekday that lie
+    inside ``start..end`` on the 18-period grid."""
+    return [p.id for p in await may.periods(room, d) if start <= p.start_period and p.end_period <= end]
 
 
 async def slot_period_ids(session: AsyncSession, info: TermInfo, room: Room, d: date, start: str | int) -> list[int]:
@@ -393,7 +395,12 @@ async def slot_period_ids(session: AsyncSession, info: TermInfo, room: Room, d: 
     number; one grid period, as :func:`find_rooms` without an end), in grid order. The helper's ``create_booking``
     resolves a clock time with it (HB-17 P1). Raises :class:`FindError` for a time outside the teaching day."""
     s0, _last, dur = resolve_periods(FindQuery(dates=[d], start=start))
-    return await _SlotPeriods(session, info).ids(room, d, s0, s0 + dur - 1)
+    schedule = await applied_schedule(session, info, room)
+    return [
+        p.id
+        for p in sorted(schedule.periods if schedule else [], key=lambda p: (p.start_period, p.end_period, p.id))
+        if p.bookable and d.isoweekday() in (p.days or []) and s0 <= p.start_period and p.end_period <= s0 + dur - 1
+    ]
 
 
 def _calendar_refusal(exc: CalendarError) -> FindError:
@@ -461,7 +468,6 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
         except CalendarError as exc:
             raise _calendar_refusal(exc) from exc
     s0, s1, dur = resolve_periods(q)
-    dinfos = await date_infos(session, info, dates)
 
     # candidates: rooms the caller may view (role or ACL), bookable, CRBS ungrouped rule, filters
     rooms = await bsvc.visible_rooms(session, access, q.room_group_id)
@@ -470,29 +476,26 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
 
     faculty_hidden = await room_faculty.restricted_room_ids(session, access, rooms)
     rooms = [r for r in rooms if r.id not in faculty_hidden]
-    # BUG-01: a weekday none of the rooms' schedules offers (Sunday on a Monday-Friday schedule) is a closed day, like
-    # a holiday: no slot, no "Boş" room, a reason in the closed dates (the booking check refuses it as "closed_day")
-    slot_periods = _SlotPeriods(session, info)
-    room_days = {r.id: await slot_periods.days(r) for r in rooms}
-    offered = {wd for ds in room_days.values() if ds for wd in ds}
-    why_closed: dict[date, str | None] = {
-        d: dinfos[d].reason
-        if not dinfos[d].open
-        else ("closed_day" if offered and d.isoweekday() not in offered else None)
-        for d in dates
-    }
+    # what can be booked is one answer for every screen (app.services.bookable): the calendar, BUG-01 a weekday none of
+    # the rooms' schedules offers (Sunday on a Monday-Friday schedule), #276 a day a rule closes from morning to night
+    # (a blackout). A closed day has no slot, no "Boş" room and a reason in the closed dates
+    today_ = await bsvc.today(session)
+    may = Bookable(session, access, info, await PolicyIndex.load(session), today_, faculty_hidden)
+    room_days = {r.id: await may.weekdays(r) for r in rooms}
+    why_closed = {d: await may.day(d, rooms) for d in dates}
     open_dates = [d for d in dates if why_closed[d] is None]
     closed = [
         {
             "date": d.isoformat(),
-            "reason": why_closed[d],
-            "holiday": dinfos[d].holiday,
-            "label": closed_label(d, why_closed[d], dinfos[d].holiday),
+            "reason": c.reason,
+            "holiday": c.name if c.reason == "holiday" else None,
+            "label": c.label,
         }
-        for d in dates
-        if why_closed[d] is not None
+        for d, c in why_closed.items()
+        if c is not None
     ]
     bcodes = {b.id: b.code for b in (await session.execute(select(Building))).scalars()}
+    rooms_all = rooms
     if q.buildings:
         wanted_b = await _building_codes(session, q.buildings)
         rooms = [r for r in rooms if bcodes.get(r.building_id or 0, r.code[:1]) in wanted_b]
@@ -500,7 +503,7 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
     if q.preferred_building:
         preferred = next(iter(await _building_codes(session, [q.preferred_building])))
     else:
-        preferred = await _usual_building(session, access, await bsvc.today(session))
+        preferred = await _usual_building(session, access, today_)
     fields = await feat.catalogue(session)
     try:
         crit = [feat.criterion(fields, fr.field, fr.op, fr.value) for fr in q.features]
@@ -509,7 +512,7 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
     tags = _tags_from_words(q.tags)
     tags |= _tags_named_in(q.text)  # A-11: "PC" in the search text asks for PC rooms (no "not asked for" penalty)
     # R3-A-01: a feature chip asks for its source tag too ("Bilgisayar laboratuvarı" = PC), so the labs it finds are
-    # not marked "PC özellikli oda; istenmedi" nor ranked lower
+    # not marked "PC özellikli derslik; istenmedi" nor ranked lower
     tags |= {str(c.field.solver_tag) for c in crit if c.field.solver_tag and c.op == "eq" and c.value is True}
     vals = await feat.room_values(session, rooms, fields)
     if q.text:
@@ -523,12 +526,13 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
         rooms = [r for r in rooms if all(w in hay(r) for w in words)]
 
     exam = q.purpose == "exam"
+    needs = await room_needs.labels(session)  # persona A-10: the reasons name a feature, never its tag
     cands: list[_Cand] = []
     for r in rooms:
         cap = (r.exam_capacity if exam else r.capacity) or 0
         c = _Cand(r, bcodes.get(r.building_id or 0, r.code[:1]), cap)
-        missing = [cr.label() for cr in crit if not feat.matches(cr, vals[r.id].get(cr.field.id))]
-        missing += [t for t in sorted(tags) if t not in (r.tags or [])]
+        missing = [(cr.label(), cr.label()) for cr in crit if not feat.matches(cr, vals[r.id].get(cr.field.id))]
+        missing += [feat.tag_text(t, needs) for t in sorted(tags) if t not in (r.tags or [])]
         c.missing = missing
         if missing:
             c.static = "feature_missing"
@@ -558,10 +562,6 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
         return [*bocc.get((rid, d), []), *tocc.get((rid, d), [])]
 
     rules = await approvals.RulesIndex.load(session)
-    from app.services.booking_policies import PolicyIndex
-
-    policies = await PolicyIndex.load(session)
-    today_ = await bsvc.today(session)
 
     def scan(c: _Cand, ds: list[date], first_s: int, last_s: int) -> tuple[int | None, dict[date, bsvc.Held | None]]:
         """Earliest start in [first_s, last_s] free on the most dates (all, ideally)."""
@@ -578,6 +578,8 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
 
     results: list[dict[str, Any]] = []
     free_count = 0
+    waitable = False
+    refused: list[Violation] = []
     for c in cands:
         r = c.room
         mode = await rules.mode_for(session, access, r, info.term.id)
@@ -586,30 +588,35 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
         ropen = [d for d in open_dates if rdays is None or d.isoweekday() in rdays]
         start, per = scan(c, ropen, s0, s1) if ropen else (s0, {})
         start = start or s0
-        # P8 booking policies + exam-period mode on the free dates: refused ("policy") or request-only
-        policy_hit = None
+        # P8 booking policies + exam-period mode, on every date: a rule refuses the time whoever holds the room now
+        # (#277: a taken room under quiet hours never becomes free for this person), or makes it request-only
+        ruled: dict[date, Violation] = {}
+        asks: Violation | None = None
         if not c.static and mode in ("book", "request"):
             t0_, t1_ = n.PERIODS[start - 1].start, n.PERIODS[start + dur - 2].end
-            for d_ in [d_ for d_, h_ in per.items() if h_ is None]:
-                found = await policies.static_violations(session, access, r, info.term.id, d_, t0_, t1_, today_)
-                if found:
-                    policy_hit = next((v for v in found if v.effect == "refuse"), found[0])
-                    break
-            if policy_hit is not None and policy_hit.effect == "request":
+            for d_, h_ in per.items():
+                found = await may.rules(r, d_, t0_, t1_)
+                no = next((v for v in found if v.effect == "refuse"), None)
+                if no is not None:
+                    ruled[d_] = no
+                elif found and h_ is None:
+                    asks = asks or found[0]
+            if asks is not None:
                 mode = "request"
-        busy_n = sum(1 for h in per.values() if h is not None)
-        free_n = len(per) - busy_n
+        policy_hit = next(iter(ruled.values()), asks)
+        busy_n = sum(1 for d_, h in per.items() if h is not None and d_ not in ruled)
+        free_n = len(per) - busy_n - len(ruled)
         mine_n = sum(1 for h in per.values() if own_hold(h))
         if c.static:
             status = c.static
-        elif mine_n and mine_n == busy_n:
+        elif mine_n and mine_n == sum(1 for h in per.values() if h is not None):
             # T-R1-14 (R1-A-06): the caller's own open request holds the slot: "Talebiniz bekliyor", not "just taken"
             status = "mine_pending"
-        elif policy_hit is not None and policy_hit.effect == "refuse":
-            status = "policy"
         elif not ropen:
             status = "closed"
-        elif busy_n == 0:
+        elif len(ruled) == len(per):
+            status = "policy"
+        elif busy_n == 0 and not ruled:
             status = "requestable" if mode == "request" else "free"
         elif free_n == 0:
             status = "busy"
@@ -632,10 +639,11 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
         surplus = sorted(str(t) for t in (r.tags or []) if str(t) not in tags)
         if surplus:
             score += SURPLUS_PENALTY * len(surplus)
+            named = [feat.tag_text(t, needs) for t in surplus]
             reasons.append(
                 _reason(
-                    f"{', '.join(surplus)} özellikli oda; istenmedi, sona alındı",
-                    f"{', '.join(surplus)} room not asked for; ranked lower",
+                    f"Özel derslik ({', '.join(tr for tr, _ in named)}): istenmedi, sona alındı",
+                    f"Special room ({', '.join(en for _, en in named)}): not asked for, ranked lower",
                 )
             )
         if preferred and c.building == preferred:
@@ -648,7 +656,12 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
         elif status == "capacity_unknown":
             reasons.insert(0, _reason("Kapasite bilinmiyor", "Capacity unknown"))
         elif status == "feature_missing":
-            reasons.insert(0, _reason("Eksik: " + ", ".join(c.missing), "Missing: " + ", ".join(c.missing)))
+            reasons.insert(
+                0,
+                _reason(
+                    "Eksik: " + ", ".join(tr for tr, _ in c.missing), "Missing: " + ", ".join(en for _, en in c.missing)
+                ),
+            )
         elif status == "policy" and policy_hit is not None:
             reasons.insert(0, _reason(policy_hit.message_tr, policy_hit.message_en))
         elif status == "requestable" and policy_hit is not None:
@@ -659,7 +672,8 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
             reasons.insert(0, _reason(f"{free_n}/{len(per)} tarih boş", f"free on {free_n} of {len(per)} dates"))
         elif status == "closed":
             d_closed = next((d for d in dates if why_closed[d] is not None or d not in ropen), dates[0])
-            lab = closed_label(d_closed, why_closed[d_closed] or "closed_day", dinfos[d_closed].holiday)
+            shut = why_closed[d_closed]
+            lab = shut.label if shut is not None else calendar_label(d_closed, "closed_day")
             reasons.insert(0, _reason(lab["tr"], lab["en"]))
         elif status == "mine_pending":
             reasons.insert(
@@ -669,12 +683,12 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
                     "Your request is waiting: the slot is yours until the approvers decide",
                 ),
             )
-        busy_with = None
-        if status in ("busy", "partial"):
-            first_held = next(h for h in per.values() if h is not None)
+        busy_with: dict[str, str] | None = None
+        first_held = next((h for d_, h in per.items() if h is not None and d_ not in ruled), None)
+        if status in ("busy", "partial") and first_held is not None:
             busy_with = await _busy_label(session, access, first_held, r)
             if status == "busy":
-                reasons.insert(0, _reason(f"Dolu: {busy_with}", f"Busy: {busy_with}"))
+                reasons.insert(0, _reason(f"Dolu: {busy_with['tr']}", f"Busy: {busy_with['en']}"))
         item: dict[str, Any] = {
             "room_id": r.id,
             "code": r.code,
@@ -690,21 +704,29 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
             "end_period": start + dur - 1,
             "reason": reasons[0] if reasons else _reason("Uygun", "Fits"),
             "reasons": reasons,
-            "busy_with": busy_with,
+            "busy_with": busy_with["tr"] if busy_with else None,
+            "busy_label": busy_with,
             "fit": {"waste_pct": round(waste * 100) if waste is not None else None, "score": round(score, 4)},
             "free_dates": free_n,
             "open_dates": len(per),
+            "policy": policy_hit.as_dict() if policy_hit is not None and status in ("policy", "requestable") else None,
             "pos": r.pos or 0,
         }
         if len(dates) > 1:
             item["per_date"] = [
-                {"date": d.isoformat(), "status": "closed", "reason": why_closed[d] or "closed_day"}
+                {"date": d.isoformat(), "status": "closed", "reason": _reason_of(why_closed[d])}
                 if d not in per
+                else {"date": d.isoformat(), "status": "closed", "reason": ruled[d].rule}
+                if d in ruled
                 else {"date": d.isoformat(), "status": "free" if per[d] is None else "busy"}
                 for d in dates
             ]
         if status in ("free", "requestable"):
             free_count += 1
+        # #277: somebody else holds it, and the person could take it if that ended: only then is waiting of any use
+        waitable = waitable or (status == "busy" and mode != "none")
+        if status == "policy" and policy_hit is not None:
+            refused.append(policy_hit)
         results.append(item)
 
     rank = {
@@ -730,6 +752,10 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
             key=lambda x: (-x["capacity"], x["pos"], tr_sort_key(x["name"])),
         )[:LARGEST_N]
     ]
+    # FL-R14 (academician, friction): an exam search says how many rooms it left out for their exam seats, and why
+    unfit = Counter(x["status"] for x in results)
+    left_out = {"too_small": unfit["too_small"], "no_exam_capacity": unfit["capacity_unknown"]} if exam else None
+    blocked = _blocked(refused) if open_dates and free_count == 0 else None
     if not q.include_busy:
         kept = [x for x in results if x["status"] in ("free", "requestable", "partial", "mine_pending")]
         if free_count == 0 and q.headcount > 0:
@@ -739,23 +765,28 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
 
     alternatives: list[dict[str, Any]] = []
     if free_count < 3 and open_dates:
-        alternatives = await _alternatives(
-            session, access, q, cands, open_dates, s0, s1, dur, holders, rules, info, room_days=room_days
-        )
+        alternatives = await _alternatives(may, q, cands, open_dates, s0, s1, dur, holders, rooms, room_days=room_days)
     for x in results:
         x.pop("pos", None)
-    results = results[: max(1, q.limit)]
+    # W3E-15: the caller's usual rooms that are free for this very search (so visible, big enough, with the features
+    # asked for, and bookable or requestable); they stay in the list even when many rooms fit better
+    usual: list[int] = []
+    if q.usual:
+        ready = {x["room_id"] for x in results if x["status"] in ("free", "requestable") and x["action"] != "none"}
+        usual = [rid for rid in await usual_rooms(session, access, today_) if rid in ready][:USUAL_ROOMS]
+    cut = max(1, q.limit)
+    results = results[:cut] + [x for x in results[cut:] if x["room_id"] in usual]
     by_id = {c.room.id: c.room for c in cands}
     for x in results:
         free_on = [d for d in open_dates if not x.get("per_date")] or [
             date.fromisoformat(p["date"]) for p in x.get("per_date") or [] if p["status"] == "free"
         ]  # BUG-01: a single closed date has no per_date (was a KeyError, a 500 on "Dolu olanları da göster")
         d_ = (free_on or open_dates or dates)[0]
-        x["period_ids"] = await slot_periods.ids(by_id[x["room_id"]], d_, x["start_period"], x["end_period"])
+        x["period_ids"] = await _period_ids(may, by_id[x["room_id"]], d_, x["start_period"], x["end_period"])
         x["period_id"] = x["period_ids"][0] if x["period_ids"] else None
     for a in alternatives:
-        a["period_ids"] = await slot_periods.ids(
-            by_id[a["room_id"]], date.fromisoformat(a["dates"][0]), a["start_period"], a["end_period"]
+        a["period_ids"] = await _period_ids(
+            may, by_id[a["room_id"]], date.fromisoformat(a["dates"][0]), a["start_period"], a["end_period"]
         )
         a["period_id"] = a["period_ids"][0] if a["period_ids"] else None
     if ledger:
@@ -769,28 +800,54 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
         "duration_periods": dur,
         "time": {"start": f"{n.PERIODS[s0 - 1].start:%H:%M}", "end": f"{n.PERIODS[s1 + dur - 2].end:%H:%M}"},
         "closed_dates": closed,
+        #: #276: every searched date is closed: the next day one can book on
+        "next_open": (await _next_open(may, dates, rooms_all)) if not open_dates else None,
+        #: #277: the booking rule behind an answer without a free room ({tr, en, rule, rooms}), else null
+        "blocked": blocked,
+        #: a full slot can be waited for: a room is taken that the person could book or request once it is free
+        "waitable": waitable,
         "preferred_building": preferred,
         "summary": {
             "rooms": len(results),
             "free": free_count,
             "dates": len(dates),
             "open_dates": len(open_dates),
-            "text_tr": f"{free_count} boş oda · {len(open_dates)}/{len(dates)} tarih açık",
+            "text_tr": f"{free_count} boş derslik · {len(open_dates)}/{len(dates)} tarih açık",
             "text_en": f"{free_count} free rooms · {len(open_dates)}/{len(dates)} dates open",
             #: rooms left out because another faculty owns them (room_faculty)
             "faculty_hidden": len(faculty_hidden),
+            #: exam search: rooms with too few exam seats / with no exam capacity on record (null for teaching)
+            "left_out": left_out,
         },
         "results": results,
         "alternatives": alternatives,
         #: FLT #37: the largest rooms that are too small for the head count (capacity descending), for the hint
         "largest": largest,
+        #: W3E-15: up to three of the caller's usual rooms that are free now, most used first (only when asked for)
+        "usual": usual,
         "timing_ms": round((_time.perf_counter() - t0) * 1000, 1),
     }
 
 
+def _reason_of(c: Closed | None) -> str:
+    return c.reason if c is not None else "closed_day"
+
+
+def _blocked(refused: list[Violation]) -> dict[str, Any] | None:
+    """The rule that refuses the most rooms of the answer, with how many."""
+    if not refused:
+        return None
+    (words, rooms), *_rest = Counter((v.rule, *rule_words(v)) for v in refused).most_common(1)
+    return {"rule": words[0], "tr": words[1], "en": words[2], "rooms": rooms}
+
+
+async def _next_open(may: Bookable, dates: list[date], rooms: list[Room]) -> str | None:
+    d = await may.next_open(dates[-1], rooms)
+    return d.isoformat() if d is not None else None
+
+
 async def _alternatives(
-    session: AsyncSession,
-    access: Access,
+    may: Bookable,
     q: FindQuery,
     cands: list[_Cand],
     dates: list[date],
@@ -798,8 +855,7 @@ async def _alternatives(
     s1: int,
     dur: int,
     holders: Any,
-    rules: Any,
-    info: TermInfo,
+    rooms: list[Room],
     *,
     room_days: dict[int, set[int] | None] | None = None,
 ) -> list[dict[str, Any]]:
@@ -812,8 +868,18 @@ async def _alternatives(
     def all_free(c: _Cand, ds: list[date], s: int) -> bool:
         return all(_free_on(holders(c.room.id, d), s, s + dur - 1) is None for d in ds)
 
-    # rooms that fit but are taken at the asked time (free ones are results already)
-    fits = [c for c in cands if c.static is None and not all_free(c, dates, s0)]
+    async def takes(c: _Cand, ds: list[date], s: int) -> bool:
+        """Free on every date, and no booking rule refuses it: an alternative the person cannot take is none."""
+        t0, t1 = n.PERIODS[s - 1].start, n.PERIODS[s + dur - 2].end
+        if not may.open_to_me(c.room) or not all_free(c, ds, s):
+            return False
+        for d in ds:
+            if await may.refused(c.room, d, t0, t1) is not None:
+                return False
+        return True
+
+    # rooms that fit but are taken (or refused by a rule) at the asked time (free ones are results already)
+    fits = [c for c in cands if c.static is None and not await takes(c, dates, s0)]
 
     # same rooms, earlier / later
     for shift in [1, -1, 2, -2][: max(0, min(q.flex_periods, 2)) * 2]:
@@ -821,7 +887,7 @@ async def _alternatives(
         if s < 1 or s + dur - 1 > n.PERIODS_PER_DAY:
             continue
         for c in fits:
-            if all_free(c, dates, s):
+            if await takes(c, dates, s):
                 p0, p1 = n.PERIODS[s - 1], n.PERIODS[s + dur - 2]
                 out.append(
                     {
@@ -843,12 +909,11 @@ async def _alternatives(
         d = dates[0]
         monday = d - timedelta(days=d.isoweekday() - 1)
         others = [monday + timedelta(days=i) for i in range(5) if monday + timedelta(days=i) != d]
-        infos = await date_infos(session, info, others)
         for od in others:
-            if not infos[od].open:
+            if await may.day(od, rooms) is not None:
                 continue
             for c in fits:
-                if offers(c, od) and all_free(c, [od], s0):
+                if offers(c, od) and await takes(c, [od], s0):
                     out.append(
                         {
                             "kind": "day",
@@ -865,21 +930,21 @@ async def _alternatives(
                         }
                     )
     # near misses: a little too small, then (T-R1-14, R1-A-07) the rooms lacking the one asked feature; the screen
-    # folds the latter away ("Özelliği eksik odalar (n)"); the English reason of those says "missing: <feature>"
+    # folds the latter away ("Özelliği eksik derslikler (n)"); the English reason of those says "missing: <feature>"
     for c in sorted(cands, key=lambda c: c.static != "too_small"):
         near = (c.static == "too_small" and c.short_pct <= 0.10) or (
             c.static == "feature_missing" and len(c.missing) == 1
         )
-        if near and all_free(c, dates, s0):
+        if near and await takes(c, dates, s0):
             why_tr = (
                 f"{c.cap} kişilik (%{round(c.short_pct * 100)} eksik)"
                 if c.static == "too_small"
-                else f"eksik özellik: {c.missing[0]}"
+                else f"eksik özellik: {c.missing[0][0]}"
             )
             why_en = (
                 f"{c.cap} seats ({round(c.short_pct * 100)}% short)"
                 if c.static == "too_small"
-                else f"missing: {c.missing[0]}"
+                else f"missing: {c.missing[0][1]}"
             )
             out.append(
                 {
@@ -901,18 +966,6 @@ async def _alternatives(
             seen.add(key)
             unique.append(a)
     return unique[:20]
-
-
-def closed_label(d: date, reason: str | None, holiday: str | None = None) -> dict[str, str]:
-    """BUG-01: why a searched date is closed, in Turkish and English ("Pazar rezervasyona kapalı")."""
-    wd = d.isoweekday()
-    if reason == "holiday":
-        return _reason(f"Tatil: {holiday}" if holiday else "Tatil", f"Holiday: {holiday}" if holiday else "Holiday")
-    if reason == "date_range":
-        return _reason("Dönem dışında", "Outside the term")
-    if reason == "no_week":
-        return _reason("Ders haftası yok", "No timetable week")
-    return _reason(f"{DAY_TR[wd]} rezervasyona kapalı", f"{DAY_EN[wd]} is closed for bookings")
 
 
 def shift_words(shift: int, lang: str) -> str:

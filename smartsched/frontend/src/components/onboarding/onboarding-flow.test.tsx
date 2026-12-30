@@ -76,7 +76,7 @@ describe("OnboardingFlow", () => {
     expect(nav.replace).toHaveBeenCalledWith("/onboarding/1", { scroll: false });
     expect(window.location.pathname).toBe("/onboarding/1");
     // the queued job is replaced by the finished snapshot (polling: jsdom has no EventSource)
-    await waitFor(() => expect(within(screen.getByTestId("file-1")).getByTestId("step-structure")).toHaveAttribute("data-status", "DONE"), { timeout: 5000 });
+    await waitFor(() => expect(screen.getByTestId("onboarding-news")).toHaveTextContent(/^Reading finished: \d+ files? read/), { timeout: 5000 });
     const progress = screen.getByTestId("onboarding-progress");
     expect(within(screen.getByTestId("file-1")).getByText("general path")).toBeInTheDocument();
     expect(within(progress).getByText("Deterministic (no AI)")).toBeInTheDocument();

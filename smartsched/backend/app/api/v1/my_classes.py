@@ -19,9 +19,11 @@ from fastapi import APIRouter, Query
 from sqlalchemy import select
 
 from app.api.deps import DB, CurrentAccess
-from app.models import Assignment
+from app.models import Assignment, ScheduleRun, Term
 from app.services import bookings as booking_svc
 from app.services import calendar_classes as cc
+from app.services import closed_days
+from app.services.bookings_calendar import TermInfo, term_info
 
 router = APIRouter(prefix="/me", tags=["my-classes"])
 
@@ -43,11 +45,18 @@ async def my_classes_week(
         "linked": False,
         "term_id": None,
         "classes": [],
+        # the days of this week nothing is taught on, with the name (ACA-001)
+        "holidays": [],
+        # ACA-002: the first and the last Monday worth opening, and why this week is empty when it lies outside a term
+        "min_week": None,
+        "max_week": None,
+        "outside": None,
     }
     ids = await cc.linked_instructor_ids(db, access.user_id)
     if not ids:
         return out
     out["linked"] = True
+    out.update(await _term_frame(db, monday))
     # every page of an academician asks this (the sidebar's "Derslerim"): only the week is read, not the term's feed
     live = await cc.live_occurrences(db, cc.ScopeFilter(instructor_ids=frozenset(ids)), monday, sunday)
     rows = sorted(live, key=lambda o: (o.start, o.codes))
@@ -68,6 +77,43 @@ async def my_classes_week(
         for o in rows
     ]
     out["term_id"] = rows[0].term_id if rows else None
+    return out
+
+
+async def _term_frame(db: Any, monday: date) -> dict[str, Any]:
+    """What the terms with a published timetable say about the week of ``monday``: its closed days, the span of weeks
+    worth paging through (one week past either end says that the term is over or has not begun) and, for a week no
+    published term covers, which term ended last or starts next."""
+    week = timedelta(days=7)
+    q = select(ScheduleRun.term_id).where(ScheduleRun.is_active.is_(True), ScheduleRun.kind != "EXAM").distinct()
+    infos: list[TermInfo] = []
+    for tid in (await db.execute(q)).scalars():
+        term = await db.get(Term, tid)
+        info = await term_info(db, term) if term is not None else None
+        if info is not None:
+            infos.append(info)
+    if not infos:
+        return {}
+    first, last = min(i.start for i in infos), max(i.end for i in infos)
+    out: dict[str, Any] = {
+        "min_week": (first - timedelta(days=first.weekday()) - week).isoformat(),
+        "max_week": (last - timedelta(days=last.weekday()) + week).isoformat(),
+    }
+    sunday = monday + timedelta(days=6)
+    here = [i for i in infos if i.start <= sunday and i.end >= monday]
+    days: dict[date, str] = {}
+    for i in here:
+        for d, name in (await closed_days.closed_dates(db, i.term, i.weeks)).items():
+            if monday <= d <= sunday:
+                days.setdefault(d, "" if closed_days.is_generic(name) else name)
+    out["holidays"] = [{"date": d.isoformat(), "name": name} for d, name in sorted(days.items())]
+    if not here:
+        ended = max((i for i in infos if i.end < monday), key=lambda i: i.end, default=None)
+        if ended is not None:
+            out["outside"] = {"state": "ended", "term": ended.term.name, "date": ended.end.isoformat()}
+        else:
+            nxt = min(infos, key=lambda i: i.start)
+            out["outside"] = {"state": "not_started", "term": nxt.term.name, "date": nxt.start.isoformat()}
     return out
 
 

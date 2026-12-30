@@ -47,3 +47,27 @@ describe("API proxy route: client address", () => {
     expect(seen[0]!.headers.get("x-real-ip")).toBeNull();
   });
 });
+
+describe("#298: a password change continues this device", () => {
+  const post = async (answer: object, status = 200) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(answer), { status, headers: { "content-type": "application/json" } })));
+    return POST(new NextRequest("http://app.test/api/v1/auth/change-password", { method: "POST", body: "{}" }), ctx("auth", "change-password"));
+  };
+
+  it("puts the session into the cookie and never into the page's answer", async () => {
+    const token = ["continued", "session"].join("-");
+    const out = await post({ ok: true, signed_out: true, session: { access_token: token, token_type: "bearer", expires_in: 1234 } });
+    expect(await out.json()).toEqual({ ok: true, signed_out: false });
+    const cookie = out.headers.getSetCookie().join("\n");
+    expect(cookie).toContain(`=${token};`);
+    expect(cookie).toMatch(/Max-Age=1234/);
+    expect(cookie).toMatch(/HttpOnly/i);
+  });
+
+  it("without a session it says that this device is signed out; a refusal passes through", async () => {
+    expect(await (await post({ ok: true, signed_out: true })).json()).toEqual({ ok: true, signed_out: true });
+    const refused = await post({ detail: "current password is wrong" }, 403);
+    expect(refused.status).toBe(403);
+    expect(refused.headers.getSetCookie()).toEqual([]);
+  });
+});

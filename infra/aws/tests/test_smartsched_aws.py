@@ -690,7 +690,8 @@ def test_pod_diag_prints_failed_gate_tails(tmp_path: Any) -> None:
                          text=True, capture_output=True, check=True).stdout.splitlines()
     assert out[0] == "==== newest finished run #81 claude/x@e92feedb: failure"
     i = out.index(f"==== backend: failure (exit 1) {logs / '81' / 'backend.log'}")
-    assert out[i + 1:i + 1 + sa.FAILED_GATE_TAIL] == backend[-sa.FAILED_GATE_TAIL:]
+    assert out[i + 1] == "FAILED tests/test_x.py::test_y - assert 1 == 2"  # the failed test, not the lines before it
+    assert "backend line 99" not in out
     assert out[-3:] == [f"==== frontend: failure (exit -9) {logs / '81' / 'frontend.log'}", "vitest",
                         "[pod-ci] TIMEOUT after 1800 s"]
     assert "prepare ok" not in out and "old run" not in out and not any("e2e-real" in line for line in out)
@@ -760,6 +761,9 @@ def test_pod_status_block_shows_runs_running_gates_shard_progress_and_live_failu
     failed_live = logs / "91" / "e2e-real-1.log"
     failed_live.write_text(shard_log(10, [f"e2e/c.spec.ts:2:1 \u203a broken {i}" for i in range(8)]),
                            encoding="utf-8")
+    unit = logs / "91" / "backend-unit-2.log"
+    unit.write_text("E       AssertionError: ada.b@uni.edu.tr\nFAILED tests/test_a.py::test_mail - ada.b@uni.edu.tr\n"
+                    "1 failed, 900 passed in 1500.00s\n", encoding="utf-8")
     db.executemany("INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?)", [
         (90, "claude/gracious-cerf-w1598m", "e" * 40, "failure", 1, 1, now - 7200, now - 7000, now - 3000,
          "failed: e2e-real-1"),
@@ -771,6 +775,7 @@ def test_pod_status_block_shows_runs_running_gates_shard_progress_and_live_failu
         (91, 0, "prepare", "success", 1, now - 1400, now - 1300, 0, ""),
         (91, 1, "e2e-real-1", "failure", 1, now - 1300, now - 100, 1, str(failed_live)),
         (91, 2, "e2e-real-2", "running", 1, now - 1260, None, None, str(live)),
+        (91, 3, "backend-unit-2", "failure", 1, now - 1260, now - 60, 1, str(unit)),
     ])
     db.commit()
     db.close()
@@ -780,6 +785,8 @@ def test_pod_status_block_shows_runs_running_gates_shard_progress_and_live_failu
     assert lines[1].startswith("#91 ") and " running " in lines[1] and lines[2].startswith("#90 ")
     assert "failed: e2e-real-1" in lines[2] and "took 66m40s" in lines[2]
     assert any(line.startswith("==== RUNNING run #91") for line in lines)
+    # a failed backend part is named while the rest still runs, without the values pytest prints after the name
+    assert "      FAILED tests/test_a.py::test_mail" in lines and "ada.b" not in out
     shard = next(line for line in lines if "e2e-real-2" in line and "shard" in line)
     assert "shard 2: 143/150 done, 3 failed" in shard and "21m" in shard
     # failures of the running run show before it ends: the failed gate's and the running shard's titles
@@ -788,6 +795,41 @@ def test_pod_status_block_shows_runs_running_gates_shard_progress_and_live_failu
     assert "retry #1" not in out
     assert any(line.startswith("==== step durations of run #90") for line in lines)
     assert "error context" not in out  # that is the failed-gates block's, after every gate's failures
+
+
+def test_failed_unit_tests_are_named_before_the_slowest_tests(tmp_path: Any) -> None:
+    """Run #261: the list of the slowest tests filled each backend part's share; no failed test was printed."""
+    import time
+
+    now = time.time()
+    db = status_db(tmp_path, now)
+    logs = tmp_path / "logs" / "261"
+    logs.mkdir(parents=True)
+    slow = ["===== slowest 15 durations ====="] + [f"{200 - i}.46s setup    tests/test_{'long_' * 12}{i}.py::test_a"
+                                                    for i in range(15)]
+    gates = {
+        "backend-unit-1": ["E       KeyError: 'id'", "E       AssertionError: mail to ada.b@uni.edu.tr", *slow,
+                           "=== short test summary info ===",
+                           "FAILED tests/parity/test_a.py::test_menu - KeyError: 'id'",
+                           "= 1 failed, 900 passed, 3 skipped in 1950.11s (0:32:30) ="],
+        "frontend-unit-2": ["\x1b[31m FAIL \x1b[39m src/components/a.test.tsx > the selects", *["noise " * 20] * 40,
+                            "\x1b[2m      Tests \x1b[22m \x1b[31m1 failed\x1b[39m | 1493 passed (1494)"],
+        "infra": [*slow, "no test names here"],
+    }
+    db.execute("INSERT INTO runs (id, branch, sha, state, finished_at) VALUES (261, 'b', ?, 'failure', ?)",
+               ("a" * 40, now))
+    for seq, (name, lines) in enumerate(gates.items()):
+        (logs / f"{name}.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        db.execute("INSERT INTO steps (run_id, seq, name, state, exit_code, log_path) "
+                   "VALUES (261, ?, ?, 'failure', 1, ?)", (seq, name, str(logs / f"{name}.log")))
+    db.commit()
+    db.close()
+    out = run_py(sa.POD_FAILED_GATES_PY, str(tmp_path), str(sa.FAILED_GATE_TAIL))
+    assert "FAILED tests/parity/test_a.py::test_menu - KeyError: 'id'" in out
+    assert "1 failed, 900 passed" in out and "\nKeyError: 'id'" in out
+    assert "FAIL  src/components/a.test.tsx > the selects" in out and "1493 passed" in out
+    assert "no test names here" in out
+    assert "slowest" not in out and "s setup" not in out and "noise" not in out and "ada.b@" not in out
 
 
 def test_failed_gates_block_gives_every_gate_its_failures_before_any_error_context(tmp_path: Any) -> None:
@@ -832,7 +874,7 @@ def test_failed_gates_block_gives_every_gate_its_failures_before_any_error_conte
         section = gates_part[gates_part.index(f"==== e2e-real-{i}: failure"):]
         section = section[:section.index("\n==== ", 1) if "\n==== " in section[1:] else len(section)]
         body = section.splitlines()[1:]
-        assert len(body) <= sa.FAILED_GATE_TAIL
+        assert len(body) <= 81  # 80 lines of the log (six failures with their details) and the note that it was cut
         assert "case 0 (9.0s)" in section and "failed" in section  # titles + summary first
         titles_end = max(j for j, ln in enumerate(body) if "\u2718" in ln or ln.strip().endswith("failed"))
         assert any("Error: expect(locator)" in ln for ln in body[titles_end:])  # then the failure details
@@ -891,6 +933,8 @@ def test_failed_gates_block_shows_backend_errors_per_shard_and_the_main_region_f
     assert '/api/v1/studio/scope HTTP/1.1" 500' in backend and "database is locked" in backend
     assert "Ornek Kisi" not in backend and "[name]" in backend  # redacted like the other artifacts
     assert "extra line 15" in backend and "extra line 16" not in backend  # the first 20 lines
+    # the cause comes before the traceback's own lines
+    assert backend.index("database is locked") < backend.index("Traceback")
     ctx = out[out.index("==== error context of"):]
     assert "# Page snapshot (from the main region)" in ctx
     assert "navigation" not in ctx and "- main [ref=e9]" in ctx and '- heading "[text]" [level=1] [ref=e10]' in ctx

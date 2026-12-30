@@ -16,8 +16,8 @@
  */
 import { FolderInput, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { BareButton, Button, IconButton, buttonVariants } from "@/components/ui/button";
-import { BusyGlyph } from "@/components/ui/busy-label";
+import { BareButton, IconButton, buttonVariants } from "@/components/ui/button";
+import { BusyButton } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { handedFile, useHelperFileHandoff } from "@/components/helper/file-handoff";
@@ -37,7 +37,7 @@ export interface DropOptions {
 }
 
 /** The formats the council reads (copy.dropHint, app/council/formats.py), as the file input's `accept` list. */
-export const ACCEPTED_FORMATS = [".xlsx", ".xlsm", ".xls", ".csv", ".tsv", ".ods", ".json", ".xml", ".ics", ".docx", ".pdf", ".txt", ".eml", "image/*"] as const;
+export const ACCEPTED_FORMATS = [".xlsx", ".xlsm", ".xls", ".csv", ".tsv", ".ods", ".html", ".htm", ".json", ".xml", ".ics", ".docx", ".pdf", ".txt", ".eml", "image/*"] as const;
 export const ACCEPT = ACCEPTED_FORMATS.join(",");
 
 function ext(name: string): string {
@@ -196,11 +196,12 @@ export function FileDrop({ busy, onStart }: { busy: boolean; onStart: (files: Fi
                 {t("onboarding.forceGeneral")}
               </label>
             </div>
-            <Button
+            <BusyButton
               className="ml-auto"
               data-testid="onboarding-start"
               data-handed-primary=""
-              disabled={busy}
+              busy={busy}
+              busyLabel={t("busy.uploading")}
               onClick={() => {
                 const uploadTokens = staged.flatMap((i) => (i.token ? [i.token] : []));
                 onStart(files, uploadTokens.length ? { forceGeneral, useAi, uploadTokens } : { forceGeneral, useAi });
@@ -208,9 +209,8 @@ export function FileDrop({ busy, onStart }: { busy: boolean; onStart: (files: Fi
                 if (handed.handoff) handed.consumed();
               }}
             >
-              {busy ? <BusyGlyph /> : null}
               {anyAi ? c.startAi : c.start(count)}
-            </Button>
+            </BusyButton>
           </div>
         </>
       ) : null}

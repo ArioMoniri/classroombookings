@@ -9,6 +9,7 @@
  * | room    | periods   | days    | periods |
  * | room    | days      | periods | days    |
  */
+import { isUnnamedHoliday } from "@/lib/holiday";
 import type { Grid, GridPeriod, GridRoom, GridSlot, DateInfo } from "@/lib/api/crbs";
 
 export type AxisKind = "room" | "period" | "date";
@@ -122,7 +123,7 @@ export interface SlotText {
  * blanks `user_name` / `notes` when the viewer may not see them (`user_hidden`, `notes_hidden`), so the
  * label falls back to a neutral "Booked" instead of a name.
  */
-export function slotText(slot: GridSlot | undefined, labels: { booked: string; mine: string; class?: string; pending?: string }): SlotText {
+export function slotText(slot: GridSlot | undefined, labels: { booked: string; mine: string; class?: string; pending?: string; /** a holiday week nobody named */ holiday?: string }): SlotText {
   if (!slot) return { primary: null, secondary: null };
   if (slot.status === "booked" && slot.booking) {
     const b = slot.booking;
@@ -133,7 +134,7 @@ export function slotText(slot: GridSlot | undefined, labels: { booked: string; m
   }
   // solver rows without a course label fall back to a localised "Class" (never a hard-coded word)
   if (slot.status === "timetable") return { primary: slot.label || labels.class || null, secondary: null };
-  if (slot.status === "unavailable" && slot.reason === "holiday") return { primary: slot.label ?? null, secondary: null };
+  if (slot.status === "unavailable" && slot.reason === "holiday") return { primary: (isUnnamedHoliday(slot.label) ? labels.holiday : null) ?? slot.label ?? null, secondary: null };
   return { primary: null, secondary: null };
 }
 

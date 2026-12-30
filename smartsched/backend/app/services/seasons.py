@@ -34,7 +34,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.importers import normalize as n
-from app.models import Holiday, ScheduleRun, Term, Week
+from app.models import Building, Holiday, Room, ScheduleRun, Term, Week
 from app.models.seasons import PERIOD_KINDS, SeasonProfile, SeasonSegment
 from app.solver.weights import DEFAULT_WEIGHTS
 
@@ -295,11 +295,20 @@ def closed_days(term: Term, weeks_rows: Sequence[Week], holidays: Sequence[Holid
     for w in weeks_rows:
         if (w.kind or "").upper() == "HOLIDAY":
             out.update((int(w.index), d) for d in range(1, 8))
+    out.update(holiday_dates(term, weeks_rows, holidays))
+    return out
+
+
+def holiday_dates(
+    term: Term, weeks_rows: Sequence[Week], holidays: Sequence[Holiday]
+) -> dict[tuple[int, int], tuple[date, str]]:
+    """(week, weekday) -> (date, holiday name) of every dated holiday inside a week of the term."""
+    out: dict[tuple[int, int], tuple[date, str]] = {}
     for h in holidays:
-        for d in _dates(h.date_start, h.date_end):
+        for d in _dates(h.date_start, h.date_end or h.date_start):
             wk = week_of_date(term, d, weeks_rows)
             if wk is not None:
-                out.add((wk, d.isoweekday()))
+                out.setdefault((wk, d.isoweekday()), (d, str(h.name or "")))
     return out
 
 
@@ -767,7 +776,7 @@ def validate_overlays(raw: Any) -> list[dict[str, Any]]:
         if kind not in ("all", "tag", "building", "room") or (kind != "all" and not value.strip()):
             raise _invalid(
                 f"overlay scope {scope!r}: all, tag:<TAG>, building:<code> or room:<code>",
-                f"kapsam {scope}: all, tag:<ETİKET>, building:<bina> ya da room:<oda> olmalı",
+                f"kapsam {scope}: all, tag:<ETİKET>, building:<bina> ya da room:<derslik> olmalı",
                 field="booking_overlays",
             )
         item: dict[str, Any] = {"scope": "all" if kind == "all" else f"{kind}:{n.tr_upper(value.strip())}"}
@@ -895,7 +904,21 @@ async def list_profiles(session: AsyncSession) -> dict[str, Any]:
         "defaults": dict(DEFAULT_WEIGHTS),
         "seasons": [{"key": k, "label": _t(*v)} for k, v in SEASON_LABEL.items()],
         "period_kinds": [{"key": k, "label": _t(*KIND_LABEL[k])} for k in PERIOD_KINDS],
+        "scopes": await overlay_scopes(session),
     }
+
+
+async def overlay_scopes(session: AsyncSession) -> list[dict[str, Any]]:
+    """The rooms a booking limit of a profile can name (FL-R14-ADM-006): all, a room type, a building."""
+    from app.services.room_types import room_types
+
+    q = select(Building.code).join(Room, Room.building_id == Building.id).where(Room.is_bookable.is_(True)).distinct()
+    buildings = sorted({str(b).strip() for b in (await session.execute(q)).scalars() if str(b).strip()})
+    return [
+        {"key": "all", "label": _t("Bütün derslikler", "All rooms")},
+        *({"key": f"tag:{n.tr_upper(t.tag)}", "label": _t(t.tr, t.en)} for t in await room_types(session)),
+        *({"key": f"building:{n.tr_upper(b)}", "label": _t(f"{b} binası", f"Building {b}")} for b in buildings),
+    ]
 
 
 async def get_profile(session: AsyncSession, profile_id: int) -> SeasonProfile:

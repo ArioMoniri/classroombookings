@@ -32,6 +32,7 @@ import { RoomMasterImport, type FlowStep } from "./room-master-import";
 import { BareButton } from "@/components/shell/bare-button";
 import { ImportHistory } from "./import-history";
 import { ImportPreview } from "./import-preview";
+import { parseServerTime } from "@/lib/server-time";
 
 const KINDS: { kind: ImportKind; icon: LucideIcon; label: MessageKey; desc: MessageKey }[] = [
   { kind: "planning-list", icon: FileSpreadsheet, label: "import.planning", desc: "import.planningDesc" },
@@ -65,7 +66,7 @@ function Stepper({ step }: { step: number }) {
 
 /** step 0: the file and the server's params go into the hand-over slot (the same path as the helper's card) */
 function handOverDetected(f: File, c: FileCard, params: Record<string, string | number | boolean>, st: Stage | null) {
-  const exp = st ? Date.parse(st.expires_at) : NaN;
+  const exp = st ? parseServerTime(st.expires_at) : NaN;
   useFileHandoffStore.getState().set(
     { featureId: "import", kind: c.kind ?? null, params, items: [{ token: st?.upload_token ?? null, sid: st ? sidOf(st) : null, name: f.name, size: f.size, format: st?.format ?? null, expiresAt: Number.isFinite(exp) ? exp : null }], at: Date.now() },
     [f],
@@ -122,14 +123,17 @@ export function ImportWizard() {
   const reviewed = kind !== null && REVIEWED.includes(kind);
   const step = !kind ? 0 : reviewed ? FLOW_STEP[flow] : job ? 3 : preview ? 2 : 1;
   const effectiveTerm = termId ?? (termParam && terms.some((x) => x.id === termParam) ? termParam : null) ?? term?.id ?? 1;
+  // null until the terms are in: the upload names its term, so "Önizle" is off until then (a press did nothing before)
+  const targetTerm = terms.find((x) => x.id === effectiveTerm) ?? term ?? null;
+  const termReady = targetTerm !== null;
   const focusZone = () => requestAnimationFrame(() => document.querySelector('[data-testid="import-dropzone"]')?.querySelector<HTMLElement>('button:not([disabled]), [tabindex="0"]')?.focus());
   // the handed-over file is here: the page's own primary ("Önizle") takes the focus (§10)
   const handedToken = handedItem ? (handedItem.token ?? `file:${handedItem.name}`) : null;
   useEffect(() => {
-    if (!handedToken) return;
+    if (!handedToken || !termReady) return;
     const id = requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="import-start"]:not([disabled])')?.focus());
     return () => cancelAnimationFrame(id);
-  }, [handedToken]);
+  }, [handedToken, termReady]);
   // the token ran out on this page: the zone comes back and takes the focus
   useEffect(() => {
     if (handedExpired) focusZone();
@@ -263,10 +267,10 @@ export function ImportWizard() {
   /** Real progress: bytes from XMLHttpRequest, then the server's parse (no fake percentages). */
   const start = async () => {
     if (!kind) return;
-    const t0 = terms.find((x) => x.id === effectiveTerm) ?? term;
+    const t0 = targetTerm;
     if (!t0) return;
     // the step-1 probe staged this very file for this kind: send its token, not the bytes again
-    const probeToken = !handedItem && probe && probe.file === file && probe.kind === kind && probe.stage && Date.parse(probe.stage.expires_at) > Date.now() ? probe.stage.upload_token : null;
+    const probeToken = !handedItem && probe && probe.file === file && probe.kind === kind && probe.stage && parseServerTime(probe.stage.expires_at) > Date.now() ? probe.stage.upload_token : null;
     const token = handedItem?.token ?? probeToken;
     // the bytes go this time: the check's stage is not needed any more (KVKK N2)
     if (!probeToken && probe?.stage) {
@@ -329,7 +333,7 @@ export function ImportWizard() {
     }
   };
 
-  const canStart = (file !== null && !refused) || !!handedItem;
+  const canStart = termReady && ((file !== null && !refused) || !!handedItem);
   const counts = job ? countBySeverity(job.summary.warnings) : null;
 
   return (

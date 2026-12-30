@@ -130,6 +130,22 @@ describe("TourRunner (react-joyride adapter)", () => {
   }, 15_000);
 });
 
+describe("#270: a page inside the phone's Diğer tab", () => {
+  it("the ring is on Diğer and the step says the page is inside it; a page on the bar gets no such line", async () => {
+    mockMedia(PHONE_MEDIA);
+    anchor("nav-reserve", "Hızlı rezervasyon");
+    const more = anchor("other", "Diğer");
+    more.setAttribute("data-testid", "open-drawer");
+    const two = [steps[0]!, steps[2]!];
+    useWelcomeStore.setState({ tour: { steps: two } });
+    renderWelcome(<TourRunner request={{ steps: two }} />);
+    const card = await screen.findByTestId("tour-card", {}, { timeout: 3000 });
+    expect(card).not.toHaveTextContent("sekmesinin içindedir");
+    fireEvent.click(screen.getByTestId("tour-next"));
+    await waitFor(() => expect(screen.getByTestId("tour-card")).toHaveTextContent("Rezervasyonlarım sayfası Diğer sekmesinin içindedir."), { timeout: 3000 });
+  });
+});
+
 describe("docked step card on a phone (e2e 2026-10-18)", () => {
   it("the floating box spans the viewport less 8 px a side, so the card is not shrink-wrapped (334 px at 390 on the stack)", async () => {
     mockMedia(PHONE_MEDIA);

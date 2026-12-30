@@ -92,7 +92,8 @@ async def test_single_move_and_lock_are_audited(env):  # noqa: F811
     assert ev.entity_id == str(a.id) and ev.term_id == env.term_id
     assert ev.before["room_ids"] == list(a.room_ids) and ev.after["room_ids"] == list(b.room_ids)
     assert ev.after["origin"] == "MANUAL" and ev.after["forced"] is True and ev.after["conflicts"]
-    assert ev.reason and "forced" in ev.reason
+    # the structured suffix follows the request language, Turkish by default (as for the bulk move below)
+    assert ev.reason and ev.reason.startswith("Bölüm başkanlığı onayı (1 çakışmaya rağmen zorlandı")
     r = await env.client.post(f"{url}/lock", params={"locked": False}, headers=env.planner)
     assert r.status_code == 200, r.text
     (lk,) = await _events("assignment.unlock")

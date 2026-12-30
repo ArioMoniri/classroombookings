@@ -2,11 +2,22 @@
 import { describe, expect, it } from "vitest";
 import type { InstructorHeatmap, RoomHeatmap } from "@/lib/api/analytics";
 import fixture from "./__fixtures__/heat-bahar-w3.json";
-import { columnHeader, detailCells, instructorMatrix, overviewRows, personMatrix, readHeatUrl } from "./heat-model";
+import { columnHeader, detailCells, instructorMatrix, overviewRows, personMatrix, readHeatUrl, weekInTerm } from "./heat-model";
 
 const data = fixture as unknown as RoomHeatmap;
 
 describe("heat model", () => {
+  it("keeps the week of the address inside the term (#201)", () => {
+    expect([99, 8, 3, 0].map((w) => weekInTerm(w, 3))).toEqual([3, 3, 3, 1]);
+    expect(weekInTerm(null, 14)).toBeNull();
+    expect(weekInTerm(9, 0)).toBe(9); // the term is not loaded yet
+  });
+
+  it("a link with a run means that run", () => {
+    expect(readHeatUrl(new URLSearchParams("run=7&week=8"))).toMatchObject({ source: "run", run: 7 });
+    expect(readHeatUrl(new URLSearchParams("source=live&run=7")).source).toBe("live");
+  });
+
   it("reads the URL state with safe defaults", () => {
     expect(readHeatUrl(new URLSearchParams(""))).toEqual({ tab: "rooms", source: "live", run: null, group: "building", scope: "week", week: null, bookings: true, blocks: true, g: "" });
     const s = readHeatUrl(new URLSearchParams("tab=instructors&source=run&run=6&group=room_type&scope=term&blocks=0&g=A"));

@@ -89,7 +89,7 @@ export type CouncilJob = z.infer<typeof CouncilJob>;
 
 /** Every kind app/council/review.py emits (ITEM_KINDS; a backend contract test reads this list). A kind the
  * frontend does not know yet still parses (`kind` is any string) and is shown under a generic label (T-R1-21). */
-export const REVIEW_KINDS = ["classification", "mapping", "merge", "issue", "rule", "rule_text", "plan", "file", "ai_rows", "person_merge"] as const;
+export const REVIEW_KINDS = ["classification", "mapping", "merge", "issue", "rule", "rule_text", "plan", "file", "ai_rows", "person_merge", "class_match", "holiday"] as const;
 export type ReviewKind = (typeof REVIEW_KINDS)[number];
 export const isReviewKind = (k: string): k is ReviewKind => (REVIEW_KINDS as readonly string[]).includes(k);
 export const ReviewDecision = z.object({ action: z.enum(["accept", "reject", "edit"]), value: z.record(z.string(), z.unknown()).nullable().optional() }).passthrough();
@@ -156,9 +156,27 @@ export function isBaselineRun(r: { params: { source?: string } }): boolean {
   return r.params.source === BASELINE_SOURCE;
 }
 
+/** What came of an uploaded academic calendar (app/council/holidays.py `write`): the holidays added (or, in a dry run,
+ * to be added) with their term, those already there, those left out and why, and the rows that are only counted. */
+const CalendarHoliday = z.object({ name: z.string(), start_date: z.string(), end_date: z.string(), term: z.string().nullable(), reason: z.string().optional() });
+export const CalendarResult = z.object({
+  added: z.array(CalendarHoliday),
+  already: z.array(CalendarHoliday),
+  not_added: z.array(CalendarHoliday),
+  counts: z.record(z.string(), z.number()),
+});
+export type CalendarResult = z.infer<typeof CalendarResult>;
+/** The parts of a `holiday` review item: the terms that have its days and what to look at before adding it. */
+export const HolidayItem = z.object({
+  state: z.string(),
+  terms: z.array(z.object({ code: z.string(), name: z.string() })).default([]),
+  notes: z.array(z.object({ code: z.string(), tr: z.string(), en: z.string() })).default([]),
+});
+
 export const CommitOut = z
   .object({
     baseline_run: BaselineRunResult.nullish(),
+    calendar: CalendarResult.nullish(),
     term_id: z.number(),
     term_code: z.string(),
     term_created: z.boolean(),
@@ -243,7 +261,7 @@ export const CommitDryRun = z
     conflicts_total: z.number().default(0),
     /** the commit's term, files and the schedule map's baseline run, as the real commit would answer them */
     result: z
-      .object({ term_code: z.string().nullish(), term_created: z.boolean().nullish(), baseline_run: BaselineRunResult.nullish() })
+      .object({ term_code: z.string().nullish(), term_created: z.boolean().nullish(), baseline_run: BaselineRunResult.nullish(), calendar: CalendarResult.nullish() })
       .passthrough()
       .default({}),
   })
@@ -339,6 +357,3 @@ export type CouncilJobBrief = z.infer<typeof CouncilJobBrief>;
 
 export const ACTIVE_JOB = new Set<CouncilJob["status"]>(["QUEUED", "RUNNING"]);
 
-/** Council agents in pipeline order (per file, then across files). */
-export const FILE_AGENTS = ["intake", "structure", "extract", "rules"] as const;
-export const CROSS_AGENTS = ["reconcile", "planner", "critic"] as const;

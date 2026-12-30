@@ -11,11 +11,14 @@ Matching uses the importers' normalisation (:func:`app.importers.normalize.cours
 letters folded, leading zeros dropped) on (course key, day); a cell links to a request whose period span covers
 the cell's start period (board cells are single periods, requests span 1–4 periods). When several requests of the
 same course cover the same slot (two sections on the same day) the one that names the cell's room is preferred,
-then the one whose weeks include the cell's week, then the lowest id, so a re-run gives the same answer.
+then the one whose weeks include the cell's week, then the lowest id, so a re-run gives the same answer. The other
+programmes of a joint lecture get rows of their own right after (:mod:`app.services.board_requests`).
 
-The readers that judge a placement per request (``planner_check``, ``moderation``) get the linked cells through
-:func:`merge_board_cells`: one transient row per request, day and week set (rooms joined, the period range
-spanned), the shape a solver row has. Before the link existed those readers skipped the board's rows.
+The cells of an exam board are matched by date instead, by :mod:`app.services.board_exams`.
+
+The readers that judge a placement per request (``planner_check``, ``moderation``, ``invigilation``) get the linked
+cells through :func:`merge_board_cells`: one transient row per request (class or exam), day and week set (rooms joined,
+the period range spanned), the shape a solver row has. Before the link existed those readers skipped the board's rows.
 """
 
 from __future__ import annotations
@@ -30,6 +33,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.importers import normalize as n
 from app.models import Assignment, Course, MeetingRequest, ScheduleRun, Section
+from app.services import board_requests
+from app.services.board_publish import is_grid_import
 
 #: assignment origins the service may touch (solver / AI / manual rows always carry their request)
 IMPORT_ORIGINS = frozenset({"IMPORT"})
@@ -44,6 +49,7 @@ class RelinkResult:
     linked: int = 0  # newly linked in this pass (including rows re-pointed from an archived request)
     unmatched: int = 0  # no request of the same course covers the cell
     ambiguous: int = 0  # several candidates, one chosen by room / weeks / id
+    partners: int = 0  # rows added for the other programmes of a joint lecture (``board_requests``)
 
     def as_dict(self) -> dict[str, int]:
         return asdict(self)
@@ -79,13 +85,15 @@ def merge_board_cells(rows: Iterable[Assignment]) -> list[Assignment]:
     the lowest cell id. Unlinked cells, and solver / manual / AI rows (one row per placement already), pass through
     in their place. Reading a merged row is the same as reading a solver row: a request locked to nine rooms whose
     nine one-room cells are on the board is *placed in those nine rooms*, not nine times in one."""
-    groups: dict[tuple[int, int | None, Any, frozenset[int]], list[Assignment]] = {}
+    groups: dict[tuple[str, int, int | None, Any, frozenset[int]], list[Assignment]] = {}
     out: list[Assignment] = []
     for a in rows:
-        if str(a.origin or "") not in IMPORT_ORIGINS or a.meeting_request_id is None or a.day is None:
+        request = a.meeting_request_id if a.meeting_request_id is not None else a.exam_request_id
+        if str(a.origin or "") not in IMPORT_ORIGINS or request is None or a.day is None:
             out.append(a)
             continue
-        key = (int(a.meeting_request_id), int(a.day), a.date, _week_set(a))
+        kind = "m" if a.meeting_request_id is not None else "e"
+        key = (kind, int(request), int(a.day), a.date, _week_set(a))
         if key in groups:
             groups[key].append(a)
         else:
@@ -194,8 +202,10 @@ async def relink_assignments(session: AsyncSession, term_id: int, *, run_ids: li
                 rooms=_ints(def_rooms) | _ints(req_rooms),
             )
         )
-    considered = already = linked = unmatched = ambiguous = 0
+    considered = already = linked = unmatched = ambiguous = partners = 0
     for a in assignments:
+        if board_requests.is_partner(a):
+            continue  # written from its cell below
         considered += 1
         if a.meeting_request_id is not None and int(a.meeting_request_id) in live_ids:
             already += 1
@@ -218,4 +228,7 @@ async def relink_assignments(session: AsyncSession, term_id: int, *, run_ids: li
         linked += 1
     if linked:
         await session.flush()
-    return RelinkResult(considered=considered, already=already, linked=linked, unmatched=unmatched, ambiguous=ambiguous)
+    for run in (await session.execute(select(ScheduleRun).where(ScheduleRun.id.in_(ids)))).scalars():
+        if is_grid_import(run):
+            partners += await board_requests.sync_board(session, run)
+    return RelinkResult(considered, already, linked, unmatched, ambiguous, partners)

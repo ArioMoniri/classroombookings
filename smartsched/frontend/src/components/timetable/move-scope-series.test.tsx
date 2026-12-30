@@ -9,7 +9,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { assignment, fixtureIndex } from "@/test/fixtures/calendar-index";
 import { I18nProvider } from "@/lib/i18n/provider";
-import { MoveDialog } from "./move-dialog";
+import { translate, type MessageKey } from "@/lib/i18n";
+import { MoveDialog, MovePopover, scopedRoomName } from "./move-dialog";
 import { buildModel, eventsOf } from "./model/index-model";
 
 const index = fixtureIndex([
@@ -50,6 +51,11 @@ describe("move scope of a weekly series (#67)", () => {
     expect(screen.getByTestId("move-scope-all")).toHaveTextContent("1–3");
     expect(screen.getByTestId("move-scope-week").querySelector("input")).toBeChecked();
     expect(screen.getByTestId("move-scope-week")).toHaveTextContent("Sadece 3. hafta");
+    // #340: one week is a "Hafta"; it starts something only with "… tarihinden itibaren"
+    expect(screen.getByLabelText("Hafta")).toBe(screen.getByTestId("move-from-week").querySelector("select") ?? screen.getByTestId("move-from-week"));
+    await userEvent.click(screen.getByTestId("move-scope-from").querySelector("input")!);
+    expect(screen.getByLabelText("Başlangıç haftası")).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("move-scope-week").querySelector("input")!);
     await waitFor(() => expect(screen.getByTestId("move-confirm")).toBeEnabled());
     await userEvent.click(screen.getByTestId("move-confirm"));
     await waitFor(() => expect(onConfirm).toHaveBeenCalled());
@@ -72,5 +78,34 @@ describe("move scope of a weekly series (#67)", () => {
     );
     expect((await screen.findByTestId("move-scope-all")).querySelector("input")).toBeChecked();
     expect(screen.getByTestId("move-scope-all")).toHaveTextContent("1–14");
+  });
+});
+
+describe("the toast's room names the weeks of a scoped move (desktop and phone)", () => {
+  const t = (k: MessageKey, v?: Record<string, string | number>) => translate("tr", k, v);
+  it("one week, from a week on, every week", () => {
+    expect(scopedRoomName(model, 6, { scope: "week", week: 3 }, t, "tr")).toBe("D 106, 3. hafta");
+    expect(scopedRoomName(model, 6, { scope: "from", week: 3 }, t, "tr")).toBe("D 106, 3. haftadan itibaren");
+    expect(scopedRoomName(model, 6, { scope: "all", week: 3 }, t, "tr")).toBe("D 106");
+  });
+});
+
+describe("ADM-002: a drop onto a weekday with one holiday", () => {
+  it("goes through for the whole term with the date named, and stops for the holiday's own week", async () => {
+    const off = buildModel({ ...index, holidays: [{ date: "2026-02-19", week: 3, day: 4, name: "Kurucular Günü", kept: [] }] });
+    const cls = eventsOf(off, 3).find((e) => e.a.label === "BME 419 §1")!;
+    const onSave = vi.fn();
+    render(
+      <I18nProvider initialLocale="tr">
+        <MovePopover model={off} week={3} onSave={onSave} onCancel={vi.fn()} pending={{ ev: cls, target: { room: 1, day: 4, sp: 7, ep: 9 }, extra: [], anchor: { x: 0, y: 0 }, soft: [] }} />
+      </I18nProvider>,
+    );
+    const save = document.querySelector<HTMLButtonElement>("[data-autofocus]")!;
+    expect(screen.getByTestId("move-popover")).toHaveTextContent("19.02.2026 (Kurucular Günü) tatil: bu tarihte ders yapılmaz, öteki haftalar taşınır");
+    expect(save).toBeEnabled();
+    await userEvent.click(screen.getByTestId("move-scope-week").querySelector("input")!);
+    expect(screen.getByTestId("move-popover")).toHaveTextContent("19.02.2026 (Kurucular Günü) tatil: tatil gününe taşınamaz");
+    expect(save).toBeDisabled();
+    expect(onSave).not.toHaveBeenCalled();
   });
 });

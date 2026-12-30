@@ -12,6 +12,10 @@ only a planning administrator may keep it, with a written reason (audited by the
 * Studio copy-from-term and presets (``app.services.studio_rules``);
 * moderation pins and programme-wizard rules; the meeting edit (``PUT /requests/meetings/{id}``, definitive rooms).
 
+A pin may name its classes (``event_ids``) or describe them (programme, class year, instructor, text match): the
+second form is resolved with the solver's own selector on the term's classes, so both are refused alike
+(:func:`_described`).
+
 The check is an upper bound (the pinned rooms' seats added up, as if the class could split over all of them): it
 refuses only what can never fit. The exact solver semantics (single-room classes, ``max_rooms``) are the static
 checker's (``app.solver.diagnose`` ``no_room`` / ``reason: capacity`` with ``pin_constraint_ids``), which the
@@ -22,16 +26,19 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models import ExamRequest, MeetingRequest, Room, Section
+from app.services.planning_audit import capacity_override_suffix
 from app.services.tr_grammar import dative
 
 REASON_MIN = 3
+#: selector keys that describe classes instead of naming them
+DESCRIBED_BY = ("program", "programs", "cohort", "cohorts", "match", "instructor", "instructors")
 
 
 @dataclass(frozen=True)
@@ -83,19 +90,23 @@ async def shortfalls(
     *,
     term_id: int | None = None,
 ) -> list[Shortfall]:
-    """The classes a hard ``room_pin`` with explicit ``event_ids`` puts into rooms that cannot seat them."""
+    """The classes a hard ``room_pin`` puts into rooms that cannot seat them.  A pin that describes its classes
+    (programme, year, instructor, text) needs ``term_id``; one that names no class at all is not a pin."""
     p = dict(params or {})
     if not is_hard_pin(kind, p, hardness):
         return []
     event_ids = _ints(p.get("event_ids"))
     room_ids = _ints(p.get("room_ids"))
-    if not event_ids or not room_ids:
+    described = any(p.get(k) for k in DESCRIBED_BY)
+    if not room_ids or not (event_ids or (described and term_id is not None)):
         return []
     exam = "exam" in [str(k) for k in (p.get("kinds") or p.get("kind") or [])]
     rooms = {r.id: r for r in (await session.execute(select(Room).where(Room.id.in_(room_ids)))).scalars()}
     if not rooms:
         return []
     names = " + ".join(rooms[r].display_name or rooms[r].code for r in room_ids if r in rooms)
+    if described and term_id is not None:
+        return await _described(session, p, term_id, rooms, names)
     seats = sum(int((rooms[r].exam_capacity if exam else rooms[r].capacity) or 0) for r in rooms)
     if seats <= 0:
         return []  # rooms without a known capacity (outside the pool): nothing to compare with
@@ -124,6 +135,103 @@ async def shortfalls(
             label = f"{sec.course.display_code}{' §' + sec.label if sec.label else ''}" if sec is not None else ""
             out.append(Shortfall(mr.id, label, size, seats, names))
     return sorted(out, key=lambda s: s.request_id)
+
+
+async def _described(
+    session: AsyncSession, params: dict[str, Any], term_id: int, rooms: dict[int, Room], names: str
+) -> list[Shortfall]:
+    """Shortfalls of a pin that selects its classes by programme, year, instructor or text: the term's classes and
+    exams as the solver sees them (same keys, labels and selector).  A class the planner locked into the pinned
+    rooms keeps them whatever its size (``trust_locked_rooms``), so it is not a shortfall."""
+    from app.importers.normalize import normalize_selector_params
+    from app.services.solver_bridge import _cohort_keys
+    from app.solver import model as sm
+    from app.solver.constraints._common import select_events
+
+    kinds = {str(k) for k in ([params["kinds"]] if isinstance(params.get("kinds"), str) else params.get("kinds") or [])}
+    seats = {
+        "course": sum(int(r.capacity or 0) for r in rooms.values()),
+        "exam": sum(int(r.exam_capacity or 0) for r in rooms.values()),
+    }
+    events: list[sm.Event] = []
+
+    def add(
+        kind: Literal["course", "exam"],
+        rid: int,
+        label: str,
+        size: int,
+        keys: frozenset[str],
+        people: frozenset[str],
+        weeks: Any,
+    ) -> None:
+        if size > seats[kind] > 0:  # only a class that does not fit needs the selector
+            span = frozenset(int(w) for w in weeks or [])
+            events.append(
+                sm.Event(
+                    id=rid,
+                    kind=kind,
+                    label=label,
+                    size=size,
+                    duration=1,
+                    weeks=span,
+                    fixed_day=None,
+                    fixed_start=None,
+                    allowed_days=frozenset(),
+                    cohort_keys=keys,
+                    instructor_keys=people,
+                )
+            )
+
+    if not kinds or "course" in kinds:
+        q = (
+            select(MeetingRequest)
+            .join(Section, Section.id == MeetingRequest.section_id)
+            .where(Section.term_id == term_id, MeetingRequest.archived.is_(False), MeetingRequest.needs_room.is_(True))
+            .options(
+                selectinload(MeetingRequest.section).selectinload(Section.course),
+                selectinload(MeetingRequest.section).selectinload(Section.program),
+                selectinload(MeetingRequest.section).selectinload(Section.instructors),
+            )
+        )
+        for mr in (await session.execute(q)).scalars():
+            planned = {int(r) for r in mr.definitive_room_ids or []}
+            if mr.status == "LOCKED" and planned and planned <= set(rooms):
+                continue
+            sec = mr.section
+            years = sec.class_years or [sec.class_year]
+            add(
+                "course",
+                mr.id,
+                f"{sec.course.display_code}{' §' + sec.label if sec.label else ''}",
+                int(sec.enrolment or mr.requested_capacity or 0),
+                _cohort_keys(sec.program.canonical_name if sec.program else None, years),
+                frozenset(f"INS:{si.instructor_id}" for si in sec.instructors),
+                mr.weeks,
+            )
+    if not kinds or "exam" in kinds:
+        qe = (
+            select(ExamRequest)
+            .where(ExamRequest.term_id == term_id, ExamRequest.archived.is_(False), ExamRequest.needs_room.is_(True))
+            .options(selectinload(ExamRequest.program))
+        )
+        for ex in (await session.execute(qe)).scalars():
+            planned = {int(r) for r in ex.definitive_room_ids or []}
+            if ex.status == "LOCKED" and planned and planned <= set(rooms):
+                continue
+            keys = _cohort_keys(ex.program.canonical_name if ex.program else None, ex.class_years or [ex.class_year])
+            people = frozenset({f"INS:{ex.instructor_text}"}) if ex.instructor_text else frozenset()
+            add("exam", ex.id, ex.course_code, int(ex.enrolment or 0), keys, people, None)
+    clean = normalize_selector_params({k: v for k, v in params.items() if not str(k).startswith("_")})
+    # request ids of courses and exams are separate number ranges: select per kind
+    hit = [
+        e
+        for kind in ("course", "exam")
+        for e in select_events(
+            sm.SolverInput(rooms=(), events=tuple(x for x in events if x.kind == kind), constraints=()), clean
+        )
+    ]
+    out = [Shortfall(e.id, e.label, e.size, seats[e.kind], names) for e in hit]
+    return sorted(out, key=lambda s: (-s.size, s.label, s.request_id))
 
 
 def refusal(found: list[Shortfall], *, overridable: bool) -> dict[str, Any]:
@@ -162,6 +270,7 @@ async def check(
     term_id: int | None,
     may_override: bool,
     reason: str | None,
+    lang: str = "tr",
 ) -> tuple[dict[str, Any] | None, str | None]:
     """``(refusal, None)`` when the pin is impossible and not overridden; ``(None, override_text)`` when a planning
     administrator keeps it with a reason; ``(None, None)`` when it fits."""
@@ -169,8 +278,8 @@ async def check(
     if not found:
         return None, None
     if may_override and valid_reason(reason):
-        what = "; ".join(f"{s.label}: {s.en}" for s in found[:5])
-        return None, f"{(reason or '').strip()} (override: {what})"
+        what = "; ".join(f"{s.label}: {s.tr if lang == 'tr' else s.en}" for s in found[:5])
+        return None, f"{(reason or '').strip()} ({capacity_override_suffix(what, lang)})"
     return refusal(found, overridable=True), None
 
 

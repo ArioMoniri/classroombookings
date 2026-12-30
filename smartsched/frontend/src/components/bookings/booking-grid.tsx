@@ -15,6 +15,7 @@ import { Ban, CalendarClock, CalendarOff, CalendarX, Check, GraduationCap, Histo
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import type { Grid, GridSlot } from "@/lib/api/crbs";
 import { BareButton } from "@/components/shell/bare-button";
+import { holidayName } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 import { useI18n, useT } from "@/lib/i18n/provider";
 import { bookVerbKey, violationText } from "@/lib/api/booking-policies";
@@ -140,6 +141,8 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
   const layout = useMemo(() => layoutGrid(grid, columns), [grid, columns]);
   // R1 #11: rooms the viewer may not book at all; the header names the restriction (not only the cells' tooltip)
   const restricted = useMemo(() => new Set(restrictedRooms(grid).map((r) => r.id)), [grid]);
+  // #11: another faculty's room says whose it is; any other refusal keeps the plain sentence
+  const restrictionOf = (r: { id: number; owner_faculty?: string | null } | undefined) => (!r || !restricted.has(r.id) ? null : r.owner_faculty ? { short: r.owner_faculty, full: t("reserve.grid.restrictedTo", { faculty: r.owner_faculty }) } : { short: t("reserve.grid.restrictedShort"), full: t("reserve.grid.restricted") });
   // the roving tab stop lives in a ref: moving focus swaps tabIndex on two cells instead of re-rendering the
   // whole grid (persona U-18: every pointerdown ran a 39-120 ms focus handler)
   const focusRef = useRef({ r: 0, c: 0 });
@@ -188,7 +191,7 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
         const l = slotLabel(item.period, slotDisplay, labelFormat);
         return { title: l.primary, sub: l.secondary, a11y: l.a11y };
       }
-      if (item.kind === "date" && item.date) return { title: fmt.weekday(item.date.date), sub: item.date.holiday ?? null };
+      if (item.kind === "date" && item.date) return { title: fmt.weekday(item.date.date), sub: item.date.holiday ? holidayName(item.date.holiday, t) : null };
       return { title: "", sub: null };
     },
     [fmt, t, slotDisplay, labelFormat],
@@ -199,7 +202,7 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
     (slot: GridSlot | undefined): string | null => {
       if (!slot) return t("crbs.slot.reason.unavailable");
       if (slot.status === "booked" && slot.booking) {
-        const text = slotText(slot, { booked: t("crbs.slot.booked"), mine: t("crbs.slot.mine"), class: t("reserve.cell.class"), pending: t("wave1.grid.pending") });
+        const text = slotText(slot, { booked: t("crbs.slot.booked"), mine: t("crbs.slot.mine"), class: t("reserve.cell.class"), pending: t("wave1.grid.pending"), holiday: t("crbs.legend.holiday") });
         const b = slot.booking;
         return [text.primary, b.status === "PENDING" ? text.secondary : null, b.notes, b.department_name && b.department_name !== text.secondary ? b.department_name : null].filter(Boolean).join(" · ") || null;
       }
@@ -237,7 +240,7 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
         // R1 #18: the dimmed started period says why it is dim and that the viewer may still record it
         if (slot.past) state += `, ${t("reserve.cell.startedAdmin")}`;
       } else if (slot.status === "booked") {
-        const text = slotText(slot, { booked: t("crbs.slot.booked"), mine: t("crbs.slot.mine"), class: t("reserve.cell.class"), pending: t("wave1.grid.pending") });
+        const text = slotText(slot, { booked: t("crbs.slot.booked"), mine: t("crbs.slot.mine"), class: t("reserve.cell.class"), pending: t("wave1.grid.pending"), holiday: t("crbs.legend.holiday") });
         const b = slot.booking;
         state =
           b?.status === "PENDING"
@@ -473,7 +476,7 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
                     scope="col"
                     className={cn("sticky top-0 z-20 bg-(--mat-thick-solid) px-1.5 py-1.5 text-left align-bottom font-semibold text-label-1 edge-hairline-b", closed && "text-label-3")}
                   >
-                    <HeaderLabel item={col} title={h.title} sub={h.sub} icon={col.room ? roomIcons?.get(col.room.id) : undefined} onRoomInfo={onRoomInfo} note={col.room && restricted.has(col.room.id) ? t("reserve.grid.restricted") : null} />
+                    <HeaderLabel item={col} title={h.title} sub={h.sub} icon={col.room ? roomIcons?.get(col.room.id) : undefined} onRoomInfo={onRoomInfo} note={restrictionOf(col.room)} />
                     {blocks && col.period ? <BlockTicks n={blockCount(col.period, slotDisplay.block_minutes)} /> : null}
                   </th>
                 );
@@ -488,7 +491,7 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
               return (
                 <tr key={row.key} data-r={r}>
                   <th scope="row" className="sticky left-0 z-10 bg-(--mat-thick-solid) px-2 py-1 text-left align-middle font-semibold whitespace-nowrap text-label-1 border-r border-b border-hairline">
-                    <HeaderLabel item={row} title={h.title} sub={h.sub} icon={row.room ? roomIcons?.get(row.room.id) : undefined} onRoomInfo={onRoomInfo} note={row.room && restricted.has(row.room.id) ? t("reserve.grid.restricted") : null} />
+                    <HeaderLabel item={row} title={h.title} sub={h.sub} icon={row.room ? roomIcons?.get(row.room.id) : undefined} onRoomInfo={onRoomInfo} note={restrictionOf(row.room)} />
                   </th>
                   {layout.cols.map((col, c) => {
                     const slot = layout.slot(row, col);
@@ -497,7 +500,7 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
                     const dept = slot?.status === "booked" ? (slot.booking?.department_id ?? null) : null;
                     const muted = department !== "all" && slot?.status === "booked" && dept !== department;
                     return (
-                      <td key={col.key} data-c={c} className="p-0 border-r border-b border-hairline">
+                      <td key={col.key} data-c={c} className="h-px p-0 border-r border-b border-hairline">
                         <Cell
                           slot={slot}
                           index={`${r}-${c}`}
@@ -555,7 +558,7 @@ function BlockTicks({ n }: { n: number }) {
   );
 }
 
-function HeaderLabel({ item, title, sub, icon, onRoomInfo, note }: { item: AxisItem; title: string; sub: string | null; icon?: string | null; onRoomInfo?: (id: number) => void; note?: string | null }) {
+function HeaderLabel({ item, title, sub, icon, onRoomInfo, note }: { item: AxisItem; title: string; sub: string | null; icon?: string | null; onRoomInfo?: (id: number) => void; note?: { short: string; full: string } | null }) {
   const t = useT();
   const inner = (
     <>
@@ -566,9 +569,10 @@ function HeaderLabel({ item, title, sub, icon, onRoomInfo, note }: { item: AxisI
       {sub ? <span className="block truncate font-normal text-label-3 tabular-nums">{sub}</span> : null}
       {/* R1 #11 (M-11): the restriction is visible text in the header, not only the cells' hover hint */}
       {note ? (
-        <span className="flex items-center gap-1 font-normal whitespace-normal text-label-2 type-caption" data-testid="room-restricted">
+        // #279: one short line (whose room it is); the sentence is the button's name and hint, so it never stretches the row
+        <span className="flex min-w-0 items-center gap-1 font-normal text-label-2 type-caption" title={note.full} data-testid="room-restricted">
           <Lock className="size-3 shrink-0" aria-hidden />
-          {note}
+          <span className="truncate">{note.short}</span>
         </span>
       ) : null}
     </>
@@ -576,7 +580,7 @@ function HeaderLabel({ item, title, sub, icon, onRoomInfo, note }: { item: AxisI
   if (item.kind === "room" && item.room && onRoomInfo) {
     const id = item.room.id;
     return (
-      <BareButton onClick={() => onRoomInfo(id)} aria-label={note ? `${t("crbs.roomInfo.open", { name: title })} · ${note}` : t("crbs.roomInfo.open", { name: title })} title={sub ?? undefined} className="block w-full rounded-sm text-left hover:text-tint-text pointer-coarse:min-h-11" data-testid={`room-info-${item.room.code}`}>
+      <BareButton onClick={() => onRoomInfo(id)} aria-label={note ? `${t("crbs.roomInfo.open", { name: title })} · ${note.full}` : t("crbs.roomInfo.open", { name: title })} title={[sub, note?.full].filter(Boolean).join(" · ") || undefined} className="block w-full rounded-sm text-left hover:text-tint-text pointer-coarse:min-h-11" data-testid={`room-info-${item.room.code}`}>
         {inner}
       </BareButton>
     );
@@ -640,7 +644,8 @@ const Cell = memo(function Cell({
       style={{ ...style, ["--cell-h" as string]: `${height}px` }}
       className={cn(
         "group/cell relative flex w-full touch-manipulation flex-col items-start justify-center gap-0.5 overflow-hidden rounded-none px-1.5 py-1 text-left font-normal focus-visible:z-10 focus-visible:-outline-offset-2 disabled:opacity-100",
-        "h-(--cell-h) pointer-coarse:h-[max(44px,var(--cell-h))]",
+        // #279: a cell fills its row, so a taller row header leaves no gap under it (the cell's `h-px` gives 100 % a base)
+        "h-full min-h-(--cell-h) pointer-coarse:min-h-[max(44px,var(--cell-h))]",
         TONE_CLASS[tone],
         free && "cursor-pointer",
         free && slot?.past && "text-label-3 opacity-60", // started: still bookable for administrators, but dim

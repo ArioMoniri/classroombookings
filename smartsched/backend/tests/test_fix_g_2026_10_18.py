@@ -13,6 +13,8 @@ from sqlalchemy import select
 from tests.api_fixtures import login
 from tests.crbs_support import make_user
 
+#: the same body for every missing link, so nothing can be told apart
+NOT_FOUND = {"detail": "not found", "message_tr": "Aradığınız kayıt bulunamadı. Silinmiş ya da taşınmış olabilir."}
 LECTURE = [{"season": "BAHAR", "period_kind": "LECTURE"}]
 
 
@@ -144,7 +146,7 @@ async def test_ch12_f10_public_not_found_logs_its_reason_but_answers_the_same(cl
     pub = "/api/v1/public/schedule"
     caplog.set_level(logging.INFO, logger="app.api.v1.public_schedule")
     r = await client.get(f"{pub}/rooms/A204")
-    assert r.status_code == 404 and r.json() == {"detail": "not found"}
+    assert r.status_code == 404 and r.json() == NOT_FOUND
     assert "reason=off" in caplog.text
     admin = await login(client)
     assert (
@@ -152,9 +154,9 @@ async def test_ch12_f10_public_not_found_logs_its_reason_but_answers_the_same(cl
     ).status_code == 200
     caplog.clear()
     r = await client.get(f"{pub}/rooms/A204", params={"date": "2001-01-01"})
-    assert r.status_code == 404 and r.json() == {"detail": "not found"}
+    assert r.status_code == 404 and r.json() == NOT_FOUND
     assert "reason=date" in caplog.text
     caplog.clear()
     r = await client.get(f"{pub}/rooms/ZZ999")
-    assert r.status_code == 404 and r.json() == {"detail": "not found"}
+    assert r.status_code == 404 and r.json() == NOT_FOUND
     assert "reason=unknown" in caplog.text

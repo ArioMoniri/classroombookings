@@ -32,7 +32,7 @@ export interface HelperMode {
 
 /** Turn codes that mean "a limit", not "the provider failed" (HB-B `run_finished.fallback`). */
 const LIMIT_CODES = new Set([
-  "ai_limit_reached", "ai_budget_exceeded", "ai_faculty_limit_reached", "ai_department_limit_reached", "ai_feature_limit_reached",
+  "ai_limit_reached", "ai_user_blocked", "ai_budget_exceeded", "ai_faculty_limit_reached", "ai_department_limit_reached", "ai_feature_limit_reached",
   "ai_unit_limit_reached", "rate_limited", "too_many_concurrent",
 ]);
 

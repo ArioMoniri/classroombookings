@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.importers import normalize as n
-from app.importers.catalog import remember_alias
+from app.importers.catalog import remember_alias, same_program
 from app.models import (
     Assignment,
     AuditEvent,
@@ -51,14 +51,15 @@ from app.models import (
     Term,
     User,
 )
-from app.services import audit
+from app.services import audit, room_needs
 from app.services import patterns as pt
 from app.services.events import publish_event
 
 MAN_PREFIX = "MAN:"
 MODES = ("F2F", "ONLINE", "HYBRID", "UZEM", "ASYNC", "HOSPITAL", "SIMULATION", "OTHER")
 MAX_ENROLMENT = 2000
-#: the only requested tags the solver bridge turns into rules (``solver_bridge.build_solver_input``)
+#: requested tags the solver bridge always turns into rules; the needs of the feature catalogue join them
+#: (``room_needs.enforced_tags``)
 ENFORCED_TAGS = frozenset({"PC", "TIP"})
 
 # --------------------------------------------------------------------------- errors
@@ -328,7 +329,7 @@ async def create_program(
     parsed = _canon_program(name)
     if faculty_id is not None:
         await _get(session, Faculty, faculty_id, "faculty")
-    clash = await _program_clash(session, parsed.canonical)
+    clash = await _program_clash(session, parsed.canonical) or await same_program(session, parsed.name)
     if clash is not None:
         raise Conflict(f"programme {clash.name} already exists", existing=program_out(clash))
     p = Program(
@@ -338,8 +339,9 @@ async def create_program(
         is_evening=parsed.is_evening if is_evening is None else is_evening,
         description=_text(description, "description"),
     )
-    session.add(p)
-    await session.flush()
+    with audit.recorded_by_service(p):  # one row, program.create below (P19-C5)
+        session.add(p)
+        await session.flush()
     await _audit(session, "program.create", "program", p.id, actor, after=_snap(p))
     return p
 
@@ -347,22 +349,26 @@ async def create_program(
 async def update_program(session: AsyncSession, actor: User, program_id: int, data: dict[str, Any]) -> Program:
     p = await _get(session, Program, program_id, "programme")
     before = _snap(p)
-    if data.get("name") is not None:
-        parsed = _canon_program(data["name"])
-        clash = await _program_clash(session, parsed.canonical, exclude=p.id)
-        if clash is not None:
-            raise Conflict(f"programme {clash.name} already exists", existing=program_out(clash))
-        old_canonical = p.canonical_name
-        p.name, p.canonical_name = parsed.name, parsed.canonical
-        await remember_alias(session, "program", old_canonical, p.id)  # RF-06: the next import maps the old name here
-    if "faculty_id" in data:
-        if data["faculty_id"] is not None:
-            await _get(session, Faculty, int(data["faculty_id"]), "faculty")
-        p.faculty_id = data["faculty_id"]
-    if data.get("is_evening") is not None:
-        p.is_evening = bool(data["is_evening"])
-    if "description" in data:
-        p.description = _text(data["description"], "description")
+    with audit.recorded_by_service(p):  # one row, program.update below
+        if data.get("name") is not None:
+            parsed = _canon_program(data["name"])
+            clash = await _program_clash(session, parsed.canonical, exclude=p.id)
+            if clash is None and parsed.canonical != p.canonical_name:  # a stored double keeps its own name (#296)
+                clash = await same_program(session, parsed.name, exclude=p.id)
+            if clash is not None:
+                raise Conflict(f"programme {clash.name} already exists", existing=program_out(clash))
+            old = p.canonical_name
+            p.name, p.canonical_name = parsed.name, parsed.canonical
+            await remember_alias(session, "program", old, p.id)  # RF-06: the next import maps the old name here
+        if "faculty_id" in data:
+            if data["faculty_id"] is not None:
+                await _get(session, Faculty, int(data["faculty_id"]), "faculty")
+            p.faculty_id = data["faculty_id"]
+        if data.get("is_evening") is not None:
+            p.is_evening = bool(data["is_evening"])
+        if "description" in data:
+            p.description = _text(data["description"], "description")
+        await session.flush()
     after = _snap(p)
     if after != before:
         await _audit(session, "program.update", "program", p.id, actor, before=before, after=after)
@@ -393,8 +399,9 @@ async def delete_program(session: AsyncSession, actor: User, program_id: int) ->
         what = ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in used.items())
         raise Conflict(f"{p.name} is used by {what}", uses=used)
     before = _snap(p)
-    await session.delete(p)
-    await session.flush()
+    with audit.recorded_by_service(p):  # one row, program.delete below
+        await session.delete(p)
+        await session.flush()
     ev = await _audit(session, "program.delete", "program", program_id, actor, before=before)
     return ev.id if ev else None
 
@@ -903,10 +910,12 @@ async def _write_meetings(
     return out
 
 
-def _tag_warnings(specs: Iterable[pt.MeetingSpec]) -> list[str]:
+async def _tag_warnings(session: AsyncSession, specs: Iterable[pt.MeetingSpec]) -> list[str]:
     specs = list(specs)
     snapped = list(dict.fromkeys(w for s in specs for w in s.warnings))  # off-grid starts (half rule)
-    tags = sorted({t for s in specs for t in s.requested_tags} - ENFORCED_TAGS)
+    tags = sorted(
+        {t for s in specs for t in s.requested_tags} - ENFORCED_TAGS - await room_needs.enforced_tags(session)
+    )
     if not tags:
         return snapped
     return snapped + [
@@ -971,7 +980,7 @@ async def apply_pattern(
         actor=actor,
         term_id=sec.term_id,
     )
-    return sec, created, [m.id for m in archived], _tag_warnings(specs), ev.id if ev else None
+    return sec, created, [m.id for m in archived], await _tag_warnings(session, specs), ev.id if ev else None
 
 
 async def create_meeting(session: AsyncSession, actor: User, data: dict[str, Any]) -> tuple[MeetingRequest, list[str]]:
@@ -1015,7 +1024,7 @@ async def create_meeting(session: AsyncSession, actor: User, data: dict[str, Any
         specs = [dc_replace(s, start_time=written[0], end_time=written[1], warnings=tuple(written[2])) for s in specs]
     (mr,) = await _write_meetings(session, sec, specs, data.get("notes"))
     await _audit(session, "meeting.create", "meeting", mr.id, actor, after=_meeting_snap(mr), term_id=sec.term_id)
-    return mr, _tag_warnings(specs)
+    return mr, await _tag_warnings(session, specs)
 
 
 async def archive_meeting(

@@ -48,10 +48,16 @@ Every visible interactive element is at least 44 × 44 CSS px, or has a hit area
 const m02 = await page.evaluate(() => {
   const SEL = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=checkbox],[role=radio],[role=switch],[role=menuitem],[role=option],[role=slider],[tabindex]:not([tabindex="-1"])';
   const hits = (el, x, y) => { const t = document.elementFromPoint(x, y); return t && (t === el || el.contains(t)); };
+  const offscreen = (el, r) => {   // outside the viewport or scrolled out of its own list (a virtual list keeps such rows in the DOM)
+    let top = 0, bottom = document.documentElement.clientHeight;
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowY)) { const c = p.getBoundingClientRect(); top = Math.max(top, c.top); bottom = Math.min(bottom, c.bottom); }
+    return r.bottom <= top || r.top >= bottom;
+  };
   const bad = [];
   for (const el of document.querySelectorAll(SEL)) {
     const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
     if (!r.width || !r.height || cs.visibility === "hidden" || el.closest('[aria-hidden="true"],[inert]')) continue;
+    if (offscreen(el, r)) continue;                                            // measured at the scroll step that shows it (#128)
     if (el.checkVisibility && !el.checkVisibility()) continue;                 // inside a closed <details> or display:none ancestor: not drawn (lane A, round 1)
     if (r.width <= 1 && r.height <= 1 && el !== document.activeElement) continue;   // sr-only until focused: the "İçeriğe atla" skip link (1×1)
     if (el.tagName === "A" && cs.display === "inline" && /^(P|LI|TD|SPAN|DD)$/.test(el.parentElement?.tagName ?? "")) continue; // links inside running text
@@ -68,7 +74,7 @@ const m02 = await page.evaluate(() => {
 });
 // PASS: m02.length === 0
 ```
-- The hit-area probe only works for elements in the viewport. Scroll each screen in steps of `0.8 × clientHeight` and repeat.
+- The snippet skips elements that are off screen: the hit-area probe cannot reach them, and the extra rows a virtual list keeps ready were reported as failures. So scroll each screen, and each list with its own scroller, in steps of `0.8 × clientHeight` and repeat; one run at the top measures the first screen only.
 - The skip link "İçeriğe atla" is `sr-only` (1 × 1 px) until it gets focus, so the snippet skips 1 × 1 elements that are not focused (round 1 listed it on every route, R1-A-02). It is a keyboard control, not a touch target: check it once by keyboard instead (F-13), where the first Tab from the top of the page focuses it and it becomes visible.
 - Run `assertTouch(page)` (README §3, `scripts/record/lib/touch.mjs`) before the snippet. A reading taken with touch emulation off shows the mouse sizes (32 px controls), not what a phone gets.
 - Seen before: U-16 (28 px toolbar), UI review §2 "85–97 % of admin controls under 44 px at 390".
@@ -402,7 +408,7 @@ const m16 = await page.evaluate(() => { const w = window.__ev.sort((a, b) => b.d
 | `/programs/new` | admin | landing: `draft-resume` ("Son taslağa devam et", capsule) when drafts exist, else `wizard-start` (capsule); in a draft "Devam ›" in the floating capsule; last step "Oluştur ve çöz" | course / section grids → cards | F-07 |
 | `/admin/users` | admin, limited admin | `users-new`; dialog: `user-save` | users table → cards | F-11 |
 | `/admin/roles` | admin, limited admin | `role-save` | permission groups → sections | F-11 |
-| `/admin/rooms` (+ Özellikler) | admin | opens on "Gruplar": `group-new` ("Yeni grup", in the capsule); "Salonlar" tab: `room-new`; dialog: `room-create` / `room-save`; features: `feature-save` | rooms, features → cards | F-11, F-03 |
+| `/admin/rooms` (+ Özellikler) | admin | opens on "Gruplar": `group-new` ("Yeni grup", in the capsule); "Derslikler" tab: `room-new`; dialog: `room-create` / `room-save`; features: `feature-save` | rooms, features → cards | F-11, F-03 |
 | `/admin/approval-rules` | admin | `rule-new`; form: `rule-save` | rules → cards | F-01, F-11 |
 | `/admin/audit` | admin | row "Geri al" | events → cards | F-02, F-11 |
 | `/admin/settings`, `/admin/email`, `/admin/authentication` | admin | `org-save` (in the sticky capsule) / the form's save; `/admin/authentication`: "Bağlantıyı dene" is disabled until the test user and password are typed | – | F-01, F-11, F-12 |

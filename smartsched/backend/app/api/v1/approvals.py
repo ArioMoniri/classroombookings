@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select, update
 
 from app.api.deps import DB, CurrentAccess, require_permission
@@ -30,12 +30,14 @@ from app.schemas.approvals import (
     RuleCheckOut,
     RuleIn,
     RuleOut,
+    SuggestionIn,
 )
+from app.services import approval_rooms, audit
 from app.services import approvals as svc
-from app.services import audit
 from app.services import bookings as bsvc
 from app.services import notify_dispatch as nd
 from app.services.bookings_perms import load_access, may_manage_user
+from app.services.room_types import room_types
 
 router = APIRouter(prefix="/approvals", tags=["approvals"])
 rules_router = APIRouter(prefix="/approval-rules", tags=["approvals"])
@@ -65,13 +67,22 @@ async def inbox(db: DB, access: CurrentAccess, status: str = "open", grouped: bo
 
 @router.post("/groups/{group_id}/decide")
 async def decide_group(group_id: int, body: DecideIn, db: DB, access: CurrentAccess) -> dict[str, Any]:
-    """A-12: approve or reject every open request of one submission at once (alternatives and series instances are
-    decided per request). A rejection needs a reason (``reason_code`` and / or ``reason``), 422 otherwise."""
-    if body.alternative is not None or body.instances:
-        raise HTTPException(422, "alternatives and instances are decided per request (POST /approvals/{id}/decide)")
+    """A-12: approve or reject every open request of one submission at once (series instances are decided per
+    request). A rejection needs a reason (``reason_code`` and / or ``reason``), 422 otherwise. ``alternative`` (#311):
+    one room for every period, suggested with a rejection or booked by an approval (all periods or none)."""
+    if body.instances:
+        raise HTTPException(422, "instances are decided per request (POST /approvals/{id}/decide)")
+    a = body.alternative
+    alt = svc.Alternative(a.room_id, a.date, a.period_id, a.start_period, a.end_period) if a is not None else None
     try:
         return await svc.decide_group(
-            db, access, group_id, body.decision, body.reason or body.note, reason_code=body.reason_code
+            db,
+            access,
+            group_id,
+            body.decision,
+            body.reason or body.note,
+            reason_code=body.reason_code,
+            alternative=alt,
         )
     except bsvc.BookingError as exc:
         await db.rollback()
@@ -115,7 +126,7 @@ async def check_room(room_id: int, db: DB, access: CurrentAccess, term_id: int |
         snap = svc.mode_snapshot()
     approvers = await svc.step_approvers(db, room, snap, 1) if snap else []
     if action == "request" and snap and rule is None and rules.mode == svc.MODE_ALL:
-        tr = "Tüm oda talepleri önce yönetici onayına gider"
+        tr = "Tüm derslik talepleri önce yönetici onayına gider"
         en = "Every room request is approved by an administrator first"
     elif action == "request" and snap:
         lead = snap.get("lead_time_workdays") or 0
@@ -128,7 +139,7 @@ async def check_room(room_id: int, db: DB, access: CurrentAccess, term_id: int |
     elif action == "book":
         tr, en = "Doğrudan rezerve edilir", "Booked directly"
     else:
-        tr, en = "Bu odada rezervasyon yetkiniz yok", "You may not book this room"
+        tr, en = "Bu derslikte rezervasyon yetkiniz yok", "You may not book this room"
     return {
         "room_id": room.id,
         "action": action,
@@ -205,6 +216,39 @@ async def get_request(request_id: int, db: DB, access: CurrentAccess) -> dict[st
     return await svc.request_out(db, access, req, detail=True)
 
 
+@router.get("/{request_id}/rooms")
+async def rooms_of_request(request_id: int, db: DB, access: CurrentAccess, whole: bool = True) -> dict[str, Any]:
+    """#311: every room that is free for all open periods and dates of the submission (``whole=false``: of this request
+    alone), best fit first, for "approve in another room" and "reject and suggest"."""
+    if not access.can(svc.DECIDE):
+        raise HTTPException(
+            403,
+            {
+                "code": svc.DECIDE,
+                "message": "you may not decide approval requests",
+                "message_tr": "Onay taleplerini karara bağlama yetkiniz yok.",
+            },
+        )
+    return await approval_rooms.rooms_for(db, access, await _visible(db, access, request_id), whole=whole)
+
+
+@router.post("/{request_id}/request-suggestion", status_code=201)
+async def request_suggestion(
+    request_id: int, body: SuggestionIn, db: DB, access: CurrentAccess, response: Response
+) -> dict[str, Any]:
+    """#312: the requester asks for a room suggested with the rejection: same day(s) and periods, the whole submission.
+    202 when it is a request again, 201 when the room is booked directly, 409 ``suggestion_taken`` (with the rooms that
+    are free now) when the room was given away meanwhile."""
+    try:
+        out = await approval_rooms.request_suggestion(db, access, request_id, body.room_id)
+    except bsvc.BookingError as exc:
+        await db.rollback()
+        raise _err(exc) from exc
+    if out["status"] == "PENDING":
+        response.status_code = 202
+    return out
+
+
 @router.post("/{request_id}/decide")
 async def decide(request_id: int, body: DecideIn, db: DB, access: CurrentAccess) -> dict[str, Any]:
     alt = None
@@ -250,7 +294,8 @@ async def _rule(db: DB, rule_id: int) -> ApprovalRule:
 @rules_router.get("", response_model=list[RuleOut])
 async def list_rules(db: DB, _: RulesAdmin) -> list[dict[str, Any]]:
     rows = (await db.execute(select(ApprovalRule).order_by(ApprovalRule.id))).scalars()
-    return [svc.rule_out(r) for r in rows]
+    types = await room_types(db)
+    return [svc.rule_out(r, types) for r in rows]
 
 
 @rules_router.post("", response_model=RuleOut, status_code=201)
@@ -265,7 +310,7 @@ async def create_rule(body: RuleIn, db: DB, me: RulesAdmin) -> dict[str, Any]:
     await audit.record(db, "approval_rule.create", "approval_rule", r.id, after=svc.rule_out(r), actor=me)
     await db.commit()
     await db.refresh(r)
-    return svc.rule_out(r)
+    return svc.rule_out(r, await room_types(db))
 
 
 @rules_router.put("/{rule_id}", response_model=RuleOut)
@@ -274,7 +319,7 @@ async def update_rule(rule_id: int, body: RuleIn, db: DB, me: RulesAdmin) -> dic
     r = await _rule(db, rule_id)
     before = svc.rule_out(r)
     try:
-        data = await svc.validate_rule(db, body.model_dump(mode="json"))
+        data = await svc.validate_rule(db, body.model_dump(mode="json"), keep_tag=r.tag)
     except bsvc.BookingError as exc:
         raise _err(exc) from exc
     for k, v in data.items():
@@ -286,7 +331,7 @@ async def update_rule(rule_id: int, body: RuleIn, db: DB, me: RulesAdmin) -> dic
     )
     await db.commit()
     await db.refresh(r)
-    return svc.rule_out(r)
+    return svc.rule_out(r, await room_types(db))
 
 
 @rules_router.delete("/{rule_id}", status_code=204)
@@ -350,7 +395,8 @@ async def notification_preferences(db: DB, access: CurrentAccess) -> dict[str, A
 async def put_notification_preferences(body: NotificationPrefsIn, db: DB, access: CurrentAccess) -> dict[str, Any]:
     """Partial update (only the named switches change); unknown channels or events answer 422 (TR/EN)."""
     try:
-        await nd.update_preferences(db, access.user_id, body.channels, body.events)
+        quiet = body.quiet.model_dump(exclude_none=True) if body.quiet is not None else None
+        await nd.update_preferences(db, access.user_id, body.channels, body.events, quiet, body.digest)
     except nd.DispatchError as exc:
         await db.rollback()
         raise HTTPException(exc.status, exc.as_detail()) from exc

@@ -10,7 +10,7 @@
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { z } from "zod";
-import { HttpError, request, type Query } from "./client";
+import { HttpError, pageIsTurkish, request, type Query } from "./client";
 import { changePassword as changePasswordKeepSession } from "./shell-extra";
 import { Violation } from "./booking-policies";
 
@@ -52,16 +52,16 @@ export function crbsError(err: unknown): CrbsError {
     return {
       status: err.status,
       code: typeof d.code === "string" ? d.code : null,
-      message: typeof d.message === "string" ? d.message : err.message,
+      message: typeof d.message === "string" && !pageIsTurkish() ? d.message : err.message,
       conflict: held.success ? held.data : null,
       data: d,
     };
   }
   if (Array.isArray(detail)) {
     const msg = detail.map((x) => (x && typeof x === "object" && "msg" in x ? String((x as { msg: unknown }).msg) : String(x))).join("; ");
-    return { status: err.status, code: "validation", message: msg || err.message, conflict: null, data: {} };
+    return { status: err.status, code: "validation", message: (pageIsTurkish() ? null : msg) || err.message, conflict: null, data: {} };
   }
-  return { status: err.status, code: err.status === 503 ? "maintenance" : null, message: typeof detail === "string" ? detail : err.message, conflict: null, data: {} };
+  return { status: err.status, code: err.status === 503 ? "maintenance" : null, message: typeof detail === "string" && !pageIsTurkish() ? detail : err.message, conflict: null, data: {} };
 }
 
 /* ------------------------------------------------------------------------------------- shared bits */
@@ -109,6 +109,8 @@ export const BookingOut = z.object({
   cancel_reason: z.string().nullish(),
   cancelled_at: z.string().nullish(),
   created_at: z.string().nullish(),
+  /** ADM-001: the day was closed after the booking was made (`/bookings/mine` only) */
+  closed: z.object({ reason: z.string(), tr: z.string(), en: z.string() }).nullish(),
 });
 export type BookingOut = z.infer<typeof BookingOut>;
 
@@ -179,6 +181,26 @@ export const BookingContext = z.object({
 });
 export type BookingContext = z.infer<typeof BookingContext>;
 
+/** #276: why a day cannot be booked, for the person who asks (calendar, a weekday without periods, or a booking rule):
+ *  one answer of the server (`app/services/bookable.py`) for the grid, the day chips, the pickers and find-room */
+export const ClosedDay = z.object({ reason: z.string(), tr: z.string(), en: z.string(), name: z.string().nullish() });
+export type ClosedDay = z.infer<typeof ClosedDay>;
+
+/** #277: a booking rule that refuses times of a grid, with the periods and rooms it closes */
+export const RuleNote = z.object({
+  date: z.string(),
+  rule: z.string(),
+  tr: z.string(),
+  en: z.string(),
+  /** a rule about hours: the window without the weekday, so a week says it once for its days */
+  hours: z.object({ start: z.string(), end: z.string() }).nullish(),
+  period_ids: z.array(z.number()),
+  room_ids: z.array(z.number()),
+  /** no room (of any block) can be booked at these times, and none would be once it is free: nothing to wait for */
+  everywhere: z.boolean(),
+});
+export type RuleNote = z.infer<typeof RuleNote>;
+
 export const DateInfo = z.object({
   date: z.string(),
   weekday: z.number(),
@@ -187,13 +209,14 @@ export const DateInfo = z.object({
   holiday: z.string().nullish(),
   open: z.boolean(),
   reason: z.string().nullish(),
+  closed: ClosedDay.nullish(),
 });
 export type DateInfo = z.infer<typeof DateInfo>;
 
 export const TimetableWeek = z.object({ id: z.number(), name: z.string(), bgcol: z.string(), fgcol: z.string(), icon: z.string().nullish() });
 export type TimetableWeek = z.infer<typeof TimetableWeek>;
 
-export const DatesOut = z.object({ term_id: z.number(), today: z.string(), next_open: z.string().nullable().optional(), weeks: z.array(TimetableWeek), dates: z.array(DateInfo) });
+export const DatesOut = z.object({ /** null: no term covers today */ term_id: z.number().nullable(), today: z.string(), next_open: z.string().nullable().optional(), weeks: z.array(TimetableWeek), dates: z.array(DateInfo) });
 export type DatesOut = z.infer<typeof DatesOut>;
 
 export const SlotStatus = z.enum(["available", "booked", "timetable", "unavailable"]);
@@ -206,6 +229,8 @@ export const GridSlot = z.object({
   status: SlotStatus,
   reason: z.string().nullish(),
   label: z.string().nullish(),
+  /** A-25: whose class holds a `timetable` slot */
+  class_group: z.object({ program: z.string(), years: z.array(z.number()).default([]) }).optional(),
   allow_single: z.boolean().optional(),
   allow_recur: z.boolean().optional(),
   booking: BookingOut.optional(),
@@ -231,7 +256,7 @@ export const GridPeriod = z.object({
 });
 export type GridPeriod = z.infer<typeof GridPeriod>;
 
-export const GridRoom = z.object({ id: z.number(), name: z.string(), code: z.string(), room_group_id: z.number().nullish(), capacity: z.number().nullish(), owner: z.string().nullish() });
+export const GridRoom = z.object({ id: z.number(), name: z.string(), code: z.string(), room_group_id: z.number().nullish(), capacity: z.number().nullish(), owner: z.string().nullish(), /** #11: the faculty the room is reserved for */ owner_faculty: z.string().nullish() });
 export type GridRoom = z.infer<typeof GridRoom>;
 
 export const Grid = z.object({
@@ -244,7 +269,9 @@ export const Grid = z.object({
   periods: z.array(GridPeriod),
   rooms: z.array(GridRoom),
   slots: z.array(GridSlot),
-  nav: z.object({ prev: z.string().nullish(), next: z.string().nullish() }),
+  rules: z.array(RuleNote).nullish(),
+  /** `next` is the next day of the grid (it may be closed); `next_open`, on a closed day, the next one to book on */
+  nav: z.object({ prev: z.string().nullish(), next: z.string().nullish(), next_open: z.string().nullish() }),
   limits: Limits,
   remaining_bookings: z.number().nullish(),
   problems: z.array(z.string()).default([]),
@@ -299,6 +326,8 @@ export const RecurPlan = z.object({
   bookable_count: z.number(),
   max_instances: z.number().nullish(),
   exceeds_by: z.number().default(0),
+  /** ADM-005: dates of the series nothing can be booked on (a holiday, a holiday week, a week without a timetable) */
+  skipped: z.array(z.object({ date: z.string(), term_week: z.number().nullish(), reason: z.string().nullish(), name: z.string().nullish(), label: z.object({ tr: z.string(), en: z.string() }).nullish() })).optional(),
 });
 export type RecurPlan = z.infer<typeof RecurPlan>;
 
@@ -506,7 +535,7 @@ export const FeedToken = z.object({ token: z.string(), user_feed: z.string(), ro
 export type FeedToken = z.infer<typeof FeedToken>;
 
 export const CancelOut = z.object({ cancelled: z.array(z.number()) });
-export const CancelManyOut = z.object({ cancelled: z.array(z.number()), skipped: z.array(z.object({ id: z.number(), reason: z.string() })).default([]) });
+export const CancelManyOut = z.object({ cancelled: z.array(z.number()), skipped: z.array(z.object({ id: z.number(), reason: z.string() })).default([]), /** `POST /audit/{id}/undo` brings them back */ event_id: z.number().nullish() });
 export type CancelManyOut = z.infer<typeof CancelManyOut>;
 
 /* ------------------------------------------------------------------------------- roles and users */
@@ -559,6 +588,8 @@ export const AdminUser = z.object({
   role_name: z.string().nullish(),
   department_id: z.number().nullish(),
   department_name: z.string().nullish(),
+  /** further departments of a secretary (`planning.department`), next to `department_id` */
+  extra_department_ids: z.array(z.number()).default([]),
   last_login_at: z.string().nullish(),
   force_password_reset: z.boolean().default(false),
   auth_source: z.string().default("local"),
@@ -578,6 +609,8 @@ export interface UserIn {
   ext?: string | null;
   role_id?: number | null;
   department_id?: number | null;
+  /** omit to leave them unchanged */
+  extra_department_ids?: number[];
   force_password_reset?: boolean;
   password?: string | null;
   is_active?: boolean;
@@ -644,8 +677,40 @@ export const Department = z.object({
 });
 export type Department = z.infer<typeof Department>;
 
+/** #359: a department as the merge sheet shows it; `classes` in every term. */
+export const DepartmentBrief = z.object({ id: z.number(), name: z.string(), classes: z.number(), faculty: z.string().nullish() });
+export type DepartmentBrief = z.infer<typeof DepartmentBrief>;
+export const DepartmentPair = z.object({ keep: DepartmentBrief, other: DepartmentBrief });
+export type DepartmentPair = z.infer<typeof DepartmentPair>;
+export const DepartmentMergeOptions = z.object({ department: DepartmentBrief, options: z.array(DepartmentBrief.extend({ same_name: z.boolean() })) });
+/** `counts`: what moves, by kind (only kinds with something); `both`: what each has and the kept one's stays. */
+export const DepartmentMergePreview = DepartmentPair.extend({ counts: z.record(z.string(), z.number()), both: z.record(z.string(), z.number()) });
+export type DepartmentMergePreview = z.infer<typeof DepartmentMergePreview>;
+export const DepartmentMerged = z.object({ id: z.number(), name: z.string(), counts: z.record(z.string(), z.number()) });
+
 export const Holiday = z.object({ id: z.number(), term_id: z.number(), name: z.string(), date_start: z.string(), date_end: z.string() });
 export type Holiday = z.infer<typeof Holiday>;
+
+/** ADM-001: bookings and open requests a closed day covers; `count` may be more than the list */
+export const CoveredBookings = z.object({
+  count: z.number(),
+  bookings: z.array(
+    z.object({
+      id: z.number(),
+      date: z.string(),
+      time_start: z.string().nullish(),
+      time_end: z.string().nullish(),
+      room_id: z.number(),
+      room: z.string(),
+      user_name: z.string().nullish(),
+      series_id: z.number().nullish(),
+      requested: z.boolean().default(false),
+    }),
+  ),
+});
+export type CoveredBookings = z.infer<typeof CoveredBookings>;
+export const ClosedDayBookings = z.object({ count: z.number(), days: z.array(z.object({ date: z.string(), term_id: z.number(), name: z.string(), bookings: CoveredBookings.shape.bookings })) });
+export type ClosedDayBookings = z.infer<typeof ClosedDayBookings>;
 
 /* ------------------------------------------------------------------------------------- room admin */
 
@@ -737,6 +802,16 @@ export const AccessCheck = z.object({
   from_acl: z.array(z.string()),
   effective: z.record(z.string(), z.record(z.string(), z.boolean())),
   room_bookable: z.boolean(),
+  /** the role in both languages (#239) */
+  role_label: z.object({ tr: z.string(), en: z.string() }).nullish(),
+  /** can this person book this room once, now: the checks a booking makes, in one answer */
+  verdict: z
+    .object({
+      answer: z.enum(["yes", "approval", "no"]),
+      reason: z.string(),
+      rule: z.string().nullish(),
+    })
+    .nullish(),
 });
 export type AccessCheck = z.infer<typeof AccessCheck>;
 
@@ -854,6 +929,8 @@ export interface SetupIn {
 export const OrgSettings = z.object({
   name: z.string().nullish(),
   website: z.string().nullish(),
+  /** the institution's own privacy notice page; empty = the notice published in Admin › KVKK */
+  kvkk_notice_url: z.string().nullish(),
   logo_url: z.string().nullish(),
   displaytype: z.enum(["day", "room"]).default("day"),
   d_columns: z.enum(["periods", "rooms", "days"]).default("periods"),
@@ -926,6 +1003,8 @@ export const Translation = z.object({ id: z.number(), language: z.string(), set:
 export type Translation = z.infer<typeof Translation>;
 
 export const Changelog = z.object({
+  /** the language the entries are in (#269); missing from an older server, whose list is English */
+  language: z.string().nullish(),
   entries: z.array(z.object({ version: z.string(), date: z.string().nullish(), sections: z.record(z.string(), z.array(z.string())) })),
   latest: z.string().nullish(),
   viewed_at: z.string().nullish(),
@@ -1063,9 +1142,16 @@ export const crbs = {
     create: (body: { name: string; description?: string | null; icon?: string | null }) => send("POST", "/departments", body, Department),
     update: (id: number, body: { name?: string; description?: string | null; icon?: string | null }) => send("PUT", `/departments/${id}`, body, Department),
     remove: (id: number) => send("DELETE", `/departments/${id}`),
+    doubles: () => json("/departments/doubles", z.array(DepartmentPair)),
+    mergeOptions: (id: number) => json(`/departments/${id}/merge-options`, DepartmentMergeOptions),
+    mergePreview: (keep: number, other: number) => json(`/departments/${keep}/merge-preview`, DepartmentMergePreview, { other_id: other }),
+    merge: (keep: number, other: number, expected: Record<string, number>) => send("POST", `/departments/${keep}/merge`, { other_id: other, expected }, DepartmentMerged),
   },
   holidays: {
     list: (termId?: number) => json("/holidays", z.array(Holiday), { term_id: termId }),
+    impact: (termId: number, start: string, end: string) => json("/holidays/impact", CoveredBookings, { term_id: termId, date_start: start, date_end: end }),
+    /** every coming booking on a closed day (`planning.edit`) */
+    bookings: () => json("/bookings/conflicts/closed-days", ClosedDayBookings),
     create: (body: Omit<Holiday, "id">) => send("POST", "/holidays", body, Holiday),
     update: (id: number, body: Partial<Omit<Holiday, "id" | "term_id">>) => send("PUT", `/holidays/${id}`, body, Holiday),
     remove: (id: number) => send("DELETE", `/holidays/${id}`),
@@ -1145,7 +1231,7 @@ export const crbs = {
     translations: (language?: string) => json("/org/translations", z.array(Translation), { language }),
     putTranslations: (items: Omit<Translation, "id">[]) => send("PUT", "/org/translations", items, z.array(Translation)),
     deleteTranslation: (id: number) => send("DELETE", `/org/translations/${id}`),
-    changelog: () => json("/org/changelog", Changelog),
+    changelog: (language: string) => json(`/org/changelog?language=${language}`, Changelog),
     i18n: (language?: string) => json("/org/i18n", OrgI18n, { language }),
     datePatterns: (language?: string) => json("/org/date-patterns", DatePatternOptions, { language }),
     requirements: () => json("/org/setup/requirements", SetupRequirements),
@@ -1200,12 +1286,14 @@ export type Me = z.infer<typeof Me>;
 
 /** Same-origin URL for the CSV export (the Next proxy attaches the JWT from the cookie).
  *  FLT R4 #88 / #85: `mine` asks for the caller's own bookings only (no `system.export_bookings` needed). */
-export function exportCsvUrl(q: { term_id?: number; room_group_id?: number; include_cancelled?: boolean; mine?: boolean }): string {
+export function exportCsvUrl(q: { term_id?: number; room_group_id?: number; include_cancelled?: boolean; mine?: boolean; lang?: "tr" | "en" }): string {
   const p = new URLSearchParams();
   if (q.mine) p.set("mine", "1");
   if (q.term_id) p.set("term_id", String(q.term_id));
   if (q.room_group_id != null) p.set("room_group_id", String(q.room_group_id));
   if (q.include_cancelled) p.set("include_cancelled", "true");
+  // #129: the header row and the cells in the language on the screen, not the one saved on the profile
+  if (q.lang) p.set("lang", q.lang);
   const qs = p.toString();
   return `/api/v1/bookings/export.csv${qs ? `?${qs}` : ""}`;
 }
@@ -1226,7 +1314,7 @@ export async function downloadCsv(url: string, fallbackName = "bookings.csv"): P
     }
     const outer = detail && typeof detail === "object" ? (detail as Record<string, unknown>) : {};
     const inner = outer.detail && typeof outer.detail === "object" ? (outer.detail as Record<string, unknown>) : outer;
-    const message = typeof inner.message_tr === "string" ? inner.message_tr : typeof inner.message === "string" ? inner.message : res.statusText || `HTTP ${res.status}`;
+    const message = typeof inner.message === "string" ? inner.message : res.statusText || `HTTP ${res.status}`;
     throw new HttpError(res.status, message, detail);
   }
   const name = /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(res.headers.get("content-disposition") ?? "")?.[1];
@@ -1294,8 +1382,8 @@ export const useBooking = (id: number | null) =>
   useQuery({ queryKey: crbsKeys.booking(id ?? 0), queryFn: () => crbs.bookings.get(id ?? 0), enabled: id !== null, retry: false });
 export const useSeries = (id: number | null, enabled: boolean) =>
   useQuery({ queryKey: crbsKeys.series(id ?? 0), queryFn: () => crbs.bookings.series(id ?? 0), enabled: id !== null && enabled, retry: false });
-export const useMyBookings = (q: { from?: string; to?: string; status?: "BOOKED" | "CANCELLED" | "ALL" }) =>
-  useQuery({ queryKey: crbsKeys.mine(q), queryFn: () => crbs.bookings.mine(q), retry: false });
+export const useMyBookings = (q: { from?: string; to?: string; status?: "BOOKED" | "CANCELLED" | "ALL" }, enabled = true) =>
+  useQuery({ queryKey: crbsKeys.mine(q), queryFn: () => crbs.bookings.mine(q), enabled, retry: false });
 export const useBookingDashboard = () => useQuery({ queryKey: crbsKeys.dashboard, queryFn: crbs.bookings.dashboard, retry: false });
 export const useBookingConflicts = (termId: number | undefined, enabled = true) =>
   useQuery({ queryKey: crbsKeys.conflicts(termId), queryFn: () => crbs.bookings.conflicts(termId), enabled, retry: false });
@@ -1309,7 +1397,8 @@ export const useUserSearch = (q: Parameters<typeof crbs.users.search>[0], enable
 export const useUserConstraints = (id: number | null) =>
   useQuery({ queryKey: crbsKeys.constraints(id ?? 0), queryFn: () => crbs.users.constraints(id ?? 0), enabled: id !== null, retry: false });
 export const useDepartments = (enabled = true) => useQuery({ queryKey: crbsKeys.departments, queryFn: () => crbs.departments.list(), enabled, staleTime: 5 * 60_000, retry: false });
-export const useHolidays = (termId?: number) => useQuery({ queryKey: crbsKeys.holidays(termId), queryFn: () => crbs.holidays.list(termId), retry: false });
+export const useClosedDayBookings = (enabled = true) => useQuery({ queryKey: ["crbs", "conflicts", "closed-days"], queryFn: () => crbs.holidays.bookings(), enabled, retry: false });
+export const useHolidays = (termId?: number, enabled = true) => useQuery({ queryKey: crbsKeys.holidays(termId), queryFn: () => crbs.holidays.list(termId), enabled, retry: false });
 export const useRoomGroups = (enabled = true) => useQuery({ queryKey: crbsKeys.groups, queryFn: crbs.roomAdmin.groups, enabled, retry: false });
 export const useAdminRooms = (enabled = true) => useQuery({ queryKey: crbsKeys.adminRooms, queryFn: () => crbs.roomAdmin.rooms(), enabled, retry: false });
 export const useCustomFields = (enabled = true) => useQuery({ queryKey: crbsKeys.fields, queryFn: crbs.roomAdmin.fields, enabled, retry: false });
@@ -1337,7 +1426,7 @@ export const useDatePatternOptions = (lang?: string, enabled = true) =>
   useQuery({ queryKey: crbsKeys.datePatterns(lang), queryFn: () => crbs.org.datePatterns(lang), enabled, staleTime: 5 * 60_000, retry: false });
 export const useSetupRequirements = (enabled = true) =>
   useQuery({ queryKey: crbsKeys.requirements, queryFn: crbs.org.requirements, enabled, retry: false });
-export const useChangelog = () => useQuery({ queryKey: crbsKeys.changelog, queryFn: crbs.org.changelog, retry: false });
+export const useChangelog = (language: string) => useQuery({ queryKey: [...crbsKeys.changelog, language], queryFn: () => crbs.org.changelog(language), retry: false });
 
 /**
  * Mutation that invalidates the given keys on success. Errors are left to the caller (`onError` +
@@ -1358,7 +1447,7 @@ export function useCrbsMutation<TVars, TOut>(fn: (vars: TVars) => Promise<TOut>,
 }
 
 /** Everything a booking can change: the grid, the lists, the context counters. */
-export const BOOKING_KEYS: QueryKey[] = [["crbs", "grid"], ["crbs", "mine"], ["crbs", "dashboard"], ["crbs", "owned-rooms"], crbsKeys.context, ["crbs", "booking"], ["crbs", "series"], ["crbs", "conflicts"], ["w1", "approvals"], ["w1", "notifications"], ["welcome", "state"]]; // WG10-F03: "İlk rezervasyonunuzu yapın" ticks at once
+export const BOOKING_KEYS: QueryKey[] = [["crbs", "grid"], ["crbs", "mine"], ["crbs", "dashboard"], ["crbs", "owned-rooms"], crbsKeys.context, ["crbs", "booking"], ["crbs", "series"], ["crbs", "conflicts"], ["w1", "approvals"], ["w1", "waits"], ["w1", "notifications"], ["welcome", "state"]]; // WG10-F03: "İlk rezervasyonunuzu yapın" ticks at once
 
 /* ------------------------------------------------------------- admin gaps (UI gap audit 2026-10-08) */
 
@@ -1396,7 +1485,12 @@ export interface RoomCreateIn {
   code: string;
   display_name?: string | null;
   capacity?: number;
+  exam_capacity?: number;
   is_bookable?: boolean;
+  /** the group the room will be filed into: "A Blok" also decides the block (#288) */
+  room_group_id?: number;
+  /** 409 `building_missing` asked for it: the code names a block that is not in the list yet */
+  create_building?: boolean;
 }
 /** `GET /health` (public): the backend version for the About line. */
 export const Health = z.object({ status: z.string(), version: z.string().nullish(), app: z.string().nullish() });

@@ -5,7 +5,8 @@
  */
 import { PERIODS, PERIODS_PER_DAY } from "@/lib/time";
 import type { Text2 } from "@/lib/api/calendar";
-import { roomCap, type CalEvent, type CalendarModel, type WeekMask } from "./index-model";
+import { isUnnamedHoliday } from "@/lib/holiday";
+import { allClosed, closedDay, roomCap, seriesOf, weeksOfMask, type CalEvent, type CalendarModel, type WeekMask } from "./index-model";
 import { dayEnd, dayStart, transition, transitionPeriod } from "./periods";
 
 export type Severity = "hard" | "soft";
@@ -24,6 +25,9 @@ export interface MoveTarget {
   ep: number;
   /** weeks the move applies to (mask); defaults to the moving event's weeks */
   mask?: WeekMask;
+  /** a drop: `mask` is the week on screen, but the move starts out with every week of the row (`initialScope`), so a
+   * holiday is a conflict only when it takes all of those */
+  open?: boolean;
 }
 
 export interface CheckResult {
@@ -33,6 +37,13 @@ export interface CheckResult {
   /** chip keys to ring red while hovering (culprits) */
   culprits: string[];
 }
+
+/** same code and sentence as the server's `app/services/exam_time.py` */
+export const EXAM_TIME = "exam_time";
+const EXAM_TIME_TEXT: Text2 = {
+  tr: "Bu sınavın gününü ve saatini üniversite belirledi. Değiştirirseniz öğrencilere ve gözetmenlere haber verilmesi gerekir.",
+  en: "The university set the day and hour of this exam. If you change them, the students and invigilators must be told.",
+};
 
 const DAY_TR = ["", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const DAY_EN = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -50,10 +61,23 @@ export function whenText(day: number, sp: number, ep: number): Text2 {
 const overlap = (a0: number, a1: number, b0: number, b1: number) => a0 <= b1 && b0 <= a1;
 
 /**
+ * ADM-002, as `closed_days.move_issue` on the server: a move whose every week is closed on `day` is a conflict; a move
+ * of several weeks goes through and names the dates the class then skips.
+ */
+export function holidayIssue(model: Pick<CalendarModel, "closed" | "closedByDay">, mask: WeekMask, day: number): CheckIssue | null {
+  const hits = weeksOfMask(mask & (model.closedByDay[day] ?? 0)).map((w) => closedDay(model, w, day)!);
+  if (!hits.length) return null;
+  const dates = hits.slice(0, 3).map((h) => `${h.date.split("-").reverse().join(".")}${isUnnamedHoliday(h.name) ? "" : ` (${h.name})`}`).join(", ") + (hits.length > 3 ? ` +${hits.length - 3}` : "");
+  const be = hits.length === 1 ? "is a holiday" : "are holidays";
+  if (allClosed(model, mask, day)) return { code: "holiday", severity: "hard", text: { tr: `${dates} tatil: tatil gününe taşınamaz`, en: `${dates} ${be}: nothing can be moved onto a holiday` } };
+  return { code: "holiday", severity: "soft", text: { tr: `${dates} tatil: bu tarihte ders yapılmaz, öteki haftalar taşınır`, en: `${dates} ${be}: no class then, the other weeks move` } };
+}
+
+/**
  * Check placing the assignment(s) of `moving` (all rooms of one assignment move together to `target.room`
  * for single-room classes) at `target`. `ignore` = assignment ids that move in the same gesture.
  */
-export function checkMove(model: CalendarModel, moving: CalEvent, target: MoveTarget, ignore: ReadonlySet<number> = new Set()): CheckResult {
+function checkOne(model: CalendarModel, moving: CalEvent, target: MoveTarget, ignore: ReadonlySet<number>, size: number): CheckResult {
   const hard: CheckIssue[] = [];
   const soft: CheckIssue[] = [];
   const culprits: string[] = [];
@@ -65,6 +89,11 @@ export function checkMove(model: CalendarModel, moving: CalEvent, target: MoveTa
     hard.push({ code: "out_of_range", severity: "hard", text: { tr: `Ders saati ${from}–${to} aralığının dışına taşıyor`, en: `The span leaves the ${from}–${to} day` } });
     return { ok: false, hard, soft, culprits };
   }
+  // another room or hour on the day it already sits on is no move onto the holiday
+  const holiday = target.day === moving.day ? null : holidayIssue(model, target.open ? moving.mask : mask, target.day);
+  if (holiday) (holiday.severity === "hard" ? hard : soft).push(holiday);
+  // FL-R14-ADM-001: the university sets the time of an exam; only its room changes without force and a reason
+  if (model.exam && !a.open_time && (target.day !== moving.day || target.sp !== moving.sp || target.ep !== moving.ep)) hard.push({ code: EXAM_TIME, severity: "hard", text: EXAM_TIME_TEXT });
   const room = model.roomById.get(target.room);
   if (!room) {
     hard.push({ code: "unknown_room", severity: "hard", text: { tr: "Bilinmeyen derslik", en: "Unknown room" } });
@@ -92,13 +121,13 @@ export function checkMove(model: CalendarModel, moving: CalEvent, target: MoveTa
     break;
   }
   const cap = roomCap(model, room);
-  if (a.size && cap < a.size) {
+  if (size && cap < size) {
     soft.push({
       code: "capacity",
       severity: "soft",
       text: model.exam
-        ? { tr: `${code}: ${cap} sınav koltuğu, bu sınav ${a.size} öğrenci`, en: `${code}: ${cap} exam seats, this exam has ${a.size} students` }
-        : { tr: `${code}: ${cap} koltuk, bu ders ${a.size} öğrenci`, en: `${code}: ${cap} seats, this class has ${a.size} students` },
+        ? { tr: `${code}: ${cap} sınav koltuğu, bu sınav ${size} öğrenci`, en: `${code}: ${cap} exam seats, this exam has ${size} students` }
+        : { tr: `${code}: ${cap} koltuk, bu ders ${size} öğrenci`, en: `${code}: ${cap} seats, this class has ${size} students` },
     });
   }
   let seatLoad = 0;
@@ -144,6 +173,39 @@ export function checkMove(model: CalendarModel, moving: CalEvent, target: MoveTa
   return { ok: hard.length === 0, hard, soft, culprits };
 }
 
+/** The other groups of the same joint lecture (one lesson listed once per programme), one event per group. */
+export function jointPartners(model: Pick<CalendarModel, "eventByAid" | "byRoomDay">, ev: CalEvent): CalEvent[] {
+  const out = new Map<string, CalEvent>();
+  for (const row of seriesOf(model, ev))
+    for (const aid of row.a.joint ?? []) {
+      const o = model.eventByAid.get(aid)?.[0];
+      if (o) out.set(String(o.a.mr ?? o.a.id), out.get(String(o.a.mr ?? o.a.id)) ?? o);
+    }
+  return [...out.values()];
+}
+
+/**
+ * Check a move of `moving` and, unless `alone`, of the other groups of its joint lecture: they go to the same cell in
+ * the same action, so they never clash with each other, their seats add up and their own cohorts count too.
+ */
+export function checkMove(model: CalendarModel, moving: CalEvent, target: MoveTarget, ignore: ReadonlySet<number> = new Set(), alone = false): CheckResult {
+  const partners = alone || !moving.a.joint?.length ? [] : jointPartners(model, moving);
+  if (!partners.length) return checkOne(model, moving, target, ignore, moving.a.size);
+  const rows = [moving, ...partners].flatMap((e) => seriesOf(model, e));
+  const all = new Set([...ignore, ...rows.map((e) => e.a.id)]);
+  const res = checkOne(model, moving, target, all, partners.reduce((n, p) => n + p.a.size, moving.a.size));
+  if (res.hard.some((h) => h.code === "out_of_range" || h.code === "unknown_room")) return res;
+  const said = new Set(res.hard.map((h) => h.text.en));
+  for (const p of partners) {
+    const own = checkOne(model, p, { ...target, sp: target.sp + p.sp - moving.sp, ep: target.ep + p.ep - moving.ep, mask: target.mask ?? moving.mask }, all, 0);
+    for (const h of own.hard) if (!said.has(h.text.en)) res.hard.push(h);
+    for (const h of own.hard) said.add(h.text.en);
+    res.culprits.push(...own.culprits.filter((c) => !res.culprits.includes(c)));
+  }
+  res.ok = res.hard.length === 0;
+  return res;
+}
+
 /** Summary capsule for a multi-move: "6 ders · 5 uygun · 1 çakışma". */
 export function multiSummary(results: CheckResult[]): { total: number; ok: number; bad: number } {
   const ok = results.filter((r) => r.ok).length;
@@ -152,6 +214,7 @@ export function multiSummary(results: CheckResult[]): { total: number; ok: numbe
 
 /** Is a slot free for quick-create (no event, block or booking in the given weeks)? */
 export function slotFree(model: CalendarModel, room: number, day: number, sp: number, ep: number, mask: WeekMask): boolean {
+  if (allClosed(model, mask, day)) return false; // a holiday: nothing is put there
   const key = `${room}:${day}`;
   const hit = <T extends { sp: number; ep: number; mask: WeekMask }>(list: T[] | undefined) => (list ?? []).some((x) => (x.mask & mask) !== 0 && overlap(sp, ep, x.sp, x.ep));
   return !hit(model.byRoomDay.get(key)) && !hit(model.blocksByRoomDay.get(key)) && !hit(model.bookingsByRoomDay.get(key));

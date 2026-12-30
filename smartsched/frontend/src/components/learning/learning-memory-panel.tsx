@@ -27,9 +27,10 @@ import { usePermissions } from "@/lib/permissions";
 import { useActiveTerm } from "@/components/shell/term-switcher";
 import { IntakeMemoryPanel } from "@/components/onboarding/intake-memory";
 import { resetStatus } from "./learning-model";
-import { ResetDialog } from "./reset-dialog";
+import { ResetDialog, resetToastId } from "./reset-dialog";
 import { LearningHabits } from "./learning-habits";
 import { LearningVersions } from "./learning-versions";
+import { serverDate } from "@/lib/server-time";
 
 function PersonPicker({ value, onChange, id }: { value: Instructor | null; onChange: (i: Instructor | null) => void; id: string }) {
   const { t } = useI18n();
@@ -96,7 +97,7 @@ function ResetRowView({ r, terms, onUndone }: { r: ResetRow; terms: Map<number, 
             (r.subject_label ?? t("learning.memory.removedPerson"));
   return (
     <li ref={row} tabIndex={-1} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline py-2 type-footnote outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)" data-testid="reset-row" data-status={status}>
-      <span className="tabular-nums text-label-2">{new Date(r.created_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" })}</span>
+      <span className="tabular-nums text-label-2">{serverDate(r.created_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" })}</span>
       <span className="font-semibold">{r.kind === "ERASURE" ? t("learning.memory.erasure") : t(`learning.scope.${r.scope}`)}</span>
       <span>{subject}</span>
       {r.reason ? <span className="text-label-2">“{r.reason}”</span> : null}
@@ -133,19 +134,8 @@ export function LearningMemoryPanel({ heading = "h2" }: { heading?: "h1" | "h2" 
   const [erasePerson, setErasePerson] = useState<Instructor | null>(null);
   const [term, setTerm] = useState<string>("");
   const [dialog, setDialog] = useState<{ scope: ResetScope | "erase"; subject?: { id: number; label: string } } | null>(null);
-  // #144: the "Sıfırlandı · Geri al" toast of each reset made here, so undoing it in its row takes the spent offer away.
-  // ResetDialog shows that toast right after `onDone`, in the same task: a microtask later it is the newest one.
-  const resetToasts = useRef(new Map<number, string | number>());
-  const rememberToast = (reset: ResetRow) =>
-    queueMicrotask(() => {
-      const newest = toast.getToasts().at(-1);
-      if (newest) resetToasts.current.set(reset.id, newest.id);
-    });
-  const dropToast = (id: number) => {
-    const shown = resetToasts.current.get(id);
-    if (shown !== undefined) toast.dismiss(shown);
-    resetToasts.current.delete(id);
-  };
+  // #144: undoing a reset in its row takes the spent "Sıfırlandı · Geri al" toast away
+  const dropToast = (id: number) => void toast.dismiss(resetToastId(id));
   const termNames = new Map((terms.data ?? []).map((x) => [x.id, x.code]));
 
   if (loading) return <Skeleton className="h-64 w-full" />;
@@ -231,7 +221,7 @@ export function LearningMemoryPanel({ heading = "h2" }: { heading?: "h1" | "h2" 
         </div>
       </section>
 
-      {dialog ? <ResetDialog open onOpenChange={(o) => !o && setDialog(null)} scope={dialog.scope} subject={dialog.subject} onDone={rememberToast} /> : null}
+      {dialog ? <ResetDialog open onOpenChange={(o) => !o && setDialog(null)} scope={dialog.scope} subject={dialog.subject} /> : null}
     </div>
   );
 }

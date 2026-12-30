@@ -16,13 +16,16 @@ import { PageHeader } from "@/components/common/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { pageActionsCapsule, SectionTitle } from "@/components/admin/kit";
 import { MyRequests as RoomRequests } from "@/components/approvals/my-requests";
+import { addDays, mondayOf } from "@/components/bookings/date-format";
 import { useBookingFormat } from "@/components/bookings/use-booking-format";
+import { useBookingContext } from "@/lib/api/crbs";
 import { useMyRequests as useMyRoomRequests } from "@/lib/api/wave1";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
+import { todayIso } from "@/components/timetable/model/dates";
 import { useTermContext } from "@/components/timetable/use-calendar-data";
 import { HttpError } from "@/lib/api/client";
 import { useChanges, useHistory, useMatchings, useModerationMe, useMyMatchings, usePeople, usePreferences, type HistoryOut, type Matching, type MeOut, type PersonRow, type Preference } from "@/lib/api/moderation";
@@ -70,7 +73,7 @@ import { MyWishes, WishStatusBadge } from "./my-wishes";
 import { TeacherWishesReview, softRuleKey } from "./teacher-wishes-review";
 import { groupWishes } from "./wish-model";
 import { Badge } from "@/components/ui/badge";
-import { useTermTeacherPreferences } from "@/lib/api/teacher-preferences";
+import { useMyPreferences, useTermTeacherPreferences } from "@/lib/api/teacher-preferences";
 
 type PrefView = "rules" | "suggestions" | "teacher";
 const parsePrefView = (v: string | null): PrefView => (v === "suggestions" || v === "teacher" ? v : "rules");
@@ -94,6 +97,21 @@ function ConsoleSkeleton() {
       <Skeleton className="h-4 w-64" />
       <Skeleton className="h-9 w-full max-w-xl" />
       <ListSkeleton />
+    </div>
+  );
+}
+
+/** Taleplerim while it loads: the term switch, the hint and the class cards at their own heights */
+function MineSkeleton({ listOnly = false }: { listOnly?: boolean }) {
+  return (
+    <div className="flex flex-col gap-3" aria-busy data-testid="moderation-skeleton">
+      {listOnly ? null : <Skeleton className="h-9 w-full max-w-sm rounded-full pointer-coarse:h-12" />}
+      <Skeleton className="h-8 w-full max-w-md" />
+      <div className="flex flex-col gap-2 rounded-xl bg-card p-2 edge-hairline">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-28 w-full rounded-xl md:h-12" />
+        ))}
+      </div>
     </div>
   );
 }
@@ -531,6 +549,18 @@ export function myTermChoices(me: Pick<MeOut, "current_term" | "default_term_id"
   return { options, defaultId };
 }
 
+/**
+ * #196: the date of the class Derslerim opens on: its next meeting from this week on, else (the term is over) its first
+ * one. Weeks count from the Monday of the term's first week, as on the server; a class without weeks meets in all.
+ */
+export function classDate(place: { day: number; weeks: readonly number[] }, term: { start: string; end: string }, today: string): string | null {
+  const first = addDays(mondayOf(term.start), place.day - 1);
+  const dates: string[] = [];
+  for (let week = 1, d = first; d <= term.end; week++, d = addDays(d, 7)) if (d >= term.start && (!place.weeks.length || place.weeks.includes(week))) dates.push(d);
+  const monday = mondayOf(today);
+  return dates.find((d) => d >= monday) ?? dates[0] ?? null;
+}
+
 /** "Güz 2026-27 · 1 bekliyor": the term's name (never its code, R1-A-12) and its pending wishes */
 const termChoiceLabel = (o: MyTermChoice, pendingText: (n: number) => string) => [o.name || o.code, o.pending ? pendingText(o.pending) : null].filter(Boolean).join(" · ");
 
@@ -545,14 +575,18 @@ export function MyRequests() {
   const fmt = useBookingFormat();
   const roomRequests = useMyRoomRequests();
   const hasRoomRequests = (roomRequests.data?.length ?? 0) > 0;
-  const linked = me.data ? me.data.instructor_id !== null : null;
+  // a department secretary has no classes of their own: the page shows the classes of their departments instead
+  const dept = me.data?.visibility === "department";
+  const linked = me.data ? me.data.instructor_id !== null || dept : null;
   // #63: Taleplerim opens on the person's default term, not the active one (on 23 Dec the active Bahar 2027 had none of
   // her Güz classes and hid her pending wish). The two fallback reads run only while /moderation/me lacks the fields.
   const needFallback = Boolean(linked && me.data && !(me.data.terms ?? []).length);
   const history = useHistory(needFallback ? (me.data?.instructor_id ?? null) : null);
   const week = useMyClassesWeek(null, Boolean(linked && me.data && me.data.default_term_id == null));
   const { options: termOptions, defaultId } = myTermChoices(me.data, history.data, week.data?.term_id);
-  const [pickedTerm, setPickedTerm] = useState<number | null>(null);
+  // #266: a class found in the search opens the page on its term
+  const askedTerm = Number(useSearchParams().get("term")) || null;
+  const [pickedTerm, setPickedTerm] = useState<number | null>(askedTerm);
   const chosenId = pickedTerm !== null && termOptions.some((o) => o.id === pickedTerm) ? pickedTerm : defaultId;
   const term = termOptions.find((o) => o.id === chosenId) ?? (me.data?.current_term ? { id: me.data.current_term.id, code: me.data.current_term.code, name: me.data.current_term.name, hasClasses: false, pending: 0 } : null);
   // never wait for the fallback reads: the table follows the best term known now and re-points if history names a better one
@@ -606,12 +640,27 @@ export function MyRequests() {
         )}
       </div>
     ) : null;
-  const own = me.data?.instructor_id ?? ownInstructorId(items);
+  // the dates of a term: the booking context names them for everybody (GET /terms needs planning.view)
+  const bookable = useBookingContext().data?.sessions;
+  const termSpan = (id: number): { start: string; end: string } | null => {
+    const s = bookable?.find((x) => x.id === id);
+    if (s) return { start: s.start, end: s.end };
+    const cur = me.data?.current_term;
+    return cur?.id === id && cur.start_date && cur.end_date ? { start: cur.start_date, end: cur.end_date } : null;
+  };
+  const own = dept ? null : (me.data?.instructor_id ?? ownInstructorId(items));
   // #127: a placed class opens on the timetable: a planner's calendar on the teacher's own week, or Derslerim for an
   // academician (/timetable needs planning.view). An unplaced class is on neither, so it offers nothing to open.
   const classHref = (m: Matching): string | null => {
     if (!m.assigned) return null;
-    if (!can("planning.view")) return "/my-classes";
+    // a secretary has neither the board nor classes of their own to open
+    if (dept) return null;
+    if (!can("planning.view")) {
+      // #196: without a date Derslerim opens on today's week, which holds nothing of another term
+      const span = termSpan(m.term_id);
+      const date = span ? classDate(m.assigned, span, todayIso()) : null;
+      return date ? `/my-classes?date=${date}` : "/my-classes";
+    }
     const p = new URLSearchParams({ lens: "week", day: String(m.assigned.day) });
     if (own) p.set("subject", `instructor:${own}`);
     if (q.data?.run_id) p.set("run", String(q.data.run_id));
@@ -634,6 +683,12 @@ export function MyRequests() {
       </Link>
     );
   };
+  // FL-R14-ACA-001 (CLS 0.222 on a phone with slow requests): the header, the room requests, the term switch, the classes and
+  // the wishes come from separate requests and pushed each other down; until the first ones are all in, one placeholder of
+  // the page's shape stands there and everything takes its place at once
+  // the wishes at the end of the page are asked for now, not once the placeholder is gone
+  useMyPreferences(termId, termId !== null && me.data?.can_add_preference === true);
+  const firstLoad = me.isLoading || roomRequests.isLoading || (pickedTerm === null && termId !== null && q.isLoading);
   // P19-T2 "Tercih ekle": from the header (any of my classes) or from a class's row (that class preselected)
   const canWish = Boolean(me.data?.can_add_preference) && items.length > 0;
   const [wishFor, setWishFor] = useState<number[] | null>(null);
@@ -647,12 +702,17 @@ export function MyRequests() {
   return (
     <div className="flex flex-col gap-3" data-testid="my-requests">
       <PageHeader
-        title={t("moderation.mine.title")}
-        subtitle={[termName, me.data?.instructor ? [me.data.instructor.title, me.data.instructor.full_name].filter(Boolean).join(" ") : null].filter(Boolean).join(" · ")}
+        title={t(dept ? "moderation.mine.titleDept" : "moderation.mine.title")}
+        subtitle={firstLoad ? <Skeleton className="inline-block h-4 w-56 align-middle" /> : [termName, dept ? me.data?.departments.join(", ") : me.data?.instructor ? [me.data.instructor.title, me.data.instructor.full_name].filter(Boolean).join(" ") : null].filter(Boolean).join(" · ")}
         actions={
-          own && linked ? (
+          firstLoad ? (
             <>
-              <Button variant="outline" render={<Link href={`/moderation/people/${own}`} />} nativeButton={false} data-testid="mine-history">{t("moderation.mine.history")}</Button>
+              <Skeleton className="h-9 w-24 rounded-full pointer-coarse:h-11" />
+              <Skeleton className="h-9 w-32 rounded-full pointer-coarse:h-11" />
+            </>
+          ) : (own || dept) && linked ? (
+            <>
+              {dept ? null : <Button variant="outline" render={<Link href={`/moderation/people/${own}`} />} nativeButton={false} data-testid="mine-history">{t("moderation.mine.history")}</Button>}
               {canWish ? (
                 <Button onClick={() => setWishFor([])} data-testid="wish-open">
                   <Plus aria-hidden />
@@ -663,11 +723,11 @@ export function MyRequests() {
           ) : null
         }
       />
-      <RoomRequests fmt={fmt} testId="my-room-requests" openInBookings />
-      {hasRoomRequests && linked ? <SectionTitle id="mine-courses">{t("moderation.mine.courses")}</SectionTitle> : null}
-      {termSwitch}
-      {me.isLoading ? (
-        <ConsoleSkeleton />
+      {firstLoad ? null : <RoomRequests fmt={fmt} testId="my-room-requests" openInBookings />}
+      {!firstLoad && hasRoomRequests && linked ? <SectionTitle id="mine-courses">{t(dept ? "moderation.mine.titleDept" : "moderation.mine.courses")}</SectionTitle> : null}
+      {firstLoad ? null : termSwitch}
+      {firstLoad ? (
+        <MineSkeleton />
       ) : me.isError ? (
         <p role="alert" className="type-callout text-label-2">{t("moderation.loadError")}</p>
       ) : forbidden && hasRoomRequests ? (
@@ -681,9 +741,9 @@ export function MyRequests() {
       ) : termId === null ? (
         <EmptyState title={t("moderation.mine.emptyTitle")} description={t("moderation.mine.noTerm")} />
       ) : !q.data ? (
-        <ConsoleSkeleton />
+        <MineSkeleton listOnly />
       ) : items.length === 0 ? (
-        <EmptyState data-testid="mine-empty-term" title={termOptions.length > 1 ? t("moderation.mine.noClassesInTerm") : t("moderation.mine.emptyTitle")} description={t("moderation.mine.empty", { term: termName })} actions={<Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href="/reserve" />} nativeButton={false} data-testid="mine-empty-reserve">{t("moderation.mine.emptyReserve")}</Button>} />
+        <EmptyState data-testid="mine-empty-term" title={termOptions.length > 1 ? t("moderation.mine.noClassesInTerm") : t("moderation.mine.emptyTitle")} description={t(dept ? "moderation.mine.emptyDept" : "moderation.mine.empty", { term: termName })} actions={<Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href="/reserve" />} nativeButton={false} data-testid="mine-empty-reserve">{t("moderation.mine.emptyReserve")}</Button>} />
       ) : (
         <>
           {canWish ? <p className="type-footnote text-label-2">{t("moderation.wish.mine.rowHint")}</p> : null}
@@ -724,8 +784,8 @@ export function MyRequests() {
           />
         </>
       )}
-      {linked && me.data?.can_add_preference ? <MyWishes termId={termId} /> : null}
-      {canWish ? <WishSheet open={wishFor !== null} onOpenChange={(o) => !o && setWishFor(null)} classes={items} initial={wishFor ?? []} /> : null}
+      {!firstLoad && linked && me.data?.can_add_preference ? <MyWishes termId={termId} /> : null}
+      {canWish ? <WishSheet open={wishFor !== null} onOpenChange={(o) => !o && setWishFor(null)} classes={items} initial={wishFor ?? []} department={dept} /> : null}
     </div>
   );
 }

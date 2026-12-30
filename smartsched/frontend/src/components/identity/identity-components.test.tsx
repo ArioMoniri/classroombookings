@@ -118,7 +118,7 @@ describe("MyChannels (Profile › Bağlı kanallar)", () => {
     expect(screen.getByTestId("linked-telegram")).toHaveTextContent("@ayse");
     expect(screen.getByTestId("linked-telegram")).toHaveTextContent("Etkin");
     expect(screen.getByTestId("linker-whatsapp")).toBeInTheDocument();
-    expect(screen.getByText(/bölümünüz için henüz kanal tanımlanmadı/)).toBeInTheDocument();
+    expect(screen.getByText(/henüz bir bölüm kanalı tanımlanmadı/)).toBeInTheDocument();
   });
 
   it("WhatsApp needs the institution-naming opt-in before a code is sent", async () => {

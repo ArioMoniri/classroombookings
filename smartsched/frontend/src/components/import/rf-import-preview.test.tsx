@@ -16,7 +16,8 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), warning: vi.fn(), message: vi.fn() }) }));
 const TERM = { id: 3, code: "2026-FINAL", name: "2025-2026 Final", kind: "FINAL", start_date: "2026-06-01", end_date: "2026-06-20", week_count: 3, is_active: true };
-vi.mock("@/components/shell/term-switcher", () => ({ useActiveTerm: () => ({ term: TERM, terms: [TERM], isLoading: false }) }));
+const termList = vi.hoisted(() => ({ loaded: true }));
+vi.mock("@/components/shell/term-switcher", () => ({ useActiveTerm: () => (termList.loaded ? { term: TERM, terms: [TERM], isLoading: false } : { term: undefined, terms: [], isLoading: true }) }));
 const up = vi.hoisted(() => ({ fn: vi.fn() }));
 vi.mock("@/lib/api/shell-extra", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/shell-extra")>()),
@@ -43,6 +44,7 @@ const res = (status: number, body?: unknown) => new Response(body === undefined 
 let calls: { key: string; body: unknown }[];
 let routes: Record<string, (b: unknown) => Response>;
 beforeEach(() => {
+  termList.loaded = true;
   nav.search = "kind=exam-list";
   calls = [];
   up.fn.mockReset().mockResolvedValue(adaptJob(PREVIEW));
@@ -151,6 +153,23 @@ describe("preview first (RF-06)", () => {
   });
 });
 
+describe("keep or take per field", () => {
+  it("one conflict is answered on its own; fields that belong together flip together", async () => {
+    const c = (field: string, choice: string) => ({ field, planner: 2, file: 3, previous_import: 1, resolution: "kept", choice });
+    const diff = { ...DIFF, conflicts_total: 3, rows: [{ ...DIFF.rows[0], conflicts: [c("enrolment", "exam:1:enrolment"), c("start_period", "exam:1:day"), c("day", "exam:1:day")] }, ...DIFF.rows.slice(1)] };
+    up.fn.mockReset().mockResolvedValue(adaptJob({ ...PREVIEW, summary: { ...PREVIEW.summary, diff } }));
+    const card = await uploadFile();
+    fireEvent.click(within(card).getByTestId("import-conflict-switch-0-1"));
+    expect(within(card).getAllByTestId("import-conflict-0").map((x) => /Dosyadaki değer yazılacak/.test(x.textContent ?? ""))).toEqual([false, true, true]);
+    expect(within(card).getByTestId("import-preview-summary")).toHaveTextContent("1 düzenlemenizin yerine dosyadaki yazılacak");
+    // and back again: nothing special is sent for it
+    fireEvent.click(within(card).getByTestId("import-conflict-switch-0-2"));
+    fireEvent.click(within(card).getByTestId("import-conflict-switch-0-0"));
+    fireEvent.click(screen.getByTestId("import-apply"));
+    await waitFor(() => expect(calls.find((x) => x.key === "POST /api/v1/imports/41/apply")?.body).toEqual({ on_conflict: null, choices: { "exam:1:enrolment": "take" } }));
+  });
+});
+
 describe("RF-C: previous values rebuilt from the audit log", () => {
   it("shows a null previous value as 'bilinmiyor' and one plain line for the rebuilt counts", async () => {
     const diff = { ...DIFF, rows: [{ ...DIFF.rows[0], conflicts: [{ field: "enrolment", planner: 30, file: 28, previous_import: null, resolution: "kept" }] }, ...DIFF.rows.slice(1)] };
@@ -192,4 +211,25 @@ describe("history: who imported, the report and the file (RF-08)", () => {
     expect(report).toHaveTextContent("1.529");
     expect(report).toHaveTextContent("boş ders kodu");
   });
+});
+
+// rf-f:18 on a busy host: "Önizle" looked ready before the terms were in, and pressing it did nothing at all
+it("Önizle is off until the terms are in, then the first press sends the file", async () => {
+  termList.loaded = false;
+  const ui = () => (
+    <QueryClientProvider client={client}>
+      <I18nProvider initialLocale="tr">
+        <ImportWizard />
+      </I18nProvider>
+    </QueryClientProvider>
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(ui());
+  fireEvent.change(await screen.findByTestId("file-input"), { target: { files: [new File(["x"], "final.xlsx")] } });
+  expect(screen.getByTestId("import-start")).toBeDisabled();
+  termList.loaded = true;
+  view.rerender(ui());
+  await waitFor(() => expect(screen.getByTestId("import-start")).toBeEnabled());
+  fireEvent.click(screen.getByTestId("import-start"));
+  await waitFor(() => expect(up.fn).toHaveBeenCalledTimes(1));
 });

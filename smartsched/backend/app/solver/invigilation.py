@@ -23,16 +23,21 @@ Hard rules (never relaxed; a post that cannot be fully staffed is reported, not 
 * at most ``max_per_day`` duties a day and ``max_duties`` in total per person;
 * locked duties hold (a lock that breaks a hard rule is reported as ``locked_conflict`` and the plan is infeasible).
 
-Soft objective (after the shortfall is minimal, phase 2): the highest load (periods, scaled by the person's
-``load_factor``), the load above each person's fair share, several duties on one day, own exams (bonus under
-``prefer``) and, on a re-run, keeping the previous plan's duties (stability). Weights: :data:`DEFAULT_WEIGHTS`.
+Fair share before wishes (after the shortfall is minimal, phase 2, #192): the periods above the fair share
+(:func:`fair_shares`), of the person furthest above and then added up, are brought to their least without looking at a
+single wish, and hold as hard rules in phase 3. So no weight, however high, buys load above the share.
 
-Determinism: one worker, fixed seed, deterministic time budget; the same input gives the same plan.
+Soft objective (phase 3): the highest load (periods, scaled by the person's ``load_factor``), the load above an equal
+part of the demand, several duties on one day, own exams (bonus under ``prefer``) and, on a re-run, keeping the
+previous plan's duties (stability). Weights: :data:`DEFAULT_WEIGHTS`.
+
+Time: ``time_limit_s`` is wall time. CP-SAT gets a deterministic budget worked out from it (one worker, fixed seed), so
+the same input gives the same plan; the wall clock is only a safety net (:func:`wall_net`, #193).
 
 Diagnoses for an under-staffed post: ``no_candidates`` (fewer eligible people than needed, with the reasons
 everyone else is out), ``slot_shortage`` (a minimal set of posts at one time that together need more people than
 are free - Hall's condition, shrunk by deletion so every post in it matters), ``cap_shortage`` (the daily or total
-caps of the free people are the limit).
+caps of the free people are the limit). ``load_imbalance`` names why somebody is above the fair share.
 """
 
 from __future__ import annotations
@@ -56,8 +61,12 @@ DEFAULT_WEIGHTS: dict[str, int] = {
 }
 #: deterministic-time share of the shortfall phase
 PHASE1_SHARE = 0.4
-#: above this many Booleans the LP relaxation is switched off (it used the whole budget on the Final)
+#: share of the time left after it that the fair-share phase may use (the rest goes to the wishes)
+FAIR_SHARE = 0.5
+#: above this many (post, person) pairs the model keeps a part of the candidates (:func:`_model_candidates`)
 LARGE_MODEL = 20000
+#: ``time_limit_s`` is wall time; a deterministic second of CP-SAT is charged as this many wall seconds
+SECONDS_PER_DET = 4.0
 
 
 # ------------------------------------------------------------------------------------------- input
@@ -325,6 +334,150 @@ def eligibility(inp: InvigilationInput) -> Eligibility:
     return Eligibility(cands, excluded, why, own)
 
 
+# ------------------------------------------------------------------------------------------- fair share
+
+
+def fair_shares(inp: InvigilationInput, el: Eligibility) -> dict[int, int]:
+    """The whole periods every eligible person may take before they are above the fair share: an equal part of the
+    demand (scaled by ``load_factor``), but at least the longest single duty (somebody has to take it). The same
+    number as ``stats.fair_share_periods``, per person."""
+    eligible = sorted({i for ks in el.cands.values() for i in ks})
+    f = {i: max(1, inp.people[i].load_factor) for i in eligible}
+    fsum, fmax = sum(f.values()) or 1, max(f.values(), default=1)
+    total = sum(p.required * p.duration for p in inp.posts)
+    longest = max((p.duration for p in inp.posts if p.required > 0), default=0)
+    return {i: max(-(-total * f[i] // fsum), -(-longest * f[i] // fmax)) for i in eligible}
+
+
+class _Roster:
+    """A plan under construction: who sits where, the loads, and whether one more duty breaks a hard rule."""
+
+    def __init__(
+        self,
+        inp: InvigilationInput,
+        el: Eligibility,
+        plan: Mapping[int, Sequence[int]],
+        fixed: Mapping[int, Sequence[int]],
+    ) -> None:
+        self.inp, self.el, self.posts = inp, el, inp.posts
+        self.share = fair_shares(inp, el)
+        self.fixed = {(k, i) for k, ps in fixed.items() for i in ps}
+        self.on: dict[int, list[int]] = {k: list(plan.get(k, [])) for k in range(len(inp.posts))}
+        self.taken: dict[int, list[int]] = defaultdict(list)
+        self.load: dict[int, int] = defaultdict(int)
+        for k, ps in self.on.items():
+            for i in ps:
+                self.taken[i].append(k)
+                self.load[i] += self.posts[k].duration
+
+    def put(self, i: int, k: int) -> None:
+        self.on[k].append(i)
+        self.taken[i].append(k)
+        self.load[i] += self.posts[k].duration
+
+    def drop(self, i: int, k: int) -> None:
+        self.on[k].remove(i)
+        self.taken[i].remove(k)
+        self.load[i] -= self.posts[k].duration
+
+    def fits(self, i: int, k: int, without: int = -1) -> bool:
+        """An eligible person can take post ``k`` (after giving up ``without``): no clash, no cap broken."""
+        p, mine = self.posts[k], [o for o in self.taken[i] if o != without]
+        if k in mine or any(_conflict(self.posts[o], p, self.inp.min_rest) for o in mine):
+            return False
+        day_cap, total_cap = _caps(self.inp, i)
+        if day_cap is not None and sum(1 for o in mine if self.posts[o].date == p.date) >= day_cap:
+            return False
+        return not (total_cap is not None and len(mine) >= total_cap)
+
+    def within(self, i: int, k: int, without: int | None = None) -> bool:
+        """The person is still within the fair share with post ``k`` (after giving up ``without``)."""
+        given = self.posts[without].duration if without is not None else 0
+        return self.load[i] - given + self.posts[k].duration <= self.share[i]
+
+    def scaled(self, i: int) -> int:
+        return self.load[i] * 100 // max(1, self.inp.people[i].load_factor)
+
+    def over(self) -> list[int]:
+        """The people above the fair share, the furthest above first."""
+        out = [i for i in self.share if self.load[i] > self.share[i]]
+        return sorted(out, key=lambda i: (self.share[i] - self.load[i], i))
+
+    def missing(self) -> int:
+        return sum(max(0, p.required - len(self.on[k])) for k, p in enumerate(self.posts))
+
+    # -- repairs: every step keeps the hard rules and never lowers the cover
+
+    def cover(self) -> None:
+        """Staff a short post by one exchange: a person of the post hands a clashing duty to somebody free."""
+        for k, p in enumerate(self.posts):
+            while len(self.on[k]) < p.required and self._exchange(k):
+                pass
+
+    def _exchange(self, k: int) -> bool:
+        for i in sorted(self.el.cands[k], key=lambda i: (self.scaled(i), i)):
+            if i in self.on[k]:
+                continue
+            if self.fits(i, k):
+                self.put(i, k)
+                return True
+            for o in list(self.taken[i]):
+                if (o, i) in self.fixed or not self.fits(i, k, without=o):
+                    continue
+                free = [m for m in self.el.cands[o] if m != i and self.fits(m, o)]
+                if free:
+                    m = min(free, key=lambda m: (self.scaled(m), m))
+                    self.drop(i, o)
+                    self.put(m, o)
+                    self.put(i, k)
+                    return True
+        return False
+
+    def balance(self) -> None:
+        """Hand duties over until nobody above the fair share has one that somebody else can take within theirs,
+        directly or by one exchange. Every step lowers the periods above the share, so it ends."""
+        while any(self._relieve(i) for i in self.over()):
+            pass
+
+    def _relieve(self, i: int) -> bool:
+        posts = self.posts
+        mine = [k for k in self.taken[i] if (k, i) not in self.fixed]
+        mine.sort(key=lambda k: ((k, i) in self.el.own, -posts[k].duration, posts[k].key))
+        for k in mine:
+            takers = [j for j in self.el.cands[k] if self.within(j, k) and self.fits(j, k)]
+            if takers:
+                self.drop(i, k)
+                self.put(min(takers, key=lambda j: (self.scaled(j), j)), k)
+                return True
+        for k in mine:
+            for j in self.el.cands[k]:
+                if j == i or j in self.on[k]:
+                    continue
+                for o in self.taken[j]:
+                    if (o, j) in self.fixed or not self.within(j, k, o) or not self.fits(j, k, without=o):
+                        continue
+                    third = [m for m in self.el.cands[o] if m not in (i, j) and self.within(m, o) and self.fits(m, o)]
+                    if third:
+                        m = min(third, key=lambda m: (self.scaled(m), m))
+                    elif posts[o].duration < posts[k].duration and i in self.el.cands[o] and self.fits(i, o, without=k):
+                        m = i  # a swap: a shorter duty for a longer one
+                    else:
+                        continue
+                    self.drop(i, k)
+                    self.drop(j, o)
+                    self.put(j, k)
+                    self.put(m, o)
+                    return True
+        return False
+
+
+def excess(inp: InvigilationInput, el: Eligibility, plan: Mapping[int, Sequence[int]]) -> tuple[int, int]:
+    """(periods above the fair share of the person furthest above it, the same added up over everybody)."""
+    r = _Roster(inp, el, plan, {})
+    over = [r.load[i] - r.share[i] for i in r.over()]
+    return max(over, default=0), sum(over)
+
+
 # ------------------------------------------------------------------------------------------- greedy
 
 
@@ -336,43 +489,30 @@ def _caps(inp: InvigilationInput, i: int) -> tuple[int | None, int | None]:
 def greedy(
     inp: InvigilationInput, el: Eligibility, fixed: Mapping[int, list[int]] | None = None
 ) -> dict[int, list[int]]:
-    """A complete-as-possible plan respecting every hard rule: posts by start time, each filled with the eligible
-    people of least (factor-scaled) load. A hint for CP-SAT and the fallback when CP-SAT finds nothing."""
+    """A complete-as-possible plan respecting every hard rule: posts by start time, each filled first with the people
+    who stay within the fair share (among them: the exam's own instructor under ``prefer``, then the previous plan's
+    duty, then the least load), then repaired (:meth:`_Roster.cover`, :meth:`_Roster.balance`). The start of CP-SAT
+    and the plan when CP-SAT finds nothing better."""
     posts = inp.posts
-    taken: dict[int, list[int]] = defaultdict(list)  # person -> post indexes
-    load: dict[int, int] = defaultdict(int)
-    out: dict[int, list[int]] = {k: list((fixed or {}).get(k, [])) for k in range(len(posts))}
-    for k, ps in out.items():
-        for i in ps:
-            taken[i].append(k)
-            load[i] += posts[k].duration
+    r = _Roster(inp, el, fixed or {}, fixed or {})
+    own = el.own if inp.own_exam == "prefer" and _weight(inp, "own_exam") else set()
+    prev = {(d.post_key, d.person_id) for d in inp.previous} if _weight(inp, "stability") else set()
     order = sorted(range(len(posts)), key=lambda k: (posts[k].date, posts[k].start, len(el.cands[k]), posts[k].key))
     for k in order:
         p = posts[k]
-        need = p.required - len(out[k])
+        need = p.required - len(r.on[k])
         if need <= 0:
             continue
 
-        def ok(i: int, k: int = k, p: Post = p) -> bool:
-            if i in out[k]:
-                return False
-            if any(_conflict(posts[o], p, inp.min_rest) for o in taken[i]):
-                return False
-            day_cap, total_cap = _caps(inp, i)
-            if day_cap is not None and sum(1 for o in taken[i] if posts[o].date == p.date) >= day_cap:
-                return False
-            return not (total_cap is not None and len(taken[i]) >= total_cap)
+        def rank(i: int, k: int = k, p: Post = p) -> tuple[int, bool, bool, int, int]:
+            above = max(0, r.load[i] + p.duration - r.share[i])
+            return above, (k, i) not in own, (p.key, inp.people[i].id) not in prev, r.scaled(i), i
 
-        free = [i for i in el.cands[k] if ok(i)]
-        f = {i: max(1, inp.people[i].load_factor) for i in free}
-        free.sort(
-            key=lambda i: (-(1 if (k, i) in el.own and inp.own_exam == "prefer" else 0), load[i] * 100 // f[i], i)
-        )
-        for i in free[:need]:
-            out[k].append(i)
-            taken[i].append(k)
-            load[i] += p.duration
-    return out
+        for i in sorted((i for i in el.cands[k] if r.fits(i, k)), key=rank)[:need]:
+            r.put(i, k)
+    r.cover()
+    r.balance()
+    return r.on
 
 
 # ------------------------------------------------------------------------------------------- CP-SAT
@@ -413,8 +553,9 @@ def _cp_solve(
     posts, people = inp.posts, inp.people
     m = cp_model.CpModel()
     x: dict[tuple[int, int], Any] = {}
+    cands, whole = _model_candidates(inp, el, hint)
     for k in range(len(posts)):
-        for i in el.cands[k]:
+        for i in cands[k]:
             x[(k, i)] = m.new_bool_var(f"x_{k}_{i}")
     for k, ps in fixed.items():
         for i in ps:
@@ -422,7 +563,7 @@ def _cp_solve(
                 m.add(x[(k, i)] == 1)
     short: dict[int, Any] = {}
     for k, p in enumerate(posts):
-        terms = [x[(k, i)] for i in el.cands[k]]
+        terms = [x[(k, i)] for i in cands[k]]
         short[k] = m.new_int_var(0, p.required, f"short_{k}")
         m.add(sum(terms) + short[k] == p.required)
     by_person: dict[int, list[int]] = defaultdict(list)
@@ -442,11 +583,12 @@ def _cp_solve(
         if total_cap is not None and len(ks) > total_cap:
             m.add(sum(x[(k, i)] for k in ks) <= total_cap)
     det = deterministic_budget(inp, budget_s)
+    calls = _Calls(inp, len(x))
     total_short = sum(short.values())
     hint_short = sum(max(0, p.required - len(hint.get(k, []))) for k, p in enumerate(posts))
     values: dict[tuple[int, int], int] = {(k, i): int(i in hint.get(k, [])) for (k, i) in x}
     stats: dict[str, Any] = {"variables": len(x), "greedy_shortfall": hint_short}
-    spent = 0.0
+    left = det
     if hint_short == 0:  # the greedy plan staffs every post: a shortfall of 0 is optimal, no phase 1
         best_short, phase1_optimal = 0, True
         stats["phase1"] = "SKIPPED"
@@ -454,38 +596,75 @@ def _cp_solve(
         for key, v in x.items():
             m.add_hint(v, values[key])
         m.minimize(total_short)
-        solver = _solver(inp, det * PHASE1_SHARE, len(x))
-        st = solver.solve(m)
-        spent += float(solver.deterministic_time)
+        solver, st = calls.solve(m, det * PHASE1_SHARE)
+        left -= float(solver.deterministic_time)
         stats["phase1"] = solver.status_name(st)
         if st in (cp_model.OPTIMAL, cp_model.FEASIBLE) and int(round(solver.objective_value)) <= hint_short:
             best_short = int(round(solver.objective_value))
-            phase1_optimal = st == cp_model.OPTIMAL
+            phase1_optimal = st == cp_model.OPTIMAL and (whole or best_short == 0)
             values = {key: int(solver.value(v)) for key, v in x.items()}
         else:
             best_short, phase1_optimal = hint_short, False
         m.clear_objective()  # type: ignore[no-untyped-call]
         m.clear_hints()  # type: ignore[no-untyped-call]
     stats["phase1_shortfall"] = best_short
-    # phase 2: shortfall fixed at its best value, the soft objective
     m.add(total_short <= best_short)
+    horizon = sum(p.duration for p in posts) or 1
+    # phase 2: the fair share, without a single wish. The periods above it (of the person furthest above, then added
+    # up) are brought to their least and become hard rules of phase 3: no wish can buy load above the share.
+    share = fair_shares(inp, el)
+    load = {i: sum(posts[k].duration * x[(k, i)] for k in ks) for i, ks in by_person.items()}
+
+    def above(of: Mapping[tuple[int, int], int]) -> tuple[int, int]:
+        got = {i: sum(posts[k].duration * of[(k, i)] for k in ks) - share[i] for i, ks in by_person.items()}
+        return max([0, *got.values()]), sum(max(0, v) for v in got.values())
+
+    worst, total_over = above(values)
+    fair_optimal = True
+    if total_over == 0:
+        stats["fair"] = "SKIPPED"
+        for i, ks in by_person.items():
+            if sum(posts[k].duration for k in ks) > share[i]:
+                m.add(load[i] <= share[i])
+    else:
+        over = {i: m.new_int_var(0, horizon, f"over_{i}") for i in by_person}
+        most = m.new_int_var(0, horizon, "over_most")
+        for i, o in over.items():
+            m.add(o >= load[i] - share[i])
+            m.add(most >= o)
+        for key, v in x.items():
+            m.add_hint(v, values[key])
+        # one period less of the worst outweighs everything the sum can lose (sum <= demand)
+        m.minimize((sum(p.required * p.duration for p in posts) + 1) * most + sum(over.values()))
+        solver, st = calls.solve(m, left * FAIR_SHARE)
+        left -= float(solver.deterministic_time)
+        stats["fair"] = solver.status_name(st)
+        if st in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            found = {key: int(solver.value(v)) for key, v in x.items()}
+            if above(found) <= (worst, total_over):
+                values = found
+                worst, total_over = above(values)
+        fair_optimal = st == cp_model.OPTIMAL
+        m.clear_objective()  # type: ignore[no-untyped-call]
+        m.clear_hints()  # type: ignore[no-untyped-call]
+        m.add(most <= worst)
+        m.add(sum(over.values()) <= total_over)
+    # phase 3: shortfall and overload fixed, the soft objective
     for key, v in x.items():
         m.add_hint(v, values[key])
     total_demand = sum(p.required * p.duration for p in posts)
     eligible = sorted(by_person)
     fsum = sum(max(1, people[i].load_factor) for i in eligible) or 1
-    horizon = sum(p.duration for p in posts) or 1
     mx = m.new_int_var(0, horizon * 100, "max_load")
     spread_terms = []
     day_terms = []
     for i in eligible:
         ks = by_person[i]
         f = max(1, people[i].load_factor)
-        load = sum(posts[k].duration * x[(k, i)] for k in ks)
-        m.add(load * (10000 // f) <= mx * 100)
+        m.add(load[i] * (10000 // f) <= mx * 100)
         target = math.ceil(total_demand * f / fsum)
         e = m.new_int_var(0, horizon, f"ex_{i}")
-        m.add(e >= load - target)
+        m.add(e >= load[i] - target)
         spread_terms.append(e)
         days_of: dict[date, list[int]] = defaultdict(list)
         for k in ks:
@@ -512,18 +691,47 @@ def _cp_solve(
         - w["own_exam"] * sum(own_terms)
         + w["stability"] * sum(stab_terms)
     )
-    s2 = _solver(inp, det * (1 - PHASE1_SHARE) if hint_short else det, len(x))
-    st2 = s2.solve(m)
-    spent += float(s2.deterministic_time)
+    s2, st2 = calls.solve(m, left)
+    left -= float(s2.deterministic_time)
     stats["phase2"] = s2.status_name(st2)
-    stats["deterministic_time"] = round(spent, 3)
-    ok2 = st2 in (cp_model.OPTIMAL, cp_model.FEASIBLE)
-    if ok2:
-        plan = {k: [i for i in el.cands[k] if s2.value(x[(k, i)])] for k in range(len(posts))}
-    else:  # no better plan in the budget: the phase-1 / greedy plan (same shortfall, validated by the caller)
-        plan = {k: [i for i in el.cands[k] if values[(k, i)]] for k in range(len(posts))}
-    optimal = phase1_optimal and st2 == cp_model.OPTIMAL
+    stats["deterministic_time"] = round(det - left, 3)
+    stats["wall_stops"] = calls.wall_stops
+    if st2 in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        values = {key: int(s2.value(v)) for key, v in x.items()}
+    # else no better plan in the budget: the last phase's plan (same shortfall, validated by the caller)
+    plan = {k: [i for i in cands[k] if values[(k, i)]] for k in range(len(posts))}
+    optimal = whole and phase1_optimal and fair_optimal and st2 == cp_model.OPTIMAL
     return plan, "OPTIMAL" if optimal else "FEASIBLE", breakdown_of(inp, el, plan), stats
+
+
+def _model_candidates(
+    inp: InvigilationInput, el: Eligibility, hint: Mapping[int, Sequence[int]]
+) -> tuple[dict[int, list[int]], bool]:
+    """The people the model may put on each post, and whether that is everybody eligible. Above
+    :data:`LARGE_MODEL` pairs (the Final with every instructor: 440 000) CP-SAT did not even load its start within the
+    time limit, so the model keeps, per post: the start plan, the exam's own instructors, the previous plan, and a
+    fixed pseudo-random draw of the least loaded others. A post the start plan left short keeps everybody."""
+    if sum(len(c) for c in el.cands.values()) <= LARGE_MODEL:
+        return el.cands, True
+    from app.solver.build import stable_rank
+
+    r = _Roster(inp, el, hint, {})
+    pidx = {p.id: i for i, p in enumerate(inp.people)}
+    kept: dict[str, set[int]] = defaultdict(set)
+    for d in (*inp.previous, *inp.locks):
+        if d.person_id in pidx:
+            kept[d.post_key].add(pidx[d.person_id])
+    quota = max(1, LARGE_MODEL // max(1, len(inp.posts)))
+    out: dict[int, list[int]] = {}
+    for k, p in enumerate(inp.posts):
+        if len(r.on[k]) < p.required:
+            out[k] = list(el.cands[k])
+            continue
+        must = {*r.on[k], *kept[p.key], *(i for i in el.cands[k] if (k, i) in el.own)}
+        rest = sorted((i for i in el.cands[k] if i not in must), key=lambda i: (r.scaled(i), stable_rank(k, i), i))
+        chosen = must | set(rest[:quota])
+        out[k] = [i for i in el.cands[k] if i in chosen]
+    return out, False
 
 
 def breakdown_of(inp: InvigilationInput, el: Eligibility, plan: Mapping[int, Sequence[int]]) -> dict[str, int]:
@@ -563,27 +771,44 @@ def breakdown_of(inp: InvigilationInput, el: Eligibility, plan: Mapping[int, Seq
     }
 
 
-def _solver(inp: InvigilationInput, det_s: float, n_vars: int = 0) -> Any:
-    """One CP-SAT solver: the input's workers and seed, a deterministic budget (the wall clock is a safety net).
-    No LP relaxation and a light presolve: on the Final-sized model (150k Booleans) the LP and probing used the whole
-    budget before the search started, and the hinted plan has to survive presolve."""
-    from ortools.sat.python import cp_model
+class _Calls:
+    """The CP-SAT calls of one plan. Each ends on its **deterministic** budget, so the same input gives the same plan
+    on any machine load; the wall clock (:func:`wall_net`, shared by the calls) is only a safety net, and
+    ``wall_stops`` counts the calls it ended (only then may a repeat differ)."""
 
-    solver = cp_model.CpSolver()
-    solver.parameters.num_workers = max(1, int(inp.workers))
-    solver.parameters.random_seed = int(inp.seed)
-    solver.parameters.max_deterministic_time = max(0.5, det_s)
-    solver.parameters.max_time_in_seconds = max(30.0, det_s * 8)
-    if n_vars > LARGE_MODEL:
-        solver.parameters.linearization_level = 0
-    solver.parameters.cp_model_probing_level = 0
-    solver.parameters.symmetry_level = 0
-    solver.parameters.keep_all_feasible_solutions_in_presolve = True
-    return solver
+    def __init__(self, inp: InvigilationInput, n_vars: int) -> None:
+        self.inp, self.n_vars = inp, n_vars
+        self.end = time.perf_counter() + wall_net(inp.time_limit_s)
+        self.wall_stops = 0
+
+    def solve(self, model: Any, det_s: float) -> tuple[Any, Any]:
+        """No LP relaxation on a large model and a light presolve: the LP and probing used the whole budget before
+        the search started, and the hinted plan has to survive presolve."""
+        from ortools.sat.python import cp_model
+
+        solver = cp_model.CpSolver()
+        solver.parameters.num_workers = max(1, int(self.inp.workers))
+        solver.parameters.random_seed = int(self.inp.seed)
+        solver.parameters.max_deterministic_time = max(0.05, det_s)
+        solver.parameters.max_time_in_seconds = max(0.5, self.end - time.perf_counter())
+        if self.n_vars > LARGE_MODEL // 2:
+            solver.parameters.linearization_level = 0
+        solver.parameters.cp_model_probing_level = 0
+        solver.parameters.symmetry_level = 0
+        solver.parameters.keep_all_feasible_solutions_in_presolve = True
+        status = solver.solve(model)
+        self.wall_stops += int(solver.wall_time >= solver.parameters.max_time_in_seconds)
+        return solver, status
 
 
 def deterministic_budget(inp: InvigilationInput, budget_s: float | None = None) -> float:
-    return max(1.0, float(inp.time_limit_s if budget_s is None else budget_s))
+    """CP-SAT's deterministic seconds for a wall-time limit (:data:`SECONDS_PER_DET`)."""
+    return max(0.1, float(inp.time_limit_s if budget_s is None else budget_s) / SECONDS_PER_DET)
+
+
+def wall_net(limit_s: float) -> float:
+    """The wall seconds after which CP-SAT is stopped whatever its deterministic budget says."""
+    return max(1.5 * limit_s, limit_s + 10.0)
 
 
 # ------------------------------------------------------------------------------------------- validation
@@ -779,6 +1004,50 @@ def explain(
     return out
 
 
+def explain_load(
+    inp: InvigilationInput,
+    el: Eligibility,
+    plan: Mapping[int, Sequence[int]],
+    fixed: Mapping[int, Sequence[int]] | None = None,
+) -> list[InvigDiagnosis]:
+    """One ``load_imbalance`` when somebody is above the fair share, with the reason counted per person, read from the
+    plan itself: ``locked`` (the locked duties alone are above it), ``only_one`` (nobody else may take the duties),
+    ``others_full`` (everybody else who may is on duty then, at a limit, or would be above the share too), ``open``
+    (somebody could take one over: only after an edit by hand)."""
+    r = _Roster(inp, el, plan, fixed or {})
+    over = r.over()
+    if not over:
+        return []
+    why: Counter[str] = Counter()
+    keys: list[str] = []
+    for i in over:
+        free = [k for k in r.taken[i] if (k, i) not in r.fixed]
+        keys.extend(inp.posts[k].key for k in sorted(r.taken[i]))
+        if sum(inp.posts[k].duration for k in r.taken[i] if (k, i) in r.fixed) > r.share[i] or not free:
+            why["locked"] += 1
+        elif any(r.within(j, k) and r.fits(j, k) for k in free for j in el.cands[k]):
+            why["open"] += 1
+        elif all(len(el.cands[k]) <= inp.posts[k].required for k in free):
+            why["only_one"] += 1
+        else:
+            why["others_full"] += 1
+    top = max(over, key=r.scaled)
+    busiest, share = r.load[top], r.share[top]
+    reasons = {k: why[k] for k in ("locked", "only_one", "others_full", "open") if why[k]}
+    return [
+        InvigDiagnosis(
+            "load_imbalance",
+            "warning" if any(r.load[i] * 2 > r.share[i] * 3 for i in over) else "info",
+            f"{len(over)} person(s) are above the fair share; the busiest has {busiest} periods for a share of {share} "
+            f"({', '.join(f'{k} {v}' for k, v in reasons.items())})",
+            list(dict.fromkeys(keys)),
+            [],
+            [inp.people[i].id for i in over],
+            {"above": len(over), "max_periods": busiest, "fair_share": share, "reasons": reasons},
+        )
+    ]
+
+
 _REASON_EN = {
     "teaching": "teaching",
     "unavailable": "unavailable",
@@ -853,7 +1122,7 @@ def solve_invigilation(inp: InvigilationInput) -> InvigilationResult:
         plan, status, engine = {}, "OPTIMAL", "none"
     else:
         try:
-            plan, status, breakdown, cp_stats = _cp_solve(inp, el, fixed, hint, deterministic_budget(inp))
+            plan, status, breakdown, cp_stats = _cp_solve(inp, el, fixed, hint, inp.time_limit_s)
         except ModuleNotFoundError:  # pragma: no cover - OR-Tools is a hard dependency of the backend
             plan = None
         if plan is None:
@@ -864,10 +1133,15 @@ def solve_invigilation(inp: InvigilationInput) -> InvigilationResult:
         problems = validate(inp, plan)
         if problems:
             return InvigilationResult("ERROR", [], 0, 0, {}, diags, {}, {}, {"problems": problems[:20]})
+    if excess(inp, el, plan)[1]:  # not proven least: hand over what somebody else can still take within their share
+        roster = _Roster(inp, el, plan, fixed)
+        roster.balance()
+        plan = roster.on
     breakdown = breakdown_of(inp, el, plan)
     shortfall = {k: posts[k].required - len(plan.get(k, [])) for k in range(len(posts))}
     shortfall = {k: v for k, v in shortfall.items() if v > 0}
     diags.extend(explain(inp, el, plan, shortfall))
+    diags.extend(explain_load(inp, el, plan, fixed))
     required = sum(p.required for p in posts)
     filled = required - sum(shortfall.values())
     infeasible = bool(shortfall) or lock_conflicts > 0

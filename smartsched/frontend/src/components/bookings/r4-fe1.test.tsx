@@ -14,9 +14,9 @@ import { I18nProvider } from "@/lib/i18n/provider";
 import type { Grid } from "@/lib/api/crbs";
 import { ClosedDayNotice, holidayOf, isClosedDay } from "./closed-day";
 
-const state = vi.hoisted(() => ({ rows: [] as unknown[], perms: ["book_single.create"], toasts: { ok: [] as string[], err: [] as string[] }, fetches: [] as string[], status: 200, search: "", compact: false, grid: null as unknown, replaced: [] as string[] }));
+const state = vi.hoisted(() => ({ rows: [] as unknown[], perms: ["book_single.create"], toasts: { ok: [] as string[], err: [] as string[] }, fetches: [] as string[], status: 200, search: "", compact: false, grid: null as unknown, dates: null as unknown, replaced: [] as string[], pushed: [] as string[] }));
 vi.mock("sonner", () => ({ toast: { success: (s: string) => state.toasts.ok.push(s), error: (s: string) => state.toasts.err.push(s), message: vi.fn() } }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.search), useRouter: () => ({ push: vi.fn(), replace: (u: string) => state.replaced.push(u) }), usePathname: () => "/my-bookings" }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.search), useRouter: () => ({ push: (u: string) => state.pushed.push(u), replace: (u: string) => state.replaced.push(u) }), usePathname: () => "/my-bookings" }));
 vi.mock("./use-is-phone", () => ({ useIsPhone: () => state.compact, useIsCompact: () => state.compact }));
 vi.mock("./use-booking-format", async (orig) => ({ ...(await orig<typeof import("./use-booking-format")>()), useProfileLanguage: () => undefined }));
 vi.mock("./deep-link", () => ({ useDeepLinkedBooking: () => undefined }));
@@ -32,7 +32,7 @@ vi.mock("@/lib/api/crbs", async (orig) => ({
   useOrgI18n: () => ({ data: undefined }),
   useProfile: () => ({ data: undefined }),
   useBookingContext: () => (state.grid ? { data: CONTEXT, isSuccess: true } : { data: undefined }),
-  useBookingDates: () => ({ data: { today: "2026-12-23", dates: DATES, weeks: [] } }),
+  useBookingDates: () => ({ data: { today: "2026-12-23", dates: state.dates ?? DATES, weeks: [] } }),
   useBookingGrid: () => ({ data: state.grid, isSuccess: true }),
   useOrgPublic: () => ({ data: undefined }),
   useMyBookings: () => ({ data: state.rows, isLoading: false, isFetching: false }),
@@ -140,7 +140,7 @@ const dayGrid = (group: number, date = "2027-02-04"): Grid => {
 
 describe("/bookings · round 6", () => {
   beforeEach(() => {
-    Object.assign(state, { perms: ["book_single.create"], search: "", compact: false, replaced: [], grid: dayGrid(1) });
+    Object.assign(state, { perms: ["book_single.create"], search: "", compact: false, replaced: [], pushed: [], grid: dayGrid(1) });
     vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes("/bookings/rooms") ? ROOMS : {}), { status: String(url).includes("/bookings/rooms") ? 200 : 404, headers: { "content-type": "application/json" } })));
   });
   afterEach(() => {
@@ -157,7 +157,7 @@ describe("/bookings · round 6", () => {
     const next = within(await screen.findByTestId("grid-closed-day")).getByTestId("grid-closed-day-next");
     expect(document.querySelectorAll("[data-status]")).toHaveLength(0);
     await userEvent.click(next);
-    expect(state.replaced.at(-1)).toContain("date=2027-04-26");
+    expect(state.pushed.at(-1)).toContain("date=2027-04-26");
   });
 
   it("#89: no later bookable day in the term: the notice offers none, although /bookings/dates calls the Saturday open", async () => {
@@ -177,7 +177,51 @@ describe("/bookings · round 6", () => {
     const next = screen.getByTestId("grid-closed-day-next");
     expect(next.closest('[data-slot="page-actions"]')!.className).toContain("max-lg:fixed");
     await userEvent.click(next);
-    expect(state.replaced.at(-1)).toContain("date=2027-04-26");
+    expect(state.pushed.at(-1)).toContain("date=2027-04-26");
+  });
+
+  const SHUT = { reason: "blackout", tr: "Kapalı: Bakım", en: "Closed: Maintenance", name: "Bakım" };
+  const blackout = (entries: boolean) =>
+    ({
+      ...dayGrid(1),
+      dates: [{ date: "2027-02-04", weekday: 4, open: true, closed: SHUT }],
+      slots: dayGrid(1).slots.map((x) => (x.room_id === 2 && entries ? x : { ...x, status: "unavailable", reason: "policy" })),
+      nav: { prev: "2027-02-03", next: "2027-02-05", next_open: "2027-02-08" },
+    }) as unknown as Grid;
+
+  it.each([false, true])("#276: a day a blackout closes says why and leads to the next open day (phone: %s)", async (phone) => {
+    state.grid = blackout(false);
+    state.compact = phone;
+    tr(<BookingsView />);
+    const notice = await screen.findByTestId("grid-closed-day");
+    expect(notice).toHaveTextContent("Bu gün rezervasyona kapalı.");
+    expect(notice).toHaveTextContent("Kapalı: Bakım");
+    expect(document.querySelectorAll("[data-status]")).toHaveLength(0);
+    // not the grid's next day, which is closed too
+    await userEvent.click(screen.getByTestId("grid-closed-day-next"));
+    expect(state.pushed.at(-1)).toContain("date=2027-02-08");
+  });
+
+  it("#276: classes and bookings of a day closed by a rule stay readable under the notice", async () => {
+    state.grid = blackout(true);
+    tr(<BookingsView />);
+    expect(await screen.findByTestId("grid-closed-day")).toHaveTextContent("Kapalı: Bakım");
+    expect(screen.getByTestId("booking-grid")).toBeInTheDocument();
+  });
+
+  it("#280: the week list names the week's closed days with the reason", async () => {
+    state.grid = { ...dayGrid(1), date: "2027-04-22" } as Grid;
+    state.search = "lens=free&scope=week";
+    state.dates = [
+      { date: "2027-04-21", weekday: 3, open: false, reason: "blackout", closed: SHUT },
+      { date: "2027-04-22", weekday: 4, open: true },
+      ...DATES.slice(0, 1),
+      { date: "2027-04-25", weekday: 7, open: false, reason: "closed_day", closed: { reason: "closed_day", tr: "Pazar rezervasyona kapalı", en: "x" } },
+    ];
+    tr(<BookingsView />);
+    const rows = within(await screen.findByTestId("free-week-closed")).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringMatching(/21.*Kapalı: Bakım$/), expect.stringMatching(/23.*Tatil: Ulusal Egemenlik ve Çocuk Bayramı$/)]);
+    state.dates = null;
   });
 
   it("#146: a booker on desktop has the block tabs on the page and not a second time in Diğer", async () => {
@@ -187,7 +231,7 @@ describe("/bookings · round 6", () => {
     expect(tabs.filter((x) => x.tabIndex === 0)).toHaveLength(1);
     tabs[0]!.focus();
     await userEvent.keyboard("{ArrowRight}");
-    expect(state.replaced.at(-1)).toContain("group=3");
+    await waitFor(() => expect(state.replaced.at(-1)).toContain("group=3")); // the address follows the key press
     await userEvent.click(screen.getByTestId("toolbar-more"));
     expect(within(await screen.findByTestId("filters-sheet")).queryByRole("tab", { name: "C Blok (2)" })).toBeNull();
   });
@@ -198,6 +242,28 @@ describe("/bookings · round 6", () => {
     await userEvent.click(await screen.findByTestId("filters-open"));
     expect(within(await screen.findByTestId("filters-sheet")).getByRole("tab", { name: "C Blok (2)" })).toBeInTheDocument();
     expect(screen.queryByTestId("group-tabs")).toBeNull();
+  });
+
+  // #203: every date change replaced the history entry, so the browser's back left the page
+  it("#203: next, previous and today each add a history entry; the day on screen and a filter add none", async () => {
+    state.grid = { ...dayGrid(1), nav: { prev: "2027-02-03", next: "2027-02-05" } } as Grid;
+    state.search = "date=2027-02-04&group=1";
+    const { unmount } = tr(<BookingsView />);
+    await userEvent.click(await screen.findByTestId("nav-next"));
+    await userEvent.click(screen.getByTestId("nav-prev"));
+    await userEvent.click(screen.getByTestId("date-picker-trigger"));
+    await userEvent.click(await screen.findByTestId("date-picker-today"));
+    expect(state.pushed).toEqual(["2027-02-05", "2027-02-03", "2026-12-23"].map((d) => `/my-bookings?date=${d}&group=1`));
+    expect(state.replaced).toEqual([]);
+    unmount();
+    state.grid = dayGrid(1, "2026-12-23");
+    tr(<BookingsView />);
+    await userEvent.click(await screen.findByTestId("date-picker-trigger"));
+    await userEvent.click(await screen.findByTestId("date-picker-today"));
+    screen.getByRole("tab", { name: "A Blok (2)" }).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    await waitFor(() => expect(state.replaced.at(-1)).toContain("group=3"));
+    expect(state.pushed).toHaveLength(3);
   });
 
   // GLISSE-6: a planner had five rows of controls above the grid; now one row, everything else behind "Diğer"
@@ -213,7 +279,7 @@ describe("/bookings · round 6", () => {
     await userEvent.click(screen.getByTestId("toolbar-more"));
     const sheet = within(await screen.findByTestId("filters-sheet"));
     for (const id of moved) expect(sheet.getByTestId(id)).toBeInTheDocument();
-    expect(sheet.getByRole("tab", { name: "Salona göre" })).toBeInTheDocument();
+    expect(sheet.getByRole("tab", { name: "Dersliğe göre" })).toBeInTheDocument();
   });
 
   it("GLISSE-6: Görünüm (slot display) stays an administrator's control", async () => {
@@ -294,17 +360,19 @@ describe("Rezervasyonlarım · round 4", () => {
     const button = screen.getByTestId("export-csv");
     expect(button.className).toContain("pointer-coarse:min-h-11");
     await userEvent.click(button);
-    await waitFor(() => expect(state.fetches.filter((u) => u.includes("export.csv"))).toEqual(["/api/v1/bookings/export.csv?mine=1"]));
+    await waitFor(() => expect(state.fetches.filter((u) => u.includes("export.csv"))).toEqual(["/api/v1/bookings/export.csv?mine=1&lang=tr"]));
     await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1));
     expect(state.toasts.err).toEqual([]);
   });
 
   it("#88: a refusal shows the server's sentence and no download, never a fake success", async () => {
     state.status = 403;
+    document.documentElement.lang = "tr"; // as the server renders a Turkish page
     tr(<MyBookingsView />);
     await userEvent.click(screen.getByTestId("export-csv"));
     await waitFor(() => expect(state.toasts.err).toHaveLength(1));
     expect(state.toasts.err[0]).toMatch(/dışa aktarma/i);
+    document.documentElement.lang = "";
     expect(state.toasts.ok).toEqual([]);
     expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
   });

@@ -41,6 +41,7 @@ import { DatePicker } from "./date-picker";
 import { groupStorageKey, isPastDay, isSelectable, mayBookStarted, rememberedGroup, restrictedRooms, slotKey, timetableMissing, type SlotTone } from "./grid-model";
 import { MultiBookDialog } from "./multi-book-dialog";
 import { GridRefused } from "./grid-refused";
+import { OutsideTermPicker, outsideTerm } from "./outside-term";
 import { RoomInfoSheet, useNow, type RoomContext } from "./room-info-sheet";
 import { todayIso } from "@/components/timetable/model/dates";
 import { CalendarSyncPanel } from "./calendar-sync";
@@ -48,9 +49,10 @@ import { CancelManyDialog } from "./cancel-many-dialog";
 import { DepartmentBar, useDepartmentLens } from "./department-lens";
 import { FreeSlotsList, matchesElsewhere, type GroupMatch } from "./free-slots-list";
 import { focusAfter } from "./focus-after";
-import { ClosedDayNextButton, ClosedDayNotice, holidayOf, isClosedDay } from "./closed-day";
+import { holidayLine, holidayName } from "@/lib/holiday";
+import { ClosedDayNextButton, ClosedDayNotice, closedDayInfo, closedLabel, hasEntries, holidayOf, isClosedDay } from "./closed-day";
 import { addDays } from "./date-format";
-import { freeSlotsByRoom } from "./reserve-model";
+import { blockedHours, freeSlotsByRoom } from "./reserve-model";
 import { EntityIcon } from "@/components/admin/icons";
 import { useBookingFormat, useProfileLanguage } from "./use-booking-format";
 import { useIsCompact, useIsPhone } from "./use-is-phone";
@@ -63,6 +65,8 @@ import { SlotDisplaySheet } from "@/components/settings/slot-display";
 type Display = "day" | "room";
 type Lens = "grid" | "free";
 type Scope = "day" | "week";
+/** closed for everybody and all the time: no day of the shown week that a reader would miss */
+const NOT_A_DAY = new Set(["closed_day", "date_range"]);
 
 /**
  * ENH R3 #62: the toolbar for the person. Phones and tablets: one compact row and the filters sheet. Desktop bookers
@@ -79,7 +83,7 @@ export function toolbarMode(planner: boolean, compact: boolean): ToolbarMode {
 }
 
 /**
- * FLT R3 #61: every toolbar change is a `router.replace`, so a /bookings visit was one history entry and back after
+ * FLT R3 #61: every filter change is a `router.replace` (only another day pushes, #203), so a /bookings visit was one history entry and back after
  * "Göster" left for the previous page. Applying the sheet pushes one entry when the filters changed while it was open
  * (back returns to the unfiltered grid); an unchanged sheet pushes nothing.
  */
@@ -88,7 +92,7 @@ export function filtersApplyHistory(openedSearch: string, currentSearch: string)
 }
 
 export function BookingsView() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   usePrintInLight();
   useProfileLanguage();
   const router = useRouter();
@@ -185,13 +189,13 @@ export function BookingsView() {
   const [multiOpen, setMultiOpen] = useState(false);
 
   const setParams = useCallback(
-    (patch: Record<string, string | number | null | undefined>) => {
+    (patch: Record<string, string | number | null | undefined>, history: "replace" | "push" = "replace") => {
       const next = new URLSearchParams(params.toString());
       for (const [k, v] of Object.entries(patch)) {
         if (v === null || v === undefined || v === "") next.delete(k);
         else next.set(k, String(v));
       }
-      router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+      router[history](`${pathname}?${next.toString()}`, { scroll: false });
     },
     [params, pathname, router],
   );
@@ -269,12 +273,22 @@ export function BookingsView() {
   const cancelIds = [...selected].map((k) => slotByKey.get(k)).filter((x) => x?.status === "booked" && x.booking?.can_cancel).map((x) => x!.booking!.id);
 
   // Free slots lens: the day grid, or the open days of its week (same group) for "Week"
+  const weekMonday = g && g.display === "day" && lens === "free" && scope === "week" ? addDays(g.date, -((new Date(`${g.date}T12:00:00`).getDay() + 6) % 7)) : null;
   const weekDates = useMemo(() => {
-    if (!g || g.display !== "day" || lens !== "free" || scope !== "week") return [];
-    const monday = addDays(g.date, -(((new Date(`${g.date}T12:00:00`).getDay() + 6) % 7)));
+    if (!weekMonday) return [];
     const open = new Map((dates.data?.dates ?? []).map((d) => [d.date, d]));
-    return Array.from({ length: 7 }, (_, i) => addDays(monday, i)).filter((d) => open.get(d)?.open && !open.get(d)?.holiday);
-  }, [dates.data?.dates, g, lens, scope]);
+    return Array.from({ length: 7 }, (_, i) => addDays(weekMonday, i)).filter((d) => open.get(d)?.open && !open.get(d)?.holiday);
+  }, [dates.data?.dates, weekMonday]);
+  // #280: the week's closed days (a holiday, a blackout) stay in the list with their reason; a weekday the schedule has
+  // no periods on is no day of this week
+  const closedWeekDays = useMemo(() => {
+    if (!weekMonday) return [];
+    return (dates.data?.dates ?? [])
+      .filter((d) => d.date >= weekMonday && d.date <= addDays(weekMonday, 6) && (!d.open || !!d.holiday))
+      .filter((d) => !!d.holiday || (!!d.closed && !NOT_A_DAY.has(d.closed.reason)))
+      .filter((d) => revealHidden || !(slotDisplay.hide_weekend && d.weekday > 5))
+      .map((d) => ({ date: d.date, reason: d.holiday ? holidayLine(d.holiday, t) : (closedLabel(d, locale) ?? "") }));
+  }, [dates.data?.dates, weekMonday, revealHidden, slotDisplay.hide_weekend, t, locale]);
   const weekGrids = useQueries({
     queries: weekDates.map((d) => {
       const q: GridQuery = { display: "day", date: d, term_id: g?.term.id, room_group_id: g?.room_group_id ?? undefined };
@@ -300,6 +314,14 @@ export function BookingsView() {
     // weekKey stands for the week grids (a new array every render)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [scope, g, weekKey, now, firstRooms, slotDisplay, revealHidden],
+  );
+
+  // #277: the hours a booking rule keeps out of the list, by rule (the week says each rule once)
+  const freeRules = useMemo(
+    () => blockedHours(scope === "week" && g?.display === "day" ? weekData.filter((x): x is Grid => !!x) : g ? [g] : [], locale),
+    // weekKey stands for the week grids (a new array every render)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scope, g, weekKey, locale],
   );
 
   // T-R1-19 (R1-A-32): the page hydrates after the shell, whose queries (me, the booking context) may already have
@@ -336,10 +358,14 @@ export function BookingsView() {
   const columns = ctx.data?.display.columns ?? "periods";
   const fitColumns = display === "day" ? (columns === "days" ? "periods" : columns) : columns === "rooms" ? "periods" : columns;
 
-  const goToday = () => setParams({ date: dates.data?.today ?? null });
+  // #203: another day (or week) is a place of its own: one history entry, so the browser's back returns to the previous
+  // one. The day on screen, or the one already on its way, adds none
+  const shownDate = pendingDate ?? (g ? (display === "day" ? g.date : (g.dates[0]?.date ?? g.date)) : null);
+  const goDate = (d: string | null | undefined) => setParams({ date: d }, d && d !== shownDate ? "push" : "replace");
+  const goToday = () => goDate(dates.data?.today);
   const datePickerProps = (gr: Grid) => ({
-    value: pendingDate ?? (display === "day" ? gr.date : (gr.dates[0]?.date ?? gr.date)),
-    onChange: (d: string) => setParams({ date: d }),
+    value: shownDate ?? gr.date,
+    onChange: goDate,
     dates: dates.data?.dates ?? [],
     weeks: dates.data?.weeks ?? [],
     termStart: gr.term.start,
@@ -371,18 +397,25 @@ export function BookingsView() {
   // lists the other days); the next bookable day is the grid's `nav.next`: it skips holidays and weekdays without
   // periods, which `DateInfo.open` does not know (a Friday holiday led to the closed Saturday); null = none left in the term
   const closedDay = !!g && isClosedDay(g) && !(lens === "free" && scope === "week");
-  const nextDay = closedDay ? (g.nav.next ?? null) : null;
+  // #276: `next_open` also skips the days a rule closes (the second day of a blackout)
+  const nextDay = closedDay ? ((g.nav.next_open === undefined ? g.nav.next : g.nav.next_open) ?? null) : null;
+  // classes and bookings of a day a rule closed for new ones stay readable under the notice (not on a holiday, #89)
+  const closedWithEntries = closedDay && lens === "grid" && !dayInfo?.holiday && hasEntries(g);
   const goNextDay = (d: string) => {
-    setParams({ date: d });
+    goDate(d);
     focusAfter(["#free-title", '[data-testid="booking-grid"] button[data-tone="available"]'], 50, 5000);
   };
+  // a day outside every term has no grid and no neighbours of its own: the bar leads to the terms around it
+  const refusedDay = query.date ?? dates.data?.today ?? todayIso();
+  const outside = !g && grid.isError ? outsideTerm(sessions, refusedDay) : null;
+  const refusedPicker = { day: refusedDay, sessions, today: dates.data?.today, fmt, onGo: (to: { date: string; term: number }) => setParams(to, "push") };
   const navPrev = (
-    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.prevDay") : t("crbs.toolbar.prevWeek")} disabled={!g?.nav.prev} onClick={() => setParams({ date: g?.nav.prev })} data-testid="nav-prev">
+    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.prevDay") : t("crbs.toolbar.prevWeek")} disabled={!g?.nav.prev && !outside?.prev} onClick={() => (outside?.prev ? setParams({ ...outside.prev }, "push") : goDate(g?.nav.prev))} data-testid="nav-prev">
       <ChevronLeft />
     </ToolbarButton>
   );
   const navNext = (
-    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.nextDay") : t("crbs.toolbar.nextWeek")} disabled={!g?.nav.next} onClick={() => setParams({ date: g?.nav.next })} data-testid="nav-next">
+    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.nextDay") : t("crbs.toolbar.nextWeek")} disabled={!g?.nav.next && !outside?.next} onClick={() => (outside?.next ? setParams({ ...outside.next }, "push") : goDate(g?.nav.next))} data-testid="nav-next">
       <ChevronRight />
     </ToolbarButton>
   );
@@ -444,7 +477,8 @@ export function BookingsView() {
       onValueChange={selectGroup}
       options={groups.map((gr) => {
         const name = gr.id === 0 ? t("crbs.grid.ungrouped") : gr.name;
-        return { value: String(gr.id), label: gr.room_count != null ? t("reserve.toolbar.groupCount", { name, n: gr.room_count }) : name, icon: <Layers aria-hidden /> };
+        // no glyph on the page's own row: it was the same on every tab, and its 80 px folded the tabs into a select at 1280 px (#146)
+        return { value: String(gr.id), label: gr.room_count != null ? t("reserve.toolbar.groupCount", { name, n: gr.room_count }) : name, icon: labelledBy ? <Layers aria-hidden /> : undefined };
       })}
     />
   );
@@ -534,7 +568,7 @@ export function BookingsView() {
           {week.name}
         </span>
       ) : null}
-      {dayInfo?.holiday ? <span className="font-medium text-label-1">· {dayInfo.holiday}</span> : null}
+      {dayInfo?.holiday ? <span className="font-medium text-label-1">· {holidayName(dayInfo.holiday, t)}</span> : null}
       {max != null ? (
         <span data-testid="limits" aria-live="polite">
           · {t("crbs.limits.pill", { remaining: remaining ?? 0, max })}
@@ -597,7 +631,7 @@ export function BookingsView() {
             {g ? (
               <DatePicker {...datePickerProps(g)} compact onToday={goToday} className="flex-1" />
             ) : grid.isError ? (
-              <span className="flex-1" />
+              <div className="flex min-w-0 flex-1"><OutsideTermPicker {...refusedPicker} compact className="flex-1" /></div>
             ) : (
               <Skeleton className="h-(--control-h-md) min-w-0 flex-1 rounded-full" data-testid="date-picker-loading" />
             )}
@@ -614,7 +648,7 @@ export function BookingsView() {
             {lensControl()}
             <div className="flex items-center gap-1">
               {navPrev}
-              {g ? <DatePicker {...datePickerProps(g)} size="sm" onToday={goToday} /> : grid.isError ? null : <Skeleton className="h-(--control-h-sm) w-48 rounded-full" data-testid="date-picker-loading" />}
+              {g ? <DatePicker {...datePickerProps(g)} size="sm" onToday={goToday} /> : grid.isError ? <OutsideTermPicker {...refusedPicker} size="sm" /> : <Skeleton className="h-(--control-h-sm) w-48 rounded-full" data-testid="date-picker-loading" />}
               {navNext}
             </div>
             {display === "room" ? <label className="flex min-w-40 items-center gap-2">{roomPicker()}</label> : null}
@@ -626,7 +660,10 @@ export function BookingsView() {
             ) : null}
             <ToolbarButton onClick={openFilters} aria-haspopup="dialog" data-testid="toolbar-more">
               <SlidersHorizontal aria-hidden />
-              {activeFilters ? `${t("glass.shell.more")} · ${activeFilters}` : t("glass.shell.more")}
+              {/* the blocks are the page's main choice (#146): below 1440 px this button gives them its room; the count
+                  stays in sight and the name stays for screen readers */}
+              <span className="max-[89.99rem]:sr-only">{t("glass.shell.more")}{activeFilters ? " · " : null}</span>
+              {activeFilters || null}
             </ToolbarButton>
           </Toolbar>
         )}
@@ -703,7 +740,7 @@ export function BookingsView() {
       </Sheet>
 
       {/* FLT R3 #59: said once per page load; the book sheet adds only what changes for the person */}
-      {timetableMissing(g) ? (
+      {timetableMissing(g) && !closedDay ? (
         <Alert tone="warning" testId="grid-no-timetable" once>
           {t("wave1.grid.noTimetable")}
         </Alert>
@@ -735,13 +772,16 @@ export function BookingsView() {
         </Alert>
       ) : null}
       {/* #152: a day outside the term is refused (409): the way back, since there is no grid to navigate from */}
-      {grid.isError ? <GridRefused error={grid.error} day={query.date ?? dates.data?.today ?? todayIso()} sessions={sessions} formatDate={fmt.short} onGo={(to) => setParams(to)} /> : null}
+      {grid.isError ? <GridRefused error={grid.error} day={refusedDay} sessions={sessions} formatDate={fmt.short} onGo={(to) => setParams(to)} /> : null}
 
       <HiddenPeriodsChip count={hiddenCount} revealed={revealHidden} onToggle={toggleHidden} />
       <div aria-busy={grid.isFetching} data-stale={stale ? "true" : undefined} className="relative transition-opacity duration-(--dur-fast) data-[stale=true]:opacity-60" data-testid="booking-grid-wrap">
         {g && closedDay ? (
-          <ClosedDayNotice next={compact ? null : nextDay} holiday={holidayOf(g)} long={fmt.long} onGo={goNextDay} />
-        ) : g && lens === "free" ? (
+          <div className={closedWithEntries ? "mb-3" : undefined}>
+            <ClosedDayNotice next={compact ? null : nextDay} holiday={holidayOf(g)} reason={closedLabel(closedDayInfo(g), locale)} long={fmt.long} onGo={goNextDay} />
+          </div>
+        ) : null}
+        {g && closedDay && !closedWithEntries ? null : g && lens === "free" ? (
           <FreeSlotsList
             rooms={freeRooms}
             loading={grid.isFetching || weekGrids.some((x) => x.isLoading)}
@@ -754,6 +794,8 @@ export function BookingsView() {
             requestFor={requestFor}
             slotDisplay={slotDisplay}
             restricted={restrictedRooms(g)}
+            closedDays={closedWeekDays}
+            rules={freeRules}
             filter={display === "day" ? roomQuery : ""}
             groupRooms={g.rooms}
             elsewhere={otherGroups}
@@ -783,11 +825,12 @@ export function BookingsView() {
         ) : null}
       </div>
 
-      {lens === "grid" ? <Legend approvalFirst={approvalFirst} /> : null}
+      {/* ADM-006: a closed day has nothing to click; its legend stays only for a grid that still shows entries */}
+      {lens === "grid" && !grid.isError && (!closedDay || closedWithEntries) ? <Legend approvalFirst={approvalFirst} hint={!closedDay} /> : null}
 
       {/* below lg it stands above the tab bar, in the place of the page actions */}
       {multi && (compact || selected.size > 0) ? (
-        <Toolbar placement="floating-bottom" className={cn("max-lg:bottom-[calc(var(--shell-bottom-h)+0.75rem)]", TINT_ONLY_BELOW_LG)} aria-label={t("crbs.multi.tray")} data-testid="multi-tray" data-print-hide>
+        <Toolbar placement="floating-bottom" className={cn("max-lg:bottom-[calc(var(--shell-bottom-h)+0.75rem)]", "transition-[opacity,translate] duration-(--spring-smooth-ms) ease-(--spring-smooth) starting:translate-y-2 starting:opacity-0", TINT_ONLY_BELOW_LG)} aria-label={t("crbs.multi.tray")} data-testid="multi-tray" data-print-hide>
           <ToolbarLabel className="px-2 type-callout text-label-1" aria-live="polite">
             {t("crbs.multi.selected", { n: selected.size })}
           </ToolbarLabel>
@@ -818,7 +861,6 @@ export function BookingsView() {
         onOpenChange={(o) => !o && setInfo(null)}
         onAlternatives={(slot, gr) => {
           const p = gr.periods.find((x) => x.id === slot.period_id);
-          setInfo(null);
           openRoom(slot.room_id, { date: slot.date, periods: p ? [p] : undefined, termId: gr.term.id });
         }}
       />
@@ -903,11 +945,23 @@ function SlotInfoSheet({ info, today, onOpenChange, onAlternatives }: { info: { 
         ? violationText(s.policy, locale)
         : isPastDay(s, today)
           ? t("crbs.slot.reason.pastDay") // R1 #17: a past day, not a period that "started"
-          : t(reasonKey(s.reason), { name: s.label ?? "" });
+          : s.reason === "holiday"
+            ? holidayLine(s.label, t)
+            : t(reasonKey(s.reason), { name: s.label ?? "" });
   // R1 #17: no "free rooms at this time" for a slot that is over
   const past = s?.reason === "past";
+  // motion audit T9: "other rooms" opens its sheet when this one has left
+  const next = useRef<{ slot: GridSlot; grid: Grid } | null>(null);
   return (
-    <Sheet open={!!info} onOpenChange={onOpenChange}>
+    <Sheet
+      open={!!info}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(open) => {
+        const target = next.current;
+        next.current = null;
+        if (!open && target) onAlternatives(target.slot, target.grid);
+      }}
+    >
       <SheetContent side={phone ? "bottom" : "right"} className="sm:max-w-md" data-testid="slot-info">
         {s ? (
           <>
@@ -926,11 +980,12 @@ function SlotInfoSheet({ info, today, onOpenChange, onAlternatives }: { info: { 
                   <CircleSlash className="size-3.5 shrink-0" aria-hidden />
                   {message}
                 </span>
+                {s.class_group ? <span className="mt-1 block" data-testid="slot-info-class">{t("crbs.slot.timetableGroup", { group: s.class_group.years[0] ? t("calendar.subject.cohortLabel", { program: s.class_group.program, year: s.class_group.years.join(", ") }) : s.class_group.program })}</span> : null}
               </Alert>
               {/* P8 "Neden?": the rules behind a policy refusal, from GET /booking-policies/effective */}
               {s.reason === "policy" ? <PolicyWhy className="mt-2" query={{ room_id: s.room_id, date: s.date, period_id: s.period_id, term_id: info.grid.term.id }} violation={s.policy} /> : null}
               {!past ? (
-                <Button variant="outline" className="mt-3 min-h-11 sm:min-h-0" onClick={() => onAlternatives(s, info.grid)} data-testid="slot-info-alternatives">
+                <Button variant="outline" className="mt-3 min-h-11 sm:min-h-0" onClick={() => { next.current = { slot: s, grid: info.grid }; onOpenChange(false); }} data-testid="slot-info-alternatives">
                   <DoorOpen aria-hidden />
                   {t("reserve.slotInfo.alternatives")}
                 </Button>
@@ -954,13 +1009,13 @@ const LEGEND: { tone: SlotTone; key: Parameters<ReturnType<typeof useI18n>["t"]>
   { tone: "unavailable", key: "crbs.legend.unavailable" },
 ];
 
-function Legend({ approvalFirst = false }: { approvalFirst?: boolean }) {
+function Legend({ approvalFirst = false, hint = true }: { approvalFirst?: boolean; hint?: boolean }) {
   const { t } = useI18n();
   return (
     <div className="flex flex-col gap-2">
     {/* mobile-a fix 15: the drag / Shift-click hint is for a mouse; a touch tablet gets the touch hint at any width */}
-    <p className="hidden type-footnote text-label-3 sm:pointer-fine:block print:hidden">{t(approvalFirst ? "reserve.grid.hintRequest" : "reserve.grid.hint")}</p>
-    <p className="type-footnote text-label-3 sm:pointer-fine:hidden print:hidden">{t("reserve.grid.longPress")}</p>
+    {hint ? <p className="hidden type-footnote text-label-3 sm:pointer-fine:block print:hidden">{t(approvalFirst ? "reserve.grid.hintRequest" : "reserve.grid.hint")}</p> : null}
+    {hint ? <p className="type-footnote text-label-3 sm:pointer-fine:hidden print:hidden">{t("reserve.grid.longPress")}</p> : null}
     <ul className="flex flex-wrap gap-x-4 gap-y-2 type-footnote text-label-2" aria-label={t("crbs.legend.label")}>
       {LEGEND.map(({ tone, key }) => {
         const Icon = TONE_ICON[tone];

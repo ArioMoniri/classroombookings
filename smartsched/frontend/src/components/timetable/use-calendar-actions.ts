@@ -9,6 +9,7 @@ import { useCallback, useRef } from "react";
 import { toast } from "sonner";
 import { HttpError } from "@/lib/api/client";
 import { askForceReason, forceRefusal } from "./force-reason";
+import { EXAM_TIME } from "./model/check";
 import { toastForcedDraft } from "./forced-draft";
 import { calendarApi, calKeys, patchIndex, type BulkMoveOut, type CalendarIndex, type IndexAssignment, type MoveItem, type UndoToken } from "@/lib/api/calendar";
 import { qk } from "@/lib/api/hooks";
@@ -90,13 +91,15 @@ export function useCalendarActions(runId: number | null, opts: { isAdmin?: boole
       }
       if (!res.applied) {
         const reason = reasonOf(res);
+        const rules = [...new Set(res.items.flatMap((i) => i.hard.map((h) => h.code)))];
+        const examTime = rules.includes(EXAM_TIME);
         toast.error(t("calendar.move.cannot", { reason }), {
-          description: opts.isAdmin ? undefined : t("calendar.move.forceAdmin"),
+          description: opts.isAdmin ? undefined : t(examTime ? "calendar.move.forceExamAdmin" : "calendar.move.forceAdmin"),
           action: opts.isAdmin
             ? {
-                label: t("calendar.move.force"),
+                label: t(examTime ? "calendar.move.forceExam" : "calendar.move.force"),
                 onClick: () =>
-                  void askForceReason(res.items.flatMap((i) => i.hard.map((h) => h.text[lang]))).then((why) => (why ? run(items, label, toRoom, true, why) : undefined)),
+                  void askForceReason(res.items.flatMap((i) => i.hard.map((h) => h.text[lang])), rules).then((why) => (why ? run(items, label, toRoom, true, why) : undefined)),
               }
             : undefined,
           duration: 8000,
@@ -113,7 +116,9 @@ export function useCalendarActions(runId: number | null, opts: { isAdmin?: boole
       setIndex((old) => patchIndex(old, res.assignments));
       refreshSoon();
       const undo = res.undo;
-      const msg = items.length === 1 ? t("calendar.toast.moved", { code: label, room: toRoom }) : t("calendar.toast.movedMany", { n: items.length });
+      // a joint lecture's other groups came along: one move, one undo, and the toast says so
+      const along = items.length === 1 ? res.items.length - 1 : 0;
+      const msg = along > 0 ? t("calendar.toast.movedTogether", { code: label, room: toRoom, n: along }) : items.length === 1 ? t("calendar.toast.moved", { code: label, room: toRoom }) : t("calendar.toast.movedMany", { n: items.length });
       let current = undo;
       push({
         label: msg,

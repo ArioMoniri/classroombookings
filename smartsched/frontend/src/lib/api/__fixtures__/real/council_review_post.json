@@ -91,11 +91,11 @@
     ]
    ],
    "samples": [
-    "Öğr. Gör. Türkan Kuzugün Gökyol",
-    "Öğr. Gör. Kuşhan Yolyurt",
-    "Asenkron",
-    "Arş. Gör. Şengen ÇAYGÜN",
-    "ARŞ.GÖR.ŞENGEN ÇAYGÜN\nARŞ.GÖR.GÖKPERVER ELBAHÇE"
+    "Öğr. Gör. Kurgu Deniz Yazar",
+    "Öğr. Gör. Örnek Hayali",
+    "Kurgusal",
+    "Arş. Gör. Selin UYDURMA",
+    "ARŞ.GÖR.Hayali Bir Kişi\nARŞ.GÖR.Uydurma Kişi"
    ],
    "options": [
     "",
@@ -198,9 +198,9 @@
    "source": "heuristic"
   },
   {
-   "id": "merge:instructor:Prof. Dr. Deniz Örnekci|Deniz Örnekçi",
+   "id": "merge:instructor:860b98d04a156fd4",
    "kind": "merge",
-   "title": "Same instructor? 'Prof. Dr. Deniz Örnekci' and 'Deniz Örnekçi'",
+   "title": "Same instructor? 'Prof. Dr. Deniz Örnek' and 'Deniz Örnek'",
    "blocking": true,
    "decision": {
     "action": "accept",
@@ -211,15 +211,15 @@
    "confidence": 0.96,
    "current": {
     "kind": "instructor",
-    "a": "Prof. Dr. Deniz Örnekci",
-    "b": "Deniz Örnekçi",
+    "a": "Prof. Dr. Deniz Örnek",
+    "b": "Deniz Örnek",
     "score": 0.96
    }
   },
   {
-   "id": "merge:instructor:Dr. Ece ÖRN|Dr. Öğr. Üyesi Ece Örnek",
+   "id": "merge:instructor:a50785049afda3a2",
    "kind": "merge",
-   "title": "Same instructor? 'Dr. Ece ÖRN' and 'Dr. Öğr. Üyesi Ece Örnek'",
+   "title": "Same instructor? 'Dr. Ece KUR' and 'Dr. Öğr. Ecem Kur Deneme'",
    "blocking": true,
    "decision": {
     "action": "accept",
@@ -230,8 +230,8 @@
    "confidence": 0.941,
    "current": {
     "kind": "instructor",
-    "a": "Dr. Ece ÖRN",
-    "b": "Dr. Öğr. Üyesi Ece Örnek",
+    "a": "Dr. Ece KUR",
+    "b": "Dr. Öğr. Ecem Kur Deneme",
     "score": 0.941
    }
   },

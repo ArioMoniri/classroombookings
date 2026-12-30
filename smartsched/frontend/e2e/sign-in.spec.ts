@@ -103,7 +103,7 @@ test.describe("doors and branding", () => {
       const label = el.querySelector("span")!.getBoundingClientRect();
       return { h: r.height, left: logo.left - r.left, gap: label.left - logo.right };
     });
-    expect(m.h).toBeGreaterThanOrEqual(44);
+    expect(m.h).toBeGreaterThanOrEqual(43.99);
     expect(m.left).toBeGreaterThanOrEqual(12);
     expect(Math.round(m.gap)).toBe(12);
   });

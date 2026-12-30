@@ -32,6 +32,8 @@ export const TeacherPref = z.object({
   labels: z.array(z.string()).default([]),
   instructor: z.object({ id: z.number().nullable().default(null), name: z.string().nullable().default(null) }).nullable().default(null),
   user_id: z.number().nullable().optional(),
+  /** who sent it: the academician, or the secretary of the class's department */
+  by: z.enum(["instructor", "department"]).catch("instructor").optional(),
   wish: z
     .object({
       room_ids: Ids.optional(),

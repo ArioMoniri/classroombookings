@@ -81,7 +81,8 @@ async def test_run_lifecycle_with_stub_solver(client, stub_solver):
     # a week run's file is named after its week (R1-M-38); the ics keeps the plain name
     assert r.headers["content-disposition"] == f'attachment; filename="smartsched-run{run_id}-hafta3.xlsx"'
     wb = load_workbook(io.BytesIO(r.content))
-    ws = wb["Hafta 3"]
+    ws = wb[wb.sheetnames[0]]
+    assert ws.title.endswith("3. hafta")
     assert (
         ws["B1"].value
         and "Pazartesi" in ws["B1"].value

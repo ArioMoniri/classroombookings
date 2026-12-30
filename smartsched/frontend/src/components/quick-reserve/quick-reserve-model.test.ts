@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DateInfo, Grid, GridPeriod, GridSlot } from "@/lib/api/crbs";
 import type { FindRow } from "@/lib/api/wave1";
 import { DEFAULT_SLOT_DISPLAY, type SlotDisplay } from "@/components/bookings/slot-display";
-import { dayChips, defaultSlot, findQuery, lengthChoices, rankRooms, roomAction, slotOptions, spanFor } from "./quick-reserve-model";
+import { wantedSlot, hourChoices, dayChips, defaultSlot, findQuery, lengthChoices, rankRooms, roomAction, slotOptions, spanFor } from "./quick-reserve-model";
 
 const D = "2026-02-16"; // Monday
 const P = (id: number, start: string, end: string, n = id): GridPeriod => ({ id, name: `P${n}`, time_start: start, time_end: end, start_period: n, end_period: n, days: [1, 2, 3, 4, 5] });
@@ -124,6 +124,7 @@ describe("find query", () => {
       include_requestable: true,
       flex: { periods: 0 },
       limit: 60,
+      usual: true,
     });
   });
 });
@@ -186,5 +187,77 @@ describe("Bugün strip model (ia-simplify §4.4)", () => {
     expect(nextFreeSlot([o("09:00"), o("10:00"), o("11:00", true), o("12:00")], rows)?.time).toBe("12:00");
     expect(nextFreeSlot([o("09:00"), o("10:00")], rows)).toBeNull();
     expect(nextFreeSlot([o("09:50")], rows)?.time).toBe("09:50");
+  });
+});
+
+describe("W3E-16: a spoken time on the day's own slots", () => {
+  // P1 08:30, P2 09:30, P3 10:30, P4 11:30 (50 minutes each), P17 21:10
+  const all = [1, 2, 3, 4, 17].map((p) => free(p));
+  const at = (want: Parameters<typeof wantedSlot>[0], patch: Partial<SlotDisplay> = {}, slots = all) => {
+    const d = sd({ quick_span: 4, ...patch });
+    const w = wantedSlot(want, slotOptions(grid(slots), d, undefined, true), periods, d, 1);
+    return [w.slot?.key ?? null, w.length, w.problem];
+  };
+  it("the period the start falls in, or the next one after a break; every period the span touches (the backend's rule)", () => {
+    expect(at({ start: "09:30", end: "11:20" })).toEqual(["p2", 2, null]);
+    expect(at({ start: "09:20", end: "11:20" })).toEqual(["p2", 2, null]); // 09:20 is the end of P1
+    expect(at({ start: "09:00", end: "11:00" })).toEqual(["p1", 3, null]);
+    expect(at({ start: "10:30" })).toEqual(["p3", null, null]);
+  });
+  it("lesson numbers and lengths", () => {
+    expect(at({ period: 3, lastPeriod: 4 })).toEqual(["p3", 2, null]);
+    expect(at({ period: 2, periods: 3 })).toEqual(["p2", 3, null]);
+    expect(at({ start: "09:30", minutes: 120 })).toEqual(["p2", 2, null]); // "2 saat" = two lessons
+    expect(at({ start: "09:30", minutes: 90 })).toEqual(["p2", 2, null]);
+    expect(at({ minutes: 120 })).toEqual(["p1", 2, null]); // no hour said: the usual first free slot
+  });
+  it("says what does not fit and never takes another slot instead", () => {
+    expect(at({ start: "07:00" })).toEqual([null, null, "outside"]);
+    expect(at({ start: "23:00" })).toEqual([null, null, "outside"]);
+    expect(at({ period: 9 })).toEqual([null, null, "outside"]);
+    expect(at({ start: "09:30" }, {}, [free(1), taken(2), taken(2, 2), free(3), free(4)])).toEqual(["p2", null, "full"]); // kept: one can wait for it
+    expect(at({ start: "09:30", end: "12:20" }, { quick_span: 2 })).toEqual(["p2", null, "length"]);
+    expect(at({ start: "11:30", periods: 2 })).toEqual(["p4", null, "length"]); // nothing follows P4
+    const now = { date: D, time: "10:00" };
+    expect(wantedSlot({ start: "08:30" }, slotOptions(grid(all), sd(), now, true), periods, sd(), 1).problem).toBe("started");
+  });
+  it("blocks: the block the start falls in, the length in blocks", () => {
+    const blocks = { unit: "blocks", block_minutes: 30, quick_span: 8 } as const;
+    expect(at({ start: "09:45", end: "11:00" }, blocks)).toEqual(["b09:30", 3, null]);
+    expect(at({ period: 3 }, blocks)).toEqual(["b10:30", null, null]);
+    expect(at({ start: "09:30", minutes: 60 }, blocks)).toEqual(["b09:30", 2, null]);
+  });
+  it("a question about the hour offers only what the day has", () => {
+    const o = slotOptions(grid([taken(1), taken(1, 2), free(2), free(3), free(4), free(17)]), sd(), undefined, true);
+    const ask = { why: "part", said: "sabah", day: false, time: true, options: [], window: { from: "08:00", to: "12:00" } } as const;
+    expect(hourChoices({ ...ask, options: [] }, o, periods, sd(), 1)).toEqual([{ start: "09:30" }, { start: "10:30" }, { start: "11:30" }]);
+    const two = { why: "choice" as const, said: "9", day: false, time: true, options: [{ time: { start: "09:30" } }, { time: { start: "02:00" } }] };
+    expect(hourChoices(two, o, periods, sd(), 1)).toEqual([{ start: "09:30" }]);
+    expect(hourChoices(two, [], [], sd())).toEqual([{ start: "09:30" }]);
+  });
+});
+
+describe("round 11: closed days and hours", () => {
+  const day = (date: string, closed: boolean) => ({ date, weekday: ((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1, open: !closed, ...(closed ? { reason: "blackout", closed: { reason: "blackout", tr: "Kapalı: Bakım", en: "Closed: Maintenance" } } : {}) });
+
+  it("#276: a closed day carries the server's reason; a week of closed days still leaves one day to choose", async () => {
+    const { dayChips } = await import("./quick-reserve-model");
+    const dates = ["2027-02-08", "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12"].map((d) => day(d, d !== "2027-02-12"));
+    const chips = dayChips(dates, "2027-02-08", 3);
+    expect(chips.map((c) => [c.date, c.closed])).toEqual([["2027-02-08", true], ["2027-02-09", true], ["2027-02-12", false]]);
+    expect(chips[0]!.why?.tr).toBe("Kapalı: Bakım");
+  });
+
+  it("#277: an hour a rule closes in every room is closed, not full", async () => {
+    const { slotOptions } = await import("./quick-reserve-model");
+    const { DEFAULT_SLOT_DISPLAY } = await import("@/components/bookings/slot-display");
+    const D = "2027-02-08";
+    const periods = [1, 2, 3].map((n) => ({ id: n, name: `P${n}`, time_start: `1${n}:00`, time_end: `1${n}:50`, start_period: n, end_period: n }));
+    const slots = [{ date: D, period_id: 1, room_id: 1, status: "available", allow_single: true }, { date: D, period_id: 2, room_id: 1, status: "timetable" }, { date: D, period_id: 3, room_id: 1, status: "unavailable", reason: "policy" }];
+    const rules = [{ date: D, rule: "quiet_hours", tr: "x", en: "x", period_ids: [3], room_ids: [1], everywhere: true }];
+    const grid = { display: "day", date: D, dates: [day(D, false)], periods, rooms: [{ id: 1, name: "A 101", code: "A101" }], slots, rules, nav: {} } as unknown as import("@/lib/api/crbs").Grid;
+    expect(slotOptions(grid, DEFAULT_SLOT_DISPLAY, undefined, true).map((o) => [o.full, !!o.blocked])).toEqual([[false, false], [true, false], [true, true]]);
+    // one block of several on the grid: "full" is not claimed, the rule is
+    expect(slotOptions(grid, DEFAULT_SLOT_DISPLAY, undefined, false).map((o) => [o.full, !!o.blocked])).toEqual([[false, false], [false, false], [true, true]]);
   });
 });

@@ -1,6 +1,6 @@
 /** F-01 S11: Profile › Bildirimler — the event × channel matrix of /me/notification-preferences. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
@@ -116,6 +116,60 @@ describe("eventGroup", () => {
     expect(eventGroup("timetable.published")).toBe("timetable");
     expect(eventGroup("approval.requested")).toBe("approvals");
     expect(eventGroup("booking.cancelled")).toBe("bookings");
+    expect(eventGroup("waitlist.offer")).toBe("bookings");
     expect(eventGroup("something.else")).toBe("other");
+  });
+
+  it("sets quiet hours: the switch at once, a time when its field is left", async () => {
+    state.prefs = { ...base(), quiet: { enabled: false, start: "22:00", end: "07:00" } };
+    state.put.mockImplementation(async (b: { quiet?: object }) => {
+      const p = state.prefs as NotificationPrefs;
+      state.prefs = { ...p, quiet: { ...p.quiet!, ...b.quiet } }; // a new object: the cache holds the old one
+      return structuredClone(state.prefs);
+    });
+    renderPanel();
+    expect(screen.queryByTestId("pref-quiet-start")).toBeNull();
+    await userEvent.click(await screen.findByTestId("pref-quiet"));
+    await waitFor(() => expect(state.put).toHaveBeenCalledWith({ quiet: { enabled: true } }));
+    const start = await screen.findByTestId("pref-quiet-start");
+    fireEvent.change(start, { target: { value: "21:30" } });
+    expect(state.put).toHaveBeenCalledTimes(1);
+    fireEvent.blur(start);
+    await waitFor(() => expect(state.put).toHaveBeenLastCalledWith({ quiet: { start: "21:30", end: "07:00" } }));
+  });
+
+  it("the digest is one choice, off unless asked for, and absent on an older backend", async () => {
+    state.prefs = { ...base(), digest: "off" };
+    state.put.mockImplementation(async (b: { digest?: "off" | "daily" | "weekly" }) => {
+      state.prefs = { ...(state.prefs as NotificationPrefs), ...b };
+      return structuredClone(state.prefs);
+    });
+    renderPanel();
+    const pick = await screen.findByRole("combobox", { name: /^Özet/ });
+    expect(pick).toHaveValue("off");
+    await userEvent.selectOptions(pick, "Haftada bir");
+    expect(state.put).toHaveBeenCalledWith({ digest: "weekly" });
+    await waitFor(() => expect(pick).toHaveValue("weekly"));
+    expect(screen.queryByTestId("prefs-line-digest")).toBeNull(); // wide: nothing to open
+  });
+
+  it("on a phone the digest and the quiet hours are one line each with the current value", async () => {
+    const wide = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ ...wide(q), matches: /max-width|width </.test(q) })) as typeof window.matchMedia;
+    try {
+      state.prefs = { ...base(), digest: "weekly", quiet: { enabled: true, start: "22:00", end: "07:00" } };
+      renderPanel();
+      const digest = await screen.findByTestId("prefs-line-digest");
+      expect(digest).not.toHaveAttribute("open");
+      expect(digest.querySelector("summary")).toHaveTextContent("ÖzetHaftada bir");
+      const quiet = screen.getByTestId("prefs-line-quiet");
+      expect(quiet).not.toHaveAttribute("open");
+      expect(quiet.querySelector("summary")).toHaveTextContent("Sessiz saatler22:00–07:00");
+      expect(screen.queryByTestId("pref-quiet")).toBeNull();
+      await userEvent.click(quiet.querySelector("summary")!);
+      expect(await screen.findByTestId("pref-quiet-start")).toBeVisible();
+    } finally {
+      window.matchMedia = wide;
+    }
   });
 });

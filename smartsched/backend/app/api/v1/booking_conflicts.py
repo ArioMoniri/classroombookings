@@ -1,6 +1,11 @@
 """P2 conflict resolver after publishing (docs/product/booking-enhancements.md §4.4; service:
-:mod:`app.services.booking_conflicts`). Every route needs ``planning.edit``; ``override`` needs ``planning.admin``.
+:mod:`app.services.booking_conflicts`). The resolver's routes need ``planning.edit``; ``override`` needs
+``planning.admin``. The two ``mine`` routes are the booking owner's and only ever touch the caller's own bookings.
 
+* ``GET  /bookings/conflicts/mine`` -- the caller's displaced bookings with a suggested room;
+* ``POST /bookings/conflicts/mine/accept`` -- ``{conflict_id, room_id}``: move it there (or ask for that room);
+
+* ``GET  /bookings/conflicts/closed-days`` -- the coming bookings that fall on a holiday or in a closed week;
 * ``GET  /bookings/conflicts/summary`` -- open conflicts per published run (the banner);
 * ``GET  /bookings/conflicts/{run_id}/plan`` -- conflicts grouped by series with ranked options;
 * ``POST /bookings/conflicts/{run_id}/apply`` -- ``{items: [{conflict_id, action, option_id?, scope, reason?}],
@@ -19,6 +24,8 @@ from pydantic import BaseModel, Field
 from app.api.deps import DB, CurrentAccess, Planner
 from app.importers import normalize as n
 from app.services import booking_conflicts as svc
+from app.services import closed_days
+from app.services.bookings import BookingError
 
 router = APIRouter(prefix="/bookings/conflicts", tags=["bookings"])
 
@@ -43,6 +50,35 @@ def _err(exc: svc.ConflictError) -> HTTPException:
 @router.get("/summary")
 async def conflicts_summary(db: DB, _: Planner) -> dict[str, Any]:
     return await svc.summary(db)
+
+
+@router.get("/closed-days")
+async def conflicts_closed_days(db: DB, _: Planner, access: CurrentAccess) -> dict[str, Any]:
+    """ADM-001: the coming bookings on a holiday or in a closed week, read live (no published run needed). They stand
+    until somebody moves or cancels them."""
+    return await closed_days.closed_bookings(db, access)
+
+
+class AcceptIn(BaseModel):
+    conflict_id: int
+    room_id: int
+
+
+@router.get("/mine")
+async def my_displaced(db: DB, access: CurrentAccess) -> dict[str, Any]:
+    return await svc.mine(db, access)
+
+
+@router.post("/mine/accept")
+async def accept_room(body: AcceptIn, db: DB, access: CurrentAccess) -> dict[str, Any]:
+    try:
+        return await svc.accept(db, access, body.conflict_id, body.room_id)
+    except svc.ConflictError as exc:
+        await db.rollback()
+        raise _err(exc) from exc
+    except BookingError as exc:  # the approval rule of that room refuses (lead time, no approver)
+        await db.rollback()
+        raise HTTPException(exc.status, exc.as_detail()) from exc
 
 
 @router.get("/{run_id}/plan")

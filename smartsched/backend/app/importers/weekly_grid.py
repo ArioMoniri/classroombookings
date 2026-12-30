@@ -24,6 +24,10 @@ from app.importers.report import ImportReport
 from app.importers.settings import importer_settings
 from app.models import Assignment, Block, ScheduleRun, Week
 from app.services.assignment_links import relink_assignments
+from app.services.board_exams import relink_exams
+from app.services.board_requests import is_partner
+from app.services.planner_check import store_check
+from app.services.term_weeks import add_missing_weeks
 from app.services.week_snapshots import remember_imported_week
 
 
@@ -94,6 +98,11 @@ class ParsedGrid:
 
 #: a sheet's header repeats a room with another capacity (``parse_weekly_grid``)
 _CAP_DISAGREE = re.compile(r"room \S+ has capacity \d+ and \d+ in sheet ")
+
+
+#: the sheets our own Excel export adds after the weeks (``services/exports.py``); skipped when the file is read back
+LEGEND_SHEET = "Renkler - Legend"
+UNPLACED_SHEET = "Yerleşmeyen - Unplaced"
 
 
 def sheet_kind(name: str, default: str = "LECTURE") -> str:
@@ -329,7 +338,7 @@ def parse_weekly_grid(
     rooms: dict[str, n.RoomHeader] = {}
     warnings: list[str] = []
     for idx, ws in enumerate(wb.worksheets, start=1):
-        if sheets and ws.title not in sheets:
+        if (sheets and ws.title not in sheets) or ws.title in (LEGEND_SHEET, UNPLACED_SHEET):
             continue
         gs = parse_sheet(ws, idx, year, default_kind)
         out.append(gs)
@@ -499,6 +508,8 @@ async def import_weekly_grid(
         await session.flush()
         for w in imported_weeks:
             await remember_imported_week(session, w)
+    # #191: the term's other weeks exist too, without a sheet (``extra.missing_weeks`` names them)
+    report.extra["weeks_added"] = await add_missing_weeks(session, term)
     if report.extra.get("weeks_kept"):
         report.warn(
             f"weeks {report.extra['weeks_kept']} were edited by an admin; kept as they are (not from the board)"
@@ -572,8 +583,8 @@ async def import_weekly_grid(
         seen.add(key)
         if e.cell.kind == "COURSE":
             run = runs["EXAM" if parsed.sheets[e.sheet_index - 1].kind in {"EXAM", "MAKEUP"} else "COURSE"]
-            # the request link is not a file field: ``assignment_links.relink_assignments`` sets it below for new
-            # cells and keeps / re-resolves it on re-import (#26)
+            # the request link is not a file field: ``assignment_links.relink_assignments`` and
+            # ``board_exams.relink_exams`` set it below for new cells and keep / re-resolve it on re-import (#26, #329)
             fields: dict[str, Any] = dict(
                 run_id=run.id,
                 week=e.week_index,
@@ -625,7 +636,9 @@ async def import_weekly_grid(
                 report.updated["blocks"] += 1
         report.rows_imported += 1
     for skey, a in existing_assign.items():
-        if skey and skey not in seen and not a.archived:
+        if is_partner(a):  # not a cell: written again from its cell by the linking pass below
+            a.archived = True
+        elif skey and skey not in seen and not a.archived:
             a.archived = True
             report.updated["assignments_archived"] += 1
     for skey, b in existing_blocks.items():
@@ -641,11 +654,17 @@ async def import_weekly_grid(
         relink = await relink_assignments(session, term.id, run_ids=[runs["COURSE"].id])
         report.extra["relinked_assignments"] = relink.as_dict()
         linked = relink.already + relink.linked
+        exams = await relink_exams(session, term.id, run_ids=[runs["EXAM"].id])
+        report.extra["relinked_exams"] = exams.as_dict()
     # owner report 2026-11-02 item 5: every course code the board names is in the catalog (87 codes of the 2026
     # boards were in no planning list: EMED 14, ADB 501 ...); the name comes from a later planning list
     for code in sorted({c for e in parsed.entries if e.cell.kind == "COURSE" for c in e.cell.codes}):
         await cat.course(code)
     await cat.finalize_rooms(lecture_side=not exam_workbook)
+    await session.flush()
+    for run in runs.values():
+        if not link_requests or (run.kind == "COURSE" and not linked):  # the linking passes stored the others
+            await store_check(session, run)
     report.extra.update(
         missing_weeks=missing_weeks,
         carried_forward_weeks=carried,

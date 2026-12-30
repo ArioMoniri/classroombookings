@@ -47,6 +47,8 @@ NEW_SECTIONS = (
     "calendar_links",
     "booking_limits",
     "audit_as_subject",
+    "emails",
+    "channel_link_codes",
 )
 OLD_SECTIONS = (
     "profile",

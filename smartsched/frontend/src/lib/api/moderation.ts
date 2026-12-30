@@ -75,6 +75,8 @@ export const Matching = z.object({
   program: z.string().nullable().default(null),
   faculty: z.string().nullable().default(null),
   enrolment: z.number().nullable().default(null),
+  /** a class taught to several groups at once: all of them and their students (`complete` false: a number is missing) */
+  joint: z.object({ labels: z.array(z.string()).default([]), students: z.number().default(0), complete: z.boolean().default(true) }).nullable().default(null),
   instructors: z.array(z.object({ id: z.number(), name: z.string(), role: z.string().nullable().default(null) })).default([]),
   requested: z.object({
     day: z.number().nullable().default(null),
@@ -112,7 +114,7 @@ export const MatchingsOut = z.object({
   term_id: z.number(),
   run_id: z.number().nullable(),
   source: z.enum(["run", "planner"]).catch("run"),
-  visibility: z.enum(["all", "own"]).catch("all"),
+  visibility: z.enum(["all", "own", "department"]).catch("all"),
   counts: Counts,
   match_rate: z.number().nullable(),
   planner_check: z.record(z.string(), z.unknown()).nullable().optional(),
@@ -154,7 +156,7 @@ export const PeopleOut = z.object({
   term_code: z.string(),
   run_id: z.number().nullable(),
   source: z.enum(["run", "planner"]).catch("run"),
-  visibility: z.enum(["all", "own"]).catch("all"),
+  visibility: z.enum(["all", "own", "department"]).catch("all"),
   learning_available: z.boolean().default(false),
   total: z.number(),
   items: z.array(PersonRow),
@@ -174,6 +176,8 @@ export type PlannerEdit = z.infer<typeof PlannerEdit>;
 
 export const HistoryItem = Matching.extend({
   role: z.string().nullable().default(null),
+  /** when the request was recorded (imported or entered), UTC */
+  recorded_at: z.string().nullish(),
   raw: z.object({ room_text: z.string().nullable().default(null), notes: z.string().nullable().default(null), row: z.number().nullable().default(null), source_row: z.record(z.string(), z.unknown()).nullable().default(null) }).default({ room_text: null, notes: null, row: null, source_row: null }),
   parsed: z.object({
     day: z.number().nullable().default(null),
@@ -271,12 +275,16 @@ export const DiffOut = z.object({
   newly_placed: z.array(DiffNew).default([]),
   unplaceable: z.array(DiffUnplaceable).default([]),
   affected_instructor_ids: z.array(z.number()).default([]),
-  scores: z.object({ hard: Score, soft: Score, placed: Score.extend({ total: z.number().nullable().optional() }) }).partial().optional(),
+  /** `soft`: both runs scored with the base run's weights (`rescored`); `own_after` is the score the draft shows for itself */
+  scores: z.object({ hard: Score, soft: Score.extend({ rescored: z.boolean().optional(), own_after: z.number().nullable().optional() }), placed: Score.extend({ total: z.number().nullable().optional() }) }).partial().optional(),
   waived_rules: z.array(z.unknown()).default([]),
   diagnosis: z.array(z.object({ code: z.string().nullable().optional(), text: Pair.nullable().optional(), message: z.string().nullable().optional() })).default([]),
 });
 export type DiffOut = z.infer<typeof DiffOut>;
 
+const PriorityItem = z.object({ request_id: z.number(), priority: z.union([z.number(), z.string()]).nullable() });
+export type PriorityItem = z.infer<typeof PriorityItem>;
+export const BulkPriorityOut = z.object({ changed: z.number(), previous: z.array(PriorityItem) });
 export const PriorityOut = z.object({ priority: z.number().nullable(), previous: z.number().nullable() }).passthrough();
 
 export type Subject = "person" | "program";
@@ -361,7 +369,9 @@ export const MeOut = z.object({
   instructor_id: z.number().nullable().default(null),
   instructor_ids: z.array(z.number()).default([]),
   instructor: z.object({ id: z.number(), full_name: z.string(), title: z.string().nullable().default(null) }).nullable().default(null),
-  visibility: z.enum(["all", "own", "none"]).catch("none"),
+  visibility: z.enum(["all", "own", "department", "none"]).catch("none"),
+  /** a department secretary (`planning.department`): the names of the departments they see and propose for */
+  departments: z.array(z.string()).default([]),
   can_edit: z.boolean().default(false),
   /** P19-T2 "Tercih ekle": a linked academician may add wishes for their own classes */
   can_add_preference: z.boolean().default(false),
@@ -430,6 +440,8 @@ export const moderationApi = {
   matching: (termId: number, requestId: number, runId?: number | null) => request(`/terms/${termId}/moderation/matchings/${requestId}`, { query: { run_id: runId ?? undefined }, schema: MatchingDetail, silent: true }),
   setSectionPriority: (sectionId: number, priority: TierCode | null, note?: string) => request(`/moderation/sections/${sectionId}/priority`, { method: "PUT", body: { priority, note: note || null }, schema: PriorityOut }),
   setRequestPriority: (requestId: number, priority: TierCode | null, note?: string) => request(`/moderation/requests/${requestId}/priority`, { method: "PUT", body: { priority, note: note || null }, schema: PriorityOut }),
+  /** several requests in one step; `previous` of the answer sent back is the undo */
+  setRequestPriorities: (items: PriorityItem[]) => request("/moderation/priorities/bulk", { method: "POST", body: { items }, schema: BulkPriorityOut, silent: true }),
   setSubjectPriority: (subject: Subject, id: number, termId: number, priority: TierCode | null, note?: string) =>
     request(`/moderation/${subject === "person" ? "people" : "programs"}/${id}/priority`, { method: "PUT", body: { term_id: termId, priority, note: note || null }, schema: SubjectPriorityOut, silent: true }),
   priorities: (termId: number, subject?: Subject) => request(`/terms/${termId}/moderation/priorities`, { query: { subject }, schema: z.object({ term_id: z.number(), items: z.array(Override) }), silent: true }),
@@ -542,11 +554,12 @@ export function refusal(e: unknown, lang: "tr" | "en"): { message: string; issue
   if (isResponseShapeError(e)) return { message: responseShapeText(lang), issues: [], scopeReduction: false };
   const raw = e.detail as unknown;
   const body = raw && typeof raw === "object" && "detail" in (raw as Record<string, unknown>) ? (raw as Record<string, unknown>).detail : raw;
-  if (typeof body === "string") return { message: body, issues: [], scopeReduction: false };
+  if (typeof body === "string") return { message: lang === "tr" ? (e.messageTr ?? e.message) : body, issues: [], scopeReduction: false };
   if (body && typeof body === "object" && !Array.isArray(body)) {
     const b = body as Record<string, unknown>;
-    const issues = Array.isArray(b.issues) ? b.issues.map((i) => (typeof i === "string" ? i : JSON.stringify(i))) : [];
-    const msg = (lang === "tr" && typeof b.message_tr === "string" ? b.message_tr : null) ?? (typeof b.message === "string" ? b.message : e.message);
+    const own = lang === "tr" ? b.issues_tr : b.issues; // L197: English reasons never on a Turkish page
+    const issues = Array.isArray(own) ? own.map((i) => (typeof i === "string" ? i : JSON.stringify(i))) : [];
+    const msg = lang === "tr" ? (e.messageTr ?? e.message) : typeof b.message === "string" ? b.message : e.message;
     return { message: msg, issues, scopeReduction: b.code === "scope_reduction" || "active" in b && "new" in b };
   }
   return { message: e.message, issues: [], scopeReduction: false };

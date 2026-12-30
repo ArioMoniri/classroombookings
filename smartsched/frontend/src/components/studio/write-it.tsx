@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, PenLine, ScanText } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { AiNotice } from "@/components/admin/ai/ai-kit";
 import { AiUsageBanner } from "@/components/admin/ai/my-ai-usage";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { aiKeys } from "@/lib/api/ai-admin";
 import { api } from "@/lib/api/endpoints";
 import { HttpError } from "@/lib/api/client";
-import type { Unparsed } from "@/lib/api/studio-schemas";
+import type { Extraction, Unparsed } from "@/lib/api/studio-schemas";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { useStudio, useStudioStore } from "./studio-context";
@@ -21,7 +21,9 @@ import { refusedAsDecisions, splitRefused } from "./refused";
 import { BareButton } from "@/components/shell/bare-button";
 import { MicButton } from "@/components/voice";
 import { chipPrefill } from "./chip-prefill";
+import { findSource } from "./find-source";
 import { useStudioData } from "./studio-data";
+import { UnclearVenues } from "./unclear-venues";
 import type { BuilderPrefill } from "./template-gallery";
 
 /** A coded AI gateway refusal (guardrail 422, limit / rate 429: `detail {code, message_tr, message_en}`) in the UI
@@ -52,6 +54,34 @@ export function exampleFor<K extends string>(text: string, chips: readonly { key
   const folded = foldExample(text);
   if (!folded) return null;
   return chips.find((c) => foldExample(c.label) === folded)?.key ?? null;
+}
+
+/** The sentence behind the suggestion under the pointer, marked over the text box. A text box cannot colour part of its
+ *  text, so the same text lies on top, transparent and out of reach, with only the mark visible. */
+function SourceMark({ area, text }: { area: React.RefObject<HTMLTextAreaElement | null>; text: string }) {
+  const quote = useStudioStore((s) => s.sourceQuote);
+  const layer = useRef<HTMLDivElement>(null);
+  const at = quote ? findSource(text, quote) : null;
+  useLayoutEffect(() => {
+    const [from, to] = [area.current, layer.current];
+    if (!from || !to) return;
+    // the box's own text metrics (font, padding, width without its scroll bar), so every line breaks at the same word
+    const style = getComputedStyle(from);
+    for (const k of ["font", "letterSpacing", "padding", "textAlign"] as const) to.style[k] = style[k];
+    Object.assign(to.style, { left: `${from.clientLeft}px`, top: `${from.clientTop}px`, width: `${from.clientWidth}px`, height: `${from.clientHeight}px` });
+    const follow = () => void (to.scrollTop = from.scrollTop);
+    follow();
+    from.addEventListener("scroll", follow, { passive: true });
+    return () => from.removeEventListener("scroll", follow);
+  });
+  if (!at) return null;
+  return (
+    <div ref={layer} aria-hidden className="pointer-events-none absolute overflow-hidden break-words whitespace-pre-wrap text-transparent" data-testid="source-mark">
+      {text.slice(0, at[0])}
+      <mark className="rounded-xs bg-tint/25 text-transparent">{text.slice(...at)}</mark>
+      {text.slice(at[1])}
+    </div>
+  );
 }
 
 /** (a) "Write it in your own words" (TR/EN) → POST /terms/{id}/elicit → review tray.
@@ -98,24 +128,30 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
     });
   };
 
+  /** proposals go to the review tray, whatever they were read from */
+  const take = (res: Extraction) => {
+    const stamp = Date.now();
+    const { usable, refused: against } = splitRefused(res.proposals);
+    store.getState().addTray(usable.map((proposal, i) => ({ key: `nl-${stamp}-${i}`, origin: "nl" as const, state: "pending" as const, type: "rule" as const, proposal })));
+    store.getState().addTray(res.section_edits.map((edit, i) => ({ key: `nle-${stamp}-${i}`, origin: "nl" as const, state: "pending" as const, type: "edit" as const, edit })));
+    // refused by the AI source policy: the planner decides, with the reason (never dropped silently)
+    setUnparsed([...refusedAsDecisions(against), ...res.unparsed]);
+    if (!res.proposals.length && !res.section_edits.length && !res.unparsed.length) setError(t("studio.write.nothing"));
+  };
+  const refused = (e: unknown) => {
+    const refusal = aiRefusalText(e, pairLang(locale));
+    if (refusal) setError(refusal);
+    else if (e instanceof HttpError && e.status === 409) setKeyRejected(true);
+    else setError(t("studio.write.aiError", { reason: e instanceof Error ? e.message : String(e) }));
+  };
   const analyse = async () => {
     if (!text.trim() || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await api.studio.elicit(termId, text, pairLang(locale));
-      const stamp = Date.now();
-      const { usable, refused } = splitRefused(res.proposals);
-      store.getState().addTray(usable.map((proposal, i) => ({ key: `nl-${stamp}-${i}`, origin: "nl" as const, state: "pending" as const, type: "rule" as const, proposal })));
-      store.getState().addTray(res.section_edits.map((edit, i) => ({ key: `nle-${stamp}-${i}`, origin: "nl" as const, state: "pending" as const, type: "edit" as const, edit })));
-      // refused by the AI source policy: the planner decides, with the reason (never dropped silently)
-      setUnparsed([...refusedAsDecisions(refused), ...res.unparsed]);
-      if (!res.proposals.length && !res.section_edits.length && !res.unparsed.length) setError(t("studio.write.nothing"));
+      take(await api.studio.elicit(termId, text, pairLang(locale)));
     } catch (e) {
-      const refusal = aiRefusalText(e, pairLang(locale));
-      if (refusal) setError(refusal);
-      else if (e instanceof HttpError && e.status === 409) setKeyRejected(true);
-      else setError(t("studio.write.aiError", { reason: e instanceof Error ? e.message : String(e) }));
+      refused(e);
     } finally {
       setBusy(false);
       void qc.invalidateQueries({ queryKey: aiKeys.me }); // the near / at-limit banner follows this call's tokens
@@ -127,6 +163,7 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
       <label htmlFor="studio-write" className="flex items-center gap-1.5 text-sm font-medium">
         <PenLine className="size-4 text-label-2" aria-hidden /> {t("studio.write.label")}
       </label>
+      <div className="relative">
       <Textarea
         id="studio-write"
         ref={area}
@@ -150,6 +187,8 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
         lang={locale}
         data-testid="rule-composer-input"
       />
+      <SourceMark area={area} text={text} />
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           onClick={() => {
@@ -186,8 +225,9 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
           );
         })}
       </div>
+      <UnclearVenues onRead={(res) => (setError(null), take(res))} onError={refused} onRule={onOpenTemplate ? (eventIds) => onOpenTemplate({ templateId: "prefer_rooms", eventIds }) : undefined} />
       <AiUsageBanner />
-      <AiNotice />
+      <AiNotice feature="rules" />
       {keyMissing ? (
         // AI lives under Kurulum › Yapay zekâ (/admin/ai) since PR #5: the notice names the live nav words and links
         // administrators there (#72); `studio.write.noKeyOpen` wraps the link (round-4 strings)

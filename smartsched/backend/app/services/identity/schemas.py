@@ -37,6 +37,10 @@ class ProviderIn(BaseModel):
     client_id: str | None = Field(default=None, max_length=255)
     client_secret: str | None = Field(default=None, max_length=1024)
     secret_expires: str | None = Field(default=None, max_length=10)
+    #: Entra: sign in with a certificate made on the server instead of the secret (client_cert.py)
+    client_auth: Literal["secret", "certificate"] | None = None
+    client_key_generate: bool | None = None
+    client_key_remove: bool | None = None
     tenant_id: str | None = Field(default=None, max_length=80)
     issuer: str | None = Field(default=None, max_length=255)
     hosted_domains: list[str] | None = Field(default=None, max_length=20)

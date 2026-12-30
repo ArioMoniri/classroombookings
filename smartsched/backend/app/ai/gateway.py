@@ -27,6 +27,7 @@ Every change is audited by the admin API (``app/api/v1/ai_admin.py``).
 
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
@@ -36,9 +37,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.context import FEATURES, VOICE_FEATURES
 from app.ai.providers import PROVIDERS, has_credentials
-from app.core.security import decrypt_secret, encrypt_secret, mask_secret
+from app.core.security import decrypt_secret, encrypt_secret, key_fingerprint, mask_secret
 from app.models import Setting
 from app.services import settings_service as ss
+from app.services import transfer_register
 
 DEFAULT_PROVIDER = "anthropic"
 ROUTES_KEY = "ai.routes"
@@ -47,12 +49,12 @@ GUARD_KEY = "ai.guardrails"
 VOICE_KEY = "ai.voice"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
-#: features whose requests can carry personal data (names in files, chat about people): a provider abroad needs a
-#: KVKK transfer record for them (R-AI-03); the Anthropic intake path keeps its own sign-off (``app/ai/policy.py``)
-#: a voice recording is personal data (KVKK; research 2026-10-17-voice-ai.md §2.5), so ``voice_stt`` is one of them
-#: the helper reads names and booking data through its actions (HB-06), so it is one of them too
-PERSONAL_FEATURES = frozenset({"intake", "vision", "chat", "rules", "booking_nl", "voice_stt", "helper"})
-KVKK_MECHANISMS = ("adequacy", "standard_contract", "binding_rules", "explicit_consent", "incidental", "domestic")
+#: the only calls that cannot carry personal data: a fixed test sentence. Everything else can (names in files, chat
+#: about people, a recording, the typed prompt and the diagnosis texts of ``explain``, the text ``guard`` classifies,
+#: a call nobody declared) and needs a complete entry in the transfer register for every provider that is not local
+#: (R-AI-03, W3E-04). File intake also keeps its own sign-off (``app/ai/policy.py``).
+IMPERSONAL_FEATURES = frozenset({"test"})
+KVKK_MECHANISMS = transfer_register.MECHANISMS
 
 #: per-feature caps (OWASP LLM10 unbounded consumption): applied when the route does not set its own
 DEFAULT_CAPS: dict[str, dict[str, Any]] = {
@@ -77,15 +79,19 @@ DEFAULT_GUARDRAILS: dict[str, Any] = {
     "rate_limit": True,
 }
 
+#: the meaning of a 0 in ``roles`` / ``users`` of ``ai.limits``: 1 = no limit, 2 = blocked (:func:`stored_limits`)
+LIMITS_VERSION = 2
+
 DEFAULT_LIMITS: dict[str, Any] = {
     #: 0 = no budget / no limit
     "org_monthly_tokens": 0,
     "org_monthly_cost_usd": 0.0,
     "user_daily_tokens": 0,
     "user_monthly_tokens": 0,
-    #: role code -> {"daily": n, "monthly": n}
+    #: role code -> {"daily": n, "monthly": n}. In ``roles`` and ``users`` a missing key follows the default (a person:
+    #: the role first), ``null`` = no limit whatever the default says, **0 = blocked** (#255, ``limits_version`` 2)
     "roles": {},
-    #: user id (string) -> {"daily": n, "monthly": n}
+    #: user id (string) -> {"daily": n, "monthly": n}, read like ``roles``
     "users": {},
     "soft_pct": 80,
     #: user ids that get the alerts; empty = every active administrator (role ADMIN)
@@ -95,7 +101,8 @@ DEFAULT_LIMITS: dict[str, Any] = {
     #: audited one-off additions to this month's org budget: [{"month", "tokens", "cost_usd", "by", "at", "reason"}]
     "topups": [],
     #: voice input (VO-02), in seconds of audio: 10 min a day and 100 min a month per person by default; a role or a
-    #: person can be raised with ``audio_daily`` / ``audio_monthly`` in ``roles`` / ``users``; 0 = no limit
+    #: person can be raised with ``audio_daily`` / ``audio_monthly`` in ``roles`` / ``users`` (there 0 = blocked);
+    #: here 0 = no limit
     "user_daily_audio_s": 600,
     "user_monthly_audio_s": 6000,
     "org_monthly_audio_s": 0,
@@ -288,15 +295,23 @@ async def transfer_record(session: AsyncSession, provider: str) -> dict[str, Any
     return dict(await get_json(session, f"ai.provider.{provider}.transfer", {}))
 
 
-def transfer_ok(provider: str, config: dict[str, Any], record: dict[str, Any], *, local: bool | None = None) -> bool:
-    """Whether personal data may go to ``provider``: a local server (by its resolved addresses; ``local`` when the
-    caller already resolved it off the event loop), or a transfer record with a KVKK mechanism. The historic
-    Anthropic path is governed by the intake sign-off (``app/ai/policy.py``) and stays as it was."""
-    if provider == DEFAULT_PROVIDER:
-        return True
+def carries_personal_data(feature: str) -> bool:
+    return feature not in IMPERSONAL_FEATURES
+
+
+def transfer_missing(
+    provider: str, config: dict[str, Any], record: dict[str, Any], *, local: bool | None = None
+) -> list[str]:
+    """What the provider's register entry still lacks. A local server (by its resolved addresses; ``local`` when the
+    caller already resolved it off the event loop) needs no entry; every other provider does, the default included."""
     if provider == "openai_compatible" and (is_local_url(config.get("base_url")) if local is None else local):
-        return True
-    return bool(record.get("kvkk_mechanism")) and record.get("kvkk_mechanism") != "none"
+        return []
+    return transfer_register.missing(record)
+
+
+def transfer_ok(provider: str, config: dict[str, Any], record: dict[str, Any], *, local: bool | None = None) -> bool:
+    """Whether personal data may go to ``provider``."""
+    return not transfer_missing(provider, config, record, local=local)
 
 
 # ---------------------------------------------------------------------------------------------- routes
@@ -344,6 +359,33 @@ async def provider_usable(session: AsyncSession, provider: str) -> bool:
     if provider in ("vertex", "google_stt") and not cfg.get("project_id"):
         return False
     return has_credentials(provider, await provider_secrets(session, provider))
+
+
+async def _place(session: AsyncSession, provider: str) -> dict[str, Any] | None:
+    """One provider as the AI notice names it, or ``None`` when nothing can be sent to it."""
+    if provider not in PROVIDERS or not await provider_usable(session, provider):
+        return None
+    cfg = await provider_config(session, provider)
+    record = await transfer_record(session, provider)
+    local = provider == "openai_compatible" and await asyncio.to_thread(is_local_url, cfg.get("base_url"))
+    spec = PROVIDERS[provider]
+    return {
+        "provider": provider,
+        "label_tr": spec.label_tr,
+        "label_en": spec.label_en,
+        # what an administrator wrote down: the provider's own setting, else the KVKK transfer record; never a guess
+        "region": str(cfg.get("region") or record.get("region") or "").strip() or None,
+        "local": local,
+    }
+
+
+async def destination(session: AsyncSession, feature: str) -> dict[str, Any]:
+    """Where a request of ``feature`` goes (W3E-01): the provider in use and its fallback; both ``None`` = no AI."""
+    route = (await resolve_route(session, feature)).route
+    back = route.fallback()
+    primary = await _place(session, route.provider)
+    fallback = await _place(session, back.provider) if back and back.provider != route.provider else None
+    return {"feature": feature, "primary": primary, "fallback": fallback}
 
 
 _NOT_SPEECH = (
@@ -481,9 +523,50 @@ def validate_route(
 # ---------------------------------------------------------------------------------------------- limits / guards
 
 
-async def get_limits(session: AsyncSession) -> dict[str, Any]:
+async def stored_limits(session: AsyncSession) -> dict[str, Any]:
+    """The stored ``ai.limits`` in the current meaning (:data:`LIMITS_VERSION`), without the defaults.
+
+    Before version 2 a 0 in ``roles`` / ``users`` meant "no limit". Such a value is read as ``null`` (no limit), so
+    nobody who worked yesterday is blocked today; the next save writes the converted form with its version. That is
+    the whole migration: no database revision is needed."""
     data = await get_json(session, LIMITS_KEY, {})
-    return {**json.loads(json.dumps(DEFAULT_LIMITS)), **data}
+    if int(data.get("limits_version") or 1) < LIMITS_VERSION:
+        for level in ("roles", "users"):
+            for entry in (data.get(level) or {}).values():
+                if isinstance(entry, dict):
+                    entry.update({k: None for k, v in entry.items() if v == 0})
+    return {**data, "limits_version": LIMITS_VERSION}
+
+
+async def get_limits(session: AsyncSession) -> dict[str, Any]:
+    return {**json.loads(json.dumps(DEFAULT_LIMITS)), **await stored_limits(session)}
+
+
+async def last_test(session: AsyncSession, provider: str, secrets: dict[str, str] | None = None) -> dict[str, Any]:
+    """The last test of the provider's **current** key: ``{}`` when the key changed since (#253). The Anthropic key
+    is also tested on the Overview (``POST /settings/test-ai``, ``ss.key_status``): the newer of the two counts."""
+    if secrets is None:
+        secrets = await provider_secrets(session, provider)
+    data = dict(await get_json(session, f"ai.provider.{provider}.test", {}))
+    tested = data.pop("fp", None)
+    if tested is not None and tested != _secrets_fp(secrets):
+        data = {}
+    if provider == "anthropic" and secrets.get("api_key"):
+        st = await ss.key_status(session, secrets["api_key"])
+        seen = {"ok": st["status"] == "ok", "detail": st["detail"] or ""}
+        if st["checked_at"] and str(st["checked_at"]) > str(data.get("at") or ""):
+            if any(data.get(k) != v for k, v in seen.items()):
+                data = {"at": st["checked_at"], **seen, "kind": "text"}
+    return data
+
+
+async def store_test(session: AsyncSession, provider: str, result: dict[str, Any], secrets: dict[str, str]) -> None:
+    """Remember a test with the fingerprint of the key it used (never the key, and never in an answer)."""
+    await put_json(session, f"ai.provider.{provider}.test", {**result, "fp": _secrets_fp(secrets)})
+
+
+def _secrets_fp(secrets: dict[str, str]) -> str:
+    return key_fingerprint("\n".join(f"{k}={secrets[k]}" for k in sorted(secrets)))
 
 
 async def get_voice(session: AsyncSession) -> dict[str, Any]:
@@ -521,7 +604,8 @@ __all__ = [
     "GUARD_KEY",
     "KVKK_MECHANISMS",
     "LIMITS_KEY",
-    "PERSONAL_FEATURES",
+    "LIMITS_VERSION",
+    "IMPERSONAL_FEATURES",
     "ROUTES_KEY",
     "VOICE_KEY",
     "VOICE_LANGUAGES",
@@ -546,6 +630,9 @@ __all__ = [
     "resolve_route",
     "route_warnings",
     "set_provider_secret",
+    "last_test",
+    "store_test",
+    "stored_limits",
     "store_synced_models",
     "synced_models",
     "transfer_ok",

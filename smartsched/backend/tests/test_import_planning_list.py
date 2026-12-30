@@ -6,7 +6,7 @@ from collections import Counter
 
 import pytest
 from app.importers.planning_list import import_planning_list
-from app.models import Course, MeetingRequest, Program, Section
+from app.models import Course, MeetingRequest, Program, Section, Term
 from sqlalchemy import func, select
 
 from tests.conftest import BAHAR_LIST, GUZ_LIST
@@ -133,3 +133,15 @@ async def test_import_guz_then_bahar_share_catalog(session):
     codes = (await session.execute(select(Course.code))).scalars().all()
     assert len(codes) == len(set(codes))
     assert rep_b.created["rooms"] < rep_g.created["rooms"]
+
+
+async def test_the_terms_own_length_wins_over_the_uploads_default(session):
+    """A 15-week term keeps 15 weeks for "Tüm dönem" however the list comes in: the plain import read every term as 14
+    weeks while the general reader used the term's own, so the same file rewrote 1,329 requests at every change of door."""
+    session.add(Term(code="2031-BAHAR", name="2031 Bahar", kind="REGULAR", week_count=15))
+    await session.flush()
+    await import_planning_list(session, BAHAR_LIST, "2031-BAHAR")
+    weeks = (await session.execute(select(MeetingRequest.weeks))).scalars().all()
+    assert list(range(1, 16)) in weeks and list(range(1, 15)) not in weeks
+    again = await import_planning_list(session, BAHAR_LIST, "2031-BAHAR", week_count=14)
+    assert not again.updated.get("meeting_requests") and not again.created.get("meeting_requests")

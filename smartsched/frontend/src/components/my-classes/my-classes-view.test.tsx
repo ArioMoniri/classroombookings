@@ -16,11 +16,12 @@ const replace = vi.fn((href: string) => {
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(params.date ? { date: params.date } : {}), usePathname: () => "/my-classes", useRouter: () => ({ push: vi.fn(), replace }) }));
 
 const week = (classes: unknown[], weekStart = "2026-12-21") => ({ week_start: weekStart, week_end: "2026-12-27", prev: "2026-12-14", next: "2026-12-28", today: "2026-12-23", linked: true, term_id: 2, classes });
-const mount = async (payload: unknown) => {
+const mount = async (payload: unknown, calendar?: unknown) => {
   const client = await import("@/lib/api/client");
   const spy = vi.spyOn(client, "request").mockImplementation(async (p: string) => {
     if (p === "/me/classes/week") return payload as never;
     if (p === "/moderation/me/matchings") return { items: [], counts: { unplaced: 0 } } as never;
+    if (p === "/calendar/export/options" && calendar) return calendar as never;
     throw new Error(p);
   });
   const { MyClassesView } = await import("./my-classes-view");
@@ -206,5 +207,102 @@ describe("Derslerim · today without a class, one-row phone header (#64)", () =>
     expect(screen.getByTestId("my-classes-reserve")).toHaveAttribute("href", "/reserve?date=2027-01-04");
     spy.mockRestore();
     vi.restoreAllMocks();
+  });
+});
+
+// #205: "Takvime ekle" opened a three-step sheet that stopped at step 1 when the organisation has export switched off
+describe("Derslerim · calendar export switched off (#205)", () => {
+  const classes = [{ uid: "a", date: "2026-12-23", start: "09:00", end: "09:50", codes: ["PSY 278"], section: null, title: null, rooms: ["A-204"], week: 12 }];
+
+  it("the reason is on the page in the button's place", async () => {
+    params.date = null;
+    const spy = await mount(week(classes), { enabled: false, scopes: [] });
+    expect(await screen.findByTestId("my-classes-ics-off")).toHaveTextContent("Takvim aktarımı kurumunuzda kapalı.");
+    expect(screen.queryByRole("button", { name: "Takvime ekle" })).toBeNull();
+    spy.mockRestore();
+  });
+
+  it("switched on: the button, no reason", async () => {
+    params.date = null;
+    const spy = await mount(week(classes), { enabled: true, scopes: [] });
+    expect(await screen.findByRole("button", { name: "Takvime ekle" })).toBeVisible();
+    await waitFor(() => expect(screen.getByTestId("my-classes-ics")).not.toHaveClass("invisible"));
+    expect(screen.queryByTestId("my-classes-ics-off")).toBeNull();
+    spy.mockRestore();
+  });
+});
+
+// #337 (FL-R16-ACA-004, FL-R14-ACA-002): on a slow connection the press showed nothing, and three of them moved one week
+describe("Derslerim · changing the week on a slow connection", () => {
+  const classes = [{ uid: "a", date: "2026-12-22", start: "09:00", end: "09:50", codes: ["PSY 278"], section: null, title: null, rooms: ["A-204"], week: 12 }];
+
+  it("three quick presses go three weeks back; the header names that week and the old list is marked busy", async () => {
+    params.date = null;
+    const spy = await mount(week(classes));
+    const prev = await screen.findByTestId("my-classes-prev");
+    expect(screen.getByTestId("my-classes-days")).toHaveAttribute("aria-busy", "false");
+    spy.mockImplementation((p: string) => (p === "/me/classes/week" ? new Promise(() => undefined) : Promise.resolve({ items: [], counts: { unplaced: 0 } } as never)));
+    for (let i = 0; i < 3; i++) {
+      replace.mockImplementationOnce(() => undefined); // a slow router: the address has not moved yet
+      await userEvent.click(prev);
+    }
+    expect(replace).toHaveBeenLastCalledWith("/my-classes?date=2026-11-30");
+    expect(screen.getByTestId("my-classes-week")).toHaveTextContent("30 Kasım – 6 Aralık");
+    expect(screen.getByTestId("my-classes-week")).toHaveTextContent("Yükleniyor");
+    expect(screen.getByTestId("my-classes-days")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByTestId("my-classes-days")).toHaveAttribute("data-stale", "true");
+    params.date = "2026-12-14"; // the address follows step by step: a step on the way does not take the view back
+    spy.rerender();
+    expect(screen.getByTestId("my-classes-week")).toHaveTextContent("30 Kasım – 6 Aralık");
+    params.date = "2026-11-30";
+    spy.rerender();
+    await waitFor(() => expect(spy).toHaveBeenCalledWith("/me/classes/week", expect.objectContaining({ query: { date: "2026-11-30" } })));
+    expect(screen.getByTestId("my-classes-week")).toHaveTextContent("30 Kasım – 6 Aralık");
+    spy.mockRestore();
+  });
+
+  it("#335 (FL-R16-ACA-002): between 640 and 1023 px the buttons stand under the title", async () => {
+    params.date = null;
+    const spy = await mount(week(classes));
+    const header = (await screen.findByRole("heading", { level: 1 })).parentElement!.parentElement!;
+    expect(header).toHaveClass("sm:max-lg:flex-col", "sm:max-lg:items-start");
+    spy.mockRestore();
+  });
+});
+
+describe("Derslerim · holidays and the ends of the term", () => {
+  const cls = { uid: "a", date: "2027-01-05", start: "09:00", end: "09:50", codes: ["PSY 278"], section: null, title: null, rooms: ["A-204"], week: 14 };
+  it("ACA-001: a holiday keeps its day, with its name, although its classes are gone", async () => {
+    params.date = "2027-01-04";
+    const spy = await mount({ ...week([cls], "2027-01-04"), holidays: [{ date: "2027-01-06", name: "Kış arası" }, { date: "2027-01-07", name: "" }, { date: "2027-01-09", name: "" }] });
+    const day = await screen.findByTestId("my-classes-day-2027-01-06");
+    expect(day).toHaveTextContent("Tatil: Kış arası");
+    expect(day).toHaveTextContent("Ders yok");
+    expect(screen.getByTestId("my-classes-day-2027-01-07")).toHaveTextContent("Tatil");
+    expect(screen.queryByTestId("my-classes-day-2027-01-09")).toBeNull(); // a Saturday
+    expect(screen.queryByTestId("my-classes-empty")).toBeNull();
+    spy.mockRestore();
+  });
+
+  it("ACA-002: past the end it says that the term is over, and Next stops there", async () => {
+    params.date = "2027-06-07";
+    replace.mockClear();
+    const spy = await mount({ ...week([], "2027-06-07"), min_week: "2027-02-08", max_week: "2027-06-07", outside: { state: "ended", term: "2026-2027 Bahar", date: "2027-06-04" } });
+    expect(await screen.findByTestId("my-classes-empty")).toHaveTextContent("Dönem 4 Haziran 2027 tarihinde bitti (2026-2027 Bahar).");
+    const next = screen.getByTestId("my-classes-next");
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(next);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByTestId("my-classes-prev")).not.toHaveAttribute("aria-disabled", "true");
+    spy.mockRestore();
+  });
+
+  it("ACA-002: the same before the start", async () => {
+    params.date = "2027-02-08";
+    const spy = await mount({ ...week([], "2027-02-08"), min_week: "2027-02-08", max_week: "2027-06-07", outside: { state: "not_started", term: "2026-2027 Bahar", date: "2027-02-15" } });
+    expect(await screen.findByTestId("my-classes-empty")).toHaveTextContent("Dönem 15 Şubat 2027 tarihinde başlıyor");
+    expect(screen.getByTestId("my-classes-prev")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("my-classes-next")).not.toHaveAttribute("aria-disabled", "true");
+    spy.mockRestore();
   });
 });

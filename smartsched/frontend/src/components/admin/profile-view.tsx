@@ -8,7 +8,9 @@
  */
 import Link from "next/link";
 import { usePermissions } from "@/lib/api/shell-extra";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { landOnHref } from "@/components/common/hash-landing";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -22,7 +24,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { useIsCompact } from "@/components/bookings/use-is-phone";
 import { roleLabel } from "@/lib/i18n/roles";
 import { bookingErrorMessage } from "@/components/bookings/booking-errors";
-import { Alert, Field, pageActionsCapsule, PageTitle, SectionTitle, SelectField } from "./kit";
+import { Alert, Field, PageTitle, SectionTitle, SelectField } from "./kit";
 import { MyChannels } from "@/components/channels/my-channels";
 import { MicrosoftAccountSection, ProfileSsoNotice } from "@/components/identity/profile-microsoft";
 import { SecuritySection } from "@/components/profile/security/security-section";
@@ -35,7 +37,7 @@ import { HelperMemorySection } from "@/components/helper/memory/memory-section";
 import { MyStats } from "@/components/profile/my-stats";
 import { MyLoad } from "@/components/profile/my-load";
 import { ChartPatternsToggle } from "@/components/charts/chart-patterns-toggle";
-import { mfaErrorCode, usePasswordMinLength } from "@/lib/api/auth-security";
+import { mfaErrorCode, mfaErrorText, usePasswordMinLength } from "@/lib/api/auth-security";
 import { refusalBody } from "@/lib/api/error-text";
 
 /** language names in themselves (Turkish, English); a legacy stored code (`de`) reads as English */
@@ -63,8 +65,12 @@ export function ProfileView() {
   const { t } = useI18n();
   const q = useProfile();
   const me = useCrbsMe();
-  // mobile-a fix 15: below lg (phones and tablets, where the tab bar shows) the save sits in the sticky bar
+  // mobile-a fix 15: below lg (phones and tablets, where the tab bar shows) the save sits in the details section's sticky bar
   const compact = useIsCompact();
+  // #265: /profile#calendar, also from an e-mail or a reload: the sections above it are still loading
+  useEffect(() => {
+    if (window.location.hash.length > 1) landOnHref(window.location.hash);
+  }, []);
   return (
     <div className="flex max-w-2xl flex-col gap-8">
       <PageTitle title={t("crbs.profile.title")} subtitle={q.data ? [q.data.username ?? q.data.email, q.data.role_name ? roleLabel(t, { code: q.data.role, name: q.data.role_name }) : null].filter(Boolean).join(" · ") : undefined} />
@@ -108,15 +114,6 @@ export function ProfileView() {
           {t("crbs.nav.myBookings")}
         </Link>
       </p>
-      {/* MOBILE M-05: on a phone the details form's save button stays in reach above the tab bar while the whole page
-          scrolls (the form itself is `#profile-form`); on wider screens it sits in the form */}
-      {compact && q.data ? (
-        <div data-slot="page-actions" className={pageActionsCapsule} data-testid="profile-save-bar">
-          <Button type="submit" form="profile-form" data-testid="profile-save">
-            {t("crbs.common.save")}
-          </Button>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -149,6 +146,7 @@ function ProfileFormSkeleton({ phone }: { phone: boolean }) {
 
 function ProfileForm({ data, phone }: { data: Profile; phone: boolean }) {
   const { t, locale, setLocale } = useI18n();
+  const router = useRouter();
   const org = useOrgPublic();
   const qc = useQueryClient();
   // P18-LANG (TR + EN only): a stored legacy code (`de`, from a CRBS import) is shown as English and kept: the
@@ -179,6 +177,7 @@ function ProfileForm({ data, phone }: { data: Profile; phone: boolean }) {
               onSuccess: (p) => {
                 const shown = displayLocale(p.language);
                 if (shown) setLocale(shown);
+                if (shown && shown !== locale) router.refresh(); // the tab title is the server's (#306)
                 // round-1 R1-A-30: this closure's t() is the previous language's; a changed language is saved in its own
                 // (F-CH-1: its messages may still be loading; the toast waits for them)
                 if (shown && shown !== locale) void loadMessages(shown).then(() => toast.success(translate(shown, "crbs.common.saved")));
@@ -231,12 +230,23 @@ function ProfileForm({ data, phone }: { data: Profile; phone: boolean }) {
           )}
         </form>
       </Card>
+      {/* MOBILE M-05: below lg the save button stays in reach above the tab bar while this section is on screen, and leaves
+          with it (#225: fixed to the screen it lay over the privacy section and read as if it saved that) */}
+      {phone ? (
+        <div className="pointer-events-none sticky bottom-[calc(var(--shell-bottom-h)+0.75rem)] z-20 mt-3 flex justify-end" data-testid="profile-save-bar">
+          <div className="pointer-events-auto rounded-3xl glass-chrome p-1.5 shadow-elev-2 [--mat-chrome-filter:none] [--mat-chrome:var(--mat-chrome-solid)]">
+            <Button type="submit" form="profile-form" {...busyProps(save.isPending)} data-testid="profile-save">
+              <BusyLabel busy={save.isPending} label={t("busy.saving")}>{t("crbs.common.save")}</BusyLabel>
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
 
 function PasswordForm({ forced }: { forced: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
@@ -249,7 +259,7 @@ function PasswordForm({ forced }: { forced: boolean }) {
   const min = refusedMin ?? serverMin;
   const m = useCrbsMutation(() => crbs.auth.changePassword(forced ? current || null : current, next), [["crbs", "me"], ["me"]]);
   return (
-    <section aria-labelledby="pf-pw">
+    <section id="password" aria-labelledby="pf-pw" className="scroll-mt-20">
       <SectionTitle id="pf-pw">{t("crbs.profile.password")}</SectionTitle>
       <Card variant="glass" className="gap-3 px-4">
         {forced ? <Alert tone="warning">{t("crbs.profile.forced")}</Alert> : null}
@@ -281,6 +291,7 @@ function PasswordForm({ forced }: { forced: boolean }) {
                   setError(t("auth.setPassword.short", { n: typeof need === "number" ? need : min }));
                   return shake();
                 }
+                if (mfaErrorCode(err)?.startsWith("password_") && mfaErrorText(err, locale)) return (setError(mfaErrorText(err, locale)), shake()); // #293
                 const ce = crbsError(err);
                 setError(ce.status === 403 ? t("crbs.profile.wrongCurrent") : ce.status === 422 ? t("crbs.profile.samePassword") : bookingErrorMessage(ce, t));
                 shake();

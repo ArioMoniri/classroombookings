@@ -520,7 +520,7 @@ async def demand_forecast(session: Any, term_id: int | None, group_by: str = "bu
             "term_id": term.id,
             "term_code": term.code,
             "group_by": group_by,
-            "unit": _t("haftalık oda-periyodu", "room-periods per week"),
+            "unit": _t("haftalık derslik-periyodu", "room-periods per week"),
             "method": "requests",
             "basis": basis,
             "confidence": "high",
@@ -634,7 +634,7 @@ async def _seasonal_naive(session: Any, term: Any, group_by: str) -> dict[str, A
         "term_id": term.id,
         "term_code": term.code,
         "group_by": group_by,
-        "unit": _t("haftalık oda-periyodu", "room-periods per week"),
+        "unit": _t("haftalık derslik-periyodu", "room-periods per week"),
         "method": "seasonal_naive",
         "basis": basis,
         "confidence": conf,
@@ -657,7 +657,7 @@ def _empty(
         "term_id": term_id,
         "term_code": term_code,
         "group_by": group_by,
-        "unit": _t("haftalık oda-periyodu", "room-periods per week"),
+        "unit": _t("haftalık derslik-periyodu", "room-periods per week"),
         "method": "none",
         "basis": None,
         "confidence": confidence,
@@ -696,7 +696,7 @@ class WhatIf:
             parts_tr.append(f"{self.scope_value}")
             parts_en.append(f"{self.scope_value}")
         if self.rooms_closed:
-            parts_tr.append(f"{len(self.rooms_closed)} oda kapalı")
+            parts_tr.append(f"{len(self.rooms_closed)} derslik kapalı")
             parts_en.append(f"{len(self.rooms_closed)} room(s) closed")
         if self.extra_sections:
             parts_tr.append(f"+{self.extra_sections} şube")
@@ -769,7 +769,7 @@ async def shortfall(session: Any, term_id: int, *, peaks_only: bool = False) -> 
         "method": "requests",
         "confidence": "high",
         "basis": _t(
-            f"{len(needs)} sabit saatli talep ve {len(rooms)} kapasitesi bilinen oda",
+            f"{len(needs)} sabit saatli talep ve {len(rooms)} kapasitesi bilinen derslik",
             f"{len(needs)} fixed-time requests and {len(rooms)} rooms with a known capacity",
         ),
         "needs": _t(f"{unknown} talebin öğrenci sayısı yok", f"{unknown} request(s) have no enrolment")
@@ -780,7 +780,7 @@ async def shortfall(session: Any, term_id: int, *, peaks_only: bool = False) -> 
         "cells": [c for c in all_cells if c["shortfall"] > 0 or c["group"] != "*" or (c["load_pct"] or 0) >= 85],
         "definitions": {
             "shortfall": _t(
-                "Açık: en sıkışık kapasite eşiğinde, o eşiği isteyen ders sayısı − o eşikte uygun oda sayısı",
+                "Açık: en sıkışık kapasite eşiğinde, o eşiği isteyen ders sayısı − o eşikte uygun derslik sayısı",
                 "Shortfall: at the tightest capacity threshold, classes needing it − rooms offering it",
             ),
             "p_shortfall": _t(
@@ -944,7 +944,7 @@ def pressure_text(c: Mapping[str, Any]) -> dict[str, str]:
     what_en = f"needing a {TAG_EN.get(g, g)}" if g != "*" else "needing a room"
     room_tr = "uygun" if g != "*" else "toplam"
     return _t(
-        f"{_DAY_TR[d]} {when_tr}: {what_tr} {c['demand']} ders, {room_tr} {c['supply']} oda",
+        f"{_DAY_TR[d]} {when_tr}: {what_tr} {c['demand']} ders, {room_tr} {c['supply']} derslik",
         f"{_DAY_EN[d]} {when_en}: {c['demand']} classes {what_en}, {c['supply']} suitable room(s)",
     )
 

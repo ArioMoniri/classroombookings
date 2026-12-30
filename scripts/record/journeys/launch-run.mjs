@@ -54,12 +54,12 @@ export default {
       if (await tab.isVisible().catch(() => false)) await rec.click(tab, { after: 700 });
       const sec = page.getByTestId("unplaced-section");
       if (await sec.isVisible().catch(() => false)) await rec.frame(sec, { dwell: 1200 });
-      await rec.frame(page.getByTestId("diagnosis-card").first(), { dwell: 1300 });
+      await rec.frame(page.getByTestId("diagnosis-card").or(page.getByTestId("unplaced-row")).first(), { dwell: 1300 });
     }, { hold: 300 });
     await rec.step(tr(ctx, "Each comes with concrete fixes: a free room and time, and what else would move", "Ve neyin düzelteceğini: daha büyük derslik, başka gün, bölme"), async () => {
       const opt = page.getByTestId("diagnosis-fix-option").first();
       if (await opt.isVisible().catch(() => false)) await rec.click(opt, { after: 900 });
-      else await rec.frame(page.getByTestId("diagnosis-card").first(), { dwell: 1200 });
+      else await rec.frame(page.getByTestId("diagnosis-card").or(page.getByTestId("unplaced-row")).first(), { dwell: 1200 });
     }, { hold: 600 });
     await rec.step(tr(ctx, "Publish: the dialog says what is left out before anyone sees the plan", "Yayınlayın: plan görünmeden önce neyin dışarıda kaldığı söylenir"), async () => {
       const btn = page.getByTestId("run-publish");

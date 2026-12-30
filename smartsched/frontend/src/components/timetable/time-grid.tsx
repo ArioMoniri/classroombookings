@@ -40,7 +40,7 @@ import type { GhostPlacement } from "./model/compare";
 import { GUTTER_W, MIN_CHIP_W, layoutLanes, nowOffset, periodAt, rowTable, spanHeight, visibleRange, type RowTable } from "./model/geometry";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { CalBlock, CalBooking, CalEvent, CalendarModel, WeekMask } from "./model/index-model";
-import { roomCap } from "./model/index-model";
+import { meetingMask, roomCap } from "./model/index-model";
 import { nearestValidStart, snapGhost } from "./model/magnet";
 import { BareButton } from "@/components/shell/bare-button";
 
@@ -55,6 +55,8 @@ export interface GridColumn {
   building?: string;
   today?: boolean;
   tag?: string;
+  /** a holiday: hatched, its classes muted, nothing is created there (ADM-002) */
+  closed?: boolean;
 }
 
 export interface MoveIntent {
@@ -105,6 +107,8 @@ export interface TimeGridProps {
   onResize: (ev: CalEvent, sp: number, ep: number) => void;
   onZoom?: (delta: number, anchor: { x: number; y: number }) => void;
   onAnnounce: (msg: string) => void;
+  /** the class menu from the cursor cell (menu key, ⇧F10) or from a long-press that did not move the class */
+  onMenu?: (ev: CalEvent, at: { x: number; y: number }) => void;
   readOnly?: boolean;
   /** minutes of the day, when "now" falls in this view; nowCols = column indices that are today */
   nowMin?: number | null;
@@ -139,11 +143,12 @@ interface Hover {
 
 const DRAG_THRESHOLD = 6;
 const TOUCH_DELAY = 250;
+const TOUCH_MENU_DELAY = 450;
 const TOUCH_TOLERANCE = 8;
 const PAUSE_MS = 600;
 
 function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
-  const { model, mask, columns, colW, rowH, events, colOf, selection, readOnly, headerH } = props;
+  const { model, mask, columns, colW, rowH, events, colOf, selection, readOnly, headerH, onMenu } = props;
   const { t, locale } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const reduce = useReduce();
@@ -291,7 +296,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
     (ev: CalEvent, col: number, sp: number) => {
       const c = columns[col];
       const span = ev.ep - ev.sp;
-      return { room: c.room ?? ev.room, day: c.day, sp, ep: sp + span };
+      return { room: c.room ?? ev.room, day: c.day, sp, ep: sp + span, open: true };
     },
     [columns],
   );
@@ -303,7 +308,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
   /** the slot is free for a booking / class here (the cells' `data-free`): room columns ask the model, others the chips */
   const freeAt = (col: number, period: number): boolean => {
     const c = columns[col];
-    if (!c) return false;
+    if (!c || c.closed) return false;
     return c.room !== null ? slotFree(model, c.room, c.day, period, period, mask) : !eventAt(col, period);
   };
 
@@ -373,17 +378,20 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
       e.stopPropagation();
       const mod = { shift: e.shiftKey, meta: e.metaKey || e.ctrlKey, alt: e.altKey };
       pointer.current = { id: e.pointerId, x: e.clientX, y: e.clientY, ev, type: e.pointerType, started: false, timer: null, mod };
-      if (e.pointerType === "touch" && !readOnly && !ev.a.locked) {
+      if (e.pointerType === "touch") {
+        const fixed = readOnly || ev.a.locked;
         pointer.current.timer = setTimeout(() => {
-          if (pointer.current && !pointer.current.started) {
-            pointer.current.started = true;
-            beginDrag(ev, pointer.current.x, pointer.current.y);
-          }
-        }, TOUCH_DELAY);
+          const pt = pointer.current;
+          if (!pt || pt.started) return;
+          pt.started = true;
+          // a class that cannot be lifted answers the long-press with its menu
+          if (fixed) onMenu?.(ev, { x: pt.x, y: pt.y });
+          else beginDrag(ev, pt.x, pt.y);
+        }, fixed ? TOUCH_MENU_DELAY : TOUCH_DELAY);
       }
       scroller.current?.setPointerCapture(e.pointerId);
     },
-    [readOnly, beginDrag],
+    [readOnly, beginDrag, onMenu],
   );
 
   const onResizeStart = useCallback((e: ReactPointerEvent<HTMLSpanElement>, ev: CalEvent, edge: "start" | "end") => {
@@ -435,7 +443,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
         const p0 = toContent(pt.x, pt.y);
         const col = Math.floor(p0.x / colW);
         const p = periodAt(rows, p0.y);
-        setCreate({ col, p0: p, p1: p });
+        if (!columns[col]?.closed) setCreate({ col, p0: p, p1: p });
       }
     }
     const cx = e.clientX;
@@ -530,7 +538,12 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
       setHint(null);
       if (cancelled || !h || sp === undefined) return settleBack(d);
       const target = targetFor(d.ev, h.col, sp);
-      if (target.room === d.ev.room && target.day === d.ev.day && target.sp === d.ev.sp) return settleBack(d, false);
+      if (target.room === d.ev.room && target.day === d.ev.day && target.sp === d.ev.sp) {
+        settleBack(d, false);
+        // lifted by a long-press and put down where it was: the finger asked for the menu, not for a move
+        if (pt.type === "touch") onMenu?.(d.ev, { x: e.clientX, y: e.clientY });
+        return;
+      }
       const final = checkMove(model, d.ev, { ...target, mask }, new Set(d.aids));
       const slot = rectFor(h.col, target.sp, target.ep);
       if (!reduce) {
@@ -672,6 +685,16 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
       props.onAnnounce(t("calendar.drag.over", { label: next.ev.a.label, room, when: whenText(tgt.day, tgt.sp, tgt.ep)[lang], state: c.ok ? t("calendar.drag.fits") : c.hard[0]?.text[lang] ?? "" }));
       return;
     }
+    if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+      if (!at || !onMenu) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const el = scroller.current;
+      const box = el?.getBoundingClientRect();
+      const r = rectFor(colOf(at), at.sp, at.ep);
+      onMenu(at, { x: (box?.left ?? 0) + r.left - (el?.scrollLeft ?? 0) + 8, y: (box?.top ?? 0) + r.top - (el?.scrollTop ?? 0) + Math.min(r.height, 24) });
+      return;
+    }
     switch (e.key) {
       case "ArrowUp":
         if (e.shiftKey && at && !readOnly) return void (e.preventDefault(), at.ep > at.sp && props.onResize(at, at.sp, at.ep - 1));
@@ -772,7 +795,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
     return h >= 78 ? 4 : h >= 58 ? 3 : h >= 34 ? 2 : 1;
   };
 
-  const slotState = (c: CheckResult | null): "ok" | "soft" | "hard" => (!c ? "ok" : !c.ok ? "hard" : c.soft.some((s) => s.code === "capacity") ? "soft" : "ok");
+  const slotState = (c: CheckResult | null): "ok" | "soft" | "hard" => (!c ? "ok" : !c.ok ? "hard" : c.soft.some((s) => s.code === "capacity" || s.code === "holiday") ? "soft" : "ok");
   const dragTarget = drag && hover ? targetFor(drag.ev, hover.col, hover.sp) : null;
   const dragSlot = drag && hover ? rectFor(hover.col, hover.sp, hover.sp + drag.span - 1) : null;
   const hintSlot = drag && hover && hint !== null ? rectFor(hover.col, hint, hint + drag.span - 1) : null;
@@ -785,7 +808,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
     if (!c || !tgt) return "";
     if (!c.ok) return `✕ ${c.hard[0]?.text[lang] ?? ""}`;
     const room = model.roomById.get(tgt.room);
-    const soft = c.soft.find((s) => s.code === "capacity");
+    const soft = c.soft.find((s) => s.code === "capacity" || s.code === "holiday");
     if (soft) return `⚠ ${soft.text[lang]}`;
     return `${t("calendar.drag.ok", { room: room?.name ?? "", when: whenText(tgt.day, tgt.sp, tgt.ep)[lang], cap: roomCap(model, room) })} ✓`;
   };
@@ -816,6 +839,10 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
       onPointerUp={(e) => finishPointer(e)}
       onPointerCancel={(e) => finishPointer(e, true)}
       onKeyDown={onGridKeyDown}
+      onContextMenu={() => {
+        // ⌃-click on a Mac is a press and a menu: the press must not select the class underneath
+        if (pointer.current && pointer.current.type !== "touch" && !pointer.current.started) pointer.current = null;
+      }}
       data-testid="time-grid"
     >
       <p id="cal-grid-help" className="sr-only">{t("calendar.lassoHint")}</p>
@@ -864,6 +891,10 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
             <div key={i} className="absolute inset-x-0 h-px" style={{ top: y, background: "var(--cal-line)" }} />
           ))}
         </div>
+
+        {columns.slice(c0, c1 + 1).map((c, i) =>
+          c.closed ? <div key={`closed-${c.key}`} aria-hidden className="cal-closed pointer-events-none absolute" data-testid="closed-column" style={{ left: GUTTER_W + (c0 + i) * colW, top: headerH, width: colW, height: rows.total }} /> : null,
+        )}
 
         {/* grid cells for the visible window: roving-focus targets + stable test hooks */}
         {columns.slice(c0, c1 + 1).map((c, i) => {
@@ -957,6 +988,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
                 originDrag={(drag?.aids.includes(ev.a.id) ?? false) || (kbMove?.ev.a.id === ev.a.id) || pendingHere}
                 editable={!readOnly}
                 exam={model.exam}
+                past={columns[ln.col]?.closed && !model.exam && (meetingMask(model, ev) & mask) === 0}
                 compareMoved={props.movedAids?.has(ev.a.id)}
                 tabIndex={-1}
                 onPointerDown={onChipPointerDown}

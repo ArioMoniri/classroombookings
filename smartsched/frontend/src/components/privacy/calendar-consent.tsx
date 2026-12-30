@@ -9,7 +9,8 @@
  * - `needsCalendarConsent(status)`: ask first (required and not granted).
  * - `<CalendarConsentStep>`: an inline step that says what the consent covers and how to withdraw it, with one
  *   button that gives it (`POST /me/consents/calendar_sync`; every calendar query is refreshed) and then runs the
- *   action the person started. Focus moves to the step when it opens; Escape or "Not now" closes it.
+ *   action the person started. Focus moves to the step when it opens; Escape or "Not now" closes it,
+ *   says that nothing was made and gives the focus back to the button that opened it (#222).
  * - `consentRefusal(err, locale)` + `<ConsentRefusal>`: the backend's own sentence with a link to `grant_path`, for a
  *   409 that arrives anyway (another tab withdrew it, the sign-off was switched on meanwhile).
  */
@@ -29,6 +30,7 @@ import { errorText, wave1Error } from "@/lib/api/wave1";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { coarseHitArea } from "@/components/ui/hit-area";
+import { focusWhenSettled } from "@/lib/focus-when-settled";
 
 /** `GET /calendar/sync` in the TanStack cache (bookings/calendar-sync.tsx, settings/calendar-connections.tsx) */
 const SYNC_STATUS_KEY = ["crbs", "calendar-sync"] as const;
@@ -47,7 +49,7 @@ export function consentRefusal(err: unknown, locale: string): { text: string; hr
   if (e.code !== "consent_required") return null;
   const d = e.data;
   const en = typeof d.message_en === "string" ? d.message_en : e.message;
-  const text = locale === "tr" ? (e.messageTr ?? en) : en;
+  const text = locale === "tr" ? (e.messageTr ?? e.message) : en;
   const path = typeof d.grant_path === "string" && d.grant_path.startsWith("/") && !d.grant_path.startsWith("//") ? d.grant_path : GRANT_PATH;
   return { text, href: path, purpose: typeof d.purpose === "string" ? d.purpose : null };
 }
@@ -80,11 +82,18 @@ export function CalendarConsentStep({ onGranted, onCancel, className, testId = "
   const m = useConsent();
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
+  // the button that opened the step: it is disabled while the step is open, so it is read before the step takes the focus
+  const [opener] = useState<Element | null>(() => (typeof document === "undefined" ? null : document.activeElement));
   const [error, setError] = useState<string | null>(null);
   const transition = useMotionSafe(SPRING_PRESS);
   useEffect(() => {
     ref.current?.focus({ preventScroll: false });
   }, []);
+  const decline = () => {
+    onCancel();
+    toast.message(t("privacy.calendarConsent.declined"), { id: "calendar-consent-declined" });
+    focusWhenSettled(() => (opener instanceof HTMLElement ? opener : null));
+  };
   const grant = () => {
     setError(null);
     m.mutate(
@@ -110,7 +119,7 @@ export function CalendarConsentStep({ onGranted, onCancel, className, testId = "
       onKeyDown={(e) => {
         if (e.key === "Escape" && !m.isPending) {
           e.stopPropagation();
-          onCancel();
+          decline();
         }
       }}
       className={cn("flex flex-col gap-2 rounded-xl bg-tint-soft px-3 py-3 edge-tint focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)", className)}
@@ -138,7 +147,7 @@ export function CalendarConsentStep({ onGranted, onCancel, className, testId = "
             {t("privacy.calendarConsent.grant")}
           </BusyLabel>
         </Button>
-        <Button size="sm" variant="ghost" className="pointer-coarse:min-h-11" onClick={onCancel} disabled={m.isPending} data-testid="calendar-consent-cancel">
+        <Button size="sm" variant="ghost" className="pointer-coarse:min-h-11" onClick={decline} disabled={m.isPending} data-testid="calendar-consent-cancel">
           {t("privacy.calendarConsent.cancel")}
         </Button>
       </div>

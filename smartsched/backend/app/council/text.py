@@ -9,8 +9,9 @@ dates. Everything here is pure and DB-free.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
-from typing import Any
+from typing import Any, NamedTuple
 
 from app.importers import normalize as n
 
@@ -290,6 +291,79 @@ def parse_date(value: Any, year_hint: int | None = None) -> date | None:
         yy = int(m.group(3)) if m.group(3) else year_hint
         return _mk(yy, MONTH_WORDS[m.group(1)], int(m.group(2))) if yy else None
     return None
+
+
+_RANGE_WORD = r"(?:[-\u2010-\u2015~]|\b(?:ile|to|until|bis|au)\b)"
+_AND_WORD = r"(?:ve|and|und|et|&)"
+_SAME_MONTH_RX = re.compile(
+    rf"(?<![\d.])(\d{{1,2}})\.?\s*(?:{_RANGE_WORD}|{_AND_WORD})\s*(\d{{1,2}})(?:\.?\s+([a-z]+)|[./](\d{{1,2}})[./](?=\d{{2,4}}))"
+)
+_NO_YEAR_RX = re.compile(
+    rf"(?<![\d.])(\d{{1,2}})[./](\d{{1,2}})\.?\s*{_RANGE_WORD}\s*(?=\d{{1,2}}[./]\d{{1,2}}[./]\d{{2,4}})"
+)
+_RANGE_WORD_RX = re.compile(_RANGE_WORD)
+_MONTH_DAY_ONLY_RX = re.compile(r"\b([a-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?!\d)(?:,?\s+(\d{4}))?")
+
+
+class DateRange(NamedTuple):
+    start: date
+    end: date  #: may lie before ``start`` when the text says so: the reader decides, nothing is swapped
+    assumed_year: bool  #: the text names no year
+    several: bool  #: more dates than a range: only the first was read
+
+
+def date_range(value: Any, year_of: Callable[[int], int | None]) -> DateRange | None:
+    """The days a calendar cell names: ``29.10.2026``, ``28-29 Ekim 2026``, ``19.03 - 22.03.2026``, ``30 Aralık 2026 -
+    2 Ocak 2027``, ``Oct 28 to Oct 29, 2026``. ``year_of(month)`` gives the year when the text has none."""
+    if isinstance(value, (date, datetime)):
+        value = cell_text(value)
+    text = fold(cell_text(value))
+    found: list[tuple[int, int, int | None, int, int]] = []  # start, end, year, month, day
+
+    def add(m: re.Match[str], year: Any, month: Any, day: Any) -> None:
+        if month and 1 <= int(month) <= 12 and all(m.end() <= a or m.start() >= b for a, b, *_ in found):
+            y = int(year) if year else None
+            found.append((m.start(), m.end(), y + 2000 if y is not None and y < 100 else y, int(month), int(day)))
+
+    for m in _ISO_RX.finditer(text):
+        add(m, m[1], m[2], m[3])
+    for m in _DMY_RX.finditer(text):
+        us = int(m[2]) > 12 >= int(m[1])
+        add(m, m[3], m[1] if us else m[2], m[2] if us else m[1])
+    for m in _DAY_MONTH_RX.finditer(text):
+        add(m, m[3], MONTH_WORDS.get(m[2]), m[1])
+    for m in _MONTH_DAY_ONLY_RX.finditer(text):
+        add(m, m[3], MONTH_WORDS.get(m[1]), m[2])
+    if not found:
+        return None
+    found.sort()
+    # the first day of "28-29 Ekim 2026" and "19.03 - 22.03.2026" names no month or no year of its own
+    same, short = _SAME_MONTH_RX.search(text), _NO_YEAR_RX.search(text)
+    if same and same.start() < found[0][0] < same.end():
+        found.insert(0, (same.start(), same.start(1) + len(same[1]), None, found[0][3], int(same[1])))
+    elif short and short.end() == found[0][0] and 1 <= int(short[2]) <= 12:
+        found.insert(0, (short.start(), short.end(2), None, int(short[2]), int(short[1])))
+    first, last = found[0], found[-1]
+    written = last[2] or first[2]
+    end_year = last[2] or first[2] or year_of(last[3])
+    if end_year is None:
+        return None
+    if last[2] is None and first[2] is not None and (last[3], last[4]) < (first[3], first[4]):
+        end_year += 1
+    if first[2] is not None:
+        start_year = first[2]
+    elif written:
+        start_year = end_year - ((first[3], first[4]) > (last[3], last[4]) and first[3] > last[3])
+    else:
+        start_year = year_of(first[3]) or end_year
+    a, b = _mk(start_year, first[3], first[4]), _mk(end_year, last[3], last[4])
+    if a is None or b is None:
+        return None
+    # "23 Nisan, 1 Mayıs" is two days, not a range
+    ranged = len(found) == 1 or (
+        len(found) == 2 and (_RANGE_WORD_RX.search(text[first[1] : last[0]]) or 0 <= (b - a).days <= 1)
+    )
+    return DateRange(a, b if ranged else a, not written, not ranged)
 
 
 _YEAR_RX = re.compile(r"(?<!\d)(20\d{2})(?!\d)")

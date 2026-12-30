@@ -174,3 +174,89 @@ def test_flags_and_verdicts():
     assert verdict_of(flags_for(want, Place(2, 1, 2, (3,), ()), rooms)) == "satisfied"
     # nothing asked beyond the time: satisfied when the time holds
     assert verdict_of({"room": None, "building": None, "tags": None, "day": True, "period": True}) == "satisfied"
+
+
+# ------------------------------------------------------------------ an imported board as the published plan
+
+
+async def _board(s, tid: int, ids: dict[str, int], cells: list[tuple[int, int]], *, name: str = "a") -> int:  # type: ignore[no-untyped-def]
+    """A published run as the grid import writes it: one row per period and week."""
+    from app.models import Assignment
+    from sqlalchemy import select
+
+    room = (await s.execute(select(Room.id).where(Room.code == "A101"))).scalar_one()
+    run = ScheduleRun(term_id=tid, kind="COURSE", horizon="TERM", status="FEASIBLE", is_active=True)
+    s.add(run)
+    await s.flush()
+    for week, period in cells:
+        s.add(
+            Assignment(
+                run_id=run.id, meeting_request_id=ids[name], week=week, weeks=[week], day=1,
+                start_period=period, end_period=period, room_ids=[room], origin="IMPORT",
+            )
+        )  # fmt: skip
+    await s.commit()
+    return run.id
+
+
+@pytest.mark.parametrize(
+    ("cells", "want"),
+    [
+        # the board lists the first two weeks of the term: the class goes on in its place
+        ([(w, p) for w in (1, 2) for p in (3, 4)], (3, 4, {1, 2, 3, 4, 5})),
+        # one period of one week differs: the block held in most weeks stands for the class, only for its own weeks
+        ([(1, 3), (1, 4), (2, 3), (2, 4), (3, 7), (3, 8)], (3, 4, {1, 2})),
+    ],
+)
+async def test_the_previous_place_of_an_imported_class_is_its_whole_block(engine, cells, want):
+    """Pod CI 2026-12-30: RAD 107 (P2-P8) went back to "its published cell", the first of 14 one-period rows: P2 of
+    week 1 only, a broken hard rule the planner check refused to publish; six more classes lost 13 weeks."""
+    async with get_session_factory()() as s:
+        seed = Seed(s)
+        tid = await seed.term("T-BOARD", weeks=5)
+        await seed.rooms(("A101", 60, [], True))
+        await seed.meeting("a", "MAT 112", size=40, start=3, end=4, weeks=[1, 2, 3, 4, 5])
+        ids = dict(seed.ids)
+        base = await _board(s, tid, ids, cells)
+        inp, _m = await build_solver_input(s, _probe(tid, parent_run_id=base))
+        (prev,) = inp.previous
+        assert (prev.start, prev.end, prev.weeks) == want
+        assert prev.date is None
+
+
+async def test_an_unmoved_class_of_an_imported_board_is_not_reported_as_moved(engine):
+    """The board has one row per period and week and only the first two weeks, the re-solve one row for the term:
+    443 classes counted as moved (49 had), and publishing told their teachers so."""
+    from app.models import Assignment
+    from app.services import moderation as m
+    from sqlalchemy import select
+
+    async with get_session_factory()() as s:
+        seed = Seed(s)
+        tid = await seed.term("T-DIFF", weeks=5)
+        await seed.rooms(("A101", 60, [], True), ("A102", 60, [], True))
+        person = await seed.instructor("Deniz Örnek")
+        await seed.meeting("a", "MAT 112", size=40, start=3, end=4, weeks=[1, 2, 3, 4, 5], instructor=person)
+        base = await _board(s, tid, dict(seed.ids), [(w, p) for w in (1, 2) for p in (3, 4)])
+        rooms = {r.code: r.id for r in (await s.execute(select(Room))).scalars()}
+        child = ScheduleRun(
+            term_id=tid, kind="COURSE", horizon="TERM", status="FEASIBLE", parent_run_id=base,
+            params={"moderation": {"base_run_id": base}},
+        )  # fmt: skip
+        s.add(child)
+        await s.flush()
+        row = Assignment(
+            run_id=child.id, meeting_request_id=seed.ids["a"], week=None, weeks=[1, 2, 3, 4, 5], day=1,
+            start_period=3, end_period=4, room_ids=[rooms["A101"]], origin="SOLVER",
+        )  # fmt: skip
+        s.add(row)
+        await s.commit()
+        published = await s.get(ScheduleRun, base)
+        counts = (await m.resolve_diff(s, child))["counts"]
+        assert (counts["moved"], counts["unchanged"]) == (0, 1)
+        assert await m.publish_changes(s, child, published) == {}
+        row.room_ids = [rooms["A102"]]
+        await s.commit()
+        (moved,) = (await m.resolve_diff(s, child))["moved"]
+        assert (moved["from"]["start_period"], moved["from"]["end_period"]) == (3, 4)  # the lesson, not its first row
+        assert [c["change"] for c in (await m.publish_changes(s, child, published))[person]] == ["moved"]

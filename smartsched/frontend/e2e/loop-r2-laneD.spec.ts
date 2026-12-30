@@ -16,7 +16,7 @@
  *     npx playwright test e2e/loop-r2-laneD.spec.ts
  */
 import { expect, request as pwRequest, test, type APIRequestContext } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, login } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, login, pinTermCode } from "./helpers";
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 const RESOLVE_WAIT = 12 * 60_000; // a shared, loaded host: the 60 s solve plus its diff can take minutes
@@ -51,6 +51,7 @@ test.afterAll(async () => {
 
 test("the started toast never covers 'Onayla ve yayınla'; the preview publishes with the real activate body (T-R2-23)", async ({ page }) => {
   await login(page);
+  await pinTermCode(page, "2026-GUZ"); // else the term this account last planned, or the one of today's date
   await page.goto("/moderation?tab=matchings");
   await page.getByTestId("recreate-open").click();
   const sheet = page.getByTestId("recreate-sheet");
@@ -86,6 +87,7 @@ test("the started toast never covers 'Onayla ve yayınla'; the preview publishes
 
 test("a section priority saved in the inspector returns focus to its row (R3-M-06)", async ({ page }) => {
   await login(page);
+  await pinTermCode(page, "2026-GUZ"); // else the term this account last planned, or the one of today's date
   await page.goto("/moderation?tab=matchings");
   await page.getByTestId("chip-all").click();
   await page.getByTestId("moderation-search").fill("PSY 277");

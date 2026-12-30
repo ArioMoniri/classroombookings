@@ -14,6 +14,8 @@ Item kinds (``blocking`` items must be decided before commit):
 | ``file`` | a file that could not be read | no | accept (acknowledged) |
 | ``ai_rows`` | rows read by the AI model (:mod:`app.council.airows`) | yes | per row via ``/rows/decisions`` |
 | ``person_merge`` | person matcher: a renamed known instructor | yes | accept (merge, default), reject (new) |
+| ``class_match`` | a class typed by hand that may be one of the file's | no | accept (the same), reject (another) |
+| ``holiday`` | a holiday row of a calendar (:mod:`app.council.holidays`) | no | accept (add it), reject, edit {term} |
 
 Decisions are stored as ``review`` artifacts (append-only; the latest decision per item wins) and each post is
 one ``council.review`` audit event. A mapping or classification edit re-runs extract -> reconcile -> planner ->
@@ -30,7 +32,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import safe_files
-from app.council import critic, planner, reconcile, storage
+from app.council import critic, holidays, planner, reconcile, storage
 from app.council.lexicon import FIELDS
 from app.council.structure import KIND_LABELS, KINDS, SheetAnalysis
 from app.models import CouncilJob, User
@@ -50,6 +52,8 @@ ITEM_KINDS = (
     "file",
     "ai_rows",
     "person_merge",
+    "class_match",
+    "holiday",
 )
 ACTIONS = {"accept", "reject", "edit"}
 
@@ -208,6 +212,11 @@ async def build_items(session: AsyncSession, job: CouncilJob) -> list[dict[str, 
     # renamed instructors (owner decision 2026-10-17): "Aynı kişi mi?" before a second person is created
     for item_id, title, extra in await person_merge_items(session, job):
         add(item_id, "person_merge", title, legacy_id=extra.pop("legacy_id", None), **extra)
+    for item_id, title, extra in await class_match_items(session, job):
+        add(item_id, "class_match", title, **extra)
+    for p in await holidays.proposals(session, job, decided, effective_plan(job.plan or {}, decided)):
+        item_id, title, extra = holidays.review_item(p)
+        add(item_id, "holiday", title, **extra)
     # rows read by the AI model: one blocking item per file until a person decided each row (P19-A2)
     from app.council import airows
 
@@ -235,6 +244,90 @@ async def _term_ids(session: AsyncSession, job: CouncilJob) -> list[int] | None:
         found = await term_match.candidates(session, {**g, "year": g.get("year") or job.year_hint})
         out += [found[0].id] if len(found) == 1 else []
     return sorted(set(out)) or None
+
+
+async def class_match_items(session: AsyncSession, job: CouncilJob) -> list[tuple[str, str, dict[str, Any]]]:
+    """``(item id, title, fields)`` of the "Aynı ders mi?" questions: a class typed by hand (``MAN:``) that may be a
+    class of the file, where the commit does not join them by itself (:mod:`app.importers.adopt`: exactly one with the
+    same course, programme and section). Not answered = two classes, as without the question."""
+    import hashlib
+
+    from sqlalchemy import select
+
+    from app.council.commit import _section
+    from app.council.term_match import candidates
+    from app.importers import normalize as n
+    from app.importers.adopt import HandMadeSections, class_key, is_hand_made
+    from app.importers.catalog import Catalog
+    from app.importers.report import ImportReport
+    from app.models import Course, Program, Section
+
+    out: list[tuple[str, str, dict[str, Any]]] = []
+    records: dict[int, list[dict[str, Any]]] | None = None
+    for g in (job.plan or {}).get("groups", []):
+        if not str(g.get("code") or "").strip():
+            continue
+        terms = await candidates(session, {**g, "year": g.get("year") or job.year_hint})
+        if len(terms) != 1:
+            continue
+        rows = select(Section, Course.code).join(Course, Course.id == Section.course_id)
+        found = (await session.execute(rows.where(Section.term_id == terms[0].id, Section.archived.is_(False)))).all()
+        typed = [(s, str(code)) for s, code in found if is_hand_made(s.source_key)]
+        if not typed:
+            continue
+        courses = {n.course_key(code) for _, code in typed}
+        there = {
+            (n.course_key(code), s.program_id, n.tr_casefold(s.label or ""))
+            for s, code in found
+            if not is_hand_made(s.source_key)
+        }
+        hand_made = HandMadeSections(typed)
+        catalog = Catalog(session, ImportReport(kind="council", filename=None, term_code=None))
+        records = records if records is not None else await storage.records_by_file(session, job)
+        left: dict[str, tuple[int, dict[str, Any], str | None]] = {}
+        for fi in g.get("files", []):
+            for r in records.get(int(fi), []):
+                if r.get("type") != "meeting" or n.course_key(r.get("course_code") or "") not in courses:
+                    continue
+                label = _section(r.get("section")) or None
+                key = class_key(r["course_code"], r.get("program"), label)
+                if key in left:
+                    continue
+                program = await catalog.known_program(r.get("program"))
+                pid = program.id if program else None
+                if (n.course_key(r["course_code"]), pid, n.tr_casefold(label or "")) in there:
+                    continue  # the file's class is in the term already
+                if hand_made.take(r["course_code"], pid, label) is None:
+                    left[key] = (int(fi), r, label)
+        names = dict((await session.execute(select(Program.id, Program.name))).all()) if left else {}
+        code_of = {s.id: n.display_course_code(code) for s, code in typed}
+
+        def shown(code: str, label: str | None, program: str | None, sect: str) -> str:
+            return ", ".join(x for x in (code, f"{sect} {label}" if label else "", program or "") if x)
+
+        for key, (fi, r, label) in left.items():
+            for sec in hand_made.near(r["course_code"], label):
+                mine = (code_of[sec.id], sec.label, names.get(sec.program_id or 0))
+                file = (n.display_course_code(r["course_code"]), label, r.get("program"))
+                en, tr = ((shown(*mine, word), shown(*file, word)) for word in ("section", "şube"))
+                digest = hashlib.sha256(f"{key}|{sec.id}".encode()).hexdigest()[:16]
+                out.append(
+                    (
+                        f"class:{fi}:{digest}",
+                        f"Same class? Typed by hand: {en[0]}. In the file: {en[1]}.",
+                        {
+                            "title_tr": f"Aynı ders mi? Elle girilen: {tr[0]}. Dosyadaki: {tr[1]}.",
+                            "file_index": fi,
+                            "section_id": sec.id,
+                            "class_key": key,
+                            "choices": [
+                                {"code": "merge", "label_tr": "Evet, aynı ders", "label_en": "Yes, the same class"},
+                                {"code": "keep_new", "label_tr": "Hayır, ayrı ders", "label_en": "No, another class"},
+                            ],
+                        },
+                    )
+                )
+    return out
 
 
 async def person_merge_items(session: AsyncSession, job: CouncilJob) -> list[tuple[str, str, dict[str, Any]]]:
@@ -562,9 +655,15 @@ async def apply_decisions(
                 if value.get("weight") is not None and not 1 <= int(value["weight"]) <= 10:
                     errors.append(f"{d['id']}: weight must be 1..10")
                     continue
-            if item["kind"] in ("merge", "person_merge", "issue", "rule_text", "file", "ai_rows"):
+            if item["kind"] == "holiday" and value is None:
+                errors.append(f"{d['id']}: edit needs value.term")
+                continue
+            if item["kind"] in ("merge", "person_merge", "class_match", "issue", "rule_text", "file", "ai_rows"):
                 errors.append(f"{d['id']}: {item['kind']} items can only be accepted or rejected")
                 continue
+        if item["kind"] == "holiday" and (why := holidays.refuse(item, d["action"], value)):
+            errors.append(f"{d['id']}: {why}")
+            continue
         stored[d["id"]] = {"action": d["action"], "value": value, "by": user_id, "at": utcnow().isoformat()}
     if stored:
         await storage.add_artifact(session, job.id, "review", {"decisions": stored})
@@ -582,7 +681,8 @@ async def apply_decisions(
                         "action": d["action"],
                         **(
                             {"value": d["value"]}
-                            if d["value"] and known[i]["kind"] in ("mapping", "classification", "rule", "plan")
+                            if d["value"]
+                            and known[i]["kind"] in ("mapping", "classification", "rule", "plan", "holiday")
                             else {}
                         ),
                     }

@@ -19,8 +19,8 @@ import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, login } from "./helpers
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 const STAMP = Date.now().toString(36);
-const ADMIN2 = { email: `mail.admin2.${STAMP}@smartsched.local`, password: "Mail-2026!pw-admin2", full_name: "İkinci Yönetici" };
-const TEACHER = { email: `mail.teacher.${STAMP}@smartsched.local`, password: "Mail-2026!pw-teacher", full_name: "Ayşe Yılmaz" };
+const ADMIN2 = { email: `mail.admin2.${STAMP}@smartsched.local`, password: "Yesil-Kapi-2026!", full_name: "İkinci Yönetici" };
+const TEACHER = { email: `mail.teacher.${STAMP}@smartsched.local`, password: "Mavi-Kapi-2026!", full_name: "Ayşe Yılmaz" };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "tr-TR", timezoneId: "Europe/Istanbul" };
 const SINK_PORT = Number(process.env.W3_MAIL_SINK_PORT ?? 2721);
 
@@ -206,7 +206,7 @@ test("1. admin desktop 1440: guided setup to a working test e-mail, then the the
   const frame = page.getByTestId("mail-tpl-frame");
   await expect(frame).toHaveAttribute("sandbox", "");
   await expect.poll(async () => (await frame.boundingBox())?.width).toBeGreaterThan(600);
-  await expect(page.frameLocator('[data-testid="mail-tpl-frame"]').locator("h1")).toHaveText("Oda talebiniz reddedildi");
+  await expect(page.frameLocator('[data-testid="mail-tpl-frame"]').locator("h1")).toHaveText("Derslik talebiniz reddedildi");
   await page.getByRole("radio", { name: "Telefon" }).click();
   await expect.poll(async () => Math.round((await frame.boundingBox())?.width ?? 0)).toBe(390);
   await page.getByTestId("mail-tpl-subject").fill("Talebiniz uygun bulunmadı: {what}");

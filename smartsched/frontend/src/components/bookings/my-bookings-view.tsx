@@ -5,7 +5,7 @@
  * `system.export_bookings`, the CSV export. Wave 1 (P1): my approval requests with their timeline come first
  * (`?request=<id>` from the in-app notification opens one).
  */
-import { CalendarSync, Download, Repeat, Search, Trash2 } from "lucide-react";
+import { CalendarOff, CalendarSync, Download, Repeat, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -30,6 +30,7 @@ import { bookingCapabilities } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n/provider";
 import { Field, Loading, PageTitle, SectionTitle, SelectField } from "@/components/admin/kit";
+import { DisplacedBookings } from "@/components/conflicts/displaced";
 import { MyRequests } from "@/components/approvals/my-requests";
 import { MyStats } from "@/components/profile/my-stats";
 import { useMyRequests } from "@/lib/api/wave1";
@@ -38,6 +39,7 @@ import { addDays } from "./date-format";
 import { BookingDetailSheet } from "./booking-detail-sheet";
 import { useDeepLinkedBooking } from "./deep-link";
 import { CalendarSyncPanel } from "./calendar-sync";
+import { MyWaits } from "./my-waits";
 import { CancelManyDialog } from "./cancel-many-dialog";
 import { RoomInfoSheet } from "./room-info-sheet";
 import { useBookingFormat, useProfileLanguage } from "./use-booking-format";
@@ -70,10 +72,11 @@ export function MyBookingsView() {
   const fmt = useBookingFormat();
   const me = useCrbsMe();
   const caps = bookingCapabilities(me.data?.permissions);
-  const today = useBookingDates({}).data?.today;
+  const dates = useBookingDates({});
+  const today = dates.data?.today;
   const [tab, setTab] = useState<Tab>("upcoming");
   const q = tab === "upcoming" ? { from: today, status: "BOOKED" as const } : tab === "past" ? { to: today ? addDays(today, -1) : undefined, status: "ALL" as const } : { status: "CANCELLED" as const };
-  const list = useMyBookings(q);
+  const list = useMyBookings(q, !dates.isPending); // "upcoming" and "past" need today first (#162)
   const owned = useOwnedRooms();
   const [detail, setDetail] = useState<number | null>(null);
   useDeepLinkedBooking(setDetail, list.data); // RF-11: an e-mail's ?booking=<id> or ?series=<id> opens its detail sheet
@@ -146,6 +149,11 @@ export function MyBookingsView() {
       {/* CH-11: etkin / bu dönem / açık talep tiles + "3 / 5 aktif rezervasyon hakkı kullanıldı" (no chart library) */}
       <MyStats />
 
+      <DisplacedBookings />
+
+      {/* W3E-23: full slots I wait for; a running offer is taken here */}
+      <MyWaits fmt={fmt} today={today} />
+
       <MyRequests fmt={fmt} />
 
       <section aria-labelledby="mine-list">
@@ -179,7 +187,7 @@ export function MyBookingsView() {
           ) : null}
         </div>
         <Card className="py-0">
-          {list.isLoading ? (
+          {list.isLoading || dates.isPending ? (
             <Loading className="px-4" />
           ) : rows.length === 0 ? (
             // FLT R4 #90 (R04-USR-6): one sentence and one link to the grid, not a sentence that names the page as plain text
@@ -286,7 +294,7 @@ function BookingList({
   showUser?: boolean;
   approverNote?: (bookingId: number) => string | null;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // T-R2-13 (A-12): the periods of one submission on one day are one row ("C 303 · P7–P8 (13:30–15:00)")
   const groups = useMemo(() => groupBookings(rows), [rows]);
   return (
@@ -342,6 +350,13 @@ function BookingList({
                   {t("crbs.mine.approverNote", { note })}
                 </span>
               ) : null}
+              {/* ADM-001: the day was closed after the booking was made; it stands until somebody cancels it */}
+              {b.status !== "CANCELLED" && b.closed ? (
+                <span className="flex items-start gap-1 type-footnote font-medium text-status-warning-fg" data-testid={`mine-closed-${b.id}`}>
+                  <CalendarOff className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                  <span>{t("closedDays.mine", { why: locale === "tr" ? b.closed.tr : b.closed.en })}</span>
+                </span>
+              ) : null}
               {/* FLT R2 #39: a booking an admin made in your name says so (the same quiet slot as the approver note) */}
               {onBehalfBy ? (
                 <span className="block type-footnote text-label-2" data-testid={`mine-on-behalf-${b.id}`}>
@@ -362,12 +377,12 @@ function BookingList({
  *  a refusal (403 before the permission lands, 404 before the backend deploys) shows the server's sentence, never a
  *  fake success or a JSON page. 44 px on touch (M-02). */
 function OwnExportButton() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
   const run = async () => {
     setBusy(true);
     try {
-      await downloadCsv(exportCsvUrl({ mine: true }), "rezervasyonlarim.csv");
+      await downloadCsv(exportCsvUrl({ mine: true, lang: locale === "tr" ? "tr" : "en" }), "rezervasyonlarim.csv");
     } catch (e) {
       toast.error(bookingErrorMessage(crbsError(e), t));
     } finally {

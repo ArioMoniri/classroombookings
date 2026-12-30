@@ -6,8 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dateFormatter } from "@/components/bookings/date-format";
 import { I18nProvider } from "@/lib/i18n/provider";
 
-const state = vi.hoisted(() => ({ rows: [] as unknown[], withdraw: vi.fn(), withdrawGroup: vi.fn() }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+const state = vi.hoisted(() => ({ rows: [] as unknown[], withdraw: vi.fn(), withdrawGroup: vi.fn(), query: "" }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.query) }));
 vi.mock("@/lib/api/client", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/client")>()),
   request: async (path: string, opts: { method?: string } = {}) => {
@@ -76,11 +76,11 @@ describe("MyRequests (Taleplerim)", () => {
     expect(status(2)).toBe("Reddedildi");
     expect(status(3)).toBe("Onaylandı");
     expect(status(4)).toBe("Geri çekildi");
-    expect(within(list.querySelector('[data-request-id="2"]')!).getByTestId("request-reason-line")).toHaveTextContent("Gerekçe: Oda uygun değil: Bu saatte bölüm sınavı var.");
+    expect(within(list.querySelector('[data-request-id="2"]')!).getByTestId("request-reason-line")).toHaveTextContent("Gerekçe: Derslik uygun değil: Bu saatte bölüm sınavı var.");
     // expanded: the reason block names who decided; the timeline repeats the reason
     await userEvent.click(screen.getByTestId("my-request-2"));
     expect(screen.getByTestId("request-reason")).toHaveTextContent("Karar veren: Onay Yöneticisi");
-    expect(screen.getByTestId("request-timeline")).toHaveTextContent("Oda uygun değil: Bu saatte bölüm sınavı var.");
+    expect(screen.getByTestId("request-timeline")).toHaveTextContent("Derslik uygun değil: Bu saatte bölüm sınavı var.");
     // only an open request can be withdrawn
     expect(screen.queryByTestId("withdraw-2")).toBeNull();
   });
@@ -182,5 +182,52 @@ describe("withdraw confirm on a phone (M-04)", () => {
     expect(sheet.className).not.toMatch(/data-starting-style:scale-\[/);
     expect(sheet.className).toMatch(/data-starting-style:scale-y-\[0\.96\]/);
     vi.restoreAllMocks();
+  });
+});
+
+describe("arriving from a link (motion audit #24)", () => {
+  it("the asked row is tinted, and the tint goes after two seconds", async () => {
+    state.query = "request=1";
+    state.rows = [req(1, "PENDING"), req(2, "PENDING")];
+    renderMine();
+    const row = (await screen.findByTestId("my-request-1")).closest("li")!;
+    expect(row).toHaveClass("bg-tint-soft/40");
+    expect(screen.getByTestId("my-request-2").closest("li")).not.toHaveClass("bg-tint-soft/40");
+    await waitFor(() => expect(row).not.toHaveClass("bg-tint-soft/40"), { timeout: 3000 });
+    state.query = "";
+  });
+});
+
+describe("#332 (FL-R16-NAI-001): a booking cancelled after its approval", () => {
+  const gone = (date: string, p = 3) => ({ ...booking(date, p), status: "CANCELLED", cancelled_at: "2026-02-18T10:00:00" });
+
+  it("reads 'İptal edildi', and the history ends with the cancellation", async () => {
+    state.rows = [req(1, "APPROVED", { decided_at: "2026-02-17T09:00:00", bookings: [gone("2026-02-19")] })];
+    renderMine();
+    const row = (await screen.findByTestId("my-request-1")).closest("li")!;
+    expect(row).toHaveTextContent("İptal edildi");
+    expect(row).not.toHaveTextContent("Onaylandı");
+    await userEvent.click(screen.getByTestId("my-request-1"));
+    const steps = within(await screen.findByTestId("request-timeline")).getAllByRole("listitem");
+    expect(steps.map((li) => li.dataset.kind)).toEqual(["requested", "final", "cancelled"]);
+    expect(steps[2]).toHaveTextContent("Rezervasyon iptal edildi");
+  });
+
+  it("a series with one date cancelled stays approved and says how many", async () => {
+    state.rows = [req(1, "APPROVED", { bookings: [gone("2026-02-19"), { ...booking("2026-02-26", 3), status: "BOOKED" }] })];
+    renderMine();
+    const button = await screen.findByTestId("my-request-1");
+    expect(button).toHaveTextContent("Onaylandı");
+    await userEvent.click(button);
+    expect(await screen.findByTestId("request-timeline")).toHaveTextContent("1 tarih iptal edildi");
+  });
+
+  it("one period of a submission cancelled: each period shows its own state", async () => {
+    state.rows = [req(1, "APPROVED", { group_id: 9, bookings: [gone("2026-02-19", 3)] }), req(2, "APPROVED", { group_id: 9, bookings: [{ ...booking("2026-02-19", 4), status: "BOOKED" }] })];
+    renderMine();
+    const row = await screen.findByTestId("my-request-group");
+    expect(row).toHaveAttribute("data-status", "MIXED");
+    expect(row).toHaveTextContent("İptal edildi");
+    expect(row).toHaveTextContent("Onaylandı");
   });
 });

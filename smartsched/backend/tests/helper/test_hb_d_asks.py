@@ -40,6 +40,7 @@ from sqlalchemy import func, select
 
 from tests.crbs_env import env  # noqa: F401
 from tests.helper.support import H, Persona, card, personas
+from tests.transfer_support import allow_transfer
 
 THU = date(2026, 2, 19)
 NOTE = "Pazartesi sabahları B blok derslikleri tercih ederim"
@@ -70,6 +71,7 @@ async def _consent(uid: int) -> None:
 async def _routed(uid: int) -> None:
     async with dbmod.get_session_factory()() as s:
         await ss.set_value(s, "anthropic_api_key", "sk-ant-test-0000")
+        await allow_transfer(s)
         await gw.put_json(
             s, gw.ROUTES_KEY, {"features": {"helper": {"provider": "anthropic", "model": "claude-opus-5-5"}}}
         )

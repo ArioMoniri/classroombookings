@@ -7,6 +7,7 @@
  * the user form, "Approves for").
  */
 import { Pencil, Plus, Stamp, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +23,7 @@ import { errorText, useApprovalRules, useApprovers, wave1, wave1Error, w1Keys, t
 import { usePermissions } from "@/lib/permissions";
 import { useI18n } from "@/lib/i18n/provider";
 import { normaliseScopes, ruleCovered, ruleTarget, stepApprovers } from "./approvals-model";
+import { RoomTypeSelect, RoomTypeWarning } from "@/components/policies/room-type-select";
 import { ScopePicker, scopeLabel, useScopeLookups, type ScopeLookups } from "./scope-picker";
 
 const RULE_KEYS = [w1Keys.rules, ["w1", "approvals"]];
@@ -51,6 +53,15 @@ export function ApprovalRulesAdmin() {
           </Button>
         }
       />
+      {/* #291: with "every request first" the rules say only who approves; the switch is one link away */}
+      {org.data?.approval_mode === "all" && (rules.data ?? []).length ? (
+        <Alert tone="info" testId="rules-mode-all">
+          {t("wave1.rules.ignored")}{" "}
+          <Link href="/admin/settings#approval-mode" className="font-medium text-tint-text underline-offset-2 hover:underline">
+            {t("wave1.rules.modeLink")}
+          </Link>
+        </Alert>
+      ) : null}
       <Card variant="glass" className="py-0">
         {rules.isLoading ? (
           <Loading className="px-4" />
@@ -71,7 +82,7 @@ export function ApprovalRulesAdmin() {
                 <TableHead className="hidden md:table-cell">{t("wave1.rules.approvers")}</TableHead>
                 <TableHead className="hidden lg:table-cell">{t("wave1.rules.conditions")}</TableHead>
                 <TableHead>{t("wave1.rules.state")}</TableHead>
-                <TableHead className="w-24 pr-4">
+                <TableHead pin="end" className="w-24 pr-4">
                   <span className="sr-only">{t("crbs.common.actions")}</span>
                 </TableHead>
               </TableRow>
@@ -89,6 +100,7 @@ export function ApprovalRulesAdmin() {
                         {r.name ? ` · ${target.label}` : ""}
                         {` · ${r.term_id != null ? (l.term(r.term_id) ?? `#${r.term_id}`) : t("wave1.rules.everyTerm")}`}
                       </span>
+                      {r.entity_type === "tag" && r.matching_rooms === 0 ? <RoomTypeWarning tag={r.tag ?? ""} /> : null}
                     </TableCell>
                     <TableCell className="hidden text-label-2 md:table-cell">
                       {r.steps
@@ -109,7 +121,7 @@ export function ApprovalRulesAdmin() {
                     </TableCell>
                     <TableCell className="hidden text-label-2 lg:table-cell">{conditions(r, t).join(" · ") || "—"}</TableCell>
                     <TableCell>{r.active ? <Badge tone="feasible">{t("wave1.rules.active")}</Badge> : <Badge variant="outline">{t("wave1.rules.inactive")}</Badge>}</TableCell>
-                    <TableCell className="pr-4 text-right whitespace-nowrap">
+                    <TableCell pin="end" className="pr-4 text-right whitespace-nowrap">
                       <Button variant="ghost" size="icon-sm" aria-label={t("crbs.rooms.editNamed", { name: label })} onClick={() => setEditing(r)}>
                         <Pencil />
                       </Button>
@@ -216,7 +228,7 @@ function RuleForm({ rule, approvers, lookups: l, onClose }: { rule: Rule | null;
     name: f.name.trim() || null,
     entity_type: f.entity_type,
     entity_id: f.entity_type === "tag" ? null : f.entity_id ? Number(f.entity_id) : null,
-    tag: f.entity_type === "tag" ? f.tag.trim().toUpperCase() || null : null,
+    tag: f.entity_type === "tag" ? f.tag || null : null,
     term_id: f.term_id ? Number(f.term_id) : null,
     steps: steps.map((s): StepIn => ({ approvers: s.mode === "users" ? { type: "users", ids: s.ids } : { type: "designated" }, min_approvals: Math.max(1, s.min) })),
     hold_minutes: num(f.hold_minutes, 10080),
@@ -258,12 +270,7 @@ function RuleForm({ rule, approvers, lookups: l, onClose }: { rule: Rule | null;
           </Field>
           {f.entity_type === "tag" ? (
             <Field label={t("wave1.rules.tag")} htmlFor="rule-tag" hint={t("wave1.rules.tagHint")}>
-              <Input id="rule-tag" list="rule-tags" maxLength={16} value={f.tag} onChange={(e) => set("tag", e.target.value)} data-testid="rule-tag" />
-              <datalist id="rule-tags">
-                {l.tags.map((x) => (
-                  <option key={x} value={x} />
-                ))}
-              </datalist>
+              <RoomTypeSelect id="rule-tag" value={f.tag} onChange={(v) => set("tag", v)} testId="rule-tag" />
             </Field>
           ) : (
             <Field label={f.entity_type === "room" ? t("wave1.rules.kind.room") : t("wave1.rules.kind.room_group")} htmlFor="rule-entity">

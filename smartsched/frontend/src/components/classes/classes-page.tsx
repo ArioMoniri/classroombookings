@@ -27,7 +27,7 @@ import { ClassInspector, SelectionSummary } from "./class-inspector";
 import { useSavedViews, useSaveView, useDeleteView, type SavedView } from "@/lib/api/calendar";
 import { useClasses, classesApi, type ClassKind, type ClassRow, type ClassesOut } from "@/lib/api/classes";
 import { api } from "@/lib/api/endpoints";
-import { useMe, usePrograms, useRooms, useRuns } from "@/lib/api/hooks";
+import { useMe, usePrograms, useRooms, useRun, useRuns } from "@/lib/api/hooks";
 import { useI18n } from "@/lib/i18n/provider";
 import { springs, useReduce } from "@/lib/motion";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -37,6 +37,7 @@ import { useUndoStore } from "@/components/timetable/model/undo-store";
 import { defaultRun, usableRuns, useTermContext } from "@/components/timetable/use-calendar-data";
 import { runOptionLabel } from "@/components/timetable/model/run-label";
 import { BulkMoveDialog } from "./bulk-move-dialog";
+import { BulkPriority } from "./bulk-priority";
 import { ClassCards } from "./class-cards";
 import { COLUMN_LABEL, ClassTable, type EditCommit } from "./class-table";
 import { ALL_COLUMNS, SYSTEM_VIEWS, applyFilters, defaultView, normalizeView, parsePastedColumn, parseTokens, sameView, systemPredicate, type SystemView, type ViewState } from "./classes-model";
@@ -106,12 +107,16 @@ export function ClassesPage() {
   const requestedRun = params.get("run") ? Number(params.get("run")) : null;
   // AS20-F04: a deep link names its term (/requests?kind=exams&id=…&term=… from the exam advisor); the sidebar's
   // term is the fallback
-  const { term, termId } = useTermContext(Number(params.get("term")) || null);
+  // FL-R14-ADM-007: a run in the link decides the term (its classes are of that term only); the list waits for it
+  const linkedRun = useRun(requestedRun);
+  const waitsForRun = requestedRun !== null && linkedRun.isPending;
+  const { term, termId } = useTermContext(linkedRun.data?.term_id ?? (Number(params.get("term")) || null));
   const runsQ = useRuns(termId !== null ? { term_id: termId } : undefined);
   const hydrated = useHydrated();
   const runs = useMemo(() => (hydrated ? usableRuns(runsQ.data, termId).filter((r) => (r.kind === "EXAM") === (kind === "exams")) : []), [hydrated, runsQ.data, termId, kind]);
   const runId = requestedRun ?? defaultRun(runs, term)?.id ?? runs[0]?.id ?? null;
-  const classes = useClasses(termId, kind, runId);
+  const classes = useClasses(waitsForRun ? null : termId, kind, runId);
+  const listLoading = waitsForRun || classes.isLoading;
   const allRows = useMemo(() => classes.data?.items ?? [], [classes.data]);
   const programs = usePrograms();
   const rooms = useRooms();
@@ -454,7 +459,7 @@ export function ClassesPage() {
   const noRun = runId === null;
   const toolbarCapsule = "glass-chrome flex h-11 min-w-0 items-center gap-1 rounded-full px-1.5";
 
-  const emptySlot = !classes.isLoading && rows.length === 0 ? (
+  const emptySlot = !listLoading && rows.length === 0 ? (
     <div className="px-4 py-8">
       {allRows.length === 0 ? (
         <EmptyState size="sm" title={t("classes.empty.term")} actions={<Button size="sm" onClick={() => router.push("/import")}>{t("classes.empty.import")}</Button>} />
@@ -492,7 +497,7 @@ export function ClassesPage() {
             its controls (Classes / Exams) clear of it (400 px panel + 12 px inset) */}
         <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-2", active && !mobile && !wide && "pr-[412px]")} data-inspector-overlay={active && !mobile && !wide ? "" : undefined}>
           <h1 className="type-large-title">{t("classes.title")}</h1>
-          <span className="type-callout text-label-2 tabular-nums">{term?.name}{runId ? ` · #${runId}` : ""}</span>
+          <span className="type-callout text-label-2 tabular-nums">{waitsForRun ? "" : term?.name}{runId ? ` · #${runId}` : ""}</span>
           {runs.length > 1 ? (
             <NativeSelect size="sm" className="w-auto min-w-40 pointer-coarse:[--control-h-sm:var(--control-h-md)]" aria-label={t("calendar.sidebar.run")} value={runId ?? ""} onChange={(e) => setParam({ run: e.target.value })}>
               {runs.map((r) => { const l = runOptionLabel(r, t, new Set(runs.map((x) => x.kind)).size > 1); return <option key={r.id} value={r.id} title={l.full}>{l.short}</option>; })}
@@ -517,7 +522,7 @@ export function ClassesPage() {
                   {on ? <motion.span layoutId="view-pill" transition={reduce ? { duration: 0 } : springs.glassMorph} aria-hidden className="absolute inset-0 -z-10 rounded-full bg-fill-2 edge-hairline" style={{ borderRadius: 999 }} /> : null}
                   {tab.label}
                   {/* no "Tümü 0" while the classes load: a glyph-sized skeleton (review §3 Classes loading) */}
-                  {tab.count !== undefined ? <LoadingValue className="type-footnote text-label-2" value={classes.isLoading ? undefined : tab.count} format={(v) => n(v)} chars={3} /> : null}
+                  {tab.count !== undefined ? <LoadingValue className="type-footnote text-label-2" value={listLoading ? undefined : tab.count} format={(v) => n(v)} chars={3} /> : null}
                 </BareButton>
               );
             })}
@@ -532,6 +537,7 @@ export function ClassesPage() {
               {!readOnly ? <Button size="sm" variant="ghost" onClick={() => lockSelection(true)}><Lock aria-hidden />{t("classes.bulk.lock")}</Button> : null}
               {!readOnly ? <Button size="sm" variant="ghost" onClick={() => lockSelection(false)}><LockOpen aria-hidden />{t("classes.bulk.unlock")}</Button> : null}
               {!readOnly ? <Button size="sm" variant="ghost" onClick={() => setMoveOpen(true)}><MoveRight aria-hidden />{t("classes.bulk.move")}</Button> : null}
+              {!readOnly && kind === "meetings" ? <BulkPriority ids={selectedRows.map((r) => r.id)} /> : null}
               <Button size="sm" variant="ghost" onClick={() => {
                 const first = selectedRows.find((r) => r.placement);
                 if (first?.placement) router.push(`/timetable?lens=board&day=${first.placement.day}&sel=${first.placement.assignment_ids[0]}${runId ? `&run=${runId}` : ""}`);
@@ -551,7 +557,7 @@ export function ClassesPage() {
               }} placeholder={t("classes.search")} aria-label={t("classes.searchLabel")} title={t("classes.tokens.hint")} className="h-8 min-w-0 flex-1 bg-transparent px-1 type-callout outline-hidden placeholder:text-label-3 pointer-coarse:h-11 pointer-coarse:text-base" data-testid="classes-search" />
               <FilterMenu rows={systemRows} filters={view.filters} onChange={(f) => setView({ filters: f })} shownCount={rows.length} triggerRef={filterRef} />
               <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="ghost" size="sm" data-testid="display-menu" />}><SlidersHorizontal aria-hidden />{!mobile ? t("classes.display") : null}</DropdownMenuTrigger>
+                <DropdownMenuTrigger render={<Button variant="ghost" size="sm" aria-label={mobile ? t("classes.display") : undefined} data-testid="display-menu" />}><SlidersHorizontal aria-hidden />{!mobile ? t("classes.display") : null}</DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="max-h-[70vh] w-64 overflow-y-auto">
                   <DropdownMenuGroup>
                     <DropdownMenuLabel>{t("classes.groupBy")}</DropdownMenuLabel>
@@ -587,7 +593,7 @@ export function ClassesPage() {
                 </DropdownMenuContent>
               </DropdownMenu>
               <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="ghost" size="sm" data-testid="export-menu" />}><Download aria-hidden />{!mobile ? t("classes.export") : null}</DropdownMenuTrigger>
+                <DropdownMenuTrigger render={<Button variant="ghost" size="sm" aria-label={mobile ? t("classes.export") : undefined} data-testid="export-menu" />}><Download aria-hidden />{!mobile ? t("classes.export") : null}</DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-72">
                   {kind === "meetings" ? (
                     <DropdownMenuItem onClick={() => download("planning-list")} data-testid="export-planning-list">
@@ -634,7 +640,7 @@ export function ClassesPage() {
             }}>{t("classes.view.delete")}</Button> : null}
           </div>
         ) : null}
-        {noRun && !classes.isLoading ? (
+        {noRun && !listLoading ? (
           <div className="flex items-center gap-2 rounded-xl bg-fill-3 px-3 py-2 type-callout" role="status">{t("classes.noRunBanner")}<Button size="xs" onClick={() => router.push("/generate")}>{t("classes.generate")}</Button></div>
         ) : null}
 
@@ -642,12 +648,14 @@ export function ClassesPage() {
         <div className="cal-canvas relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl">
           {classes.isError && !classes.data ? (
             <div className="p-4"><p className="mb-2 type-callout">{t("classes.error")}</p><Button size="sm" variant="secondary" onClick={() => void classes.refetch()}>{t("classes.retry")}</Button></div>
-          ) : classes.isLoading ? (
+          ) : listLoading ? (
             <div aria-busy className="flex flex-col">
               {Array.from({ length: 10 }, (_, i) => (
                 <div key={i} className="flex h-11 items-center gap-4 px-4 hairline-b"><span className="h-2 w-[30%] rounded-full bg-fill-2" /><span className="h-2 w-[18%] rounded-full bg-fill-3" /></div>
               ))}
             </div>
+          ) : mobile && emptySlot ? (
+            emptySlot
           ) : mobile ? (
             <ClassCards rows={rows} group={view.group} runId={runId} selection={selection} selectMode={selectMode} onToggle={(id) => setSelection((s) => { const next = new Set(s); if (next.has(id)) next.delete(id); else next.add(id); return next; })} onOpen={openRow} onLock={toggleLock} onExplain={(r) => { openRow(r); setExplainSignal((x) => x + 1); }} readOnly={readOnly} />
           ) : (
@@ -684,13 +692,14 @@ export function ClassesPage() {
           )}
           {!mobile ? (
             <footer className="flex h-8 shrink-0 items-center gap-2 px-3 type-footnote text-label-2 tabular-nums hairline-t">
-              {classes.isLoading ? t("classes.loadingFooter") : t("classes.footer", { shown: n(rows.length), total: n(allRows.length), sel: n(selection.size), s: n(sumStudents) })}
+              {listLoading ? t("classes.loadingFooter") : t(kind === "exams" ? "classes.footerExams" : "classes.footer", { shown: n(rows.length), total: n(allRows.length), sel: n(selection.size), s: n(sumStudents) })}
             </footer>
           ) : null}
         </div>
         {mobile && selection.size > 0 ? (
-          <div className="fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40">
-            <SelectionSummary count={selection.size} students={selectedRows.reduce((s, r) => s + (r.enrolment ?? 0), 0)} buildings={new Set(selectedRows.flatMap((r) => r.placement?.room_codes.map((c) => c.split(" ")[0]) ?? [])).size} onLock={readOnly ? undefined : () => lockSelection(true)} onMove={readOnly ? undefined : () => setMoveOpen(true)} onClear={() => { setSelection(new Set()); setSelectMode(false); }} />
+          // above the tab bar, which covered the buttons
+          <div className="fixed inset-x-3 bottom-[calc(var(--shell-bottom-h,0px)+max(1rem,env(safe-area-inset-bottom)))] z-40">
+            <SelectionSummary extra={!readOnly && kind === "meetings" ? <BulkPriority ids={selectedRows.map((r) => r.id)} variant="secondary" /> : undefined} count={selection.size} students={selectedRows.reduce((s, r) => s + (r.enrolment ?? 0), 0)} buildings={new Set(selectedRows.flatMap((r) => r.placement?.room_codes.map((c) => c.split(" ")[0]) ?? [])).size} onLock={readOnly ? undefined : () => lockSelection(true)} onMove={readOnly ? undefined : () => setMoveOpen(true)} onClear={() => { setSelection(new Set()); setSelectMode(false); }} />
           </div>
         ) : null}
       </section>

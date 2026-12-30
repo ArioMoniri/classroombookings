@@ -22,6 +22,7 @@ import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
+import { usePressOnce } from "@/components/ui/press-once"
 import { Button } from "@/components/ui/button"
 import { KeyboardClearance } from "@/components/ui/keyboard-clearance"
 import { useFocusTrap } from "@/components/ui/focus-trap"
@@ -140,7 +141,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
       className={cn(
         "flex flex-col gap-1.5 pr-8",
         // phones: stays at the top of the scrolling body, on the solid material (T-R1-03)
-        "max-sm:sticky max-sm:top-0 max-sm:z-10 max-sm:-mx-(--dialog-pad) max-sm:-mt-(--dialog-pad) max-sm:bg-(--mat-thick-solid) max-sm:px-(--dialog-pad) max-sm:pt-(--dialog-pad) max-sm:pb-3",
+        "max-sm:sticky max-sm:top-0 max-sm:z-10 max-sm:-mx-(--dialog-pad) max-sm:-mt-(--dialog-pad) max-sm:bg-(--mat-thick-solid) max-sm:px-(--dialog-pad) max-sm:pr-14 max-sm:pt-(--dialog-pad) max-sm:pb-3",
         className
       )}
       {...props}
@@ -156,8 +157,10 @@ function DialogFooter({
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean
 }) {
+  const pressOnce = usePressOnce() // a confirm that is double pressed counts once (press-once.ts)
   return (
     <div
+      onClickCapture={pressOnce}
       data-slot="dialog-footer"
       className={cn(
         "-mx-5 -mb-5 flex flex-col-reverse gap-2 rounded-b-[inherit] bg-fill-3 px-5 py-4 hairline-t sm:flex-row sm:justify-end",

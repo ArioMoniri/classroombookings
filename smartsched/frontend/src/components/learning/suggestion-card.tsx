@@ -128,6 +128,9 @@ export function SuggestionCard({
     setOther("");
   };
 
+  // decided: the reasons are done with. Kept open they came back with "Geri al", on phones as a sheet over the card (#115)
+  if (receipt && dismissing) closeReasons();
+
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
     if (e.target !== e.currentTarget || !canAct || receipt) return;
     if (e.key === "a") onAccept(ACCEPT_WEIGHTS.normal);

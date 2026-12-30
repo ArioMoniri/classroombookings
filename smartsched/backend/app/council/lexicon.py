@@ -315,7 +315,18 @@ FIELD_SYNONYMS: dict[str, tuple[str, ...]] = {
         "osservazioni",
         "observacoes",
     ),
-    "date": ("sinav tarihi", "tarih", "date", "exam date", "datum", "fecha", "data", "jour de l'examen"),
+    "date": (
+        "sinav tarihi",
+        "tarih",
+        "tarihler",
+        "date",
+        "dates",
+        "exam date",
+        "datum",
+        "fecha",
+        "data",
+        "jour de l'examen",
+    ),
     "duration": ("sure", "duration", "length", "minutes", "dauer", "duree", "duracion", "durata"),
     "capacity": (
         "kapasite",
@@ -364,6 +375,9 @@ FIELD_SYNONYMS: dict[str, tuple[str, ...]] = {
     "title": ("unvan", "academic title", "titel", "titre", "titulo"),
     "label": (
         "etkinlik",
+        "etkinlikler",
+        "faaliyet",
+        "faaliyetler",
         "event",
         "holiday",
         "tatil",
@@ -500,12 +514,18 @@ class ColumnGuess:
 _VALUE_ONLY = ("course_code", "time_range", "day", "date", "email")
 
 
+#: "Başlangıç" / "Bitiş" is a time in a timetable and a day in an academic calendar: the values say which
+_AS_DATE = {"start_time": "start_date", "end_time": "end_date"}
+
+
 def guess_column(header: str, values: list[str]) -> ColumnGuess:
     """Combine header score and value fit into one guess with alternatives."""
     cands = header_scores(header)
     scored: list[tuple[str, float, float, float]] = []
     for field, hs, _len in cands[:6]:
         vf = value_fit(field, values)
+        if field in _AS_DATE and vf < 0.5 and (dates := value_fit("date", values)) >= 0.8:
+            field, vf = _AS_DATE[field], dates
         kind = VALUE_KIND.get(field, "any")
         weight = 0.25 if kind in ("any", "short", "text") else 0.45
         scored.append((field, round((1 - weight) * hs + weight * vf, 3), hs, vf))

@@ -99,7 +99,7 @@ async def test_approval_paths_keep_recipients_and_text(env, monkeypatch):  # noq
     assert row.status == "SENT" and row.link and row.link.startswith("/approvals?request=") and row.locale == "tr"
     (msg,) = _sent_to("cantan.kuzudizen@uni.edu.tr")
     (receipt,) = _sent_to("ayse.yilmaz@uni.edu.tr")  # RF-11: her own receipt, never the approver's notice
-    assert receipt["Subject"].startswith("Talebiniz alındı: A 102, 19.02.2026 P1")
+    assert receipt["Subject"].startswith("Talebiniz alındı: A 102, 19.02.2026 1. ders")
     plain, html = _parts(msg)
     assert plain.startswith(bell.body.strip()) and "Talebi incele: https://plan.uni.edu.tr/approvals?request=" in plain
     assert '<html lang="tr"' in html and "Onay bekliyor" in html and "/decide" not in html
@@ -164,7 +164,7 @@ async def test_password_reset_is_the_themed_code_mail_and_keeps_no_code(env, mon
     plain, html = _parts(msg)
     code = next(line for line in plain.splitlines() if line and " " not in line)
     assert 'data-block="code"' in html and code in html and "Ümit Işık" in plain
-    assert "güvenlik e-postasıdır" in plain and "profile?tab=notifications" not in html
+    assert "güvenlik e-postasıdır" in plain and "profile#notifications" not in html
     assert msg["Subject"] == "Parola sıfırlama kodunuz"
     (row,) = await _rows("password_reset")
     assert code not in row.body and row.locale == "tr"

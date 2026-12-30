@@ -41,7 +41,8 @@ describe("settings redirects", () => {
     for (const [tab, href] of Object.entries(SETTINGS_TAB_REDIRECTS)) {
       expect(existsSync(join(APP, pathOf(href), "page.tsx")), `${tab} → ${href}`).toBe(true);
       if (tab === "users" || tab === "booking-rules" || tab === "email" || tab === "general") continue; // whole pages (general: the page's first card), not index cards
-      const card = SETTINGS_INDEX.find((c) => c.legacyTab === tab && settingsHref(c) === href);
+      // the old Entegrasyonlar tab is the calendar sheet as a whole: the address of its cards without the card (#237)
+      const card = SETTINGS_INDEX.find((c) => c.legacyTab === tab && (settingsHref(c) === href || (c.anchor === null && settingsHref(c).split("#")[0] === href)));
       expect(card, `${tab}: ${href} is a card of the index`).toBeDefined();
     }
   });

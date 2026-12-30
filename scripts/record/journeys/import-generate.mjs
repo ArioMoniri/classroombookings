@@ -71,7 +71,7 @@ export default {
       await rec.frame(page.getByTestId("run-hero"), { dwell: 2000 });
     }, { clip: "generate-report", hold: 600, poster: true });
     await rec.step(tr(ctx, "What could not be placed is listed with the reason and fixes", "Yerleşemeyenler nedeni ve düzeltmeleriyle listelenir"), async () => {
-      const card = page.getByTestId("diagnosis-card").first();
+      const card = page.getByTestId("diagnosis-card").or(page.getByTestId("unplaced-row")).first();
       await card.scrollIntoViewIfNeeded();
       await rec.frame(card, { dwell: 2200 });
     }, { hold: 1200, clip: "generate-report" });

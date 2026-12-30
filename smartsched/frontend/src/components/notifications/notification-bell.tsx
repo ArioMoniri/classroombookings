@@ -14,13 +14,14 @@
  * hands focus back to the bell when it closes.
  */
 import { Bell, CheckCheck, Inbox } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { animate, AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { StatusBadge } from "@/components/common/status-badge";
 import { runStatusBadge } from "@/components/runs/run-status";
+import { BusyGlyph } from "@/components/ui/busy-label";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -30,11 +31,13 @@ import { usePermissions } from "@/lib/api/shell-extra";
 import { useNotifications, wave1, w1Keys, type Notification } from "@/lib/api/wave1";
 import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
-import { springs, useReduce } from "@/lib/motion";
+import { springs, tween, useReduce } from "@/lib/motion";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { parseTimestamp } from "@/components/bookings/date-format";
+import { DisplacedActions, displacedIds } from "@/components/conflicts/displaced";
 import { notificationHref, relativeTime, unreadLabel } from "./notification-model";
+import { serverDate } from "@/lib/server-time";
 
 const UNREAD_KEY = ["w1", "notifications", "unread"] as const;
 
@@ -84,6 +87,11 @@ export function NotificationBell({ className }: { className?: string }) {
     }
     prev.current = count;
   }, [count, unread.isSuccess, t]);
+  // motion audit #20: one badge stays mounted and nudges (1.08 → 1); two badges no longer overlap
+  const badge = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (bump && !reduce && badge.current) animate(badge.current, { scale: [1.08, 1] }, springs.bouncySubtle);
+  }, [bump, reduce]);
 
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: w1Keys.notifications }), qc.invalidateQueries({ queryKey: UNREAD_KEY })]);
   const markRead = async (body: { ids: number[] } | { all: true }) => {
@@ -116,8 +124,9 @@ export function NotificationBell({ className }: { className?: string }) {
   const body = (
     <>
       {items.length === 0 ? (
-        <p className="flex items-center gap-2 px-2.5 py-3 type-callout text-label-2">
-          <Inbox className="size-4 text-label-3" aria-hidden />
+        <p className="flex items-center gap-2 px-2.5 py-3 type-callout text-label-2" aria-busy={list.isLoading || undefined} data-testid="notifications-none">
+          {/* FL-R14-NAI-001: the empty inbox's icon while loading read as an empty inbox */}
+          {list.isLoading ? <BusyGlyph className="size-4 text-label-3" /> : <Inbox className="size-4 text-label-3" aria-hidden />}
           {list.isLoading ? t("crbs.common.loading") : t("wave1.bell.empty")}
         </p>
       ) : (
@@ -130,13 +139,14 @@ export function NotificationBell({ className }: { className?: string }) {
                   <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read_at ? "bg-transparent" : "bg-(--accent)")} />
                   <span className="min-w-0 flex-1">
                     <span className={cn("block type-callout text-label-1", !n.read_at && "font-semibold")}>{n.title}</span>
-                    {n.body ? <span className="line-clamp-2 block type-footnote text-label-2">{n.body}</span> : null}
+                    {n.body ? <span className="line-clamp-4 type-footnote whitespace-pre-line text-label-2">{n.body}</span> : null}
                     <span className="block type-caption text-label-3">
                       {when ? relativeTime(when, now, tag) : null}
                       {!n.read_at ? <span className="sr-only">, {t("wave1.bell.unreadOne")}</span> : null}
                     </span>
                   </span>
                 </button>
+                {displacedIds(n).length ? <DisplacedActions conflictIds={displacedIds(n)} enabled={open} onNavigate={() => setOpen(false)} /> : null}
               </li>
             );
           })}
@@ -151,7 +161,7 @@ export function NotificationBell({ className }: { className?: string }) {
                 <Link href={`/runs/${r.id}`} onClick={() => setOpen(false)} className={cn(ROW, "items-center gap-3")}>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-medium text-label-1">{t("glass.shell.runTitle", { id: r.id, term: r.term_code })}</span>
-                    <span className="block text-[12px] text-label-3">{new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short" }).format(new Date(r.created_at))}</span>
+                    <span className="block text-[12px] text-label-3">{new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short" }).format(serverDate(r.created_at))}</span>
                   </span>
                   <StatusBadge {...runStatusBadge(r, t)} />
                 </Link>
@@ -173,13 +183,13 @@ export function NotificationBell({ className }: { className?: string }) {
               <AnimatePresence initial={false}>
                 {label ? (
                   <motion.span
-                    key={`b-${bump}`}
+                    ref={badge}
+                    key="count"
                     aria-hidden
                     data-testid="notification-count"
-                    initial={reduce || bump === 0 ? false : { scale: 0.6 }}
+                    initial={false}
                     animate={{ scale: 1 }}
-                    exit={{ opacity: 0, transition: { duration: 0.1 } }}
-                    transition={reduce ? { duration: 0 } : springs.bouncySubtle}
+                    exit={{ opacity: 0, transition: reduce ? tween.reduced : tween.fadeOut }}
                     // inside the button's box with a ring, so it never runs over the capsule edge or the glyph's outline
                     className="absolute top-0.5 right-0.5 min-w-4 rounded-full bg-tint px-1 ring-2 ring-(--mat-chrome-solid) text-center text-[11px] leading-4 font-semibold text-tint-foreground tabular-nums"
                   >

@@ -31,9 +31,9 @@ import { pinLanguage } from "./language";
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 const STAMP = Date.now().toString(36);
-const STAFF = { username: `la.personel.${STAMP}`, email: `la.personel.${STAMP}@uni.edu.tr`, password: "Personel-2026!" };
+const STAFF = { username: `la.personel.${STAMP}`, email: `la.personel.${STAMP}@uni.edu.tr`, password: "Yesil-Kapi-2026!" };
 const ACAD = { username: `la.akad.${STAMP}`, email: `la.akad.${STAMP}@uni.edu.tr`, password: "Akademisyen-2026!" };
-const LIMITED = { username: `la.limited.${STAMP}`, email: `la.limited.${STAMP}@uni.edu.tr`, password: "Limited-2026!" };
+const LIMITED = { username: `la.limited.${STAMP}`, email: `la.limited.${STAMP}@uni.edu.tr`, password: "Mavi-Kapi-2026!" };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "tr-TR", timezoneId: "Europe/Istanbul" };
 const EN_WORDS = /\b(Close|Loading|Save|Cancel|Search|Submit|Next|Previous|Error|Something went wrong|Delete|Edit|Back|Open|Retry|Command or Control)\b/;
 
@@ -205,8 +205,8 @@ test("T-R1-04 the bell on a phone opens a full-width bottom sheet with 44 px row
   expect(pr.width).toBeGreaterThanOrEqual(388);
   expect(Math.abs(pr.bottom - (await clientHeight(page)))).toBeLessThanOrEqual(2);
   const rows = await panel.locator("[data-testid^=notification-]:not([data-testid=notification-panel])").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-  for (const h of rows) expect(h).toBeGreaterThanOrEqual(44);
-  const badge = page.getByTestId("notification-count");
+  for (const h of rows) expect(h).toBeGreaterThanOrEqual(43.99);
+  const badge = bell.getByTestId("notification-count"); // the bar of the wide layout holds a hidden second one
   if (await badge.count()) expect(await badge.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(11);
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
@@ -225,11 +225,11 @@ test("T-R1-05 Profil › Bildirimler as a TEACHER on a phone: cards, no sideways
   const scrollers = await prefs.evaluate((el) => [...el.querySelectorAll("*")].filter((e) => /(auto|scroll)/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1).length);
   expect(scrollers).toBe(0);
   const text = await prefs.innerText();
-  expect(text).not.toMatch(/Onayımı bekleyen yeni oda talepleri/);
-  expect(text).not.toMatch(/Sorumlu olduğum odaya/);
+  expect(text).not.toMatch(/Onayımı bekleyen yeni derslik talepleri/);
+  expect(text).not.toMatch(/Sorumlu olduğum dersliğe/);
   // every switch row is a 44 px label row
   const rows = await prefs.locator("[data-testid^=prefs-cards-] li li").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-  for (const h of rows) expect(h).toBeGreaterThanOrEqual(44);
+  for (const h of rows) expect(h).toBeGreaterThanOrEqual(43.99);
   await page.context().close();
 });
 

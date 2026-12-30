@@ -5,12 +5,14 @@ import { LayoutGroup, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
+import { landOnHref } from "@/components/common/hash-landing";
 import { StatusBadge } from "@/components/common/status-badge";
 import { runStatusBadge } from "@/components/runs/run-status";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { KbdHint } from "@/components/ui/kbd-hint";
 import { ADMIN_SECTION_NAV_ITEMS } from "@/components/admin/nav-items";
 import { searchSettingsCards, settingsHref } from "@/components/settings/settings-index";
+import { requestLanding } from "@/components/settings/settings-landing";
 import { crbs } from "@/lib/api/crbs";
 import { useRooms, useRuns } from "@/lib/api/hooks";
 import { normaliseQuery, usePermissions, useShellSearch } from "@/lib/api/shell-extra";
@@ -94,6 +96,7 @@ export function CommandPalette() {
   const go = (href: string) => {
     setOpen(false);
     router.push(href);
+    landOnHref(href);
   };
   const welcomeCommands = useWelcomeCommands();
 
@@ -288,7 +291,10 @@ export function CommandPalette() {
                 {settingsCards.map((c) =>
                   item(
                     `settings-${c.id}`,
-                    () => go(settingsHref(c)),
+                    () => {
+                      go(settingsHref(c));
+                      requestLanding();
+                    },
                     <>
                       <SlidersHorizontal aria-hidden />
                       <span className="min-w-0 truncate">

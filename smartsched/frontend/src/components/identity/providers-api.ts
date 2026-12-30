@@ -6,7 +6,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { z } from "zod";
 import { request } from "@/lib/api/client";
-import { RoleRef } from "@/lib/api/identity";
+import { absoluteLink, RoleRef } from "@/lib/api/identity";
 
 export const ProviderKind = z.enum(["entra", "google_workspace", "oidc", "saml"]);
 export type ProviderKind = z.infer<typeof ProviderKind>;
@@ -56,6 +56,9 @@ export const Provider = z.object({
   client_secret_set: z.boolean(),
   from_environment: z.array(z.string()).default([]),
   secret_expires: z.string().nullish(),
+  /** Entra: what signs the client in; the certificate is public, its private key never leaves the server */
+  client_auth: z.enum(["secret", "certificate"]).catch("secret"),
+  client_certificate: CertInfo.extend({ pem: z.string() }).nullish(),
   tenant_id: z.string().nullish(),
   issuer: z.string().nullish(),
   hosted_domains: z.array(z.string()).default([]),
@@ -228,7 +231,7 @@ export const ProviderInvite = z.object({
   created_at: z.string(),
   expires_at: z.string(),
   created_by: z.number().nullish(),
-  link: z.string().nullish(),
+  link: z.string().nullish().transform(absoluteLink),
 });
 export type ProviderInvite = z.infer<typeof ProviderInvite>;
 
@@ -262,6 +265,9 @@ export type ProviderIn = Partial<{
   client_id: string;
   client_secret: string;
   secret_expires: string;
+  client_auth: "secret" | "certificate";
+  client_key_generate: boolean;
+  client_key_remove: boolean;
   tenant_id: string;
   issuer: string;
   hosted_domains: string[];

@@ -18,17 +18,19 @@ def _values(w: Week) -> dict[str, Any]:
     return {"kind": w.kind, "label": w.label, "start_date": w.start_date.isoformat() if w.start_date else None}
 
 
-async def remember_imported_week(session: AsyncSession, w: Week) -> None:
-    """Store (or refresh) the imported values of ``w``; it must have an id (flush first)."""
+async def remember_imported_week(session: AsyncSession, w: Week, *, no_sheet: bool = False) -> None:
+    """Store (or refresh) the imported values of ``w``; it must have an id (flush first). ``no_sheet``: the board has
+    no sheet for this week, its row was added for the term's length (``services/term_weeks.py``)."""
+    values = {**_values(w), **({"no_sheet": True} if no_sheet else {})}
     row = (
         await session.execute(
             select(ImportedSnapshot).where(ImportedSnapshot.entity == ENTITY, ImportedSnapshot.entity_id == w.id)
         )
     ).scalar_one_or_none()
     if row is None:
-        session.add(ImportedSnapshot(entity=ENTITY, entity_id=w.id, values=_values(w)))
+        session.add(ImportedSnapshot(entity=ENTITY, entity_id=w.id, values=values))
     else:
-        row.values = _values(w)
+        row.values = values
 
 
 async def matches_import(session: AsyncSession, w: Week) -> bool | None:

@@ -37,10 +37,12 @@ from app.services import bookings_calendar as cal
 from app.services import bookings_export as export
 from app.services import (
     bookings_notify,  # noqa: F401  (registers the notification event handlers)
+    closed_days,
     room_faculty,
 )
 from app.services import rooms_features as features
 from app.services import settings_service as runtime_settings
+from app.services.bookable import Bookable
 from app.services.bookings_calendar import date_infos, fgcol, term_info
 from app.services.bookings_collation import tr_sort_key
 from app.services.bookings_perms import Access, effective_limits
@@ -241,23 +243,22 @@ async def context(db: DB, access: Acc) -> dict[str, Any]:
     """Sessions the user may use, room groups, display settings, the user's limits and active count."""
     org = await get_group(db, "org")
     view_all = access.can("system.view_all_sessions")
-    current = await cal.current_term_ids(db, await svc.today(db))  # CRBS: computed from the dates (audit B3)
-    sessions = []
-    for term in (await db.execute(select(Term).order_by(Term.start_date.desc().nullslast(), Term.id))).scalars():
-        info = await term_info(db, term)
-        if info is None or not (view_all or info.is_selectable):
-            continue
-        sessions.append(
-            {
-                "id": term.id,
-                "code": term.code,
-                "name": term.name,
-                "start": info.start.isoformat(),
-                "end": info.end.isoformat(),
-                "is_current": term.id in current,
-                "is_selectable": info.is_selectable,
-            }
-        )
+    today = await svc.today(db)
+    current = await cal.current_term_ids(db, today)  # CRBS: computed from the dates (audit B3)
+    infos = await cal.usable_terms(db, view_all=view_all)
+    default = cal.default_term(infos, current, today)
+    sessions = [
+        {
+            "id": info.term.id,
+            "code": info.term.code,
+            "name": info.term.name,
+            "start": info.start.isoformat(),
+            "end": info.end.isoformat(),
+            "is_current": info.term.id in current,
+            "is_selectable": info.is_selectable,
+        }
+        for info in infos
+    ]
     rooms = await svc.visible_rooms(db, access)
     gids = sorted({r.room_group_id for r in rooms if r.room_group_id is not None})
     groups = (
@@ -270,9 +271,7 @@ async def context(db: DB, access: Acc) -> dict[str, Any]:
     )
     return {
         "sessions": sessions,
-        "current_term_id": next(
-            (s["id"] for s in sessions if s["is_current"]), sessions[0]["id"] if sessions else None
-        ),
+        "current_term_id": default.term.id if default is not None else None,
         # room_count: CRBS shows "Name (n)" on the room-group tabs (Grid.php:112)
         "room_groups": [
             {
@@ -352,6 +351,7 @@ async def slot_display(db: DB) -> dict[str, Any]:
     out["first_period"], out["last_period"] = first, last
     out["hide_short"] = bool(raw.get("hide_short"))
     out["hide_weekend"] = bool(raw.get("hide_weekend"))
+    out["user_override"] = bool(raw.get("user_override"))
     view = str(raw.get("default_view_desktop") or "").strip().lower()
     out["default_view_desktop"] = view if view in _DESKTOP_VIEWS else None  # None: the organisation's display type
     out["min_length"] = _int_in(raw.get("min_length"), 1, _LENGTH_MAX, 1)
@@ -431,6 +431,14 @@ async def room_detail(room_id: int, db: DB, access: Acc) -> dict[str, Any]:
     return await _room_info(db, room)
 
 
+async def _bookable_term(db: DB, access: Access, d: date) -> bool:
+    try:
+        await cal.resolve_term(db, d, None, view_all=access.can("system.view_all_sessions"))
+    except cal.CalendarError:
+        return False
+    return True
+
+
 @router.get("/dates")
 async def dates(
     db: DB,
@@ -442,6 +450,9 @@ async def dates(
     """Date picker data (CRBS ``Bookings::filter('date')``): each date with its timetable week (colours),
     holiday and whether it is open for bookings; at most one term's range."""
     t = await svc.today(db)
+    if term_id is None and from_ is None and to is None and not await _bookable_term(db, access, t):
+        # #162: "what day is it?" has an answer between two terms, too (my bookings, a room's booking list)
+        return {"term_id": None, "today": t.isoformat(), "next_open": None, "weeks": [], "dates": []}
     try:
         # #10: with a term_id the date (``from`` or today) is a hint clamped into the term, never a refusal; without
         # one the date must be covered by a term (409 in both languages)
@@ -460,16 +471,22 @@ async def dates(
         w.id: {"id": w.id, "name": w.name, "bgcol": f"#{w.bgcol}", "fgcol": fgcol(w.bgcol)}
         for w in (await db.execute(select(TimetableWeek))).scalars()
     }
-    # HX12B-F02 / PER-F08: the first open day from today whose weekday has a bookable period (a Sunday opens on
-    # Monday), so a form's default date finds rooms
+    # #276: the same answer as the grid and the room search: a weekday without periods or a day a rule closes for this
+    # person (a blackout) is not open, with its reason. The rooms are read only when there is a rule to ask about
     taught = {
         int(x)
         for ds in (await db.execute(select(BookingPeriod.days).where(BookingPeriod.bookable.is_(True)))).scalars()
         for x in (ds or [])
     }
-    next_open = next(
-        (d for d, x in sorted(infos.items()) if d >= t and x.open and (not taught or x.weekday in taught)), None
-    )
+    may = await Bookable.load(db, access, info, t)
+    rooms: list[Room] = []
+    if await may.any_rules():
+        rooms = await svc.visible_rooms(db, access)
+        may.faculty_blocked = await room_faculty.restricted_room_ids(db, access, rooms)
+    closed = {d: await may.day(d, rooms, taught) for d in infos}
+    # HX12B-F02 / PER-F08: the first day from today one can book on (a Sunday opens on Monday), so a form's default
+    # date finds rooms
+    next_open = next((d for d in sorted(infos) if d >= t and closed[d] is None), None)
     return {
         "term_id": info.term.id,
         "today": t.isoformat(),
@@ -482,8 +499,9 @@ async def dates(
                 "term_week": x.term_week,
                 "timetable_week_id": x.timetable_week_id,
                 "holiday": x.holiday,
-                "open": x.open,
-                "reason": x.reason,
+                "open": closed[d] is None,
+                "reason": c.reason if (c := closed[d]) else None,
+                "closed": c.as_dict() if c else None,
             }
             for d, x in infos.items()
         ],
@@ -674,9 +692,10 @@ async def mine(
     to: date | None = None,
     status: Literal["BOOKED", "CANCELLED", "ALL"] = "BOOKED",
 ) -> list[dict[str, Any]]:
-    return await svc.list_bookings(
+    rows = await svc.list_bookings(
         db, access, user_id=access.user_id, d_from=from_, d_to=to, status=None if status == "ALL" else status
     )
+    return await closed_days.mark(db, rows)
 
 
 @router.get("/dashboard")

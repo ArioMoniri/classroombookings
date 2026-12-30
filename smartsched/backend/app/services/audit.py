@@ -20,7 +20,8 @@ from __future__ import annotations
 import hashlib
 import hmac
 import ipaddress
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, time
 from decimal import Decimal
@@ -57,6 +58,7 @@ from app.models.catalog import Room
 
 CTX_KEY = "audit_ctx"
 PENDING_KEY = "audit_pending"
+EXPLICIT = "audit_explicit"  # instance flag, set inside recorded_by_service
 REDACTED = "***"
 #: field names whose values are never written (any table)
 SECRET_FIELDS = frozenset({"password", "password_hash", "calendar_token", "token", "token_hash", "api_key", "secret"})
@@ -270,7 +272,23 @@ def _clean(obj: Any, data: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+@contextmanager
+def recorded_by_service(*objs: Any) -> Iterator[None]:
+    """Inside the block the service writes the row of ``objs`` itself (``program.update``), so the flush hook adds no
+    second one (``department.update``). Flush before the block ends; later changes are tracked as before."""
+    states = [inspect(o) for o in objs]
+    for state in states:
+        state.info[EXPLICIT] = True
+    try:
+        yield
+    finally:
+        for state in states:
+            state.info.pop(EXPLICIT, None)
+
+
 def _skip(obj: Any) -> bool:
+    if inspect(obj).info.get(EXPLICIT):
+        return True
     # per-user preference rows (``user.{id}.*``: recent searches, changelog seen) are not administration
     return isinstance(obj, Setting) and str(obj.key or "").startswith("user.")
 

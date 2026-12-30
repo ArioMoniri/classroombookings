@@ -34,10 +34,11 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import case, delete, func, or_, select, text
 from sqlalchemy.exc import OperationalError, ProgrammingError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.ai import gateway as gw
 from app.core import rls
+from app.core.config import get_settings
 from app.core.db import get_session_factory
 from app.models import User
 from app.models.ai_usage import AIReservation, AIUsage
@@ -137,30 +138,36 @@ def _is_sqlite(session: AsyncSession) -> bool:
         return False
 
 
-async def _write(rows: list[dict[str, Any]]) -> None:
-    async with get_session_factory()() as s:
-        if _is_sqlite(s):
-            conn = await s.connection()
-            await conn.exec_driver_sql("PRAGMA busy_timeout=250")
-        try:
-            units: dict[int, tuple[int | None, int | None]] = {}
-            for r in rows:
-                uid = r.get("user_id")
-                if uid is not None and "faculty_id" not in r:  # the unit snapshot at record time (HB-10)
-                    if uid not in units:
-                        units[uid] = await units_of(s, int(uid))
-                    r["department_id"], r["faculty_id"] = units[uid]
-                s.add(AIUsage(**r))
-            await s.commit()
-        finally:
-            if _is_sqlite(s):
-                from app.core.config import get_settings
+async def _add_rows(s: AsyncSession, rows: list[dict[str, Any]]) -> None:
+    units: dict[int, tuple[int | None, int | None]] = {}
+    for r in rows:
+        uid = r.get("user_id")
+        if uid is not None and "faculty_id" not in r:  # the unit snapshot at record time (HB-10)
+            if uid not in units:
+                units[uid] = await units_of(s, int(uid))
+            r["department_id"], r["faculty_id"] = units[uid]
+        s.add(AIUsage(**r))
+    await s.commit()
 
-                try:
-                    conn = await s.connection()
-                    await conn.exec_driver_sql(f"PRAGMA busy_timeout={int(get_settings().sqlite_busy_timeout_ms)}")
-                except Exception:  # noqa: BLE001
-                    pass
+
+async def _write(rows: list[dict[str, Any]]) -> None:
+    factory = get_session_factory()
+    async with factory() as s:
+        engine = s.bind
+        if not _is_sqlite(s) or not isinstance(engine, AsyncEngine):
+            await _add_rows(s, rows)
+            return
+    # SQLite: wait only a moment for a writer. The setting belongs to the connection, which goes back to the pool, so
+    # the same one must get it back, also after a write that failed: a request that met the short wait answered 500
+    async with engine.connect() as conn:
+        await conn.exec_driver_sql("PRAGMA busy_timeout=250")
+        await conn.commit()  # else the session would join this connection's transaction and its commit write nothing
+        try:
+            async with factory(bind=conn) as own:
+                await _add_rows(own, rows)
+        finally:
+            await conn.rollback()
+            await conn.exec_driver_sql(f"PRAGMA busy_timeout={int(get_settings().sqlite_busy_timeout_ms)}")
 
 
 _OPS_OUTCOME = {"ok": "ok", "provider_error": "error", "refused_by_guardrail": "blocked", "limit_reached": "limited"}
@@ -515,36 +522,30 @@ def _role_entry(limits: dict[str, Any], user: User | None) -> dict[str, Any]:
     return {}
 
 
-def user_limits(limits: dict[str, Any], user: User | None) -> dict[str, int]:
-    """Daily / monthly token limit of ``user``: the per-user override, else the role's (by ``role_id``, then the
-    role code), else the default (0 = none)."""
-    daily = int(limits.get("user_daily_tokens") or 0)
-    monthly = int(limits.get("user_monthly_tokens") or 0)
+def _own_limit(limits: dict[str, Any], user: User | None, default_key: str, key: str) -> int | None:
+    """One limit of ``user``: the person's own value, else the role's (by ``role_id``, then the role code), else the
+    default. ``None`` = no limit; 0 = blocked (only a role or a person can be blocked: a default of 0 is no limit)."""
+    value: int | None = int(limits.get(default_key) or 0) or None
     if user is not None:
-        role = _role_entry(limits, user)
-        if role:
-            daily = int(role.get("daily", daily) or 0)
-            monthly = int(role.get("monthly", monthly) or 0)
-        own = (limits.get("users") or {}).get(str(user.id)) or {}
-        if own:
-            daily = int(own.get("daily", daily) or 0)
-            monthly = int(own.get("monthly", monthly) or 0)
-    return {"daily": daily, "monthly": monthly}
+        for entry in (_role_entry(limits, user), (limits.get("users") or {}).get(str(user.id))):
+            if isinstance(entry, dict) and key in entry:
+                value = None if entry[key] is None else int(entry[key])
+    return value
 
 
-def user_audio_limits(limits: dict[str, Any], user: User | None) -> dict[str, int]:
-    """Daily / monthly audio seconds of ``user``: the per-user override, else the role's, else the default
-    (0 = no limit)."""
-    daily = int(limits.get("user_daily_audio_s") or 0)
-    monthly = int(limits.get("user_monthly_audio_s") or 0)
-    if user is not None:
-        role = _role_entry(limits, user)
-        person = (limits.get("users") or {}).get(str(user.id))
-        for own in (role, person):
-            if isinstance(own, dict):
-                daily = int(own.get("audio_daily", daily) or 0)
-                monthly = int(own.get("audio_monthly", monthly) or 0)
-    return {"daily_s": daily, "monthly_s": monthly}
+def user_limits(limits: dict[str, Any], user: User | None) -> dict[str, Any]:
+    """Daily / monthly token limit of ``user`` (0 = none), and ``blocked``: an administrator entered 0 for the
+    person or the role, so no AI request of theirs is allowed (#255)."""
+    daily = _own_limit(limits, user, "user_daily_tokens", "daily")
+    monthly = _own_limit(limits, user, "user_monthly_tokens", "monthly")
+    return {"daily": daily or 0, "monthly": monthly or 0, "blocked": daily == 0 or monthly == 0}
+
+
+def user_audio_limits(limits: dict[str, Any], user: User | None) -> dict[str, Any]:
+    """Daily / monthly audio seconds of ``user``, read like :func:`user_limits`."""
+    daily = _own_limit(limits, user, "user_daily_audio_s", "audio_daily")
+    monthly = _own_limit(limits, user, "user_monthly_audio_s", "audio_monthly")
+    return {"daily_s": daily or 0, "monthly_s": monthly or 0, "blocked": daily == 0 or monthly == 0}
 
 
 def org_budget(limits: dict[str, Any], now: datetime | None = None) -> dict[str, float]:
@@ -707,6 +708,8 @@ async def _reserve_locked(
                 est_tokens, est_cost, "ai_department_limit_reached", "department_monthly", now,
             )  # fmt: skip
         lim = user_limits(limits, user)
+        if lim["blocked"]:
+            raise LimitRefusal("ai_user_blocked", "user_blocked", 0, 0)
         if lim["daily"] or lim["monthly"]:
             mine = await totals(session, user_id=user_id, now=now)
             u_tokens, _, _, _ = await _held(session, moment, AIReservation.user_id == user_id)
@@ -749,6 +752,8 @@ async def _reserve_local(
         raise LimitRefusal("ai_budget_exceeded", "org_cost", org["month_cost_usd"], budget["cost_usd"])
     if user_id is not None:
         lim = user_limits(limits, await session.get(User, user_id))
+        if lim["blocked"]:
+            raise LimitRefusal("ai_user_blocked", "user_blocked", 0, 0)
         if lim["daily"] or lim["monthly"]:
             mine = await totals(session, user_id=user_id, now=now)
             u_tokens, _, _ = _local_reserved(user_id)
@@ -826,6 +831,8 @@ async def _check_audio(
         raise LimitRefusal("ai_voice_limit_reached", "org_audio", org["month_audio_ms"] / 1000, org_audio)
     if user_id is not None:
         lim = user_audio_limits(limits, await session.get(User, user_id))
+        if lim["blocked"]:
+            raise LimitRefusal("ai_voice_blocked", "user_blocked", 0, 0)
         if lim["daily_s"] or lim["monthly_s"]:
             mine = await totals(session, user_id=user_id, now=now)
             if lim["daily_s"] and mine["day_audio_ms"] + mine_ms + est_ms > lim["daily_s"] * 1000:
@@ -889,8 +896,8 @@ async def check_allocations(
             errors.append(
                 _issue(
                     "department_sum_exceeds_faculty",
-                    f"Bölümlere dağıtılan pay ({d_tokens} jeton) fakültenin payını ({f_tokens} jeton) aşıyor.",
-                    f"The departments' allocations ({d_tokens} tokens) exceed the faculty's ({f_tokens} tokens).",
+                    f"Bölümlere dağıtılan pay ({d_tokens} birim) fakültenin payını ({f_tokens} birim) aşıyor.",
+                    f"The departments' allocations ({d_tokens} AI units) exceed the faculty's ({f_tokens} AI units).",
                     f"faculties.{fk}",
                 )
             )
@@ -900,9 +907,9 @@ async def check_allocations(
     if (budget["tokens"] and s_tokens > budget["tokens"]) or (budget["cost_usd"] and s_cost > budget["cost_usd"]):
         issue = _issue(
             "faculty_sum_exceeds_org",
-            f"Fakültelere dağıtılan pay ({s_tokens} jeton) kurumun aylık bütçesini ({budget['tokens']} jeton) aşıyor.",
-            f"The faculties' allocations ({s_tokens} tokens) exceed the org's monthly budget "
-            f"({budget['tokens']} tokens).",
+            f"Fakültelere dağıtılan pay ({s_tokens} birim) kurumun aylık bütçesini ({budget['tokens']} birim) aşıyor.",
+            f"The faculties' allocations ({s_tokens} AI units) exceed the organisation's monthly budget "
+            f"({budget['tokens']} AI units).",
             "faculties",
         )
         (errors if limits.get("strict") else warnings).append(issue)
@@ -962,6 +969,8 @@ async def user_state(session: AsyncSession, user: User, now: datetime | None = N
         state = "hard"
     elif org["state"] == "soft" and state in {"ok", "none"}:
         state = "org_soft"
+    if lim["blocked"]:
+        state = "hard"
     audio = user_audio_limits(limits, user)
     return {
         **t,
@@ -971,6 +980,8 @@ async def user_state(session: AsyncSession, user: User, now: datetime | None = N
         "audio_monthly_limit_s": audio["monthly_s"],
         "daily_limit": lim["daily"],
         "monthly_limit": lim["monthly"],
+        #: an administrator entered 0 for the person or the role: every AI request is refused, nothing resets
+        "blocked": lim["blocked"],
         "daily_pct": pd,
         "monthly_pct": pm,
         "pct": pct,

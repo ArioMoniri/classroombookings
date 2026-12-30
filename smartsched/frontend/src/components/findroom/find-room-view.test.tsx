@@ -5,7 +5,7 @@
  * jsdom: the DOM and the request bodies, not the layout (the 390 px probe measures the boxes).
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "@/lib/api/client";
@@ -51,6 +51,12 @@ vi.mock("@/lib/api/wave1", async (orig) => ({
   wave1: { find: { search: (q: unknown) => api.search(q) } },
 }));
 
+vi.mock("./find-room-model", async (orig) => {
+  const real = await orig<typeof import("./find-room-model")>();
+  return { ...real, buildingLabel: vi.fn(real.buildingLabel) };
+});
+
+import { buildingLabel } from "./find-room-model";
 import { FindRoomView } from "./find-room-view";
 
 const row = (code: string, name: string, room_id: number, capacity: number, status: string, action = "book") => ({
@@ -58,18 +64,76 @@ const row = (code: string, name: string, room_id: number, capacity: number, stat
 });
 const ok = (results: unknown[], extra: Record<string, unknown> = {}) => ({
   term_id: 4, slots: [{ date: "2027-02-04", start_period: 7, end_period: 8 }], closed_dates: [], results, alternatives: [],
-  summary: { rooms: results.length, free: results.filter((r) => (r as { status: string }).status === "free").length, dates: 1, open_dates: 1, text_tr: `${results.length} boş oda · 1/1 tarih açık`, text_en: "x" }, ...extra,
+  summary: { rooms: results.length, free: results.filter((r) => (r as { status: string }).status === "free").length, dates: 1, open_dates: 1, text_tr: `${results.length} boş derslik · 1/1 tarih açık`, text_en: "x" }, ...extra,
 });
 
-function mount() {
+function mount(locale: "tr" | "en" = "tr") {
   const user = userEvent.setup();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <I18nProvider initialLocale="tr"><FindRoomView /></I18nProvider>
+      <I18nProvider initialLocale={locale}><FindRoomView /></I18nProvider>
     </QueryClientProvider>,
   );
   return user;
 }
+
+describe("FL-R14 an exam search says what it left out", () => {
+  it("rooms too small and rooms without an exam capacity are counted; a full fit says nothing", async () => {
+    api.url = "date=2027-02-04&headcount=60&purpose=exam";
+    const answer = ok([row("A105", "A 105", 5, 80, "free")]);
+    api.search.mockResolvedValueOnce({ ...answer, summary: { ...answer.summary, left_out: { too_small: 12, no_exam_capacity: 29 } } });
+    const user = mount();
+    await user.click(await screen.findByTestId("fr-search"));
+    expect(await screen.findByTestId("fr-left-out")).toHaveTextContent("Listede olmayanlar: 12 dersliğin sınav kapasitesi yetmiyor, 29 dersliğin sınav kapasitesi girilmemiş.");
+    api.search.mockResolvedValueOnce({ ...answer, summary: { ...answer.summary, left_out: { too_small: 0, no_exam_capacity: 0 } } });
+    await user.click(screen.getByTestId("fr-search"));
+    await waitFor(() => expect(screen.queryByTestId("fr-left-out")).toBeNull());
+  });
+});
+
+describe("W3E-23 a full slot can be waited for", () => {
+  it("a busy room and a search without a free room have the button; several dates do not", async () => {
+    api.url = "date=2027-02-04&headcount=40";
+    api.search.mockResolvedValueOnce(ok([row("A105", "A 105", 5, 60, "busy", "none")], { duration_periods: 2 }));
+    const user = mount();
+    await user.click(await screen.findByTestId("fr-search"));
+    expect(within(await screen.findByTestId("fr-none")).getByRole("button", { name: "Boşalırsa haber ver" })).toBeInTheDocument();
+    const fold = screen.getByTestId<HTMLDetailsElement>("fr-others");
+    fold.open = true;
+    fireEvent(fold, new Event("toggle"));
+    expect(within(await screen.findByTestId("fr-room-A105")).getByTestId("wait-join")).toHaveAccessibleName("Boşalırsa haber ver: A 105");
+    const days = ["2027-02-04", "2027-02-11"].map((date) => ({ date, start_period: 7, end_period: 8 }));
+    api.search.mockResolvedValueOnce(ok([row("A105", "A 105", 5, 60, "busy", "none")], { duration_periods: 2, slots: days }));
+    await user.click(screen.getByTestId("fr-search"));
+    await waitFor(() => expect(screen.queryByTestId("wait-join")).toBeNull());
+  });
+});
+
+describe("round 11: why nothing can be booked", () => {
+  it("#276: a closed day names the reason, offers no wait and searches the next open day", async () => {
+    api.url = "date=2027-02-08";
+    const label = { tr: "Kapalı: Bakım", en: "Closed: Maintenance" };
+    api.search.mockResolvedValueOnce(ok([], { slots: [], closed_dates: [{ date: "2027-02-08", reason: "blackout", label }], next_open: "2027-02-10", waitable: false }));
+    const user = mount();
+    await user.click(await screen.findByTestId("fr-search"));
+    expect(await screen.findByTestId("fr-closed")).toHaveTextContent("Kapalı: Bakım");
+    expect(screen.queryByTestId("wait-join")).toBeNull();
+    expect(screen.queryByText("Bu arama için boş derslik yok.")).toBeNull();
+    api.search.mockResolvedValueOnce(ok([row("A105", "A 105", 5, 60, "free")]));
+    await user.click(screen.getByTestId("fr-next-open"));
+    await waitFor(() => expect(api.search).toHaveBeenCalledTimes(2));
+    expect(api.search.mock.calls[1]![0]).toMatchObject({ date: "2027-02-10" });
+  });
+
+  it("#277: hours a rule closes name the rule and offer no wait", async () => {
+    api.url = "date=2027-02-04";
+    api.search.mockResolvedValueOnce(ok([], { duration_periods: 2, waitable: false, blocked: { tr: "Perşembe 18:00-23:00 arası rezervasyon yapılmaz", en: "x", rule: "quiet_hours", rooms: 12 } }));
+    const user = mount();
+    await user.click(await screen.findByTestId("fr-search"));
+    expect(await screen.findByTestId("fr-blocked")).toHaveTextContent("Perşembe 18:00-23:00 arası rezervasyon yapılmaz");
+    expect(screen.queryByTestId("wait-join")).toBeNull();
+  });
+});
 
 beforeEach(() => {
   media.compact = false;
@@ -152,7 +216,7 @@ describe("#33 the term of a dated search", () => {
     const body = api.search.mock.calls[0]![0] as Record<string, unknown>;
     expect(body.date).toBe("2027-02-04");
     expect("term_id" in body).toBe(false);
-    expect(await screen.findByTestId("fr-summary")).toHaveTextContent("boş oda");
+    expect(await screen.findByTestId("fr-summary")).toHaveTextContent("boş derslik");
   });
 
   it("a 409 calendar marks the date field with the server's sentence (no toast, sentence case)", async () => {
@@ -247,12 +311,26 @@ describe("#37 a head count above every room", () => {
     await user.click(screen.getByTestId("fr-search"));
     const none = await screen.findByTestId("fr-none");
     expect(none).toHaveTextContent("Bu arama için boş derslik yok.");
-    expect(none).toHaveTextContent("200 kişi için tek derslik yok; grubu bölmeyi ya da başka bir ders saatini deneyin.");
+    expect(none).toHaveTextContent("Bu saatte 200 kişilik boş derslik yok; grubu bölmeyi ya da başka bir ders saatini deneyin.");
     const rows = within(screen.getByTestId("fr-largest")).getAllByRole("listitem");
     expect(rows.map((r) => r.getAttribute("data-testid"))).toEqual(["fr-room-A204", "fr-room-D9", "fr-room-A105"]);
     expect(rows[0]).toHaveTextContent("156");
     expect(rows[0]).toHaveTextContent("Küçük");
     expect(within(rows[0]!).queryByTestId("fr-reserve-A204")).toBeNull();
+  });
+});
+
+describe("#129 the server's own list of the largest rooms", () => {
+  it("shows it although the search left every too_small row out of the results", async () => {
+    const big = (code: string, name: string, room_id: number, capacity: number) => ({ room_id, code, name, building: "A", capacity, exam_capacity: 0, tags: [], status: "too_small", reason: { tr: `${capacity} kişilik`, en: `${capacity} seats` } });
+    api.search.mockResolvedValue(ok([], { largest: [big("A204", "A 204", 11, 156), big("C201", "C 201", 12, 126)] }));
+    const user = mount();
+    await pickBaharDate();
+    fireEvent.change(screen.getByTestId("fr-headcount"), { target: { value: "200" } });
+    await user.click(screen.getByTestId("fr-search"));
+    const rows = within(await screen.findByTestId("fr-largest")).getAllByRole("listitem");
+    expect(rows.map((r) => r.getAttribute("data-testid"))).toEqual(["fr-room-A204", "fr-room-C201"]);
+    expect(rows[0]).toHaveTextContent("156 kişilik");
   });
 });
 
@@ -262,5 +340,98 @@ describe("#91 the room link is a 44 × 44 target on touch (MOBILE.md M-02)", () 
     expect(ROOM_LINK_CLASS).toContain("pointer-coarse:min-h-11");
     expect(ROOM_LINK_CLASS).toContain("pointer-coarse:min-w-11");
     expect(ROOM_LINK_CLASS).not.toContain("justify-center");
+  });
+});
+
+describe("motion audit T2 / T3: searching again and typing with results on screen", () => {
+  const many = (n: number) => ok(Array.from({ length: n }, (_, i) => row(`A${200 + i}`, `A ${200 + i}`, 200 + i, 40, i % 3 ? "free" : "busy", i % 3 ? "book" : "none")));
+
+  it("dims the old rooms while the next search runs, then shows the new ones undimmed", async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    api.search.mockResolvedValueOnce(ok([row("A201", "A 201", 201, 40, "free")])).mockImplementationOnce(() => new Promise((res) => (answer = res)));
+    const user = mount();
+    await user.click(screen.getByTestId("fr-search"));
+    expect(await screen.findByTestId("fr-room-A201")).toBeInTheDocument();
+    expect(screen.getByTestId("fr-results-wrap")).not.toHaveAttribute("data-stale");
+    await user.click(screen.getByTestId("fr-search"));
+    await waitFor(() => expect(screen.getByTestId("fr-results-wrap")).toHaveAttribute("data-stale", "true"));
+    expect(screen.getByTestId("fr-room-A201")).toBeInTheDocument();
+    act(() => answer(ok([row("A202", "A 202", 202, 40, "free")])));
+    expect(await screen.findByTestId("fr-room-A202")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("fr-results-wrap")).not.toHaveAttribute("data-stale"));
+  });
+
+  it("typing in the form does not render the rooms again, and the fit stays that of the search", async () => {
+    api.search.mockResolvedValue(many(60));
+    const user = mount();
+    await user.type(screen.getByTestId("fr-headcount"), "30");
+    await user.click(screen.getByTestId("fr-search"));
+    await screen.findByTestId("fr-room-A201");
+    const rows = vi.mocked(buildingLabel);
+    rows.mockClear();
+    const before = screen.getByTestId("fr-room-A201").textContent;
+    await user.type(screen.getByTestId("fr-headcount"), "55");
+    // the building chips of the form use the same label; the rows' labels do not run
+    expect(rows.mock.calls.length).toBeLessThan(60);
+    expect(screen.getByTestId("fr-room-A201").textContent).toBe(before);
+  });
+
+  it("renders the folded rooms only when they are opened", async () => {
+    api.search.mockResolvedValue(many(6));
+    const user = mount();
+    await user.click(screen.getByTestId("fr-search"));
+    await screen.findByTestId("fr-room-A201");
+    expect(screen.queryByTestId("fr-room-A200")).toBeNull();
+    const fold = screen.getByTestId<HTMLDetailsElement>("fr-others");
+    fold.open = true;
+    fireEvent(fold, new Event("toggle"));
+    expect(await screen.findByTestId("fr-room-A200")).toBeInTheDocument();
+  });
+});
+
+describe("L242 what holds a busy room", () => {
+  const held = { ...row("A105", "A 105", 5, 60, "busy", "none"), busy_with: "Rezervasyon", busy_label: { tr: "Rezervasyon", en: "Booking" } };
+
+  it.each([["tr", "Rezervasyon"], ["en", "Booking"]] as const)("names the holder in %s", async (locale, word) => {
+    api.search.mockResolvedValue(ok([held]));
+    const user = mount(locale);
+    const date = screen.getByTestId("fr-date");
+    fireEvent.change(date, { target: { value: locale === "tr" ? "04.02.2027" : "2027-02-04" } });
+    fireEvent.blur(date);
+    await user.click(screen.getByTestId("fr-search"));
+    // rooms that cannot be booked are folded, and rendered once the fold is opened
+    const fold = await screen.findByTestId<HTMLDetailsElement>("fr-others");
+    fold.open = true;
+    fireEvent(fold, new Event("toggle"));
+    const card = await screen.findByTestId("fr-room-A105");
+    expect(card).toHaveTextContent(word);
+    if (locale === "en") expect(card).not.toHaveTextContent("Rezervasyon");
+  });
+});
+
+describe("#197 / #204 the result card and the fold on a phone", () => {
+  const search = async (rows: unknown[]) => {
+    api.search.mockResolvedValue(ok(rows));
+    const user = mount();
+    await pickBaharDate();
+    await user.click(screen.getByTestId("fr-search"));
+  };
+
+  it("#197: the 'Uymayan n derslik' line is a 44 px target on touch", async () => {
+    await search([row("A105", "A 105", 5, 60, "free"), row("B207", "B 207", 7, 20, "too_small", "none")]);
+    expect((await screen.findByTestId("fr-others")).querySelector("summary")).toHaveClass("pointer-coarse:min-h-11");
+  });
+
+  it("#204: a requestable room says it needs approval in one badge and one line; a partly free one keeps its sentence", async () => {
+    const generic = { ...row("A105", "A 105", 5, 60, "requestable", "request"), reason: { tr: "Onay gerekli: talep oluşturulur", en: "Needs approval: a request is created" } };
+    const byRule = { ...row("A106", "A 106", 6, 60, "requestable", "request"), reason: { tr: "En çok 14 gün önceden", en: "At most 14 days ahead" } };
+    const partial = { ...row("A107", "A 107", 8, 60, "partial", "request"), reason: { tr: "1/2 tarih boş", en: "free on 1 of 2 dates" } };
+    await search([generic, byRule, partial]);
+    const card = await screen.findByTestId("fr-room-A105");
+    expect(card.textContent!.match(/onay/gi)).toHaveLength(2);
+    expect(card).toHaveTextContent("Onay gerekli: talep oluşturulur");
+    expect(screen.getByTestId("fr-room-A106")).toHaveTextContent("En çok 14 gün önceden");
+    expect(screen.getByTestId("fr-room-A106")).toHaveTextContent("Onay gerekir");
+    expect(screen.getByTestId("fr-room-A107")).toHaveTextContent("Bu dersliği bir onaycı onaylar");
   });
 });

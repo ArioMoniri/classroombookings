@@ -188,7 +188,7 @@ test("1. admin desktop 1440: navigation, areas, keyboard tabs, guided Zapier set
   await sw.click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Zapier kapatılsın mı?");
-  await dialog.getByRole("button", { name: "Kapat" }).first().click();
+  await dialog.getByRole("button", { name: "Bağlantıyı kapat" }).click();
   expect((await put).postDataJSON()).toEqual({ active: false });
   await expect(zap.getByTestId("connector-status")).toHaveText("Kapalı");
   await expect(zap.getByTestId("connector-primary")).toBeFocused();

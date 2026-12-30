@@ -6,7 +6,7 @@
   nothing and writes no audit row. ``scope: person | term`` stay reason-only.
 * #112  undoing an accepted suggestion deletes the LEARNED rule the acceptance wrote (no disabled leftover in
   ``GET /constraints``); accept → undo → accept leaves exactly one enabled LEARNED rule for the suggestion.
-* #113  the booking label of notices and mails ("B 201, 25.12.2026 P3 10:10-10:50") follows the reader's language:
+* #113  the booking label of notices and mails ("B 201, 25.12.2026 3. ders 10:10-10:50") follows the reader's language:
   EN "25 Dec 2026", TR "25.12.2026", ranges and the lead-time refusal likewise.
 
 Fixtures: ``tests.test_p19_learning`` (Bahar 2026 + Güz 2026 planning lists, a copied 2027-BAHAR term) for the
@@ -174,17 +174,17 @@ P4 = {"name": "P4", "start": "11:00", "end": "11:40", "start_period": 4, "end_pe
 
 def test_113_label_lang_single_date_and_range():
     facts = {"room": "B 201", "dates": ["2026-12-25"], "periods": [P3]}
-    assert text.what_label(facts, "en") == "B 201, 25 Dec 2026 P3 10:10-10:50"
-    assert text.what_label(facts, "tr") == "B 201, 25.12.2026 P3 10:10-10:50"
+    assert text.what_label(facts, "en") == "B 201, 25 Dec 2026 Period 3 10:10-10:50"
+    assert text.what_label(facts, "tr") == "B 201, 25.12.2026 3. ders 10:10-10:50"
     span = {"room": "B 201", "dates": ["2026-12-27", "2026-12-25", "2026-12-26"], "periods": [P3, P4]}
-    assert text.what_label(span, "en") == "B 201, 25 Dec 2026 - 27 Dec 2026 (3 dates) P3-P4 10:10-11:40"
-    assert text.what_label(span, "tr") == "B 201, 25.12.2026 - 27.12.2026 (3 tarih) P3-P4 10:10-11:40"
+    assert text.what_label(span, "en") == "B 201, 25 Dec 2026 - 27 Dec 2026 (3 dates) Periods 3-4 10:10-11:40"
+    assert text.what_label(span, "tr") == "B 201, 25.12.2026 - 27.12.2026 (3 tarih) 3.-4. ders 10:10-11:40"
     # the channel message (full mode) uses the same label in the row's language
     payload = {"event": "approval.approved", "lang": "en", "mode": "full", **facts}
     _title, body = text.render(payload)
-    assert body == "Your room request was approved: B 201, 25 Dec 2026 P3 10:10-10:50" and not DOTTED.search(body)
+    assert body == "Your room request was approved: B 201, 25 Dec 2026 Period 3 10:10-10:50" and not DOTTED.search(body)
     _title, body = text.render({**payload, "lang": "tr"})
-    assert body == "Oda talebiniz onaylandı: B 201, 25.12.2026 P3 10:10-10:50"
+    assert body == "Derslik talebiniz onaylandı: B 201, 25.12.2026 3. ders 10:10-10:50"
 
 
 def test_113_label_lang_lead_time_refusal_follows_the_rule():
@@ -239,13 +239,15 @@ async def test_113_label_lang_bell_and_mail_follow_the_reader(crbs):  # type: ig
     assert r.status_code == 202, r.text
 
     en_titles = await _titles(aid)
-    assert any(t.startswith("Your room request was approved: A 102, 19 Feb 2026 P1 08:30-09:10") for t in en_titles), (
-        en_titles
-    )
+    assert any(
+        t.startswith("Your room request was approved: A 102, 19 Feb 2026 Period 1 08:30-09:10") for t in en_titles
+    ), en_titles
     assert not any(DOTTED.search(t) for t in en_titles), en_titles  # the receipt too
-    assert any("A 102, 19 Feb 2026 P1" in t for t in await _subjects(aid)), await _subjects(aid)
+    assert any("A 102, 19 Feb 2026 Period 1" in t for t in await _subjects(aid)), await _subjects(aid)
     approver = await _titles(gid)
-    assert any("Room request awaiting approval: A 102, 19 Feb 2026 P1 08:30-09:10" in t for t in approver), approver
+    assert any("Room request awaiting approval: A 102, 19 Feb 2026 Period 1 08:30-09:10" in t for t in approver), (
+        approver
+    )
     tr_titles = await _titles(bid)
-    assert any("A 102, 26.02.2026 P1" in t for t in tr_titles), tr_titles
-    assert any("A 102, 26.02.2026 P1" in s for s in await _subjects(bid)), await _subjects(bid)
+    assert any("A 102, 26.02.2026 1. ders" in t for t in tr_titles), tr_titles
+    assert any("A 102, 26.02.2026 1. ders" in s for s in await _subjects(bid)), await _subjects(bid)

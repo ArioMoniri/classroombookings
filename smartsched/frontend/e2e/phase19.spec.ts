@@ -115,7 +115,7 @@ test("moderation: people → profile → raise a priority → re-solve preview d
     await expect(preview.getByTestId("diff-table").or(preview.getByTestId("diff-empty"))).toBeVisible();
   }
   await page.keyboard.press("4");
-  await expect(preview.getByTestId("unchanged-note")).toContainText(/ders gününü, saatini ve odasını koruyor/);
+  await expect(preview.getByTestId("unchanged-note")).toContainText(/ders gününü, saatini ve dersliğini koruyor/);
   // the calendar compare mode draws only the changed classes
   await preview.getByRole("tab", { name: /Takvimde göster/ }).or(preview.getByRole("radio", { name: /Takvimde göster/ })).first().click();
   await expect(preview.getByTestId("compare-calendar")).toBeVisible();
@@ -144,10 +144,10 @@ test("a teacher without a linked instructor sees the 'not linked' empty state on
   await login(page);
   await pinTermCode(page, TERM_CODE); // the spec works on TERM_CODE; the shell would open the current term by date
   const email = `p19-teacher-${Date.now()}@uni.edu.tr`;
-  const made = await call(page, "POST", "/users", { email, full_name: "P19 Öğretmen", role: "TEACHER", password: "Teacher-2026!" });
+  const made = await call(page, "POST", "/users", { email, full_name: "P19 Öğretmen", role: "TEACHER", password: "Mavi-Kapi-2026!" });
   expect(made.status, JSON.stringify(made.body)).toBe(201);
   await page.context().clearCookies();
-  await login(page, email, "Teacher-2026!");
+  await login(page, email, "Mavi-Kapi-2026!");
   await page.goto("/moderation");
   await expect(page.getByTestId("my-requests")).toBeVisible();
   // PER-F02: no dead end for an unlinked account; Taleplerim says where its planning requests will appear
@@ -287,7 +287,7 @@ test("the program wizard creates the MBG Tezli YL program and runs the pre-check
   const starts = page.getByTestId("pattern-start");
   await expect(starts).toHaveCount(7);
   for (let i = 0; i < 7; i++) await starts.nth(i).selectOption("09:20");
-  await expect(page.getByTestId("fit-line").first()).toContainText(/oda sığar/);
+  await expect(page.getByTestId("fit-line").first()).toContainText(/derslik sığar/);
   // autosave (800 ms debounce): faculty, program, courses, sections, patterns reach the server draft, then
   // "Tüm değişiklikler kaydedildi"
   type Draft = { payload: { program: { name: string; prefix: string }; courses: { code: string; sections: { enrolment: number | null }[]; pattern: { start: string } }[] } };

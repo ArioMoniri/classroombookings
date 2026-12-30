@@ -9,10 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { HttpError } from "@/lib/api/client";
-import { mfaErrorCode, usePasswordMinLength } from "@/lib/api/auth-security";
+import { mfaErrorCode, mfaErrorText, usePasswordMinLength } from "@/lib/api/auth-security";
 import { refusalBody } from "@/lib/api/error-text";
 import { changePassword } from "@/lib/api/shell-extra";
 import { useI18n } from "@/lib/i18n/provider";
+import { useSignOut } from "@/components/shell/use-sign-out";
 import { useHydrated } from "@/lib/use-hydrated";
 import { AuthCard } from "./auth-card";
 import { CREDENTIAL_FORM } from "./credential-form";
@@ -25,7 +26,7 @@ import { CREDENTIAL_FORM } from "./credential-form";
  * 2FA); a 422 `password_too_short` from the backend moves the rule to its `min_length`.
  */
 export function ChangePasswordForm() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const queryClient = useQueryClient();
   const params = useSearchParams();
@@ -40,24 +41,44 @@ export function ChangePasswordForm() {
   const min = refusedMin ?? serverMin;
   const tooShort = next.length > 0 && next.length < min;
   const mismatch = again.length > 0 && again !== next;
+  const signOut = useSignOut();
+  const [leaving, setLeaving] = useState(false);
+  const leave = async () => {
+    setLeaving(true);
+    setError(null);
+    try {
+      await signOut();
+    } catch {
+      setLeaving(false);
+      setError(t("glass.auth.offline"));
+    }
+  };
   const submit = async () => {
     if (next.length < min || next !== again) return;
     setBusy(true);
     setError(null);
     try {
-      await changePassword({ current_password: current || null, new_password: next });
+      const { signedOut } = await changePassword({ current_password: current || null, new_password: next });
+      const target = params.get("next");
+      const to = target && target.startsWith("/") && !target.startsWith("//") ? target : "/dashboard";
+      if (signedOut) {
+        // the server kept no session for this device: say so and ask for the new password (#298)
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops every cached query of the dead session
+        window.location.assign(`/login?next=${encodeURIComponent(to)}&reason=password`);
+        return;
+      }
       queryClient.setQueryData<{ force_password_reset?: boolean } | undefined>(["me", "full"], (me) => (me ? { ...me, force_password_reset: false } : me));
       void queryClient.invalidateQueries({ queryKey: ["me"] });
       toast.success(t("glass.auth.changed"));
-      const target = params.get("next");
-      router.replace(target && target.startsWith("/") && !target.startsWith("//") ? target : "/dashboard");
+      router.replace(to);
       router.refresh();
     } catch (e) {
       if (mfaErrorCode(e) === "password_too_short") {
         const need = refusalBody(e)?.min_length;
         if (typeof need === "number") setRefusedMin(need);
         setError(t("auth.setPassword.short", { n: typeof need === "number" ? need : min }));
-      } else setError(e instanceof HttpError && e.status === 400 ? t("glass.auth.changeRejected") : t("glass.auth.changeFailed"));
+      } else if (mfaErrorCode(e)?.startsWith("password_") && mfaErrorText(e, locale)) setError(mfaErrorText(e, locale)); // #293
+      else setError(e instanceof HttpError && e.status === 400 ? t("glass.auth.changeRejected") : t("glass.auth.changeFailed"));
     } finally {
       setBusy(false);
     }
@@ -98,6 +119,10 @@ export function ChangePasswordForm() {
           {busy ? <Loader2 className="animate-spin" /> : null} {t("glass.auth.changeSubmit")}
         </Button>
       </form>
+      {/* #307: this page has no shell, so no user menu: the only way out was the browser */}
+      <Button type="button" variant="ghost" size="lg" className="mt-2 w-full" disabled={!hydrated} busy={leaving} onClick={() => void leave()} data-testid="change-password-sign-out">
+        {t("nav.logout")}
+      </Button>
     </AuthCard>
   );
 }

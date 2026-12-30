@@ -43,9 +43,10 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { useReduce } from "@/lib/motion";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
-import { conflictAlternatives, groupInbox, groupSpan, isOpen, openDates, pickAsked, requestSlots, type DecideAlternative } from "./approvals-model";
+import { conflictAlternatives, groupInbox, groupSpan, isOpen, openDates, periodCodes, pickAsked, requestSlots, rivalRows, type DecideAlternative } from "./approvals-model";
+import { OtherRooms } from "./other-rooms";
 import { RejectDialog, type RejectReason } from "./reject-dialog";
-import { GroupSlotLine, RequestReason, RequestTimeline, SlotLine, StatusPill } from "./request-parts";
+import { GroupSlotLine, RequestReason, RequestTimeline, SlotLine, STATUS_KEY, StatusPill } from "./request-parts";
 
 type Box = "open" | "decided";
 
@@ -308,22 +309,22 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
   const openSiblings = siblings.filter(isOpen);
   const [groupBusy, setGroupBusy] = useState<"approve" | "reject" | null>(null);
   // the reject dialog: this period, the whole submission, or "reject and suggest" another room
-  const [rejecting, setRejecting] = useState<{ scope: "one" | "group"; alternative?: NonNullable<DecideIn["alternative"]>; suggestion?: string } | null>(pendingKey === "d" ? { scope: "one" } : null);
+  const [rejecting, setRejecting] = useState<{ scope: "one" | "group"; alternative?: NonNullable<DecideIn["alternative"]>; suggestion?: string; date?: string } | null>(pendingKey === "d" ? { scope: "one" } : null);
   const [rejectError, setRejectError] = useState<string | null>(null);
   const askReject = (scope: "one" | "group", alternative?: NonNullable<DecideIn["alternative"]>, suggestion?: string) => {
     setRejectError(null);
     setRejecting({ scope, alternative, suggestion });
   };
-  const decideAll = async (decision: "approve" | "reject", reason?: RejectReason) => {
+  const decideAll = async (decision: "approve" | "reject", reason?: RejectReason, alternative?: NonNullable<DecideIn["alternative"]>, name?: string) => {
     const gid = r?.group_id;
     if (!gid || groupBusy || !ready) return;
     setGroupBusy(decision);
     setError(null);
     try {
-      const body = decision === "reject" ? { decision, reason: reason?.reason ?? null, reason_code: reason?.reason_code ?? null } : { decision, note: note.trim() || null };
+      const body = { ...(decision === "reject" ? { decision, reason: reason?.reason ?? null, reason_code: reason?.reason_code ?? null } : { decision, note: note.trim() || null }), ...(alternative ? { alternative } : {}) };
       await wave1.approvals.decideGroup(gid, body);
       await Promise.all(APPROVAL_KEYS.map((k) => qc.invalidateQueries({ queryKey: k })));
-      toast.success(t(decision === "approve" ? "wave1.approvals.groupApproved" : "wave1.approvals.groupRejected", { n: openSiblings.length, room: r?.room_name ?? "", when: whenOf(openSiblings) }));
+      toast.success(t(decision === "approve" ? "wave1.approvals.groupApproved" : "wave1.approvals.groupRejected", { n: openSiblings.length, room: (decision === "approve" ? name : null) ?? r?.room_name ?? "", when: whenOf(openSiblings) }));
       setRejecting(null);
       onDone(r!.id);
     } catch (e) {
@@ -364,6 +365,24 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
         await Promise.all(APPROVAL_KEYS.map((k) => qc.invalidateQueries({ queryKey: k })));
       }
       setError({ text: errorText(err, locale), alternatives: err.status === 409 ? conflictAlternatives(err.data) : [] });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** W3E-17: refuse one date of a series; the drawer stays open, the other dates still wait */
+  const refuseDate = async (date: string, reason: RejectReason) => {
+    if (!r || busy || !ready) return;
+    setBusy("reject");
+    try {
+      await wave1.approvals.decide(r.id, { decision: "reject", reason: reason.reason, reason_code: reason.reason_code, instances: [date] });
+      setInstances((cur) => (cur ? new Set([...cur].filter((d) => d !== date)) : cur));
+      await Promise.all(APPROVAL_KEYS.map((k) => qc.invalidateQueries({ queryKey: k })));
+      toast.success(t("wave1.approvals.rejected", { room: r.room_name ?? "", when: fmt.short(date) }));
+      setRejecting(null);
+      focusAfter(["[data-testid=approval-instances] input, [data-testid=approval-instances] [role=checkbox]", "[data-approval-title]"]);
+    } catch (e) {
+      setRejectError(errorText(wave1Error(e), locale));
     } finally {
       setBusy(null);
     }
@@ -432,6 +451,9 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
   if (!r) return <Alert tone="error" className="m-5">{req.error ? errorText(wave1Error(req.error), locale) : t("crbs.errors.not_found")}</Alert>;
   const { dates, first } = requestSlots(r);
   const head = first?.headcount;
+  const rivals = rivalRows(r.competing_requests);
+  // the whole submission's periods are marked in the room's day
+  const asked = (siblings.length ? groupSpan(siblings) : null) ?? (first ? { start: first.start_period, end: first.end_period } : null);
   // the whole-submission actions: in the group bar on desktop, in the sticky footer on phones (T-R2-12, R2-S-05:
   // the primary "N saatin hepsini onayla" sat at y 318 inside the scrolling body, outside MOBILE.md M-05's bottom 40 %)
   const groupActions = (
@@ -464,11 +486,11 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
             <div className="flex flex-wrap gap-1.5">
               {siblings.map((s) => {
                 const sb = s.bookings[0];
-                const label = sb ? (sb.start_period === sb.end_period ? `P${sb.start_period}` : `P${sb.start_period}–P${sb.end_period}`) : `#${s.id}`;
+                const label = sb ? periodCodes(sb.start_period, sb.end_period) : `#${s.id}`;
                 return (
                   <Button key={s.id} size="xs" className={SIBLING_CHIP_CLASS} variant={s.id === r.id ? "default" : "outline"} aria-current={s.id === r.id ? "true" : undefined} onClick={() => onSwitch(s.id)} data-testid={`approval-sibling-${s.id}`}>
                     {label}
-                    {isOpen(s) ? null : <span className="sr-only">, {s.status}</span>}
+                    {isOpen(s) ? null : <span className="sr-only">, {STATUS_KEY[s.status] ? t(STATUS_KEY[s.status]!) : s.status}</span>}
                   </Button>
                 );
               })}
@@ -512,23 +534,39 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
           {r.expires_at && open ? (
             <>
               <dt className="text-label-3">{t("wave1.approvals.expiresAt")}</dt>
-              <dd className="text-label-1 tabular-nums">{fmt.dateTime(r.expires_at)}</dd>
+              <dd className="text-label-1 tabular-nums">{fmt.wallTime(r.expires_at)}</dd>
             </>
           ) : null}
         </dl>
 
-        {first ? <RoomDayStrip roomId={r.room_id} date={first.date} termId={r.term_id ?? undefined} start={first.start_period} end={first.end_period} /> : null}
+        {first ? <RoomDayStrip roomId={r.room_id} date={first.date} termId={r.term_id ?? undefined} start={asked!.start} end={asked!.end} /> : null}
 
-        {r.competing.length ? (
-          <Alert tone="warning" title={t("wave1.approvals.competingTitle", { n: r.competing.length })}>
-            <span className="flex flex-wrap items-center gap-2">
-              {t("wave1.approvals.competingBody")}
-              {r.competing.map((c) => (
-                <Button key={c} size="sm" variant="outline" onClick={() => onSwitch(c)} data-testid={`competing-${c}`}>
-                  #{c}
-                </Button>
+        {rivals.length ? (
+          <Alert tone="warning" title={t("wave1.approvals.competingTitle", { n: rivals.length })} testId="approval-competing">
+            {t("wave1.approvals.competingBody")}
+            {/* #315: who asks, for what and when; "#6" said nothing */}
+            <ul className="mt-2 flex flex-col gap-2">
+              {rivals.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block type-callout font-medium text-label-1">{c.name ?? "—"}</span>
+                    {c.notes ? <span className="block type-footnote text-label-1">{c.notes}</span> : null}
+                    <span className="block type-footnote text-label-2 tabular-nums">
+                      {[
+                        c.span ? `${fmt.weekday(c.span.date)} ${c.span.periods}` : null,
+                        c.dates > 1 ? t("wave1.approvals.moreDates", { n: c.dates - 1 }) : null,
+                        c.askedAt ? t("approvals.competing.asked", { when: fmt.dateTime(c.askedAt) }) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </span>
+                  <Button size="sm" variant="outline" className="shrink-0 pointer-coarse:h-11 pointer-coarse:min-w-11" onClick={() => onSwitch(c.id)} aria-label={t("approvals.competing.openNamed", { name: c.name ?? `#${c.id}` })} data-testid={`competing-${c.id}`}>
+                    {t("approvals.competing.open")}
+                  </Button>
+                </li>
               ))}
-            </span>
+            </ul>
           </Alert>
         ) : null}
 
@@ -538,7 +576,8 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
             <p className="type-footnote text-label-2">{t("wave1.approvals.instancesHint", { n: chosen.size, of: pending.length })}</p>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
               {pending.map((d) => (
-                <label key={d} className="flex items-center gap-2 type-callout text-label-1 tabular-nums">
+                <div key={d} className="flex items-center justify-between gap-1">
+                <label className="flex min-h-11 min-w-0 items-center gap-2 type-callout text-label-1 tabular-nums pointer-fine:min-h-8">
                   <Checkbox
                     checked={chosen.has(d)}
                     onCheckedChange={(v) => {
@@ -550,6 +589,21 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
                   />
                   {fmt.short(d)}
                 </label>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  className="text-status-infeasible-fg pointer-coarse:size-11"
+                  aria-label={t("wave1.approvals.rejectDate", { date: fmt.short(d) })}
+                  title={t("wave1.approvals.rejectDate", { date: fmt.short(d) })}
+                  onClick={() => {
+                    setRejectError(null);
+                    setRejecting({ scope: "one", date: d });
+                  }}
+                  data-testid={`approval-reject-${d}`}
+                >
+                  <XCircle aria-hidden />
+                </Button>
+                </div>
               ))}
             </div>
           </fieldset>
@@ -566,7 +620,16 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
           <RequestTimeline req={r} fmt={fmt} />
         </section>
 
-        {open && picking && first ? <OtherRooms req={r} busy={busy} onApprove={(alt) => void decide("approve", alt)} onSuggest={(alt, name) => askReject("one", alt, name)} /> : null}
+        {open && picking && first ? (
+          <OtherRooms
+            requestId={r.id}
+            periods={periodCodes(first.start_period, first.end_period)}
+            open={openSiblings.length || 1}
+            busy={busy !== null || groupBusy !== null}
+            onApprove={(room, scope) => (scope === "group" ? void decideAll("approve", undefined, { room_id: room.room_id }, room.name) : void decide("approve", { room_id: room.room_id, date: first.date, start_period: first.start_period, end_period: first.end_period }))}
+            onSuggest={(room, scope) => askReject(scope, scope === "group" ? { room_id: room.room_id } : { room_id: room.room_id, date: first.date, start_period: first.start_period, end_period: first.end_period }, room.name)}
+          />
+        ) : null}
 
         {open ? (
           <label className="flex flex-col gap-1.5 type-footnote font-medium text-label-2">
@@ -600,15 +663,16 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
       {open ? (
         <SheetFooter className="hairline-t flex-row flex-wrap items-center justify-end gap-2 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" data-testid="approval-footer">
           {openSiblings.length > 1 && phone ? groupActions : null}
-          <Button variant="ghost" className="mr-auto" onClick={() => setPicking((p) => !p)} aria-pressed={picking} aria-keyshortcuts="R" data-testid="approval-other-room">
+          {/* #320: on a phone the side question has its own row, so Reject and Approve always share one */}
+          <Button variant="ghost" className={phone ? "order-first w-full" : "mr-auto"} onClick={() => setPicking((p) => !p)} aria-pressed={picking} aria-keyshortcuts="R" data-testid="approval-other-room">
             <DoorOpen aria-hidden />
             {t("wave1.approvals.otherRoom")}
           </Button>
-          <Button variant="outline" className="text-status-infeasible-fg" {...gate(busy === "reject", !!busy)} onClick={() => askReject("one")} aria-keyshortcuts="D" data-testid="approval-reject">
+          <Button variant="outline" className={cn("text-status-infeasible-fg", phone && "min-w-0 flex-1")} {...gate(busy === "reject", !!busy)} onClick={() => askReject("one")} aria-keyshortcuts="D" data-testid="approval-reject">
             <BusyLabel busy={busy === "reject"} label={t("busy.rejecting")} icon={<XCircle aria-hidden />}>
             {t("wave1.approvals.reject")}</BusyLabel>
           </Button>
-          <Button {...gate(busy === "approve", !!busy)} onClick={() => void decide("approve")} aria-keyshortcuts="A" data-testid="approval-approve">
+          <Button className={cn(phone && "min-w-0 flex-1")} {...gate(busy === "approve", !!busy)} onClick={() => void decide("approve")} aria-keyshortcuts="A" data-testid="approval-approve">
             <BusyLabel busy={busy === "approve"} label={t("busy.approving")} icon={<CheckCircle2 aria-hidden />}>
             {pending.length > 1 && chosen.size < pending.length ? t("wave1.approvals.approveN", { n: chosen.size }) : t("wave1.approvals.approve")}</BusyLabel>
           </Button>
@@ -620,12 +684,14 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
         room={r.room_name ?? ""}
         count={rejecting?.scope === "group" ? openSiblings.length : 1}
         suggestion={rejecting?.suggestion ?? null}
+        date={rejecting?.date ? fmt.short(rejecting.date) : null}
         initialText={note}
         busy={rejecting?.scope === "group" ? groupBusy === "reject" : busy === "reject"}
         error={rejectError}
         onConfirm={(reason) => {
           setRejectError(null);
-          if (rejecting?.scope === "group") void decideAll("reject", reason);
+          if (rejecting?.scope === "group") void decideAll("reject", reason, rejecting.alternative);
+          else if (rejecting?.date) void refuseDate(rejecting.date, reason);
           else void decide("reject", rejecting?.alternative, reason);
         }}
       />
@@ -642,13 +708,25 @@ function RoomDayStrip({ roomId, date, termId, start, end }: { roomId: number; da
   const grid = useQuery({ queryKey: crbsKeys.grid(q), queryFn: () => crbs.bookings.grid(q), enabled: info.isSuccess, retry: false, staleTime: 30_000 });
   const periods = useMemo(() => new Map((grid.data?.periods ?? []).map((p) => [p.id, p])), [grid.data]);
   const day = grid.data ? roomDay(grid.data, roomId, date) : [];
+  // #320: the strip opens on the requested periods (at 390 px P3 was cut off at the edge)
+  const strip = useRef<HTMLUListElement>(null);
+  const cells = day.length;
+  useEffect(() => {
+    const list = strip.current;
+    const marked = list?.querySelectorAll<HTMLElement>("[aria-current]");
+    const from = marked?.[0];
+    const to = marked?.[marked.length - 1];
+    if (!list || !from || !to) return;
+    const width = to.offsetLeft + to.offsetWidth - from.offsetLeft;
+    list.scrollLeft = Math.max(0, from.offsetLeft - Math.max(8, (list.clientWidth - width) / 2));
+  }, [cells, date, roomId, start, end]);
   if (!day.length) return null;
   return (
     <section aria-labelledby="req-day" className="flex flex-col gap-2">
       <h3 id="req-day" className="type-headline text-label-1">
         {t("wave1.approvals.roomDay", { date: fmt.weekday(date) })}
       </h3>
-      <ul className="flex gap-1 overflow-x-auto pb-1" data-testid="approval-room-day">
+      <ul ref={strip} className="relative flex gap-1 overflow-x-auto pb-1" data-testid="approval-room-day">
         {day.map((s) => {
           const p = periods.get(s.period_id);
           const asked = !!p && p.start_period >= start && p.end_period <= end;
@@ -669,54 +747,6 @@ function RoomDayStrip({ roomId, date, termId, start, end }: { roomId: number; da
           );
         })}
       </ul>
-    </section>
-  );
-}
-
-/** Free rooms for the same date and periods (T1, the reservation panel's finder call). */
-function OtherRooms({ req, busy, onApprove, onSuggest }: { req: ApprovalRequest; busy: string | null; onApprove: (alt: NonNullable<DecideIn["alternative"]>) => void; onSuggest: (alt: NonNullable<DecideIn["alternative"]>, name: string) => void }) {
-  const { t, locale } = useI18n();
-  const { first } = requestSlots(req);
-  const find = useQuery({
-    queryKey: ["crbs", "find", "approval", req.id],
-    queryFn: () => crbs.rooms.find({ date: first!.date, start: first!.start_period, end: first!.end_period, headcount: first!.headcount ?? undefined, term_id: req.term_id ?? undefined, include_busy: false, include_requestable: true, flex: { periods: 0 }, limit: 20 }),
-    enabled: !!first,
-    retry: false,
-  });
-  const rooms = (find.data?.results ?? []).filter((x) => x.room_id !== req.room_id && (x.status === "free" || x.status === "requestable"));
-  return (
-    <section aria-labelledby="req-other" className="flex flex-col gap-2" data-testid="approval-other-rooms">
-      <h3 id="req-other" className="type-headline text-label-1">
-        {t("wave1.approvals.otherRoomTitle")}
-      </h3>
-      <p className="type-footnote text-label-2">{t("wave1.approvals.otherRoomLead")}</p>
-      {find.isLoading ? (
-        <Loading />
-      ) : find.isError ? (
-        <Alert tone="error">{errorText(wave1Error(find.error), locale)}</Alert>
-      ) : rooms.length === 0 ? (
-        <p className="type-callout text-label-2">{t("wave1.approvals.otherRoomNone")}</p>
-      ) : (
-        <ul className="flex flex-col overflow-hidden rounded-xl bg-fill-2">
-          {rooms.slice(0, 8).map((x) => {
-            const alt = { room_id: x.room_id, date: first?.date, start_period: x.start_period, end_period: x.end_period };
-            return (
-              <li key={x.room_id} className="flex flex-wrap items-center gap-2 px-3 py-2 hairline-b last:shadow-none" data-testid={`other-room-${x.code}`}>
-                <span className="min-w-0 flex-1">
-                  <span className="block type-callout font-medium text-label-1">{x.name}</span>
-                  <span className="block truncate type-footnote text-label-2">{pickLang(x.reason, locale) || (x.capacity ? t("crbs.grid.seats", { n: x.capacity }) : "")}</span>
-                </span>
-                <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => onSuggest(alt, x.name)} data-testid={`suggest-${x.code}`}>
-                  {t("wave1.approvals.rejectSuggest")}
-                </Button>
-                <Button size="sm" variant="outline" disabled={!!busy} onClick={() => onApprove(alt)} data-testid={`approve-in-${x.code}`}>
-                  {t("wave1.approvals.approveIn")}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
     </section>
   );
 }

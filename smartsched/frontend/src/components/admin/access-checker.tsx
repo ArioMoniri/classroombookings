@@ -1,16 +1,17 @@
 "use client";
 /**
- * /admin/access (CRBS `setup/Access_checker`): one user in one room, each booking permission and its source.
+ * /admin/access (CRBS `setup/Access_checker`): one user in one room: the answer in one sentence with its reason (#239), then
+ * each booking permission and its source. Only active accounts are offered; the rooms are in alphabetical order.
  * `?user=<id>&room=<id>` preselect either side (CRBS `access_checker/user/<id>` and `/room/<id>`), so the user
  * and room admin rows can open it (UI gap audit #15); the URL follows the pickers, so a result can be shared.
  */
 import { useQuery } from "@tanstack/react-query";
-import { Check, Minus } from "lucide-react";
+import { Ban, Check, Clock, Minus } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { crbs, crbsError, useUserSearch } from "@/lib/api/crbs";
+import { crbs, crbsError, useUserSearch, type AccessCheck } from "@/lib/api/crbs";
 import { useI18n } from "@/lib/i18n/provider";
 import { roleLabel } from "@/lib/i18n/roles";
 import type { MessageKey } from "@/lib/i18n";
@@ -19,8 +20,27 @@ import { usePermissions } from "@/lib/permissions";
 import { Alert, Field, Loading, PageTitle, SelectField } from "./kit";
 import { permLabel } from "./roles-admin";
 
-export function AccessChecker() {
+const REASONS = ["role", "acl", "rule", "mode", "request", "inactive", "view", "group", "not_bookable", "faculty", "permission", "no_approver"] as const;
+
+const personName = (u: { displayname?: string | null; username?: string | null; email?: string | null } | undefined) => u?.displayname || u?.username || u?.email || null;
+
+/** The question's answer first: "Evet: …", "Onay gerekir: …" or "Hayır: …", and why. */
+function Verdict({ verdict, who, room }: { verdict: NonNullable<AccessCheck["verdict"]>; who: string; room: string }) {
   const { t } = useI18n();
+  const reason = REASONS.find((r) => r === verdict.reason);
+  return (
+    <div role="status" className="flex items-start gap-2" data-testid="access-verdict" data-answer={verdict.answer}>
+      {verdict.answer === "yes" ? <Check className="mt-0.5 size-5 shrink-0 text-status-feasible-fg" aria-hidden /> : verdict.answer === "approval" ? <Clock className="mt-0.5 size-5 shrink-0 text-status-warning-fg" aria-hidden /> : <Ban className="mt-0.5 size-5 shrink-0 text-status-infeasible-fg" aria-hidden />}
+      <div>
+        <p className="type-headline text-label-1">{t(`crbs.access.answer.${verdict.answer}`, { who, room })}</p>
+        {reason ? <p className="type-callout text-label-2">{t(`crbs.access.reason.${reason}`, { rule: verdict.rule ?? "" })}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+export function AccessChecker() {
+  const { t, locale } = useI18n();
   const { can } = usePermissions();
   const [q, setQ] = useState("");
   const params = useSearchParams();
@@ -37,14 +57,15 @@ export function AccessChecker() {
   };
   const setUserId = (v: string) => (setUserIdState(v), sync(v, roomId));
   const setRoomId = (v: string) => (setRoomIdState(v), sync(userId, v));
-  const users = useUserSearch({ q: q || undefined, limit: 50, sort: "username" }, can("setup.users"));
+  const users = useUserSearch({ q: q || undefined, limit: 50, sort: "username", enabled: true }, can("setup.users"));
   // a deep-linked user may not be in the first 50 search results: load it so the picker can show it
   const picked = useQuery({ queryKey: ["crbs", "user", userId], queryFn: () => crbs.users.get(Number(userId)), enabled: !!userId && can("setup.users"), retry: false });
   const userOptions = [...(users.data?.items ?? [])];
   if (picked.data && !userOptions.some((u) => u.id === picked.data.id)) userOptions.unshift(picked.data);
   const rooms = useQuery({ queryKey: ["crbs", "admin-rooms"], queryFn: () => crbs.roomAdmin.rooms(), enabled: can("setup.rooms"), retry: false });
   const roomsLite = useQuery({ queryKey: ["crbs", "booking-rooms"], queryFn: () => crbs.bookings.rooms(), enabled: !can("setup.rooms"), retry: false });
-  const roomList = rooms.data?.map((r) => ({ id: r.id, name: r.display_name })) ?? roomsLite.data?.map((r) => ({ id: r.id, name: r.name })) ?? [];
+  const roomList = (rooms.data?.map((r) => ({ id: r.id, name: r.display_name })) ?? roomsLite.data?.map((r) => ({ id: r.id, name: r.name })) ?? []).sort((a, b) => a.name.localeCompare(b.name, locale, { numeric: true }));
+  const nobody = !!q.trim() && users.isSuccess && !users.isPlaceholderData && users.data.items.length === 0;
   const check = useQuery({
     queryKey: ["crbs", "access-check", userId, roomId],
     queryFn: () => crbs.bookingAdmin.accessCheck(Number(userId), Number(roomId)),
@@ -57,7 +78,10 @@ export function AccessChecker() {
       <div className="grid gap-3 sm:grid-cols-3" data-tour="admin-access-rules">
         {can("setup.users") ? (
           <Field label={t("crbs.access.find")} htmlFor="ac-q">
-            <Input id="ac-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("crbs.users.searchHint")} />
+            <Input id="ac-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("crbs.users.searchHint")} aria-describedby={nobody ? "ac-q-empty" : undefined} />
+            <p id="ac-q-empty" role="status" className="type-footnote text-label-2 empty:hidden" data-testid="access-no-match">
+              {nobody ? t("crbs.access.noMatch", { q: q.trim() }) : null}
+            </p>
           </Field>
         ) : null}
         <Field label={t("crbs.access.user")} htmlFor="ac-user">
@@ -89,13 +113,15 @@ export function AccessChecker() {
       {check.isError ? <Alert tone="error">{bookingErrorMessage(crbsError(check.error), t)}</Alert> : null}
       {check.data ? (
         <Card className="gap-3 px-4" data-testid="access-result">
+          {check.data.verdict ? <Verdict verdict={check.data.verdict} who={personName(userOptions.find((u) => String(u.id) === userId)) ?? `#${userId}`} room={roomList.find((r) => String(r.id) === roomId)?.name ?? `#${roomId}`} /> : null}
           <p className="type-callout text-label-2">
-            {t("crbs.access.role", { role: check.data.role ?? t("crbs.users.noRole") })}
+            {t("crbs.access.role", { role: check.data.role_label?.[locale === "tr" ? "tr" : "en"] ?? check.data.role ?? t("crbs.users.noRole") })}
             {!check.data.room_bookable ? ` · ${t("crbs.rooms.notBookable")}` : ""}
           </p>
+          <h2 className="type-headline text-label-1">{t("crbs.access.details")}</h2>
           {Object.entries(check.data.effective).map(([group, perms]) => (
             <section key={group}>
-              <h3 className="mb-1 type-headline text-label-1">{t(`crbs.perm.group.${group}` as MessageKey)}</h3>
+              <h3 className="mb-1 type-callout font-medium text-label-1">{t(`crbs.perm.group.${group}` as MessageKey)}</h3>
               <ul className="flex flex-col">
                 {Object.entries(perms).map(([name, on]) => {
                   const src = check.data.from_role.includes(name) ? "role" : check.data.from_acl.includes(name) ? "acl" : null;

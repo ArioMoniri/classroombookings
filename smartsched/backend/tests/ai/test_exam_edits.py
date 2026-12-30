@@ -129,3 +129,33 @@ async def test_room_count_only_edit_is_re_solved(session, seed, fake_sdk):
     await session.refresh(child)
     assert child.hard_score == 100
     assert ex_id in child.stats["ai"]["freed_event_ids"]  # the exam event was re-placed by the repair
+
+
+async def test_another_room_for_an_exam_of_an_imported_board(session, seed, fake_sdk):
+    """#329: the board has a row per period. Another room keeps the exam's hours, so the university's time stands."""
+    run_id, ex_id, aid = await _exam_run(session, seed)
+    first = await session.get(Assignment, aid)
+    first.origin, first.end_period = "IMPORT", 2
+    (await session.get(ExamRequest, ex_id)).enrolment = 35  # fits C 301
+    copied = {c: getattr(first, c) for c in ("run_id", "exam_request_id", "weeks", "day", "date", "room_ids", "origin")}
+    session.add_all([Assignment(**copied, start_period=p, end_period=p) for p in (3, 4)])
+    second = {**copied, "room_ids": [seed.rooms["A206"]]}  # and a second room
+    session.add_all([Assignment(**second, start_period=p, end_period=p) for p in (2, 3, 4)])
+    await session.commit()
+    move = {
+        "assignment_id": aid,
+        "day": 0,
+        "start_period": 0,
+        "end_period": 0,
+        "room_codes": ["C 301"],
+        "weeks": [],
+        "update_request": False,
+    }
+    fake_sdk.script = [tool("move_event", {**move, "reason": "x"}), text("Öneriyorum.")]
+    out = await handle_chat(session, run_id, "C 301 olsun", "tr", client=AIClient("sk-ant-test", "claude-opus-5-5"))
+    res = await apply_diff(session, run_id, diff_id=out.proposed_diff.id, enqueue=False)
+    assert not res.rejected, res
+    rows = (await session.execute(select(Assignment).where(Assignment.run_id == res.child_run_id))).scalars().all()
+    assert [(a.exam_request_id, a.start_period, a.end_period, a.room_ids) for a in rows] == [
+        (ex_id, 2, 4, [seed.rooms["C301"]])
+    ]

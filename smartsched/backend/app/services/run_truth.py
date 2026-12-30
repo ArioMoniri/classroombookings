@@ -19,6 +19,7 @@ planner-level check (``planner_check``, the independent validator of the stored 
   the pool ...). They are not "no rule broken": the verdict names them;
 * ``verdict``: ``broken`` (a hard rule is broken), ``exceptions`` (every hard rule held except the listed accepted
   exceptions), ``clean`` (nothing to list), ``none`` (no timetable);
+* ``unexplained``: the unplaced classes no diagnosis of the run names (0 for every run the product makes);
 * ``headline``: the one TR / EN sentence every surface shows;
 * ``unplaced_list`` / ``unplaced_count`` (round-2 T-R2-26): every unplaced class by name, so the report's list is
   never shorter than its count; each ``broken`` entry carries ``message_tr`` (round-2 T-R2-30, R2-M-18).
@@ -32,6 +33,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import ScheduleRun
+from app.services.tr_grammar import exam_words
 
 #: statuses with a stored timetable the verdict talks about
 WITH_TIMETABLE = frozenset({"OPTIMAL", "FEASIBLE", "FEASIBLE_PARTIAL", "TIMEOUT"})
@@ -64,6 +66,19 @@ CAUSE_LABELS: dict[str, dict[str, str]] = {
         "en": "no enrolment given; a fallback size was used",
     },
 }
+#: the planner's room of an exam is measured by its exam seats (FL-R14-ADM-002)
+_EXAM_D1 = {
+    "tr": "planlayıcının kilitlediği dersliğin sınav kapasitesi yetmiyor ya da özelliği eksik "
+    "(planlama listesindeki seçim korundu)",
+    "en": "the planner's locked room has too few exam seats or lacks a feature (kept as the planning list says)",
+}
+
+
+def _cause_label(cause: str, *, exam: bool) -> dict[str, str]:
+    label = CAUSE_LABELS.get(cause, {"tr": cause, "en": cause})
+    return label if not exam else _EXAM_D1 if cause == "D1" else exam_words(label)
+
+
 RULE_EXCEPTIONS: tuple[str, ...] = ("D1", "D2", "week_split", "outside_pool", "manual")
 
 
@@ -191,7 +206,12 @@ def _unplaced_list(check: Any, stats: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def headline(truth: dict[str, Any]) -> dict[str, str]:
-    """The run's one sentence from its truth (card, report, summary, run list)."""
+    """The run's one sentence from its truth (card, report, summary, run list); a run of exams counts exams."""
+    text = _headline(truth)
+    return exam_words(text) if truth.get("exam") else text
+
+
+def _headline(truth: dict[str, Any]) -> dict[str, str]:
     verdict = truth["verdict"]
     placed, total = truth.get("placed"), truth.get("total")
     if verdict == "none":
@@ -204,6 +224,12 @@ def headline(truth: dict[str, Any]) -> dict[str, str]:
     else:
         n = total or placed or 0
         lead = {"tr": f"Bütün dersler yerleşti ({_n(n, 'tr')})", "en": f"Every class placed ({_n(n, 'en')})"}
+    silent = int(truth.get("unexplained") or 0)
+    if silent:  # FL-R13-ADM-002: a class that is neither placed nor explained is said first, never "no rule broken"
+        lead = {
+            "tr": f"{lead['tr']} · {_n(silent, 'tr')} dersin yerleşmeme nedeni yazılmamış",
+            "en": f"{lead['en']} · no reason recorded for {_n(silent, 'en')} class{'' if silent == 1 else 'es'}",
+        }
     if verdict == "broken":
         b = truth["broken_count"]
         forced = sum(1 for x in truth["broken"] if x.get("explained"))
@@ -248,6 +274,7 @@ def build(run: ScheduleRun, check: Any, *, status: str | None = None) -> dict[st
     if status not in WITH_TIMETABLE:
         out: dict[str, Any] = {
             "source": "planner_check",
+            "exam": run.kind == "EXAM",
             "verdict": "none",
             "placed": placed_i,
             "total": total_i,
@@ -287,7 +314,7 @@ def build(run: ScheduleRun, check: Any, *, status: str | None = None) -> dict[st
             "classes": len(by_cause[c]),
             "findings": findings_by_cause[c],
             "rule": c in RULE_EXCEPTIONS,
-            "label": CAUSE_LABELS.get(c, {"tr": c, "en": c}),
+            "label": _cause_label(c, exam=run.kind == "EXAM"),
         }
         for c in (*RULE_EXCEPTIONS, "missing_enrolment")
         if c in by_cause
@@ -299,8 +326,10 @@ def build(run: ScheduleRun, check: Any, *, status: str | None = None) -> dict[st
     # R2-M-18: every broken-rule sentence in Turkish too (the English one stays for the API / audit)
     broken = [{**b, "message_tr": message_tr(str(b.get("message") or ""))} for b in broken]
     unplaced_list = _unplaced_list(check, stats)
+    silent = {int(r) for f in check.findings if f.rule == "unplaced" and not f.reported for r in f.request_ids}
     out = {
         "source": "planner_check",
+        "exam": run.kind == "EXAM",
         "placed": placed_i,
         "total": total_i,
         # decision 2026-10-19 (owner: "the KPI and the list agree the way a planner expects"): Yerleşmeyen counts the
@@ -316,6 +345,7 @@ def build(run: ScheduleRun, check: Any, *, status: str | None = None) -> dict[st
         "exceptions_total": rule_exc,
         "unplaced_list": unplaced_list,
         "unplaced_count": len(unplaced_list),
+        "unexplained": sum(1 for u in unplaced_list if silent & set(u["request_ids"])),
         "forced_overrides": len(publish_guard.overrides(run)),
         "verdict": "broken" if broken else ("exceptions" if rule_exc else "clean"),
     }

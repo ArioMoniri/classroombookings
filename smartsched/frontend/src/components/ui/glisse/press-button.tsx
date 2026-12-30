@@ -6,8 +6,17 @@ import * as React from "react"
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 
 import { pressProps, type PressFeel } from "@/components/ui/glisse/press"
+import { usePressOnce } from "@/components/ui/press-once"
 import "@/components/ui/glisse/controls.css"
 
-export function PressButton({ onPointerDown, onKeyDown, "data-press": feel = "light", ...props }: ButtonPrimitive.Props & { "data-press"?: PressFeel }) {
-  return <ButtonPrimitive data-press={feel} {...props} {...pressProps(feel, { onPointerDown, onKeyDown })} />
+/** `once`: the button starts work, so the second click of a double press is dropped (press-once.ts). */
+export function PressButton({ onPointerDown, onKeyDown, "data-press": feel = "light", once, onClickCapture, ...props }: ButtonPrimitive.Props & { "data-press"?: PressFeel; once?: boolean }) {
+  const pressOnce = usePressOnce()
+  const capture: typeof onClickCapture = once
+    ? (e) => {
+        pressOnce(e)
+        if (!e.isPropagationStopped()) onClickCapture?.(e)
+      }
+    : onClickCapture
+  return <ButtonPrimitive data-press={feel} {...props} onClickCapture={capture} {...pressProps(feel, { onPointerDown, onKeyDown })} />
 }

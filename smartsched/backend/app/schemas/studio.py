@@ -27,6 +27,8 @@ class Pin(BaseModel):
     required_tags: list[str] | None = Field(default=None, max_length=8)  # replaces the class's room tags
     size: int | None = Field(default=None, ge=0, le=5000)  # seats to plan for
     max_rooms: int | None = Field(default=None, ge=1, le=10)  # exams: rooms the sitting may split into
+    # why an administrator keeps the class in a room that is too small (#76); travels with the run's snapshot
+    reason: str | None = Field(default=None, max_length=1000)
 
 
 class RuleOverride(BaseModel):
@@ -105,6 +107,7 @@ class ClassRow(BaseModel):
     days: list[int] = []
     start_period: int | None = None
     end_period: int | None = None
+    duration_periods: int | None = None  # set with no start_period: the solver chooses the time
     time_label: str | None = None  # "13:30-15:50"
     date: dt.date | None = None  # exams
     weeks: list[int] = []
@@ -119,6 +122,7 @@ class ClassRow(BaseModel):
     definitive_room_ids: list[int] = []
     definitive_room_codes: list[str] = []
     requested_room_count: int | None = None  # exams
+    requested_venue_text: str | None = None  # exams: the venue cell as written in the list
     status: str
     locked: bool = False
     instructors: list[str] = []
@@ -148,6 +152,8 @@ class MeetingPatch(BaseModel):
     flexible_day: bool | None = None
     start_period: int | None = Field(default=None, ge=1, le=18)
     end_period: int | None = Field(default=None, ge=1, le=18)
+    #: a length without a start: the solver chooses the time (``start_period`` / ``end_period`` are cleared)
+    duration_periods: int | None = Field(default=None, ge=1, le=18)
     weeks: list[int] | None = None
     requested_room_ids: list[int] | None = None
     requested_building: str | None = None
@@ -187,6 +193,7 @@ class BulkEditOut(BaseModel):
 
 
 class RevertIn(BaseModel):
+    kind: Literal["COURSE", "EXAM"] = "COURSE"  # what the ids are: meeting requests or exam requests
     fields: list[str] | None = None  # None = every changed field
 
 
@@ -229,12 +236,14 @@ class PrecheckOut(BaseModel):
     estimate_s: dict[str, Any]
     summary: Text2
     duration_s: float
+    #: the data the check ran on (same key in the summary: different = classes, rooms or rules changed since)
+    data_version: str = ""
 
 
 class FixIn(BaseModel):
     item_id: str = Field(max_length=200)
     option: str = Field(max_length=100)
-    #: draft version the fix was chosen on (or the ``If-Match`` header); a stale one answers 409
+    #: draft version the fix was chosen on (or the ``If-Match`` header); none answers 428, a stale one 409
     version: int | None = None
     #: write the fix into the term's data (all drafts, the inbox) instead of this draft only; needs ``confirm``
     write_through: bool = False

@@ -1,23 +1,21 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, LogOut, SlidersHorizontal, UserRound, XIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { clearHelperFileSession } from "@/components/helper/file-session";
 import { BareButton, Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { api } from "@/lib/api/endpoints";
 import { usePermissions } from "@/lib/api/shell-extra";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui";
-import { LocaleToggle } from "./locale-toggle";
+import { AccountLocaleToggle } from "./account-locale-toggle";
 import type { NavGroup, NavHub, NavItem } from "./nav-config";
 import { currentHref, navTestId, useInstructorLinked, useNavBadges, useNavTree } from "./sidebar";
 import { tabsFor } from "./tab-bar";
+import { useSignOut } from "./use-sign-out";
 import { TermSwitcher } from "./term-switcher";
 import { ThemeToggle } from "./theme-toggle";
 import { DrawerWelcomeRows, NewBadge, tourAnchorFor } from "@/components/welcome";
@@ -185,19 +183,13 @@ export function MobileDrawer() {
   const open = useUiStore((s) => s.drawerOpen);
   const setOpen = useUiStore((s) => s.setDrawerOpen);
   const pathname = usePathname();
-  const router = useRouter();
-  const qc = useQueryClient();
   const { t } = useI18n();
   useEffect(() => setOpen(false), [pathname, setOpen]);
   const close = () => setOpen(false);
+  const signOut = useSignOut();
   const logout = async () => {
     close();
-    // KVKK (HB-23 review, condition 10): the helper's file hand-over and stages go before the session does (user-menu.tsx)
-    await clearHelperFileSession().catch(() => undefined);
-    await api.auth.logout();
-    qc.clear();
-    router.push("/login?reason=signed_out");
-    router.refresh();
+    await signOut();
   };
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -223,7 +215,7 @@ export function MobileDrawer() {
           <DrawerWelcomeRows part="help" onNavigate={close} assistant={<AskHelperDrawerRow onNavigate={close} />} />
         </div>
         <div className="flex items-center justify-between gap-2 px-4 py-3 hairline-t">
-          <LocaleToggle />
+          <AccountLocaleToggle />
           <div className="flex items-center gap-1">
             <ThemeToggle className="pointer-coarse:size-[50px]" />
             <Button variant="ghost" size="sm" className="min-h-11 text-label-2 hover:text-label-1" onClick={() => void logout()} data-testid="drawer-logout">

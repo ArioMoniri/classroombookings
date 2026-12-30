@@ -54,12 +54,20 @@ TERM_NAMES: dict[str, tuple[str, str]] = {
     "max_exams_per_day": ("günlük sınav sınırı", "exams per day"),
     "evening_programs_in_buildings": ("ikinci öğretim binaları", "evening programme buildings"),
     "peak_smoothing": ("yoğun saat", "peak hours"),
+    "exam_spread": ("sınavların günlere yayılması", "the spread of exams"),
+    "seat_peak": ("en yoğun sınav günü", "the busiest exam day"),
+    "invigilator_peak": ("aynı anda gereken gözetmen", "invigilators needed at once"),
     "capacity": ("kapasite", "capacity"),
     "fixed_time": ("sabit saat", "the fixed time"),
     "room_tags": ("derslik etiketi", "room tags"),
     "room_pin": ("derslik sabitleme", "the pinned room"),
     "room_forbid": ("yasak derslik", "the forbidden room"),
     "room_closed": ("kapalı derslik", "the closed room"),
+    "room_reserved_for": ("ayrılmış derslik", "the reserved room"),
+    "room_sets": ("derslik grubu", "the room set"),
+    "day_preference": ("gün tercihi", "the preferred weekday"),
+    "split_rooms_near": ("bölünen sınavın salonları", "the rooms of a split exam"),
+    "learned_day_preference": ("öğrenilmiş gün tercihi", "the learned weekday preference"),
 }
 
 

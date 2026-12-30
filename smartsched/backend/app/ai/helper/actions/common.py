@@ -26,6 +26,7 @@ DayText = Annotated[
 ClockText = Annotated[str, Field(max_length=5, pattern=r"^(|\d{1,2}[:.]\d{2})$", description="HH:MM, or ''")]
 WEEKDAYS_TR = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
 WEEKDAYS_EN = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+MONTHS_EN = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
 async def resolve_day(ctx: Ctx, value: str) -> date | None:
@@ -46,8 +47,14 @@ async def resolve_day(ctx: Ctx, value: str) -> date | None:
         raise ActionRefused(422, "date", f"{value} geçerli bir tarih değil", f"{value} is not a valid date") from exc
 
 
+def short_day(d: date) -> tuple[str, str]:
+    """``31.12.2026`` / ``31 Dec 2026``: an English card dates like the English pages (#274)."""
+    return f"{d:%d.%m.%Y}", f"{d.day} {MONTHS_EN[d.month - 1]} {d.year}"
+
+
 def day_label(d: date) -> tuple[str, str]:
-    return f"{d:%d.%m.%Y} {WEEKDAYS_TR[d.weekday()]}", f"{d:%d.%m.%Y} {WEEKDAYS_EN[d.weekday()]}"
+    tr, en = short_day(d)
+    return f"{tr} {WEEKDAYS_TR[d.weekday()]}", f"{WEEKDAYS_EN[d.weekday()]}, {en}"
 
 
 def _key(text: str) -> str:
@@ -74,4 +81,13 @@ def now_iso(dt: datetime) -> str:
     return dt.replace(microsecond=0).isoformat()
 
 
-__all__ = ["ClockText", "DayText", "WEEKDAYS_EN", "WEEKDAYS_TR", "day_label", "resolve_day", "resolve_rooms"]
+__all__ = [
+    "ClockText",
+    "DayText",
+    "WEEKDAYS_EN",
+    "WEEKDAYS_TR",
+    "day_label",
+    "resolve_day",
+    "resolve_rooms",
+    "short_day",
+]

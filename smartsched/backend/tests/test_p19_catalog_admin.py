@@ -456,3 +456,66 @@ async def test_a_later_import_keeps_hand_made_sections(
     async with get_session_factory()() as s:
         row = await s.get(Section, sec["id"])
         assert row is not None and row.archived is False
+
+
+async def test_a_new_programme_leaves_one_audit_row(client: AsyncClient) -> None:
+    """P19-C5: the service's ``program.create`` only, not the flush hook's ``department.create`` next to it. The hook
+    still records later edits, and the programmes that ``POST /departments`` creates (it writes no row of its own)."""
+    h = await login(client)
+
+    async def actions(ident: int) -> list[str]:
+        async with get_session_factory()() as s:
+            q = select(AuditEvent.action).where(
+                AuditEvent.entity_type.in_(("program", "department")), AuditEvent.entity_id == str(ident)
+            )
+            return list((await s.execute(q.order_by(AuditEvent.id))).scalars())
+
+    r = await client.post(f"{API}/programs", json={"name": "Deneme Programı"}, headers=h)
+    assert r.status_code == 201, r.text
+    made = r.json()["id"]
+    assert await actions(made) == ["program.create"]
+    r = await client.put(f"{API}/departments/{made}", json={"name": "Deneme Programı", "description": "x"}, headers=h)
+    assert r.status_code == 200, r.text
+    assert await actions(made) == ["program.create", "department.update"]
+    r = await client.post(f"{API}/departments", json={"name": "Deneme Birimi"}, headers=h)
+    assert r.status_code == 201, r.text
+    assert await actions(r.json()["id"]) == ["department.create"]
+
+
+async def test_catalogue_edits_and_deletes_leave_one_audit_row_each(client: AsyncClient) -> None:
+    """RM-NOTIFY: update and delete of a programme wrote ``department.*`` next to ``program.*``. The other catalogue
+    objects are not in the flush hook's table list, so each change has one row; the hook keeps its other rows."""
+    h = await login(client)
+
+    async def actions() -> list[str]:
+        async with get_session_factory()() as s:
+            return list((await s.execute(select(AuditEvent.action).order_by(AuditEvent.id))).scalars())
+
+    async def step(method: str, path: str, body: dict[str, Any] | None = None) -> tuple[Any, list[str]]:
+        seen = len(await actions())
+        r = await client.request(method, f"{API}{path}", json=body, headers=h)
+        assert r.status_code < 300, r.text
+        return (r.json() if r.content else None), (await actions())[seen:]
+
+    faculty, rows = await step("POST", "/faculties", {"name": "Deneme Fakültesi"})
+    assert rows == ["faculty.create"]
+    prog, rows = await step("POST", "/programs", {"name": "Deneme Programı"})
+    assert rows == ["program.create"]
+    path = f"/programs/{prog['id']}"
+    # a rename reads other rows (clash, alias) between the change and the end of the service: still one row
+    _, rows = await step("PUT", path, {"name": "Örnek Programı", "faculty_id": faculty["id"], "description": "x"})
+    assert rows == ["program.update"]
+    _, rows = await step("PUT", path, {"description": "x"})
+    assert rows == []  # nothing changed
+    _, rows = await step("PUT", f"/departments/{prog['id']}", {"name": "Örnek Programı", "description": "y"})
+    assert rows == ["department.update"]  # the hook still sees what no service records
+    _, rows = await step("DELETE", path)
+    assert rows == ["program.delete"]
+    course, rows = await step("POST", "/courses", {"code": "DNM 101", "name": "Deneme"})
+    assert rows == ["course.create"]
+    assert (await step("PUT", f"/courses/{course['id']}", {"name": "Deneme II"}))[1] == ["course.update"]
+    assert (await step("DELETE", f"/courses/{course['id']}"))[1] == ["course.delete"]
+    person, rows = await step("POST", "/instructors", {"full_name": "A. B."})
+    assert rows == ["instructor.create"]
+    assert (await step("DELETE", f"/instructors/{person['id']}"))[1] == ["instructor.delete"]
+    assert (await step("DELETE", f"/faculties/{faculty['id']}"))[1] == ["faculty.delete"]

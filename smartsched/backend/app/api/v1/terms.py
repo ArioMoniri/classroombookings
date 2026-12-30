@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import DB, Admin, Planner, Viewer, require_permission
 from app.models import Term, User, Week
@@ -20,6 +21,8 @@ from app.schemas.catalog import (
     parse_week_kind,
 )
 from app.schemas.messages import Refusal, problem
+from app.services import closed_days
+from app.services.term_weeks import add_missing_weeks, weeks_without_sheet
 from app.services.week_snapshots import matches_import
 
 router = APIRouter(prefix="/terms", tags=["terms"])
@@ -34,18 +37,20 @@ class TermUpdateOut(TermOut):
 
 
 @router.get("", response_model=list[TermOut])
-async def list_terms(db: DB, _: Viewer) -> list[TermOut]:
+async def list_terms(db: DB, user: Viewer) -> list[TermOut]:
     """The current term first (``is_current``), then by start date, newest first: a client that opens
     ``terms[0]`` lands on today's term, not the last imported one."""
-    from app.services.terms import current_term
+    from app.services.terms import current_term, last_worked_term_id
 
     terms = list((await db.execute(select(Term).order_by(Term.id.desc()))).scalars())
     cur = current_term(terms)
+    last = await last_worked_term_id(db, user.id)
     rest = sorted(
         (t for t in terms if t is not cur), key=lambda t: (t.start_date is not None, t.start_date, t.id), reverse=True
     )
     return [
-        TermOut.model_validate(t).model_copy(update={"is_current": t is cur}) for t in ([cur] if cur else []) + rest
+        TermOut.model_validate(t).model_copy(update={"is_current": t is cur, "is_last_worked": t.id == last})
+        for t in ([cur] if cur else []) + rest
     ]
 
 
@@ -105,6 +110,8 @@ async def update_term(
     term = await _get(db, term_id)
     data = body.model_dump(exclude_unset=True)
     for k, v in data.items():
+        if k == "name" and not v:
+            v = term.code
         setattr(term, k, v)
     if body.is_active:
         for other in (await db.execute(select(Term).where(Term.id != term.id, Term.is_active.is_(True)))).scalars():
@@ -128,6 +135,8 @@ async def update_term(
                     },
                 )
             cancelled = await booking_service.cancel_outside_term(db, term, user, outside)
+    if "week_count" in data:
+        await add_missing_weeks(db, term)  # #191: the week list follows the term's length
     await db.commit()
     await db.refresh(term)
     return TermUpdateOut.model_validate(term).model_copy(update={"cancelled_booking_ids": cancelled})
@@ -176,13 +185,21 @@ async def delete_term(term_id: int, db: DB, _: SessionsEditor) -> None:
 
 
 @router.get("/{term_id}/weeks", response_model=list[WeekOut])
-async def list_weeks(term_id: int, db: DB, _: Viewer) -> list[Week]:
+async def list_weeks(term_id: int, db: DB, _: Viewer) -> list[WeekOut]:
     await _get(db, term_id)
-    return list((await db.execute(select(Week).where(Week.term_id == term_id).order_by(Week.index))).scalars())
+    return await _weeks_out(db, term_id)
+
+
+async def _weeks_out(db: AsyncSession, term_id: int, index: int | None = None) -> list[WeekOut]:
+    """The term's weeks (or the one numbered ``index``), each saying whether the board has a sheet for it."""
+    q = select(Week).where(Week.term_id == term_id).order_by(Week.index)
+    rows = list((await db.execute(q if index is None else q.where(Week.index == index))).scalars())
+    bare = await weeks_without_sheet(db, rows)
+    return [WeekOut.model_validate(w).model_copy(update={"no_sheet": w.index in bare}) for w in rows]
 
 
 @router.put("/{term_id}/weeks", response_model=list[WeekOut])
-async def replace_weeks(term_id: int, body: list[WeekIn], db: DB, _: Planner) -> list[Week]:
+async def replace_weeks(term_id: int, body: list[WeekIn], db: DB, _: Planner) -> list[WeekOut]:
     """Replace the term's week calendar (audited through the ``Week`` flush hook). Weeks this call creates or changes
     are marked ``edited``, so a board re-import keeps them (RF-06/RF-09); kinds may be Turkish words."""
     term = await _get(db, term_id)
@@ -208,12 +225,13 @@ async def replace_weeks(term_id: int, body: list[WeekIn], db: DB, _: Planner) ->
         term.week_count = (
             max(w.index for w in body if w.kind != "EXAM") if any(w.kind != "EXAM" for w in body) else term.week_count
         )
+    await closed_days.changed(db)
     await db.commit()
-    return list((await db.execute(select(Week).where(Week.term_id == term_id).order_by(Week.index))).scalars())
+    return await _weeks_out(db, term_id)
 
 
 @router.patch("/{term_id}/weeks/{index}", response_model=WeekOut)
-async def patch_week(term_id: int, index: int, body: WeekPatch, db: DB, _: Planner) -> Week:
+async def patch_week(term_id: int, index: int, body: WeekPatch, db: DB, _: Planner) -> WeekOut:
     """RF-09: change one week of the term calendar (kind ``Ders`` / ``Sınav`` / ``Tatil`` / ``Bütünleme`` or the
     codes, label, start date). The week is marked ``edited``: a board re-import keeps it. Audited (``term_week``)."""
     await _get(db, term_id)
@@ -236,9 +254,9 @@ async def patch_week(term_id: int, index: int, body: WeekPatch, db: DB, _: Plann
     if changed:
         # E2EA2-F06: back to the file's values -> no longer edited (the board import updates it again)
         row.edited = (await matches_import(db, row)) is not True
+        await closed_days.changed(db)
     await db.commit()
-    await db.refresh(row)
-    return row
+    return (await _weeks_out(db, term_id, index))[0]
 
 
 # --------------------------------------------------------------------------- relaxation policy

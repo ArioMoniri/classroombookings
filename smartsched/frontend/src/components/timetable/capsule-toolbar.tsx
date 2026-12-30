@@ -109,6 +109,10 @@ export function SubjectPicker({ model, subject, onSubject, condensed, size = "sm
             );
           })}
         </div>
+        {/* #323: a search without a match says so (it left an empty box) */}
+        <p role="status" className={cn("type-footnote text-label-2", !filtered.length && "px-2 py-2")} data-testid="subject-none">
+          {filtered.length ? null : t("calendar.subject.none", { query: q.trim() })}
+        </p>
       </PopoverContent>
     </Popover>
   );
@@ -244,7 +248,7 @@ export function CapsuleToolbar(p: CapsuleToolbarProps) {
                 <DropdownMenuRadioGroup value={p.compare === null ? "" : String(p.compare)} onValueChange={(v) => p.onCompare(v ? Number(v) : null)}>
                   <DropdownMenuRadioItem value="">{t("calendar.sidebar.compareNone")}</DropdownMenuRadioItem>
                   {p.runs.filter((r) => r.id !== p.model.index.run.id).slice(0, 8).map((r) => (
-                    <DropdownMenuRadioItem key={r.id} value={String(r.id)}>Run #{r.id} · {r.kind === "EXAM" ? t("classes.kind.exams") : t("classes.kind.meetings")}</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem key={r.id} value={String(r.id)}>{t("glass.shell.runShort", { id: r.id })} · {r.kind === "EXAM" ? t("classes.kind.exams") : t("classes.kind.meetings")}</DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>
               </DropdownMenuGroup>

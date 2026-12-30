@@ -5,7 +5,7 @@
  * and the inspector as a bottom sheet. Moving uses "Taşı…" (the Move dialog with the free-room finder); no drag.
  */
 import { CalendarDays, Search, SlidersHorizontal } from "lucide-react";
-import { useMemo, useRef, useState, type ComponentProps, type PointerEvent } from "react";
+import { useMemo, useRef, useState, type ComponentProps, type PointerEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -16,10 +16,12 @@ import { dayName, formatDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { AgendaLens } from "./agenda-lens";
 import { SubjectPicker } from "./capsule-toolbar";
+import { EventMenu, eventIn, useEventMenu } from "./event-menu";
 import { MonthHeat, TermHeat } from "./heat-lenses";
-import { MoveDialog } from "./move-dialog";
+import { MoveDialog, scopedRoomName } from "./move-dialog";
 import { TimeGrid, type GridColumn } from "./time-grid";
-import { eventsOf, blocksOf, roomCap, roomSeats, type CalEvent, type CalendarModel } from "./model/index-model";
+import { closedDay, eventsOf, blocksOf, roomCap, roomSeats, seated, type CalEvent, type CalendarModel, roomsFor, seatsFor } from "./model/index-model";
+import { holidayLine } from "@/lib/holiday";
 import type { HeatMetric, HeatValue } from "./model/heat";
 import { rowHeightFor } from "./model/geometry";
 import type { Lens, Subject } from "./model/view-state";
@@ -29,6 +31,8 @@ import { BareButton } from "@/components/shell/bare-button";
 export interface MobileCalendarProps {
   model: CalendarModel;
   week: number;
+  /** the run says nothing about this week (#191): the sentence and the way back, above the day's list */
+  notice?: ReactNode;
   day: number;
   dates: (string | null)[];
   onDay: (d: number) => void;
@@ -76,6 +80,7 @@ export function MobileCalendar(p: MobileCalendarProps) {
   const [open, setOpen] = useState<CalEvent | null>(null);
   const [moving, setMoving] = useState<CalEvent | null>(null);
   const [metric, setMetric] = useState<HeatMetric>("occupancy");
+  const { menu, openAt: openMenu, close: closeMenu, handlers: menuHandlers } = useEventMenu((aid, room) => eventIn(p.model, aid, room));
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const subjectKeep = (e: CalEvent) => {
     const s = p.subject;
@@ -102,7 +107,7 @@ export function MobileCalendar(p: MobileCalendarProps) {
   };
 
   const room = p.subject?.kind === "room" ? Number(p.subject.id) : null;
-  const columns: GridColumn[] = [{ key: `d${p.day}`, room, day: p.day, label: dayName(p.day, locale, "short"), ariaLabel: dayName(p.day, locale) }];
+  const columns: GridColumn[] = [{ key: `d${p.day}`, room, day: p.day, label: dayName(p.day, locale, "short"), ariaLabel: dayName(p.day, locale), closed: !!closedDay(p.model, p.week, p.day) }];
 
   return (
     <div className="cal-canvas -mx-4 -mt-4 flex min-h-[calc(100dvh-7rem)] flex-col" data-testid="calendar-mobile">
@@ -143,10 +148,11 @@ export function MobileCalendar(p: MobileCalendarProps) {
               const occ = p.heat.get(`${p.week}:${d}`)?.occupancy ?? 0;
               const selected = d === p.day;
               const today = iso === p.now.iso;
+              const holiday = closedDay(p.model, p.week, d);
               return (
-                <BareButton key={d} role="tab" aria-selected={selected} onClick={() => p.onDay(d)} className="flex min-h-11 flex-col items-center gap-0.5 py-1" aria-label={`${dayName(d, locale)} ${iso ?? ""}`}>
+                <BareButton key={d} role="tab" aria-selected={selected} onClick={() => p.onDay(d)} className="flex min-h-11 flex-col items-center gap-0.5 py-1" aria-label={`${dayName(d, locale)} ${iso ?? ""}${holiday ? `, ${holidayLine(holiday.name, t)}` : ""}`} data-holiday={holiday ? "true" : undefined}>
                   <span className="type-caption font-semibold text-label-3">{dayName(d, locale, "short").slice(0, 1)}</span>
-                  <span className={cn("flex size-9 items-center justify-center rounded-full type-headline tabular-nums", selected && "bg-label-1 font-semibold text-(--cal-canvas)", !selected && today && "font-semibold text-[var(--now-strong)]")}>{iso ? Number(iso.slice(8)) : ""}</span>
+                  <span className={cn("flex size-9 items-center justify-center rounded-full type-headline tabular-nums", holiday && "line-through decoration-1", selected && "bg-label-1 font-semibold text-(--cal-canvas)", !selected && today && "font-semibold text-[var(--now-strong)]")}>{iso ? Number(iso.slice(8)) : ""}</span>
                   <span aria-hidden className={cn("size-1 rounded-full", occ > 0.75 ? "bg-label-1" : occ > 0.4 ? "bg-label-2" : occ > 0 ? "bg-label-4" : "bg-transparent")} />
                 </BareButton>
               );
@@ -167,12 +173,13 @@ export function MobileCalendar(p: MobileCalendarProps) {
               </Button>
             ) : null}
           </div>
-          <div className="relative min-h-[60dvh] flex-1">
+          {p.notice ? <div className="px-4 pb-3">{p.notice}</div> : null}
+          <div className="relative min-h-[60dvh] flex-1" {...menuHandlers}>
             {mode === "list" ? (
               <AgendaLens model={p.model} events={dayEvents} days={[p.day]} dates={p.dates} todayIso={p.now.iso} nowMin={p.now.minutes} selection={p.selection} onSelect={p.onSelect} onOpen={(ev) => setOpen(ev)} compact emptyLabel={p.filterCount ? t("calendar.empty.filtered") : t("calendar.agenda.empty")} />
             ) : p.subject ? (
               <div className="absolute inset-0">
-                <TimeGrid model={p.model} mask={1 << (p.week - 1)} columns={columns} colW={Math.max(240, typeof window !== "undefined" ? window.innerWidth - 72 : 300)} rowH={rowHeightFor(3)} events={dayEvents} colOf={() => 0} blocks={room !== null ? blocksOf(p.model, p.week, p.day).filter((b) => b.room === room) : []} blockCol={() => 0} bookings={[]} bookingCol={() => 0} selection={p.selection} onSelect={p.onSelect} onSelectMany={() => undefined} onOpen={(ev) => setOpen(ev)} onMove={() => undefined} onCreate={() => undefined} onResize={() => undefined} onAnnounce={() => undefined} readOnly nowMin={p.dates[p.day - 1] === p.now.iso ? p.now.minutes : null} nowCols={p.dates[p.day - 1] === p.now.iso ? [0] : []} gridLabel={t("calendar.timelineLabel", { day: dayName(p.day, locale) })} headerH={48} line2={(e) => `${p.model.roomById.get(e.room)?.name ?? ""} · ${e.a.size}/${roomCap(p.model, p.model.roomById.get(e.room))}`} ariaFor={(e) => e.a.label} />
+                <TimeGrid model={p.model} mask={1 << (p.week - 1)} columns={columns} colW={Math.max(240, typeof window !== "undefined" ? window.innerWidth - 72 : 300)} rowH={rowHeightFor(3)} events={dayEvents} colOf={() => 0} blocks={room !== null ? blocksOf(p.model, p.week, p.day).filter((b) => b.room === room) : []} blockCol={() => 0} bookings={[]} bookingCol={() => 0} selection={p.selection} onSelect={p.onSelect} onSelectMany={() => undefined} onOpen={(ev) => setOpen(ev)} onMove={() => undefined} onCreate={() => undefined} onResize={() => undefined} onMenu={openMenu} onAnnounce={() => undefined} readOnly nowMin={p.dates[p.day - 1] === p.now.iso ? p.now.minutes : null} nowCols={p.dates[p.day - 1] === p.now.iso ? [0] : []} gridLabel={t("calendar.timelineLabel", { day: dayName(p.day, locale) })} headerH={48} line2={(e) => `${p.model.roomById.get(e.room)?.name ?? ""} · ${seated(e.a)}/${seatsFor(p.model, e)}`} ariaFor={(e) => e.a.label} />
               </div>
             ) : (
               <p className="px-4 type-callout text-label-2">{t("calendar.empty.pickSubject")}</p>
@@ -192,9 +199,11 @@ export function MobileCalendar(p: MobileCalendarProps) {
               runId={p.runId}
               kind={p.model.exam ? "exams" : "meetings"}
               assignment={open.a}
+              rooms={roomsFor(p.model, open)}
               roomName={(id) => p.model.roomById.get(id)?.name ?? `#${id}`}
               roomCap={(ids) => ids.reduce((s, id) => s + roomCap(p.model, p.model.roomById.get(id)), 0)}
               roomSeats={(ids) => roomSeats(p.model, ids)}
+              labelOf={(id) => p.model.eventByAid.get(id)?.[0]?.a.label}
               allWeeks={p.model.weeks.filter((w) => w <= 16)}
               readOnly={p.readOnly}
               onClose={() => setOpen(null)}
@@ -209,6 +218,17 @@ export function MobileCalendar(p: MobileCalendarProps) {
           ) : null}
         </SheetContent>
       </Sheet>
+      <EventMenu
+        menu={menu}
+        onClose={closeMenu}
+        selected={[]}
+        runId={p.runId}
+        readOnly={p.readOnly}
+        onDetails={setOpen}
+        onMove={setMoving}
+        onLock={(evs, locked) => void p.actions.lock(evs.map((e) => e.a.id), locked, evs[0].a.label)}
+        onSubject={(kind, id) => p.onSubject({ kind, id: String(id) })}
+      />
       <MoveDialog
         model={p.model}
         ev={moving}
@@ -218,8 +238,8 @@ export function MobileCalendar(p: MobileCalendarProps) {
         onOpenChange={(o) => !o && setMoving(null)}
         onConfirm={async (target, scope, forceReason) => {
           if (!moving) return false;
-          const items = [{ aid: moving.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: [target.room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week }];
-          const roomName = p.model.roomById.get(target.room)?.name ?? "";
+          const items = [{ aid: moving.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: [target.room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week, together: !scope.alone }];
+          const roomName = scopedRoomName(p.model, target.room, scope, t, locale);
           const res = forceReason ? await p.actions.move(items, moving.a.label, roomName, true, forceReason) : await p.actions.move(items, moving.a.label, roomName);
           return res.applied;
         }}

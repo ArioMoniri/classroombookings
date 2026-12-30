@@ -1,6 +1,6 @@
 """Small in-process sliding-window counters (CRBS parity audit B10: public password-reset requests).
 
-Per process, like :mod:`app.core.ratelimit` (the login limiter); behind several workers each keeps its own
+Per process (unlike the login limiter, :mod:`app.core.ratelimit`); behind several workers each keeps its own
 count, which is enough against a single client flooding an account with reset e-mails.
 
     RESET = Throttle(window_s=900, limit=3)

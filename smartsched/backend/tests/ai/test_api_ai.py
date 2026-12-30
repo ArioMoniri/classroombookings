@@ -127,6 +127,10 @@ async def test_explain_template_model_and_grounding(client, fake_sdk):
     assert "INFEASIBLE" in out["text"] and "BME 419" in out["text"] and "release A 204" in out["text"]
 
     async with get_session_factory()() as s:
+        await store_key(s, transfer=False)
+    r = await client.post(f"/api/v1/runs/{sd.run_id}/explain", json={"lang": "tr"}, headers=h)
+    assert r.status_code == 200 and r.json()["source"] == "template" and fake_sdk.calls == []  # no transfer entry
+    async with get_session_factory()() as s:
         await store_key(s)
     grounded = {
         "headline": "Run 1 is INFEASIBLE (67/100).",

@@ -13,6 +13,7 @@ from collections import defaultdict
 from collections.abc import Mapping
 
 from app.solver.build import Prepared, hint_assignments, stable_rank
+from app.solver.constraints._exam_days import GreedyExamDays
 from app.solver.constraints.peak_smoothing import GreedyPeaks
 from app.solver.domains import (
     EventDomain,
@@ -125,12 +126,16 @@ def greedy_assignments(prep: Prepared) -> list[Assignment]:
     done: set[int] = set()
     peaks = GreedyPeaks(inp, prep.doms.soft)  # AS-08: off (no effect) unless ``peak_smoothing`` has a weight
 
+    days = GreedyExamDays(inp)  # AS-19: off unless the solver chooses exam dates
+
     def place(dom: EventDomain) -> None:
         e = dom.event
         prev = previous.get(e.id)
         times = list(dom.times)
         if peaks.flexible(e):
             times.sort(key=lambda t: peaks.cost(e, t.day, t.periods))  # stable: domain order among equals
+        if days.flexible(e):
+            times.sort(key=lambda t: days.cost(e, t))
         if prev is not None:
             times.sort(key=lambda t: 0 if (t.day, t.start) == (prev.day, prev.start) else 1)
         # fixed requests whose key clashes are waived input conflicts keep their time regardless
@@ -150,6 +155,7 @@ def greedy_assignments(prep: Prepared) -> list[Assignment]:
             out.append(Assignment(e.id, t.day, t.start, t.end, tuple(sorted(chosen)), e.weeks, e.fixed_date))
             occ.take(e, t, chosen, seats)
             peaks.take(e, t.day, t.periods, chosen)
+            days.take(e, t.day)
             return
 
     # 1) the planner's locks
@@ -177,6 +183,7 @@ def greedy_assignments(prep: Prepared) -> list[Assignment]:
         out.append(Assignment(e.id, t.day, t.start, t.end, tuple(sorted(want)), e.weeks, e.fixed_date))
         occ.take(e, t, want)
         peaks.take(e, t.day, t.periods, want)
+        days.take(e, t.day)
         done.add(e.id)
     # 3) everything else: fixed-time by size, then flexible by number of options
     for dom in order:
@@ -218,15 +225,29 @@ def _pick_rooms(
             (r for r in allowed if free[r] > 0),
             key=lambda r: (0 if prev and r in prev.room_ids else 1, prefs.get(r, len(prefs)), -free[r], r),
         )
-        chosen: list[int] = []
-        total = 0
-        for r in order:
-            if len(chosen) >= e.max_rooms or total >= e.size:
-                break
-            chosen.append(r)
-            total += free[r]
-        if total < e.size or len(chosen) < max(1, e.min_rooms):
+
+        def first_that_seat(rooms: list[int]) -> list[int] | None:
+            chosen: list[int] = []
+            total = 0
+            for r in rooms:
+                if len(chosen) >= e.max_rooms or total >= e.size:
+                    break
+                chosen.append(r)
+                total += free[r]
+            return None if total < e.size or len(chosen) < max(1, e.min_rooms) else chosen
+
+        chosen = first_that_seat(order)
+        if chosen is None:
             return None
+        asked = bool(prefs or (prev and prev.room_ids))
+        used = {rooms_by_id[r].building for r in chosen}
+        if len(used) > 1 and not asked and base_weight(weights or {}, "split_rooms_near") > 0:
+            # split_rooms_near: the same number of rooms inside one building, when there is such a set
+            for building in sorted({rooms_by_id[r].building for r in order}):
+                inside = first_that_seat([r for r in order if rooms_by_id[r].building == building])
+                if inside is not None and len(inside) <= len(chosen):
+                    chosen = inside
+                    break
         return chosen, _fill(e.size, [(r, free[r]) for r in chosen])
     free_rooms = [rooms_by_id[r] for r in allowed if occ.room_free(r, t, e.weeks)]
     if locked:

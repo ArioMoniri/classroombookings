@@ -20,7 +20,7 @@ import { freeSlotsByRoom } from "@/components/bookings/reserve-model";
 import { applySlotDisplay, BLOCK_MINUTES, DEFAULT_SLOT_DISPLAY, DESKTOP_VIEWS, duration, LENGTH_MAX, PHONE_VIEWS, periodVisible, SHORT_MINUTES, slotLabel, type DesktopView, type PhoneView, type SlotDisplay } from "@/components/bookings/slot-display";
 import { useBookingFormat } from "@/components/bookings/use-booking-format";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
-import { useSaveSlotDisplay, useSlotDisplay } from "@/components/bookings/use-slot-display";
+import { useOrgSlotDisplay, useSaveSlotDisplay } from "@/components/bookings/use-slot-display";
 import { BareButton, Button } from "@/components/ui/button";
 import { BusyButton } from "@/components/ui/busy-label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -88,14 +88,14 @@ function useSchedulePeriods(): { periods: GridPeriod[]; date: string | null; loa
 export function SlotDisplaySettings({ onSaved, className }: { onSaved?: () => void; className?: string }) {
   const { t, locale } = useI18n();
   const fmt = useBookingFormat();
-  const saved = useSlotDisplay();
+  const saved = useOrgSlotDisplay();
   const save = useSaveSlotDisplay();
   const { periods, date, loading, retry } = useSchedulePeriods();
   const [draft, setDraft] = useState<SlotDisplay | null>(null);
   const v = draft ?? saved.display;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(saved.display);
   const set = <K extends keyof SlotDisplay>(k: K, value: SlotDisplay[K]) => setDraft((p) => ({ ...(p ?? saved.display), [k]: value }));
-  const ids = { first: useId(), last: useId(), desktop: useId(), phone: useId(), min: useId(), max: useId(), block: useId(), short: useId(), weekend: useId() };
+  const ids = { first: useId(), last: useId(), desktop: useId(), phone: useId(), min: useId(), max: useId(), block: useId(), short: useId(), weekend: useId(), own: useId() };
   const labelFormat = useMemo(() => ({ time: fmt.time, ordinal: (n: number) => t("slotDisplay.ordinal", { n }) }), [fmt, t]);
   const sample = periods[2] ?? periods[0];
   const short = periods.filter((p) => duration(p) < SHORT_MINUTES);
@@ -141,10 +141,13 @@ export function SlotDisplaySettings({ onSaved, className }: { onSaved?: () => vo
         <CardHeader>
           <CardTitle>{t("slotDisplay.title")}</CardTitle>
           <CardDescription>
-            {t("slotDisplay.description")}{" "}
-            <Link href="/admin/schedules" className="font-medium underline">
-              {t("slotDisplay.schedulesLink")}
-            </Link>
+            {/* one sentence with a link in it: a paragraph, so the link counts as running text (MOBILE M-02) */}
+            <p>
+              {t("slotDisplay.description")}{" "}
+              <Link href="/admin/schedules" className="font-medium underline">
+                {t("slotDisplay.schedulesLink")}
+              </Link>
+            </p>
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
@@ -287,6 +290,7 @@ export function SlotDisplaySettings({ onSaved, className }: { onSaved?: () => vo
                 </NativeSelect>
               </Row>
             </div>
+            <SwitchRow id={ids.own} checked={v.user_override} onChange={(x) => set("user_override", x)} label={t("slotDisplay.own.allow")} testId="sd-user-override" />
           </Group>
 
           <Group legend={t("slotDisplay.length.legend")} hint={t("slotDisplay.length.hint")}>

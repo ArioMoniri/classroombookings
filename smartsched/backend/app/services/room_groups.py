@@ -3,12 +3,14 @@
 CRBS shows only rooms that belong to a room group (``org.use_room_groups`` on, ``bookings.show_ungrouped_rooms``
 off: the defaults). The workbook importers create rooms but no groups, so an install seeded from the planning
 files had every room hidden from the booking grid and from "Boş derslik bul" (owner report 2026-11-02 item 3:
-"0 boş oda"). The room master import now files every ungrouped bookable room into its building's group (``A Blok``
+"0 boş derslik"). The room master import now files every ungrouped bookable room into its building's group (``A Blok``
 ...), as the e2e and recording stacks did by hand (``POST /room-admin/groups/from-buildings``); the deploy seed
 re-runs the room master when room_master.csv changes. CRBS's rule itself is unchanged: without any group the
 booking grid stays empty (tests/test_crbs_bookings.py ``test_ungrouped_rooms_hidden_like_crbs``)."""
 
 from __future__ import annotations
+
+import re
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +18,28 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.importers import normalize as n
 from app.models import Building, RoomGroup
 from app.models.catalog import Room
+
+_BLOCK_RX = re.compile(r"^\s*([A-Za-z])\s*(?:blok|block|bina)?\s*$", re.I)
+
+
+async def building_of_group(db: AsyncSession, name: str) -> Building | None:
+    """The building a room group stands for: its name is a building's name, or a block letter ("A Blok")."""
+    rows = list((await db.execute(select(Building))).scalars())
+    fold = n.tr_casefold(name).strip()
+    for b in rows:
+        if n.tr_casefold(b.name).strip() == fold:
+            return b
+    m = _BLOCK_RX.match(name)
+    if m:
+        letter = m.group(1).upper()
+        for b in rows:
+            if b.code.upper() == letter:
+                return b
+        b = Building(code=letter, name=name.strip())  # like POST /rooms does for a new block letter
+        db.add(b)
+        await db.flush()
+        return b
+    return None
 
 
 async def groups_from_buildings(session: AsyncSession, *, bookable_only: bool = False) -> list[RoomGroup]:
@@ -44,4 +68,4 @@ async def groups_from_buildings(session: AsyncSession, *, bookable_only: bool = 
     return out
 
 
-__all__ = ["groups_from_buildings"]
+__all__ = ["building_of_group", "groups_from_buildings"]

@@ -8,6 +8,8 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import io
+import re
+from collections import Counter
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -15,11 +17,13 @@ from typing import Any
 import pytest
 from app.core import db as dbmod
 from app.core.config import get_settings
-from app.models import Block, Booking, BookingPeriod, BookingSchedule, ScheduleRun
+from app.models import Block, Booking, BookingPeriod, BookingSchedule, ScheduleRun, Term, Week
+from app.services.calendar import date_for
 from app.services.seed import seed_admin
-from app.services.utilisation import capacity_band_of, day_profile, room_type_of
+from app.services.utilisation import build_scope, capacity_band_of, day_profile, room_type_of
 from app.workers import queue as qmod
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
 
 from tests.api_fixtures import login
 from tests.planning_analytics_support import build_bahar, build_final, copy_db
@@ -100,9 +104,9 @@ async def test_compare_bahar_room_closed_scenario(bahar):
     for it in d["classes"]["moved"] + d["classes"]["only_in_b"]:
         if it["b"]["day"] == 3:
             assert closed not in it["b"]["room_ids"], it
+    for it in d["classes"]["moved"]:  # a class only one run placed has no kind of change (a slow machine finds one)
         assert it["change"] in ("time", "room", "time_room", "weeks", "split")
         assert it["change_text"]["tr"] and it["change_text"]["en"]
-    for it in d["classes"]["moved"]:
         assert (it["a"]["day"], it["a"]["start_period"], tuple(it["a"]["room_ids"])) != (
             it["b"]["day"],
             it["b"]["start_period"],
@@ -412,3 +416,138 @@ async def test_instructor_heatmap_needs_a_course_run(final):
     c = final["client"]
     r = await c.get("/api/v1/analytics/heatmap/instructors", params={"run_id": final["exam_run"]})
     assert r.status_code == 409 and r.json()["detail"]["tr"]
+
+
+# ------------------------------------------------------------------------------------------- term report (W3E-13)
+
+
+async def test_term_report_counts_booked_used_and_empty_hours(bahar):
+    """The report's rooms add up to the buildings and the term, agree with the heatmap of the same scope, and a
+    booking adds booked and used hours of its room only."""
+    c = bahar["client"]
+    term = bahar["term_id"]
+    url = "/api/v1/analytics/utilisation"
+    r = await c.get(url, params={"term_id": term})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    heat = (await c.get("/api/v1/analytics/heatmap/rooms", params={"term_id": term, "scope": "term"})).json()
+    total = d["total"]
+    assert total["used"] == heat["overall"]["total"]["occupied"] > 0
+    assert total["empty"] == total["open"] - total["used"] and 0 <= total["empty_day"] <= total["empty"]
+    for key in ("open", "classes", "booked", "used", "empty", "empty_day"):
+        assert total[key] == sum(b[key] for b in d["buildings"])
+        for b in d["buildings"]:
+            assert b[key] == sum(x[key] for x in b["rooms"])
+    # seat fill and busiest hour: known figures, and the busiest hour is the maximum of the heatmap's cells
+    assert total["seat_fill"] and 0 < total["seat_fill"] < 200
+    async with dbmod.get_session_factory()() as s:
+        sc = await build_scope(s, term_id=term, scope="term")
+        ids = {x["room_id"] for b in d["buildings"] for x in b["rooms"]}
+        used = Counter((k[2], k[3]) for k, src in sc.occ.cells.items() if k[0] in ids and src & {"run", "booking"})
+        shut = Counter((k[2], k[3]) for k, src in sc.occ.cells.items() if k[0] in ids and src == {"block"})
+    peak = total["peak"]
+    assert 1 <= peak["day"] <= 7 and re.fullmatch(r"\d\d:\d\d", peak["start"]) and peak["label"]["tr"]
+    n_days = {x: sum(1 for w in d["weeks"] if (w, x) not in sc.occ.closed) for x in range(1, 6)}
+    share = {
+        c: 100 * n / (n_days[c[0]] * total["rooms"] - shut[c]) for c, n in used.items() if c[0] <= 5 and n_days[c[0]]
+    }
+    assert peak["pct"] >= round(max(share.values()), 1)
+    if peak["day"] <= 5:
+        assert peak["pct"] == round(share[(peak["day"], peak["period"])], 1)
+    assert d["definitions"]["attendance"]["tr"] and d["definitions"]["attendance"]["en"]
+
+    room = max((x for b in d["buildings"] for x in b["rooms"]), key=lambda x: x["empty_day"])
+    async with dbmod.get_session_factory()() as s:
+        w = d["weeks"][0]
+        cells = {
+            (k[2], k[3])
+            for k in (await build_scope(s, term_id=term, scope="term")).occ.cells
+            if k[:2] == (room["room_id"], w)
+        }
+        day, start = next((x, p) for x in range(1, 6) for p in range(1, 12) if not {(x, p), (x, p + 1)} & cells)
+        t = await s.get(Term, term)
+        t.start_date = t.start_date or dt.date(2026, 2, 16)  # the imported term has no dates
+        when = date_for(t, w, day, list((await s.execute(select(Week).where(Week.term_id == term))).scalars()))
+        assert when is not None
+        sched = BookingSchedule(name="Gün")
+        s.add(sched)
+        await s.flush()
+        per = BookingPeriod(
+            schedule_id=sched.id,
+            name="1",
+            time_start=dt.time(8, 30),
+            time_end=dt.time(9, 10),
+            start_period=start,
+            end_period=start + 1,
+        )
+        s.add(per)
+        await s.flush()
+        s.add(
+            Booking(
+                term_id=term,
+                period_id=per.id,
+                room_id=room["room_id"],
+                date=when,
+                start_period=start,
+                end_period=start + 1,
+                status="BOOKED",
+            )
+        )
+        await s.commit()
+    after = (await c.get(url, params={"term_id": term})).json()
+    now = next(x for b in after["buildings"] for x in b["rooms"] if x["room_id"] == room["room_id"])
+    assert (now["booked"], now["used"], now["empty"]) == (room["booked"] + 2, room["used"] + 2, room["empty"] - 2)
+    assert after["total"]["used"] == total["used"] + 2
+
+    out = await c.get(url, params={"term_id": term, "format": "csv"})
+    assert out.headers["content-type"].startswith("text/csv")
+    rows = _rows(out.text)
+    assert [x["used_hours"] for x in rows if x["level"] == "term"] == [str(after["total"]["used"])]
+    assert sum(int(x["empty_hours"]) for x in rows if x["level"] == "room") == after["total"]["empty"]
+    last = next(x for x in rows if x["level"] == "term")
+    assert (last["seat_fill_pct"], last["peak_start"]) == (
+        str(after["total"]["seat_fill"]),
+        after["total"]["peak"]["start"],
+    )
+    assert last["peak_weekday"] == str(after["total"]["peak"]["day"])
+    assert (await c.get(url, params={"term_id": 999999})).status_code == 404
+
+
+async def test_seat_fill_counts_shared_and_split_rooms(final):
+    """Two exams in one room add up, an exam in two rooms is divided by their seats, an unknown size counts nowhere."""
+    from app.models import Assignment, ExamRequest, Room, ScheduleRun
+    from app.services.utilisation_report import term_report
+
+    async with dbmod.get_session_factory()() as s:
+        term = Term(code="T-FILL", name="Fill", start_date=dt.date(2026, 6, 1), week_count=1)
+        rooms = [
+            Room(code=f"Z{i}", display_name=f"Z {i}", capacity=100, exam_capacity=c) for i, c in ((1, 40), (2, 20))
+        ]
+        s.add_all([term, *rooms])
+        await s.flush()
+        run = ScheduleRun(term_id=term.id, kind="EXAM", horizon="TERM", status="OPTIMAL", params={}, is_active=True)
+        s.add(run)
+        await s.flush()
+        one, two = rooms[0].id, rooms[1].id
+        for size, ids, start in ((10, [one], 1), (20, [one], 1), (30, [one, two], 5), (None, [two], 9)):
+            ex = ExamRequest(term_id=term.id, course_code=f"X{size}", enrolment=size)
+            s.add(ex)
+            await s.flush()
+            s.add(
+                Assignment(
+                    run_id=run.id,
+                    exam_request_id=ex.id,
+                    room_ids=ids,
+                    day=1,
+                    start_period=start,
+                    end_period=start + 1,
+                    date=dt.date(2026, 6, 1),
+                    weeks=[1],
+                )
+            )
+        await s.commit()
+        d = await term_report(s, term.id)
+    got = {x["room_id"]: x for b in d["buildings"] for x in b["rooms"] if x["room_id"] in (one, two)}
+    assert got[one]["seat_fill"] == round(100 * (30 + 20) / 80, 1)  # 10 + 20 of 40, then 30 x 40/60 of 40
+    assert got[two]["seat_fill"] == 50.0  # 30 x 20/60 of 20; the exam of unknown size is left out
+    assert (got[one]["peak"]["day"], got[one]["peak"]["period"], got[one]["peak"]["pct"]) == (1, 1, 100.0)

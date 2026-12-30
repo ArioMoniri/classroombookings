@@ -118,6 +118,10 @@ export const ShortfallCell = z.object({
   supply: z.number().default(0),
   load_pct: num.optional(),
   shortfall: z.number().default(0),
+  /** the class size from which the rooms run short, with the requests and rooms of that size and up */
+  threshold_seats: num.optional(),
+  demand_at_threshold: num.optional(),
+  supply_at_threshold: num.optional(),
   p_shortfall: num.optional(),
   competing: z.array(z.string()).catch([]).default([]),
 });
@@ -238,10 +242,12 @@ export const ExamAdvice = z.object({
   basis: Pair.nullable().catch(null).optional(),
   cards: z.array(AdviceCard).catch([]).default([]),
   suggestions: z.array(AdviceMove).catch([]).default([]),
+  /** sittings of the term and how many are locked (never offered a move); absent on an older backend (#189) */
+  movable: z.object({ exams: z.number(), locked: z.number() }).nullable().catch(null).optional(),
 });
 export type ExamAdvice = z.infer<typeof ExamAdvice>;
 
-export const AdviceApplyIn = z.object({ term_id: z.number(), request_ids: z.array(z.number()), date: z.string(), start_period: z.number() });
+export const AdviceApplyIn = z.object({ term_id: z.number(), request_ids: z.array(z.number()), date: z.string(), start_period: z.number(), force: z.boolean().optional(), reason: z.string().optional() });
 export type AdviceApplyIn = z.infer<typeof AdviceApplyIn>;
 export const AdviceApplyOut = z.object({ applied: z.array(z.number()).catch([]).default([]), undo: AdviceApplyIn, message_tr: z.string().default(""), message_en: z.string().default("") });
 export type AdviceApplyOut = z.infer<typeof AdviceApplyOut>;

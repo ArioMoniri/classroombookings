@@ -9,6 +9,7 @@ import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
+import { useFieldRefusals } from "@/components/admin/field-refusals";
 import { Alert } from "@/components/ui/alert";
 import { BusyLabel } from "@/components/ui/busy-label";
 import { Button } from "@/components/ui/button";
@@ -66,10 +67,12 @@ export function CatalogForm({ tab, row, canEdit, onDone }: { tab: CatalogTab } &
 
 /* ------------------------------------------------------------------------------------------- the shell */
 
-function useSave(onDone: FormProps<unknown>["onDone"], name: () => string, isNew: boolean) {
+function useSave(onDone: FormProps<unknown>["onDone"], name: () => string, isNew: boolean, nameId = "") {
   const { t, locale } = useI18n();
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
+  /** the forms whose name the server checks (programmes, faculties) say a refused name under its field */
+  const refused = useFieldRefusals({ name: nameId });
   const m = useMutation({
     mutationFn: (fn: () => Promise<unknown>) => fn(),
     onSuccess: async () => {
@@ -78,9 +81,9 @@ function useSave(onDone: FormProps<unknown>["onDone"], name: () => string, isNew
       await qc.invalidateQueries({ queryKey: ["catalog"] });
       onDone("saved");
     },
-    onError: (e) => setError(catalogErrorText(e, t, locale)),
+    onError: (e) => setError(nameId && refused.take(e) ? null : catalogErrorText(e, t, locale)),
   });
-  return { m, error, setError };
+  return { m, error, setError, refused };
 }
 
 function FormShell({
@@ -380,7 +383,7 @@ function ProgramForm({ row, canEdit, onDone }: FormProps<ProgramRow>) {
   const init = { name: row?.name ?? "", faculty_id: row?.faculty_id ?? null, is_evening: row?.is_evening ?? false };
   const [v, setV] = useState(init);
   const id = useId();
-  const { m, error, setError } = useSave(onDone, () => v.name.trim(), !row);
+  const { m, error, setError, refused } = useSave(onDone, () => v.name.trim(), !row, `${id}-name`);
   const body = { ...v, name: v.name.trim() };
   const diff = changedFields(init, body);
   return (
@@ -407,8 +410,8 @@ function ProgramForm({ row, canEdit, onDone }: FormProps<ProgramRow>) {
         </div>
       }
     >
-      <Field label={t("catalog.field.programName")} htmlFor={`${id}-name`}>
-        <Input id={`${id}-name`} required maxLength={255} value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} data-testid="catalog-field-name" />
+      <Field label={t("catalog.field.programName")} htmlFor={`${id}-name`} error={refused.at.name}>
+        <Input {...refused.input("name")} required maxLength={255} value={v.name} onChange={(e) => (refused.clear(), setV({ ...v, name: e.target.value }))} data-testid="catalog-field-name" />
       </Field>
       <Field label={t("catalog.field.faculty")} htmlFor={`${id}-faculty`}>
         <SelectField id={`${id}-faculty`} value={v.faculty_id === null ? "" : String(v.faculty_id)} onChange={(e) => setV({ ...v, faculty_id: e.target.value ? Number(e.target.value) : null })}>
@@ -428,7 +431,7 @@ function FacultyForm({ row, canEdit, onDone }: FormProps<Faculty>) {
   const { t } = useI18n();
   const [name, setName] = useState(row?.name ?? "");
   const id = useId();
-  const { m, error, setError } = useSave(onDone, () => name.trim(), !row);
+  const { m, error, setError, refused } = useSave(onDone, () => name.trim(), !row, `${id}-name`);
   return (
     <FormShell
       tab="faculties"
@@ -445,8 +448,8 @@ function FacultyForm({ row, canEdit, onDone }: FormProps<Faculty>) {
         m.mutate(() => (row ? catalogAdminApi.updateFaculty(row.id, name.trim()) : catalogApi.createFaculty(name.trim())));
       }}
     >
-      <Field label={t("catalog.field.facultyName")} htmlFor={`${id}-name`}>
-        <Input id={`${id}-name`} required maxLength={255} value={name} onChange={(e) => setName(e.target.value)} data-testid="catalog-field-name" />
+      <Field label={t("catalog.field.facultyName")} htmlFor={`${id}-name`} error={refused.at.name}>
+        <Input {...refused.input("name")} required maxLength={255} value={name} onChange={(e) => (refused.clear(), setName(e.target.value))} data-testid="catalog-field-name" />
       </Field>
     </FormShell>
   );

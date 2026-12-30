@@ -6,6 +6,7 @@
 import { HttpError } from "@/lib/api/client";
 import type { CatalogEntity, CatalogUsage } from "@/lib/api/catalog-admin";
 import type { MessageKey } from "@/lib/i18n";
+import { serverDate } from "@/lib/server-time";
 
 export type CatalogTab = "instructors" | "courses" | "programs" | "faculties" | "sections";
 
@@ -100,7 +101,7 @@ export function catalogErrorText(e: unknown, t: T, locale: string): string {
 /** "Son değişiklik: Ayşe Yılmaz, 18 Eki 2026 09:40" (Europe/Istanbul), or the untouched-import line. */
 export function lastChangeText(last: CatalogUsage["last_change"], t: T, locale: string): string {
   if (!last?.at) return t("catalog.neverChanged");
-  const time = new Date(last.at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { timeZone: "Europe/Istanbul", dateStyle: "medium", timeStyle: "short" });
+  const time = serverDate(last.at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { timeZone: "Europe/Istanbul", dateStyle: "medium", timeStyle: "short" });
   return t("catalog.lastChange", { name: last.actor || t("catalog.system"), time });
 }
 

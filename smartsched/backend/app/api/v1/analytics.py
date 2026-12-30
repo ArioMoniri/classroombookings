@@ -3,6 +3,8 @@
 * ``GET /analytics/compare?a=&b=`` - two runs of one term and kind side by side (``app/services/scenario_compare``);
 * ``GET /analytics/heatmap/rooms`` - room x day x period occupancy of a run or the live board
   (``app/services/utilisation``);
+* ``GET /analytics/utilisation`` - booked, used and empty hours of a term per building and room
+  (``app/services/utilisation_report``);
 * ``GET /analytics/heatmap/instructors`` - instructor load of a course run or the published course run.
 
 Every view answers JSON, or CSV with ``format=csv`` (a download with a file name).
@@ -21,6 +23,7 @@ from app.api.deps import DB, CurrentUser, Planner, Viewer
 from app.models import ScheduleRun, Term
 from app.services import scenario_compare as sc
 from app.services import utilisation as util
+from app.services import utilisation_report as report
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -143,6 +146,23 @@ async def room_heatmap(
     if format == "csv":
         src = f"run-{run_id}" if run_id else f"term-{data['term_id']}"
         return _csv(util.room_heatmap_csv(data), f"doluluk-{src}-{group_by}.csv")
+    return data
+
+
+@router.get("/utilisation", response_model=None)
+async def utilisation_report(
+    db: DB,
+    _: Viewer,
+    term_id: int,
+    format: Fmt = "json",  # noqa: A002
+) -> dict[str, Any] | Response:
+    """W3E-13: booked and used hours and empty-room hours of a term per building and room."""
+    try:
+        data = await report.term_report(db, term_id)
+    except util.UtilisationError as exc:
+        raise HTTPException(exc.status, exc.detail) from exc
+    if format == "csv":
+        return _csv(report.report_csv(data), f"derslik-kullanimi-{term_id}.csv")
     return data
 
 
@@ -327,13 +347,22 @@ class AdviceApplyIn(BaseModel):
     request_ids: list[int] = Field(min_length=1, max_length=200)
     date: dt.date
     start_period: int = Field(ge=1, le=30)
+    #: the university set the time of an exam: another one needs both (``app/services/exam_time.py``)
+    force: bool = False
+    reason: str | None = Field(default=None, max_length=1000)
 
 
 @router.post("/forecast/exams/advice/apply", response_model=None)
 async def forecast_exams_advice_apply(body: AdviceApplyIn, db: DB, user: Planner) -> dict[str, Any]:
     """AS20-F04 "Uygula": move the exam rows of one advisor suggestion (planning.edit; audited per row). The answer
-    carries ``undo``, the same body with the old date and start, for the undo toast."""
+    carries ``undo``, the same body with the old date and start, for the undo toast. Like every forced move it takes
+    an administrator (``planning.admin``) and a written reason."""
+    from app.api.v1.runs import FORCE_ADMIN_ONLY
     from app.services import exam_advisor
+    from app.services.bookings_perms import load_access
+
+    if body.force and "planning.admin" not in (await load_access(db, user)).perms:
+        raise HTTPException(403, dict(FORCE_ADMIN_ONLY))
 
     try:
         return await exam_advisor.apply_to_requests(
@@ -343,6 +372,8 @@ async def forecast_exams_advice_apply(body: AdviceApplyIn, db: DB, user: Planner
             new_date=body.date,
             start_period=body.start_period,
             actor=user,
+            force=body.force,
+            reason=body.reason,
         )
     except exam_advisor.ApplyError as exc:
         raise HTTPException(exc.status, exc.detail()) from exc

@@ -32,9 +32,15 @@ from app.council import text as tx
 
 MAX_ROWS = 20000
 MAX_COLS = 400
+#: rows the page helper looks at for a table head (app.ai.helper.files)
 SCAN_ROWS = 80
+#: say "N formatted, M used" only when formatting runs this many columns past the data
+STYLED_GAP = 50
 
 IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "gif": "image/gif"}
+
+#: a PDF of pictures; the intake drops this line when the file's own message says the same
+NO_TEXT_LAYER = "the PDF has no text layer (scanned?); it can only be read by the AI model"
 
 
 class RenderError(ValueError):
@@ -112,6 +118,8 @@ class Rendered:
     language: str = "und"
     language_confidence: float = 0.0
     warnings: list[str] = field(default_factory=list)
+    #: marks of cells below the headers the format's reader does not keep: "fills", "comments" (.xls / .ods)
+    lost: set[str] = field(default_factory=set)
 
     def summary(self) -> dict[str, Any]:
         return {
@@ -212,6 +220,12 @@ def _sheet_merges(data: bytes) -> dict[str, list[tuple[int, int, int, int]]]:
     return out
 
 
+def note_styled(out: Rendered, styled: int, used: int) -> None:
+    """A sheet formatted far past its data (the real planning lists: 16 375 columns for 26): say what was read."""
+    if used and styled - used >= STYLED_GAP:
+        out.warnings.append(f"{styled} columns are formatted, {used} are used")
+
+
 def _xlsx(data: bytes, out: Rendered) -> None:
     try:
         wb = safe_files.open_workbook(data, read_only=True, data_only=True, max_rows=MAX_ROWS, max_cols=MAX_COLS)
@@ -224,15 +238,9 @@ def _xlsx(data: bytes, out: Rendered) -> None:
         for ws in wb.worksheets:
             if getattr(ws, "sheet_state", "visible") != "visible":
                 out.warnings.append(f"sheet '{ws.title}' is hidden in the workbook; it was read anyway")
-            # bound the width by what the first rows actually use (formatting inflates max_column)
-            width = 0
-            for row in ws.iter_rows(min_row=1, max_row=SCAN_ROWS, max_col=MAX_COLS, values_only=True):
-                for c in range(len(row) - 1, -1, -1):
-                    if row[c] is not None and tx.cell_text(row[c]):
-                        width = max(width, c + 1)
-                        break
             sheet_merges = [m for m in merges.get(ws.title, []) if m[0] < MAX_ROWS and m[1] < MAX_COLS]
-            width = max([width] + [m[3] + 1 for m in sheet_merges if m[3] < MAX_COLS])
+            # open_workbook clamps the dimensions to the measured used range, so a column first filled far down counts
+            width = max([min(ws.max_column or 0, MAX_COLS)] + [m[3] + 1 for m in sheet_merges if m[3] < MAX_COLS])
             if width == 0:
                 continue
             rows: list[list[str]] = []
@@ -371,7 +379,7 @@ def _pdf(data: bytes, out: Rendered) -> None:
     if pages and not out.grids and not out.units:
         out.needs_vision = True
         out.media_type = "application/pdf"
-        out.warnings.append("the PDF has no text layer (scanned?); it can only be read by the AI model")
+        out.warnings.append(NO_TEXT_LAYER)
 
 
 def render_file(data: bytes, filename: str) -> Rendered:

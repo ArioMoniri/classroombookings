@@ -4,6 +4,7 @@
  * No React here (vitest: ai-model.test.ts).
  */
 import { HttpError } from "@/lib/api/client";
+import { refusalBody } from "@/lib/api/error-text";
 import type { AiErrorDetail, Provider, Route, RouteFeature, RoutesIn, SyncedModel, UsageRow } from "@/lib/api/ai-admin";
 import { ROUTE_FEATURES } from "@/lib/api/ai-admin";
 
@@ -71,7 +72,7 @@ export function syncedIds(providers: readonly Provider[], providerId: string | n
   return providers.find((p) => p.id === providerId)?.models.map((m) => m.id) ?? [];
 }
 
-export type RouteIssue = "providerUnusable" | "modelNotSynced" | "fallbackSame" | "fallbackIncomplete" | "transferMissing";
+export type RouteIssue = "providerUnusable" | "modelNotSynced" | "fallbackSame" | "fallbackIncomplete" | "transferMissing" | "fallbackTransferMissing";
 
 /** Problems the screen shows before saving (the backend re-checks every one). */
 export function routeIssues(route: Partial<Route> | null | undefined, providers: readonly Provider[], feature?: string): RouteIssue[] {
@@ -85,7 +86,9 @@ export function routeIssues(route: Partial<Route> | null | undefined, providers:
     else if (route.fallback_provider === route.provider && route.fallback_model === route.model) out.push("fallbackSame");
     else if (!syncedIds(providers, route.fallback_provider).includes(route.fallback_model)) out.push("modelNotSynced");
   }
-  if (feature && feature !== "explain" && p && !p.transfer_ok) out.push("transferMissing");
+  if (feature && p && !p.transfer_ok) out.push("transferMissing");
+  const fallback = route.fallback_provider && route.fallback_provider !== route.provider ? providers.find((x) => x.id === route.fallback_provider) : undefined;
+  if (feature && fallback && !fallback.transfer_ok) out.push("fallbackTransferMissing");
   return [...new Set(out)];
 }
 
@@ -200,7 +203,7 @@ export function foldOther(points: readonly DayPoint[], series: readonly ChartSer
 /** The share of a user's monthly (else daily) limit used this period; null without a limit. */
 export function userPct(row: UsageRow): number | null {
   const lim = row.limits;
-  if (!lim) return null;
+  if (!lim || lim.blocked) return null;
   if (lim.monthly > 0) return pctOf(row.tokens, lim.monthly);
   if (lim.daily > 0) return pctOf(row.tokens, lim.daily);
   return null;
@@ -234,6 +237,7 @@ export const REASONS = [
   "output_unexpected_tool",
   "output_invalid_json",
   "ai_limit_reached",
+  "ai_user_blocked",
   "ai_budget_exceeded",
   "ai_transfer_basis_missing",
   "provider_error",
@@ -252,17 +256,16 @@ export function outcomeOf(o: string): Outcome {
   return (OUTCOMES as readonly string[]).includes(o) ? (o as Outcome) : "provider_error";
 }
 
-/** The backend's `{code, message_tr, message_en, errors}` from a failed request. */
+/** The backend's `{code, message_tr, message_en, errors}` from a failed request, out of FastAPI's `{detail: …}` (#250). */
 export function errorDetail(e: unknown): AiErrorDetail | null {
-  if (!(e instanceof HttpError)) return null;
-  const d = e.detail as unknown;
-  return d && typeof d === "object" ? (d as AiErrorDetail) : null;
+  return refusalBody(e) as AiErrorDetail | null;
 }
 
 export function errorMessage(e: unknown, locale: string, fallback: string): string {
   const d = errorDetail(e);
   const text = locale === "tr" ? d?.message_tr : d?.message_en;
   if (text) return text;
+  if (locale === "tr") return e instanceof HttpError ? (e.messageTr ?? fallback) : fallback;
   return e instanceof HttpError && e.message && !/^\d{3}\b/.test(e.message) ? e.message : fallback;
 }
 
@@ -274,12 +277,43 @@ export function resetDate(kind: "day" | "month", locale: string, now: Date = new
   return new Intl.DateTimeFormat(tag(locale), { day: "numeric", month: "long", timeZone: "UTC" }).format(next);
 }
 
-/** `Number(input)` for limit fields: empty → 0 (no limit), negative / NaN → null (invalid). */
+/** `Number(input)` for budget fields: empty → 0 (no limit), negative / NaN → null (invalid). */
 export function parseLimit(raw: string): number | null {
   const t = raw.trim().replace(/[.\s]/g, "");
   if (!t) return 0;
   const n = Number(t);
   return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+}
+
+/**
+ * A role's or a person's own limit (#255). The field is empty when the default applies, "0" when the person is blocked
+ * and holds {@link NO_LIMIT} when there is no limit whatever the default says; the API says the same with a missing
+ * key, 0 and `null` (`limits_version` 2).
+ */
+export const NO_LIMIT = "none";
+export const LIMITS_VERSION = 2;
+
+export function ownLimitText(v: number | null | undefined, unit = 1): string {
+  if (v === undefined) return "";
+  if (v === null) return NO_LIMIT;
+  return String(v > 0 ? Math.max(1, Math.round(v / unit)) : 0);
+}
+/** The API value of {@link ownLimitText}'s field; "invalid" for anything but a whole number of 0 or more. */
+export function ownLimit(text: string, unit = 1): number | null | undefined | "invalid" {
+  if (text === NO_LIMIT) return null;
+  if (!text.trim()) return undefined;
+  const n = parseLimit(text);
+  return n === null ? "invalid" : n * unit;
+}
+
+/** A general limit or budget: empty = no limit (the API's 0). A typed 0 is refused: it reads like "block everybody". */
+export function generalLimitText(v: number | undefined, unit = 1): string {
+  return v ? ownLimitText(v, unit) : "";
+}
+export function generalLimit(text: string, unit = 1): number | "invalid" | "zero" {
+  if (!text.trim()) return 0;
+  const n = parseLimit(text);
+  return n === null ? "invalid" : n === 0 ? "zero" : n * unit;
 }
 
 /* ------------------------------------------------------------------ voice (VO-07) */
@@ -315,16 +349,6 @@ export function textProviders(providers: readonly Provider[]): Provider[] {
 export function firstSpeechModel(p: Provider, kind: SpeechKind = "stt"): string | null {
   if (!providerCan(p, kind)) return null;
   return p.models.find((m) => isSpeechModel(m, kind))?.id ?? null;
-}
-
-/** Seconds (the backend's unit) ⇄ whole minutes (what the screen shows); empty → undefined. */
-export function minutesOf(seconds: number | undefined): string {
-  return seconds === undefined ? "" : String(Math.round(seconds / 60));
-}
-export function secondsOf(minutes: string): number | null | undefined {
-  if (!minutes.trim()) return undefined;
-  const n = parseLimit(minutes);
-  return n === null ? null : n * 60;
 }
 
 /** Audio minutes per day from `GET /ai/admin/usage?group=day` rows (rows without audio are left out). */

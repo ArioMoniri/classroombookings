@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api/endpoints";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { CancelRunButton } from "@/components/runs/cancel-run";
-import { runTone } from "./run-cards";
+import type { ScheduleRun } from "@/lib/api/schemas";
+import { CompareTable, compareRuns, runTone } from "./run-cards";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -16,6 +17,24 @@ describe("run result tone (Phase 9: FEASIBLE_PARTIAL is a usable amber result)",
     expect(runTone("FEASIBLE_PARTIAL")).toBe("partial");
     expect(runTone("INFEASIBLE")).toBe("bad");
     expect(runTone("RUNNING")).toBe("running");
+  });
+});
+
+describe("comparing two runs", () => {
+  const run = (id: number, searchConflicts: number, truth: unknown) => ({ id, soft_score: 80, hard_score: 100, stats: { placed: 10, conflicts: searchConflicts }, stats_detail: { truth } }) as unknown as ScheduleRun;
+  const prev = run(1, 41250, { verdict: "broken", placed: 10, total: 12, unplaced: 2, hard_score: 99, broken_count: 3 });
+  const cur = run(2, 98000, { verdict: "clean", placed: 12, total: 12, unplaced: 0, hard_score: 100, broken_count: 0 });
+
+  it("counts broken hard rules, never the solver's search conflicts", () => {
+    expect(compareRuns(cur, prev)).toMatchObject({ broken: -3, unplaced: -2 });
+    render(<I18nProvider initialLocale="tr"><CompareTable cur={cur} prev={prev} /></I18nProvider>);
+    const table = screen.getByTestId("compare-table");
+    expect(table).toHaveTextContent("Bozulan kesin kurallar30−3");
+    expect(table).not.toHaveTextContent(/Çakışma|98|41/);
+  });
+
+  it("a run without a stored verdict says nothing instead of a wrong number", () => {
+    expect(compareRuns(cur, run(1, 5, undefined)).broken).toBeNull();
   });
 });
 

@@ -8,7 +8,7 @@ describe("buildSheet", () => {
   it("academician: the four academician cards, no 'Ayrıca'", () => {
     const m = buildSheet(makeState())!;
     expect(m.primary).toBe("academician");
-    expect(m.cards.map((c) => c.key)).toEqual(["quick_reserve", "my_requests", "my_bookings", "calendar"]);
+    expect(m.cards.map((c) => c.key)).toEqual(["my_classes", "quick_reserve", "my_requests", "my_bookings", "calendar"]);
     expect(m.cards.some((c) => c.also)).toBe(false);
   });
 

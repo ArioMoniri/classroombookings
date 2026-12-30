@@ -1,6 +1,7 @@
 """Periodic booking reminders (RF-11): every few minutes the owners of the bookings that start within the
 organisation's lead time (``bookings.reminder_lead_hours``, default 24, 0 = off) get one ``booking.reminder``
-notice (e-mail + bell, their preferences apply). Idempotent through the delivery ledger: a second sweep, a
+notice (e-mail + bell, their preferences apply). The daily and weekly digests go with the same loop
+(``app.services.notify_digest``). Idempotent through the delivery ledger: a second sweep, a
 restart or a second process sends nothing more (``app.services.mail_senders.send_due_reminders``)."""
 
 from __future__ import annotations
@@ -28,6 +29,8 @@ async def sweep_once() -> int:
 
 
 async def _loop(interval: float) -> None:
+    from app.services import notify_digest
+
     while True:
         try:
             sent = await sweep_once()
@@ -37,6 +40,12 @@ async def _loop(interval: float) -> None:
             raise
         except Exception:  # noqa: BLE001 - a failing sweep must never stop the loop or the app
             log.exception("booking reminder sweep failed")
+        try:
+            await notify_digest.sweep_once()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - as above
+            log.exception("digest sweep failed")
         await asyncio.sleep(interval)
 
 

@@ -159,14 +159,19 @@ async def test_16_group_withdraw_closes_both_periods_with_one_notice_per_side(en
     notes = await _inapp(gid, "approval.withdrawn")
     assert len(notes) - before_inapp == 1, [n.title for n in notes]
     note = notes[-1]
-    assert "A 201" in note.title and "P3-P4" in note.title, note.title
+    assert "A 201" in note.title and "3.-4. ders" in note.title, note.title
     assert note.data is not None and sorted(note.data["request_ids"]) == sorted(x["id"] for x in mine)
     assert note.data["group_id"] == group and note.data["decision"] == "withdrawn"
     mails = await _outbox(gid, "approval_withdrawn")
     assert len(mails) - before_mail == 1
     # the requester: one record (stored read, T-R1-15), naming both periods
     own = await _inapp(aid, "approval.withdrawn")
-    assert len(own) == 1 and own[0].read_at is not None and "P3-P4" in own[0].title and own[0].data["group_id"] == group
+    assert (
+        len(own) == 1
+        and own[0].read_at is not None
+        and "3.-4. ders" in own[0].title
+        and own[0].data["group_id"] == group
+    )
     # the approver's decided box shows the submission as one entry
     decided = (await c.get(f"{APPR}/inbox", params={"status": "decided", "grouped": True}, headers=cantan)).json()
     assert [(e["group_id"], e["status"], len(e["requests"])) for e in decided] == [(group, "WITHDRAWN", 2)]

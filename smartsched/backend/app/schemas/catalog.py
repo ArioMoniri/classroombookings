@@ -6,6 +6,7 @@ from typing import Any
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.common import ORMModel
+from app.schemas.names import BuildingCode, BuildingName, OptionalRoomName, OptionalTermName, RoomCode, TermCode
 
 TERM_KIND = "^(REGULAR|FINAL|BUT|SUMMER)$"
 
@@ -16,22 +17,14 @@ def _check_dates(start: date | None, end: date | None) -> None:
 
 
 class TermIn(BaseModel):
-    code: str = Field(min_length=1, max_length=32)
-    name: str | None = Field(default=None, max_length=128)
+    code: TermCode
+    name: OptionalTermName = None
     kind: str = Field(default="REGULAR", pattern=TERM_KIND)
     start_date: date | None = None
     end_date: date | None = None
     week_count: int = Field(default=14, ge=1, le=60)
     periods_json: list[Any] | None = None
     is_active: bool = False
-
-    @field_validator("code")
-    @classmethod
-    def _code(cls, v: str) -> str:
-        v = " ".join(v.replace("\xa0", " ").split())  # NBSP / stray spaces from copy-paste
-        if not v:
-            raise ValueError("code must not be blank")
-        return v
 
     @model_validator(mode="after")
     def _dates(self) -> TermIn:
@@ -40,7 +33,7 @@ class TermIn(BaseModel):
 
 
 class TermUpdate(BaseModel):
-    name: str | None = Field(default=None, max_length=128)
+    name: OptionalTermName = None
     kind: str | None = Field(default=None, pattern=TERM_KIND)
     start_date: date | None = None
     end_date: date | None = None
@@ -65,6 +58,8 @@ class TermOut(ORMModel):
     periods_json: list[Any] | None
     is_active: bool
     is_current: bool = False  # the term the app should open (app/services/terms.py)
+    #: the term the caller last planned (their newest Studio draft or run): a new browser opens there
+    is_last_worked: bool = False
 
 
 #: kinds of a term week (``weeks.kind``) and the Turkish words admins type for them (RF-09)
@@ -139,11 +134,13 @@ class WeekOut(ORMModel):
     label: str | None
     #: an admin changed the week; a board re-import keeps it (RF-06)
     edited: bool = False
+    #: the imported board has no sheet for this week: it was added for the term's length (#191)
+    no_sheet: bool = False
 
 
 class BuildingIn(BaseModel):
-    code: str
-    name: str
+    code: BuildingCode
+    name: BuildingName
 
 
 class BuildingOut(ORMModel):
@@ -153,35 +150,42 @@ class BuildingOut(ORMModel):
 
 
 class RoomIn(BaseModel):
-    code: str
-    display_name: str | None = None
+    #: M-46: a code of an unknown block creates that building too, only once the person has said so
+    create_building: bool = False
+    #: the group the room will be filed into: "A Blok" also decides the building, whatever letter the code starts
+    #: with (#288). Only the building is taken from it; ``PUT /room-admin/rooms/{id}`` sets the group itself.
+    room_group_id: int | None = None
+    code: RoomCode
+    display_name: OptionalRoomName = None
     building_id: int | None = None
-    floor: str | None = None
+    floor: str | None = Field(default=None, max_length=8)
     capacity: int = 0
     exam_capacity: int = 0
     tags: list[str] = []
     is_bookable: bool = True
     notes: str | None = None
-    room_group: str | None = None
+    room_group: str | None = Field(default=None, max_length=64)
     custom_fields: dict[str, Any] = {}
 
 
 class RoomUpdate(BaseModel):
-    display_name: str | None = None
+    display_name: OptionalRoomName = None
     building_id: int | None = None
-    floor: str | None = None
+    floor: str | None = Field(default=None, max_length=8)
     capacity: int | None = None
     exam_capacity: int | None = None
     tags: list[str] | None = None
     is_bookable: bool | None = None
     notes: str | None = None
-    room_group: str | None = None
+    room_group: str | None = Field(default=None, max_length=64)
     custom_fields: dict[str, Any] | None = None
 
 
 class RoomOut(ORMModel):
     id: int
     building_id: int | None
+    #: the block every view names (#288): the room's building, or the first letter of the code without one
+    building_code: str | None = None
     code: str
     display_name: str
     floor: str | None

@@ -10,9 +10,12 @@
  * (idp2-2026-10-18; the private key is write-only: only "Anahtar kayıtlı" comes back).
  */
 import { ArrowLeft, Check as CheckIcon, ChevronDown, Circle, KeyRound, Lock, Plus, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { CopyField } from "@/components/admin/integrations/copy-field";
+import { focusAfter } from "@/components/bookings/focus-after";
+import { PublicUrlField } from "@/components/settings/public-url-field";
 import { ConfirmDialog, Field, FieldRow, Loading, SelectField } from "@/components/admin/kit";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { IdpMfaSwitch } from "./idp-mfa-switch";
 import { idp, idpKeys, useIdpMutation, useProviderMappings, useSetup, type CertInfo, type Check, type Provider, type ProviderIn, type Setup, type TestResult } from "./providers-api";
 import { cleanPasted, copyAllText, firstOpenStep, looksLikeGuid, missingFields, parseDomains, signupRoleEligible, stepState, WIZARD_STEPS, type WizardStep } from "./providers-model";
+import { serverDate } from "@/lib/server-time";
 
 export const POLL_MS = 1500;
 const POLL_LIMIT = 120; // 3 minutes
@@ -40,7 +44,7 @@ type T = ReturnType<typeof useI18n>["t"];
 
 function when(iso: string | null | undefined, locale: string): string {
   if (!iso) return "—";
-  const d = new Date(iso);
+  const d = serverDate(iso);
   return Number.isNaN(d.getTime())
     ? iso
     : d.toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", {
@@ -158,7 +162,7 @@ function Wizard({ setup, onBack, headingRef, keep }: { setup: Setup; onBack: () 
         </ol>
       </nav>
       {step === "preset" ? <PresetStep p={p} onNext={() => setStep("console")} /> : null}
-      {step === "console" ? <ConsoleStep setup={setup} onNext={() => setStep("values")} /> : null}
+      {step === "console" ? <ConsoleStep setup={setup} onNext={() => setStep("values")} onStay={() => setStep("console")} /> : null}
       {step === "values" ? <ValuesStep p={p} setup={setup} onNext={() => setStep("test")} /> : null}
       {step === "test" ? <TestStep p={p} result={test} onResult={setTest} onGoto={(s) => setStep(s)} onNext={() => setStep("enable")} /> : null}
       {step === "enable" ? <EnableStep p={p} tested={tested} onDone={onBack} /> : null}
@@ -280,15 +284,37 @@ function PresetStep({ p, onNext }: { p: Provider; onNext: () => void }) {
 
 /* ---------------------------------------------------------------------------------------- step 2 */
 
-function ConsoleStep({ setup, onNext }: { setup: Setup; onNext: () => void }) {
+/** When `key` changes to a non-empty value while this is on screen, focus `pick(the element)`: a save replaced the control
+ *  that was pressed. In the commit itself, before the sheet notices the lost focus and takes it. */
+function useFocusOnChange<E extends HTMLElement>(key: string, pick: (el: E) => HTMLElement | null) {
+  const ref = useRef<E>(null);
+  const last = useRef(key);
+  useLayoutEffect(() => {
+    if (last.current === key) return;
+    last.current = key;
+    if (key && ref.current) pick(ref.current)?.focus();
+  });
+  return ref;
+}
+
+function ConsoleStep({ setup, onNext, onStay }: { setup: Setup; onNext: () => void; /** keep this step open: with the address saved, the first open step would be a later one */ onStay: () => void }) {
   const { t, locale } = useI18n();
   const steps = locale === "en" ? setup.steps.en : setup.steps.tr;
+  const qc = useQueryClient();
+  // #240: the address is set here, not on another page: the values appear as soon as the setup is read again
+  const saved = () => {
+    onStay();
+    toast.success(t("identity.console.publicUrlSaved"));
+    void qc.invalidateQueries({ queryKey: idpKeys.all });
+  };
+  const values = useFocusOnChange<HTMLDivElement>(setup.public_url ?? "", (el) => el.querySelector<HTMLElement>("button"));
   if (!setup.public_url) {
     return (
       <StepFrame title={t("identity.step.console")}>
-        <Alert tone="error" data-testid="idp-no-public-url">
+        <Alert tone="warning" data-testid="idp-no-public-url">
           {t("identity.console.noPublicUrl")}
         </Alert>
+        <PublicUrlField onSaved={saved} />
       </StepFrame>
     );
   }
@@ -310,7 +336,7 @@ function ConsoleStep({ setup, onNext }: { setup: Setup; onNext: () => void }) {
           <li key={s}>{s}</li>
         ))}
       </ol>
-      <div className="flex flex-col gap-4" data-testid="idp-console-values">
+      <div ref={values} className="flex flex-col gap-4" data-testid="idp-console-values">
         {setup.console.map((v) =>
           v.value ? <CopyField key={v.key} label={locale === "en" ? v.label_en : v.label_tr} value={v.value} multiline={v.value.length > 60} testId={`idp-copy-${v.key}`} /> : null,
         )}
@@ -526,6 +552,7 @@ function ValuesStep({ p, setup, onNext }: { p: Provider; setup: Setup; onNext: (
           <Input id="idp-secret-expires" type="date" value={v.secret_expires} onChange={(e) => set("secret_expires")(e.target.value)} className="max-w-48 text-base sm:text-sm" data-testid="idp-secret-expires" />
         </Field>
       ) : null}
+      {p.kind === "entra" ? <ClientCert p={p} /> : null}
       {p.kind === "oidc" ? (
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField id="idp-groups-claim" label={t("identity.field.groups_claim")} hint={t("identity.hint.claims")} value={v.groups_claim} onChange={set("groups_claim")} />
@@ -566,6 +593,92 @@ function ValuesStep({ p, setup, onNext }: { p: Provider; setup: Setup; onNext: (
       <Checks checks={p.kind === "saml" ? p.discovery.checks.filter((x) => !ADVANCED_CHECKS.includes(x.key)) : p.discovery.checks} />
       <ErrorLine error={error} conflict={conflict} />
     </StepFrame>
+  );
+}
+
+/* ------------------------------------------------------------------------------ step 3 › Entra › certificate */
+
+function ClientCert({ p }: { p: Provider }) {
+  const { t } = useI18n();
+  const { save, error, conflict, pending } = useSave(p);
+  const cert = p.client_certificate ?? null;
+  const used = p.client_auth === "certificate";
+  const [open, setOpen] = useState(!!cert); // closed until somebody asks for a certificate (simplicity)
+  const locked = used && p.enabled; // the backend refuses to change a certificate that sign-ins use
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([cert?.pem ?? ""], { type: "application/x-pem-file" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "smartsched-entra.pem";
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const [removing, setRemoving] = useState(false);
+  // #241: the pressed button is gone after the save: the next step's button takes the focus, not <body> or the sheet
+  const downloadRef = useFocusOnChange<HTMLButtonElement>(cert ? "cert" : "", (el) => el);
+  const make = () => save({ client_key_generate: true }, t("identity.clientCert.made"));
+  const remove = () =>
+    save({ client_key_remove: true }, t("identity.clientCert.removed"), () => {
+      setRemoving(false);
+      focusAfter(['[data-testid="idp-client-cert-make"]', '[data-testid="idp-client-cert-toggle"]']);
+    });
+  return (
+    <div className="flex flex-col gap-3" data-testid="idp-client-cert">
+      <Button type="button" variant="ghost" className="-ml-2 min-h-11 self-start" aria-expanded={open} aria-controls="idp-client-cert-body" onClick={() => setOpen((o) => !o)} data-testid="idp-client-cert-toggle">
+        <ChevronDown aria-hidden className={cn("transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+        {t("identity.clientCert.toggle")}
+      </Button>
+      {open ? (
+        <div id="idp-client-cert-body" className="flex flex-col gap-3 rounded-xl bg-fill-3 p-3 sm:p-4">
+          <p className="type-footnote text-label-2">{t("identity.clientCert.lead")}</p>
+          {cert ? (
+            <>
+              <CertDetails cert={cert} testId="idp-client-cert-info" />
+              <FieldRow label={t("identity.clientCert.use")} hint={locked ? t("identity.clientCert.locked") : undefined} htmlFor="idp-client-cert-use" className="py-0">
+                <Switch
+                  id="idp-client-cert-use"
+                  checked={used}
+                  disabled={pending}
+                  onCheckedChange={(x) => save({ client_auth: x ? "certificate" : "secret" }, t(x ? "identity.clientCert.used" : "identity.clientCert.unused"))}
+                  data-testid="idp-client-cert-use"
+                />
+              </FieldRow>
+              <div className="flex flex-wrap gap-2">
+                <Button ref={downloadRef} variant="outline" className="min-h-11" onClick={download} data-testid="idp-client-cert-download">
+                  {t("identity.clientCert.download")}
+                </Button>
+                {locked ? null : (
+                  <>
+                    <Button variant="ghost" className="min-h-11" disabled={pending} onClick={make} data-testid="idp-client-cert-renew">
+                      {t("identity.clientCert.renew")}
+                    </Button>
+                    <Button variant="ghost" className="min-h-11" disabled={pending} onClick={() => setRemoving(true)} data-testid="idp-client-cert-remove">
+                      {t("identity.clientCert.remove")}
+                    </Button>
+                  </>
+                )}
+              </div>
+            </>
+          ) : (
+            <BusyButton variant="outline" busy={pending} busyLabel={t("busy.saving")} className="min-h-11 self-start" onClick={make} data-testid="idp-client-cert-make">
+              <KeyRound aria-hidden />
+              {t("identity.clientCert.make")}
+            </BusyButton>
+          )}
+          <ErrorLine error={error} conflict={conflict} />
+          <ConfirmDialog
+            open={removing}
+            onOpenChange={setRemoving}
+            title={t("identity.clientCert.removeTitle")}
+            description={t("identity.clientCert.removeBody")}
+            confirmLabel={t("identity.clientCert.remove")}
+            destructive
+            busy={pending}
+            onConfirm={remove}
+          />
+        </div>
+      ) : null}
+    </div>
   );
 }
 

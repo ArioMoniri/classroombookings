@@ -9,9 +9,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 
-interface Answer { cancelled: number[]; skipped: number[] }
-const state = vi.hoisted(() => ({ toasts: [] as string[], answer: null as null | ((v: unknown) => void), listReads: 0, listAnswer: null as null | ((v: unknown) => void) }));
-vi.mock("sonner", () => ({ toast: { success: (s: string) => state.toasts.push(s), error: vi.fn(), message: vi.fn() } }));
+interface Answer { cancelled: number[]; skipped: number[]; event_id?: number }
+const state = vi.hoisted(() => ({ undo: vi.fn(), action: undefined as undefined | { label: string; onClick: () => void }, toasts: [] as string[], answer: null as null | ((v: unknown) => void), listReads: 0, listAnswer: null as null | ((v: unknown) => void) }));
+vi.mock("sonner", () => ({ toast: { success: (s: string, o?: { action?: typeof state.action }) => { state.toasts.push(s); state.action = o?.action; }, error: vi.fn(), message: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/my-bookings" }));
 vi.mock("./use-is-phone", () => ({ useIsPhone: () => false, useIsCompact: () => false }));
 vi.mock("./use-booking-format", async (orig) => ({ ...(await orig<typeof import("./use-booking-format")>()), useProfileLanguage: () => undefined }));
@@ -44,7 +44,10 @@ vi.mock("@/lib/api/crbs", async (orig) => {
     useMyBookings: () => useQuery({ queryKey: ["crbs", "mine"], queryFn: () => (state.listReads++ === 0 ? before : new Promise((resolve) => (state.listAnswer = resolve))) }),
   };
 });
-vi.mock("@/lib/api/wave1", async (orig) => ({ ...(await orig<typeof import("@/lib/api/wave1")>()), useMyRequests: () => ({ data: [] }) }));
+vi.mock("@/lib/api/wave1", async (orig) => {
+  const real = await orig<typeof import("@/lib/api/wave1")>();
+  return { ...real, wave1: { ...real.wave1, audit: { ...real.wave1.audit, undo: state.undo } }, useMyRequests: () => ({ data: [] }) };
+});
 
 import { MyBookingsView } from "./my-bookings-view";
 
@@ -86,6 +89,16 @@ describe("#43: cancelling several bookings with a slow list", () => {
     await waitFor(() => expect(document.activeElement?.id).toBe("mine-list"));
     await act(async () => state.listAnswer!(after));
     await waitFor(() => expect(document.activeElement?.closest("li")?.getAttribute("data-booking-id")).toBe("3"));
+  });
+
+  it("motion audit T10: the toast's Geri al brings the bookings back; without an event there is no button", async () => {
+    state.undo.mockResolvedValue({ undone: 1, action: "booking.cancel", booking_ids: [2] });
+    await open();
+    await answer({ cancelled: [2], skipped: [], event_id: 82 });
+    expect(state.action?.label).toBe("Geri al");
+    await act(async () => state.action!.onClick());
+    expect(state.undo).toHaveBeenCalledWith(82);
+    await waitFor(() => expect(state.toasts.at(-1)).toBe("1 rezervasyon geri getirildi"));
   });
 
   it("a user who has moved on before the list came back keeps her place", async () => {

@@ -70,7 +70,7 @@ def pod_after_run_150() -> Docker:
     d.add("app-db", "smartsched-db-1", **app, **{"com.docker.compose.service": "db"})
     d.add("ci-left", "podci-149-abcdef0-e2e1-backend", **{"smartsched-ci.run": "149-abcdef0"})
     d.add("ci-151", "podci-151-1234567-e2e2-smtp", **{"smartsched-ci.run": "151-1234567"})
-    d.add("ci-pg", "podci-151-1234567-backend-unit-1-pg", **{"smartsched-ci.run": "151-1234567"})
+    d.add("ci-pg", "smartsched-ci-pg-151-1234567-backend-unit-1", **{"smartsched-ci.run": "151-1234567"})
     return d
 
 
@@ -214,3 +214,14 @@ def test_poll_runs_the_stack_guard() -> None:
     cli = (POD_CI / "podci/cli.py").read_text()
     poll = cli[cli.index('if cmd == "poll":'):cli.index('if cmd == "work":')]
     assert "runner.stack_guard(cfg, log=log)" in poll
+
+
+def test_a_second_attempt_removes_the_first_attempts_containers_before_it_uses_their_names() -> None:
+    """Run #256: the worker died, the second attempt found the smtp container of the first and ended after 2 s."""
+    for script, names in (("e2e-real.sh", ('"$idp" "$backend" "$empty" "$smtp"',)), ("backend-lib.sh", ('"$pg"',))):
+        text = (GATES / script).read_text()
+        create = text.index("docker network create --label")
+        before = text[text.index("interrupted first attempt"):create]
+        assert all(f"docker rm -f {n}" in before for n in names) and 'docker network rm "$net"' in before, script
+    assert 'pg="smartsched-ci-pg-${PG_TAG}"' in (GATES / "backend-lib.sh").read_text()
+    assert "smartsched-ci-pg-x".startswith(runner.CI_NAME_PREFIX)

@@ -10,6 +10,9 @@
 //     taller than any fixed padding), the nearest scroller moves by the overlap (`overlapWith`);
 //   - when the visual viewport resizes while a field inside the popup has focus (the keyboard opening or closing),
 //     the same runs again.
+// Round 16 (FL-R16-NAI-002): on the page the same goes for whatever the keyboard focuses, a button or a link too: at
+// 200 % zoom "Tarih seç…" had its focus ring behind /find-room's fixed bar. The browser's own focus scroll knows the
+// shell's bars only (scroll-padding in globals.css), not the ones a page brings.
 // The element itself is an empty hidden <span>; it only needs its parent (the popup).
 // T-R2-01 (R2-A-02, R2-S-06): `scope="document"` is the page-level twin, mounted once in the app shell: a focused field
 // outside any popup is scrolled (window) clear of every sticky or fixed bar on the page — the /profile save bar, the
@@ -23,6 +26,7 @@ const POPUP = "[data-slot=sheet-content], [data-slot=dialog-content], [role=dial
 const BAR_CANDIDATES = '[class*="sticky"], [class*="fixed"], header, footer, nav, [data-slot$="-footer"], [data-slot$="-header"]'
 
 type Box = Pick<DOMRect, "top" | "bottom">
+const besides = (a: DOMRect, b: DOMRect) => a.right <= b.left || b.right <= a.left
 
 export function isTextField(el: Element | null): el is HTMLElement {
   return !!el && el instanceof HTMLElement && el.matches(FIELD)
@@ -100,6 +104,38 @@ function scrollerOf(field: HTMLElement, root: HTMLElement): HTMLElement | null {
   return null
 }
 
+/** A bar that stays at the window's edge: fixed, or sticky with the window as its scroller (a table's own does not). */
+function onWindow(bar: HTMLElement): boolean {
+  if (getComputedStyle(bar).position === "fixed") return true
+  for (let el = bar.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+    if (/(auto|scroll|hidden)/.test(getComputedStyle(el).overflowY)) return false
+  }
+  return true
+}
+
+/** The window's bars beside or behind which `el` can hide: a side bar or a sticky first column does not cover it. */
+function coveringBars(root: ParentNode, el: HTMLElement): DOMRect[] {
+  const at = el.getBoundingClientRect()
+  return stickyBarsOf(root, el).filter(onWindow).map((b) => b.getBoundingClientRect()).filter((r) => !besides(at, r))
+}
+
+/** Focused with the keyboard, in the page's flow (nothing in a bar moves with the page) and small enough to be shown. */
+function keyboardTarget(el: Element | null, vh: number): el is HTMLElement {
+  if (!(el instanceof HTMLElement) || !el.matches(":focus-visible") || el.getBoundingClientRect().height > vh / 2) return false
+  for (let up: HTMLElement | null = el; up && up !== document.body; up = up.parentElement) {
+    if (/(sticky|fixed)/.test(getComputedStyle(up).position)) return false
+  }
+  return true
+}
+
+/** Moves the popup's scroller so `el` clears the popup's sticky header and footer. */
+export function clearStickyBars(el: HTMLElement, root: HTMLElement): void {
+  const scroller = scrollerOf(el, root)
+  if (!scroller) return
+  const delta = overlapWith(el.getBoundingClientRect(), stickyBar(root, "header")?.getBoundingClientRect() ?? null, stickyBar(root, "footer")?.getBoundingClientRect() ?? null)
+  if (delta) scroller.scrollTop += delta
+}
+
 export function KeyboardClearance({ scope = "popup" }: { scope?: "popup" | "document" }) {
   const ref = React.useRef<HTMLSpanElement>(null)
   React.useEffect(() => {
@@ -107,7 +143,20 @@ export function KeyboardClearance({ scope = "popup" }: { scope?: "popup" | "docu
     const root = page ? document.body : ref.current?.parentElement
     if (!root) return
     let timer: number | null = null
+    const height = () => window.visualViewport?.height ?? document.documentElement.clientHeight
+    const clearPage = (el: HTMLElement) => {
+      const delta = documentOverlap(el.getBoundingClientRect(), coveringBars(root, el), height())
+      if (delta) window.scrollBy({ top: delta, behavior: "instant" })
+    }
     const reveal = (el: Element | null) => {
+      if (page && !isTextField(el) && el && !el.closest(POPUP) && keyboardTarget(el, height())) {
+        if (timer !== null) window.clearTimeout(timer)
+        timer = window.setTimeout(() => {
+          timer = null
+          if (document.activeElement === el) clearPage(el)
+        }, 16)
+        return
+      }
       if (!isTextField(el) || !root.contains(el) || typeof el.scrollIntoView !== "function") return
       if (page && el.closest(POPUP)) return // the popup's own clearance handles it
       if (timer !== null) window.clearTimeout(timer)
@@ -116,14 +165,10 @@ export function KeyboardClearance({ scope = "popup" }: { scope?: "popup" | "docu
         timer = null
         el.scrollIntoView({ block: "nearest", inline: "nearest" })
         if (page) {
-          const delta = documentOverlap(el.getBoundingClientRect(), stickyBarsOf(root, el).map((b) => b.getBoundingClientRect()), window.visualViewport?.height ?? document.documentElement.clientHeight)
-          if (delta) window.scrollBy({ top: delta, behavior: "instant" })
+          clearPage(el)
           return
         }
-        const scroller = scrollerOf(el, root)
-        if (!scroller) return
-        const delta = overlapWith(el.getBoundingClientRect(), stickyBar(root, "header")?.getBoundingClientRect() ?? null, stickyBar(root, "footer")?.getBoundingClientRect() ?? null)
-        if (delta) scroller.scrollTop += delta
+        clearStickyBars(el, root)
       }, 80)
     }
     const onFocus = (e: FocusEvent) => reveal(e.target as Element | null)

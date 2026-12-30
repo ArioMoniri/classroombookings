@@ -24,6 +24,7 @@ Runs generated from a draft carry the draft snapshot in ``params["studio"]`` and
 from __future__ import annotations
 
 import logging
+from collections import OrderedDict
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -31,7 +32,6 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.models import (
     ConstraintRow,
@@ -48,6 +48,8 @@ from app.models import (
 )
 from app.services import settings_service as ss
 from app.services import solver_bridge
+from app.services.run_estimate import run_estimate
+from app.services.run_params import EXAM_PERIOD_KEYS
 from app.services.tr_grammar import week_list
 from app.solver import model as sm
 from app.workers.queue import JobState, get_queue, worker_id
@@ -77,6 +79,15 @@ BUILTIN_TEXT: dict[str, dict[str, str]] = {
 }
 #: a cohort / instructor key no event carries: the overlap kinds then check nothing
 NO_KEY = "__studio_disabled__"
+RUN_MODE_KEYS = (
+    "trust_locked_rooms",
+    "fixed_conflicts_as_warnings",
+    "best_effort",
+    "definitive_rooms",
+    # exam drafts: the solver chooses the date of exams without one, inside this period (app/services/exam_windows.py)
+    "schedule_exam_dates",
+    *EXAM_PERIOD_KEYS,
+)
 DRAFT_PARAM_KEYS = (
     "time_limit_s",
     "seed",
@@ -87,6 +98,8 @@ DRAFT_PARAM_KEYS = (
     "parent_run_id",
     # which classes give way when not everything fits; absent = the term setting (run_params, P19-M2)
     "relaxation_policy",
+    # how strictly the planning list is followed; absent = the bridge's defaults (solver_bridge.MODE_DEFAULTS)
+    *RUN_MODE_KEYS,
 )
 _SELECTOR_KEYS = ("event_ids", "cohort", "cohorts", "program", "programs", "match", "instructor", "instructors")
 
@@ -100,6 +113,20 @@ def _check_solver(params: dict[str, Any]) -> None:
         params.pop("relaxation_policy", None)  # null = the term setting
     elif params["relaxation_policy"] not in RELAXATION_POLICIES:
         raise StudioError(422, f"params.relaxation_policy must be one of {RELAXATION_POLICIES}")
+    _check_modes(params)
+
+
+def _check_modes(params: dict[str, Any]) -> None:
+    """The run-mode switches, checked when the draft is saved (not first at Generate); null = the default."""
+    from app.services.run_params import ParamError, clean_client_params
+
+    for key in RUN_MODE_KEYS:
+        if key in params and params[key] is None:
+            params.pop(key)
+    try:
+        clean_client_params({k: params[k] for k in RUN_MODE_KEYS if k in params})
+    except ParamError as exc:
+        raise StudioError(422, str(exc)) from exc
 
 
 class StudioError(Exception):
@@ -239,7 +266,7 @@ async def scope_weeks(session: AsyncSession, term: Term, draft: StudioDraft) -> 
 
 def exam_event_weeks(inp: sm.SolverInput) -> tuple[list[int], int]:
     """(weeks the exams of ``inp`` sit in, number of exams dated outside the term's weeks)."""
-    weeks = sorted({w for e in inp.events for w in e.weeks if w >= 1})
+    weeks = sorted({w for e in inp.events for w in (*e.weeks, *(x for x, _d in e.allowed_dates)) if w >= 1})
     outside = sum(1 for e in inp.events if any(w < 1 for w in e.weeks))
     return weeks, outside
 
@@ -345,6 +372,7 @@ async def _validate_patch(
                 raise StudioError(422, f"pin of class {p['event_id']} needs rooms, a day/time or an override")
             if p.get("required_tags") is not None:
                 p = {**p, "required_tags": sorted({str(t).upper() for t in p["required_tags"]})}
+            p = {**p, "reason": (p.get("reason") or "").strip() or None}
             clean.append(
                 {k: v for k, v in p.items() if (k == "required_tags" and v is not None) or v not in (None, [], False)}
             )
@@ -469,6 +497,13 @@ async def commit_draft(session: AsyncSession, draft: StudioDraft) -> None:
         raise StudioError(409, {"message": "the draft changed since you loaded it", "current": None}) from exc
 
 
+def precheck_is_current(draft: StudioDraft, data_version: str) -> bool:
+    """The stored pre-check was computed on this draft version **and** on the data as it is now. An unknown data
+    version (the database changed while the input was read, or a result stored before the check existed) is not."""
+    pre = draft.last_precheck or {}
+    return bool(data_version) and pre.get("version") == draft.version and pre.get("data") == data_version
+
+
 async def bump(session: AsyncSession, draft: StudioDraft) -> None:
     draft.version = int(draft.version) + 1
     draft.last_precheck = None
@@ -499,6 +534,10 @@ class DraftInput:
     excluded: list[int]  # request ids left out
     dropped_event_ids: list[int] = field(default_factory=list)
     stats: dict[str, Any] = field(default_factory=dict)  # bridge stats (merged lectures, rooms without capacity)
+    #: digest of the rows the input was built from (``draft_cache``); "" = built without the cache
+    data_version: str = ""
+    #: results kept with the cached input (``draft_cache.remember``)
+    memo: OrderedDict[str, Any] = field(default_factory=OrderedDict)
 
     def head_of(self) -> dict[int, int]:
         return {rid: ev for ev, ids in self.members.items() for rid in ids}
@@ -685,9 +724,17 @@ async def build_draft_input(
     run: ScheduleRun | None = None,
     snapshot: dict[str, Any] | None = None,
 ) -> DraftInput:
-    run = run or _transient_run(draft)
+    """The draft's input as the studio shows it: from ``draft_cache`` while no row it was built from changed."""
+    from app.services import draft_cache
+
     snap = snapshot or draft_snapshot(draft, await disabled_builtins(session, draft))
-    return await _build_for(session, run, snap)
+    if run is not None:
+        return await _build_for(session, run, snap)
+    run = _transient_run(draft)
+    base = await draft_cache.bridge_input(session, run)
+    out = await _edit_input(session, run, snap, base.inp, base.members)
+    out.data_version, out.memo = base.data_version, base.memo
+    return out
 
 
 def pin_lock_overrides(inp: sm.SolverInput, members: dict[int, list[int]], snap: dict[str, Any]) -> dict[int, str]:
@@ -720,6 +767,12 @@ def pin_lock_overrides(inp: sm.SolverInput, members: dict[int, list[int]], snap:
 
 async def _build_for(session: AsyncSession, run: ScheduleRun, snap: dict[str, Any]) -> DraftInput:
     inp, members = await solver_bridge.build_solver_input(session, run)
+    return await _edit_input(session, run, snap, inp, members)
+
+
+async def _edit_input(
+    session: AsyncSession, run: ScheduleRun, snap: dict[str, Any], inp: sm.SolverInput, members: dict[int, list[int]]
+) -> DraftInput:
     excluded = [int(i) for i in snap.get("excluded_event_ids") or []]
     touched = {m for ids in members.values() if len(ids) > 1 and set(ids) & set(excluded) for m in ids}
     sizes = await _request_sizes(session, run.kind, touched, (run.stats or {}).get("enrolment_fallbacks"))
@@ -898,35 +951,6 @@ def _sealed_params(params: dict[str, Any], term_id: int, kind: str) -> dict[str,
     return rp.seal_studio({**clean, "studio": snap}, term_id, kind)
 
 
-# --------------------------------------------------------------------------- estimate
-
-
-def estimate_seconds(n_events: int, n_rooms: int, n_weeks: int, time_limit_s: float) -> dict[str, Any]:
-    """Run-time heuristic from the solver benchmarks (README: ~16 s for 300 events, ~100 s for 1 300
-    events on 60 rooms x 14 weeks): ``t = 16 * (events/300)^1.25 * sqrt(rooms/60)``, capped by the
-    time limit (+ the infeasibility diagnosis budget for the upper bound)."""
-    if n_events <= 0:
-        return {"low": 0, "high": 1, "words": {"tr": "birkaç saniye", "en": "a few seconds"}}
-    base = 16.0 * (n_events / 300.0) ** 1.25 * max(0.5, (max(n_rooms, 1) / 60.0)) ** 0.5
-    base *= max(0.6, min(1.2, (max(n_weeks, 1) / 14.0) ** 0.25))
-    low = max(1, int(round(min(base * 0.6, time_limit_s))))
-    high = max(low + 1, int(round(min(base * 2.0, time_limit_s + min(time_limit_s * 0.5, 120)))))
-    return {"low": low, "high": high, "words": estimate_words(low, high)}
-
-
-def estimate_words(low: int, high: int) -> dict[str, str]:
-    mid = (low + high) / 2
-    if high < 60:
-        return {"tr": "bir dakikadan az", "en": "under a minute"}
-    minutes = max(1, int(round(mid / 60)))
-    hi_m = max(minutes, int(round(high / 60)))
-    tail_tr = f" (en fazla {hi_m})" if hi_m > minutes else ""
-    tail_en = f" (at most {hi_m})" if hi_m > minutes else ""
-    if minutes == 1:
-        return {"tr": "yaklaşık 1 dakika" + tail_tr, "en": "about a minute" + tail_en}
-    return {"tr": f"yaklaşık {minutes} dakika" + tail_tr, "en": f"about {minutes} minutes" + tail_en}
-
-
 # --------------------------------------------------------------------------- summary
 
 
@@ -943,19 +967,27 @@ async def class_totals(session: AsyncSession, draft: StudioDraft) -> dict[str, i
         return {
             "total": len(rows),
             "needs_room": sum(1 for nr, _, _ in rows if nr),
-            "no_time": sum(1 for nr, d, sp in rows if nr and (d is None or sp is None)),
+            # with date choice on, the bridge names the exams it cannot plan (``exam_no_window``)
+            "no_time": 0
+            if (draft.params or {}).get("schedule_exam_dates")
+            else sum(1 for nr, d, sp in rows if nr and (d is None or sp is None)),
         }
     rows2 = (
         await session.execute(
-            select(MeetingRequest.needs_room, MeetingRequest.start_period, MeetingRequest.end_period)
+            select(
+                MeetingRequest.needs_room,
+                MeetingRequest.start_period,
+                MeetingRequest.end_period,
+                MeetingRequest.duration_periods,
+            )
             .join(Section, Section.id == MeetingRequest.section_id)
             .where(Section.term_id == draft.term_id, MeetingRequest.archived.is_(False))
         )
     ).all()
     return {
         "total": len(rows2),
-        "needs_room": sum(1 for nr, _, _ in rows2 if nr),
-        "no_time": sum(1 for nr, s, e in rows2 if nr and (s is None or e is None)),
+        "needs_room": sum(1 for nr, *_ in rows2 if nr),
+        "no_time": sum(1 for nr, s, e, dur in rows2 if nr and (s is None or e is None) and not dur),
     }
 
 
@@ -980,7 +1012,9 @@ async def summary(session: AsyncSession, draft: StudioDraft) -> dict[str, Any]:
     )
     params = dict(draft.params or {})
     time_limit = float(params.get("time_limit_s") or await ss.get_value(session, "solver_default_time_limit") or 60)
-    est = estimate_seconds(len(din.inp.events), len(din.inp.rooms), len(weeks), time_limit)
+    est = await run_estimate(
+        session, kind=draft.kind, horizon=draft.horizon, n_events=len(din.inp.events), limit_s=time_limit
+    )
     last_good = (
         await session.execute(
             select(ScheduleRun)
@@ -1017,6 +1051,34 @@ async def summary(session: AsyncSession, draft: StudioDraft) -> dict[str, Any]:
                 },
             }
         )
+    for d in (din.stats or {}).get("bridge_diagnoses") or []:
+        if d.get("code") == "exam_no_window":
+            n_open = len(d.get("event_ids") or [])
+            warnings.append(
+                {
+                    "code": "exam_no_window",
+                    "count": n_open,
+                    "message": {
+                        "tr": f"{_n(n_open, 'tr')} sınavın tarihi yok ve sınav dönemi seçilmedi; plana alınamaz.",
+                        "en": f"{_n(n_open, 'en')} exams have no date and no exam period is set: not planned.",
+                    },
+                }
+            )
+    lost_dates = [d for d in (din.stats or {}).get("bridge_diagnoses") or [] if d.get("code") == "holiday_dates"]
+    if lost_dates:
+        n_lost = len({int(i) for d in lost_dates for i in d.get("event_ids") or []})
+        nd = len(lost_dates)
+        warnings.append(
+            {
+                "code": "holiday_dates",
+                "count": n_lost,
+                "message": {
+                    "tr": f"{nd} tatil gününe denk gelen {_n(n_lost, 'tr')} ders o tarihte yapılmaz.",
+                    "en": f"{_en(n_lost, 'class does', 'classes do')} not meet on "
+                    f"{'a holiday' if nd == 1 else f'{nd} holidays'} inside these weeks.",
+                },
+            }
+        )
     dropped_rooms = int((din.stats or {}).get("rooms_without_capacity_count") or 0)
     if dropped_rooms:
         warnings.append(
@@ -1041,8 +1103,8 @@ async def summary(session: AsyncSession, draft: StudioDraft) -> dict[str, Any]:
             }
         )
     builtins = await disabled_builtins(session, draft)
-    pre = draft.last_precheck or {}
-    readiness = pre.get("readiness") if pre.get("version") == draft.version else "unknown"
+    current = precheck_is_current(draft, din.data_version)
+    readiness = (draft.last_precheck or {}).get("readiness") if current else "unknown"
     nr, nw, ne = len(din.inp.rooms), len(weeks), classes_in
     pinned_n = len(placement_pin_ids(draft.pins))
     unlocked_n = sum(1 for p in draft.pins or [] if p.get("unlock") and not is_placement_pin(p))
@@ -1113,6 +1175,7 @@ async def summary(session: AsyncSession, draft: StudioDraft) -> dict[str, Any]:
         "weeks": weeks,
         "holiday_weeks": hol,
         "readiness": readiness,
+        "data_version": din.data_version,
         "estimate_s": est,
         "sentence": sentence,
         "human_summary": human,
@@ -1132,25 +1195,6 @@ async def summary(session: AsyncSession, draft: StudioDraft) -> dict[str, Any]:
     }
 
 
-async def load_meetings(session: AsyncSession, term_id: int) -> list[MeetingRequest]:
-    from app.models import Program, SectionInstructor
-
-    q = (
-        select(MeetingRequest)
-        .join(Section, Section.id == MeetingRequest.section_id)
-        .where(Section.term_id == term_id, MeetingRequest.archived.is_(False))
-        .options(
-            selectinload(MeetingRequest.section).selectinload(Section.course),
-            selectinload(MeetingRequest.section).selectinload(Section.program).selectinload(Program.faculty),
-            selectinload(MeetingRequest.section)
-            .selectinload(Section.instructors)
-            .selectinload(SectionInstructor.instructor),
-        )
-        .order_by(MeetingRequest.id)
-    )
-    return list((await session.execute(q)).scalars())
-
-
 __all__ = [
     "BUILTINS",
     "DraftInput",
@@ -1160,7 +1204,6 @@ __all__ = [
     "build_solver_input_for_draft",
     "build_solver_input_for_run",
     "draft_out",
-    "estimate_seconds",
     "generate",
     "get_draft",
     "run_draft_schedule",

@@ -34,7 +34,7 @@ export async function loadInvite(token: string | null): Promise<InviteState> {
   const parsed = PublicInvite.safeParse(await res.json().catch(() => null));
   if (!parsed.success) return null;
   const d = parsed.data;
-  return { state: "valid", token, inviter: d.inviter_name ?? null, role: d.role_name ?? null, masked: d.invited_masked ?? null, loginHint: d.login_hint, daysLeft: d.days_left };
+  return { state: "valid", token, inviter: d.inviter_name ?? null, role: d.role_name ?? null, roleLabel: d.role_label ?? null, masked: d.invited_masked ?? null, loginHint: d.login_hint, daysLeft: d.days_left };
 }
 
 /** `local` when the last sign-in on this browser used the password form (opens door 2, §4.1 item 5). */

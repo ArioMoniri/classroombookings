@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 
-const state = vi.hoisted(() => ({ toasts: [] as string[], lists: 0, undone: false, gate: null as null | (() => void) }));
+const state = vi.hoisted(() => ({ toasts: [] as string[], lists: 0, undone: false, gate: null as null | (() => void), paged: false }));
 vi.mock("sonner", () => ({ toast: { success: (text: string) => state.toasts.push(text), message: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/permissions", async (orig) => ({
   ...(await orig<typeof import("@/lib/permissions")>()),
@@ -20,6 +20,10 @@ vi.mock("@/components/audit/audit-daily", () => ({ AuditDaily: () => null }));
 vi.mock("@/lib/api/client", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/client")>()),
   request: async (path: string, opts: { method?: string } = {}) => {
+    if (path === "/audit" && !opts.method && state.paged) {
+      state.lists += 1;
+      return state.lists === 1 ? { items: [EVENT(false)], next_cursor: 82 } : { items: [{ ...EVENT(false), id: 81 }], next_cursor: null };
+    }
     if (path === "/audit" && !opts.method) {
       state.lists += 1;
       // the second read (after the undo) waits until the test lets it through
@@ -61,6 +65,7 @@ describe("audit undo · flow-loop round 2 (#43)", () => {
     state.lists = 0;
     state.undone = false;
     state.gate = null;
+    state.paged = false;
   });
 
   it("a toast and the close come with the 200; the focus goes to the row after the list is re-read", async () => {
@@ -84,5 +89,20 @@ describe("audit undo · flow-loop round 2 (#43)", () => {
     const row = screen.getByTestId("audit-event-82");
     await waitFor(() => expect(within(row).queryByTestId("audit-undo-82")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(row), { timeout: 2000 });
+  });
+
+  it("motion audit re-run: the last page takes 'Daha fazla' away and the first new row has the focus", async () => {
+    state.paged = true;
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <I18nProvider initialLocale="tr">
+          <AuditView />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    await userEvent.setup().click(await screen.findByTestId("audit-more"));
+    const row = await screen.findByTestId("audit-event-81");
+    expect(screen.queryByTestId("audit-more")).toBeNull();
+    await waitFor(() => expect(row).toContainElement(document.activeElement as HTMLElement));
   });
 });

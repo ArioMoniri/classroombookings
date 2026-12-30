@@ -181,7 +181,7 @@ async def test_hold_blocks_the_slot_until_it_runs_out_then_expiry(env):  # noqa:
     _, ayse = await env.user("ayse@uni.edu.tr")
     _, mehmet = await env.user("mehmet@uni.edu.tr")
     r = await env.book(ayse, "A202", WED, "P3")
-    assert r.status_code == 202 and r.json()["held_until"] == "2026-02-16T09:00:00"
+    assert r.status_code == 202 and r.json()["held_until"] == "2026-02-16T09:00:00+03:00"
     assert await _slots(r.json()["id"]) == 1
     clash = await env.book(mehmet, "A202", WED, "P3")
     assert clash.status_code == 409 and clash.json()["detail"]["conflict"]["kind"] == "booking"

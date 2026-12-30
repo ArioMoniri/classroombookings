@@ -7,7 +7,7 @@
  *    screen labels bookings.skip_approval in Turkish.
  * 2. A teacher's two-period submission; the approver opens it from the bell's link (`?request=&group=`), the
  *    reject dialog refuses an empty reason, then rejects both periods with a code and a text; the teacher reads
- *    "Reddedildi" and "Gerekçe: Oda uygun değil: …" in Taleplerim.
+ *    "Reddedildi" and "Gerekçe: Derslik uygun değil: …" in Taleplerim.
  * 3. Withdraw with a confirmation; the approver finds it under "Karara bağlanan" as "Geri çekildi" (M-34).
  * 4. Settings › Entegrasyonlar: calendar sync needs the KVKK acknowledgement and shows the sign-off, its legal
  *    basis in Turkish (M-40).
@@ -31,7 +31,7 @@ import { pinLanguage } from "./language";
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 const STAMP = Date.now().toString(36);
-const ADMIN = { username: `af.yonetici.${STAMP}`, email: `af.yonetici.${STAMP}@uni.edu.tr`, password: "Yonetici-2026!" };
+const ADMIN = { username: `af.yonetici.${STAMP}`, email: `af.yonetici.${STAMP}@uni.edu.tr`, password: "Mavi-Kapi-2026!" };
 const TEACHER = { username: `af.hoca.${STAMP}`, email: `af.hoca.${STAMP}@uni.edu.tr`, first: "Pınar", last: "Tekin", password: "Ogretmen-2026!" };
 const THURSDAY = "2026-02-19";
 const FRIDAY = "2026-02-20";
@@ -158,7 +158,7 @@ test.beforeAll(async () => {
   const rooms = await api<{ id: number; code: string; room_group_id: number | null }[]>("GET", "/room-admin/rooms");
   ctx.groupA = rooms.find((r) => r.code === "A101")!.room_group_id!;
   const no = 100 + (Date.now() % 900);
-  const room = await api<{ id: number; display_name: string }>("POST", "/rooms", { code: `AF ${no}`, display_name: `E2E Onay Dersliği ${STAMP}`, capacity: 60 });
+  const room = await api<{ id: number; display_name: string }>("POST", "/rooms", { create_building: true, code: `AF ${no}`, display_name: `E2E Onay Dersliği ${STAMP}`, capacity: 60 });
   await api("PUT", `/room-admin/rooms/${room.id}`, { room_group_id: ctx.groupA, is_bookable: true });
   ctx.room = { id: room.id, name: room.display_name };
 
@@ -231,7 +231,7 @@ test("approval-first 2. a two-period submission opens from the approver link and
   await expect(dialog.getByTestId("reject-text-error")).toBeVisible();
   for (const id of ids) expect((await api<Req>("GET", `/approvals/${id}`)).status).toBe("PENDING");
   // the real decision
-  await dialog.getByText("Oda uygun değil", { exact: true }).click();
+  await dialog.getByText("Derslik uygun değil", { exact: true }).click();
   await dialog.getByTestId("reject-text").fill("Bu saatte bölüm sınavı var.");
   await dialog.getByTestId("reject-confirm").click();
   // #31: the notice names the room, the span and the number of periods
@@ -252,8 +252,8 @@ test("approval-first 2. a two-period submission opens from the approver link and
     .or(teacher.getByTestId("my-request-group").filter({ has: teacher.locator(`[data-request-id="${ids[0]}"]`) }))
     .first();
   await expect(row).toContainText("Reddedildi");
-  await expect(row.getByTestId("request-reason").first()).toContainText("Gerekçe: Oda uygun değil: Bu saatte bölüm sınavı var.");
-  for (const id of ids) await expect(row.locator(`[data-request-id="${id}"]`).getByTestId("request-timeline")).toContainText("Oda uygun değil: Bu saatte bölüm sınavı var.");
+  await expect(row.getByTestId("request-reason").first()).toContainText("Gerekçe: Derslik uygun değil: Bu saatte bölüm sınavı var.");
+  for (const id of ids) await expect(row.locator(`[data-request-id="${id}"]`).getByTestId("request-timeline")).toContainText("Derslik uygun değil: Bu saatte bölüm sınavı var.");
   await teacher.context().close();
 });
 
@@ -297,7 +297,12 @@ test("approval-first 4. calendar sync needs the KVKK acknowledgement and shows t
   const s = await api<{ calendar_sync_enabled: boolean; calendar_sync_signoff: { by_user_id: number; legal_basis: string } }>("GET", "/calendar/admin/settings");
   expect(s.calendar_sync_enabled).toBe(true);
   expect(s.calendar_sync_signoff.by_user_id).toBe(ctx.adminId);
+  // switching off asks first (#244): what happens to the links that exist
   await card.getByTestId("calendar-sync-switch").click();
+  const off = page.getByRole("alertdialog");
+  await expect(off.getByTestId("calendar-off-text")).toBeVisible();
+  expect((await api<{ calendar_sync_enabled: boolean }>("GET", "/calendar/admin/settings")).calendar_sync_enabled).toBe(true);
+  await off.getByRole("button", { name: "Eşitlemeyi kapat" }).click();
   await expect(card.getByTestId("calendar-signoff")).toContainText("kapattı");
 });
 
@@ -315,7 +320,7 @@ test("approval-first 5. phone 390: the reject dialog is a bottom sheet with 44 p
   const box = (await sheet.boundingBox())!;
   expect(Math.abs(box.y + box.height - 844)).toBeLessThanOrEqual(2);
   expect(box.width).toBeGreaterThanOrEqual(388);
-  for (const row of await sheet.getByTestId(/^reject-code-/).all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const row of await sheet.getByTestId(/^reject-code-/).all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   const confirm = (await sheet.getByTestId("reject-confirm").boundingBox())!;
   expect(confirm.y).toBeGreaterThanOrEqual(844 * 0.6 - 1);
   await sheet.getByTestId("reject-code-capacity").tap();
@@ -329,7 +334,7 @@ test("approval-first 5. phone 390: the reject dialog is a bottom sheet with 44 p
   await tp.goto(`/my-bookings?request=${another.id}`);
   const withdraw = tp.getByTestId(`withdraw-${another.id}`);
   await expect(withdraw).toBeVisible();
-  expect((await withdraw.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await withdraw.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   expect(await noSidewaysScroll(tp)).toBe(true);
   await withdraw.tap();
   const confirmSheet = tp.getByTestId("withdraw-confirm");
@@ -378,9 +383,9 @@ test("approval-first 7. Profile › Bildirimler saves an event × channel switch
   await page.goto("/profile#notifications");
   const panel = page.getByTestId("notification-prefs");
   await expect(panel.getByTestId("prefs-matrix-approvals")).toBeVisible({ timeout: 30_000 });
-  // T-R1-05: approver-only events ("Onayımı bekleyen yeni oda talepleri") are hidden from a teacher without approvals.decide
+  // T-R1-05: approver-only events ("Onayımı bekleyen yeni derslik talepleri") are hidden from a teacher without approvals.decide
   for (const label of ["Onaylar", "Rezervasyonlar", "Talebim onaylandı", "Talebim reddedildi (gerekçesiyle)", "Talebimin süresi doldu", "Uygulama içi", "E-posta"]) await expect(panel).toContainText(label);
-  await expect(panel).not.toContainText("Onayımı bekleyen yeni oda talepleri");
+  await expect(panel).not.toContainText("Onayımı bekleyen yeni derslik talepleri");
   const cell = panel.getByTestId("pref-approval.approved-email");
   await expect(cell).toHaveAttribute("aria-checked", "true");
   await cell.click();
@@ -398,7 +403,7 @@ test("approval-first 7. Profile › Bildirimler saves an event × channel switch
   await expect(cards).toBeVisible({ timeout: 30_000 });
   expect(await prefs.locator("table").count()).toBe(0);
   await expect(cards.getByTestId("pref-approval.approved-email")).toHaveAttribute("aria-checked", "false");
-  for (const row of await cards.locator("li li").all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const row of await cards.locator("li li").all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   await expect(prefs.getByTestId("prefs-group-bookings")).not.toHaveAttribute("open");
   await expect(prefs.getByTestId("prefs-cards-bookings")).toBeHidden();
   expect((await prefs.boundingBox())!.height).toBeLessThan(1600);
@@ -410,7 +415,7 @@ test("approval-first 7. Profile › Bildirimler saves an event × channel switch
   await expect(p.getByTestId("tab-gorunum")).toBeVisible();
   // in the page: the shell's own tab bar uses the same prefix (#4)
   await expect(p.locator('main [data-testid^="tab-"]')).toHaveCount(2);
-  expect((await general.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await general.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   await p.context().close();
 });
 

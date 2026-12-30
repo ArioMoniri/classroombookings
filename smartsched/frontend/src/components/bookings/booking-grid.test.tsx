@@ -139,13 +139,32 @@ describe("timetable cells without a course label (solver rows)", () => {
 });
 
 describe("BookingGrid · flow-loop round 1", () => {
+  it("#11: another faculty's room says whose it is", () => {
+    const g: Grid = { ...grid, rooms: [...grid.rooms, { id: 3, name: "A 202", code: "A202", owner_faculty: "Tıp Fakültesi" }], slots: [...grid.slots, ...[1, 2, 3].map((p): GridSlot => ({ date: D, period_id: p, room_id: 3, status: "unavailable", reason: "permissions" }))] };
+    renderGrid({ grid: g });
+    // #279: one short line in the header; the sentence is its hint and part of the button's name
+    const note = screen.getByTestId("room-restricted");
+    expect(note.textContent).toBe("Tıp Fakültesi");
+    expect(note).toHaveAttribute("title", "Only Tıp Fakültesi may book this room");
+    expect(screen.getByTestId("room-info-A202").getAttribute("aria-label")).toMatch(/Only Tıp Fakültesi may book this room/);
+    expect(note.className).not.toContain("whitespace-normal");
+    expect(note.lastElementChild!.className).toContain("truncate");
+  });
+
   it("#11: a room the viewer may not book names the restriction in its header, visibly and in the button's name", () => {
     const g: Grid = { ...grid, rooms: [...grid.rooms, { id: 3, name: "A 202", code: "A202" }], slots: [...grid.slots, ...[1, 2, 3].map((p): GridSlot => ({ date: D, period_id: p, room_id: 3, status: "unavailable", reason: "permissions" }))] };
     renderGrid({ grid: g });
     const note = screen.getByTestId("room-restricted");
-    expect(note).toHaveTextContent("You may not book this room");
+    expect(note).toHaveTextContent("Closed to you");
     expect(screen.getByTestId("room-info-A202").getAttribute("aria-label")).toMatch(/You may not book this room/);
     expect(screen.queryAllByTestId("room-restricted")).toHaveLength(1);
+  });
+
+  it("#279: a cell fills its row, however tall the row's header is", () => {
+    renderGrid();
+    expect(cellOf(1, 1).className).toContain("h-full");
+    expect(cellOf(1, 1).className).toContain("min-h-(--cell-h)");
+    expect(cellOf(1, 1).closest("td")!.className).toContain("h-px");
   });
 
   it("#17: a past slot on an earlier day reads Past day; today's started period keeps 'already started'", () => {

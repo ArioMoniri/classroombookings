@@ -129,6 +129,10 @@ _MESSAGES: dict[str, tuple[str, str]] = {
         "Yapay zekâ kullanım sınırınıza ulaştınız. Sınır yenilenene kadar ya da yöneticiniz artırana kadar yapay zekâ kullanılamaz.",
         "You have reached your AI usage limit. AI is unavailable until the limit resets or an administrator raises it.",
     ),
+    "ai_user_blocked": (
+        "Yöneticiniz hesabınız için yapay zekâ kullanımını kapattı. Açılması için yöneticinize başvurun.",
+        "Your administrator has switched off AI for your account. Ask your administrator to switch it on.",
+    ),
     "ai_budget_exceeded": (
         "Kurumun bu ayki yapay zekâ bütçesi doldu. Yöneticiniz bütçeyi artırana kadar yapay zekâ kullanılamaz.",
         "The institution's AI budget for this month is spent. AI is unavailable until an administrator raises it.",
@@ -154,8 +158,8 @@ _MESSAGES: dict[str, tuple[str, str]] = {
         "department to your profile or for more.",
     ),
     "ai_transfer_basis_missing": (
-        "Bu sağlayıcıya kişisel veri aktarımı için KVKK aktarım kaydı yok. Yönetici, Yapay zekâ > Sağlayıcılar ekranında kaydı doldurmalı.",
-        "There is no KVKK transfer record for sending personal data to this provider. An administrator must fill it in under AI > Providers.",
+        "Bu sağlayıcının KVKK aktarım kaydı eksik; kişisel veri gönderilmez. Yönetici, Yapay zekâ > Sağlayıcılar ekranında kaydı tamamlamalı.",
+        "This provider's KVKK transfer record is incomplete; no personal data is sent. An administrator must complete it under AI > Providers.",
     ),
 }
 REASON_CODES = tuple(_MESSAGES)

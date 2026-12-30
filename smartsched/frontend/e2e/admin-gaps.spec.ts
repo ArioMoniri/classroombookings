@@ -15,7 +15,7 @@ import { pinLanguage } from "./language";
 
 const STAMP = Date.now().toString(36);
 /** this spec's own administrator (English profile language), created through the real API by the seeded admin */
-const ME = { username: `e2e.admingaps.${STAMP}`, email: `e2e.admingaps.${STAMP}@uni.edu.tr`, password: "Yonetici-2026!" };
+const ME = { username: `e2e.admingaps.${STAMP}`, email: `e2e.admingaps.${STAMP}@uni.edu.tr`, password: "Mavi-Kapi-2026!" };
 /** the sorting fixtures: a = disabled, no department; b = enabled, with a department */
 const SA = `e2e.a.srt${STAMP}`;
 const SB = `e2e.b.srt${STAMP}`;
@@ -236,7 +236,13 @@ test("admin gaps 6. ⌘K New room creates a room in Admin → Rooms; photo light
   const groups = await create.getByTestId("room-new-group").locator("option").count();
   if (groups > 1) await create.getByTestId("room-new-group").selectOption({ index: 1 });
   await shot(page, "06-room-create");
+  // the first room of an unknown block asks before it adds the block (M-46)
+  const answered = page.waitForResponse((r) => r.url().endsWith("/rooms") && r.request().method() === "POST");
   await create.getByTestId("room-create").click();
+  if ((await answered).status() === 409) {
+    await expect(create.getByTestId("room-new-block")).toBeVisible();
+    await create.getByTestId("room-create").click();
+  }
   await expect(create).toBeHidden();
   await page.getByRole("searchbox", { name: "Search rooms" }).fill(STAMP);
   await expect(page.getByTestId(`room-edit-${ROOM.canonical}`)).toBeVisible();
@@ -376,7 +382,8 @@ test("admin gaps 11. departments: create, edit and delete (S-16)", async ({ page
   await page.locator("#dep-desc").fill("Uçtan uca test");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(row).toContainText("Uçtan uca test");
-  await row.getByRole("button", { name: `Delete ${name}` }).click();
+  await row.getByRole("button", { name: `Actions for ${name}` }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(row).toHaveCount(0);
 });
@@ -489,7 +496,7 @@ test("admin gaps 15. the login page shows the organisation's logo, name and logi
 test("admin gaps 16. room groups with members, a custom field and a room access entry (S-17)", async ({ page }) => {
   test.setTimeout(150_000);
   const code = `Z ${100 + ((ROOM_NO + 7) % 900)}`;
-  const room = await call<{ id: number; code: string; display_name: string }>(page, "POST", "/rooms", { code, display_name: `E2E Grup Odası ${STAMP}`, capacity: 12 });
+  const room = await call<{ id: number; code: string; display_name: string }>(page, "POST", "/rooms", { create_building: true, code, display_name: `E2E Grup Odası ${STAMP}`, capacity: 12 });
   const group = `E2E Grup ${STAMP}`.slice(0, 32);
   const field = `E2E Alan ${STAMP}`;
   try {
@@ -536,7 +543,7 @@ test("admin gaps 17. a session's booking settings, schedule per room group and t
   test.setTimeout(150_000);
   const term = await call<{ id: number; name: string }>(page, "POST", "/terms", { code: `E2E-CAL-${STAMP}`.toUpperCase().slice(0, 32), name: `E2E Takvim ${STAMP}`, start_date: "2026-07-06", end_date: "2026-07-17", week_count: 2 });
   const week = await call<{ id: number; name: string }>(page, "POST", "/booking-admin/weeks", { name: `E2E H ${STAMP}`.slice(0, 20), bgcol: "#2563eb" });
-  const room = await call<{ id: number }>(page, "POST", "/rooms", { code: `Z ${100 + ((ROOM_NO + 13) % 900)}`, display_name: `E2E Takvim Odası ${STAMP}`, capacity: 10 });
+  const room = await call<{ id: number }>(page, "POST", "/rooms", { create_building: true, code: `Z ${100 + ((ROOM_NO + 13) % 900)}`, display_name: `E2E Takvim Odası ${STAMP}`, capacity: 10 });
   const group = await call<{ id: number; name: string }>(page, "POST", "/room-admin/groups", { name: `E2E Takvim ${STAMP}`.slice(0, 32), room_ids: [room.id] });
   const schedules = await call<{ id: number; name: string }[]>(page, "GET", "/booking-admin/schedules");
   const ownSchedule = !schedules[0];

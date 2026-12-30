@@ -78,6 +78,8 @@ class FindIn(BaseModel):
     include_requestable: bool = True
     flex: Flex = Field(default_factory=Flex)
     limit: int = Field(default=50, ge=1, le=200)
+    #: W3E-15: also name the caller's usual rooms that are free (``usual`` in the answer)
+    usual: bool = False
 
     @field_validator("start", "end", "window_end", mode="before")
     @classmethod
@@ -137,7 +139,9 @@ class FindResult(BaseModel):
     end_period: int
     reason: Reason
     reasons: list[Reason]
+    #: what holds the room, in Turkish (kept for older clients); ``busy_label`` is the TR/EN pair the screens show
     busy_with: str | None
+    busy_label: Reason | None = None
     fit: Fit
     free_dates: int
     open_dates: int
@@ -145,6 +149,8 @@ class FindResult(BaseModel):
     #: booking periods of the slot (grid order) in the room's schedule; ``period_id`` = the first, for "Neden?"
     period_ids: list[int] = []
     period_id: int | None = None
+    #: the booking rule behind ``policy`` / ``requestable`` (rule, effect, message_tr, message_en …)
+    policy: dict[str, Any] | None = None
 
 
 class Alternative(BaseModel):
@@ -187,4 +193,12 @@ class FindOut(BaseModel):
     alternatives: list[Alternative]
     #: the largest too-small rooms (capacity descending, at most 3), whatever ``include_busy`` says (FLT #37)
     largest: list[LargestRoom] = []
+    #: room ids of ``results`` the caller books most often and that are free now (at most 3, most used first)
+    usual: list[int] = []
+    #: every searched date is closed: the next day one can book on (#276)
+    next_open: dt.date | None = None
+    #: the booking rule behind an answer without a free room: tr, en, rule, rooms (#277)
+    blocked: dict[str, Any] | None = None
+    #: a room is taken that the caller could book or request once it is free, so waiting makes sense
+    waitable: bool = False
     timing_ms: float

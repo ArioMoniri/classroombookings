@@ -13,13 +13,14 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { useI18n } from "@/lib/i18n/provider";
 import { dayName } from "@/lib/time";
+import { holidayLine } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 import type { ScheduleRun, Term } from "@/lib/api/schemas";
 import { chipVars } from "./event-chip";
 import { monthGrid, weekDayOf } from "./model/dates";
 import { CAPACITY_BUCKETS, EMPTY_FILTERS, activeFilterCount, type CalendarFilters, type StatusFilter } from "./model/filters";
 import type { HeatValue } from "./model/heat";
-import type { CalendarModel } from "./model/index-model";
+import { closedDay, type CalendarModel } from "./model/index-model";
 import { harmonised } from "./model/harmonise";
 import { runOptionLabel } from "./model/run-label";
 import { BareButton } from "@/components/shell/bare-button";
@@ -117,6 +118,8 @@ function MiniMonth({ model, week, day, heat, todayIso, onPick }: { model: Calend
                   const occ = h?.occupancy ?? 0;
                   const dot = !inTerm || occ <= 0 ? 0 : occ < 0.4 ? 1 : occ <= 0.75 ? 2 : 3;
                   const isToday = iso === todayIso;
+                  const holiday = pos ? closedDay(model, pos.week, pos.day) : null;
+                  const off = holiday ? `, ${holidayLine(holiday.name, t)}` : "";
                   const isSel = pos && pos.week === week && pos.day === day;
                   return (
                     <td key={iso} className="p-0">
@@ -125,9 +128,9 @@ function MiniMonth({ model, week, day, heat, todayIso, onPick }: { model: Calend
                         onClick={() => pos && onPick(pos.week, pos.day)}
                         aria-current={isToday ? "date" : undefined}
                         aria-pressed={!!isSel}
-                        aria-label={`${iso}${inTerm ? `, ${t("calendar.sidebar.heatDot", { p: Math.round(occ * 100), c: h?.conflicts ?? 0 })}` : ""}`}
-                        className={cn("relative mx-auto flex size-7 flex-col items-center justify-center rounded-full", Number(iso.slice(5, 7)) !== m && "text-label-3", !inTerm && "text-label-3", isToday && "bg-tint font-semibold text-tint-foreground", isSel && !isToday && "edge-tint")}
-                        title={inTerm ? t("calendar.sidebar.heatDot", { p: Math.round(occ * 100), c: h?.conflicts ?? 0 }) : undefined}
+                        aria-label={`${iso}${off}${inTerm ? `, ${t("calendar.sidebar.heatDot", { p: Math.round(occ * 100), c: h?.conflicts ?? 0 })}` : ""}`}
+                        className={cn("relative mx-auto flex size-7 flex-col items-center justify-center rounded-full", Number(iso.slice(5, 7)) !== m && "text-label-3", holiday && "line-through decoration-1", !inTerm && "text-label-3", isToday && "bg-tint font-semibold text-tint-foreground", isSel && !isToday && "edge-tint")}
+                        title={inTerm ? `${t("calendar.sidebar.heatDot", { p: Math.round(occ * 100), c: h?.conflicts ?? 0 })}${off}` : undefined}
                       >
                         {Number(iso.slice(8))}
                         {dot ? <span aria-hidden className={cn("absolute bottom-0.5 rounded-full", isToday ? "bg-tint-foreground" : "bg-label-3")} style={{ width: dot + 1, height: dot + 1 }} /> : null}

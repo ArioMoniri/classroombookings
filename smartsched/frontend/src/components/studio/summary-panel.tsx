@@ -5,6 +5,7 @@ import { LoadingValue, Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ReadinessMeter, useEstimateText } from "./check-step";
 import { GenerateButton, KeepSmallToggle, useHumanSummary } from "./generate-step";
+import { useGenerate } from "./use-generate";
 import { RunCard } from "./run-cards";
 import { useStudio, useStudioStore } from "./studio-context";
 import { pairLang } from "@/lib/i18n";
@@ -12,6 +13,7 @@ import { BareButton } from "@/components/shell/bare-button";
 
 /** "What will happen": sentence summary, six mini stats, readiness + top issues, estimate, Generate. */
 export function SummaryPanel({ className, showGenerate = true }: { className?: string; showGenerate?: boolean }) {
+  const { blockedBy } = useGenerate();
   const { t, n, locale } = useI18n();
   const { summary, goStep } = useStudio();
   const est = useEstimateText();
@@ -69,7 +71,7 @@ export function SummaryPanel({ className, showGenerate = true }: { className?: s
       {showGenerate ? (
         <div className="space-y-3">
           <GenerateButton className="w-full" testId="summary-generate" />
-          <p className="text-center type-caption text-label-2">{t("studio.summary.shortcut")}</p>
+          <p className="text-center type-caption text-label-2">{blockedBy ?? t("studio.summary.shortcut")}</p>
           <KeepSmallToggle />
         </div>
       ) : null}

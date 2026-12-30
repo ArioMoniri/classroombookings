@@ -30,6 +30,9 @@
     "classes": {
       "col": {
         "weeks": "Uger"
+      },
+      "change": {
+        "weeks": "Uger"
       }
     },
     "mapping": {
@@ -71,7 +74,8 @@
       "miniMonth": "Måned"
     },
     "move": {
-      "day": "Dag"
+      "day": "Dag",
+      "onlyWeek": "Uge"
     },
     "scrubber": "Uge"
   },
@@ -81,6 +85,12 @@
     },
     "col": {
       "weeks": "Uger"
+    },
+    "history": {
+      "field": {
+        "day": "Dag",
+        "weeks": "Uger"
+      }
     }
   },
   "roomsV2": {
@@ -102,7 +112,10 @@
     },
     "audit": {
       "f": {
-        "days": "Dage"
+        "days": "Dage",
+        "day": "Dag",
+        "minutes": "Minuter",
+        "weeks": "Uger"
       }
     }
   },

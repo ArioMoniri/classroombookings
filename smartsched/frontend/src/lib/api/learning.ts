@@ -137,12 +137,14 @@ export function useResets(enabled = true) {
 
 export function useSuggestionActions() {
   const qc = useQueryClient();
-  const done = () => qc.invalidateQueries({ queryKey: ["learning"] });
+  // never awaited: a decision is answered (receipt, focus) as soon as the server has it. While reject and snooze waited
+  // for this refetch, the refetched list dropped the decided card before its receipt was there (#115)
+  const done = () => void qc.invalidateQueries({ queryKey: ["learning"] });
   return {
-    accept: useMutation({ mutationFn: (v: { id: number; weight?: number; scope?: AcceptScope }) => learningApi.accept(v.id, v.weight, v.scope), onSuccess: () => { void done(); void qc.invalidateQueries({ queryKey: ["moderation"] }); } }),
+    accept: useMutation({ mutationFn: (v: { id: number; weight?: number; scope?: AcceptScope }) => learningApi.accept(v.id, v.weight, v.scope), onSuccess: () => { done(); void qc.invalidateQueries({ queryKey: ["moderation"] }); } }),
     reject: useMutation({ mutationFn: (v: { id: number; reason?: string }) => learningApi.reject(v.id, v.reason), onSuccess: done }),
     snooze: useMutation({ mutationFn: (v: { id: number; until: SnoozeUntil }) => learningApi.snooze(v.id, v.until), onSuccess: done }),
-    restore: useMutation({ mutationFn: (id: number) => learningApi.restore(id), onSuccess: () => { void done(); void qc.invalidateQueries({ queryKey: ["moderation"] }); } }),
+    restore: useMutation({ mutationFn: (id: number) => learningApi.restore(id), onSuccess: () => { done(); void qc.invalidateQueries({ queryKey: ["moderation"] }); } }),
   };
 }
 

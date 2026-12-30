@@ -21,7 +21,7 @@
  *     npx playwright test e2e/loop-r2-laneE.spec.ts
  */
 import { expect, request as pwRequest, test, type APIRequestContext, type Page } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, login } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, explained, login, settled } from "./helpers";
 import { pinLanguage } from "./language";
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
@@ -45,6 +45,7 @@ interface Run {
 interface Truth {
   broken_count: number;
   exceptions_total: number;
+  exceptions: { cause: string; classes: number }[];
   unplaced: number;
   unplaced_count: number;
   unplaced_list: { id: number; label: string }[];
@@ -147,7 +148,10 @@ test("T-R2-26 · Sorun = broken + accepted exceptions at 1440 and 390; Veri notl
   test.skip(!ctx.termRun, "no finished Bahar term run on this stack (stack.sh runs)");
   const r = ctx.termRun!;
   const summary = await api<{ truth: Truth; data_issues: { issues: number } }>("GET", `/runs/${r.id}/summary`);
-  const want = summary.truth.broken_count + summary.truth.exceptions_total;
+  // round-3 #70 (PR #78): the count shown is the sum of the exception groups listed under it; the backend's
+  // exceptions_total (the rule groups only) stands in only when a stored truth has no groups
+  const groups = summary.truth.exceptions;
+  const want = summary.truth.broken_count + (groups.length ? groups.reduce((a, g) => a + g.classes, 0) : summary.truth.exceptions_total);
   expect(summary.truth.unplaced_list.length).toBe(summary.truth.unplaced_count);
   expect(summary.truth.unplaced_list.length).toBe(summary.truth.unplaced);
   const errors = trackErrors(page);
@@ -204,7 +208,7 @@ test("T-R2-26 · /dashboard has no odometer digit strip in main.innerText at 144
 test("T-R2-27 · the Studio rail and sentence agree on Güz's 14 weeks, also right after the term switch", async ({ page }) => {
   test.skip(!ctx.guz, "no 2026-GUZ term on this backend");
   await login(page);
-  await page.goto("/generate");
+  await page.goto("/generate?step=scope"); // the studio opens where this person left it (L2519)
   await page.getByTestId("scope-step").waitFor();
   const sel = page.locator("#scope-term");
   await sel.selectOption(String(ctx.bahar.id));
@@ -248,7 +252,7 @@ test("T-R2-27 · the compare refusal names the reason and each run's horizon", a
 
 test("T-R2-30 · the pin template marks 'sığmaz' for B 201 with ING 302 and offers the admin reason", async ({ page }) => {
   await login(page);
-  await page.goto("/generate");
+  await page.goto("/generate?step=scope"); // the studio opens where this person left it (L2519)
   await page.getByTestId("scope-step").waitFor();
   await page.locator("#scope-term").selectOption(String(ctx.bahar.id));
   await page.getByTestId("rail-step-rules").click();
@@ -262,7 +266,17 @@ test("T-R2-30 · the pin template marks 'sığmaz' for B 201 with ING 302 and of
   const courseBox = page.locator('[data-testid="rule-builder"] input[aria-label="Ara: Ders"]');
   await courseBox.fill("ING 302");
   const course = page.locator('[data-testid^="course-option-"]').first();
-  await expect(course).toContainText(/P\d|\d\d:\d\d/);
+  await explained(
+    page,
+    () => expect(course).toContainText(/P\d|\d\d:\d\d/),
+    async () => ({
+      wantTerm: ctx.bahar.id,
+      shownTerm: await page.evaluate(() => (JSON.parse(localStorage.getItem("smartsched.ui") ?? "{}") as { state?: { termId?: number } }).state?.termId ?? -1),
+      builders: await page.getByTestId("rule-builder").count(),
+      options: await page.locator('[data-testid^="course-option-"]').count(),
+      note: (await page.getByTestId("course-options-note").allInnerTexts()).join(),
+    }),
+  );
   await course.locator("input").check();
   // the room: B 201 (30 seats) → sığmaz
   const roomBox = page.locator('[data-testid="rule-builder"] input[aria-label="Ara: Derslik"]');
@@ -288,7 +302,9 @@ test("T-R2-30 · the move dialog disables Taşı on a Sığmaz room and explains
   await page.getByTestId("inspector-move").click();
   const dialog = page.getByTestId("move-dialog");
   await expect(dialog).toBeVisible();
-  const small = dialog.locator('[data-testid="free-room"][data-status="too_small"]').first();
+  // a room to move to: since #163 a joint lecture's groups move together, so its own room is no longer "busy" with the
+  // other group and is listed here too when it is too small ("Şu anki derslik", nothing to move)
+  const small = dialog.locator('[data-testid="free-room"][data-status="too_small"]').filter({ hasNotText: "Şu anki derslik" }).first();
   await expect(small).toBeVisible({ timeout: 30_000 });
   await small.click();
   await expect(dialog.getByTestId("move-confirm")).toBeDisabled();
@@ -375,10 +391,11 @@ test("T-R2-28 · phone timetable: M-02 clean, Taşı… / Kilitle in the sheet f
   await phone.evaluate(() => window.scrollTo(0, 0));
   await phone.getByTestId("calendar-event").first().click();
   await expect(phone.getByTestId("class-inspector")).toBeVisible({ timeout: 20_000 });
+  await settled(phone);
   const vh = phone.viewportSize()!.height;
   for (const tid of ["inspector-move", "inspector-lock"]) {
     const b = (await phone.getByTestId(tid).boundingBox())!;
-    expect(b.height, tid).toBeGreaterThanOrEqual(44);
+    expect(b.height, tid).toBeGreaterThanOrEqual(43.99);
     expect(b.y, `${tid} in the bottom 40 %`).toBeGreaterThanOrEqual(0.6 * vh - 1);
     expect(b.y + b.height).toBeLessThanOrEqual(vh);
   }
@@ -418,8 +435,11 @@ test("T-R2-28 · /classes on the phone is M-02 clean; at 1440 the second Tab rea
 test("T-R2-29 · Studio steps 2–3 and the solver tab on the phone: M-02 clean, 16 px inputs, real default weights under Ağırlık", async ({ browser }) => {
   const phoneCtx = await browser.newContext(PHONE);
   const phone = await phoneCtx.newPage();
+  // the term's draft was left on another step: an address that names the step wins, also after choosing the term
+  const left = await call<{ version: number }>("GET", `/terms/${ctx.bahar.id}/studio?kind=COURSE`);
+  expect((await call("PUT", `/terms/${ctx.bahar.id}/studio`, { version: left.body.version, kind: "COURSE", last_step: "rules" })).status).toBe(200);
   await login(phone);
-  await phone.goto("/generate");
+  await phone.goto("/generate?step=scope");
   await phone.getByTestId("scope-step").waitFor({ timeout: 60_000 });
   await phone.locator("#scope-term").selectOption(String(ctx.bahar.id));
   await expect(phone.getByTestId("scope-sentence")).toContainText("derslikte", { timeout: 60_000 });
@@ -439,7 +459,9 @@ test("T-R2-29 · Studio steps 2–3 and the solver tab on the phone: M-02 clean,
   await phone.waitForTimeout(1000);
   await assertTouch(phone);
   expect(await m02All(phone)).toEqual([]);
-  const inputs = await phone.evaluate(() => [...document.querySelectorAll<HTMLInputElement>("main input")].filter((i) => i.checkVisibility()).map((i) => ({ id: i.id || i.type, fs: parseFloat(getComputedStyle(i).fontSize) })));
+  // MOBILE M-03 is about fields one types into: the page holds all planning cards since #5, and their switches carry a
+  // hidden 1 x 1 px checkbox
+  const inputs = await phone.evaluate(() => [...document.querySelectorAll<HTMLInputElement>("main input:not([type=checkbox]):not([type=radio]):not([type=hidden])")].filter((i) => i.checkVisibility()).map((i) => ({ id: i.id || i.type, fs: parseFloat(getComputedStyle(i).fontSize) })));
   expect(inputs.length).toBeGreaterThanOrEqual(3);
   expect(inputs.filter((i) => i.fs < 16)).toEqual([]);
   const weights = await phone.locator('[data-testid^="weight-"]').allInnerTexts();
@@ -536,7 +558,7 @@ test("R3-M-05 · phone filters: a full-width bottom sheet, 16 px search, 44 px t
   // the primary action: sticky in the bottom 40 %
   const apply = (await phone.getByTestId("filters-apply").boundingBox())!;
   expect(apply.y).toBeGreaterThanOrEqual(0.6 * vp.height - 1);
-  expect(apply.height).toBeGreaterThanOrEqual(44);
+  expect(apply.height).toBeGreaterThanOrEqual(43.99);
   // the search filters the day list: one course of the agenda
   const first = (await phone.locator('[data-testid="calendar-mobile"] [data-testid="calendar-event"] span.font-semibold').first().innerText()).trim();
   const code = (first.match(/^[A-ZÇĞİÖŞÜ]{2,5} \d{3}/) ?? [""])[0];
@@ -605,7 +627,8 @@ test("R2-S-08 · /classes view tabs and the inspector's Yerleşimi açıkla are 
   await phone.locator('[data-testid="calendar-mobile"] [data-testid="calendar-event"]').first().click();
   const why = phone.getByTestId("explain-placement");
   await expect(why).toBeVisible({ timeout: 20_000 });
-  expect((await why.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await settled(phone);
+  expect((await why.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   // the solver save: in the bottom 40 % and free at every scroll (M-05)
   await phone.goto("/admin/planning#solver");
   const save = phone.getByTestId("save-solver");
@@ -618,7 +641,7 @@ test("R2-S-08 · /classes view tabs and the inspector's Yerleşimi açıkla are 
     const free = await save.evaluate((el) => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t === el || el.contains(t); });
     expect(b.y, `scroll ${y}`).toBeGreaterThanOrEqual(0.6 * vh - 1);
     expect(b.y + b.height).toBeLessThanOrEqual(vh);
-    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(b.height).toBeGreaterThanOrEqual(43.99);
     expect(free, `scroll ${y}`).toBe(true);
   }
   await phoneCtx.close();

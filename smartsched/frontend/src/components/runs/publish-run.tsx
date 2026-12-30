@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { BusyButton } from "@/components/ui/busy-label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { HttpError } from "@/lib/api/client";
+import { HttpError, pageIsTurkish } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
 import { qk } from "@/lib/api/hooks";
 import type { ScheduleRun } from "@/lib/api/schemas";
@@ -44,8 +44,10 @@ export function publishRefusals(e: unknown): string[] {
   if (!(e instanceof HttpError)) return [e instanceof Error ? e.message : String(e)];
   const d = rec(e.detail);
   const inner = rec(d?.detail) ?? d;
-  const issues = Array.isArray(inner?.issues) ? inner.issues.map(String).filter(Boolean) : [];
+  const own = pageIsTurkish() ? inner?.issues_tr : inner?.issues;
+  const issues = Array.isArray(own) ? own.map(String).filter(Boolean) : [];
   if (issues.length) return issues;
+  if (pageIsTurkish()) return [e.message];
   if (typeof inner?.message === "string") return [inner.message];
   if (typeof d?.detail === "string") return [d.detail];
   if (typeof e.detail === "string") return [e.detail];
@@ -63,7 +65,7 @@ export function scopeReductionOf(e: unknown): { weeksLost: number[]; activeId: n
   const next = rec(inner.new);
   // video lane (fix-h-2026-10-18): the dialog words the weeks itself in the UI's language; `message` stays a fallback
   const newWeeks = Array.isArray(next?.weeks) ? next.weeks.map(Number).filter(Number.isFinite) : [];
-  return { weeksLost: lost, activeId: typeof active?.run_id === "number" ? active.run_id : null, runId: typeof next?.run_id === "number" ? next.run_id : null, newWeeks, message: String(inner.message_tr ?? inner.message ?? "") };
+  return { weeksLost: lost, activeId: typeof active?.run_id === "number" ? active.run_id : null, runId: typeof next?.run_id === "number" ? next.run_id : null, newWeeks, message: String((pageIsTurkish() ? inner.message_tr : inner.message_en) ?? inner.message ?? "") };
 }
 
 /** 409 `forced_breaks`: the hard rules the run breaks through forced moves with a reason (round-1 R1-S-01). */
@@ -73,7 +75,7 @@ export function forcedBreaksOf(e: unknown): { breaks: { rule: string; message: s
   const list = Array.isArray(b.breaks) ? b.breaks.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : [];
   return {
     breaks: list.map((x) => ({ rule: String(x.rule ?? ""), message: String(x.message ?? ""), reason: typeof x.reason === "string" ? x.reason : null })),
-    message: String(b.message_tr ?? b.message ?? ""),
+    message: String((pageIsTurkish() ? b.message_tr : b.message_en) ?? b.message ?? ""),
   };
 }
 

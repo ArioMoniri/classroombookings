@@ -33,6 +33,7 @@ import { activation } from "../use-helper-runner";
 import { KIND_KEYS } from "../kind-labels";
 import { pickText, useCardHost } from "./context";
 import { formatSize } from "./file-size";
+import { parseServerTime } from "@/lib/server-time";
 
 export { formatSize };
 
@@ -638,7 +639,7 @@ export function FileEntryView({ entry }: { entry: FileEntry }) {
   }, [seenKey]);
 
   // the token's 10 minutes: the button turns into "Dosyayı yeniden oku"
-  const expiresAt = entry.stage ? Date.parse(entry.stage.expires_at) : NaN;
+  const expiresAt = entry.stage ? parseServerTime(entry.stage.expires_at) : NaN;
   useEffect(() => {
     if (!Number.isFinite(expiresAt) || entry.expired) return;
     const id = window.setTimeout(() => markExpired(entry.key), Math.max(0, expiresAt - Date.now()));

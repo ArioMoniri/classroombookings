@@ -18,8 +18,9 @@ The rules:
   at most N minutes, from the first start to the last end;
 * ``max_active_bookings``: active future bookings of the booked-for user (single bookings and requests count one
   each, a series counts once);
-* ``buffer_minutes``: another person's booking in the same room ends at least N minutes before this one starts and
-  starts at least N minutes after it ends (setup / teardown);
+* ``buffer_minutes``: another person's booking or class of the published timetable in the same room ends at least N
+  minutes before this one starts and starts at least N minutes after it ends (setup / teardown); a person's own
+  bookings and classes do not count;
 * ``quiet_hours``: weekday time windows without bookings (``12.40``-``13:30`` style times are accepted);
 * ``blackouts``: date ranges without bookings, with a label.
 
@@ -40,12 +41,24 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.importers import normalize as n
-from app.models import Assignment, Booking, BookingPeriod, BookingSeries, RoomGroup, ScheduleRun, Week
+from app.models import (
+    Assignment,
+    Booking,
+    BookingPeriod,
+    BookingSeries,
+    Instructor,
+    MeetingRequest,
+    RoomGroup,
+    ScheduleRun,
+    SectionInstructor,
+    Week,
+)
 from app.models.booking import BOOKED, PENDING
 from app.models.catalog import Room
 from app.models.policies import BookingPolicy
 from app.services.bookings_perms import Access
 from app.services.bookings_settings import get_value, set_group
+from app.services.room_types import RoomType, UnknownRoomType, resolve, rooms_with
 
 SCOPES = ("all", "room", "room_group", "tag")
 EFFECTS = ("refuse", "request")
@@ -134,8 +147,9 @@ def _int_or_none(data: dict[str, Any], key: str, lo: int, hi: int) -> int | None
     return iv
 
 
-async def validate(session: AsyncSession, data: dict[str, Any]) -> dict[str, Any]:
-    """Normalised column values of a policy (422 :class:`PolicyError` on bad input)."""
+async def validate(session: AsyncSession, data: dict[str, Any], *, keep_tag: str | None = None) -> dict[str, Any]:
+    """Normalised column values of a policy (422 :class:`PolicyError` on bad input). ``keep_tag``: the room type an
+    existing rule has (#284: it may stay although no room has it any more)."""
     out: dict[str, Any] = {}
     name = n.clean_text(data.get("name")) if data.get("name") is not None else None
     if not name:
@@ -149,20 +163,21 @@ async def validate(session: AsyncSession, data: dict[str, Any]) -> dict[str, Any
     if scope == "room":
         rid = data.get("scope_id")
         if rid is None or await session.get(Room, int(rid)) is None:
-            raise PolicyError("scope_id", "room not found", "oda bulunamadı")
+            raise PolicyError("scope_id", "room not found", "derslik bulunamadı")
         out["scope_id"] = int(rid)
     elif scope == "room_group":
         gid = data.get("scope_id")
         if gid is None or await session.get(RoomGroup, int(gid)) is None:
-            raise PolicyError("scope_id", "room group not found", "oda grubu bulunamadı")
+            raise PolicyError("scope_id", "room group not found", "derslik grubu bulunamadı")
         out["scope_id"] = int(gid)
     elif scope == "tag":
-        tag = n.tr_upper(n.clean_text(data.get("tag")) or "") if data.get("tag") else ""
-        if not tag:
-            raise PolicyError(
-                "tag", "a room-type rule needs a tag (e.g. TIP, PC)", "oda türü kuralı için etiket gerekli"
-            )
-        out["tag"] = tag[:32]
+        text = n.clean_text(data.get("tag")) or "" if data.get("tag") else ""
+        if not text:
+            raise PolicyError("tag", "choose a room type", "derslik türünü seçin")
+        try:
+            out["tag"] = (await resolve(session, text, keep=keep_tag))[:32]
+        except UnknownRoomType as exc:
+            raise PolicyError("tag", exc.en, exc.tr) from exc
     if data.get("term_id") is not None:
         from app.models import Term
 
@@ -233,8 +248,11 @@ def _parse_date(value: Any) -> date:
     return date.fromisoformat(text)
 
 
-def policy_out(p: BookingPolicy) -> dict[str, Any]:
+def policy_out(p: BookingPolicy, types: list[RoomType] | None = None) -> dict[str, Any]:
+    """``types`` (:func:`app.services.room_types.room_types`): adds how many rooms a room-type rule reaches."""
+    reach = {"matching_rooms": rooms_with(p.tag, types) if p.scope_type == "tag" else None} if types is not None else {}
     return {
+        **reach,
         "id": p.id,
         "name": p.name,
         "enabled": p.enabled,
@@ -269,14 +287,14 @@ def describe(p: BookingPolicy) -> dict[str, list[str]]:
         tr.append(f"En fazla {p.max_advance_days} gün sonrası için")
         en.append(f"At most {p.max_advance_days} day(s) ahead")
     if p.max_duration_minutes:
-        tr.append(f"Aynı odada art arda en fazla {p.max_duration_minutes} dakika")
+        tr.append(f"Aynı derslikte art arda en fazla {p.max_duration_minutes} dakika")
         en.append(f"At most {p.max_duration_minutes} minutes back to back in one room")
     if p.max_active_bookings is not None:
         tr.append(f"Kişi başına en fazla {p.max_active_bookings} etkin rezervasyon")
         en.append(f"At most {p.max_active_bookings} active booking(s) per person")
     if p.buffer_minutes:
-        tr.append(f"Başka bir rezervasyonla arasında en az {p.buffer_minutes} dakika")
-        en.append(f"At least {p.buffer_minutes} minutes between bookings")
+        tr.append(f"Başka bir rezervasyon ya da dersle arasında en az {p.buffer_minutes} dakika")
+        en.append(f"At least {p.buffer_minutes} minutes to another booking or class")
     for w in p.quiet_hours or []:
         days = w.get("weekdays") or []
         tr.append(f"Rezervasyon yok: {', '.join(DAY_TR[d] for d in days)} {w['start']}-{w['end']}")
@@ -342,7 +360,7 @@ async def set_exam_settings(session: AsyncSession, data: dict[str, Any]) -> dict
         found = set((await session.execute(select(Room.id).where(Room.id.in_(ids)))).scalars())
         missing = [i for i in ids if i not in found]
         if missing:
-            raise PolicyError("room_ids", f"rooms not found: {missing}", f"bulunamayan odalar: {missing}")
+            raise PolicyError("room_ids", f"rooms not found: {missing}", f"bulunamayan derslikler: {missing}")
     from_tt = bool(data.get("from_exam_timetable", cur["from_exam_timetable"]))
     await set_group(
         session,
@@ -921,6 +939,7 @@ async def dynamic_violations(
         session,
         index.for_access(access, room, term_id),
         room,
+        term_id,
         d,
         t_start,
         t_end,
@@ -934,7 +953,7 @@ async def dynamic_violations(
     for o in await index.overlays_for(session, access, room, term_id, d):
         scoped = await _scoped_active_count(session, index, o, term_id, user_id, today, ex) if user_id else 0
         found = await _dynamic_for(
-            session, [o.policy], room, d, t_start, t_end, user_id, today, ex, pending_new, count_active, scoped
+            session, [o.policy], room, term_id, d, t_start, t_end, user_id, today, ex, pending_new, count_active, scoped
         )
         out += [o.prefix(v) for v in found]
     return out
@@ -976,6 +995,7 @@ async def _dynamic_for(
     session: AsyncSession,
     policies: list[BookingPolicy],
     room: Room,
+    term_id: int,
     d: date,
     t_start: time,
     t_end: time,
@@ -990,6 +1010,7 @@ async def _dynamic_for(
         return []
     out: list[Violation] = []
     day: list[tuple[Booking, BookingPeriod]] | None = None
+    classes: list[tuple[time, time]] | None = None
     for p in policies:
         if p.max_active_bookings is not None and user_id is not None:
             base = active_override if active_override is not None else await _active_count(session, user_id, today, ex)
@@ -1030,7 +1051,7 @@ async def _dynamic_for(
                     Violation(
                         "max_duration",
                         p.effect,
-                        f"Aynı odada art arda en fazla {p.max_duration_minutes} dakika rezervasyon yapılabilir; bu "
+                        f"Aynı derslikte art arda en fazla {p.max_duration_minutes} dakika rezervasyon yapılabilir; bu "
                         f"rezervasyonla {_hm(block_s)}-{_hm(block_e)} ({minutes} dakika) olur",
                         f"At most {p.max_duration_minutes} minutes back to back in one room; with this booking it "
                         f"would be {_hm(block_s)}-{_hm(block_e)} ({minutes} minutes)",
@@ -1040,30 +1061,70 @@ async def _dynamic_for(
                     )
                 )
         if p.buffer_minutes and day is not None:
-            for b, per in day:
-                if user_id is not None and b.user_id == user_id:
-                    continue
-                before = _gap(per.time_end, t_start) if per.time_end <= t_start else None
-                after = _gap(t_end, per.time_start) if per.time_start >= t_end else None
-                close = [g for g in (before, after) if g is not None and g < p.buffer_minutes]
-                if close:
-                    out.append(
-                        Violation(
-                            "buffer",
-                            p.effect,
-                            f"Bu odada iki rezervasyon arasında en az {p.buffer_minutes} dakika olmalı (hazırlık ve "
-                            f"toplama); {_hm(per.time_start)}-{_hm(per.time_end)} rezervasyonuna {close[0]} dakika "
-                            "kalıyor",
-                            f"This room needs at least {p.buffer_minutes} minutes between bookings (setup and "
-                            f"teardown); the booking at {_hm(per.time_start)}-{_hm(per.time_end)} is {close[0]} "
-                            "minutes away",
-                            p.id,
-                            p.name,
-                            {"limit": p.buffer_minutes, "gap": close[0]},
-                        )
+            hit = _too_close(
+                [(per.time_start, per.time_end) for b, per in day if user_id is None or b.user_id != user_id],
+                t_start,
+                t_end,
+                p.buffer_minutes,
+            )
+            what_tr, what_en = "rezervasyonuna", "booking"
+            if hit is None:
+                if classes is None:
+                    classes = await _day_classes(session, room.id, term_id, d, user_id)
+                hit = _too_close(classes, t_start, t_end, p.buffer_minutes)
+                what_tr, what_en = "dersine", "class"
+            if hit is not None:
+                s0, s1, gap = hit
+                out.append(
+                    Violation(
+                        "buffer",
+                        p.effect,
+                        f"Bu derslikte iki kullanım arasında en az {p.buffer_minutes} dakika olmalı (hazırlık "
+                        f"ve toplama); {_hm(s0)}-{_hm(s1)} {what_tr} {gap} dakika kalıyor",
+                        f"This room needs at least {p.buffer_minutes} minutes between two uses (setup and "
+                        f"teardown); the {what_en} at {_hm(s0)}-{_hm(s1)} is {gap} minutes away",
+                        p.id,
+                        p.name,
+                        {"limit": p.buffer_minutes, "gap": gap},
                     )
-                    break
+                )
     return out
+
+
+def _too_close(uses: list[tuple[time, time]], t_start: time, t_end: time, limit: int) -> tuple[time, time, int] | None:
+    """The first use of the room that ends or starts less than ``limit`` minutes from ``t_start``-``t_end``, with
+    its distance. One that overlaps is not a matter of distance (the conflict check refuses it)."""
+    for s, e in uses:
+        gap = _gap(e, t_start) if e <= t_start else _gap(t_end, s) if s >= t_end else None
+        if gap is not None and gap < limit:
+            return s, e, gap
+    return None
+
+
+async def _day_classes(
+    session: AsyncSession, room_id: int, term_id: int, d: date, user_id: int | None
+) -> list[tuple[time, time]]:
+    """Clock times of the published timetable's classes and exams in the room on ``d``, without the classes
+    ``user_id`` teaches (like their own bookings)."""
+    from app.services.bookings import timetable_occupancy
+    from app.services.calendar_classes import period_clock
+
+    found = await timetable_occupancy(session, {room_id}, d, d)
+    held = [h for h in found.get((room_id, d), []) if h.kind == "timetable"]
+    if not held:
+        return []
+    own: set[int] = set()
+    if user_id is not None:
+        q = (
+            select(Assignment.id)
+            .join(MeetingRequest, MeetingRequest.id == Assignment.meeting_request_id)
+            .join(SectionInstructor, SectionInstructor.section_id == MeetingRequest.section_id)
+            .join(Instructor, Instructor.id == SectionInstructor.instructor_id)
+            .where(Assignment.id.in_([h.ref_id for h in held]), Instructor.user_id == user_id)
+        )
+        own = {int(i) for i in (await session.execute(q)).scalars()}
+    clock = await period_clock(session, term_id)
+    return sorted({clock(h.start, h.end) for h in held if h.ref_id not in own})
 
 
 def _gap(a: time, b: time) -> int:
@@ -1249,7 +1310,7 @@ async def approval_state(session: AsyncSession, access: Access, room: Room, term
         en = "Goes to the approvers: Booking approval is set to «Every request first»; it is booked once approved."
     else:
         source = "approver"
-        tr = "Onaylayıcılara gider: bu odada yalnız talep oluşturabilirsiniz; onaylanınca rezerve edilir."
+        tr = "Onaylayıcılara gider: bu derslikte yalnız talep oluşturabilirsiniz; onaylanınca rezerve edilir."
         en = "Goes to the approvers: you may only request this room; it is booked once approved."
     return {
         "mode": rules.mode,

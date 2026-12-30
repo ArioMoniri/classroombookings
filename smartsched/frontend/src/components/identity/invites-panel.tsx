@@ -21,14 +21,15 @@ import { apiProblem } from "@/lib/api/identity";
 import { problemText } from "@/lib/api/error-text";
 import { useI18n } from "@/lib/i18n/provider";
 import { roleLabel } from "@/lib/i18n/roles";
-import { usePermissions } from "@/lib/permissions";
+import { roleGrantCheck, usePermissions } from "@/lib/permissions";
 import { idp, useIdpMutation, useProviderInvites, type BulkOut, type Provider, type ProviderInvite } from "./providers-api";
 import { cleanPasted } from "./providers-model";
+import { serverDate } from "@/lib/server-time";
 
 export function InvitesPanel({ providers }: { providers: Provider[] }) {
   const { t, locale } = useI18n();
-  const { can } = usePermissions();
-  const roles = useRoles(can("setup.roles"));
+  const { can, perms } = usePermissions();
+  const roles = useRoles(can(["setup.roles", "setup.users"]));
   const invites = useProviderInvites();
   const options = [
     ...providers.map((p) => ({
@@ -131,7 +132,7 @@ export function InvitesPanel({ providers }: { providers: Provider[] }) {
           <Field label={t("identity.invites.role")} htmlFor="inv-role">
             <SelectField id="inv-role" value={role} onChange={(e) => setRole(e.target.value)} data-testid="inv-role">
               <option value="">{t("identity.invites.defaultRole")}</option>
-              {(roles.data ?? []).map((r) => (
+              {(roles.data ?? []).filter((r) => roleGrantCheck(perms, r).allowed).map((r) => (
                 <option key={r.id} value={r.id}>
                   {roleLabel(t, r)}
                 </option>
@@ -155,7 +156,7 @@ export function InvitesPanel({ providers }: { providers: Provider[] }) {
         ) : null}
         {created?.link ? (
           <div className="flex flex-col gap-2" data-testid="inv-created">
-            {created.email_status && created.email_status !== "SENT" ? <Alert tone="warning">{t("identity.invites.notSent")}</Alert> : null}
+            {created.email_status && created.email_status !== "SENT" ? <Alert tone="warning">{t(created.email_status === "NO_LINK" ? "identity.invites.noAddress" : "identity.invites.notSent")}</Alert> : null}
             <CopyField label={t("identity.invites.link")} value={created.link} testId="inv-link" />
             <p className="type-footnote text-label-2">{t("identity.invites.linkOnce")}</p>
           </div>
@@ -180,7 +181,7 @@ export function InvitesPanel({ providers }: { providers: Provider[] }) {
               rows={5}
               value={csv}
               onChange={(e) => setCsv(e.target.value)}
-              placeholder={"E-posta;Ad Soyad;Rol\nayse.yilmaz@uni.edu.tr;Ayşe Yılmaz;Öğretmen"}
+              placeholder={"E-posta;Ad Soyad;Rol\nad.soyad@uni.edu.tr;Ad Soyad;Öğretim elemanı"}
               className="font-mono text-base sm:text-sm"
               aria-label={t("identity.invites.bulkText")}
               data-testid="inv-bulk-text"
@@ -237,7 +238,7 @@ export function InvitesPanel({ providers }: { providers: Provider[] }) {
                 <p className="type-footnote text-label-2">
                   {i.provider_label ?? i.provider} · {t(i.status === "invite_expired" ? "identity.invites.expired" : "identity.invites.open")} ·{" "}
                   {t("identity.invites.until", {
-                    when: new Date(i.expires_at).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-GB", { timeZone: "Europe/Istanbul" }),
+                    when: serverDate(i.expires_at).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-GB", { timeZone: "Europe/Istanbul" }),
                   })}
                 </p>
               </div>
@@ -246,7 +247,7 @@ export function InvitesPanel({ providers }: { providers: Provider[] }) {
                   size="sm"
                   variant="outline"
                   className="min-h-11 sm:min-h-9"
-                  disabled={resend.isPending}
+                  busy={resend.isPending}
                   onClick={() =>
                     resend.mutate(i.id, {
                       onSuccess: (r) => toast[r.sent ? "success" : "warning"](t(r.sent ? "identity.invites.resent" : "identity.invites.notSent")),
@@ -261,7 +262,7 @@ export function InvitesPanel({ providers }: { providers: Provider[] }) {
                 size="sm"
                 variant="outline"
                 className="min-h-11 sm:min-h-9"
-                disabled={renew.isPending}
+                busy={renew.isPending}
                 onClick={() =>
                   renew.mutate(i.id, {
                     onSuccess: (r) => setCreated(r),
@@ -275,7 +276,7 @@ export function InvitesPanel({ providers }: { providers: Provider[] }) {
                 size="sm"
                 variant="ghost"
                 className="min-h-11 sm:min-h-9"
-                disabled={revoke.isPending}
+                busy={revoke.isPending}
                 onClick={() =>
                   revoke.mutate(i.id, {
                     onSuccess: () => toast.success(t("identity.invites.revoked")),

@@ -17,6 +17,7 @@ import { useCalibration, useLearningSettings, useLearningVersionActions, useLear
 import { apiText } from "@/lib/api/seasons";
 import { useI18n } from "@/lib/i18n/provider";
 import { attributeLabel } from "./learning-habits";
+import { serverDate } from "@/lib/server-time";
 
 export function LearningVersions({ termId }: { termId: number | null }) {
   const { t, locale, n } = useI18n();
@@ -29,7 +30,7 @@ export function LearningVersions({ termId }: { termId: number | null }) {
   const versions = q.data?.versions ?? [];
   const latest = versions[0]?.id;
   const pinned = q.data?.pinned_version_id ?? null;
-  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }) : "");
+  const when = (iso: string | null) => (iso ? serverDate(iso).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }) : "");
 
   const refresh = () => {
     // AS20-F10: the button stays enabled while busy (a disabled button drops the focus to <body>); a second press is ignored

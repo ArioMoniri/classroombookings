@@ -445,16 +445,17 @@ def mask_file(src: str, dst: str, masker: Masker) -> bool:
                 setattr(wb.properties, attr, "SmartSched")
                 changed = True
         for ws in wb.worksheets:
-            for row in ws.iter_rows():
-                for c in row:
-                    if isinstance(c.value, str):
-                        new = masker.text(c.value)
-                        if new != c.value:
-                            c.value, changed = new, True
-                    if c.comment is not None:
-                        text, author = masker.text(c.comment.text or ""), masker.text(c.comment.author or "")
-                        if (text, author) != (c.comment.text or "", c.comment.author or ""):
-                            c.comment, changed = Comment(text, author), True
+            # only the cells the file has: iter_rows() makes every cell up to the last used column, and one stray cell in
+            # column XEV made 25 million of them (8 GB, killed on 2026-12-30)
+            for c in list(ws._cells.values()):
+                if isinstance(c.value, str):
+                    new = masker.text(c.value)
+                    if new != c.value:
+                        c.value, changed = new, True
+                if c.comment is not None:
+                    text, author = masker.text(c.comment.text or ""), masker.text(c.comment.author or "")
+                    if (text, author) != (c.comment.text or "", c.comment.author or ""):
+                        c.comment, changed = Comment(text, author), True
         if changed or dst != src:
             wb.save(dst)
         return changed

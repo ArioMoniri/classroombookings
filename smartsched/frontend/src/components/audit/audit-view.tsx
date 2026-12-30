@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BusyLabel } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Alert, ConfirmDialog, Field, Loading, PageTitle, SelectField } from "@/components/admin/kit";
@@ -23,13 +24,14 @@ import { usePermissions } from "@/lib/permissions";
 import { useI18n } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { ACTION_PREFIXES, ACTION_SENTENCES, ARCHIVED_KINDS, archivedCounts, auditQuery, auditReason, auditSubject, auditTail, canUndo, dedupeOptions, diffRows, diffValueText, emptyAuditFilters, ENTITY_ALIASES, ENTITY_TYPES, fieldLabel, isProgramUndo, undoBlockers, undoReasons, type AuditFilterForm } from "./audit-model";
+import { ACTION_PREFIX_ENTITY, ACTION_PREFIXES, ACTION_SENTENCES, ARCHIVED_KINDS, archivedCounts, type AuditFilterForm, auditQuery, auditReason, auditSubject, auditTail, bookingTail, canUndo, codedValue, dedupeOptions, diffRows, diffValueText, emptyAuditFilters, ENTITY_ALIASES, ENTITY_TYPES, fieldLabel, isErasedAccount, isProgramUndo, undoBlockers, undoReasons } from "./audit-model";
 import { BareButton } from "@/components/shell/bare-button";
+import { focusAfter } from "@/components/bookings/focus-after";
 import { DateField } from "@/components/ui/date-field";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
 import { AuditDaily } from "./audit-daily";
-import { filterToDay } from "./audit-daily-model";
+import { filterToDay, istanbulToday } from "./audit-daily-model";
 
 export function AuditView() {
   const { t, locale } = useI18n();
@@ -40,6 +42,13 @@ export function AuditView() {
   const log = useAuditLog(query);
   const users = useUserSearch({ limit: 500, sort: "displayname" }, can("setup.users"));
   const items = log.data?.pages.flatMap((p) => p.items) ?? [];
+  /** The last page takes the button away: the first row it brought gets the focus, not <body> (motion audit §1, re-run) */
+  const loadMore = async () => {
+    const seen = items.length;
+    const res = await log.fetchNextPage();
+    const first = res.hasNextPage ? undefined : res.data?.pages.flatMap((p) => p.items)[seen];
+    if (first) focusAfter([`[data-testid="audit-event-${first.id}"] button`], 0);
+  };
   const set = <K extends keyof AuditFilterForm>(k: K, v: AuditFilterForm[K]) => setDraft((p) => ({ ...p, [k]: v }));
   const exportHref = wave1.audit.exportUrl({ from: query.from, to: query.to, entity_type: query.entity_type });
   const [undoing, setUndoing] = useState<AuditEvent | null>(null);
@@ -60,6 +69,12 @@ export function AuditView() {
   // phones: the daily chart (CH-10) is folded; its toggle sits with the title actions, so the list still starts high
   const [dailyOpen, setDailyOpen] = useState(false);
 
+  // FL-R17-ADM-004: a typed date that is none ("31.02.2026") was left out and the full list came back without a word
+  const [badDates, setBadDates] = useState<{ from: string | null; to: string | null }>({ from: null, to: null });
+  const [round, setRound] = useState(0);
+  const refuseDate = (field: "from" | "to", why: string | null) => setBadDates((b) => (b[field] === why ? b : { ...b, [field]: why }));
+  const badDate = (field: "from" | "to") => (badDates[field] ? `${badDates[field]}. ${t("wave1.audit.dateFix")}` : null);
+
   // phones: the six filters live in a bottom sheet behind one "Filtreler · n" trigger (MOBILE.md M-04)
   const filterForm = (
     <form
@@ -67,6 +82,8 @@ export function AuditView() {
       aria-label={t("wave1.audit.filters")}
       onSubmit={(e) => {
         e.preventDefault();
+        const wrong = badDates.from ? "au-from" : badDates.to ? "au-to" : null;
+        if (wrong) return document.getElementById(wrong)?.focus();
         setApplied(draft);
         setFiltersOpen(false);
       }}
@@ -89,7 +106,7 @@ export function AuditView() {
           <option value="">{t("wave1.audit.any")}</option>
           {ACTION_PREFIXES.map((x) => (
             <option key={x} value={x}>
-              {x}*
+              {entityLabel(ACTION_PREFIX_ENTITY[x], t)}
             </option>
           ))}
         </SelectField>
@@ -99,7 +116,7 @@ export function AuditView() {
           <SelectField id="au-actor" value={draft.actorId} onChange={(e) => set("actorId", e.target.value)} data-testid="audit-actor">
             <option value="">{t("wave1.audit.anyone")}</option>
             {/* T-R1-32: two people with one display name are told apart by username / e-mail, and no one is listed twice */}
-            {dedupeOptions(users.data.items.map((u) => ({ value: String(u.id), label: u.displayname || u.full_name || u.username || u.email || `#${u.id}`, hint: u.username || u.email }))).map((o) => (
+            {dedupeOptions(users.data.items.map((u) => ({ value: String(u.id), label: isErasedAccount(u.username) ? `${t("wave1.audit.erasedPerson")} #${u.id}` : u.displayname || u.full_name || u.username || u.email || `#${u.id}`, hint: u.username || u.email }))).map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
@@ -109,11 +126,11 @@ export function AuditView() {
           <Input id="au-actor" inputMode="numeric" placeholder="#" value={draft.actorId} onChange={(e) => set("actorId", e.target.value)} />
         )}
       </Field>
-      <Field label={t("wave1.find.from")} htmlFor="au-from">
-        <DateField id="au-from" value={draft.from} onChange={(v) => set("from", v)} />
+      <Field label={t("wave1.find.from")} htmlFor="au-from" error={badDate("from")}>
+        <DateField key={`from-${round}`} id="au-from" value={draft.from} onChange={(v) => set("from", v)} onRefused={(why) => refuseDate("from", why)} aria-describedby={badDates.from ? "au-from-error" : undefined} />
       </Field>
-      <Field label={t("wave1.find.to")} htmlFor="au-to">
-        <DateField id="au-to" value={draft.to} min={draft.from || undefined} onChange={(v) => set("to", v)} />
+      <Field label={t("wave1.find.to")} htmlFor="au-to" error={badDate("to")}>
+        <DateField key={`to-${round}`} id="au-to" value={draft.to} min={draft.from || undefined} onChange={(v) => set("to", v)} onRefused={(why) => refuseDate("to", why)} aria-describedby={badDates.to ? "au-to-error" : undefined} />
       </Field>
       <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-6">
         <Button type="submit" data-testid="audit-apply">
@@ -126,6 +143,8 @@ export function AuditView() {
           onClick={() => {
             setDraft(emptyAuditFilters);
             setApplied(emptyAuditFilters);
+            setBadDates({ from: null, to: null });
+            setRound((n) => n + 1); // a date that was not taken is still in its field: a fresh field is empty
             setFiltersOpen(false);
           }}
         >
@@ -136,6 +155,22 @@ export function AuditView() {
     </form>
   );
   const activeFilters = Object.values(auditQuery(applied)).length;
+  // the two questions an administrator asks most: what happened today, and what happened to the booking requests
+  const today = istanbulToday();
+  const quick = (patch: Partial<AuditFilterForm>) => {
+    setDraft((d) => ({ ...d, ...patch })); // fields filled in but not applied yet stay as they are
+    setApplied((a) => ({ ...a, ...patch }));
+  };
+  const quickChips = (
+    <>
+      <Chip selected={applied.from === today && applied.to === today} onSelectedChange={(on) => quick(on ? { from: today, to: today } : { from: "", to: "" })} data-testid="audit-quick-today">
+        {t("wave1.audit.quickToday")}
+      </Chip>
+      <Chip selected={applied.action === "approval."} onSelectedChange={(on) => quick({ action: on ? "approval." : "" })} data-testid="audit-quick-requests">
+        {t("wave1.audit.quickRequests")}
+      </Chip>
+    </>
+  );
 
   return (
     <div className="flex flex-col gap-5" data-testid="audit">
@@ -165,6 +200,10 @@ export function AuditView() {
           </>
         }
       />
+      {/* on phones these two sit at the top of the filters sheet: a row of their own pushed the first event below 200 px */}
+      <div role="group" aria-label={t("wave1.audit.quick")} className="flex flex-wrap gap-2 max-sm:hidden" data-testid="audit-quick">
+        {quickChips}
+      </div>
       {activeFilters ? (
           <div className="flex items-center gap-2 sm:hidden">
             <Button className="pointer-coarse:h-11"
@@ -187,7 +226,12 @@ export function AuditView() {
             <SheetTitle className="type-title-3">{t("wave1.audit.filters")}</SheetTitle>
             <SheetDescription className="sr-only">{t("wave1.audit.lead")}</SheetDescription>
           </SheetHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">{filterForm}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            <div role="group" aria-label={t("wave1.audit.quick")} className="mb-4 flex flex-wrap gap-2" data-testid="audit-quick-sheet">
+              {quickChips}
+            </div>
+            {filterForm}
+          </div>
         </SheetContent>
       </Sheet>
 
@@ -225,7 +269,7 @@ export function AuditView() {
         )}
       </Card>
       {log.hasNextPage ? (
-        <Button variant="outline" className="self-center" busy={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()} data-testid="audit-more">
+        <Button variant="outline" className="self-center" busy={log.isFetchingNextPage} onClick={() => void loadMore()} data-testid="audit-more">
           <BusyLabel busy={log.isFetchingNextPage} label={t("busy.loading")} icon={<ChevronDown aria-hidden />}>
           {t("wave1.audit.more")}</BusyLabel>
         </Button>
@@ -296,6 +340,7 @@ const ENTITY_KEYS: Record<string, MessageKey> = {
   suggestion: "wave1.audit.e.suggestion",
   helper_action: "wave1.audit.e.helper_action",
   helper_thread: "wave1.audit.e.helper_thread",
+  helper_note: "wave1.audit.e.helper_note",
 };
 
 const VERBS = ["create", "update", "delete", "cancel", "move", "approve", "reject", "decide", "undo", "activate", "withdraw", "import", "policy", "login", "logout", "lock", "unlock", "restore", "archive", "features", "expire", "request", "requested", "approved", "rejected", "withdrawn", "expired", "step", "detect", "resolve", "commit", "deleted", "disabled", "secret"] as const;
@@ -326,7 +371,7 @@ const HELPER_ACTIONS = ["create_booking", "cancel_my_booking", "withdraw_my_requ
  * number; never the raw code ("bad_token · #unknown"). `null` for any other record (the generic tail applies).
  */
 export function helperTail(e: Pick<AuditEvent, "action" | "entity_type" | "entity_id" | "after" | "before">, t: ReturnType<typeof useI18n>["t"]): string | null {
-  if (e.entity_type !== "helper_action" && e.entity_type !== "helper_thread") return null;
+  if (e.entity_type !== "helper_action" && e.entity_type !== "helper_thread" && e.entity_type !== "helper_note") return null;
   const id = e.entity_id ?? "";
   if ((HELPER_ACTIONS as readonly string[]).includes(id)) return t(`wave1.audit.helper.action.${id}` as MessageKey);
   return /^\d+$/.test(id) && e.entity_type === "helper_action" ? `#${id}` : "";
@@ -346,6 +391,8 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
   const rows = open ? diffRows(e) : [];
   const words = { yes: t("wave1.audit.yes"), no: t("wave1.audit.no") };
   const panel = `audit-${e.id}`;
+  const shown = (field: string, v: unknown) => codedValue(field, v, t) ?? diffValueText(field, v, e.refs, words);
+  const tail = helperTail(e, t) ?? bookingTail(e, fmt.short) ?? auditTail(e);
   return (
     <li
       className="not-last:edge-hairline-b focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)"
@@ -353,7 +400,7 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
       data-action={e.action}
       data-audit-id={e.id}
       tabIndex={-1}
-      aria-label={`${auditSentence(e.action, e.entity_type, t, e.after)} ${helperTail(e, t) ?? auditTail(e)}`.trim()}
+      aria-label={`${auditSentence(e.action, e.entity_type, t, e.after)} ${tail}`.trim()}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
         <BareButton
@@ -367,7 +414,7 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
             <span className="flex flex-wrap items-baseline gap-x-2">
               {/* UI/UX review §3: a domain sentence ("Derslik özelliği eklendi · #2"), the raw key in the details */}
               <span className="type-callout font-semibold text-label-1" data-testid={`audit-summary-${e.id}`}>{auditSentence(e.action, e.entity_type, t, e.after)}</span>
-              <span className="type-footnote text-label-2 tabular-nums">{helperTail(e, t) ?? auditTail(e)}</span>
+              <span className="type-footnote text-label-2 tabular-nums">{tail}</span>
               {e.undone ? <span className="type-caption font-medium text-label-3">{t("wave1.audit.undone")}</span> : null}
               {e.undo_of ? <span className="type-caption font-medium text-label-3">{t("wave1.audit.undoOf", { id: e.undo_of })}</span> : null}
             </span>
@@ -386,9 +433,6 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
       </div>
       {open ? (
         <div id={panel} className="px-4 pb-3">
-          <p className="mb-2 font-mono type-caption text-label-3" data-testid={`audit-action-${e.id}`}>
-            {e.action}
-          </p>
           {rows.length === 0 ? (
             <p className="type-footnote text-label-2">{t("wave1.audit.noDiff")}</p>
           ) : (
@@ -406,11 +450,11 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
                     <TableRow key={r.field} data-changed={r.changed || undefined}>
                       {/* BUG-02: the field's label ("Derslik"), and names for the ids this viewer may see (e.refs) */}
                       <TableCell className="pl-3 type-footnote text-label-2">{fieldLabel(r.field, t)}</TableCell>
-                      <TableCell className={cn("max-w-64 truncate type-footnote", r.changed ? "text-status-infeasible-fg line-through decoration-1" : "text-label-2")} title={diffValueText(r.field, r.before, e.refs, words)}>
-                        {diffValueText(r.field, r.before, e.refs, words)}
+                      <TableCell className={cn("max-w-64 truncate type-footnote", r.changed ? "text-status-infeasible-fg line-through decoration-1" : "text-label-2")} title={shown(r.field, r.before)}>
+                        {shown(r.field, r.before)}
                       </TableCell>
-                      <TableCell className={cn("max-w-64 truncate pr-3 type-footnote", r.changed ? "font-medium text-status-feasible-fg" : "text-label-2")} title={diffValueText(r.field, r.after, e.refs, words)}>
-                        {diffValueText(r.field, r.after, e.refs, words)}
+                      <TableCell className={cn("max-w-64 truncate pr-3 type-footnote", r.changed ? "font-medium text-status-feasible-fg" : "text-label-2")} title={shown(r.field, r.after)}>
+                        {shown(r.field, r.after)}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -418,8 +462,12 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
               </Table>
             </div>
           )}
+          {/* for a support request: the code the export and the API use, named, after the readable part (#236) */}
+          <p className="mt-2 type-caption text-label-3">
+            {t("wave1.audit.code")}: <span className="font-mono" data-testid={`audit-action-${e.id}`}>{e.action}</span>
+          </p>
           {e.request_id || e.ip_hash ? (
-            <p className="mt-2 type-caption text-label-3">
+            <p className="type-caption text-label-3">
               {e.request_id ? `${t("wave1.audit.requestId")}: ${e.request_id}` : ""}
               {e.request_id && e.ip_hash ? " · " : ""}
               {e.ip_hash ? `${t("wave1.audit.network")}: ${e.ip_hash.slice(0, 12)}` : ""}

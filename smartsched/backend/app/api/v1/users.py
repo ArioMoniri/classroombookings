@@ -11,15 +11,17 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import delete, func, select, update
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.deps import DB, UsersAdmin
+from app.core.error_texts import refusal
 from app.core.security import hash_password, revoke_tokens
 from app.importers import normalize as n
 from app.models import ConstraintRow, Program, Role, RoomAcl, ScheduleRun, User, UserConstraint
 from app.models.catalog import Room
 from app.schemas.messages import problem
 from app.schemas.users import PasswordIn, UserAdminOut, UserCreate, UserUpdate
-from app.services import approvals
+from app.services import approvals, department_scope, mfa
 from app.services.bookings import BookingError
 from app.services.bookings_collation import tr_sort_key  # Turkish alphabetical order (CRBS sort_map names)
 from app.services.bookings_perms import (
@@ -28,6 +30,8 @@ from app.services.bookings_perms import (
     may_grant_role,
     may_manage_user,
     missing_permissions,
+    permission_list,
+    role_label,
     role_permission_names,
     set_user_role,
 )
@@ -45,6 +49,7 @@ async def user_out(db: DB, u: User) -> UserAdminOut:
     if u.department_id is not None:
         dep = await db.get(Program, u.department_id)
         d.department_name = dep.name if dep else None
+    d.extra_department_ids = await department_scope.extra_department_ids(db, u.id)
     d.approves_for = [approvals.scope_out(s) for s in await approvals.scopes_of(db, u.id)]
     return d
 
@@ -60,11 +65,41 @@ async def _approves_for(db: DB, me: User, u: User, scopes: list[Any] | None) -> 
         raise HTTPException(exc.status, exc.as_detail()) from exc
 
 
+async def _departments(db: DB, u: User, program_ids: list[int] | None) -> None:
+    if program_ids is None:
+        return
+    try:
+        await department_scope.set_extra_departments(db, u, program_ids)
+    except ValueError as exc:
+        await db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+
+
+def _check_password(password: str, *about: str | None) -> None:
+    """The rule for every password (#293). An administrator's one may be shorter than a person's own (8, the schema):
+    it is meant to be changed at the first sign-in."""
+    try:
+        mfa.check_password_quality(password, *about)
+    except mfa.MfaError as exc:
+        raise exc.http() from exc
+
+
 async def _user(db: DB, user_id: int) -> User:
     u = await db.get(User, user_id)
     if u is None:
         raise HTTPException(404, "user not found")
     return u
+
+
+def role_refusal(role: Role, missing: list[str]) -> StarletteHTTPException:
+    """The refusal in words (#285): the role and the rights by their names, never by their codes."""
+    name = role_label(role) or {"tr": role.name, "en": role.name}
+    rights = permission_list(missing, 3)
+    return refusal(
+        403,
+        f"You cannot give the role {name['en']}: it holds permissions you do not have ({rights['en']}).",
+        f"{name['tr']} rolünü veremezsiniz: sizde olmayan izinler içeriyor ({rights['tr']}).",
+    )
 
 
 async def guard_privileged(db: DB, me: User, role: Role | None = None, target: User | None = None) -> None:
@@ -76,9 +111,7 @@ async def guard_privileged(db: DB, me: User, role: Role | None = None, target: U
             me,
             role_permission_names(role) | {GRANT_GUARD} if is_privileged_role(role) else role_permission_names(role),
         )
-        raise HTTPException(
-            403, f"granting the role {role.name!r} requires permissions you do not hold: {', '.join(missing)}"
-        )
+        raise role_refusal(role, missing)
     if target is not None and not await may_manage_user(db, me, target):
         raise HTTPException(403, "managing this account requires every permission its role holds")
 
@@ -124,12 +157,17 @@ IDENTITY_FILTERS = ("invited", "self_signup", "sso", "binding", "local", "ldap")
 
 def identity_method(st: dict[str, Any] | None, auth_source: str | None) -> str:
     """The sign-in method the Users screen shows (``methodView`` in users-admin-identity-model.ts):
-    ``microsoft`` | ``microsoft_invite`` | ``binding`` | ``ldap`` | ``local`` | ``none``."""
+    ``microsoft`` | ``microsoft_invite`` | ``local_invite`` | ``sso_invite`` | ``binding`` | ``ldap`` | ``local`` |
+    ``none``."""
     if st is None:
         return "ldap" if auth_source == "ldap" else "local"
     status = st.get("status")
     if status in ("invited", "invite_expired"):
-        return "binding" if (st.get("invite") or {}).get("kind") == "bind" else "microsoft_invite"
+        invite = st.get("invite") or {}
+        if invite.get("kind") == "bind":
+            return "binding"
+        provider = invite.get("provider") or "entra"  # #287: a password invite is a local account
+        return {"local": "local_invite", "entra": "microsoft_invite"}.get(provider, "sso_invite")
     if status == "binding" or st.get("binding_pending"):
         return "binding"
     methods = st.get("auth_methods") or []
@@ -158,9 +196,9 @@ def _identity_values(identity: str | None) -> set[str]:
 
 async def identity_ids(db: DB, identity: str | None, self_signup_days: int | None = None) -> set[int] | None:
     """The user ids matching ``identity`` (OR of the values), or ``None`` for no filter. ``invited``: an open or
-    expired Microsoft invite ("Davet bekliyor"); ``self_signup``: created by a first Microsoft sign-in, within
+    expired invite ("Davet bekliyor"); ``self_signup``: created by a first Microsoft sign-in, within
     ``self_signup_days`` when given ("Kendi kaydı"); the method values follow :func:`identity_method`
-    (``sso`` = Microsoft or a Microsoft invite)."""
+    (``sso`` = Microsoft or an invite of a provider; ``local`` = a password or an invite to set one)."""
     wanted = _identity_values(identity)
     if not wanted:
         return None
@@ -179,9 +217,9 @@ async def identity_ids(db: DB, identity: str | None, self_signup_days: int | Non
             "invited": (st or {}).get("status") in ("invited", "invite_expired")
             and ((st or {}).get("invite") or {}).get("kind") != "bind",
             "self_signup": at is not None and (since is None or at.replace(tzinfo=None) >= since),
-            "sso": method in ("microsoft", "microsoft_invite"),
+            "sso": method in ("microsoft", "microsoft_invite", "sso_invite"),
             "binding": method == "binding",
-            "local": method == "local",
+            "local": method in ("local", "local_invite"),
             "ldap": method == "ldap",
         }
         if any(checks[w] for w in wanted):
@@ -301,6 +339,8 @@ async def create_user(body: UserCreate, db: DB, me: UsersAdmin) -> UserAdminOut:
     await check_department(db, body.department_id)
     role = await resolve_role(db, body.role_id, body.role)
     await guard_privileged(db, me, role)
+    if body.password:
+        _check_password(body.password, body.email, body.username, body.displayname or body.full_name, body.lastname)
     u = User(
         email=body.email,
         username=body.username,
@@ -316,6 +356,7 @@ async def create_user(body: UserCreate, db: DB, me: UsersAdmin) -> UserAdminOut:
     set_user_role(u, role)
     db.add(u)
     await db.flush()
+    await _departments(db, u, body.extra_department_ids)
     await _approves_for(db, me, u, body.approves_for)
     await db.commit()
     await db.refresh(u)
@@ -343,6 +384,7 @@ async def update_user(user_id: int, body: UserUpdate, db: DB, me: UsersAdmin) ->
         await check_department(db, data["department_id"])
     password = data.pop("password", None)
     data.pop("approves_for", None)
+    data.pop("extra_department_ids", None)
     data.pop("role", None)
     data.pop("role_id", None)
     if "displayname" in data:
@@ -354,12 +396,14 @@ async def update_user(user_id: int, body: UserUpdate, db: DB, me: UsersAdmin) ->
     if new_role is not None:
         set_user_role(u, new_role)
     if password:
+        _check_password(password, *mfa.about_person(u))
         u.password_hash = hash_password(password)
     # B-AUTH-11: a new password, disabling the account or another role ends the user's sessions (re-enabling the
     # account does not revive tokens issued before it was disabled)
     if password or (was_active and not u.is_active) or (u.role_id, u.role) != old_role:
         revoke_tokens(u)
     await db.flush()
+    await _departments(db, u, body.extra_department_ids)
     await _approves_for(db, me, u, body.approves_for)
     await db.commit()
     await db.refresh(u)
@@ -371,6 +415,7 @@ async def set_password(user_id: int, body: PasswordIn, db: DB, me: UsersAdmin) -
     """Set / reset a user's password (admin action; the old password is not needed)."""
     u = await _user(db, user_id)
     await guard_privileged(db, me, target=u)
+    _check_password(body.password, *mfa.about_person(u))
     u.password_hash = hash_password(body.password)
     revoke_tokens(u)  # B-AUTH-11
     await db.commit()

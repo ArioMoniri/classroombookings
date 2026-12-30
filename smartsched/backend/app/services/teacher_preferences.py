@@ -36,12 +36,13 @@ from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.importers import normalize as n
 from app.models import (
+    AuditEvent,
     ConstraintRow,
     Instructor,
     MeetingRequest,
@@ -51,7 +52,7 @@ from app.models import (
     Term,
     User,
 )
-from app.services import constraint_guard
+from app.services import constraint_guard, slot_labels
 from app.services.events import publish_event
 
 SOURCE = "TEACHER"
@@ -70,7 +71,7 @@ NOTE_MAX = 500
 REASON_MIN = 3
 PERIODS = 18
 KIND_TEXT: dict[str, tuple[str, str]] = {
-    "room_preference": ("Oda tercihi", "Room preference"),
+    "room_preference": ("Derslik tercihi", "Room preference"),
     "building_preference": ("Bina tercihi", "Building preference"),
     "day_window": ("Saat tercihi", "Time preference"),
 }
@@ -179,7 +180,11 @@ def _meetings_query() -> Any:
 
 
 async def _own_requests(
-    session: AsyncSession, linked: list[Instructor], request_ids: list[int], section_id: int | None
+    session: AsyncSession,
+    linked: list[Instructor],
+    request_ids: list[int],
+    section_id: int | None,
+    programs: frozenset[int] = frozenset(),
 ) -> list[MeetingRequest]:
     ids = list(dict.fromkeys(request_ids))
     q = _meetings_query().where(MeetingRequest.archived.is_(False))
@@ -207,7 +212,19 @@ async def _own_requests(
             f"Bir tercih en çok {MAX_REQUESTS} dersi kapsar",
         )
     mine = {i.id for i in linked}
-    others = [m for m in rows if not mine & {si.instructor_id for si in m.section.instructors}]
+    others = [
+        m
+        for m in rows
+        if m.section.program_id not in programs and not mine & {si.instructor_id for si in m.section.instructors}
+    ]
+    if others and programs:
+        raise PreferenceError(
+            403,
+            "not_your_department",
+            "you can propose only for the classes of your own departments",
+            "Yalnızca kendi bölümlerinizin dersleri için öneri gönderebilirsiniz",
+            request_ids=[m.id for m in others][:20],
+        )
     if others:
         raise PreferenceError(
             403,
@@ -235,7 +252,7 @@ def _kind(value: Any) -> str:
             422,
             "kind",
             f"an academician's preference is a room, a building or a time window ({', '.join(KINDS)})",
-            "Akademisyen tercihi bir oda, bir bina ya da bir saat aralığı olabilir",
+            "Akademisyen tercihi bir derslik, bir bina ya da bir saat aralığı olabilir",
         )
     return k
 
@@ -279,13 +296,15 @@ async def _wished_rooms(session: AsyncSession, body: Mapping[str, Any]) -> list[
                 unknown.append(n.display_room_code(code))
     if unknown:
         raise PreferenceError(
-            422, "unknown_room", f"unknown room {', '.join(unknown)}", f"Bilinmeyen oda: {', '.join(unknown)}"
+            422, "unknown_room", f"unknown room {', '.join(unknown)}", f"Bilinmeyen derslik: {', '.join(unknown)}"
         )
     out = list({r.id: r for r in out}.values())
     if not out:
-        raise PreferenceError(422, "no_room", "name the room you prefer", "Tercih ettiğiniz odayı seçin")
+        raise PreferenceError(422, "no_room", "name the room you prefer", "Tercih ettiğiniz dersliği seçin")
     if len(out) > MAX_ROOMS:
-        raise PreferenceError(422, "too_many_rooms", f"name at most {MAX_ROOMS} rooms", f"En çok {MAX_ROOMS} oda seçin")
+        raise PreferenceError(
+            422, "too_many_rooms", f"name at most {MAX_ROOMS} rooms", f"En çok {MAX_ROOMS} derslik seçin"
+        )
     closed = [r.display_name for r in out if not r.is_bookable]
     if closed:
         raise PreferenceError(
@@ -424,12 +443,15 @@ def _texts(kind: str, labels: list[str], wish: Mapping[str, Any], rooms: Mapping
     what = ", ".join(labels[:3]) + (" …" if len(labels) > 3 else "")
     if kind == "room_preference":
         names = ", ".join(rooms[r].display_name for r in wish.get("room_ids") or [] if r in rooms)
-        return _t(f"{what}: oda tercihi {names}", f"{what}: room preference {names}")
+        return _t(f"{what}: derslik tercihi {names}", f"{what}: room preference {names}")
     if kind == "building_preference":
         names = ", ".join(wish.get("buildings") or [])
         return _t(f"{what}: {names} blok tercihi", f"{what}: building {names} preferred")
-    span = f"P{wish.get('earliest', 1)}–P{wish.get('latest', PERIODS)}"
-    return _t(f"{what}: ders saatleri {span} arasında", f"{what}: classes within {span}")
+    first, last = int(wish.get("earliest", 1)), int(wish.get("latest", PERIODS))
+    return _t(
+        f"{what}: ders saatleri {slot_labels.span(first, last, 'tr')} aralığında",
+        f"{what}: classes within {slot_labels.span(first, last, 'en').lower()}",
+    )
 
 
 # --------------------------------------------------------------------------------------------- submit / list / withdraw
@@ -442,17 +464,23 @@ EFFECTIVE = _t(
 
 
 async def submit(
-    session: AsyncSession, user: User, body: Mapping[str, Any], *, dry_run: bool = False
+    session: AsyncSession,
+    user: User,
+    body: Mapping[str, Any],
+    *,
+    dry_run: bool = False,
+    programs: frozenset[int] = frozenset(),
 ) -> dict[str, Any]:
     """``POST /moderation/me/preferences``: store the wish as switched-off soft rules waiting for review.
 
     ``dry_run``: every check of a real submit (link, own classes, kind, rooms / buildings, fixed times, the
     department's ask, the pending cap, the rule guard) and the same ``items`` / ``effective`` answer, but nothing is
-    stored or audited (``dry_run: true``, ``status: "preview"``, ``submission`` and item ids null)."""
-    linked = await _require_link(session, user)
+    stored or audited (``dry_run: true``, ``status: "preview"``, ``submission`` and item ids null).
+    ``programs``: the departments a secretary proposes for (``department_scope.department_ids``)."""
+    linked = await linked_instructors(session, user) if programs else await _require_link(session, user)
     _soft_only(body)
     kind = _kind(body.get("kind"))
-    mrs = await _own_requests(session, linked, _ints(body.get("request_ids")), body.get("section_id"))
+    mrs = await _own_requests(session, linked, _ints(body.get("request_ids")), body.get("section_id"), programs)
     term_id = mrs[0].section.term_id
     note = n.clean_text(body.get("note"))
     if note and len(note) > NOTE_MAX:
@@ -520,9 +548,12 @@ async def submit(
     submission = uuid.uuid4().hex[:12]
     labels = {m.id: _label(m) for m in mrs}
     mine = {i.id for i in linked}
-    instructor_id = next(
-        (si.instructor_id for m in mrs for si in m.section.instructors if si.instructor_id in mine), linked[0].id
-    )
+    teaching = [si for m in mrs for si in m.section.instructors]
+    instructor_id = next((si.instructor_id for si in teaching if si.instructor_id in mine), None)
+    by_department = instructor_id is None  # a secretary's proposal: it concerns the person who teaches the class
+    if by_department:
+        teaching.sort(key=lambda si: si.role != "PRIMARY")
+        instructor_id = teaching[0].instructor_id if teaching else None
     created: list[ConstraintRow] = []
     for rule in rules:
         params = rule["params"]
@@ -545,6 +576,7 @@ async def submit(
                 "submission": submission,
                 "user_id": user.id,
                 "instructor_id": instructor_id,
+                "by": "department" if by_department else "instructor",
                 "request_ids": rids,
                 "section_ids": sorted({m.section_id for m in mrs if m.id in set(rids)}),
                 "wish": wish,
@@ -671,6 +703,7 @@ def item_out(
         "labels": [labels[i] for i in rids if i in labels],
         "instructor": {"id": iid, "name": names.get(iid or 0)} if iid else None,
         "user_id": ref.get("user_id"),
+        "by": ref.get("by") or "instructor",
         "wish": wish,
         "department": dept_out,
         "rank": "below_department",
@@ -714,6 +747,8 @@ async def withdraw(session: AsyncSession, user: User, cid: int) -> None:
     """``DELETE /moderation/me/preferences/{id}``: the academician takes back a wish that is still pending (every
     row of the same submission goes)."""
     row = await session.get(ConstraintRow, cid)
+    if row is None and await _withdrawn_before(session, user, cid):
+        return  # the second press of a double press: nothing is left to do (FL-R17-ACA-002)
     if row is None or row.source != SOURCE or row.created_by != user.id:
         raise PreferenceError(404, "not_found", "preference not found", "Tercih bulunamadı")
     if status_of(row) != "pending":
@@ -726,19 +761,36 @@ async def withdraw(session: AsyncSession, user: User, cid: int) -> None:
     group = await _submission(session, row)
     before = [{"id": r.id, "kind": r.kind, "params": r.params} for r in group]
     term_id = row.term_id
-    for r in group:
-        await session.delete(r)
-    await session.flush()
+    submission = _ref(row).get("submission")
+    gone = await session.execute(
+        delete(ConstraintRow)
+        .where(ConstraintRow.id.in_([r.id for r in group]))
+        .execution_options(synchronize_session="fetch")
+    )
+    if not getattr(gone, "rowcount", 0):  # another request took the wish back between our read and this delete
+        await session.rollback()
+        return
     await publish_event(
         session,
         "preference.withdraw",
         "constraint",
         cid,
-        before={"rules": before, "submission": _ref(row).get("submission")},
+        before={"rules": before, "submission": submission},
         actor=user,
         term_id=term_id,
     )
     await session.commit()
+
+
+async def _withdrawn_before(session: AsyncSession, user: User, cid: int) -> bool:
+    """Whether this person has already taken this wish back (its audit row is the only trace of it)."""
+    q = select(AuditEvent.id).where(
+        AuditEvent.action == "preference.withdraw",
+        AuditEvent.entity_id == str(cid),
+        AuditEvent.entity_type == "constraint",
+        AuditEvent.actor_id == user.id,
+    )
+    return (await session.execute(q.limit(1))).first() is not None
 
 
 async def _submission(session: AsyncSession, row: ConstraintRow) -> list[ConstraintRow]:
@@ -890,13 +942,27 @@ async def _notify(
 
 
 async def term_list(
-    session: AsyncSession, term: Term, instructor_ids: frozenset[int] | None, status: str | None = None
+    session: AsyncSession,
+    term: Term,
+    instructor_ids: frozenset[int] | None,
+    status: str | None = None,
+    program_ids: frozenset[int] = frozenset(),
 ) -> dict[str, Any]:
     """``GET /terms/{id}/moderation/teacher-preferences``: the term's academician wishes, newest first;
-    ``instructor_ids`` limits them to those people (Q11: an academician sees their own)."""
+    ``instructor_ids`` limits them to those people (Q11: an academician sees their own), ``program_ids`` adds the
+    wishes whose classes all belong to those departments (a secretary)."""
     rows = await _rows(session, ConstraintRow.term_id == term.id)
     if instructor_ids is not None:
-        rows = [r for r in rows if int(_ref(r).get("instructor_id") or 0) in instructor_ids]
+        q = select(MeetingRequest.id).join(Section, Section.id == MeetingRequest.section_id)
+        own: set[int] = set()
+        if program_ids:
+            own = set((await session.execute(q.where(Section.program_id.in_(program_ids)))).scalars())
+
+        def theirs(r: ConstraintRow) -> bool:
+            rids = _ints(_ref(r).get("request_ids") or (r.params or {}).get("event_ids"))
+            return int(_ref(r).get("instructor_id") or 0) in instructor_ids or (bool(rids) and own.issuperset(rids))
+
+        rows = [r for r in rows if theirs(r)]
     counts = {s: sum(1 for r in rows if status_of(r) == s) for s in STATUSES}
     wanted = {s.strip() for s in (status or "").split(",") if s.strip() and s.strip() != "all"}
     if wanted:

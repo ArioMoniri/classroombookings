@@ -27,11 +27,13 @@ import { GenerateButton, GenerateStep } from "./generate-step";
 import { PresetMenu } from "./presets";
 import { RulesStep } from "./rules-step";
 import { ScopeStep } from "./scope-step";
+import { FixForEveryone } from "./fix-for-everyone";
 import { StudioProvider, useStudio, useStudioStore } from "./studio-context";
 import { SummaryPanel } from "./summary-panel";
 import type { BuilderPrefill } from "./template-gallery";
 import { GenerateProvider, useGenerate } from "./use-generate";
 import { BareButton } from "@/components/shell/bare-button";
+import { serverDate } from "@/lib/server-time";
 
 const STEP_KEY: Record<StudioStep, MessageKey> = { scope: "studio.step.scope", classes: "studio.step.classes", rules: "studio.step.rules", check: "studio.step.check", run: "studio.step.run" };
 
@@ -45,6 +47,14 @@ export function StudioView() {
     const next = new URLSearchParams(params.toString());
     if (k === "EXAM") next.set("kind", "EXAM");
     else next.delete("kind");
+    next.set("step", "scope"); // chosen on the first step, like the term below
+    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+  };
+  // Another term has its own draft, which remembers its own step: without this, choosing a term on the first step moved
+  // the person to wherever that draft was left, a second later (e2e loop-r2-laneE T-R2-29, seen on a phone).
+  const stayOnScope = () => {
+    const next = new URLSearchParams(params.toString());
+    next.set("step", "scope");
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   };
   if (!term)
@@ -57,7 +67,7 @@ export function StudioView() {
   return (
     <StudioProvider key={`${term.id}:${kind}`} termId={term.id} kind={kind} term={term}>
       <GenerateProvider>
-        <StudioShell onKind={setKind} />
+        <StudioShell onKind={setKind} onTerm={stayOnScope} />
       </GenerateProvider>
     </StudioProvider>
   );
@@ -164,7 +174,7 @@ function ConflictBanner() {
   const { state, dispatch, termId, kind, flush } = useStudio();
   const [now] = useState(() => Date.now());
   if (state.status === "conflict" && state.conflict) {
-    const when = state.conflict.updated_at ? new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(Math.round((new Date(state.conflict.updated_at).getTime() - now) / 60_000), "minute") : "";
+    const when = state.conflict.updated_at ? new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(Math.round((serverDate(state.conflict.updated_at).getTime() - now) / 60_000), "minute") : "";
     return (
       <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-status-warning-border bg-status-warning px-3 py-2 text-sm text-status-warning-fg" data-testid="conflict-banner">
         <AlertTriangle className="size-4" aria-hidden />
@@ -211,9 +221,9 @@ function ConflictBanner() {
 }
 
 /**
- * < lg the step bar (sticky) and the tab bar (fixed) cover the bottom of the page: while the studio is open the document's
+ * < lg the step bar (sticky; the tab bar is not drawn here) covers the bottom of the page: while the studio is open the document's
  * scroll-padding keeps a focused or scrolled-to control above them (WCAG 2.4.11 focus not obscured). The bottom
- * inset is the step bar's offset (5.25rem) + its height (3.5rem) + a 0.5rem gap.
+ * inset is the step bar's offset (0.75rem) + its height (3.5rem) + a 0.5rem gap.
  */
 function useBarScrollPadding() {
   useEffect(() => {
@@ -221,7 +231,7 @@ function useBarScrollPadding() {
     const mq = window.matchMedia("(max-width: 1023.98px)");
     const before = root.style.scrollPaddingBottom;
     const apply = () => {
-      root.style.scrollPaddingBottom = mq.matches ? "calc(9.25rem + env(safe-area-inset-bottom))" : before;
+      root.style.scrollPaddingBottom = mq.matches ? "calc(4.75rem + env(safe-area-inset-bottom))" : before;
     };
     apply();
     mq.addEventListener("change", apply);
@@ -233,9 +243,9 @@ function useBarScrollPadding() {
 }
 
 /** The bottom bar wrapper: sticky in the flow of <main>, never `fixed` (round-3 #75; asserted by studio-bar.test). */
-export const BOTTOM_BAR_CLASS = "pointer-events-none sticky bottom-[calc(5.25rem+var(--kb-inset,0px)+env(safe-area-inset-bottom))] z-30 mt-4 lg:bottom-3 xl:hidden";
+export const BOTTOM_BAR_CLASS = "pointer-events-none sticky bottom-[calc(0.75rem+var(--kb-inset,0px)+env(safe-area-inset-bottom))] z-30 mt-4 lg:bottom-3 xl:hidden";
 
-function StudioShell({ onKind }: { onKind: (k: StudioKind) => void }) {
+function StudioShell({ onKind, onTerm }: { onKind: (k: StudioKind) => void; onTerm: () => void }) {
   const { t } = useI18n();
   const reduce = useReduce();
   const { step, goStep, advanced, setAdvanced, store, state } = useStudio();
@@ -296,7 +306,7 @@ function StudioShell({ onKind }: { onKind: (k: StudioKind) => void }) {
       <Skeleton className="h-64 w-full" />
     </div>
   ) : step === "scope" ? (
-    <ScopeStep onKind={onKind} />
+    <ScopeStep onKind={onKind} onTerm={onTerm} />
   ) : step === "classes" ? (
     <ClassesStep
       onMakeRule={(ids) => {
@@ -314,6 +324,7 @@ function StudioShell({ onKind }: { onKind: (k: StudioKind) => void }) {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] pb-24 xl:pb-0" data-testid="generate">
+      <FixForEveryone />
       <PageHeader title={t("studio.title")} subtitle={t("studio.subtitle")} actions={<SaveStatus />} />
 
       <div className="mb-3 space-y-2">
@@ -429,9 +440,9 @@ function StudioShell({ onKind }: { onKind: (k: StudioKind) => void }) {
       </div>
 
       {/* < xl: bottom bar — Back · summary pill · Next / Generate.
-          Sticky INSIDE main at every width (F-09 mobile; round-3 #75): < lg it rests just above the tab bar (5.25rem +
-          the safe area + the keyboard inset ui/keyboard-clearance writes to --kb-inset), lg–xl 0.75rem above the
-          viewport edge, so it never lies over the sidebar column or the tab bar. Being page content, it sits in its
+          Sticky INSIDE main at every width (F-09 mobile; round-3 #75): it rests 0.75rem above the viewport edge
+          (< lg + the safe area + the keyboard inset ui/keyboard-clearance writes to --kb-inset): the tab bar is not
+          drawn on this route (hasOwnBottomBar), and the room once kept for it left the bar floating over the page. Being page content, it sits in its
           own place once the page is scrolled to the end, so no last row ends under it (axe target-size "partially
           obscured" on /generate at 390, e2e-stabilisation 2026-10-16); scroll-padding (below) keeps keyboard focus
           above it while scrolling. */}
@@ -471,11 +482,11 @@ function StudioShell({ onKind }: { onKind: (k: StudioKind) => void }) {
 
 function SummaryPill() {
   const { t } = useI18n();
-  const { summary } = useStudio();
+  const { summary, summaryData, kind } = useStudio();
   const word = summary.readiness === "ready" ? `${t("studio.check.ready")} ✓` : summary.readiness === "blocked" ? t("studio.check.blocked") : summary.readiness === "needs_look" ? t("studio.check.needsLook") : summary.readiness === "checking" ? t("studio.check.checking") : "";
   return (
     <>
-      {t("studio.summary.pill", { n: summary.classesIn })}
+      {kind === "EXAM" && summaryData ? t("studio.summary.examPill", { n: summaryData.counts.events, r: summary.classesIn }) : t("studio.summary.pill", { n: summary.classesIn })}
       {word ? ` · ${word}` : ""}
     </>
   );

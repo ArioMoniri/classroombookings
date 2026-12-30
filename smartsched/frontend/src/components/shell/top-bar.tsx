@@ -107,10 +107,7 @@ function RunIsland({ run }: { run: ScheduleRun }) {
       <PopoverTrigger
         render={
           <Button variant="ghost" className="gap-2 bg-tint-soft text-tint-text hover:bg-tint-soft aria-expanded:bg-tint-soft" data-testid="run-island">
-            <span className="relative flex size-2" aria-hidden>
-              <span className="absolute inset-0 rounded-full bg-(--accent) opacity-60 motion-safe:animate-ping" />
-              <span className="relative size-2 rounded-full bg-(--accent)" />
-            </span>
+            <span className="size-2 shrink-0 rounded-full bg-(--accent)" aria-hidden />
             <span className="tabular-nums">
               {t("glass.shell.runShort", { id: run.id })} · {run.status === "QUEUED" ? t("glass.shell.queuedShort") : `${run.progress}%`}
             </span>
@@ -212,7 +209,7 @@ export function MobileTopBar() {
   const title = crumbs.at(-1)?.label ?? "";
   const tintOnly = useTintOnlyChrome();
   return (
-    <header className="sticky top-0 z-30 box-content flex h-12 items-center gap-2 pt-[env(safe-area-inset-top)] [@media(max-height:500px)]:static pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] lg:hidden @container [&_svg]:size-5!" data-scrolled={scrolled} data-chrome={tintOnly ? "tint" : "glass"}>
+    <header className="sticky top-0 z-30 box-content flex h-12 items-center gap-2 pt-[env(safe-area-inset-top)] [@media(max-height:500px)]:relative pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] lg:hidden @container [&_svg]:size-5!" data-scrolled={scrolled} data-chrome={tintOnly ? "tint" : "glass"}>
       <span aria-hidden className={cn("pointer-events-none absolute inset-0 -z-20", !tintOnly && BACKDROP)} />
       <motion.span aria-hidden className={cn("pointer-events-none absolute inset-0 -z-10 edge-hairline-b", tintOnly ? "bg-(--mat-chrome-solid)" : "bg-(--mat-chrome)")} style={{ opacity: solid ? 1 : reduce ? undefined : tint }} animate={reduce && !solid ? { opacity: scrolled ? 1 : 0.35 } : undefined} transition={tween.fadeIn} />
       {/* the left is never empty: the mark always, the page title beside it once the large title has scrolled away.

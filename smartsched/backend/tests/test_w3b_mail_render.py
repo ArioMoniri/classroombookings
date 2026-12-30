@@ -1,6 +1,6 @@
 """W3-MAIL: one renderer for every e-mail (``app.emails.render(kind, locale, **ctx) -> (subject, html, text)``).
 
-Every kind x locale is rendered with its sample data (real Bahar 2026 rooms and people from the fixtures: A 201
+Every kind x locale is rendered with its sample data (Bahar 2026 rooms from the fixtures: A 201
 is the TIP room of the weekly grid, BME 419 the 102-seat cohort of docs/DATA_ANALYSIS.md) and checked for:
 well-formed table-based HTML, inline styles only (no <style> beyond the dark-mode media block), 600 px, a preheader,
 a plain-text part, no unrendered ``{placeholders}``, every user value escaped, Turkish casing and NBSP cleaned.
@@ -103,7 +103,7 @@ def test_every_kind_renders_valid_themed_html_and_text(kind: str, locale: str) -
     # EM-14: security and legal kinds cannot be switched off and carry no preferences link
     spec = KINDS[kind]
     if spec.footer in ("security", "legal"):
-        assert "profile?tab=notifications" not in html and ("kapatılamaz" in text or "cannot be turned off" in text)
+        assert "profile#notifications" not in html and ("kapatılamaz" in text or "cannot be turned off" in text)
 
 
 @pytest.mark.parametrize("kind", sorted(KINDS))
@@ -151,7 +151,7 @@ def test_admin_override_wins_and_is_escaped_with_placeholders_filled() -> None:
         **ctx,
     )
     assert out.subject.startswith("Onay: A 201") and "<tamam>" in out.subject  # subject is plain text
-    assert "Merhaba Ayşe Yılmaz!" in out.text
+    assert "Merhaba Örnek Kullanıcı!" in out.text
     assert "&lt;tamam&gt;" in out.html
     # a placeholder the kind does not know stays readable instead of failing the e-mail
     odd = render("approval_approved", "tr", strings={"approval_approved.intro": "Selam {bilinmeyen}"}, **ctx)
@@ -162,14 +162,14 @@ def test_precomposed_body_keeps_the_plain_text_and_themes_lists_and_reasons() ->
     """The wired send paths (approvals, bookings, KVKK, AI alerts) keep their copy: the text part starts with the
     body exactly as the bell shows it; the HTML turns '- ' lines into rows and 'Gerekçe:' into a callout."""
     body = (
-        "Cantan Kuzudizen talebinizi reddetti: A 201, 18.02.2026 P3 10:10-11:00.\n"
+        "Örnek Onaycı talebinizi reddetti: A 201, 18.02.2026 P3 10:10-11:00.\n"
         "Gerekçe: Kapasite yetersiz: 102 kişilik BME 419 için küçük\n"
         "Önerilen derslikler (otomatik): A 101, B 207."
     )
     out = render(
         "approval_rejected",
         "tr",
-        subject="Oda talebiniz reddedildi: A 201, 18.02.2026 P3 10:10-11:00",
+        subject="Derslik talebiniz reddedildi: A 201, 18.02.2026 P3 10:10-11:00",
         body=body,
         cta_url="https://plan.uni.edu.tr/bookings/mine?request=7",
     )
@@ -223,6 +223,8 @@ def test_kind_catalogue_covers_every_system_message() -> None:
         "approval_expired",
         "booking_cancelled",
         "booking_reminder",
+        "waitlist_offer",
+        "notification_digest",
         "series_created",
         "series_changed",
         "calendar_consent",
@@ -281,7 +283,7 @@ def test_variants_pick_their_sentences() -> None:
     words = render(
         "booking_cancelled", "tr", **{**sample_context("booking_cancelled", "tr"), "reason": "Bölüm toplantısı"}
     )
-    assert "Gerekçe: Bölüm toplantısı" in words.text and words.preheader == "Behçet Orak iptal etti."
+    assert "Gerekçe: Bölüm toplantısı" in words.text and words.preheader == "Örnek Yönetici iptal etti."
 
 
 def test_composed_mode_never_shows_an_unfillable_shipped_part() -> None:
@@ -301,3 +303,21 @@ def test_composed_mode_never_shows_an_unfillable_shipped_part() -> None:
 def test_logo_is_shipped_for_cid() -> None:
     data = emails.logo_png()
     assert data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) < 20_000
+
+
+def test_publish_mail_links_to_the_add_to_calendar_sheet() -> None:
+    """CAL-12: a panel path that opens the calendar sheet, never a feed address (its token would be in the mail)."""
+    from app.emails.render import Brand
+
+    brand = Brand(org_name="Test", base_url="https://plan.example.edu")
+    for locale, label in (("tr", "Programımı takvimime ekle"), ("en", "Add my timetable to my calendar")):
+        out = render("timetable_published", locale, brand=brand, **sample_context("timetable_published", locale))
+        url = "https://plan.example.edu/profile?calendar=1"
+        assert f"{label}: {url}" in out.text and f'href="{url}"' in out.html
+        assert ".ics" not in out.html and "token" not in out.html
+        # queued in the outbox and rendered again at send time: the link is there once
+        assert label not in out.content
+        again = render("timetable_published", locale, brand=brand, subject=out.subject, body=out.content)
+        assert again.text.count(url) == 1 and again.html.count(f'href="{url}"') == 1
+    other = render("booking_created", "tr", brand=brand, **sample_context("booking_created", "tr"))
+    assert "calendar=1" not in other.text

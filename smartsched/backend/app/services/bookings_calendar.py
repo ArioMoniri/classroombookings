@@ -3,6 +3,7 @@ periods on the shared 18-period grid (CRBS ``Dates_model``, ``Sessions_model``, 
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, time, timedelta
 
@@ -13,7 +14,6 @@ from app.importers import normalize as n
 from app.models import (
     BookingPeriod,
     BookingSchedule,
-    Holiday,
     Term,
     TermBookingSettings,
     TermDate,
@@ -23,6 +23,7 @@ from app.models import (
 )
 from app.models.catalog import Room
 from app.services.calendar import term_monday, week_index_for_date
+from app.services.terms import by_dates
 
 
 class CalendarError(ValueError):
@@ -175,6 +176,20 @@ async def current_term_ids(session: AsyncSession, today: date) -> set[int]:
     return {best.term.id}
 
 
+async def usable_terms(session: AsyncSession, *, view_all: bool) -> list[TermInfo]:
+    """The terms with dates a user may open (every one, or the selectable ones), latest start first."""
+    terms = (await session.execute(select(Term).order_by(Term.start_date.desc().nullslast(), Term.id))).scalars()
+    infos = [await term_info(session, t) for t in terms]
+    return [i for i in infos if i is not None and (view_all or i.is_selectable)]
+
+
+def default_term(infos: Sequence[TermInfo], current: set[int], today: date) -> TermInfo | None:
+    """The term the booking pages open on (#214): the current one (:func:`current_term_ids`), else by the dates like
+    every other page (``app.services.terms``): the next to start, else the most recent past one."""
+    now = next((i for i in infos if i.term.id in current), None)
+    return now or by_dates(infos, lambda i: (i.start, i.end, i.term.id), today)
+
+
 async def resolve_term(
     session: AsyncSession, d: date, term_id: int | None, *, view_all: bool, clamp: bool = False
 ) -> TermInfo:
@@ -229,17 +244,9 @@ async def resolve_term(
 
 async def holidays_by_date(session: AsyncSession, info: TermInfo) -> dict[date, str]:
     """Dates closed for bookings: ``holidays`` rows, plus whole calendar weeks marked HOLIDAY."""
-    out: dict[date, str] = {}
-    for h in (await session.execute(select(Holiday).where(Holiday.term_id == info.term.id))).scalars():
-        d = h.date_start
-        while d <= h.date_end:
-            out[d] = h.name
-            d += timedelta(days=1)
-    for w in info.weeks:
-        if w.kind == "HOLIDAY" and w.start_date:
-            for i in range(7):
-                out.setdefault(w.start_date + timedelta(days=i), w.label or "Tatil")
-    return out
+    from app.services.closed_days import closed_dates
+
+    return await closed_dates(session, info.term, info.weeks)
 
 
 async def week_map(session: AsyncSession, term_id: int) -> dict[date, int | None]:
@@ -302,6 +309,16 @@ async def recurring_dates(session: AsyncSession, info: TermInfo, anchor: date) -
         for x in infos.values()
         if x.holiday is None and x.reason in (None,) and x.timetable_week_id == anchor_info.timetable_week_id
     ]
+
+
+async def recurring_gaps(session: AsyncSession, info: TermInfo, anchor: date) -> list[DateInfo]:
+    """The dates :func:`recurring_dates` leaves out because nothing can be booked then: a holiday, a day of a closed
+    week, a date without a timetable week. The other timetable week of an A/B term is not a gap of the series."""
+    first = info.start + timedelta(days=(anchor.isoweekday() - info.start.isoweekday()) % 7)
+    days = [first + timedelta(days=7 * i) for i in range(max(0, (info.end - first).days // 7 + 1))]
+    infos = await date_infos(session, info, [*days, anchor])
+    own = infos[anchor].timetable_week_id
+    return [x for d in days if not (x := infos[d]).open and x.timetable_week_id in (None, own)]
 
 
 async def timetable_week(session: AsyncSession, week_id: int | None) -> TimetableWeek | None:

@@ -360,3 +360,20 @@ async def test_a08_room_alternatives_are_shown_and_judged(session, tmp_path) -> 
     await session.commit()
     out = await preference_checks(session, run)
     assert out["preference_not_met"] == []  # C 403 + C 404 is one of the alternatives
+
+
+def test_a_remembered_reading_is_handed_out_as_a_copy() -> None:
+    """The reports read every note again on each request, so a text is read once; a caller that edits what it got
+    (the importer completes ``VenueRequest``) must not change the next caller's reading."""
+    wish, venue = "Mümkünse B Blok olmasın, projeksiyon olsun", "A 206 veya C 403-404"
+    items, request = n.parse_preference_text(wish), n.parse_venue_request(venue)
+    assert items and request.room_groups == [["A206"], ["C403", "C404"]]
+    misses = n._preference_items.cache_info().misses, n._venue_request.cache_info().misses
+    items[0].params.clear()
+    items.pop()
+    request.room_codes.clear()
+    request.room_groups[1].clear()
+    again = n.parse_venue_request(f"  {venue} ")
+    assert again.room_groups == [["A206"], ["C403", "C404"]] and again.room_codes == ["A206", "C403", "C404"]
+    assert n.parse_preference_text(wish)[0].params == {"avoid_buildings": ["B"]}
+    assert (n._preference_items.cache_info().misses, n._venue_request.cache_info().misses) == misses

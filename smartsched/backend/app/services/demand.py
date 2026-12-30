@@ -21,7 +21,7 @@ from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Setting
@@ -166,6 +166,13 @@ async def retention_days(session: AsyncSession) -> int:
     return max(30, days)
 
 
+async def due(session: AsyncSession, now: datetime | None = None) -> dict[str, int]:
+    """How many rows :func:`purge` would delete now."""
+    cutoff = (now or utcnow()) - timedelta(days=await retention_days(session))
+    q = select(func.count()).select_from(DemandEvent).where(DemandEvent.ts < cutoff)
+    return {"demand_events": int((await session.execute(q)).scalar_one())}
+
+
 async def purge(session: AsyncSession, now: datetime | None = None) -> dict[str, int]:
     """Delete rows older than the retention (the daily KVKK purge hook)."""
     cutoff = (now or utcnow()) - timedelta(days=await retention_days(session))
@@ -260,7 +267,7 @@ async def demand(
     needs = None
     if total == 0:
         needs = _t(
-            "Henüz talep kaydı yok: oda arama ve rezervasyonlar kaydedildikçe dolar",
+            "Henüz talep kaydı yok: derslik arama ve rezervasyonlar kaydedildikçe dolar",
             "No demand recorded yet: it fills as people search for rooms and book",
         )
     return {
@@ -277,7 +284,7 @@ async def demand(
                 "Kişisel veri yok: kullanıcı, arama metni ve kesin kişi sayısı tutulmaz; 5'ten küçük hücreler gizlenir",
                 "No personal data: no user, no search text and no exact headcount is kept; cells under 5 are hidden",
             ),
-            "unmet": _t("Boş oda bulunamayan aramalar", "Searches that found no free room"),
+            "unmet": _t("Boş derslik bulunamayan aramalar", "Searches that found no free room"),
         },
     }
 

@@ -231,7 +231,7 @@ The `{n}` fields are live counts from `GET /learning/memory/summary`.
 
 - The card is an `<article aria-labelledby="claim-id" aria-describedby="evidence-id">`. The confidence meter is `role="meter"` with `aria-valuenow`, `aria-valuemin=0`, `aria-valuemax=1` and `aria-valuetext="Orta güven, 2 dönemin 2'sinde"`.
 - Keyboard: in a card list, `j/k` (or `[ ]`) move between cards, `a` accepts, `d` dismisses (opens the reasons), `s` snoozes, `Enter` toggles the evidence, and `⇧A` opens the weight menu. In the reset dialog, focus starts on the reason field, and `Esc` cancels.
-- Focus after an action goes to the next pending card, or to the "Tüm öneriler gözden geçirildi" heading if none are left.
+- Focus after an action goes to the receipt's "Geri al", which stays after the last card is gone; without a receipt to the next pending card, else to the list's heading (visible ring). "Geri al" gives it to the card that came back.
 - Live region (polite): "Öneri kabul edildi: yumuşak tercih eklendi. Geri almak için Ctrl+Z." The undo toast action is a real button.
 - The dashed border is not the only "pending" cue: the header reads "Öneri" and the receipt reads "eklendi" (G4).
 - Contrast: cards are opaque inset fills inside panels, so text contrast is label-1/label-2 on fill-2 (≥ 6.4:1). The warning line uses status-warning fg on tint (≥ 5.02).

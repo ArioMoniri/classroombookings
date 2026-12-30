@@ -10,7 +10,8 @@
  *   identity   → W3-IDP's IdentityProvidersPanel (every sign-in provider, its guided setup, invitations), opened
  *                at the card's provider (`identity.<name>` → initialSetup)
  *   email      → W3-MAIL's EmailSettingsPanel (SMTP preset wizard, test, templates; components/admin/email-settings)
- *   calendar   → calendar sync sign-off + Google / Microsoft 365 OAuth clients (components/settings/calendar-*)
+ *   calendar   → calendar sync sign-off + Google / Microsoft 365 OAuth clients (components/settings/calendar-*);
+ *                `calendar.public` → the public day view alone (components/public-schedule)
  *   channels   → notification channels (components/channels/channels-admin)
  *   automation → the guided n8n / Activepieces / Pipedream / Zapier setup, or every webhook (webhooks-admin)
  */
@@ -47,6 +48,8 @@ interface Props {
   open: boolean;
   cardKey: string | null;
   card: ConnectorCard | null;
+  /** the address names no card and no area (`resolveSetup`): a removed provider or a wrong link */
+  missing: boolean;
   tab: HubTab;
   loading: boolean;
   canEdit: boolean;
@@ -55,7 +58,7 @@ interface Props {
   onClose: () => void;
 }
 
-export function SetupSheet({ open, cardKey, card, tab, loading, canEdit, busy, onSwitch, onClose }: Props) {
+export function SetupSheet({ open, cardKey, card, missing, tab, loading, canEdit, busy, onSwitch, onClose }: Props) {
   const { t, locale } = useI18n();
   const phone = useIsPhone();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -99,7 +102,7 @@ export function SetupSheet({ open, cardKey, card, tab, loading, canEdit, busy, o
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-4 pb-0" data-testid="setup-sheet-body">
           {loading ? <Loading /> : null}
-          {!loading && cardKey && !card && !guided ? <Alert tone="warning">{t("integrations.sheet.notFound")}</Alert> : null}
+          {!loading && missing ? <Alert tone="warning">{t("integrations.sheet.notFound")}</Alert> : null}
           {!canEdit ? <Alert tone="info">{t("integrations.readOnly")}</Alert> : null}
           {loading ? null : guided && canEdit ? (
             <GuidedWebhook key={cardKey ?? "guided"} initialPlatform={platform} webhookId={webhookId} />
@@ -151,15 +154,15 @@ function AreaContent({ area, card }: { area: AreaKey; card: ConnectorCard | null
         </div>
       );
     case "calendar":
+      // #238: the public day view has its own card (off by default, switching it on records a KVKK sign-off)
+      if (card?.key === "calendar.public") return <PublicScheduleAdmin />;
       // IA lane C: the former Ayarlar › Takvim ve entegrasyonlar cards (sync with its KVKK sign-off and export block,
-      // the OAuth clients, the public day view) live here; one placeholder until their answers are in (F-MB-1)
+      // the OAuth clients) live here; one placeholder until their answers are in (F-MB-1)
       return (
         <CalendarSettle>
           <div className="grid gap-5">
             <CalendarSyncAdmin />
             <CalendarPushAdmin />
-            {/* V2 public day view: off by default, switching it on records a KVKK sign-off */}
-            <PublicScheduleAdmin />
           </div>
         </CalendarSettle>
       );

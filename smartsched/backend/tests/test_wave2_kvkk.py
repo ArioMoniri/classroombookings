@@ -197,7 +197,9 @@ async def test_erasure_goes_through_the_admin_queue(env):  # noqa: F811
     assert [x["id"] for x in q] == [rid] and q[0]["overdue"] is False and q[0]["subject"] == "Mehmet Öz"
 
     r = await env.client.post(
-        f"/api/v1/admin/dsr/{rid}/complete", json={"note": "KVKK birimi onayı"}, headers=env.admin
+        f"/api/v1/admin/dsr/{rid}/complete",
+        json={"note": "KVKK birimi onayı", "confirm_word": "SİL"},
+        headers=env.admin,
     )
     assert r.status_code == 200, r.text
     out = r.json()

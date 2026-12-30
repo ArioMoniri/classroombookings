@@ -460,6 +460,10 @@ def _resolve_selector(
     return program_canonical
 
 
+#: kinds whose ``weeks`` the solver applies exactly
+WEEK_SCOPED_KINDS = frozenset({"room_closed", "room_pin", "room_forbid"})
+
+
 def _weeks_from(ctx: TermContext, mp: dict[str, Any], entities: list[ResolvedEntity], issues: list[str]) -> list[int]:
     weeks = _ints(mp.get("weeks"), 1, ctx.week_count + 4)
     bounds: dict[str, int | None] = {}
@@ -526,11 +530,22 @@ def resolve_proposal(ctx: TermContext, raw: dict[str, Any]) -> ProposedConstrain
         issues.extend(f"room '{e.text}' not found" for e in ents if e.resolved_id is None)
 
     # --- kind-specific params ---------------------------------------------
-    if kind in ("room_pin", "room_forbid", "room_preference"):
+    if kind in ("room_pin", "room_forbid", "room_preference", "room_reserved_for", "room_sets"):
         if room_ids:
             params["room_ids"] = room_ids
         elif not mp.get("room_codes"):
             issues.append(f"{kind} needs at least one room")
+        if kind == "room_sets":
+            more = resolve_rooms(ctx, [str(c) for c in mp.get("other_room_codes") or []])
+            entities.extend(more)
+            if any(e.resolved_id is not None for e in more):
+                params["other_room_ids"] = [e.resolved_id for e in more if e.resolved_id is not None]
+    elif kind == "split_rooms_near":
+        if buildings:
+            params["buildings"] = buildings
+    elif kind == "day_preference":
+        if days:
+            params["days"] = days
     elif kind == "room_closed":
         if room_ids:
             params["room_id"] = room_ids[0]
@@ -603,12 +618,12 @@ def resolve_proposal(ctx: TermContext, raw: dict[str, Any]) -> ProposedConstrain
     ):
         issues.append(f"{kind} without a selector applies to every event (review)")
 
-    # --- weeks / dates (only room_closed honours weeks in the solver; every other kind - room_pin and
-    # room_forbid included - applies to all weeks of an event, so a week-limited rule needs review) -----
+    # --- weeks / dates: room_closed, room_pin and room_forbid hold in their weeks only (the solver splits a
+    # class internally, app.solver.weeksplit); every other kind applies to all weeks of a class it touches ---
     weeks = _weeks_from(ctx, mp, entities, issues)
     if weeks:
         params["weeks"] = weeks
-        if kind != "room_closed":
+        if kind not in WEEK_SCOPED_KINDS:
             issues.append(
                 "week-limited rule: the solver applies this rule to all weeks of an event; "
                 "split the meeting by week pattern first (needs review)"

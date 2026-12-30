@@ -53,6 +53,11 @@ const LinkedOnly = z.object({ linked: z.boolean() });
  * Asked only for someone who may book and has no planning rights (the planners' shell never calls it).
  */
 export function useInstructorLinked(): boolean | undefined {
+  return useInstructorLink().linked;
+}
+
+/** #321: with `asking` while the answer is on its way (an error is an answer: Derslerim stays). */
+export function useInstructorLink(): { linked: boolean | undefined; asking: boolean } {
   const { can, perms } = usePermissions();
   const ask = !!perms && can(["book_single.create", "book_recur.create"]) && !can("planning.view");
   const q = useQuery({
@@ -61,7 +66,7 @@ export function useInstructorLinked(): boolean | undefined {
     enabled: ask,
     staleTime: 5 * 60_000,
   });
-  return ask ? q.data?.linked : undefined;
+  return { linked: ask ? q.data?.linked : undefined, asking: ask && q.isPending };
 }
 
 /**
@@ -297,22 +302,39 @@ export function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavig
 }
 
 /** Desktop sidebar: a tinted panel inset 8 px from the window (liquid-glass.md §16.1; no blur, glisse-sprint-2026-12.md §1). */
-const NARROW = "(max-width: 1279.98px)";
-function subscribeNarrow(onChange: () => void) {
-  if (typeof window === "undefined" || !window.matchMedia) return () => undefined;
-  const mql = window.matchMedia(NARROW);
-  mql.addEventListener("change", onChange);
-  return () => mql.removeEventListener("change", onChange);
-}
+const watch = (query: string) => ({
+  subscribe: (onChange: () => void) => {
+    if (typeof window === "undefined" || !window.matchMedia) return () => undefined;
+    const mql = window.matchMedia(query);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  },
+  read: () => window.matchMedia?.(query).matches ?? false,
+});
 /** 1024-1279 px: the sidebar is an icon rail (UI/UX review §3: 264 px left too little room for the grids). */
-function useNarrowDesktop(): boolean {
-  return useSyncExternalStore(subscribeNarrow, () => window.matchMedia?.(NARROW).matches ?? false, () => false);
+const NARROW = watch("(max-width: 1279.98px)");
+/** 1280-1439 px: the same on the Studio only, whose three columns need the width (navigation-shell §3.1). */
+const STUDIO = watch("(max-width: 1439.98px)");
+const useMedia = (m: typeof NARROW): boolean => useSyncExternalStore(m.subscribe, m.read, () => false);
+
+/** Collapsed or open. On the Studio below 1440 px the rail is the start; opening it there (button or Ctrl/⌘ B) lasts for
+ * the visit and never becomes the person's stored choice. */
+function useCollapsed(pathname: string): { narrow: boolean; collapsed: boolean } {
+  const narrow = useMedia(NARROW);
+  const tight = useMedia(STUDIO) && !narrow && (pathname === "/generate" || pathname.startsWith("/generate/"));
+  const stored = useUiStore((s) => s.sidebarCollapsed);
+  const visit = useUiStore((s) => s.sidebarVisit);
+  const setVisit = useUiStore((s) => s.setSidebarVisit);
+  useEffect(() => {
+    setVisit(tight ? "closed" : null);
+    return () => setVisit(null);
+  }, [tight, setVisit]);
+  return { narrow, collapsed: narrow || (tight ? visit !== "open" : stored) };
 }
 
 export function Sidebar() {
-  const narrow = useNarrowDesktop();
-  const stored = useUiStore((s) => s.sidebarCollapsed);
-  const collapsed = stored || narrow;
+  const pathname = usePathname();
+  const { narrow, collapsed } = useCollapsed(pathname);
   const toggle = useUiStore((s) => s.toggleSidebar);
   const { t } = useI18n();
   const toggleLabel = collapsed ? t("nav.expand") : t("nav.collapse");
@@ -323,7 +345,6 @@ export function Sidebar() {
   // the current page's row is always in view (on /admin at 900 px tall it sat below the fold of the nav list);
   // centred, so the checklist card that mounts in the footer afterwards cannot cover it again
   const content = useRef<HTMLDivElement>(null);
-  const pathname = usePathname();
   useEffect(() => {
     if (!hydrated) return;
     // the nav list scrolls itself (never the page): the row is brought to the list's middle, again when the list

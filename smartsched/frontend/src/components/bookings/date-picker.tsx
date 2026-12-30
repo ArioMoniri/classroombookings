@@ -10,12 +10,14 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { DateInfo, TimetableWeek } from "@/lib/api/crbs";
+import { holidayLine, holidayName, isUnnamedHoliday } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n/provider";
 import { monthsBetween } from "@/components/admin/date-painter";
 import { EntityIcon } from "@/components/admin/icons";
 import { addDays, formatPattern, type DateFormatter } from "./date-format";
 import { BareButton } from "@/components/shell/bare-button";
+import { closedLabel } from "./closed-day";
 
 interface Props {
   value: string;
@@ -33,9 +35,11 @@ interface Props {
   /** the trigger's control size: `sm` in a toolbar of sm controls (ui-alignment 2026-10-18: one height per row) */
   size?: "sm" | "md";
   className?: string;
+  /** days between the two bounds that cannot be picked (the breaks, when the bounds span several terms) */
+  enabled?: (day: string) => boolean;
 }
 
-export function DatePicker({ value, onChange, dates, weeks, termStart, termEnd, today, fmt, compact, onToday, size = "md", className }: Props) {
+export function DatePicker({ value, onChange, dates, weeks, termStart, termEnd, today, fmt, compact, onToday, size = "md", className, enabled }: Props) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(value.slice(0, 7));
@@ -48,7 +52,7 @@ export function DatePicker({ value, onChange, dates, weeks, termStart, termEnd, 
   const weekdays = useMemo(() => Array.from({ length: 7 }, (_, i) => formatPattern(addDays("2026-02-16", i), "EEE", locale)), [locale]);
 
   const pick = (day: string) => {
-    if (day < termStart || day > termEnd) return;
+    if (day < termStart || day > termEnd || enabled?.(day) === false) return;
     onChange(day);
     setOpen(false);
   };
@@ -117,10 +121,10 @@ export function DatePicker({ value, onChange, dates, weeks, termStart, termEnd, 
               {wk.days.map((day, i) => {
                 if (!day) return <span key={i} role="gridcell" />;
                 const d = info.get(day);
-                const inTerm = day >= termStart && day <= termEnd;
+                const inTerm = day >= termStart && day <= termEnd && enabled?.(day) !== false;
                 const week = d?.timetable_week_id != null ? weekById.get(d.timetable_week_id) : undefined;
                 const selected = day === value;
-                const desc = [fmt.long(day), week ? t("crbs.picker.week", { name: week.name }) : null, d?.holiday ? t("crbs.picker.holiday", { name: d.holiday }) : null, d && !d.open && !d.holiday ? t("crbs.picker.closed") : null]
+                const desc = [fmt.long(day), week ? t("crbs.picker.week", { name: week.name }) : null, d?.holiday ? (isUnnamedHoliday(d.holiday) ? holidayLine(null, t) : t("crbs.picker.holiday", { name: d.holiday })) : null, d && !d.open && !d.holiday ? (closedLabel(d, locale) ?? t("crbs.picker.closed")) : null]
                   .filter(Boolean)
                   .join(", ");
                 return (
@@ -130,7 +134,7 @@ export function DatePicker({ value, onChange, dates, weeks, termStart, termEnd, 
                       tabIndex={day === cursor ? 0 : -1}
                       disabled={!inTerm}
                       aria-label={desc}
-                      title={d?.holiday ?? week?.name ?? undefined}
+                      title={(d?.holiday ? holidayName(d.holiday, t) : week?.name) ?? undefined}
                       onClick={() => pick(day)}
                       onFocus={() => setCursor(day)}
                       className={cn(

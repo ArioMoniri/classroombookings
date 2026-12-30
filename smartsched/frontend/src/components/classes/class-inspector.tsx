@@ -19,7 +19,10 @@ import { PERIODS, dayName } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { chipVars } from "@/components/timetable/event-chip";
 import { spanText } from "@/components/timetable/model/check";
+import { reasonText } from "@/components/timetable/model/conflict-reason";
+import { ClassEdits } from "./class-edits";
 import { EnrolmentField } from "./enrolment-field";
+import { PreferredRoomsField } from "./preferred-rooms-field";
 import { NotesSection } from "./notes-section";
 
 export interface InspectorProps {
@@ -28,11 +31,15 @@ export interface InspectorProps {
   kind: ClassKind;
   /** calendar: the selected assignment (board rows matched to a request carry `mr`) */
   assignment?: IndexAssignment | null;
+  /** calendar: every room the students sit in, when that is more than the assignment's own (an exam on an imported board) */
+  rooms?: number[];
   roomName?: (id: number) => string;
   roomCap?: (ids: number[]) => number;
   /** the rooms' own seats and exam seats (Çizelge shows both, owner report 2026-11-02) */
   roomSeats?: (ids: number[]) => { capacity: number; exam: number };
   allWeeks?: number[];
+  /** the name of another class of the run ("room taken by …") */
+  labelOf?: (assignmentId: number) => string | null | undefined;
   /** classes: the selected row */
   row?: ClassRow | null;
   readOnly?: boolean;
@@ -86,8 +93,11 @@ export function ClassInspector(p: InspectorProps) {
   const lang = locale === "tr" ? "tr" : "en";
   const reduce = useReduce();
   const mr = p.row?.id ?? p.assignment?.mr ?? null;
-  const detail = useClassDetail(p.termId, mr, p.kind, p.runId);
+  const detail = useClassDetail(p.termId, mr, p.kind, p.runId, p.assignment ?? null);
   const row = p.row ?? detail.data?.row ?? null;
+  /** the class moved a moment ago: what the server said about the old place is not shown for the new one */
+  const stale = detail.isPlaceholderData;
+  const at = p.assignment ? `${p.assignment.day}:${p.assignment.sp}:${p.assignment.ep}:${p.assignment.rooms.join("+")}` : "";
   const [explain, setExplain] = useState<{ state: "idle" | "loading" | "done" | "error"; out?: ExplainOut }>({ state: "idle" });
   const [showRaw, setShowRaw] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -103,11 +113,11 @@ export function ClassInspector(p: InspectorProps) {
 
   useEffect(() => {
     abort.current?.abort();
-    // a different class: drop the previous explanation
+    // a different class, or the same one in a new place: drop the previous explanation
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setExplain({ state: "idle" });
     setShowRaw(false);
-  }, [aid, mr]);
+  }, [aid, mr, at]);
 
   useEffect(() => {
     if (p.explainSignal) whyRef.current?.focus();
@@ -162,13 +172,19 @@ export function ClassInspector(p: InspectorProps) {
   const day = a?.day ?? placement?.day ?? row?.req.day ?? null;
   const sp = a?.sp ?? placement?.start_period ?? row?.req.start_period ?? null;
   const ep = a?.ep ?? placement?.end_period ?? row?.req.end_period ?? null;
-  const rooms = a ? a.rooms.map((r) => p.roomName?.(r) ?? String(r)) : (placement?.room_codes ?? []);
-  const cap = a ? (p.roomCap?.(a.rooms) ?? a.cap ?? 0) : (placement?.capacity ?? 0);
-  const seats = a && a.rooms.length ? (p.roomSeats?.(a.rooms) ?? null) : null;
-  const size = a?.size ?? row?.enrolment ?? 0;
+  // an imported exam board has one row per room (#329): the exam's place is all of its rooms, not the one that was clicked
+  const held = p.rooms ?? a?.rooms ?? [];
+  const rooms = a ? held.map((r) => p.roomName?.(r) ?? String(r)) : (placement?.room_codes ?? []);
+  const cap = a ? (p.roomCap?.(held) ?? a.cap ?? 0) : (placement?.capacity ?? 0);
+  const seats = held.length ? (p.roomSeats?.(held) ?? null) : null;
+  const own = a?.size ?? row?.enrolment ?? 0;
+  /** every programme of a joint lecture sits in the same seats */
+  const size = a?.joint_size || own;
   const locked = a?.locked ?? placement?.locked ?? false;
-  const conflictText = row?.issues.find((i) => i.severity === "hard")?.text[lang] ?? (a?.reasons.length ? a.reasons[0] : null);
-  const checks = explain.out?.checks?.length ? explain.out.checks : (detail.data?.checks ?? []);
+  const issues = stale ? [] : (row?.issues ?? []);
+  const flag = a?.reasons.find((r) => !r.startsWith("capacity")) ?? a?.reasons[0];
+  const conflictText = issues.find((i) => i.severity === "hard")?.text[lang] ?? (flag ? reasonText(flag, lang, p.labelOf) : null);
+  const checks = explain.out?.checks?.length ? explain.out.checks : stale ? [] : (detail.data?.checks ?? []);
   // a failed solver check (instructor/cohort busy, room taken) outranks "placed": same reasons the move dialog shows
   const failedCheck = checks.find((c) => c.state === "fail") ?? null;
   const statusLine = (() => {
@@ -260,6 +276,9 @@ export function ClassInspector(p: InspectorProps) {
               {cap ? <span className="text-label-2 tabular-nums"> · {t("calendar.insp.studentsLine", { size, cap, fit: fit ?? 0 })}</span> : null}
             </p>
           ) : null}
+          {a?.joint_size ? (
+            <p className="type-footnote text-label-2" data-testid="inspector-joint">{t("calendar.insp.joint", { own, total: a.joint_size })}</p>
+          ) : null}
           {rooms.length && cap && fit !== null ? (
             <span aria-hidden className="relative h-1 w-full max-w-[220px] overflow-hidden rounded-full bg-fill-2" data-testid="inspector-fit">
               <span className={cn("absolute inset-y-0 left-0 rounded-full", fit > 100 ? "bg-status-infeasible-fg" : fit < 35 ? "bg-status-warning-fg" : "bg-status-feasible-fg")} style={{ width: `${Math.min(100, fit)}%` }} />
@@ -279,14 +298,15 @@ export function ClassInspector(p: InspectorProps) {
               <WeekSquares all={allWeeks} placed={placedWeeks} label={t("calendar.insp.weeks", { weeks: weeksText(placedWeeks.length ? placedWeeks : allWeeks) })} />
             </div>
           ) : null}
-          {row?.req.warnings.length ? <ul className="type-footnote text-status-warning-fg">{row.req.warnings.slice(0, 3).map((w) => <li key={w}>{w}</li>)}</ul> : null}
+          {row?.req.warning_texts.length ? <ul className="type-footnote text-status-warning-fg" data-testid="inspector-warnings">{row.req.warning_texts.slice(0, 3).map((w) => <li key={w.en}>{w[lang]}</li>)}</ul> : null}
           {placement?.matched === "board" ? <p className="type-caption text-label-3">{t("calendar.insp.matchedBoard")}</p> : null}
         </SectionBlock>
 
         {/* E2EA-F11 / E2EA2-F07: the only "Öğrenci sayısı" editor on a phone and for exams */}
         {mr !== null && !p.readOnly ? (
-          <div className="py-3 hairline-t">
+          <div className="flex flex-col gap-3 py-3 hairline-t">
             <EnrolmentField key={`${p.kind}-${mr}`} kind={p.kind} requestId={mr} value={row?.enrolment ?? a?.size ?? null} />
+            {p.kind === "meetings" && row ? <PreferredRoomsField key={mr} requestId={mr} value={row.req.room_ids} codes={row.req.room_codes} size={size} /> : null}
           </div>
         ) : null}
         {mr !== null ? <NotesSection requestId={mr} notes={row?.req.notes} termId={p.termId} runId={p.runId} /> : null}
@@ -302,8 +322,9 @@ export function ClassInspector(p: InspectorProps) {
         </SectionBlock>
 
         <SectionBlock title={t("calendar.insp.why")}>
+          {stale ? <p className="type-footnote text-label-2" role="status" data-testid="inspector-checking">{t("calendar.insp.checking")}</p> : null}
           {checks.length ? (
-            <ul className="flex flex-col gap-1 type-footnote">
+            <ul className="flex flex-col gap-1 type-footnote" data-testid="inspector-checks">
               {checks.map((c) => (
                 <li key={c.key} className="flex items-start gap-1.5">
                   <span aria-hidden className={cn("mt-px", c.state === "ok" ? "text-status-feasible-fg" : c.state === "fail" ? "text-status-infeasible-fg" : "text-label-3")}>{c.state === "ok" ? "✓" : c.state === "fail" ? "✕" : "–"}</span>
@@ -317,7 +338,7 @@ export function ClassInspector(p: InspectorProps) {
             <p className="type-footnote text-label-2">{t("classes.insp.unplacedHint")}</p>
           ) : null}
           {row?.placement_status === "no_room_needed" ? <p className="type-footnote text-label-2">{t("classes.insp.noRoomHint")}</p> : null}
-          {(row?.issues ?? []).filter((i) => i.code !== "unplaced").slice(0, 4).map((i, k) => (
+          {issues.filter((i) => i.code !== "unplaced" && i.code !== "parse").slice(0, 4).map((i, k) => (
             <p key={k} className={cn("type-footnote", i.severity === "hard" ? "text-status-infeasible-fg" : "text-status-warning-fg")}>{i.severity === "hard" ? "▲" : "•"} {i.text[lang]}</p>
           ))}
           {aid !== null && exactAssignment !== false && p.runId !== null ? (
@@ -398,13 +419,15 @@ export function ClassInspector(p: InspectorProps) {
           </SectionBlock>
         ) : null}
 
-        {detail.data && !detail.data.history.length && p.runId !== null ? (
+        {detail.data && !detail.data.history.length && !detail.data.edits.length && p.runId !== null ? (
           <SectionBlock title={t("calendar.insp.history")}>
             <p className="type-footnote text-label-2">{t("calendar.insp.noHistory")}</p>
           </SectionBlock>
         ) : null}
-        {detail.data?.history.length ? (
+        {detail.data?.history.length || detail.data?.edits.length ? (
           <SectionBlock title={t("calendar.insp.history")}>
+            {detail.data.edits.length ? <ClassEdits edits={detail.data.edits} runId={p.runId} requestId={mr} readOnly={p.readOnly} /> : null}
+            {detail.data.edits.length && detail.data.history.length ? <p className="type-caption text-label-3">{t("classes.insp.acrossRuns")}</p> : null}
             <ul className="flex flex-col gap-1 type-footnote tabular-nums">
               {detail.data.history.map((h) => (
                 <li key={h.run_id} className={cn("flex items-baseline gap-2", h.run_id === p.runId && "font-semibold")}>

@@ -470,7 +470,7 @@ Rows not passing (13):
 * **UI column** — Playwright titles in `smartsched/frontend/e2e/bookings.spec.ts` / `calendar.spec.ts` /
   `admin-gaps.spec.ts` (present =
   `SPEC`; with `--playwright-json` the real results). The specs run against the real backend in pod CI `e2e-real`.
-* **Result** — PASS, FAIL, MISSING (no test and no declared gap, a stale test reference or a vanished UI title) or
+* **Result** — PASS, DIFF (the tests pass and assert a recorded deliberate difference from CRBS), FAIL, MISSING (no test and no declared gap, a stale test reference or a vanished UI title) or
   GAP (declared in the inventory with reason, owner and proposed fix). Exit 1 on FAIL / MISSING (`--strict`: GAP
   too). Pod CI gate: `smartsched/deploy/pod-ci/gates/parity.sh`.
 
@@ -506,7 +506,7 @@ The 20 declared gaps:
 
 | Kind | Rows | Proposed fix (from the inventory) |
 |---|---|---|
-| Screen exists, no Playwright step in the inventory | B-SETUP-02 (requirements step on an empty database), B-BOOK-15 / S-06 (multi-booking wizard), B-BOOK-26 / S-09 (cancel many), B-BOOK-29 / S-10 (staff dashboard), X-02 / S-23 (SMTP settings and outbox; the e2e stack has no SMTP server), MISS-1 (UI-only row), X-CAL-01 (calendar links) | add e2e steps (the e2e stack gained an SMTP sink and a second, empty backend in `9b2e929`; the steps for B-SETUP-02 and X-02 / S-23 still have to be written and mapped). X-CAL-01 is driven by `e2e/reserve.spec.ts` test 7 since `da6f8c8`, but its inventory entry still says the screens are to be built and names no title: map it to close the row |
+| Screen exists, no Playwright step in the inventory | B-BOOK-15 / S-06 (multi-booking wizard), B-BOOK-26 / S-09 (cancel many), X-02 / S-23 (SMTP settings and outbox; the e2e stack has no SMTP server), MISS-1 (UI-only row), X-CAL-01 (calendar links) | add e2e steps (the e2e stack gained an SMTP sink and a second, empty backend in `9b2e929`; B-SETUP-02 and B-BOOK-29 / S-10 have theirs since 2026-12-30: `parity-setup.spec.ts`, `parity-staff.spec.ts`; the steps for X-02 / S-23 still have to be written and mapped). X-CAL-01 is driven by `e2e/reserve.spec.ts` test 7 since `da6f8c8`, but its inventory entry still says the screens are to be built and names no title: map it to close the row |
 | Wave-1 screens in progress (API rows pass) | X-08 (room features admin), X-09 (find-a-room page), X-10 (audit viewer), X-11 (approvals inbox and rules) | the wave-1 frontend, committed in progress on 2026-10-15, plus Playwright steps |
 | No settings screen, no live provider test | X-CAL-05 (Google / Microsoft push), X-HOOK-01 (webhooks) | admin screens; a pod smoke test against a real Google Workspace / Entra ID tenant |
 | Legacy CRBS on MySQL | BUG-B04, P18-LEGACY, P18-DIFF | Phase 18 parts 3 and 4: import a running CRBS MySQL on the pod (`--profile legacy`) with a dry-run report, then a side-by-side grid comparison |

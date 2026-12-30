@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from collections import Counter
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import time, timedelta
 from pathlib import Path
@@ -14,6 +15,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.safe_files import open_workbook, run_isolated
 from app.importers import normalize as n
+from app.importers.adopt import (
+    HandMadeSections,
+    is_hand_made,
+    match_meetings,
+    meeting_values,
+    section_values,
+    seed_snapshot,
+)
 from app.importers.catalog import Catalog
 from app.importers.identity import (
     COUPLED,
@@ -21,16 +30,19 @@ from app.importers.identity import (
     is_legacy_key,
     meeting_identity,
     meeting_snapshot_fp,
+    meeting_snapshot_values,
     occurrences,
     plain,
     section_snapshot_fp,
+    section_snapshot_values,
+    source_ref,
     time_sort_key,
 )
-from app.importers.preference_rules import TextCell, sync_text_preferences
+from app.importers.preference_rules import RoomMate, TextCell, same_room_rules, sync_text_preferences
 from app.importers.report import ImportReport
 from app.importers.settings import importer_settings
 from app.importers.xlsx import iter_sheet_rows, map_headers, row_dict, sheet_title
-from app.models import ImportedSnapshot, MeetingRequest, Program, Section, SectionInstructor, StudioDraft
+from app.models import ImportedSnapshot, MeetingRequest, Program, Section, SectionInstructor, StudioDraft, Term
 from app.services.assignment_links import relink_assignments
 
 HEADER_SPEC: dict[str, list[str]] = {
@@ -219,6 +231,8 @@ def parse_planning_row(
     needs_room = mode.needs_room
     if day.needs_room is False or weeks.needs_room is False or venue.needs_room is False:
         needs_room = False
+    if venue.needs_room is None and n.says_no_room(g("notes")):  # "Derslik gerekmemektedir." next to an empty request
+        needs_room = False
     if definitive.status in {"NO_ROOM", "CANCELLED"}:
         needs_room = False
     if definitive.status == "ROOMS":
@@ -306,15 +320,22 @@ async def import_planning_list(
     term_name: str | None = None,
     week_count: int = 14,
     on_conflict: str = "keep",
+    choices: Mapping[str, str] | None = None,
+    joins: Mapping[str, int] | None = None,
 ) -> ImportReport:
     """Import / re-import a planning list. Re-imports match meetings by their stable identity
     (:mod:`app.importers.identity`), skip unchanged rows, keep planner (studio) edits of fields the file
     also changed (``on_conflict="keep"``, reported in ``extra.conflicts``; ``"take"`` applies the file),
-    and remap draft / rule ids of meetings that were archived and replaced (``extra.remapped_ids``)."""
+    and remap draft / rule ids of meetings that were archived and replaced (``extra.remapped_ids``). ``joins``: the
+    reviewer's "same class" answers (:class:`app.importers.adopt.HandMadeSections`)."""
     if on_conflict not in ("keep", "take"):
         raise ValueError("on_conflict must be keep or take")
     report = ImportReport(kind="planning-list", filename=filename or Path(path).name, term_code=term_code)
     settings = importer_settings()
+    # one term, one length: "Tüm dönem" is every week of the TERM, as in ``council.commit``; ``week_count`` only sizes a
+    # term this import creates (a fixed 14 rewrote 1,329 requests of a 15-week term at the next import of the same file)
+    known = (await session.execute(select(Term.week_count).where(Term.code == term_code))).scalar_one_or_none()
+    week_count = int(known or week_count)
     parsed = await run_isolated(  # off the loop, rlimit
         parse_planning_list, path, max_week=week_count, non_room_venues=settings.non_room_venues
     )
@@ -372,6 +393,16 @@ async def import_planning_list(
     seen_section_keys: set[str] = set()
     with_periods = 0
     with_day_time = 0
+    # a hand-made section / meeting that a row of the file names takes the file's identity (app.importers.adopt)
+    hand_made = await HandMadeSections.load(session, term.id, joins)
+    rows_of: dict[str, list[tuple[str, tuple[int, ...], int | None]]] = {}
+    for i in kept:
+        sk, days, _ = keyed[i]
+        rows_of.setdefault(sk, []).append(
+            (meeting_identity(term_code, sk, days, occ[i]), days, parsed.rows[i].periods.start_period)
+        )
+    adopted: list[dict[str, Any]] = []
+    new_classes: list[PlanningRow] = []
 
     venue_rows = 0
     non_person: Counter[str] = Counter()
@@ -416,6 +447,27 @@ async def import_planning_list(
         section = existing_sections.get(section_key)
         class_year = r.class_years[0] if r.class_years else None
         if section is None:
+            section = hand_made.take(r.course_code, program.id if program else None, r.label, r.program)
+            if section is not None:
+                seed_snapshot(session, snaps, "section", section.id, section_values(section))
+                existing_sections.pop(section.source_key, None)
+                existing_sections[section_key] = section
+                section.source_key = section_key
+                section.program_id = program.id if program else section.program_id
+                section.enrolment_estimated = section.enrolment_estimated and r.enrolment is None
+                adopted.append({"section_id": section.id, "course": r.course_code, "section": r.label, "row": r.row})
+        if section is not None and section_key not in seen_section_keys:
+            typed = [m for m in term_meetings if m.section_id == section.id and _typed(m)]
+            open_rows = [w for w in rows_of.get(section_key, []) if w[0] not in existing_meetings] if typed else []
+            for file_key, typed_mr in match_meetings(typed, open_rows).items():
+                typed_values = meeting_values(typed_mr, int(term.week_count or week_count), section.enrolment)
+                seed_snapshot(session, snaps, "meeting", typed_mr.id, typed_values)
+                existing_meetings.pop(typed_mr.source_key, None)
+                existing_meetings[file_key] = typed_mr
+                typed_mr.source_key = file_key
+                report.extra["adopted_meetings"] = report.extra.get("adopted_meetings", 0) + 1
+        if section is None:
+            new_classes.append(r)
             section = Section(
                 term_id=term.id,
                 course_id=course.id,
@@ -453,7 +505,7 @@ async def import_planning_list(
                     archived=False,
                 )
                 ctx = {"entity": "section", "id": section.id, "row": r.row, "course": r.course_code}
-                if _merge(section, sec_values, ssnap, take, conflicts, ctx):
+                if _merge(section, sec_values, ssnap, take, conflicts, ctx, choices):
                     report.updated["sections"] += 1
                 else:
                     unchanged["sections"] += 1
@@ -528,6 +580,7 @@ async def import_planning_list(
             notes=" | ".join(p for p in (_join_notes(r), merged_note) if p) or None,
             source_key=mkey,
             source_row_index=r.row,
+            source_ref=source_ref(report.filename, parsed.sheet_name, r.row),
             archived=False,
         )
         mr = existing_meetings.get(mkey)
@@ -542,7 +595,7 @@ async def import_planning_list(
                 fields.pop("status")  # never downgrade a planner lock
             msnap = snaps.get(("meeting", mr.id))
             ctx = {"entity": "meeting", "id": mr.id, "row": r.row, "course": r.course_code, "section": r.label}
-            if _merge(mr, fields, msnap, take, conflicts, ctx):
+            if _merge(mr, fields, msnap, take, conflicts, ctx, choices):
                 report.updated["meeting_requests"] += 1
             else:
                 unchanged["meeting_requests"] += 1  # identical row: nothing written
@@ -567,9 +620,22 @@ async def import_planning_list(
         i = cols.get(key)
         return str(parsed.headers[i]) if i is not None and i < len(parsed.headers) and parsed.headers[i] else default
 
+    sections_now = {sec.id: sec for sec in existing_sections.values()}
     notes_col, venue_col = _header("notes", "Derse Özel Açıklama"), _header("request", "Derslik Talebi")
     cells: list[TextCell] = []
+    classes: list[RoomMate] = []
+    wishes: list[tuple[TextCell, RoomMate, list[str]]] = []  # "NUT 470 ile aynı derslikte" (L84)
     for mr, r in text_rows:
+        mate = RoomMate(
+            mr.id,
+            r.course_code,
+            sections_now[mr.section_id].program_id,
+            tuple(mr.days or []),
+            mr.start_period,
+            mr.end_period,
+        )
+        if mr.needs_room and not mr.archived:
+            classes.append(mate)
         if r.notes:
             cells.append(TextCell(mr.id, mr.source_key or str(mr.id), r.row, notes_col, r.notes, True))
         if r.venue.raw:
@@ -586,6 +652,13 @@ async def import_planning_list(
                     tuple(r.venue.tags),
                 )
             )
+            if r.venue.same_room_as and mr.needs_room and not mr.archived:
+                wishes.append((cells[-1], mate, r.venue.same_room_as))
+    known_courses = {n.course_key(c.course_code or "") for c in classes}
+    for cell, _mate, codes in wishes:
+        for code in codes:
+            if n.course_key(code) not in known_courses:
+                report.note(f"same room as {code}: the list has no class of this course with a room", cell.row)
     prefs = await sync_text_preferences(
         session,
         term,
@@ -595,6 +668,7 @@ async def import_planning_list(
         kind="course",
         filename=report.filename,
         sheet=parsed.sheet_name,
+        same_room=same_room_rules(wishes, classes, origin="planning-list", kind="course"),
     )
     report.extra["preferences"] = prefs
     if prefs["pending_review"]:
@@ -614,14 +688,31 @@ async def import_planning_list(
     if conflicts:
         report.warn(
             f"{len(conflicts)} field(s) edited by a planner were also changed by the file: "
-            + ("the file's values were taken" if take else "the planner's edits were kept (see extra.conflicts)")
+            + conflict_outcome(conflicts)
         )
     for key, sec in existing_sections.items():
         # hand-made sections (``MAN:<uuid>``, from-scratch API) are never in a file: a list import keeps them
-        if key not in seen_section_keys and not sec.archived and not (key or "").startswith("MAN:"):
+        if key not in seen_section_keys and not sec.archived and not is_hand_made(key):
             sec.archived = True
             report.updated["sections_archived"] += 1
 
+    if adopted:
+        report.extra["adopted_sections"] = adopted
+        report.warn(
+            f"{len(adopted)} class(es) typed by hand are in the file too; they were joined with the file's row "
+            "(typed values kept unless the file's were asked for)"
+        )
+    alike = [
+        {"section_id": s.id, "course": r.course_code, "section": r.label, "row": r.row}
+        for r in new_classes
+        for s in hand_made.near(r.course_code, r.label)
+    ]
+    if alike:  # after every row: a section another row took is no candidate
+        report.extra["adoption_candidates"] = alike
+        report.warn(
+            f"{len({a['section_id'] for a in alike})} class(es) typed by hand may be in the file too; they were not "
+            "joined (two match, or the section or programme differs)"
+        )
     report.extra["non_room_venues"] = venue_rows
     report.extra["non_person_instructors"] = dict(non_person.most_common())
     if pc_from_text:
@@ -640,18 +731,58 @@ async def import_planning_list(
     await session.flush()
     relink = await relink_assignments(session, term.id)
     report.extra["relinked_assignments"] = relink.as_dict()
+    # the imported values, so every later edit (studio, chat, data issues) shows as one (L99)
+    written = {mr.section_id for mr, _r in text_rows}
+    keep_imported_values(session, snaps, [mr for mr, _r in text_rows], {i: sections_now[i] for i in written})
     await session.commit()
     return report
 
 
+def keep_imported_values(
+    session: AsyncSession,
+    snaps: Mapping[tuple[str, int], ImportedSnapshot | None],
+    meetings: Iterable[MeetingRequest],
+    sections: Mapping[int, Section],
+) -> None:
+    """A snapshot of the imported values for each row that has none; an existing one was updated by :func:`_merge`."""
+    for sid, sec in sections.items():
+        if ("section", sid) not in snaps:
+            fp = section_snapshot_fp(sec.source_row, sec.source_key)
+            snap = ImportedSnapshot(
+                entity="section", entity_id=sid, values=section_snapshot_values(sec), fingerprint=fp
+            )
+            session.add(snap)
+    for mr in meetings:
+        if ("meeting", mr.id) not in snaps:
+            fp = meeting_snapshot_fp(sections[mr.section_id].source_row, mr.source_key, mr.source_row_index)
+            snap = ImportedSnapshot(
+                entity="meeting", entity_id=mr.id, values=meeting_snapshot_values(mr), fingerprint=fp
+            )
+            session.add(snap)
+
+
+def _typed(m: MeetingRequest) -> bool:
+    return not m.archived and is_hand_made(m.source_key)
+
+
 #: columns written by every import that are bookkeeping, not content (a change alone is "unchanged")
-_META = frozenset({"source_key", "source_row_index", "parse_warnings", "section_id", "source_row"})
+_META = frozenset({"source_key", "source_row_index", "parse_warnings", "section_id", "source_row", "source_ref"})
 
 
 def _group_of(key: str) -> frozenset[str]:
     if key in TIME_SHADOW:
         key = "start_period"
     return next((g for g in COUPLED if key in g), frozenset({key}))
+
+
+def conflict_outcome(conflicts: list[dict[str, Any]]) -> str:
+    """What became of the listed conflicts, for the import's report."""
+    taken = sum(c.get("resolution") == "taken" for c in conflicts)
+    if taken == len(conflicts):
+        return "the file's values were taken"
+    if not taken:
+        return "the planner's edits were kept (see extra.conflicts)"
+    return f"{taken} from the file, {len(conflicts) - taken} kept (see extra.conflicts)"
 
 
 def _merge(
@@ -661,11 +792,13 @@ def _merge(
     take: bool,
     conflicts: list[dict[str, Any]],
     ctx: dict[str, Any],
+    choices: Mapping[str, str] | None = None,
 ) -> bool:
     """Write the file's ``values`` onto ``obj`` (a meeting or section). Fields the planner edited (current
     value != the snapshot of the previous import, per coupled group) are kept unless the file changed them
     too, which is a conflict: kept (default) or taken, and reported. The snapshot follows the file, so
-    "revert" restores the newest imported values. Returns True when content changed."""
+    "revert" restores the newest imported values. ``choices`` answers single conflicts (the ``choice`` key of each
+    listed one -> ``keep`` / ``take``) against the import's own ``take``. Returns True when content changed."""
     missing = object()
     sv: dict[str, Any] = dict(snap.values or {}) if snap is not None else {}
 
@@ -683,6 +816,8 @@ def _merge(
         keys = [k for k in values if _group_of(k) == group]
         diff = [k for k in keys if plain(values[k]) != sv.get(shadow(k), missing)]
         agrees = all(plain(values[k]) == plain(getattr(obj, k)) for k in keys)
+        choice = f"{ctx.get('entity')}:{ctx.get('id')}:{min(group)}"  # coupled fields (day + times) are one answer
+        take_it = (choices or {}).get(choice, "take" if take else "keep") == "take"
         # keep: a conflict only when the file changed the field since the previous import; take: the file
         # wins wherever it disagrees with the planner's edit
         if (diff or take) and not agrees:  # the file now says what the planner set: the edit is absorbed, no conflict
@@ -696,10 +831,11 @@ def _merge(
                         "planner": plain(getattr(obj, k)),
                         "file": plain(values[k]),
                         "previous_import": sv.get(shadow(k)),
-                        "resolution": "taken" if take else "kept",
+                        "resolution": "taken" if take_it else "kept",
+                        "choice": choice,
                     }
                 )
-            if take:
+            if take_it:
                 for k in keys:
                     if plain(getattr(obj, k)) != plain(values[k]):
                         setattr(obj, k, values[k])

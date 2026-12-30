@@ -35,10 +35,12 @@ import * as React from "react"
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
+import { usePressOnce } from "@/components/ui/press-once"
 import { Button } from "@/components/ui/button"
 import { shouldDismissSheet, useSheetGesture } from "@/components/ui/glisse/sheet-gesture"
 import { KeyboardClearance, isTextField } from "@/components/ui/keyboard-clearance"
 import { useFocusTrap } from "@/components/ui/focus-trap"
+import { useSheetErrors } from "@/components/ui/sheet-errors"
 import { XIcon } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
 import "@/components/ui/glisse/transitions.css"
@@ -138,6 +140,8 @@ function SheetContent({
   side = "right",
   showCloseButton = true,
   onFocus,
+  onClick,
+  onSubmitCapture,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: "top" | "right" | "bottom" | "left"
@@ -146,6 +150,7 @@ function SheetContent({
   const popupRef = React.useRef<HTMLDivElement>(null)
   const trapTab = useFocusTrap(popupRef)
   const revealField = useSheetFieldReveal(popupRef, side === "bottom")
+  const watchErrors = useSheetErrors(popupRef)
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -159,8 +164,16 @@ function SheetContent({
           revealField(e)
           onFocus?.(e)
         }}
+        onClick={(e) => {
+          watchErrors(e)
+          onClick?.(e)
+        }}
+        onSubmitCapture={(e) => {
+          watchErrors(e)
+          onSubmitCapture?.(e)
+        }}
         className={cn(
-          "glass-chrome fixed z-50 flex flex-col gap-4 overflow-hidden text-sm text-label-1 scroll-pb-24 [&>*]:scroll-pb-24 transition-[translate,scale,opacity] duration-(--spring-sheet-ms) ease-(--spring-sheet) data-ending-style:opacity-0 data-ending-style:duration-(--dur-fast) data-ending-style:ease-(--ease-in) data-starting-style:opacity-0 data-[side=bottom]:inset-x-2 data-[side=bottom]:bottom-[max(0.5rem,env(safe-area-inset-bottom))] data-[side=bottom]:h-auto max-sm:data-[side=bottom]:inset-x-0 max-sm:data-[side=bottom]:bottom-[calc(var(--kb-inset,0px)+env(safe-area-inset-bottom,0px)-env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px)))] max-sm:data-[side=bottom]:[--mat-chrome:var(--mat-thick-solid)] max-sm:data-[side=bottom]:[--mat-chrome-filter:none] max-sm:data-[side=bottom]:rounded-b-none max-sm:data-[side=bottom]:border-b-[length:env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px))] max-sm:data-[side=bottom]:border-b-transparent data-[side=bottom]:max-h-[calc(100dvh-3rem-var(--kb-inset,0px))] data-[side=bottom]:rounded-3xl data-[side=bottom]:pt-2 data-[side=bottom]:origin-bottom data-[side=bottom]:data-ending-style:scale-y-[0.96] data-[side=bottom]:data-starting-style:scale-y-[0.96] data-[side=left]:inset-y-2 data-[side=left]:left-2 data-[side=left]:h-[calc(100%-1rem)] data-[side=left]:w-3/4 data-[side=left]:rounded-2xl data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=right]:inset-y-2 data-[side=right]:right-2 data-[side=right]:h-[calc(100%-1rem)] data-[side=right]:w-3/4 data-[side=right]:rounded-2xl data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=top]:inset-x-2 data-[side=top]:top-2 data-[side=top]:h-auto data-[side=top]:rounded-3xl data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem] data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
+          "glass-chrome fixed z-50 flex flex-col gap-4 overflow-hidden text-sm text-label-1 scroll-pb-24 [&>*]:scroll-pb-24 transition-[translate,scale,opacity] duration-(--spring-sheet-ms) ease-(--spring-sheet) data-ending-style:opacity-0 data-ending-style:duration-(--dur-fast) data-ending-style:ease-(--ease-in) data-starting-style:opacity-0 data-[side=bottom]:inset-x-2 data-[side=bottom]:mx-auto data-[side=bottom]:bottom-[max(0.5rem,env(safe-area-inset-bottom))] data-[side=bottom]:h-auto max-sm:data-[side=bottom]:inset-x-0 max-sm:data-[side=bottom]:bottom-[calc(var(--kb-inset,0px)+env(safe-area-inset-bottom,0px)-env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px)))] max-sm:data-[side=bottom]:[--mat-chrome:var(--mat-thick-solid)] max-sm:data-[side=bottom]:[--mat-chrome-filter:none] max-sm:data-[side=bottom]:rounded-b-none max-sm:data-[side=bottom]:border-b-[length:env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px))] max-sm:data-[side=bottom]:border-b-transparent data-[side=bottom]:max-h-[calc(100dvh-3rem-var(--kb-inset,0px))] data-[side=bottom]:rounded-3xl data-[side=bottom]:pt-2 data-[side=bottom]:origin-bottom data-[side=bottom]:data-ending-style:scale-y-[0.96] data-[side=bottom]:data-starting-style:scale-y-[0.96] data-[side=left]:inset-y-2 data-[side=left]:left-2 data-[side=left]:h-[calc(100%-1rem)] data-[side=left]:w-3/4 data-[side=left]:rounded-2xl data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=right]:inset-y-2 data-[side=right]:right-2 data-[side=right]:h-[calc(100%-1rem)] data-[side=right]:w-3/4 data-[side=right]:rounded-2xl data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=top]:inset-x-2 data-[side=top]:top-2 data-[side=top]:h-auto data-[side=top]:rounded-3xl data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem] data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
           className
         )}
         {...props}
@@ -200,8 +213,10 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
+  const pressOnce = usePressOnce()
   return (
     <div
+      onClickCapture={pressOnce}
       data-slot="sheet-footer"
       className={cn("mt-auto flex flex-col gap-2 p-4 hairline-t", className)}
       {...props}

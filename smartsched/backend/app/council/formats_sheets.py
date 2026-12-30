@@ -26,7 +26,7 @@ from typing import Any
 from app.core import safe_files
 from app.council import text as tx
 from app.council.formats import ODS_MIME, FormatLimits, FormatSpec, MiB, Probe, register
-from app.council.render import Grid, Rendered, RenderError, _trim
+from app.council.render import Grid, Rendered, RenderError, _trim, note_styled
 
 
 def _too_big(msg: str) -> safe_files.UnsafeFileError:
@@ -47,7 +47,12 @@ def _fill_merges(rows: list[list[str]], merges: list[tuple[int, int, int, int]],
 
 
 def _finish_grid(
-    out: Rendered, name: str, rows: list[list[str]], merges: list[tuple[int, int, int, int]], origin: dict[str, Any]
+    out: Rendered,
+    name: str,
+    rows: list[list[str]],
+    merges: list[tuple[int, int, int, int]],
+    origin: dict[str, Any],
+    kind: str = "sheet",
 ) -> None:
     width = max((len(r) for r in rows), default=0)
     _fill_merges(rows, merges, width)
@@ -55,7 +60,7 @@ def _finish_grid(
     numbers = list(range(1, len(rows) + 1))
     rows, numbers = _trim(rows, numbers)
     if rows:
-        out.grids.append(Grid(name, "sheet", rows, merges, origin, numbers))
+        out.grids.append(Grid(name, kind, rows, merges, origin, numbers))
 
 
 # --------------------------------------------------------------------------- xls
@@ -116,6 +121,26 @@ def _xls_used(sh: Any) -> tuple[int, int]:
     return rows, cols
 
 
+def _xls_lost(book: Any, sh: Any, nrows: int, width: int) -> set[str]:
+    """Which marks the sheet has on cells with text below its two header rows and right of its time column."""
+    lost: set[str] = set()
+    for r, c in getattr(sh, "cell_note_map", None) or {}:
+        if r >= 2 and c >= 1:
+            lost.add("comments")
+            break
+    if not getattr(book, "formatting_info", False):
+        return lost
+    for r in range(2, nrows):
+        types = sh.row_types(r)
+        for c in range(1, min(width, len(types))):
+            if types[c] in _XLS_NO_VALUE:
+                continue
+            bg = book.xf_list[sh.cell_xf_index(r, c)].background
+            if bg.fill_pattern == 1 and (book.colour_map.get(bg.pattern_colour_index) or (255,) * 3) != (255,) * 3:
+                return lost | {"fills"}
+    return lost
+
+
 def _render_xls(data: bytes, out: Rendered, lim: FormatLimits) -> None:
     book = _open_xls(data)
     try:
@@ -127,20 +152,13 @@ def _render_xls(data: bytes, out: Rendered, lim: FormatLimits) -> None:
             nrows, ncols = _xls_used(sh)
             if nrows > lim.max_rows:
                 raise _too_big(f".xls sheet {sh.name} has {nrows} rows (limit {lim.max_rows})")
-            width = 0
-            for r in range(min(nrows, 80)):  # the grid width is what the first rows use
-                row = sh.row(r)
-                for c in range(min(len(row), lim.max_cols) - 1, -1, -1):
-                    if _xls_value(row[c], book.datemode):
-                        width = max(width, c + 1)
-                        break
+            note_styled(out, sh.ncols, ncols)
             merges = [
                 (r1, c1, r2 - 1, c2 - 1)
                 for r1, r2, c1, c2 in getattr(sh, "merged_cells", []) or []
                 if r1 < lim.max_rows and c1 < lim.max_cols
             ]
-            width = max([width] + [m[3] + 1 for m in merges if m[3] < lim.max_cols])
-            width = min(width or min(ncols, lim.max_cols), lim.max_cols)
+            width = min(ncols, lim.max_cols)  # the measured used width, merged areas included (_xls_used)
             cells += nrows * width
             if cells > lim.max_cells:
                 raise _too_big(f"the .xls workbook has more than {lim.max_cells} cells")
@@ -149,6 +167,7 @@ def _render_xls(data: bytes, out: Rendered, lim: FormatLimits) -> None:
                 for r in range(nrows)
             ]
             _finish_grid(out, sh.name, rows, merges, {"sheet": sh.name})
+            out.lost |= _xls_lost(book, sh, nrows, width)
             book.unload_sheet(idx)
     finally:
         book.release_resources()
@@ -184,11 +203,17 @@ def _sniff_xls(p: Probe) -> float:
 NS_TABLE = "urn:oasis:names:tc:opendocument:xmlns:table:1.0"
 NS_OFFICE = "urn:oasis:names:tc:opendocument:xmlns:office:1.0"
 NS_TEXT = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+NS_STYLE = "urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+NS_FO = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+S_STYLE, A_SNAME = f"{{{NS_STYLE}}}style", f"{{{NS_STYLE}}}name"
+A_BG = f"{{{NS_FO}}}background-color"
+T_NOTE = f"{{{NS_OFFICE}}}annotation"
 T_TABLE = f"{{{NS_TABLE}}}table"
 T_ROW = f"{{{NS_TABLE}}}table-row"
 T_CELL = f"{{{NS_TABLE}}}table-cell"
 T_COVERED = f"{{{NS_TABLE}}}covered-table-cell"
 A_NAME = f"{{{NS_TABLE}}}name"
+A_STYLE = f"{{{NS_TABLE}}}style-name"
 A_COLS_REP = f"{{{NS_TABLE}}}number-columns-repeated"
 A_ROWS_REP = f"{{{NS_TABLE}}}number-rows-repeated"
 A_COLS_SPAN = f"{{{NS_TABLE}}}number-columns-spanned"
@@ -280,6 +305,7 @@ def _ods_sheets(data: bytes, lim: FormatLimits, out: Rendered | None) -> None:
     merges: list[tuple[int, int, int, int]] = []
     pending_rows = 0
     sheet_no = 0
+    filled: set[str] = set()  # the cell styles with a background colour
     try:
         with zf.open(info) as fh:
             for event, el in DET.iterparse(fh, events=("start", "end"), forbid_dtd=True):
@@ -288,6 +314,11 @@ def _ods_sheets(data: bytes, lim: FormatLimits, out: Rendered | None) -> None:
                         sheet_no += 1
                         name = el.get(A_NAME) or f"Sheet{sheet_no}"
                         rows, merges, pending_rows = [], [], 0
+                    continue
+                if el.tag == S_STYLE:
+                    colours = [p.get(A_BG) for p in el if p.get(A_BG)]
+                    if any(c.lower() not in ("transparent", "#ffffff") for c in colours):
+                        filled.add(el.get(A_SNAME) or "")
                     continue
                 if el.tag == T_ROW:
                     row: list[str] = []
@@ -317,6 +348,11 @@ def _ods_sheets(data: bytes, lim: FormatLimits, out: Rendered | None) -> None:
                             if col + span_c > lim.max_cols or r_index + span_r > lim.max_rows:
                                 raise _too_big(f".ods sheet {name}: a merged cell reaches past the sheet caps")
                             merges.append((r_index, col, r_index + span_r - 1, col + span_c - 1))
+                        if out is not None and value and r_index >= 2 and col >= 1:
+                            if cell.get(A_STYLE) in filled:
+                                out.lost.add("fills")
+                            if cell.find(T_NOTE) is not None:
+                                out.lost.add("comments")
                         row.extend([""] * pending_cols)
                         pending_cols = 0
                         row.extend([value] * rep)

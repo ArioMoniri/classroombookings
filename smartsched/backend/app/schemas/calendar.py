@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 Lang = Literal["tr", "en"]
 Severity = Literal["hard", "soft"]
@@ -50,6 +50,20 @@ class IndexWeek(BaseModel):
     start_date: str | None
     kind: str
     label: str | None
+    #: the imported board has no sheet for this week (#191)
+    no_sheet: bool = False
+
+
+class IndexHoliday(BaseModel):
+    """ADM-002: a closed day of the term (a ``holidays`` row or a day of a HOLIDAY week) where placements are drawn."""
+
+    date: str
+    week: int
+    day: int
+    #: empty when nobody named the closed week
+    name: str = ""
+    #: the classes an administrator put there on purpose (they do meet)
+    kept: list[int] = []
 
 
 class IndexAssignment(BaseModel):
@@ -83,6 +97,12 @@ class IndexAssignment(BaseModel):
     reasons: list[str] = []
     tags: list[str] = []
     needs_pc: bool = False
+    #: an exam whose day and hour the run chose itself: only such an exam moves in time without a reason (exam_time.py)
+    open_time: bool = False
+    #: assignment ids of the other groups of the same joint lecture (same rooms and time, one lesson)
+    joint: list[int] = []
+    #: the students of all these groups together, this one included (0: not a joint lecture)
+    joint_size: int = 0
 
 
 class IndexBlock(BaseModel):
@@ -145,6 +165,7 @@ class CalendarIndexOut(BaseModel):
     run: IndexRun
     rooms: list[IndexRoom]
     weeks: list[IndexWeek]
+    holidays: list[IndexHoliday] = []
     periods: list[dict[str, Any]]
     faculties: list[IndexFaculty]
     assignments: list[IndexAssignment]
@@ -163,6 +184,8 @@ class HeatCell(BaseModel):
     day: int
     date: str | None
     in_term: bool = True
+    #: the day is closed: its name, empty for a closed week without one
+    holiday: str | None = None
     occupied: int = 0
     blocked: int = 0
     capacity: int = 0
@@ -216,6 +239,8 @@ class MoveItemIn(BaseModel):
     room_ids: list[int] | None = None
     scope: MoveScope = "all"
     week: int | None = None
+    #: move the other groups of the same joint lecture along, in the same action (one undo token)
+    together: bool = False
 
 
 class BulkMoveIn(BaseModel):
@@ -235,6 +260,7 @@ class MovePreviewIn(BaseModel):
     room_ids: list[int] | None = None
     scope: MoveScope = "all"
     week: int | None = None
+    together: bool = False
 
 
 class Snapshot(BaseModel):
@@ -343,6 +369,8 @@ class ClassRequest(BaseModel):
     flexible_day: bool = False
     status: str = "NEW"
     warnings: list[str] = []
+    #: the same warnings as sentences in both languages
+    warning_texts: list[Text2] = []
     notes: str | None = None
     room_count: int | None = None
 
@@ -436,11 +464,40 @@ class RunPlacement(BaseModel):
     locked: bool = False
 
 
+class ClassEditCell(BaseModel):
+    day: int
+    start_period: int
+    end_period: int
+    room_codes: list[str] = []
+    weeks: list[int] = []
+
+
+class ClassEdit(BaseModel):
+    """One change a person made to the class (audit log). ``undo`` goes to ``POST /runs/{id}/assignments/restore``,
+    ``undo_request`` to ``PUT /requests/meetings/{id}``; neither = history only (something changed after it)."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    event_id: int
+    at: str
+    by: str | None = None
+    kind: Literal["move", "lock", "unlock", "undo", "request"]
+    field: str | None = None
+    from_text: str | None = None
+    to_text: str | None = None
+    from_: ClassEditCell | None = Field(default=None, alias="from")
+    to: ClassEditCell | None = None
+    undo: UndoToken | None = None
+    undo_request: dict[str, Any] | None = None
+
+
 class ClassDetailOut(BaseModel):
     row: ClassRow
     raw_row: dict[str, Any] | None = None
     checks: list[dict[str, Any]] = []
     history: list[RunPlacement] = []
+    #: moves, locks and request edits by people, newest first; only for those who may edit the plan
+    edits: list[ClassEdit] = []
 
 
 # ------------------------------------------------------------------ saved views

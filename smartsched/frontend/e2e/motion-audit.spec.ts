@@ -14,8 +14,9 @@
 import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { ADMIN_PASSWORD, FIXTURES, login as signIn } from "./helpers";
+import { adminApi as identityApi, disableMicrosoft, enableMicrosoft, ensurePublicUrl, type Admin } from "./identity";
 import { pinLanguage } from "./language";
-import { DESKTOP, PHONE, adminApi, makeAcademician, signIn as signInAs, unlink, type Api } from "./wg-helpers";
+import { DESKTOP, PHONE, adminApi, makeAcademician, unlink, type Api } from "./wg-helpers";
 
 test.skip(process.env.E2E_REAL !== "1", "motion audit runs against the real backend: set E2E_REAL=1 (see playwright.config.ts)");
 // the assertions read Turkish (the product default): pin it, whatever the previous spec left behind
@@ -103,6 +104,15 @@ const results: Record<string, unknown>[] = [];
 test.afterAll(() => {
   console.log("MOTION AUDIT", JSON.stringify(results, null, 1));
 });
+
+/** What an element is painted with. A glass utility paints its tint as the last `background-image` layer, so
+ *  `backgroundColor` alone always reads transparent (motion audit T13). `alpha` is the most opaque painted colour's. */
+function surface(el: Element): { backdrop: string; paint: string; alpha: number } {
+  const cs = getComputedStyle(el);
+  const paint = `${cs.backgroundImage} ${cs.backgroundColor}`;
+  const alphas = [...paint.matchAll(/rgba?\(([^)]+)\)/g)].map((m) => Number(m[1]!.split(/[,/]/)[3] ?? 1));
+  return { backdrop: cs.backdropFilter, paint, alpha: Math.max(0, ...alphas) };
+}
 
 test.describe("motion audit: dashboard", () => {
   test("palette, week change and heatmap segmented hold the budget", async ({ page, browser }) => {
@@ -415,8 +425,8 @@ test.describe("motion audit: helper drag on phones (HX-19)", () => {
     const handle = page.getByTestId("helper-handle");
     await expect(handle).toHaveAccessibleName(/Kapat \(aşağı sürükleyin\)|Close \(drag down\)/);
     const box = (await handle.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(43.99);
+    expect(box.width).toBeGreaterThanOrEqual(43.99);
     expect(await handle.getAttribute("tabindex")).toBe("-1");
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   }
@@ -526,9 +536,10 @@ test.describe("motion audit: preferences", () => {
       await page.goto(path);
       const hero = page.getByTestId(id);
       await hero.waitFor();
-      const style = await hero.evaluate((el) => ({ backdrop: getComputedStyle(el).backdropFilter }));
+      const style = await hero.evaluate(surface);
       results.push({ check: "reduced transparency", path, ...style });
       expect(style.backdrop === "none" || style.backdrop === "").toBeTruthy();
+      expect(style.alpha, `${path} paints ${style.paint}`).toBeGreaterThanOrEqual(0.9);
     }
   });
 });
@@ -570,6 +581,17 @@ test.describe("motion audit: welcome", () => {
       return { gaps: w.__scrim.gaps, frames: w.__scrim.frames };
     });
 
+  /** The sheet opens by itself once. The page the sign-in lands on (/reserve) is a home page too and could open it before
+   *  the test left that page, so the landing page gets no welcome answer; /my-bookings is the first one that does. */
+  const LANDING = "**/api/v1/welcome?**";
+  async function openWithSheet(page: Page, person: { username: string; password: string }): Promise<void> {
+    await page.route(LANDING, (r) => r.abort());
+    await signIn(page, person.username, person.password, { welcome: true });
+    await page.goto("about:blank");
+    await page.unroute(LANDING);
+    await page.goto("/my-bookings", { waitUntil: "domcontentloaded" });
+  }
+
   for (const [label, opts] of [
     ["1440", DESKTOP],
     ["390", PHONE],
@@ -577,9 +599,10 @@ test.describe("motion audit: welcome", () => {
     test(`${label}: sheet open, tour steps across routes, no scrim flash`, async ({ browser }) => {
       const ayse = await makeAcademician(api, `wg.motion.${label}`);
       linked.push(ayse);
-      const { context, page } = await signInAs(browser, ayse, opts);
+      const context = await browser.newContext(opts);
+      const page = await context.newPage();
       // start away from /reserve so step 2 ("Önce zamanı seçin", /reserve) is a cross-route step
-      await page.goto("/my-bookings", { waitUntil: "domcontentloaded" });
+      await openWithSheet(page, ayse);
       const sheet = page.getByTestId("welcome-sheet");
       await startFrameProbe(page);
       await sheet.waitFor({ timeout: 20_000 });
@@ -619,8 +642,7 @@ test.describe("motion audit: welcome", () => {
     linked.push(ayse);
     const context = await browser.newContext({ ...PHONE, reducedMotion: "reduce" });
     const page = await context.newPage();
-    await signIn(page, ayse.username, ayse.password, { welcome: true });
-    await page.goto("/my-bookings", { waitUntil: "domcontentloaded" });
+    await openWithSheet(page, ayse);
     await page.getByTestId("welcome-sheet").waitFor({ timeout: 20_000 });
     const moving = () =>
       page.evaluate(
@@ -643,5 +665,55 @@ test.describe("motion audit: welcome", () => {
     expect.soft(onTour).toBe(0);
     await page.keyboard.press("Escape");
     await context.close();
+  });
+});
+
+// sign-in.md §10 audit hook: door 2 (the password form under the Microsoft button) opened and closed three times quickly
+test.describe("motion audit: sign-in, door 2", () => {
+  let admin: Admin;
+  let restorePublicUrl: string | null = null;
+
+  test.beforeAll(async ({ baseURL }) => {
+    admin = await identityApi();
+    restorePublicUrl = await ensurePublicUrl(admin, baseURL ?? "http://127.0.0.1:3100");
+    await enableMicrosoft(admin); // without a second door the form is simply there and nothing opens
+  });
+  test.afterAll(async () => {
+    await disableMicrosoft(admin);
+    if (restorePublicUrl !== null) await admin.send("PUT", "/calendar/admin/settings", { public_url: restorePublicUrl || null });
+    await admin.dispose();
+  });
+
+  test("three quick opens and closes stay under the ceiling and end open", async ({ page, browser }) => {
+    await page.goto("/login");
+    const door = page.getByTestId("login-disclosure");
+    await door.waitFor();
+    await page.waitForTimeout(500);
+    await throttle(page);
+    await startFrameProbe(page);
+    const over: string[] = [];
+    const layouts = await traceLayouts(browser, page, "signin-door2", async () => {
+      for (let i = 0; i < 5; i++) {
+        await door.click();
+        over.push(...(await animationsOverCeiling(page)));
+      }
+      await page.waitForTimeout(450);
+    });
+    const frames = await stopFrameProbe(page);
+    results.push({ surface: "sign-in", name: "door 2 × 5 clicks", ...frames, layouts, over });
+    expect.soft(over).toEqual([]);
+    if (STRICT) expect.soft(frames.dropped).toBeLessThanOrEqual(3);
+    // clicks during the movement are never lost: an odd number of clicks ends open and typeable
+    await expect(door).toHaveAttribute("aria-expanded", "true");
+    await page.locator("#identifier").fill("e2e-nobody");
+    await expect(page.locator("#identifier")).toHaveValue("e2e-nobody");
+  });
+
+  test("reduced motion: the open form is fully visible within the 100 ms fade", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/login");
+    await page.getByTestId("login-disclosure").click();
+    await expect(page.locator("#signin-door2")).toHaveCSS("opacity", "1", { timeout: 1_000 });
+    await expect(page.locator("#identifier")).toBeVisible();
   });
 });

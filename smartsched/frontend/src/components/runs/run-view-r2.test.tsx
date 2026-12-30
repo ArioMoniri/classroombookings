@@ -6,7 +6,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
-import { BrokenRules, UnplacedList } from "./run-view";
+import { BrokenRules } from "./run-view";
+import { UnplacedList } from "./unplaced-list";
 import { brokenText, problemCount, truthOf } from "./run-truth";
 
 const unplaced = Array.from({ length: 34 }, (_, i) => ({ id: 100 + i, label: `ING ${101 + i} §${(i % 3) + 1}`, request_ids: [100 + i], weeks: i % 5 === 0 ? [3, 4] : null }));

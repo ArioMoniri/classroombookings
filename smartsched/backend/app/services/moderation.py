@@ -30,9 +30,10 @@ on a draft child run, never on the published run.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Any
@@ -61,6 +62,7 @@ from app.models import (
 from app.services.assignment_links import merge_board_cells
 from app.services.bookings_perms import Access
 from app.services.calendar_views import clock, tr_fold, when
+from app.services.department_scope import department_ids
 from app.solver import model as sm
 
 if TYPE_CHECKING:
@@ -126,30 +128,41 @@ def _t(tr: str, en: str) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class Scope:
-    """Whose requests the caller may see: everyone (``all``) or the instructors linked to the caller."""
+    """Whose requests the caller may see: everyone (``all``), the instructors linked to the caller, or (a department
+    secretary) the classes of ``program_ids``. A person's own page (people, history) spans departments, so it follows
+    :meth:`allows` only; a class follows :meth:`allows_section`."""
 
     all: bool
     instructor_ids: frozenset[int] = frozenset()
     basis: str = "planning.view"
+    program_ids: frozenset[int] = frozenset()
+
+    @property
+    def visibility(self) -> str:
+        return "all" if self.all else "department" if self.program_ids else "own"
 
     def allows(self, instructor_ids: Iterable[int]) -> bool:
         return self.all or bool(self.instructor_ids & set(instructor_ids))
 
+    def allows_section(self, section: Section) -> bool:
+        if section.program_id is not None and section.program_id in self.program_ids:
+            return True
+        return self.allows(si.instructor_id for si in section.instructors)
+
 
 async def visibility(session: AsyncSession, access: Access) -> Scope:
-    """Q11: an academician sees only their own requests (``Instructor.user_id``); a coordinator / admin sees all.
-
-    The department secretary ("sees their department") has no role or permission of its own in the user model:
-    ``users.department_id`` names a programme, but nothing marks a user as that programme's secretary.
-    TODO(Q11 department scope): once a department-scoped planning role exists, return the instructors of the
-    sections of ``users.department_id`` here; until then ``planning.view`` sees all (the Viewer role is the
-    institution's read-only plan role)."""
+    """Q11: an academician sees only their own requests (``Instructor.user_id``), a department secretary
+    (``planning.department``) the classes of the account's departments, a coordinator / admin / viewer
+    (``planning.view``) all."""
     if "planning.view" in access.perms:
         return Scope(True)
     linked = frozenset(
         int(i)
         for i in (await session.execute(select(Instructor.id).where(Instructor.user_id == access.user.id))).scalars()
     )
+    programs = await department_ids(session, access)
+    if programs:
+        return Scope(False, linked, "department", programs)
     if not linked:
         raise ModerationError(
             403, "requires permission planning.view, or an instructor record linked to your account (own requests)"
@@ -179,7 +192,11 @@ async def current_term_brief(session: AsyncSession) -> dict[str, Any] | None:
 
 
 async def my_terms(
-    session: AsyncSession, user: User, instructor_ids: Iterable[int], current_id: int | None
+    session: AsyncSession,
+    user: User,
+    instructor_ids: Iterable[int],
+    current_id: int | None,
+    programs: frozenset[int] = frozenset(),
 ) -> tuple[list[dict[str, Any]], int | None]:
     """Flow-loop #55: the terms an academician can open Taleplerim on, newest first, and the one to open.
 
@@ -201,6 +218,9 @@ async def my_terms(
             .distinct()
         )
         with_classes = {int(t) for t in (await session.execute(q)).scalars()}
+    if programs:  # a department secretary: the terms with classes of their departments
+        dep = select(Section.term_id).where(Section.program_id.in_(programs)).distinct()
+        with_classes |= {int(t) for t in (await session.execute(dep)).scalars()}
     pending: dict[int, int] = defaultdict(int)
     for row in await tp._rows(session, ConstraintRow.created_by == user.id):
         if row.term_id is not None and tp.status_of(row) == "pending":
@@ -233,6 +253,14 @@ async def my_terms(
     return items, default
 
 
+async def _program_names(session: AsyncSession, ids: Iterable[int]) -> list[dict[str, Any]]:
+    wanted = list(ids)
+    if not wanted:
+        return []
+    rows = (await session.execute(select(Program).where(Program.id.in_(wanted)))).scalars()
+    return sorted(({"id": p.id, "name": p.name} for p in rows), key=lambda p: tr_fold(str(p["name"])))
+
+
 async def me(session: AsyncSession, access: Access) -> dict[str, Any]:
     """``GET /moderation/me``: the caller's instructor link and visibility (Q11), the current term, and (#55) the
     terms the person can open Taleplerim on with the one to open first (``terms`` / ``default_term_id``)."""
@@ -244,11 +272,12 @@ async def me(session: AsyncSession, access: Access) -> dict[str, Any]:
         ).scalars()
     )
     sees_all = "planning.view" in access.perms
+    programs = frozenset() if sees_all else await department_ids(session, access)
     from app.services import teacher_preferences as tp
 
     current = await current_term_brief(session)
     terms, default_term_id = await my_terms(
-        session, access.user, [i.id for i in linked], int(current["id"]) if current else None
+        session, access.user, [i.id for i in linked], int(current["id"]) if current else None, programs
     )
     return {
         "user_id": access.user.id,
@@ -257,10 +286,12 @@ async def me(session: AsyncSession, access: Access) -> dict[str, Any]:
         "instructor": (
             {"id": linked[0].id, "full_name": linked[0].full_name, "title": linked[0].title} if linked else None
         ),
-        "visibility": "all" if sees_all else ("own" if linked else "none"),
+        "visibility": "all" if sees_all else "department" if programs else ("own" if linked else "none"),
+        # the departments a secretary works for (names for the page's heading); empty for everybody else
+        "departments": await _program_names(session, programs),
         "can_edit": "planning.edit" in access.perms,
         # P19-T2 "Tercih ekle": a linked academician may add wishes for their own classes
-        "can_add_preference": bool(linked),
+        "can_add_preference": bool(linked or programs),
         "preferences": await tp.counts_for_user(session, access.user),
         "current_term": current,
         "terms": terms,
@@ -386,10 +417,22 @@ def place_of(rows: list[Assignment]) -> Place | None:
             if r not in rids:
                 rids.append(r)
     weeks = sorted({int(w) for a in rows for w in (a.weeks or ([a.week] if a.week else []))})
+    start, end = first.start_period, first.end_period
+    beside = sorted(  # an imported board stores a lesson as one row per period
+        (a.start_period, a.end_period)
+        for a in rows
+        if a.day == first.day and a.week == first.week and a.room_ids == first.room_ids
+    )
+    for lo, hi in beside:  # upwards in one pass: sorted by start
+        if lo <= end + 1 and hi > end and lo > start:
+            end = hi
+    for lo, hi in reversed(beside):
+        if hi >= start - 1 and lo < start:
+            start = lo
     return Place(
         first.day,
-        first.start_period,
-        first.end_period,
+        start,
+        end,
         tuple(rids),
         tuple(weeks),
         all(a.is_locked for a in rows),
@@ -420,6 +463,34 @@ class TermData:
     member_of: dict[int, int]  # request -> its solver event (joint lecture head)
     #: person / programme priorities of the term (``priority_overrides``, P19-P-04)
     priorities: Any = None
+    #: request -> its joint class (:func:`joint_classes`); empty when only some of the term's requests were loaded
+    joint: dict[int, dict[str, Any]] = field(default_factory=dict)
+
+
+def joint_classes(meetings: list[MeetingRequest], members: Mapping[int, list[int]]) -> dict[int, dict[str, Any]]:
+    """P19-T2: the classes taught together, with the students of all their groups: ``{labels, students, complete}``
+    per request. The planning list decides (the solver's own rule); ``members`` (``stats.event_members`` of the
+    published run) adds the ones the solver joined itself. ``complete`` is false when a group has no student number."""
+    from app.services.solver_bridge import joint_requests
+
+    by_id = {mr.id: mr for mr in meetings}
+    groups = joint_requests(meetings)
+    known = {i for g in groups for i in g}
+    groups += [ms for ms in members.values() if len(ms) > 1 and not known.intersection(ms)]
+    out: dict[int, dict[str, Any]] = {}
+    for ids in groups:
+        rows = [by_id[i] for i in ids if i in by_id]
+        # one section listed twice (two rows of one lecture) is one group of students
+        sizes = {mr.section_id: int(mr.section.enrolment or mr.requested_capacity or 0) for mr in rows}
+        if len(sizes) < 2:
+            continue
+        joint = {
+            "labels": list(dict.fromkeys(label_of(mr) for mr in rows)),
+            "students": sum(sizes.values()),
+            "complete": all(sizes.values()),
+        }
+        out.update({mr.id: joint for mr in rows})
+    return out
 
 
 def label_of(mr: MeetingRequest) -> str:
@@ -552,6 +623,7 @@ async def load_term(
     occupancy: dict[tuple[int, int], list[tuple[int, int, frozenset[int], int]]] = defaultdict(list)
     diag_by_request: dict[int, dict[str, Any]] = {}
     member_of: dict[int, int] = {}
+    members: dict[int, list[int]] = {}
     labels = {mr.id: label_of(mr) for mr in meetings}
     if run is not None:
         rows = list(
@@ -586,7 +658,8 @@ async def load_term(
     from app.services.solver_bridge import priority_context
 
     prios = await priority_context(session, term.id)
-    return TermData(term, run, rooms, meetings, rows_by_mr, diag_by_request, occupancy, labels, member_of, prios)
+    joint = joint_classes(meetings, members) if request_ids is None else {}
+    return TermData(term, run, rooms, meetings, rows_by_mr, diag_by_request, occupancy, labels, member_of, prios, joint)
 
 
 def _in_horizon(mr: MeetingRequest, run: ScheduleRun) -> bool:
@@ -849,6 +922,7 @@ def match_one(td: TermData, mr: MeetingRequest) -> dict[str, Any]:
         "program": sec.program.name if sec.program else None,
         "faculty": sec.program.faculty.name if sec.program and sec.program.faculty else None,
         "enrolment": sec.enrolment,
+        "joint": td.joint.get(mr.id),
         "instructors": [
             {"id": si.instructor_id, "name": si.instructor.full_name, "role": si.role} for si in sec.instructors
         ],
@@ -904,7 +978,7 @@ async def term_matchings(
     td = await load_term(session, term, run, rooms=rooms)
     items = []
     for mr in td.meetings:
-        if not scope.allows(si.instructor_id for si in mr.section.instructors):
+        if not scope.allows_section(mr.section):
             continue
         items.append(match_one(td, mr))
     return td, items
@@ -1137,10 +1211,43 @@ def _json(v: Any) -> Any:
     return jsonable(v)
 
 
-async def planner_edits(session: AsyncSession, mr: MeetingRequest) -> list[dict[str, Any]]:
-    """The planner's edits of a request: the diff against the imported values (``imported_snapshots``) and the
-    audit events on the request and its section. TODO(P19-02): when the backend lane records assignment moves
-    and locks with the request id, add them here (``audit_events`` of entity ``assignment``)."""
+async def _placement_events(session: AsyncSession, mr_id: int, runs: list[ScheduleRun]) -> list[AuditEvent]:
+    """The moves, locks and restores of the request's class on the timetable of ``runs`` (:func:`run_chain`), oldest
+    first. One per action: a weekly series has one row per week, its first one stands for it. In an ancestor only
+    what was done before the copy was taken: the rest never reached the shown timetable."""
+    until = {run.id: child.created_at for child, run in zip(runs, runs[1:], strict=False)}
+    own = {
+        str(aid): until.get(run_id)
+        for aid, run_id in (
+            await session.execute(
+                select(Assignment.id, Assignment.run_id).where(
+                    Assignment.meeting_request_id == mr_id, Assignment.run_id.in_([r.id for r in runs])
+                )
+            )
+        )
+    }
+    if not own:
+        return []
+    rows = (
+        await session.execute(
+            select(AuditEvent)
+            .where(AuditEvent.entity_type == "assignment", AuditEvent.entity_id.in_(list(own)))
+            .order_by(AuditEvent.id)
+        )
+    ).scalars()
+    out: dict[int, AuditEvent] = {}
+    for ev in rows:
+        end = own[str(ev.entity_id)]
+        if end is None or ev.ts <= end:
+            out.setdefault(ev.parent_id or ev.id, ev)
+    return list(out.values())
+
+
+async def planner_edits(
+    session: AsyncSession, mr: MeetingRequest, runs: list[ScheduleRun] | None = None
+) -> list[dict[str, Any]]:
+    """The planner's edits of a request: the diff against the imported values (``imported_snapshots``), the audit
+    events on the request and its section, and what was done to its class on the timetable (``runs``)."""
     out: list[dict[str, Any]] = []
     snaps = {
         (s.entity, s.entity_id): s
@@ -1163,7 +1270,8 @@ async def planner_edits(session: AsyncSession, mr: MeetingRequest) -> list[dict[
             if cur != imported:
                 changes[k] = {"imported": imported, "current": cur}
         if changes:
-            out.append({"kind": "snapshot", "entity": entity, "at": snap.created_at.isoformat(), "changes": changes})
+            at = max(filter(None, (snap.created_at, getattr(obj, "updated_at", None))))  # the edit, not the import
+            out.append({"kind": "snapshot", "entity": entity, "at": at.isoformat(), "changes": changes})
     events = list(
         (
             await session.execute(
@@ -1177,11 +1285,13 @@ async def planner_edits(session: AsyncSession, mr: MeetingRequest) -> list[dict[
             )
         ).scalars()
     )
-    for ev in events:
+    placed = await _placement_events(session, mr.id, runs) if runs else []
+    for ev in sorted([*events, *placed], key=lambda e: e.id):
         out.append(
             {
                 "kind": "audit",
                 "id": ev.id,
+                "entity": ev.entity_type,
                 "action": ev.action,
                 "at": ev.ts.isoformat() if ev.ts else None,
                 "actor": ev.actor_label,
@@ -1262,6 +1372,7 @@ async def history(session: AsyncSession, instructor_id: int, scope: Scope, terms
         if not td.meetings and not bookings.get(t.id):
             continue
         items = []
+        chain = await run_chain(session, run) if run else []
         for mr in td.meetings:
             m = match_one(td, mr)
             access = access or needs_access(mr)
@@ -1271,6 +1382,7 @@ async def history(session: AsyncSession, instructor_id: int, scope: Scope, terms
                 {
                     **m,
                     "role": role,
+                    "recorded_at": mr.created_at.isoformat(timespec="seconds") + "Z",  # stored naive, in UTC
                     "raw": {
                         "room_text": mr.requested_room_text
                         if not mentions_accessibility(mr.requested_room_text)
@@ -1297,7 +1409,7 @@ async def history(session: AsyncSession, instructor_id: int, scope: Scope, terms
                             str(w.get("message") if isinstance(w, dict) else w) for w in mr.parse_warnings or []
                         ],
                     },
-                    "planner_edits": await planner_edits(session, mr),
+                    "planner_edits": await planner_edits(session, mr, chain),
                 }
             )
         groups.append(
@@ -1416,6 +1528,48 @@ async def set_request_priority(
         )
     await session.commit()
     return {"request_id": mr.id, "priority": new, "previous": before, "effective": effective_priority(mr)}
+
+
+async def set_request_priorities(
+    session: AsyncSession, items: Mapping[int, Any], actor: User, note: str | None = None
+) -> dict[str, Any]:
+    """Several requests' overrides at once: all or none, one audit row per request that really changed.
+    ``previous`` holds what each changed request had, in the shape of ``items``."""
+    from app.services.events import publish_event
+
+    wanted = {rid: parse_priority(v) for rid, v in items.items()}
+    rows = (
+        await session.execute(
+            select(MeetingRequest)
+            .where(MeetingRequest.id.in_(wanted), MeetingRequest.archived.is_(False))
+            .options(selectinload(MeetingRequest.section))
+            .order_by(MeetingRequest.id)
+        )
+    ).scalars()
+    found = {mr.id: mr for mr in rows}
+    if len(found) != len(wanted):
+        raise ModerationError(404, "meeting request not found")
+    reason = (note or "").strip() or None
+    previous: list[dict[str, Any]] = []
+    for rid, mr in found.items():
+        new, before = wanted[rid], mr.priority
+        if new == before:
+            continue
+        mr.priority = new
+        previous.append({"request_id": rid, "priority": before})
+        await publish_event(
+            session,
+            "meeting_request.priority",
+            "meeting_request",
+            rid,
+            before={"priority": before},
+            after={"priority": new},
+            actor=actor,
+            reason=reason,
+            term_id=mr.section.term_id,
+        )
+    await session.commit()
+    return {"changed": len(previous), "previous": previous}
 
 
 SUBJECTS = {"person": ("instructor", "person.priority"), "program": ("program", "program.priority")}
@@ -1731,10 +1885,11 @@ async def publish_changes(
     after = await load_term(session, term, run, rooms=rooms)
     before = await load_term(session, term, previous, rooms=rooms) if previous is not None else None
     out: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    weeks = common_weeks(before.rows_by_mr, after.rows_by_mr) if before is not None else set()
     for mr in after.meetings:
         new_rows = after.rows_by_mr.get(mr.id, [])
         old_rows = before.rows_by_mr.get(mr.id, []) if before is not None else []
-        if before is not None and _cell_set(new_rows) == _cell_set(old_rows):
+        if same_cells(old_rows, new_rows, weeks):
             continue
         np_, op = place_of(new_rows), place_of(old_rows)
         if np_ is None and op is None:
@@ -2215,14 +2370,16 @@ async def run_resolve(session_factory: Any, run_id: int, progress: Any = None) -
         if mode == "repair":
             # the base timetable as week segments (T-R2-34): a class whose blocked week sits in another room is
             # two segments, each judged and locked on its own, not one class in a room it never had in every week
-            view = segment_view(
-                inp,
-                current,
-                unlocked_forbidden_tags=solver_bridge._unlocked_forbidden_tags(inp),  # noqa: SLF001 - the bridge's own TIP rule
-            )
-            changed_seg = view.expand(changed)
-            broken_seg = violating(view) - changed_seg
-            blockers = slot_blockers(view.inp, view.current, changed_seg)
+            def prepare() -> tuple[Any, set[int], set[int], dict[int, int]]:
+                view = segment_view(
+                    inp,
+                    current,
+                    unlocked_forbidden_tags=solver_bridge.unlocked_forbidden_tags(inp),  # the bridge's own TIP rule
+                )
+                seg = view.expand(changed)
+                return view, seg, violating(view) - seg, slot_blockers(view.inp, view.current, seg)
+
+            view, changed_seg, broken_seg, blockers = await asyncio.to_thread(prepare)
             free: dict[int, int | None] = dict.fromkeys(sorted(broken_seg))
             for seg, for_seed in sorted(blockers.items()):
                 if seg not in changed_seg:
@@ -2260,16 +2417,18 @@ async def run_resolve(session_factory: Any, run_id: int, progress: Any = None) -
         if current and result.assignments and result.status != "ERROR":
             # round-3 R3-M-01: a published class outside the edit is never given to an equal-priority newcomer and
             # goes back to its published cell when that cell is free, in both modes and whatever the search proved
-            kept = keep_published(
+            # Seconds of pure checking on a full term, so not on the event loop: every other request would wait
+            kept = await asyncio.to_thread(
+                keep_published,
                 inp,
                 current,
                 result,
                 changed,
-                unlocked_forbidden_tags=solver_bridge._unlocked_forbidden_tags(inp),  # noqa: SLF001 - the bridge's TIP rule
+                unlocked_forbidden_tags=solver_bridge.unlocked_forbidden_tags(inp),  # the bridge's own TIP rule
             )
             if mode == "repair" and any(kept.values()):
                 rep = dict(result.stats.get("repair") or {})
-                moved = moved_diff(current, result.assignments)
+                moved = await asyncio.to_thread(moved_diff, current, result.assignments)
                 rep.update(
                     moved=moved,
                     moved_count=sum(1 for x in moved if x["to"] is not None and x["from"] is not None),
@@ -2335,11 +2494,36 @@ def enqueue_resolve(run_id: int) -> None:
 # ------------------------------------------------------------------------------------------- diff (M3)
 
 
-def _cell_set(rows: list[Assignment]) -> frozenset[tuple[int, int, int, tuple[int, ...], tuple[int, ...]]]:
+Cells = frozenset[tuple[int, int, int, tuple[int, ...]]]
+
+
+def _weeks_of(a: Assignment) -> list[int]:
+    return _ints(a.weeks) or [int(a.week or 0)]
+
+
+def _cell_set(rows: Iterable[Assignment], weeks: Set[int]) -> Cells:
+    """Week by week and period by period, only in ``weeks`` (:func:`common_weeks`): an imported board has one row per
+    period and week, often only for the first weeks, and a solver run one row for the whole term. Compared row by row,
+    443 classes of a re-solved Güz board had "moved" when 49 had."""
     return frozenset(
-        (a.day, a.start_period, a.end_period, tuple(sorted(_ints(a.room_ids))), tuple(sorted(_ints(a.weeks))))
+        (w, a.day, p, tuple(sorted(_ints(a.room_ids))))
         for a in rows
+        for w in _weeks_of(a)
+        if w in weeks
+        for p in range(a.start_period, a.end_period + 1)
     )
+
+
+def same_cells(a: Iterable[Assignment], b: Iterable[Assignment], weeks: Set[int]) -> bool:
+    """The class is where it was; two plans that share none of its weeks say nothing about that."""
+    ca = _cell_set(a, weeks)
+    return bool(ca) and ca == _cell_set(b, weeks)
+
+
+def common_weeks(a: Mapping[int, list[Assignment]], b: Mapping[int, list[Assignment]]) -> set[int]:
+    """The weeks both plans say something about (0 = a row without a week)."""
+    wa, wb = ({w for rows in plan.values() for r in rows for w in _weeks_of(r)} for plan in (a, b))
+    return wa & wb
 
 
 def _touch(a: Place, b: Place, ma: MeetingRequest, mb: MeetingRequest) -> str | None:
@@ -2432,9 +2616,14 @@ async def resolve_diff(session: AsyncSession, child: ScheduleRun, compare_to: in
     rep = st.get("repair") or {}
     head_of = {m: h for h, ms in members_of.items() for m in ms}
     labels_by_mr = {mr.id: label_of(mr) for mr in after.meetings}
+    weeks = common_weeks(before.rows_by_mr, after.rows_by_mr)
+    old_cells: dict[int, Cells] = {}
+    new_cells: dict[int, Cells] = {}
     old_place: dict[int, Place | None] = {}
     new_place: dict[int, Place | None] = {}
     for mr in in_scope:
+        old_cells[mr.id] = _cell_set(before.rows_by_mr.get(mr.id, []), weeks)
+        new_cells[mr.id] = _cell_set(after.rows_by_mr.get(mr.id, []), weeks)
         b_rows, a_rows = before.rows_by_mr.get(mr.id, []), after.rows_by_mr.get(mr.id, [])
         old_place[mr.id], new_place[mr.id] = place_of(b_rows), place_of(a_rows)
     for mr in in_scope:
@@ -2482,13 +2671,13 @@ async def resolve_diff(session: AsyncSession, child: ScheduleRun, compare_to: in
         if op is None:
             newly.append({**base_item, "to": _place_out(np_, rooms)})
             continue
-        if _cell_set(b_rows) == _cell_set(a_rows):
+        if old_cells[mr.id] and old_cells[mr.id] == new_cells[mr.id]:
             unchanged += 1
             continue
         causes: list[dict[str, Any]] = []
         if mr.id in changed:
             causes.append({"code": "changed", "text": _t("Değiştirilen talep", "Edited request")})
-        elif _cell_set(b_rows) < _cell_set(a_rows):
+        elif old_cells[mr.id] and old_cells[mr.id] < new_cells[mr.id]:
             # every published cell is kept and weeks it had no room in are placed now (a partially placed class
             # completed by the re-solve): not a move away from anything
             causes.append(
@@ -2504,7 +2693,7 @@ async def resolve_diff(session: AsyncSession, child: ScheduleRun, compare_to: in
             for oid, other_new in new_place.items():
                 if oid == mr.id or other_new is None:
                     continue
-                if old_place.get(oid) == other_new:
+                if old_cells[oid] == new_cells[oid]:
                     continue  # the other class did not move: it is no cause
                 why = _touch(op, other_new, mr, by_mr[oid])
                 if why:
@@ -2547,6 +2736,8 @@ async def resolve_diff(session: AsyncSession, child: ScheduleRun, compare_to: in
     outside = [m for m in moved if not m["in_scope"]]
     touched = [*moved, *newly, *(u for u in unplaceable if u["was_placed"])]
     affected = sorted({i for m in touched for i in m["instructor_ids"]})
+    from app.services.soft_compare import comparable_soft
+
     diags = [
         {"code": d.get("code"), "text": d.get("text"), "message": d.get("message"), "event_ids": d.get("event_ids")}
         for d in child.diagnosis or []
@@ -2572,7 +2763,7 @@ async def resolve_diff(session: AsyncSession, child: ScheduleRun, compare_to: in
         "affected_instructor_ids": affected,
         "scores": {
             "hard": {"before": base.hard_score, "after": child.hard_score},
-            "soft": {"before": base.soft_score, "after": child.soft_score},
+            "soft": comparable_soft(base, child),
             "placed": {"before": bst.get("placed"), "after": st.get("placed"), "total": st.get("events_total")},
         },
         "waived_rules": list(st.get("waived_rules") or []),

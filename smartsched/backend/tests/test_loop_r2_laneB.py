@@ -157,7 +157,7 @@ async def test_t_r2_17_feed_description_carries_the_note(env):  # noqa: F811
         or str(e.get("SUMMARY", "")).startswith("A 102")
     )
     assert "Telafi dersi" in str(ev["DESCRIPTION"]), dict(ev)
-    assert str(ev["SUMMARY"]).startswith("A 102")  # SUMMARY stays room · period
+    assert str(ev["SUMMARY"]) == "Telafi dersi (A 102)"  # persona A-15: what it is for, then the room
 
 
 async def test_t_r2_17_past_and_window_refusals_are_coded_and_turkish(env):  # noqa: F811
@@ -243,7 +243,7 @@ async def test_t_r2_17_a_series_cancel_writes_one_audit_row_per_booking(env):  #
 
 async def test_r3_a01_a_chip_selected_feature_is_asked_for(env):  # noqa: F811
     """R3-A-01: with the "Bilgisayar laboratuvarı" chip (a typed feature adopted from the PC tag) the PC labs are what
-    was asked for: no "PC özellikli oda; istenmedi, sona alındı" and no surplus penalty, as with the text "PC"."""
+    was asked for: no "PC özellikli derslik; istenmedi, sona alındı" and no surplus penalty, as with the text "PC"."""
     from app.api.v1 import find_room as find_api
 
     find_api.FIND_LIMIT.reset()

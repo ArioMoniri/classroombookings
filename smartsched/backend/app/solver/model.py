@@ -56,6 +56,9 @@ class Event:
     earliest_start: int = 1
     latest_end: int = 18
     fixed_date: date | None = None  # exams
+    #: an exam with a window instead of a date: the (week, date) pairs the solver may choose (AS-19,
+    #: ``app/solver/datewindow.py``); ``weeks`` / ``allowed_days`` then describe the first of those weeks
+    allowed_dates: tuple[tuple[int, date], ...] = ()
     required_tags: frozenset[str] = frozenset()  # e.g. {"PC"}
     forbidden_tags: frozenset[str] = frozenset()  # e.g. {"TIP"}
     required_room_ids: frozenset[int] = frozenset()  # hard pin
@@ -117,6 +120,9 @@ class SolverInput:
     #: ``lock_first`` (user decision 2026-10-15: trusted locks, then ``Event.priority``, then the most classes)
     #: or ``most_classes_first`` (the most classes, then priority, then locks)
     relaxation_policy: Literal["lock_first", "most_classes_first"] = "lock_first"
+    #: the days are calendar days of an exam period (set by ``app/solver/datewindow.py`` only): the solver budgets
+    #: these seat-heavy models in wall-clock terms and searches large ones in neighbourhoods
+    calendar: bool = False
 
 
 @dataclass
@@ -171,4 +177,8 @@ CONSTRAINT_KINDS_V1: tuple[str, ...] = (
     "room_closed",
     "day_window",
     "evening_programs_in_buildings",
+    "room_reserved_for",
+    "room_sets",
+    "day_preference",
+    "split_rooms_near",
 )

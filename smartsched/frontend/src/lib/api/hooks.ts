@@ -1,8 +1,10 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
 import type { Query } from "./client";
 import { api } from "./endpoints";
+import { useRunEvents, withSnap, type RunSnap } from "./run-events";
 import type { ExamRequestUpdate, MeetingRequestUpdate, MoveRequest, RunCreate, ScheduleRun, SettingsUpdate } from "./schemas";
 
 export const qk = {
@@ -97,13 +99,23 @@ export function useRuns(q?: Query, opts: HookOpts = {}) {
   });
 }
 export function useRun(id: number | null, opts?: Partial<UseQueryOptions<ScheduleRun>>) {
-  return useQuery({
+  const qc = useQueryClient();
+  const [live, setLive] = useState(false);
+  const run = useQuery({
     queryKey: qk.run(id ?? 0),
     queryFn: () => api.runs.get(id ?? 0),
     enabled: id !== null,
-    refetchInterval: (query) => (query.state.data && RUN_ACTIVE.has(query.state.data.status) ? 1000 : false),
+    // the event stream carries the progress; without it (or after it dropped) the run is polled every second. The slow
+    // refresh under a live stream covers a solver that runs in another process
+    refetchInterval: (query) => (query.state.data && RUN_ACTIVE.has(query.state.data.status) ? (live ? 5000 : 1000) : false),
     ...opts,
   });
+  const active = id !== null && run.data !== undefined && RUN_ACTIVE.has(run.data.status);
+  const snap = useCallback((s: RunSnap) => qc.setQueryData<ScheduleRun>(qk.run(id ?? 0), (r) => (r ? withSnap(r, s) : r)), [qc, id]);
+  const done = useCallback(() => void qc.invalidateQueries({ queryKey: qk.run(id ?? 0) }), [qc, id]);
+  const streaming = useRunEvents(active ? id : null, { snap, done });
+  if (streaming !== live) setLive(streaming);
+  return run;
 }
 export function useCreateRun() {
   const qc = useQueryClient();

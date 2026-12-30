@@ -101,7 +101,7 @@ async def test_link_only_rejection_reaches_telegram_without_names_rooms_dates_or
     assert await drain() == 2
     sent = [s for s in net.sent if "5550001" in s[0]]
     assert len(sent) == 2
-    leaks = (*NAMES, "A 102", "A102", "19.02.2026", "2026-02-19", "08:30", "P1", "FZT", "toplantı", "Oda uygun")
+    leaks = (*NAMES, "A 102", "A102", "19.02.2026", "2026-02-19", "08:30", "P1", "FZT", "toplantı", "Derslik uygun")
     for url, _title, body in sent:
         assert url.startswith("tgram://") and BOT_TOKEN.split(":")[1] in url
         assert "SmartSched" in body and f"https://smartsched.uni.edu.tr/bookings/mine?request={rid}" in body
@@ -132,8 +132,8 @@ async def test_full_mode_carries_room_dates_periods_and_reason_but_no_person_nam
     receipt, (_url, _title, body) = [s for s in net.sent if "5550001" in s[0]]
     for leak in NAMES:
         assert leak not in receipt[2], (leak, receipt[2])
-    assert "reddedildi" in body and "A 102" in body and "19.02.2026" in body and "P1 08:30-09:10" in body
-    assert "Gerekçe: Oda uygun değil: " + REASON in body
+    assert "reddedildi" in body and "A 102" in body and "19.02.2026" in body and "1. ders 08:30-09:10" in body
+    assert "Gerekçe: Derslik uygun değil: " + REASON in body
     for leak in (*NAMES, "FZT 132", "telafi"):
         assert leak not in body, (leak, body)
     # English for a user who reads English
@@ -147,7 +147,7 @@ async def test_full_mode_carries_room_dates_periods_and_reason_but_no_person_nam
     await env.client.post(f"{APPR}/{req['id']}/decide", json={"decision": "approve"}, headers=cantan)
     await drain()
     body = [s for s in net.sent if "5550001" in s[0]][-1][2]
-    assert "Your room request was approved: A 102, 26 Feb 2026 P1 08:30-09:10" in body and "Cantan" not in body
+    assert "Your room request was approved: A 102, 26 Feb 2026 Period 1 08:30-09:10" in body and "Cantan" not in body
     _ = (gid, r)
 
 

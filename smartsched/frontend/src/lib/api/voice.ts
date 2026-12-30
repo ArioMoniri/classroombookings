@@ -37,6 +37,8 @@ export const VoiceStatus = z.object({
   available: z.boolean(),
   reason: z.string().nullish(),
   hide_mic: z.boolean().default(false),
+  /** an administrator entered 0 minutes for the person or the role (`reason` is `limit_reached`) */
+  blocked: z.boolean().optional(),
   consent: z.boolean().default(false),
   targets: z.array(z.string()).nullish(),
   provider_label: z.string().nullish(),

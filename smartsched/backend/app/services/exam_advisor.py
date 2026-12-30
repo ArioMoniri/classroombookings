@@ -14,8 +14,9 @@ accepts a card by editing the exam request):
 another day of the exam period at the same time, or to another start period of its day.  Each move is scored by
 the change of a weighted conflict cost (``WEIGHTS``) and is offered only when it lowers the cost and adds **no**
 cohort-day excess and **no** clash.  The moves are ranked in the order found; each assumes the earlier ones were
-accepted (``basis`` says so).  Ties break on fewer seats, then the exam id, the date and the start, so the same
-list always gives the same advice.
+accepted (``basis`` says so).  A locked exam (``ExamItem.locked``; one locked row locks its merge group) counts in
+every card but is never offered a move (#189); ``movable`` says how many there are.  Ties break on fewer seats, then
+the exam id, the date and the start, so the same list always gives the same advice.
 
 The exam count of a day is the number of **sittings**: a merge group (one shared exam listed once per programme)
 counts once, the same unit as ``exam_load.exam_forecast`` / ``exam_load_issues`` (AS20-F13, FIX-G; Final 2026:
@@ -63,6 +64,7 @@ class ExamItem:
     rows: int = 1
     cohorts: frozenset[str] = frozenset()
     instructors: frozenset[str] = frozenset()
+    locked: bool = False
 
     @property
     def keys(self) -> frozenset[str]:
@@ -387,13 +389,13 @@ def _candidates(ctx: _Ctx, x: ExamItem) -> Iterable[tuple[date, int]]:
 
 
 def _movable(ctx: _Ctx) -> list[ExamItem]:
-    """Exams on a day / slot with a finding (only they can lower the cost)."""
+    """Exams on a day / slot with a finding (only they can lower the cost), the locked ones left out."""
     out: dict[int, ExamItem] = {}
     for f in findings(ctx):
         day = ctx.days[date.fromisoformat(f["date"])]
         ids = f.get("exam_ids") or list(day.items)
         for i in ids:
-            if i in day.items:
+            if i in day.items and not day.items[i].locked:
                 out[i] = day.items[i]
     return [out[i] for i in sorted(out)]
 
@@ -504,6 +506,7 @@ def advise(
             "config": cfg.__dict__,
             "before": None,
             "after": None,
+            "movable": {"exams": 0, "locked": 0},
             "cards": [],
             "suggestions": [],
         }
@@ -528,6 +531,7 @@ def advise(
         "period": [d.isoformat() for d in ctx.dates],
         "before": before,
         "after": after,
+        "movable": {"exams": len(ordered), "locked": sum(1 for i in ordered if i.locked)},
         "cards": cards,
         "suggestions": moves,
     }
@@ -550,6 +554,10 @@ def _instructor(text: Any) -> frozenset[str]:
     if not text or non_person_reason(text) is not None:
         return frozenset()
     return frozenset({f"INS:{str(text).strip()}"})
+
+
+def _is_locked(row: Any) -> bool:
+    return (row.status or "").upper() == "LOCKED"
 
 
 def _group(rows: Sequence[Any], key: Any) -> dict[Any, list[Any]]:
@@ -637,6 +645,7 @@ async def load_items(session: Any, term_id: int) -> tuple[list[ExamItem], int]:
                     )
                 ),
                 instructors=frozenset().union(*(_instructor(r.instructor_text) for r in group)),
+                locked=any(_is_locked(r) for r in group),
             )
         )
     cap = int(
@@ -673,18 +682,31 @@ class ApplyError(Exception):
 
 
 async def apply_to_requests(
-    session: Any, *, term_id: int, request_ids: Sequence[int], new_date: date, start_period: int, actor: Any
+    session: Any,
+    *,
+    term_id: int,
+    request_ids: Sequence[int],
+    new_date: date,
+    start_period: int,
+    actor: Any,
+    force: bool = False,
+    reason: str | None = None,
 ) -> dict[str, Any]:
     """AS20-F04 "Uygula": the planner accepts one advisor move. The exam-list rows of the move (a merge group moves
     as one) go to ``new_date`` with the group's first start at ``start_period``; each row keeps its own length,
     clock times follow the period grid where the row had them. One ``exam_request.update`` audit row per changed
-    row. Returns the move that undoes it (the same call with the old date and start)."""
+    row. Returns the move that undoes it (the same call with the old date and start).
+
+    The university set these times (``app/services/exam_time.py``): without ``force`` and a written ``reason`` the
+    move is refused with ``exam_time`` / ``reason_required``; the audit keeps the reason."""
     from sqlalchemy import select
 
     from app.importers import normalize as n
     from app.models import ExamRequest
+    from app.services import exam_time
     from app.services.events import publish_event
     from app.services.planning_audit import changed_fields
+    from app.services.publish_guard import valid_reason
 
     ids = sorted({int(i) for i in request_ids})
     rows = list(
@@ -698,9 +720,18 @@ async def apply_to_requests(
     )
     if not ids or len(rows) != len(ids):
         raise ApplyError(404, "exam_not_found", "Sınav talebi bulunamadı.", "Exam request not found.")
-    if any((r.status or "").upper() == "LOCKED" for r in rows):
+    if any(_is_locked(r) for r in rows):
         raise ApplyError(
             409, "exam_locked", "Kilitli bir sınav taşınamaz; önce kilidi açın.", "A locked exam cannot be moved."
+        )
+    if not force:
+        raise ApplyError(409, exam_time.CODE, exam_time.MESSAGE_TR, exam_time.MESSAGE_EN)
+    if not valid_reason(reason):
+        raise ApplyError(
+            422,
+            "reason_required",
+            "Sınavın gününü ya da saatini değiştirmek için bir gerekçe yazın.",
+            "Write a reason for changing the day or hour of an exam.",
         )
     starts = [int(r.start_period) for r in rows if r.start_period is not None]
     if not starts or any(r.date is None for r in rows):
@@ -729,15 +760,23 @@ async def apply_to_requests(
                 "exam_request",
                 r.id,
                 before=before,
-                after={**after, "source": "exam_advisor"},
+                after={**after, "source": "exam_advisor", "forced": True},
                 actor=actor,
+                reason=(reason or "").strip(),
                 term_id=term_id,
             )
     await session.commit()
     label = day_label(new_date)
     return {
         "applied": ids,
-        "undo": {"term_id": term_id, "request_ids": ids, "date": old_date.isoformat(), "start_period": head_start},
+        "undo": {
+            "term_id": term_id,
+            "request_ids": ids,
+            "date": old_date.isoformat(),
+            "start_period": head_start,
+            "force": True,
+            "reason": (reason or "").strip(),
+        },
         "message_tr": f"{rows[0].course_code} {label['tr']} gününe taşındı.",
         "message_en": f"{rows[0].course_code} moved to {label['en']}.",
     }

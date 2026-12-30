@@ -25,6 +25,8 @@ describe("tabs and deep links", () => {
     expect(tabOf("channels")).toBe("channels");
     expect(parseSetupHref("/admin/integrations?tab=calendar&setup=calendar.google")).toEqual({ tab: "calendar", setup: "calendar.google" });
     expect(parseSetupHref("/admin/integrations?area=email&setup=email.smtp")).toEqual({ tab: "email", setup: "email.smtp" });
+    // a link to one card of the sheet (#237)
+    expect(parseSetupHref("/admin/integrations?area=calendar&setup=calendar.push#public-schedule")).toEqual({ tab: "calendar", setup: "calendar.push" });
     expect(parseSetupHref("/admin/ai")).toBeNull();
     expect(galleryHref("all")).toBe("/admin/integrations");
     expect(galleryHref("automation", "automation.n8n")).toBe("/admin/integrations?area=automation&setup=automation.n8n");

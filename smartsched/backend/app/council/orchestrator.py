@@ -35,7 +35,7 @@ from app.core.config import get_settings
 from app.core.db import get_session_factory
 from app.council import critic, fastpath, llm, planner, reconcile, rules, storage, term_match
 from app.council.extract import extract, rule_texts
-from app.council.render import Rendered, RenderError, render_file
+from app.council.render import NO_TEXT_LAYER, Rendered, RenderError, render_file
 from app.council.review import build_items
 from app.council.structure import SheetAnalysis, analyze
 from app.models import CouncilJob, CouncilStep
@@ -45,6 +45,15 @@ from app.workers.queue import public_error
 log = logging.getLogger(__name__)
 T = TypeVar("T")
 #: file message for an AI-route file without a readable table while the model is off (T-R1-21)
+#: a timetable board in a format without the cell marks the .xlsx board has (tags from fill colours, notes from
+#: comments): said on the file, only for a board, and for .xls / .ods only when the file has such marks
+BOARD_CSV = "a CSV board has no fill colours or cell comments; if yours uses them, upload the .xlsx file"
+BOARD_LOST = {
+    ("comments",): "the cell comments of this board were not read; upload it as .xlsx to keep them",
+    ("fills",): "the fill colours of this board were not read; upload it as .xlsx to keep them",
+    ("comments", "fills"): "the fill colours and cell comments of this board were not read; upload it as .xlsx to "
+    "keep them",
+}
 AI_OFF_UNREAD = "AI is off: this file was not read (no table the server can read)"
 
 
@@ -194,6 +203,13 @@ async def make_ctx(job: CouncilJob) -> Ctx:
             else:
                 try:
                     client = await get_client(s, model=model)
+                    gateway = getattr(client, "gateway", None)
+                    if gateway is not None and not gateway.may_send("intake", client.provider):
+                        client = None
+                        note = (
+                            "the AI provider's KVKK transfer record is incomplete (AI > Providers); "
+                            "deterministic path only"
+                        )
                     vision = await ai_allowed(s, "vision")
                 except AIConfigError:
                     note = "no Anthropic API key configured: deterministic path only (heuristic mapping + importers)"
@@ -257,12 +273,13 @@ async def process_file(ctx: Ctx, entry: dict[str, Any]) -> None:
                 except AIError as exc:
                     st.say(f"vision transcription failed: {exc}")
             else:
-                st.say(f"this file has no machine-readable text (image or scan); reading it needs the AI model ({why})")
+                st.say(why)  # the file's own message says that there is no text to read; the step adds only why
         if rendered is not None:
             st.detail = rendered.summary()
             await _artifact(ctx, "rendered", rendered.summary(), file_index=i, step_id=st.step_id)
             for w in rendered.warnings:
-                st.say(w)
+                if not (rendered.needs_vision and w == NO_TEXT_LAYER):
+                    st.say(w)
     if rendered is None:
         await _update_file(ctx.job_id, i, status="FAILED", route="error", message="could not be read")
         return
@@ -364,7 +381,7 @@ async def process_file(ctx: Ctx, entry: dict[str, Any]) -> None:
     )
     await _artifact(ctx, "rule_texts", {"texts": texts}, file_index=i)
     kinds = sorted({a.kind for a in analyses}) if analyses else ([shape] if shape else [])
-    message = None
+    message = board_marks(rendered, analyses)
     if not records and entry.get("route_kind") == "ai" and not ctx.llm_ok()[0]:
         # an AI-route file (PDF / DOCX / TXT / EML) with no table the server can read, and no model to read the
         # prose: a file-level warning in review, never AI rows (T-R1-21)
@@ -377,6 +394,12 @@ async def process_file(ctx: Ctx, entry: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 # Cross-file steps
 # ---------------------------------------------------------------------------
+
+
+def board_marks(rendered: Rendered, analyses: list[SheetAnalysis]) -> str | None:
+    if not any(a.kind == "timetable_grid" for a in analyses):
+        return None
+    return BOARD_CSV if rendered.format == "csv" else BOARD_LOST.get(tuple(sorted(rendered.lost)))
 
 
 def _axis_slots(

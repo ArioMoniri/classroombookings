@@ -1,5 +1,5 @@
 // Source: shadcn/ui skeleton (style base-nova, https://ui.shadcn.com) — Licence: MIT
-// Modified: yes — fill-2 pulse (static under reduced motion), plus the loading rules of the design-system
+// Modified: yes — static fill-2 (motion audit T7: placeholders on a working surface do not pulse), plus the loading rules of the design-system
 // overhaul 2026-10-15 (review §2 "Loading states", motion pattern 12):
 //   1. `undefined` is "not loaded yet" and renders a glyph-sized skeleton — never 0 and never "—".
 //   2. One loading signal per region: a skeleton OR a busy label, not both.
@@ -13,7 +13,7 @@ function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="skeleton"
       aria-hidden
-      className={cn("animate-pulse rounded-lg bg-fill-2", className)}
+      className={cn("rounded-lg bg-fill-2", className)}
       {...props}
     />
   )
@@ -44,7 +44,7 @@ function LoadingValue<T>({
       <span data-slot="loading-value" data-loading="true" className={cn("inline-block align-baseline", className)}>
         <span
           aria-hidden
-          className="inline-block h-[0.85lh] translate-y-[0.1lh] animate-pulse rounded-sm bg-fill-2 align-baseline"
+          className="inline-block h-[0.85lh] translate-y-[0.1lh] rounded-sm bg-fill-2 align-baseline"
           style={{ width: `${chars}ch` }}
         />
         {loadingLabel ? <span className="sr-only">{loadingLabel}</span> : null}

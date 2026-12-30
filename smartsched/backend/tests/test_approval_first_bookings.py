@@ -210,14 +210,16 @@ async def test_reject_needs_a_reason_and_the_requester_gets_it_in_app_and_by_ema
     notes = (await c.get("/api/v1/me/notifications", headers=ayse)).json()
     (note,) = [n for n in notes if n["kind"] != "approval.submitted"]  # RF-11: her receipt (read) aside
     assert note["kind"] == "approval.rejected"
-    assert clean in note["body"] and "Cantan Kuzudizen" in note["body"] and "Oda uygun değil" in note["body"]
+    assert clean in note["body"] and "Cantan Kuzudizen" in note["body"] and "Derslik uygun değil" in note["body"]
     data = note["data"]
     assert data["decision"] == "rejected" and data["reason"] == clean and data["reason_code"] == "room_unavailable"
     assert data["decided_by"]["name"] == "Cantan Kuzudizen" and data["room"] == "A 102"
     assert data["dates"] == ["2026-02-19"] and [p["name"] for p in data["periods"]] == ["P1"]
     (mail,) = await _outbox(aid, "approval_rejected")
     assert mail.to_email == "ayse.yilmaz@uni.edu.tr"
-    assert clean in mail.body and "Cantan Kuzudizen" in mail.body and "19.02.2026" in mail.body and "P1" in mail.body
+    assert (
+        clean in mail.body and "Cantan Kuzudizen" in mail.body and "19.02.2026" in mail.body and "1. ders" in mail.body
+    )
     # a reason code alone is a reason (free text only required for "other")
     req2 = (await env.book(ayse, "A102", date(2026, 2, 26), "P1")).json()
     rq2 = await approvals_request_id(req2["id"])
@@ -392,6 +394,8 @@ def test_channel_registry_is_the_extension_point():
         "timetable.published",
         # P2 conflict resolver: one digest per owner (app.services.booking_conflicts)
         "booking.conflict_resolved",
+        # W3E-20: its owner hears that a published timetable took the room
+        "booking.displaced",
         # P19-T2 "Tercih ekle" decisions (app.services.teacher_preferences.decide)
         "preference.accepted",
         "preference.rejected",
@@ -406,6 +410,8 @@ def test_channel_registry_is_the_extension_point():
         "series.created",
         "series.changed",
         "approval.submitted",
+        # W3E-23: the waiting list (app.services.booking_waits, tests/test_rm_l2546_waits.py)
+        "waitlist.offer",
     }
     # security and legal notices are mandatory: not switchable, so not in the preferences list (emails.md §8)
     assert {"calendar.consent", "new_device.sign_in"} <= set(nd.MANDATORY) and not set(nd.MANDATORY) & set(nd.EVENTS)

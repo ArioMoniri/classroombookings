@@ -3,8 +3,9 @@
  * filter shows, the verdict of a metric (better / worse / same / neutral, always as words + a glyph, never colour
  * alone) and the number formats.
  */
-import type { ChangeKind, ClassItem, CompareData, Metric } from "@/lib/api/analytics";
+import type { ChangeKind, ClassItem, CompareData, Metric, Place } from "@/lib/api/analytics";
 import type { ScheduleRun } from "@/lib/api/schemas";
+import { weekList } from "@/lib/i18n/turkish";
 
 export type ClassFilter = "moved" | "only_in_a" | "only_in_b";
 export const CLASS_FILTERS: readonly ClassFilter[] = ["moved", "only_in_a", "only_in_b"];
@@ -29,6 +30,18 @@ export function classRows(data: CompareData | undefined, filter: ClassFilter, ch
       return fold(hay).includes(q);
     })
     .map((r) => ({ ...r, bucket: filter }));
+}
+
+/** What the weekday and the hours of a cell leave out, for both sides of a row that differs in it (#190): the date of an
+ * exam, the weeks of a class. "" when the two plans agree. */
+export function whenDetail(p: Place, other: Place | null, exam: boolean, lang: "tr" | "en"): string {
+  if (!other) return "";
+  if (exam && p.dates?.length && other.dates?.length) {
+    const fmt = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long", timeZone: "UTC" });
+    return p.dates.join() === other.dates.join() ? "" : p.dates.map((d) => fmt.format(new Date(d))).join(", ");
+  }
+  const key = (x: Place) => [...x.weeks].sort((a, b) => a - b).join();
+  return key(p) === key(other) ? "" : weekList(p.weeks, lang);
 }
 
 export type Verdict = "better" | "worse" | "same" | "neutral" | "na" | "incomparable";

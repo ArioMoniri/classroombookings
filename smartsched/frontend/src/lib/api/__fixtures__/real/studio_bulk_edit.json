@@ -1,0 +1,78 @@
+{
+ "results": [
+  {
+   "id": 1,
+   "ok": true,
+   "errors": [],
+   "changed": [
+    "enrolment"
+   ],
+   "warnings": []
+  }
+ ],
+ "updated": 1,
+ "failed": 0,
+ "rows": [
+  {
+   "id": 1,
+   "kind": "COURSE",
+   "section_id": 1,
+   "course_code": "MAT 112",
+   "course_name": "Kalkülüs II",
+   "section_label": "1",
+   "program_id": 1,
+   "program_name": "Bilgisayar Mühendisliği (İngilizce)",
+   "faculty_id": 1,
+   "faculty_name": "Mühendislik ve Doğa Bilimleri Fakültesi",
+   "is_evening": false,
+   "class_year": 1,
+   "class_years": [
+    1
+   ],
+   "day": 4,
+   "days": [
+    4
+   ],
+   "start_period": 7,
+   "end_period": 9,
+   "duration_periods": null,
+   "time_label": "13:30-15:50",
+   "date": null,
+   "weeks": [
+    1
+   ],
+   "enrolment": 45,
+   "mode": "F2F",
+   "needs_room": true,
+   "flexible_day": false,
+   "requested_room_ids": [],
+   "requested_room_codes": [],
+   "requested_building": null,
+   "requested_tags": [],
+   "definitive_room_ids": [
+    13
+   ],
+   "definitive_room_codes": [
+    "A 204"
+   ],
+   "requested_room_count": null,
+   "requested_venue_text": null,
+   "status": "LOCKED",
+   "locked": true,
+   "instructors": [
+    "E. E. K."
+   ],
+   "included": true,
+   "schedulable": true,
+   "pinned": false,
+   "changed_fields": [
+    {
+     "field": "enrolment",
+     "imported": 180,
+     "current": 45
+    }
+   ],
+   "rule_ids": []
+  }
+ ]
+}

@@ -16,6 +16,7 @@ import type { Preset, PresetApply } from "@/lib/api/studio-schemas";
 import { useI18n } from "@/lib/i18n/provider";
 import { formatDate } from "@/lib/time";
 import { fallbackSentence, plainRuleText } from "./rule-helpers";
+import { renumber, restoreDraft } from "./studio-history";
 import { localFromDraft } from "./studio-reducer";
 import { useStudio } from "./studio-context";
 
@@ -68,7 +69,7 @@ export function PresetMenu({ className, compact }: { className?: string; compact
 
 function ApplyPresetDialog({ preset, onClose }: { preset: Preset | null; onClose: () => void }) {
   const { t, locale } = useI18n();
-  const { termId, kind, meta, sentence, dispatch, store, refresh, flush } = useStudio();
+  const { termId, kind, meta, sentence, dispatch, store, refresh, flush, record } = useStudio();
   const qc = useQueryClient();
   const [diff, setDiff] = useState<PresetApply | null>(null);
   const [loadedFor, setLoadedFor] = useState<number | null>(null);
@@ -101,19 +102,11 @@ function ApplyPresetDialog({ preset, onClose }: { preset: Preset | null; onClose
       }
       await refresh();
       const after = res.draft ? localFromDraft(res.draft) : null;
-      store.getState().record({
-        label: t("studio.preset.applied", { name: preset.name }),
-        undo: async () => {
-          await Promise.all(res.created.map((id) => api.constraints.remove(id)));
-          dispatch({ type: "setExcluded", ids: before.excluded });
-          for (const id of Object.keys(store.getState().studio.local.rule_overrides)) dispatch({ type: "setOverride", ruleId: Number(id), override: before.rule_overrides[id] ?? null });
-          const off = new Set(before.disabled_rule_ids);
-          for (const id of store.getState().studio.local.disabled_rule_ids) if (!off.has(id)) dispatch({ type: "setRuleInPlay", ruleId: id, inPlay: true });
-          await refresh();
-        },
+      const undo = [{ type: "dropRules" as const, ids: res.created }, ...restoreDraft(before, after ?? before)];
+      record(t("studio.preset.applied", { name: preset.name }), undo, null, {
         redo: async () => {
           if (after) dispatch({ type: "setExcluded", ids: after.excluded });
-          await api.presets.apply(preset.id, termId, false);
+          renumber(store, res.created, (await api.presets.apply(preset.id, termId, false)).created);
           await refresh();
         },
       });

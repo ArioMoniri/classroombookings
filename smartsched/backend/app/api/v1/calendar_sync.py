@@ -18,10 +18,11 @@ from sqlalchemy import func, select
 
 from app.api.deps import DB, CurrentAccess, require_permission
 from app.core import throttle
+from app.core.error_texts import refusal
 from app.importers import normalize as n
 from app.models import AuditEvent, CalendarConnection, CalendarSyncJob, User
 from app.models.base import utcnow
-from app.services import audit, kvkk
+from app.services import audit, department_merge, kvkk
 from app.services import calendar_classes as cc
 from app.services import calendar_connectors as conn_svc
 from app.services import calendar_feeds as feeds
@@ -244,7 +245,7 @@ async def feed_room(token: str, room_id: int, request: Request, db: DB) -> Respo
 
 @router.get("/feeds/{token}/department/{department_id}.ics")
 async def feed_department(token: str, department_id: int, request: Request, db: DB) -> Response:
-    return await serve_feed(request, db, token, "department", department_id)
+    return await serve_feed(request, db, token, "department", await department_merge.current_id(db, department_id))
 
 
 @router.get("/feeds/{token}/room-group/{group_id}.ics")
@@ -261,6 +262,7 @@ async def feed_my_classes(token: str, request: Request, db: DB) -> Response:
 @router.get("/feeds/{token}/department-classes/{department_id}.ics")
 async def feed_department_classes(token: str, department_id: int, request: Request, db: DB) -> Response:
     """CAL-03 "Bölümümün dersleri": a department's published classes (the department rule on every poll)."""
+    department_id = await department_merge.current_id(db, department_id)  # subscribed before a merge (#359)
     return await serve_feed(request, db, token, "department_classes", department_id)
 
 
@@ -561,7 +563,9 @@ async def list_calendars(provider: str, db: DB, access: CurrentAccess) -> list[d
         out = await conn_svc.list_calendars(db, row)
     except conn_svc.ProviderError as exc:
         await db.commit()
-        raise HTTPException(502, f"{_provider(provider).label}: {exc.public}") from exc
+        label = _provider(provider).label
+        tr = f"{label} yanıt vermedi. Biraz sonra yeniden deneyin ya da takviminizi yeniden bağlayın."
+        raise refusal(502, f"{label}: {exc.public}", tr) from exc
     await db.commit()
     return out
 

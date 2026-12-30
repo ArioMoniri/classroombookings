@@ -528,7 +528,7 @@ Precondition: full stack; `limited.admin` created in case 2; SMTP sink.
 |---|---|---|---|---|
 | R11-USR-1 | effect of a booking policy | After ADM-3's quiet-hours policy (no bookings after P9 for TEACHER), tries A 202 `D1` P10 | Cell explains the policy ("Rezervasyon kuralı"); `policy-why` wording reaches the user | M-11 |
 | R11-USR-2 | effect of a blackout | After ADM-3's blackout on `D2`, opens `D2` | Day closed with the reason; next-day link | M-05 `grid-closed-day-next` |
-| R11-USR-3 | effect of the slot display (feature 55) | After ADM-5 switches to 30-min blocks, opens `/bookings` | Time blocks drawn on the period rows; booking still per period; `/bookings` › Görünüm lets the user switch back for themself | M-08, M-03 |
+| R11-USR-3 | effect of the slot display (feature 55) | After ADM-5 switches to 30-min blocks, opens `/bookings` | Time blocks drawn on the period rows; booking still per period. The unit is the administrator's setting and has no personal switch (`docs/design/v3/slot-display.md` §3: only density and default view are personal, because the shortest length is counted in the unit) | M-08, M-03 |
 | R11-USR-4 | role change revokes tokens (feature 34) | ADM changes USR's role (ADM-1) while USR is signed in | USR's next request → 401 and a clean redirect to login with a sentence (`login-session-notice`) | – |
 | R11-USR-5 | new room visible | After ADM creates **Z 999** (ADM-2), searches it in find-room and the room list | Appears with its features; bookable | – |
 | R11-USR-6 | new feature usable | After ADM adds the typed feature "Akıllı tahta" to A 105, filters by it | A 105 found; the reason names the feature | M-04 |
@@ -675,7 +675,7 @@ Every primary action of this round runs with the 2.5 s API delay (§0.2); the ex
 |---|---|---|---|---|
 | R14-ADM-1 | exam capacity on rooms | `/admin/rooms`: sets exam capacity of **A 105** to 25 (seats 60), of **Z 999** to 20 | Saved (`room-exam-capacity`); room cards show both numbers | M-10 |
 | R14-ADM-2 | exam rooms policy | `/admin/booking-rules` exam section: exam weeks of 2026-FINAL, buffer 1 period, rooms A 105 + Z 999, slots | Saved; `exam-freed` shows what becomes free | M-04 |
-| R14-ADM-3 | exam run capacity | Studio scope **2026-FINAL** exam period: generate; read unplaced exams | Exams over exam capacity are unplaced with the reason "sınav kapasitesi"; **exams never move** afterwards (a move on an exam chip is refused) | M-07 |
+| R14-ADM-3 | exam run capacity | Studio scope **2026-FINAL** exam period: generate; read unplaced exams | Exams over exam capacity are unplaced with the reason "sınav kapasitesi"; the planner never moves an exam by itself; by hand another day or hour is refused unless an administrator forces it with a reason, and changing only its room works | M-07 |
 | R14-ADM-4 | A-08 hints | `/classes?kind=exams&q=PTL252` and `MBG224` inspector | Room hints parsed as requested rooms, not as definitive; `notes-unparsed` lists what was not understood | M-07 |
 | R14-ADM-5 | slow publish | Publish the exam run under delay; press "Yayınla" twice | One publish; busy label; second press ignored; `run-published-check` | M-05 |
 | R14-ADM-6 | BME 102 capacity | Inspector of BME 102 §1 in `B0`: 150 + 25 in A 204 | Inspector fit (`inspector-fit`) uses the **joint** total (175) against A 204's seats; or the report notes the sibling sum is missing (links to R13-ADM-3) | – |

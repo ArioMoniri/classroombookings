@@ -5,7 +5,7 @@
  * timetable week to each date (paint with a week, or apply one week to the whole term).
  * Phones (< 640 px; dense grids on phones 2026-10-16): the month calendars drop the week-number column so each day
  * is a >= 44 px cell (MOBILE.md M-02), painting is by tap (the page still scrolls under a finger: no touch-none,
- * no drag strokes) and a "Gün / Hafta / Aralık" mode replaces the week-number button and Shift+click.
+ * no drag strokes; tablets too, L2378) and a "Gün / Hafta / Aralık" mode replaces the week-number button and Shift+click.
  */
 import { Brush, Eraser, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useReducer, useState, type KeyboardEvent, type PointerEvent } from "react";
@@ -26,16 +26,20 @@ import {
   type TimetableWeek,
 } from "@/lib/api/crbs";
 import { useI18n } from "@/lib/i18n/provider";
+import { holidayLine } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 import { formatPattern, addDays } from "@/components/bookings/date-format";
 import { useBookingFormat } from "@/components/bookings/use-booking-format";
 import { Alert, ConfirmDialog, FieldRow, Loading, PageTitle, SectionTitle, SelectField } from "./kit";
 import { useErrorToast } from "./admin-gate";
 import { changeCount, changes, initialPainter, monthsBetween, painterReducer, type Brush as BrushValue } from "./date-painter";
+import { todayIso } from "@/components/timetable/model/dates";
+import { defaultTerm } from "./default-term";
 import { DeleteSessionDialog, SessionDialog } from "./session-forms";
 import { BareButton } from "@/components/shell/bare-button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
+import { COARSE_POINTER, useMediaQuery } from "@/components/ui/use-media-query";
 
 /** Phone tap modes: one date, its Monday–Sunday week, or the dates between two taps (Shift+click on desktop). */
 export type TapMode = "day" | "week" | "range";
@@ -47,7 +51,7 @@ export function SessionsAdmin() {
   const fmt = useBookingFormat();
   const sessions = useSessions();
   const [pick, setPick] = useState<number | null>(null);
-  const current = sessions.data?.find((s) => s.term_id === pick) ?? sessions.data?.find((s) => s.is_selectable) ?? sessions.data?.[0];
+  const current = sessions.data?.find((s) => s.term_id === pick) ?? defaultTerm(sessions.data, todayIso());
   // CRBS Sessions::add / edit / delete (UI gap audit #3)
   const [editing, setEditing] = useState<Session | "new" | null>(null);
   const [deleting, setDeleting] = useState<Session | null>(null);
@@ -200,6 +204,8 @@ export function DatePainter({ session }: { session: Session }) {
   const pending = changeCount(state);
   const weekdays = useMemo(() => Array.from({ length: 7 }, (_, i) => formatPattern(addDays("2026-02-16", i), "EEE", locale)), [locale]);
   const phone = useIsPhone();
+  // a finger scrolls the page: a tablet paints by tap like a phone, only a mouse paints by dragging (L2378)
+  const touch = useMediaQuery(COARSE_POINTER) || phone;
   const [mode, setMode] = useState<TapMode>("day");
   const [anchor, setAnchor] = useState<string | null>(null);
   const tap = (date: string, monday: string) => {
@@ -271,7 +277,7 @@ export function DatePainter({ session }: { session: Session }) {
           </Button>
         </div>
       )}
-      {phone && (weeks.data ?? []).length ? (
+      {touch && (weeks.data ?? []).length ? (
         <SegmentedControl
           fill
           semantics="radiogroup"
@@ -290,9 +296,9 @@ export function DatePainter({ session }: { session: Session }) {
         />
       ) : null}
       <p className="type-footnote text-label-3" aria-live="polite" data-testid="painter-howto">
-        {phone ? (anchor ? t("crbs.painter.rangeHint", { date: fmt.short(anchor) }) : t("crbs.painter.howtoPhone")) : t("crbs.painter.howto")}
+        {touch ? (anchor ? t("crbs.painter.rangeHint", { date: fmt.short(anchor) }) : t("crbs.painter.howtoPhone")) : t("crbs.painter.howto")}
       </p>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" onPointerMove={phone ? undefined : onMove} data-testid="painter">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" onPointerMove={touch ? undefined : onMove} data-testid="painter">
         {months.map((m) => (
           <Card key={m.key} variant="plain" className="gap-1 px-3 py-3 max-sm:px-2">
             <p className="type-headline text-label-1">{formatPattern(`${m.key}-01`, "MMMM yyyy", locale)}</p>
@@ -324,8 +330,8 @@ export function DatePainter({ session }: { session: Session }) {
                         <BareButton
                           data-paint-day={d}
                           data-anchor={anchor === d ? "true" : undefined}
-                          aria-label={[d, w ? w.name : t("crbs.painter.noWeek"), di?.holiday ? t("crbs.picker.holiday", { name: di.holiday }) : null, changed ? t("crbs.painter.changed") : null].filter(Boolean).join(", ")}
-                          {...(phone
+                          aria-label={[d, w ? w.name : t("crbs.painter.noWeek"), di?.holiday ? holidayLine(di.holiday, t) : null, changed ? t("crbs.painter.changed") : null].filter(Boolean).join(", ")}
+                          {...(touch
                             ? { onClick: () => tap(d, wk.monday) }
                             : {
                                 onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
@@ -340,7 +346,7 @@ export function DatePainter({ session }: { session: Session }) {
                                   }
                                 },
                               })}
-                          className={cn("relative flex h-(--control-h-md) w-full items-center justify-center rounded-md type-caption tabular-nums select-none", !phone && "touch-none", !w && "bg-fill-3 text-label-2", changed && "inset-ring-[1.5px] inset-ring-(--label-1)", anchor === d && "outline-2 outline-offset-1 outline-(--accent)", di?.holiday && "line-through")}
+                          className={cn("relative flex h-(--control-h-md) w-full items-center justify-center rounded-md type-caption tabular-nums select-none", !touch && "touch-none", !w && "bg-fill-3 text-label-2", changed && "inset-ring-[1.5px] inset-ring-(--label-1)", anchor === d && "outline-2 outline-offset-1 outline-(--accent)", di?.holiday && "line-through")}
                           style={w ? { background: w.bgcol, color: w.fgcol } : undefined}
                         >
                           {Number(d.slice(8))}

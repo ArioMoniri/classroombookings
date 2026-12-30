@@ -32,6 +32,7 @@ from tests.test_channels_support import (
     link_telegram,
     net,  # noqa: F401
 )
+from tests.transfer_support import ENTRY
 
 ADMIN = "/api/v1/channels/admin"
 ME = "/api/v1/me/channels"
@@ -98,6 +99,15 @@ async def test_every_channel_is_off_until_an_admin_configures_it_and_the_kvkk_of
     assert signoff["by"] and signoff["by_user_id"] and signoff["at"] and signoff["legal_basis"] == LEGAL
     assert signoff["officer"] == OFFICER and signoff["channel"] == "telegram"
     assert [c["kind"] for c in (await client.get(ME, headers=ayse)).json()["available"]] == ["telegram"]
+    # an entry of the transfer register with a gap stops the channel, and the answer names the gap
+    r = await client.put(f"{ADMIN}/telegram", json={"transfer": {**ENTRY, "zdr": None}}, headers=admin)
+    assert r.json()["enabled"] is False and r.json()["missing"] == ["transfer"], r.text
+    assert r.json()["transfer_missing"] == ["zdr"]
+    assert (await client.post(f"{ME}/telegram/link", headers=ayse)).status_code == 409
+    r = await client.put(f"{ADMIN}/telegram", json={"transfer": ENTRY}, headers=admin)
+    assert r.json()["enabled"] is True and r.json()["transfer"]["recorded_by"], r.text
+    r = await client.put(f"{ADMIN}/telegram", json={"transfer": {"kvkk_mechanism": "x"}}, headers=admin)
+    assert r.status_code == 422, r.text
     # withdrawing the sign-off switches the channel off again
     r = await client.put(f"{ADMIN}/telegram", json={"kvkk_signoff": {"signed": False}}, headers=admin)
     assert r.status_code == 200 and r.json()["enabled"] is False

@@ -47,7 +47,16 @@ api_router.include_router(studio.router)
 api_router.include_router(presets.router)
 
 # CRBS parity: users, roles, rooms and bookings (docs/CRBS_PARITY.md)
-from app.api.v1 import booking_admin, bookings, departments, holidays, org, roles, room_admin  # noqa: E402
+from app.api.v1 import (  # noqa: E402
+    booking_admin,
+    booking_waits,
+    bookings,
+    departments,
+    holidays,
+    org,
+    roles,
+    room_admin,
+)
 
 for r in (
     roles.router,
@@ -55,6 +64,7 @@ for r in (
     holidays.router,
     room_admin.router,
     booking_admin.router,
+    booking_waits.router,  # before /bookings/{booking_id}
     bookings.router,
     bookings.ics_router,
     org.router,
@@ -66,6 +76,11 @@ for r in (
 from app.api.v1 import period_grid  # noqa: E402
 
 api_router.include_router(period_grid.router)
+
+# signed links of e-mails (stop these e-mails, one booking as .ics); no sign-in
+from app.api.v1 import mail_links  # noqa: E402
+
+api_router.include_router(mail_links.router)
 
 # planner-facing data-conflict report of a run (GET /runs/{id}/data-issues)
 from app.api.v1 import data_issues  # noqa: E402
@@ -148,6 +163,11 @@ api_router.include_router(analytics.router)
 from app.api.v1 import booking_policies as booking_policies_api  # noqa: E402
 
 api_router.include_router(booking_policies_api.router)
+
+# the room types a rule can name (#284)
+from app.api.v1 import room_types as room_types_api  # noqa: E402
+
+api_router.include_router(room_types_api.router)
 
 # booking enhancements wave 2: P2 conflict resolver after publishing (/bookings/conflicts/{run_id}/...)
 from app.api.v1 import booking_conflicts as booking_conflicts_api  # noqa: E402

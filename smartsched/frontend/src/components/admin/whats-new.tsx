@@ -1,7 +1,7 @@
 "use client";
 /**
- * "What's new" (CRBS `Changelog` library + `Dashboard::changelog_status`): entries parsed from the backend
- * CHANGELOG.md with a per-user unread flag. `WhatsNewIndicator` is a self-contained header button (dot when
+ * "What's new" (CRBS `Changelog` library + `Dashboard::changelog_status`): the releases the server keeps in Turkish
+ * and English (`app/whats_new/`, #269), without the lines this person has no permission for, with an unread flag. `WhatsNewIndicator` is a self-contained header button (dot when
  * unread, opens a sheet, marks as seen) that the shell can mount; `WhatsNewPanel` is the inline list.
  */
 import { Megaphone } from "lucide-react";
@@ -46,11 +46,11 @@ function Entries({ data }: { data: Changelog }) {
 
 export function WhatsNewPanel() {
   const { t, locale } = useI18n();
-  const q = useChangelog();
+  const q = useChangelog(locale);
   const seen = useCrbsMutation(() => crbs.org.changelogSeen(), [["crbs", "changelog"]]);
-  // T-R2-33 (R2-M-18): CHANGELOG.md is written in English. Outside the English UI the list sits in a closed
-  // <details lang="en"> behind a Turkish line, so no English sentence is on the Turkish screen until asked for.
-  const english = locale === "en";
+  // T-R2-33 (R2-M-18): a list that is not in the interface's language (an older server knows English only) sits in a
+  // closed <details lang="en"> behind a Turkish line, so no English sentence is on the screen until asked for.
+  const own = (q.data?.language ?? "en") === locale;
   // round 3: the EN scan read the closed <details>' text: the English list is not in the DOM until it is opened
   const [shown, setShown] = useState(false);
   return (
@@ -58,7 +58,7 @@ export function WhatsNewPanel() {
       {q.isLoading ? (
         <Loading />
       ) : q.data ? (
-        english ? (
+        own ? (
           <Entries data={q.data} />
         ) : (
           <details className="group/news" data-testid="news-english" onToggle={(e) => setShown(e.currentTarget.open)}>
@@ -91,13 +91,14 @@ export function WhatsNewPanel() {
 /** Header button for the shell: a dot while there is something new; opening it marks it as seen. */
 export function WhatsNewIndicator({ className }: { className?: string }) {
   const { t, locale } = useI18n();
-  const q = useChangelog();
+  const q = useChangelog(locale);
   const [open, setOpen] = useState(false);
   const seen = useCrbsMutation(() => crbs.org.changelogSeen(), [["crbs", "changelog"]]);
   // the shell mounts two indicators (mobile bar, desktop bar under Suspense); the later one would hydrate with the
   // changelog already cached and differ from the server HTML, so the cache-fed dot waits for hydration
   const hydrated = useHydrated();
   const unread = hydrated && !!q.data?.unread;
+  const own = (q.data?.language ?? "en") === locale;
   return (
     <>
       <IconButton
@@ -120,8 +121,8 @@ export function WhatsNewIndicator({ className }: { className?: string }) {
             <SheetTitle className="type-title-3">{t("crbs.news.title")}</SheetTitle>
           </SheetHeader>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
-            {locale === "en" ? null : <p className="pb-3 type-footnote text-label-3">{t("crbs.news.englishOnly")}</p>}
-            <div lang="en">{q.data ? <Entries data={q.data} /> : <Loading />}</div>
+            {q.data && !own ? <p className="pb-3 type-footnote text-label-3">{t("crbs.news.englishOnly")}</p> : null}
+            <div lang={own ? undefined : "en"}>{q.data ? <Entries data={q.data} /> : <Loading />}</div>
           </div>
         </SheetContent>
       </Sheet>

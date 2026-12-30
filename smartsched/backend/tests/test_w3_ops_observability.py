@@ -433,3 +433,24 @@ def test_dashboard_files_match_the_api_list():
         panel_ids = {p["id"] for p in files[d["uid"]]["panels"]}
         assert {p["id"] for p in d["panels"]} <= panel_ids, d["uid"]
         assert files[d["uid"]]["title"].startswith(d["title_tr"]), d["uid"]
+
+
+# ---- the backend container's own memory ------------------------------------------------------------------------------
+
+
+def test_container_memory_reads_its_own_cgroup(tmp_path) -> None:
+    v2 = tmp_path / "v2"
+    v2.mkdir()
+    (v2 / "memory.current").write_text("1000\n")
+    (v2 / "memory.stat").write_text("anon 700\ninactive_file 200\nactive_file 100\n")
+    (v2 / "memory.max").write_text("max\n")
+    assert obs.container_memory(str(v2)) == {"used": 800}  # no cap: no limit sample
+    (v2 / "memory.max").write_text("4096\n")
+    assert obs.container_memory(str(v2)) == {"used": 800, "limit": 4096}
+    v1 = tmp_path / "v1" / "memory"
+    v1.mkdir(parents=True)
+    (v1 / "memory.usage_in_bytes").write_text("5000\n")
+    (v1 / "memory.stat").write_text("inactive_file 1\ntotal_inactive_file 1500\n")
+    (v1 / "memory.limit_in_bytes").write_text("9223372036854771712\n")
+    assert obs.container_memory(str(tmp_path / "v1")) == {"used": 3500}
+    assert obs.container_memory(str(tmp_path / "none")) == {}

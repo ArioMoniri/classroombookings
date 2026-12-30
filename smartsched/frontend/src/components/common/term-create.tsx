@@ -11,6 +11,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
+import { useFieldRefusals } from "@/components/admin/field-refusals";
 import { Button } from "@/components/ui/button";
 import { BusyLabel } from "@/components/ui/busy-label";
 import { DateField } from "@/components/ui/date-field";
@@ -70,6 +71,7 @@ function CreateTermForm({ defaultKind, onCancel, onCreated }: { defaultKind: New
   const [end, setEnd] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const refused = useFieldRefusals({ code: `${ids}-code`, name: `${ids}-name` });
   const badDates = !!start && !!end && end < start;
   const ready = code.trim() !== "" && !!start && !!end && !badDates;
 
@@ -87,6 +89,7 @@ function CreateTermForm({ defaultKind, onCancel, onCreated }: { defaultKind: New
       toast.success(t("termCreate.created", { name: term.name }));
       onCreated(term);
     } catch (err) {
+      if (refused.take(err)) return;
       const e = crbsError(err);
       setError(e.status === 409 ? t("termCreate.codeTaken") : e.message || t("termCreate.failed"));
     } finally {
@@ -97,6 +100,7 @@ function CreateTermForm({ defaultKind, onCancel, onCreated }: { defaultKind: New
   return (
     <form
       className="flex flex-col gap-3"
+      onInput={refused.clear}
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
@@ -109,13 +113,21 @@ function CreateTermForm({ defaultKind, onCancel, onCreated }: { defaultKind: New
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1.5">
           <label htmlFor={`${ids}-code`} className="type-footnote font-medium text-label-2">{t("termCreate.code")}</label>
-          <Input id={`${ids}-code`} required maxLength={32} autoFocus placeholder="2027-BAHAR" value={code} onChange={(e) => setCode(e.target.value)} aria-describedby={`${ids}-code-hint`} data-testid="term-create-code" />
-          <p id={`${ids}-code-hint`} className="type-footnote text-label-3">{t("termCreate.codeHint")}</p>
+          <Input id={`${ids}-code`} required maxLength={32} autoFocus placeholder="2027-BAHAR" value={code} onChange={(e) => setCode(e.target.value)} aria-invalid={!!refused.at.code || undefined} aria-describedby={`${ids}-code-hint`} data-testid="term-create-code" />
+          {refused.at.code ? (
+            <p id={`${ids}-code-hint`} role="alert" className="type-footnote text-status-infeasible-fg">{refused.at.code}</p>
+          ) : (
+            <p id={`${ids}-code-hint`} className="type-footnote text-label-3">{t("termCreate.codeHint")}</p>
+          )}
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
           <label htmlFor={`${ids}-name`} className="type-footnote font-medium text-label-2">{t("termCreate.name")}</label>
-          <Input id={`${ids}-name`} maxLength={128} placeholder={code.trim() || t("termCreate.namePlaceholder")} value={name} onChange={(e) => setName(e.target.value)} aria-describedby={`${ids}-name-hint`} data-testid="term-create-name" />
-          <p id={`${ids}-name-hint`} className="type-footnote text-label-3">{t("termCreate.nameHint")}</p>
+          <Input id={`${ids}-name`} maxLength={128} placeholder={code.trim() || t("termCreate.namePlaceholder")} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!refused.at.name || undefined} aria-describedby={`${ids}-name-hint`} data-testid="term-create-name" />
+          {refused.at.name ? (
+            <p id={`${ids}-name-hint`} role="alert" className="type-footnote text-status-infeasible-fg">{refused.at.name}</p>
+          ) : (
+            <p id={`${ids}-name-hint`} className="type-footnote text-label-3">{t("termCreate.nameHint")}</p>
+          )}
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
@@ -139,7 +151,8 @@ function CreateTermForm({ defaultKind, onCancel, onCreated }: { defaultKind: New
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
           <label htmlFor={`${ids}-end`} className="type-footnote font-medium text-label-2">{t("termCreate.end")}</label>
-          <DateField id={`${ids}-end`} required min={start || undefined} value={end} onChange={setEnd} aria-describedby={badDates ? `${ids}-dates` : undefined} data-testid="term-create-end" />
+          {/* no `min`: DateField would refuse an earlier day in silence and `badDates` would never see it (#243) */}
+          <DateField id={`${ids}-end`} required openAt={start || undefined} invalid={badDates} value={end} onChange={setEnd} aria-describedby={badDates ? `${ids}-dates` : undefined} data-testid="term-create-end" />
         </div>
       </div>
       {badDates ? <p id={`${ids}-dates`} role="alert" className="type-footnote text-status-infeasible-fg">{t("termCreate.endBeforeStart")}</p> : null}

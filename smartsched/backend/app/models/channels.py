@@ -44,6 +44,8 @@ class NotifyChannelConfig(Base):
     kvkk_signoff: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     #: WhatsApp Web bridge only: the administrator acknowledged the terms-of-service / ban risk (who, when)
     risk_ack: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    #: the channel's entry in the cross-border transfer register (services/transfer_register.py)
+    transfer: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 

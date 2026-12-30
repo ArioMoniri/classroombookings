@@ -242,7 +242,7 @@ async def test_template_overrides_preview_and_test_send(client, sink) -> None:  
     lst = (await client.get("/api/v1/mail/templates", headers=h)).json()
     rej = next(t for t in lst if t["kind"] == "approval_rejected")
     assert (
-        rej["shipped"]["tr"]["subject"].startswith("Oda talebiniz reddedildi")
+        rej["shipped"]["tr"]["subject"].startswith("Derslik talebiniz reddedildi")
         and rej["overrides"]["tr"]["subject"] is None
     )
     assert "reason" in rej["placeholders"]

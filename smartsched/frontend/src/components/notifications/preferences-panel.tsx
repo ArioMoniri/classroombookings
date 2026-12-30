@@ -14,22 +14,27 @@
  *   disabled, with "Kanal kapalı".
  * - Events only an approver receives (`approval.requested`, approvals.decide) or only a room's designated owner
  *   receives (`room_owner.*`) are hidden from accounts that cannot receive them (T-R1-05): a teacher's panel has
- *   no "Onayımı bekleyen yeni oda talepleri" row.
+ *   no "Onayımı bekleyen yeni derslik talepleri" row.
+ * - "Özet": one row with one choice (kapalı, her gün, haftada bir).
+ * - "Sessiz saatler": one switch and two times; saved like the switches.
+ * - On a phone both are one 44 px line with the current value; a tap opens the setting (the card stays short).
  * - Each switch saves at once (a partial PUT) and confirms with a toast; a failure puts the switch back and says so.
  *
  * Exported for the profile screen (the identity frontend mounts it): `<NotificationPreferencesPanel />`.
  */
 import { BellRing, ChevronDown } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
 import { BELOW_MD, useMediaQuery } from "@/components/ui/use-media-query";
 import { usePermissions } from "@/lib/api/shell-extra";
-import { useNotificationPrefs, useSaveNotificationPrefs, type ChannelPref, type EventPref, type NotificationPrefsIn } from "@/lib/api/approval-first";
+import { useNotificationPrefs, useSaveNotificationPrefs, type ChannelPref, type Digest, type EventPref, type NotificationPrefsIn, type QuietHours } from "@/lib/api/approval-first";
 import { errorText, wave1Error } from "@/lib/api/wave1";
 import { pairLang, type MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
@@ -53,7 +58,7 @@ const GROUP_KEY: Record<EventGroup, MessageKey> = {
  *  `timetable.*`, and `preference.*`: an academician's timetable wish accepted or rejected). */
 export function eventGroup(event: string): EventGroup {
   if (event.startsWith("approval.")) return "approvals";
-  if (event.startsWith("booking.") || event.startsWith("room_owner.")) return "bookings";
+  if (event.startsWith("booking.") || event.startsWith("room_owner.") || event.startsWith("waitlist.")) return "bookings";
   if (event.startsWith("timetable.") || event.startsWith("preference.")) return "timetable";
   return "other";
 }
@@ -173,6 +178,21 @@ export function NotificationPreferencesPanel({ className }: { className?: string
               <Unreachable channels={unreachable} label={label} />
             </section>
 
+            {data.digest || data.quiet ? (
+              <div className={cn("flex flex-col", phone ? "gap-2" : "gap-5")}>
+                {data.digest ? (
+                  <PhoneLine phone={phone} title={t("notifications.prefs.digest")} value={t(DIGESTS.find((d) => d.value === data.digest)!.key)} testId="prefs-line-digest">
+                    <DigestRow digest={data.digest} titleHidden={phone} />
+                  </PhoneLine>
+                ) : null}
+                {data.quiet ? (
+                  <PhoneLine phone={phone} title={t("notifications.prefs.quiet")} value={data.quiet.enabled ? `${data.quiet.start}–${data.quiet.end}` : t("notifications.prefs.digestOff")} testId="prefs-line-quiet">
+                    <QuietHoursSection key={`${data.quiet.start}-${data.quiet.end}`} quiet={data.quiet} titleHidden={phone} />
+                  </PhoneLine>
+                ) : null}
+              </div>
+            ) : null}
+
             {reachable.length ? (
               <section aria-labelledby="prefs-events" className="flex flex-col gap-2">
                 <h3 id="prefs-events" className="type-headline text-label-1">
@@ -273,6 +293,118 @@ export function NotificationPreferencesPanel({ className }: { className?: string
         ) : null}
       </CardContent>
     </Card>
+  );
+}
+
+/** Below md a setting that is rarely changed is one line with its current value; wider, it is simply there. */
+function PhoneLine({ phone, title, value, testId, children }: { phone: boolean; title: string; value: string; testId: string; children: ReactNode }) {
+  // a closed line has no hidden controls in the page
+  const [open, setOpen] = useState(false);
+  if (!phone) return children;
+  return (
+    <details className="group/line overflow-hidden rounded-xl bg-fill-3" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-testid={testId}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) [&::-webkit-details-marker]:hidden">
+        <ChevronDown className="size-4 shrink-0 -rotate-90 text-label-3 transition-transform duration-(--dur-fast) group-open/line:rotate-0" aria-hidden />
+        <span className="flex-1 type-callout font-medium text-label-1">{title}</span>
+        <span className="type-footnote text-label-2 tabular-nums">{value}</span>
+      </summary>
+      {open ? <div className="px-3 pb-3">{children}</div> : null}
+    </details>
+  );
+}
+
+const DIGESTS: { value: Digest; key: MessageKey }[] = [
+  { value: "off", key: "notifications.prefs.digestOff" },
+  { value: "daily", key: "notifications.prefs.digestDaily" },
+  { value: "weekly", key: "notifications.prefs.digestWeekly" },
+];
+
+/** "Özet": one summary of the day or the week, in the app and by e-mail; off unless the person asks for it. */
+function DigestRow({ digest, titleHidden }: { digest: Digest; /** the line above already names it */ titleHidden: boolean }) {
+  const { t, locale } = useI18n();
+  const save = useSaveNotificationPrefs();
+  return (
+    <section className={cn("flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2", !titleHidden && "rounded-xl bg-fill-3 px-3 py-2")} data-testid="prefs-digest">
+      <label htmlFor="pref-digest" className="min-w-40 flex-1 cursor-pointer">
+        <span className={titleHidden ? "sr-only" : "block type-callout font-medium text-label-1"}>{t("notifications.prefs.digest")}</span>
+        <span className="block type-footnote text-label-2">{t("notifications.prefs.digestHint")}</span>
+      </label>
+      <NativeSelect
+        id="pref-digest"
+        className="w-auto"
+        value={(save.isPending ? save.variables?.digest : null) ?? digest}
+        onChange={(e) =>
+          save.mutate(
+            { digest: e.target.value as Digest },
+            {
+              onSuccess: () => toast.success(t("notifications.prefs.saved")),
+              onError: (err) => toast.error(errorText(wave1Error(err), locale) || t("notifications.prefs.failed")),
+            },
+          )
+        }
+        data-testid="pref-digest"
+      >
+        {DIGESTS.map((d) => (
+          <option key={d.value} value={d.value}>
+            {t(d.key)}
+          </option>
+        ))}
+      </NativeSelect>
+    </section>
+  );
+}
+
+/** "Sessiz saatler": e-mail and linked addresses wait until the end; the app and urgent messages do not. */
+function QuietHoursSection({ quiet, titleHidden }: { quiet: QuietHours; titleHidden: boolean }) {
+  const { t, locale } = useI18n();
+  const save = useSaveNotificationPrefs();
+  const [times, setTimes] = useState({ start: quiet.start, end: quiet.end });
+  const [error, setError] = useState<string | null>(null);
+  const on = save.isPending ? (save.variables?.quiet?.enabled ?? quiet.enabled) : quiet.enabled;
+  const put = (body: Partial<QuietHours>) => {
+    setError(null);
+    save.mutate(
+      { quiet: body },
+      {
+        onSuccess: () => toast.success(t("notifications.prefs.saved")),
+        onError: (e) => setError(errorText(wave1Error(e), locale) || t("notifications.prefs.failed")),
+      },
+    );
+  };
+  // saved when the field is left, so a half-typed time is never sent
+  const commit = () => {
+    if (times.start && times.end && (times.start !== quiet.start || times.end !== quiet.end)) put(times);
+  };
+  return (
+    <section aria-labelledby="prefs-quiet" className="flex flex-col gap-1" data-testid="prefs-quiet">
+      <h3 id="prefs-quiet" className={titleHidden ? "sr-only" : "type-headline text-label-1"}>
+        {t("notifications.prefs.quiet")}
+      </h3>
+      <p className="type-footnote text-label-2">{t("notifications.prefs.quietHint")}</p>
+      <div className={titleHidden ? undefined : "mt-1 rounded-xl bg-fill-3 px-3 py-2"}>
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <label htmlFor="pref-quiet" className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center type-callout font-medium text-label-1">
+            {t("notifications.prefs.quietOn")}
+          </label>
+          <Switch id="pref-quiet" checked={on} onCheckedChange={(v) => put({ enabled: v })} data-testid="pref-quiet" />
+        </div>
+        {on ? (
+          <div className="flex flex-wrap gap-3 pb-1">
+            {(["start", "end"] as const).map((k) => (
+              <label key={k} className="flex min-w-32 flex-1 flex-col gap-1 type-footnote font-medium text-label-2">
+                {t(k === "start" ? "notifications.prefs.quietStart" : "notifications.prefs.quietEnd")}
+                <Input type="time" value={times[k]} onChange={(e) => setTimes((x) => ({ ...x, [k]: e.target.value }))} onBlur={commit} className="pointer-coarse:h-11" data-testid={`pref-quiet-${k}`} />
+              </label>
+            ))}
+          </div>
+        ) : null}
+        {error ? (
+          <p role="alert" className="type-footnote text-status-infeasible-fg">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </section>
   );
 }
 

@@ -7,15 +7,15 @@ import { KeyboardClearance } from "@/components/ui/keyboard-clearance";
 import { AlertTriangle } from "lucide-react";
 import { useOrgPublic } from "@/lib/api/crbs";
 import { NoAccess } from "@/components/admin/kit";
-import { onUnauthorized } from "@/lib/api/client";
 import { hasPermission, useMeFull } from "@/lib/api/shell-extra";
 import { useI18n } from "@/lib/i18n/provider";
 import { useHydrated } from "@/lib/use-hydrated";
+import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui";
 import { useAccentPreference } from "./appearance";
 import { MobileDrawer } from "./mobile-drawer";
 import { Sidebar } from "./sidebar";
-import { TabBar } from "./tab-bar";
+import { hasOwnBottomBar, TabBar } from "./tab-bar";
 import { MobileTopBar, TopBar } from "./top-bar";
 import { homeHref, planningRequirement, queryDependentRoute } from "./nav-config";
 import { useGlobalShortcuts } from "./use-global-shortcuts";
@@ -23,10 +23,11 @@ import { useWorkspaceStore, useWorkspaceUser } from "./workspace";
 import { useProfileLanguage } from "@/components/bookings/use-booking-format";
 import { HelperRoot } from "@/components/helper/helper-root";
 import { PageFileTarget } from "@/components/helper/page-file-target";
-import { clearHelperFileSession } from "@/components/helper/file-session";
+import { SessionEnd, UnsentText } from "./session-end";
 import { PeriodGridGate } from "./period-grid-gate";
 import { WelcomeSettle } from "./welcome-settle";
 // F-CH-1: palette, shortcuts, welcome guide and privacy gate in their own chunks (lazy-shell.tsx)
+import { SettingsLanding } from "@/components/settings/settings-landing";
 import { LazyCommandPalette, LazyPrivacyNoticeGate, LazyShortcutsSheet, LazyWelcomeHomeCardSlot, LazyWelcomePageSlot, LazyWelcomeProvider } from "./lazy-shell";
 
 function OfflineBanner() {
@@ -102,25 +103,6 @@ function UserSync() {
   const pathname = usePathname();
   const mustChange = mustChangePassword(me);
   useEffect(() => {
-    // a 401 anywhere = the session is gone (expired, revoked by a password change, signed out elsewhere):
-    // clear the cookie and go to the login page once, with a notice, instead of rendering empty lists
-    let leaving = false;
-    return onUnauthorized(() => {
-      if (leaving) return;
-      leaving = true;
-      const next = `${window.location.pathname}${window.location.search}`;
-      // KVKK (HB-23 review, condition 10): no file hand-over (token + name) survives into the next session
-      void clearHelperFileSession()
-        .catch(() => undefined)
-        .then(() => fetch("/api/auth/logout", { method: "POST" }))
-        .catch(() => undefined)
-        .finally(() => {
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops every cached query of the dead session
-          window.location.assign(`/login?next=${encodeURIComponent(next)}&reason=expired`);
-        });
-    });
-  }, []);
-  useEffect(() => {
     // a forced password change cannot be skipped by opening a page directly
     if (mustChange) router.replace(`/login/change-password?next=${encodeURIComponent(pathname)}`);
   }, [mustChange, pathname, router]);
@@ -182,6 +164,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   // the profile language applies on the first page of a session, whichever it is (was: bookings pages only)
   useProfileLanguage();
+  const ownBottomBar = hasOwnBottomBar(usePathname()); // no tab bar there: no room kept for one either
   const density = useUiStore((s) => s.density);
   useEffect(() => {
     document.documentElement.dataset.density = density;
@@ -202,7 +185,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Suspense>
         <OfflineBanner />
         <MaintenanceBanner />
-        <main id="main" tabIndex={-1} className="flex-1 outline-hidden pt-3 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] lg:px-8 lg:pt-4 lg:pb-8">
+        {/* #303: the text of a session that ended, when it could not go back into its field */}
+        <UnsentText />
+        <main id="main" tabIndex={-1} className={cn(ownBottomBar ? "pb-[calc(0.75rem+env(safe-area-inset-bottom))]" : "pb-[calc(6rem+env(safe-area-inset-bottom))]", "flex-1 outline-hidden pt-3 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] lg:px-8 lg:pt-4 lg:pb-8")}>
           <div className="mx-auto w-full max-w-[1600px]">
             {/* F-MB-1: on /dashboard, /reserve and /admin the card and the page appear together (no push-down) */}
             <WelcomeSettle>
@@ -224,6 +209,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Suspense>
       {/* T-R2-01: page-level fields scroll clear of the sticky save / search bars and the tab bar when the keyboard opens */}
       <KeyboardClearance scope="document" />
+      {/* #237: a link to a settings card ends at the card */}
+      <Suspense fallback={null}>
+        <SettingsLanding />
+      </Suspense>
       <LazyCommandPalette />
       {/* HX-03: the helper sheet ("Yardımcı"), ⌘J and "Göster" */}
       <HelperRoot />
@@ -232,6 +221,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <LazyShortcutsSheet />
       <Shortcuts />
       <UserSync />
+      {/* #303: a 401 = the session is gone; a warning before it ends */}
+      <SessionEnd />
       {/* A4 KVKK: the current privacy notice until acknowledged (never over /admin/kvkk; admins may postpone) */}
       <LazyPrivacyNoticeGate />
       {/* WG-04: the welcome guide (sheet, tour, checklist list, hints); it waits for any other dialog */}

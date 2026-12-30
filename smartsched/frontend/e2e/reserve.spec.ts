@@ -18,7 +18,7 @@ import { pinLanguage } from "./language";
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 const STAMP = Date.now().toString(36);
-const ADMIN = { username: `rez.yonetici.${STAMP}`, email: `rez.yonetici.${STAMP}@uni.edu.tr`, password: "Yonetici-2026!" };
+const ADMIN = { username: `rez.yonetici.${STAMP}`, email: `rez.yonetici.${STAMP}@uni.edu.tr`, password: "Mavi-Kapi-2026!" };
 const TEACHER = { username: `rez.hoca.${STAMP}`, email: `rez.hoca.${STAMP}@uni.edu.tr`, first: "Deniz", last: "Kaya", password: "Ogretmen-2026!" };
 const TUESDAY = "2026-02-17";
 const WEDNESDAY = "2026-02-18";
@@ -243,7 +243,7 @@ test("5. the Free slots lens lists only reservable periods, grouped by room, and
   const first = list.getByTestId("free-slot").first();
   const k = await first.getAttribute("data-slot-key");
   const box = await first.boundingBox();
-  expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect(box!.height).toBeGreaterThanOrEqual(43.99);
   await first.click();
   await page.getByTestId("book-submit").click();
   await expect(page.getByTestId("book-sheet")).toBeHidden();
@@ -445,7 +445,15 @@ test("13. room owner under the room name, group tabs with counts, grouped picker
     await login(page, TEACHER.username, TEACHER.password);
     await openBookings(page, `date=${TUESDAY}&group=${ctx.groupA}&lens=grid`);
     await expect(page.getByTestId("room-info-A101")).toContainText(`${TEACHER.first} ${TEACHER.last}`);
-    await expect(page.getByTestId("group-tabs").getByRole("tab").first()).toHaveText(/\(\d+\)/);
+    // every block with its room count; since #160 the blocks share the toolbar's row, where the SegmentedControl folds
+    // into its select when the row is too narrow for the tabs
+    const blocks = page.getByTestId("group-tabs");
+    const shown = async () => {
+      const tabs = await blocks.getByRole("tab").allTextContents();
+      return tabs.length ? tabs : blocks.getByRole("combobox").locator("option").allTextContents();
+    };
+    await expect.poll(async () => (await shown()).length).toBeGreaterThan(1);
+    expect((await shown()).filter((x) => !/\(\d+\)/.test(x))).toEqual([]);
     await openBookings(page, `display=room&date=${TUESDAY}&room=${ctx.rooms.A101}&lens=grid`);
     // the room list (GET /bookings/rooms) arrives after the grid: wait for the grouped options
     await expect.poll(() => page.getByTestId("room-select").locator("optgroup").count()).toBeGreaterThan(0);

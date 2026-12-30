@@ -93,7 +93,11 @@ describe("CRBS upgrade", () => {
     state.dry.mockRejectedValue(new HttpError(422, "422", { detail: { message: "CRBS DSN refused", issues: ["host db:3306 is not in 'crbs_dsn_allowed_hosts' ()"], setting: "crbs_dsn_allowed_hosts" } }));
     wrap(<CrbsUpgrade onStep={() => undefined} onBack={() => undefined} />);
     await userEvent.click(screen.getByRole("tab", { name: "Live database" }));
+    // FL-R17-ADM-004: it holds a password, so it is not readable while typed unless the person asks
+    expect(screen.getByTestId("crbs-upgrade-dsn")).toHaveAttribute("type", "password");
     await userEvent.type(screen.getByTestId("crbs-upgrade-dsn"), "mysql://u:p@db:3306/crbs");
+    await userEvent.click(screen.getByRole("button", { name: "Show the connection string" }));
+    expect(screen.getByTestId("crbs-upgrade-dsn")).toHaveAttribute("type", "text");
     await userEvent.click(screen.getByTestId("crbs-upgrade-dry-run"));
     expect(await screen.findByTestId("crbs-upgrade-error")).toHaveTextContent(/refused this database address.*crbs_dsn_allowed_hosts/);
   });

@@ -323,6 +323,11 @@ smartsched.example.edu.tr {
 The inner nginx keeps an incoming `X-Forwarded-Proto` and trusts `X-Forwarded-For` from private
 ranges, so the backend sees the real scheme and client IP.
 
+**Without TLS, inside a closed network.** `COOKIE_SECURE=auto` in `.env` marks the session cookie `Secure` only
+when the browser came over https (the first value of `X-Forwarded-Proto`), so a plain-http sign-in from another
+machine works. Over plain http anyone on that network can read the session; the default (always `Secure`) stays
+right for every address people reach from outside. `true` and `false` fix it either way.
+
 ## Legacy CRBS profile
 
 `./deploy.sh --legacy` builds the PHP app from the repository root. Only `index.php`, `assets/`,
@@ -363,7 +368,7 @@ It is off by default and is not meant for the 8 GB pod (no LLM on the pod; the h
 | `deploy.sh`: "Docker daemon is not reachable" | start Docker (`systemctl start docker`) or add your user to the `docker` group and log in again |
 | `required variable X is missing a value` | `.env` predates a new key. Copy it from `.env.example` (or delete `.env` on a fresh install) |
 | health wait times out | `./deploy.sh --logs`. Backend stuck at "waiting for database": wrong `POSTGRES_PASSWORD` for an existing `pgdata` volume. Alembic error: restore the last backup and report the migration |
-| login from another PC bounces back to `/login` | Secure cookie over plain http; use [TLS](#tls) |
+| login from another PC bounces back to `/login` | Secure cookie over plain http; use [TLS](#tls), or `COOKIE_SECURE=auto` inside a closed network |
 | 413 on upload | file > 50 MB. Raise `client_max_body_size` in `nginx/default.conf` (and in Caddy) |
 | run shows `FAILED` "interrupted by restart" | backend restarted mid-solve (in-process queue). Start the run again |
 | API slow while a solve runs | CP-SAT is using all CPU cores. Lower `solver_workers` or solve time limits, or move to dedicated workers ([Scaling](#scaling)) |

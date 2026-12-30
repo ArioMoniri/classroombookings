@@ -24,6 +24,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Assignment, Room, ScheduleRun, Term, Week
+from app.services.assignment_links import merge_board_cells
+from app.services.board_requests import unique_cells
 from app.services.calendar import week_index_for_date
 from app.services.conflicts import active_run_for_term
 from app.services.exam_load import day_label
@@ -83,12 +85,16 @@ async def course_blocks(
 
     if (term.kind or "").upper() == "FINAL":
         return [], {}  # a finals term holds no classes
-    teaching, _dropped = seasons.course_weeks(
-        sorted({int(w) for e in events for w in e.weeks}), seasons.week_kinds(weeks_rows), term
-    )
+    event_weeks = {int(w) for e in events for w in (*e.weeks, *(x for x, _d in e.allowed_dates))}
+    teaching, _dropped = seasons.course_weeks(sorted(event_weeks), seasons.week_kinds(weeks_rows), term)
     wanted: dict[tuple[int, int], set[date]] = defaultdict(set)
     for e in events:
-        if e.kind != "exam" or e.fixed_date is None:
+        if e.kind != "exam":
+            continue
+        for w, d in e.allowed_dates:  # a window: every date the solver may choose
+            if int(w) in set(teaching):
+                wanted[(int(w), d.isoweekday())].add(d)
+        if e.fixed_date is None or e.allowed_dates:
             continue
         for w in e.weeks:
             if int(w) in set(teaching):
@@ -158,8 +164,8 @@ async def exam_overlaps(session: AsyncSession, run: ScheduleRun) -> list[dict[st
     weeks_rows = list((await session.execute(select(Week).where(Week.term_id == term.id))).scalars())
     horizon = _run_weeks(run, term)
     pairs = overlaps(
-        await _rows(session, run),
-        await _rows(session, exam_run),
+        unique_cells(await _rows(session, run)),
+        merge_board_cells(await _rows(session, exam_run)),  # one warning per exam, not per cell of an imported board
         lambda d: week_index_for_date(term, d, weeks_rows),
         horizon,
     )

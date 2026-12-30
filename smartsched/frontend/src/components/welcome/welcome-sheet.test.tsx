@@ -49,12 +49,12 @@ function Harness({ state = makeState(), onAction, startOpen = true }: { state?: 
 describe("WelcomeSheet (desktop)", () => {
   beforeEach(() => mockMedia(DESKTOP_MEDIA));
 
-  it("greets by name with the audience badge, four cards, focus on the title", async () => {
+  it("greets by name with the audience badge, five cards, focus on the title", async () => {
     renderWelcome(<Harness onAction={() => undefined} />, { state: makeState() });
     const title = await screen.findByTestId("welcome-sheet-title");
     expect(title).toHaveTextContent("SmartSched'e hoş geldiniz, Ayşe");
     expect(screen.getByTestId("welcome-badge")).toHaveTextContent("Öğretim elemanı · Psikoloji");
-    expect(screen.getAllByTestId(/^welcome-card-/)).toHaveLength(4);
+    expect(screen.getAllByTestId(/^welcome-card-/)).toHaveLength(5);
     await waitFor(() => expect(title).toHaveFocus());
     expect(screen.getByTestId("welcome-sheet")).toHaveAttribute("aria-modal", "true");
     expect(screen.getByTestId("welcome-start-tour")).toHaveTextContent("Kısa turu başlat (1 dk)");
@@ -104,16 +104,16 @@ describe("WelcomeSheet (desktop)", () => {
 describe("WelcomeSheet (phone pager)", () => {
   beforeEach(() => mockMedia(PHONE_MEDIA));
 
-  it("one card per page, '1 / 4', İleri → Başlayalım on the last page opens that card", async () => {
+  it("one card per page, '1 / 5', İleri → Başlayalım on the last page opens that card", async () => {
     const onAction = vi.fn();
     renderWelcome(<Harness onAction={onAction} />, { state: makeState() });
     expect(await screen.findByTestId("welcome-sheet")).toHaveAttribute("data-variant", "pager");
-    expect(screen.getByTestId("welcome-page")).toHaveTextContent("1 / 4");
-    expect(screen.getByRole("group", { name: "1 / 4" })).toHaveAttribute("aria-roledescription", "slayt");
+    expect(screen.getByTestId("welcome-page")).toHaveTextContent("1 / 5");
+    expect(screen.getByRole("group", { name: "1 / 5" })).toHaveAttribute("aria-roledescription", "slayt");
     expect(screen.getByTestId("welcome-dots")).toHaveAttribute("aria-hidden");
     const next = screen.getByTestId("welcome-next");
-    for (let i = 0; i < 3; i++) await act(async () => fireEvent.click(next));
-    expect(screen.getByTestId("welcome-page")).toHaveTextContent("4 / 4");
+    for (let i = 0; i < 4; i++) await act(async () => fireEvent.click(next));
+    expect(screen.getByTestId("welcome-page")).toHaveTextContent("5 / 5");
     expect(next).toHaveTextContent("Başlayalım");
     fireEvent.click(next);
     expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: "card", card: expect.objectContaining({ key: "calendar" }) }));

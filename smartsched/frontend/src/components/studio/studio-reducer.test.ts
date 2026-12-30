@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Draft, Precheck, StudioRule, StudioSummary } from "@/lib/api/studio-schemas";
 import type { Week } from "@/lib/api/schemas";
-import { deriveSummary, estimateWords, initialStudioState, isPlacementPin, patchFor, pinOverrides, resolveWeeks, studioReducer, type StudioState } from "./studio-reducer";
+import { deriveSummary, estimateWords, initialStudioState, isPlacementPin, patchFor, precheckOutdated, pinOverrides, resolveWeeks, studioReducer, type StudioState } from "./studio-reducer";
 
 const draft = (over: Partial<Draft> = {}): Draft => ({
   draft_id: 9,
@@ -135,6 +135,7 @@ describe("deriveSummary: a half-loaded term (round-1 R1-S-21 / R1-S-22, T-R1-47)
     weeks: [],
     holiday_weeks: [],
     readiness: "unknown",
+    data_version: "",
     estimate_s: { low: 20, high: 70 },
     sentence: { tr: "", en: "" },
     human_summary: { tr: "", en: "" },
@@ -148,17 +149,19 @@ describe("deriveSummary: a half-loaded term (round-1 R1-S-21 / R1-S-22, T-R1-47)
     expect(deriveSummary({ ...base, summary: summary({ rooms: 58 }), termWeeks: weeks }).rooms).toBe(58);
   });
 
-  it("a whole-term plan counts the term's weeks, not the week rows that happen to have dates (Güz: 2 dated of 14)", () => {
-    const twoDated = weeks.slice(0, 2);
-    const v = deriveSummary({ ...base, summary: summary({ weeks: 14 }), termWeeks: twoDated });
-    expect(v.weeks).toEqual([1, 2]);
+  it("a whole-term plan counts the term's weeks and says how many the board has a sheet for (Güz: 2 of 14, #191)", () => {
+    const guz = Array.from({ length: 14 }, (_, k) => ({ ...weeks[0]!, id: k + 1, index: k + 1, kind: "LECTURE" as const, no_sheet: k > 1 }));
+    const v = deriveSummary({ ...base, summary: summary({ weeks: 14 }), termWeeks: guz });
+    expect(v.weeks).toHaveLength(14);
     expect(v.weekCount).toBe(14);
-    expect(v.datedWeeks).toBe(2);
+    expect(v.sheetWeeks).toBe(2);
+    // every week has a sheet (or the term was made by hand): nothing to say
+    expect(deriveSummary({ ...base, summary: summary({ weeks: 14 }), termWeeks: guz.map((w) => ({ ...w, no_sheet: false })) }).sheetWeeks).toBe(14);
     // a one-week plan counts its own week, whatever the term has
     const one = studioReducer(s, { type: "setScope", horizon: "WEEK", horizon_params: { weeks: [3] } });
     expect(deriveSummary({ ...base, local: one.local, summary: summary({ weeks: 1 }), termWeeks: weeks }).weekCount).toBe(1);
-    // no summary yet: the dated rows are all we know
-    expect(deriveSummary({ ...base, summary: null, termWeeks: twoDated }).weekCount).toBe(2);
+    // fewer rows than weeks (no summary yet): the rows are all we know
+    expect(deriveSummary({ ...base, summary: null, termWeeks: weeks.slice(0, 2) }).weekCount).toBe(2);
   });
 });
 
@@ -170,6 +173,7 @@ describe("deriveSummary (the 'What will happen' reducer)", () => {
     weeks: [],
     holiday_weeks: [],
     readiness: "unknown",
+    data_version: "",
     estimate_s: { low: 20, high: 70 },
     sentence: { tr: "", en: "" },
     human_summary: { tr: "", en: "" },
@@ -196,6 +200,20 @@ describe("deriveSummary (the 'What will happen' reducer)", () => {
     estimate_s: { low: 90, high: 300 },
     summary: { tr: "", en: "" },
     duration_s: 0,
+    data_version: "",
+  });
+
+  it("a pre-check is outdated only when a later summary shows other data", () => {
+    const pc = { ...precheck(3, "ready"), data_version: "aaa" };
+    expect(precheckOutdated(pc, 1000, { ...summary, data_version: "bbb" }, 2000)).toBe(true);
+    expect(precheckOutdated(pc, 1000, { ...summary, data_version: "aaa" }, 2000)).toBe(false);
+    // the summary is the older of the two: the check already ran on the new data
+    expect(precheckOutdated(pc, 1000, { ...summary, data_version: "bbb" }, 900)).toBe(false);
+    // unknown on either side, or another draft: nothing to compare
+    expect(precheckOutdated(pc, 1000, summary, 2000)).toBe(false);
+    expect(precheckOutdated(precheck(3, "ready"), 1000, { ...summary, data_version: "bbb" }, 2000)).toBe(false);
+    expect(precheckOutdated(pc, 1000, { ...summary, draft_id: 10, data_version: "bbb" }, 2000)).toBe(false);
+    expect(precheckOutdated(null, 0, { ...summary, data_version: "bbb" }, 2000)).toBe(false);
   });
 
   it("counts live from the local draft: left-out, pins, overrides and per-draft offs", () => {
@@ -277,10 +295,13 @@ describe("deriveSummary (the 'What will happen' reducer)", () => {
 });
 
 describe("estimateWords", () => {
-  const t = (k: string, v?: Record<string, number>) => (k === "under" ? "under a minute" : k === "aboutOne" ? "about a minute" : k === "about" ? `about ${v?.n} minutes` : `(at most ${v?.n})`);
+  const t = (k: string, v?: Record<string, number>) => (k === "none" ? "no history" : k === "under" ? "under a minute" : k === "aboutOne" ? "about a minute" : k === "about" ? `about ${v?.n} minutes` : `(at most ${v?.n})`);
   it("rounds to plain words", () => {
     expect(estimateWords({ low: 10, high: 40 }, t)).toBe("under a minute");
     expect(estimateWords({ low: 60, high: 200 }, t)).toBe("about 2 minutes (at most 3)");
     expect(estimateWords({ low: 50, high: 70 }, t)).toBe("about a minute");
+  });
+  it("says when there is no history to take a time from", () => {
+    expect(estimateWords({ low: null, high: null }, t)).toBe("no history");
   });
 });

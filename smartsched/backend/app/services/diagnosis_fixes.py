@@ -32,6 +32,7 @@ from app.models import (
     Term,
     Week,
 )
+from app.services import exam_time
 from app.services.calendar import week_index_for_date
 
 # "use A101 at day 1 P4-P6"
@@ -338,6 +339,14 @@ async def _place(
             ).scalars()
         )
         a = existing[0] if existing else Assignment(run_id=run.id)
+        if exam and exam_time.is_set(run, req_id):  # FL-R14-ADM-001: a fix button never re-times an exam
+            at = (
+                (a.day, a.start_period, a.end_period)
+                if existing
+                else (date.isoweekday() if date else None, ex and ex.start_period, ex and ex.end_period)
+            )
+            if at != (day, start, end):
+                raise FixError(exam_time.ASSISTANT_EN)
         for extra in existing[1:]:
             extra.archived = True
         if exam:

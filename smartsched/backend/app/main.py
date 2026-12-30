@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import logging
 import os
 from collections.abc import AsyncIterator
@@ -14,6 +15,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
+from app.core import access_log
 from app.core.config import app_version, assert_secure, get_settings
 from app.core.db import create_all, dispose_engine, get_engine, get_session_factory
 from app.services.seed import seed_admin
@@ -101,6 +103,18 @@ async def init_database(url: str, environment: str) -> str:
     return "legacy"
 
 
+def relax_gc() -> None:
+    """Fewer passes of the cyclic garbage collector over objects that are not garbage.
+
+    One read of a term's classes builds tens of thousands of ORM rows. With Python's default (a pass every 700 new
+    objects) the collector walked all of them, and every imported module, again and again: half of the CPU time of the
+    matchings page and pauses of 0.2 to 0.4 s in which no request moved. The modules are set aside once here (they are
+    never garbage) and a pass comes every 10 000 objects; reference counting still frees everything else at once."""
+    gc.collect()
+    gc.freeze()
+    gc.set_threshold(10_000, 10, 10)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
@@ -115,6 +129,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         from app.services.invigilation import recover_interrupted_plans
 
         await recover_interrupted_plans(session)  # invigilation plans of a dead process, likewise
+    async with get_session_factory()() as session:
+        from app.services.term_weeks import complete_terms
+
+        await complete_terms(session)  # #191: terms imported before get the weeks their board has no sheet for
+    async with get_session_factory()() as session:
+        from app.services.board_requests import complete_boards
+
+        await complete_boards(session)  # FL-R13-ADM-002, #329: imported boards show every class and exam of the list
     from app.workers import integrations
 
     await integrations.on_startup()  # calendar push / webhook outbox rows left by a previous process
@@ -151,6 +173,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
         kvkk.start_purge_job()  # A4: daily KVKK retention (enabled policies only; every policy ships disabled)
         period_grid.start_refresh_job()  # RF-09: a grid changed through another worker reaches this one
+    relax_gc()
     log.info("SmartSched backend ready (%s, %s)", settings.environment, settings.database_url.split("@")[-1])
     yield
     await approvals_sweeper.stop()
@@ -178,15 +201,33 @@ def _install_error_handlers(app: FastAPI) -> None:
     """A lost optimistic-concurrency race anywhere (``version_id_col`` rows) is a 409, never a 500."""
     from fastapi import Request
     from fastapi.responses import JSONResponse
+    from sqlalchemy.exc import TimeoutError as PoolTimeoutError
     from sqlalchemy.orm.exc import StaleDataError
 
+    from app.core import error_texts
+
     async def stale(_request: Request, _exc: Exception) -> JSONResponse:
-        return JSONResponse({"detail": "the record changed since you loaded it; reload and retry"}, status_code=409)
+        text = "the record changed since you loaded it; reload and retry"
+        return JSONResponse({"detail": text, "message_tr": error_texts.turkish(text)}, status_code=409)
 
     app.add_exception_handler(StaleDataError, stale)
 
+    async def busy(_request: Request, _exc: Exception) -> JSONResponse:
+        from app.core import db as dbmod
+
+        dbmod.log.error("no free database connection (PoolTimeoutError); held by: %s", dbmod.pool_holders())
+        text = "the server is busy; try again in a moment"
+        return JSONResponse(
+            {"detail": text, "message_tr": error_texts.turkish(text)}, status_code=503, headers={"Retry-After": "5"}
+        )
+
+    app.add_exception_handler(PoolTimeoutError, busy)
+    # L197: a refusal that has only an English sentence gets its Turkish one beside it
+    error_texts.install(app)
+
 
 def create_app() -> FastAPI:
+    access_log.install()
     settings = get_settings()
     # Swagger UI / ReDoc / the OpenAPI schema only in dev and test (no-placeholder audit m6): production
     # does not advertise its route map. ``openapi_url=None`` also disables both UIs.

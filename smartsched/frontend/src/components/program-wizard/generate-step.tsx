@@ -27,6 +27,7 @@ import { errorText } from "./use-wizard";
 import { commitCounts, issueText, refusedIssues, restoredSummary, type Payload, type Step } from "./wizard-model";
 import { RefusedIssues } from "./steps";
 import type { DraftIssue } from "@/lib/api/program-drafts";
+import { serverDate } from "@/lib/server-time";
 
 export function StepGlyph({ status }: { status: StepState["status"] | undefined }) {
   if (status === "error") return <XOctagon className="size-4 shrink-0 text-status-infeasible-fg" aria-hidden />;
@@ -184,7 +185,7 @@ export function GenerateStep({ draftId, termId, termCode, p, v, flush, onFix, on
 
 /* ------------------------------------------------------------------ after the commit */
 
-const fmtDate = (iso: string | null, lang: "tr" | "en") => (iso ? new Date(iso).toLocaleDateString(lang === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) : "—");
+const fmtDate = (iso: string | null, lang: "tr" | "en") => (iso ? serverDate(iso).toLocaleDateString(lang === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) : "—");
 
 export function CommittedView({ draftId, termId, termCode, title, status, created, result }: { draftId: number; termId: number; termCode: string; title: string; status: "committed" | "undone"; created: CreatedIds | null; result?: CommitOut | null }) {
   const { t, locale, n } = useI18n();

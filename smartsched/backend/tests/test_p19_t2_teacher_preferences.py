@@ -166,7 +166,7 @@ async def test_tercih_ekle_is_soft_targeted_lower_ranked_and_reviewed(real: dict
     assert item["params"] == {"event_ids": [rid], "room_ids": [c601, c301]}
     assert item["wish"]["rooms"] == ["C 301"] and item["department"]["rooms"] == ["C 601"]
     assert item["labels"] == ["PTL 102 §1"] and item["rank"] == "below_department"
-    assert item["text"]["tr"] == "PTL 102 §1: oda tercihi C 301"
+    assert item["text"]["tr"] == "PTL 102 §1: derslik tercihi C 301"
     assert item["text"]["en"] == "PTL 102 §1: room preference C 301"
     async with dbmod.get_session_factory()() as s:
         row = await s.get(ConstraintRow, cid)
@@ -351,6 +351,9 @@ async def test_tercih_ekle_is_soft_targeted_lower_ranked_and_reviewed(real: dict
     assert (await c.delete(f"{API}/moderation/me/preferences/{wid}", headers=stranger)).status_code == 404
     _tr_en(await c.delete(f"{API}/moderation/me/preferences/{cid}", headers=teacher), 409, "decided")
     assert (await c.delete(f"{API}/moderation/me/preferences/{wid}", headers=teacher)).status_code == 204
+    # FL-R17-ACA-002: the second press of a double press has nothing left to do; nobody else learns that the wish existed
+    assert (await c.delete(f"{API}/moderation/me/preferences/{wid}", headers=teacher)).status_code == 204
+    assert (await c.delete(f"{API}/moderation/me/preferences/{wid}", headers=stranger)).status_code == 404
     async with dbmod.get_session_factory()() as s:
         assert await s.get(ConstraintRow, wid) is None
         assert (

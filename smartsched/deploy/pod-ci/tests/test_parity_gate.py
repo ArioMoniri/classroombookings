@@ -37,6 +37,7 @@ class Row:  # the fields evaluate() reads from tests/parity/inventory.Row
     gap: str = ""
     ui_gap: str = ""
     screen: bool = False
+    difference: str = ""
 
 
 API = "tests/parity/test_x.py::test_x"

@@ -15,7 +15,7 @@ Detection is **magic bytes first** (:func:`probe`):
 * ODF: a zip whose ``mimetype`` member names the document type;
 * OLE2: ``D0 CF 11 E0 A1 B1 1A E1`` with a ``Workbook`` / ``Book`` stream (.xls) or ``WordDocument`` (.doc);
 * PDF, PNG / JPEG / GIF / WebP signatures;
-* anything else that decodes as text is sniffed by content (ICS, JSON, XML, delimited text, plain text).
+* anything else that decodes as text is sniffed by content (ICS, JSON, XML, web page, delimited text, plain text).
 
 The file extension is only a tie-break between formats of one family (``.tsv`` vs ``.txt`` for the same
 delimited bytes, ``.xlsm`` for a workbook). Errors: :class:`~app.council.render.RenderError` for an unsupported
@@ -43,7 +43,7 @@ ODS_MIME = "application/vnd.oasis.opendocument.spreadsheet"
 HEAD_BYTES = 64 * 1024
 Route = Literal["structured", "ai"]
 #: formats whose grids may hold a known university shape (planning / exam list, board): read by the importers
-TABULAR = frozenset({"xlsx", "xls", "ods", "csv", "json", "xml"})
+TABULAR = frozenset({"xlsx", "xls", "ods", "csv", "json", "xml", "html"})
 
 
 @dataclass(frozen=True)
@@ -429,7 +429,14 @@ def _load() -> None:
     if _LOADED:
         return
     _LOADED = True
-    from app.council import formats_builtin, formats_ics, formats_mail, formats_sheets, formats_text  # noqa: F401
+    from app.council import (  # noqa: F401
+        formats_builtin,
+        formats_html,
+        formats_ics,
+        formats_mail,
+        formats_sheets,
+        formats_text,
+    )
 
 
 __all__ = [

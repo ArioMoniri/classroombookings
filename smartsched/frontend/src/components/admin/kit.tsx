@@ -81,7 +81,7 @@ export function Field({ label, hint, error, children, htmlFor, className }: { la
       </label>
       {children}
       {error ? (
-        <p className="type-footnote text-status-infeasible-fg" role="alert">
+        <p id={htmlFor ? `${htmlFor}-error` : undefined} className="type-footnote text-status-infeasible-fg" role="alert">
           {error}
         </p>
       ) : hint ? (

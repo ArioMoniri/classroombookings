@@ -30,6 +30,9 @@
     "classes": {
       "col": {
         "weeks": "Semanas"
+      },
+      "change": {
+        "weeks": "Semanas"
       }
     },
     "mapping": {
@@ -71,7 +74,8 @@
       "miniMonth": "Mês"
     },
     "move": {
-      "day": "Dia"
+      "day": "Dia",
+      "onlyWeek": "Semana"
     },
     "scrubber": "Semana"
   },
@@ -81,6 +85,12 @@
     },
     "col": {
       "weeks": "Semanas"
+    },
+    "history": {
+      "field": {
+        "day": "Dia",
+        "weeks": "Semanas"
+      }
     }
   },
   "roomsV2": {
@@ -102,7 +112,10 @@
     },
     "audit": {
       "f": {
-        "days": "Dias"
+        "days": "Dias",
+        "day": "Dia",
+        "minutes": "Minutos",
+        "weeks": "Semanas"
       }
     }
   },

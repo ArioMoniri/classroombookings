@@ -27,6 +27,10 @@ describe("parseServerTime (TZ=Europe/Istanbul)", () => {
     expect(parseServerTime("2026-10-18T16:11:22+0300")).toBe(Date.UTC(2026, 9, 18, 13, 11, 22));
   });
 
+  it("reads a plain day as that day", () => {
+    expect(parseServerTime("2026-10-18")).toBe(Date.UTC(2026, 9, 18));
+  });
+
   it("answers NaN for nothing or garbage", () => {
     expect(parseServerTime(null)).toBeNaN();
     expect(parseServerTime(undefined)).toBeNaN();

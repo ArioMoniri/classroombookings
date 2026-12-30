@@ -7,7 +7,7 @@ import type { MessageKey } from "@/lib/i18n";
 const GROUPS: { title: MessageKey; rows: [string, MessageKey][] }[] = [
   { title: "calendar.keys.lenses", rows: [["B W D M Y A", "calendar.keys.lens"], ["⇧B", "calendar.keys.toggleStrip"], ["S", "calendar.keys.subject"], ["/", "calendar.keys.search"]] },
   { title: "calendar.keys.navigate", rows: [["T", "calendar.keys.today"], ["J K  [ ]", "calendar.keys.prevNext"], ["⇧[ ⇧]", "calendar.keys.fourWeeks"], ["← → ↑ ↓ · PgUp PgDn · Home End", "calendar.keys.cells"], ["+ − 0", "calendar.keys.zoomKeys"]] },
-  { title: "calendar.keys.edit", rows: [["Enter", "calendar.keys.open"], ["N", "calendar.keys.newHere"], ["Space", "calendar.keys.pickUp"], ["⇧↑↓ · ⌥↑↓", "calendar.keys.resize"], ["L", "calendar.keys.lockKey"], ["E", "calendar.keys.explainKey"], ["⌘Z · ⌘⇧Z", "calendar.keys.undoRedo"]] },
+  { title: "calendar.keys.edit", rows: [["Enter", "calendar.keys.open"], ["⇧F10", "calendar.keys.menu"], ["N", "calendar.keys.newHere"], ["Space", "calendar.keys.pickUp"], ["⇧↑↓ · ⌥↑↓", "calendar.keys.resize"], ["L", "calendar.keys.lockKey"], ["E", "calendar.keys.explainKey"], ["⌘Z · ⌘⇧Z", "calendar.keys.undoRedo"]] },
   { title: "calendar.keys.select", rows: [["X", "calendar.keys.toggleSel"], ["⌘A", "calendar.keys.selectAll"], ["C", "calendar.keys.compareKey"], ["I", "calendar.keys.inspector"], ["Esc", "calendar.keys.escape"], ["?", "calendar.keys.help"]] },
 ];
 

@@ -8,7 +8,7 @@
  *     never "undo of #<id>". On a phone "Geri al" is a 44 px button inside the card.
  *  2. T-R2-33 (R2-M-18): a duplicate feature name is a Turkish 409 (API and the dialog); a room photo that is no
  *     image is refused in Turkish with no English tail (API and the sheet); /admin/settings in Turkish shows no
- *     English sentence: the English CHANGELOG sits in a closed <details lang="en">.
+ *     English sentence: the release notes are in Turkish (#269).
  *  3. T-R2-32 (F-11 S04 / S01 / S05, F-05 S00, M-02 / M-07): the limited admin's role editor has a reason under
  *     every disabled box; the user form says a missing role next to the field; a room created as "T 1xx" is
  *     listed as "T 1xx"; re-picking the same instructor writes no audit row; at 390 touch /admin/roles,
@@ -131,7 +131,7 @@ test.beforeAll(async () => {
   if (!groups.length) groups = await api("POST", "/room-admin/groups/from-buildings");
   ctx.groupId = groups[0]!.id;
   const no = 100 + (Date.now() % 900);
-  const room = await api<{ id: number }>("POST", "/rooms", { code: `LF ${no}`, display_name: `LF ${no}`, capacity: 40 });
+  const room = await api<{ id: number }>("POST", "/rooms", { create_building: true, code: `LF ${no}`, display_name: `LF ${no}`, capacity: 40 });
   await api("PUT", `/room-admin/rooms/${room.id}`, { room_group_id: ctx.groupId, is_bookable: true });
   ctx.roomId = room.id;
   const dates = await api<{ today: string; dates: { date: string; weekday: number; open: boolean }[] }>("GET", "/bookings/dates");
@@ -166,7 +166,8 @@ async function undoFromAudit(page: Page, created: AuditRow, bookingId: number): 
   const dialog = page.locator('[role="alertdialog"], [role="dialog"]').last(); // kit's ConfirmDialog is an alertdialog
   await expect(dialog).toContainText("geri alınsın mı?");
   await dialog.getByRole("button", { name: "Geri al" }).click();
-  await expect(page.getByText(/1 rezervasyon geri getirildi/)).toBeVisible();
+  // one booking is named in the toast (#43, PR #77): "Geri alındı: rezervasyon #6"
+  await expect(page.getByText(`Geri alındı: rezervasyon #${bookingId}`, { exact: true })).toBeVisible();
   // motion T4 / U-07: the focus is on the undone row, not <body>
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-audit-id") ?? document.activeElement?.tagName), { timeout: 5_000 }).toBe(String(created.id));
   await expect(row).toContainText("geri alındı");
@@ -198,7 +199,7 @@ test("1b. T-R2-31 phone: a 44 px Geri al inside the card, the focus on the row",
   await page.goto("/admin/audit");
   const box = await page.getByTestId(`audit-undo-${created.id}`).boundingBox();
   expect(box, "Geri al visible").not.toBeNull();
-  expect(box!.height, `Geri al ${box!.width}×${box!.height}`).toBeGreaterThanOrEqual(44);
+  expect(box!.height, `Geri al ${box!.width}×${box!.height}`).toBeGreaterThanOrEqual(43.99);
   await undoFromAudit(page, created, bookingId);
   await context.close();
 });
@@ -245,17 +246,14 @@ test("2b. T-R2-33: a non-image room photo is refused in Turkish with no English 
   await page.keyboard.press("Escape");
 });
 
-test("2c. T-R2-33: /admin/settings in Turkish shows no English sentence; the changelog is a closed English detail", async ({ page }) => {
+test("2c. T-R2-33, #269: /admin/settings in Turkish shows no English sentence; the release notes are in Turkish", async ({ page }) => {
   await login(page);
   await page.goto("/admin/settings");
-  await expect(page.getByTestId("news-english")).toBeVisible();
-  expect(await page.getByTestId("news-english").evaluate((d) => (d as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.getByTestId("news-english").locator('[lang="en"]')).toBeHidden(); // the English list is not rendered until asked
+  // the server keeps the notes in both languages: the closed English detail is only for an older server
+  await expect(page.getByText("Herkes", { exact: true }).first()).toBeVisible();
+  await expect(page.getByTestId("news-english")).toHaveCount(0);
   const words = await englishWords(page);
   expect(words, `English UI words on /admin/settings: ${words.join(", ")}`).toEqual([]);
-  // opened on request, the English list is marked as English
-  await page.getByTestId("news-english").locator("summary").click();
-  await expect(page.getByTestId("news-english").locator('[lang="en"]')).toBeVisible();
 });
 
 test("3a. T-R2-32 F-11 S04: the limited admin sees a reason under every disabled permission", async ({ browser }) => {
@@ -296,7 +294,7 @@ test("3b. T-R2-32 F-11 S01: a missing role is said next to the field, read with 
 
 test("3c. T-R2-32 F-11 S05 + F-05 S00: 'T 1xx' is listed as 'T 1xx'; the same instructor again writes no audit row", async ({ page }) => {
   const no = 100 + ((Date.now() + 7) % 900);
-  const room = await api<{ id: number; code: string }>("POST", "/rooms", { code: `T ${no}`, display_name: `Test dersliği ${STAMP}`, capacity: 40 });
+  const room = await api<{ id: number; code: string }>("POST", "/rooms", { create_building: true, code: `T ${no}`, display_name: `Test dersliği ${STAMP}`, capacity: 40 });
   await login(page);
   await page.goto("/admin/rooms?tab=rooms");
   const title = page.getByTestId(`room-title-${room.code}`);

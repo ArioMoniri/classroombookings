@@ -1,8 +1,8 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, FileUp, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, FileUp, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useRef, useState, type DragEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type DragEvent } from "react";
 import { AiNotice } from "@/components/admin/ai/ai-kit";
 import { AiUsageBanner } from "@/components/admin/ai/my-ai-usage";
 import { Button } from "@/components/ui/button";
@@ -12,10 +12,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { MicButton } from "@/components/voice";
 import { api } from "@/lib/api/endpoints";
 import { HttpError } from "@/lib/api/client";
-import type { Extraction, MappingColumns, MappingProposals, MappingSpec } from "@/lib/api/studio-schemas";
+import type { Extraction, MappingColumns, MappingProposals, MappingSpec, SourceRows, StudioRule, UploadStage } from "@/lib/api/studio-schemas";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { MappingStep } from "./mapping-step";
+import { rowsAround } from "./source-rows";
 import { useStudio } from "./studio-context";
 import type { TrayItem } from "./studio-store";
 import { pairLang } from "@/lib/i18n";
@@ -24,7 +25,9 @@ import { aiRefusalText } from "./write-it";
 
 export const ACCEPT = [".xlsx", ".xlsm", ".csv", ".docx", ".pdf", ".txt", ".md"];
 export const MAX_FILES = 10;
-export const MAX_BYTES = 20 * 1024 * 1024;
+/** the server's own limit (`MAX_FILE_BYTES` in app/ai/ingest.py): a larger file is refused before it is sent */
+const MAX_MB = 5;
+export const MAX_BYTES = MAX_MB * 1024 * 1024;
 const TABULAR = /\.(xlsx|xlsm|csv)$/i;
 
 type Stage = "uploading" | "reading" | "ready" | "mapping" | "error" | "rejected";
@@ -36,6 +39,8 @@ interface FileRow {
   message?: string;
   counts?: { ready: number; look: number; unread: number };
   planningList?: boolean;
+  /** what the server is doing while `stage` is "reading" (absent: it did not say) */
+  server?: UploadStage;
 }
 
 export function extOf(name: string): string {
@@ -47,25 +52,61 @@ export function extOf(name: string): string {
 export function rejectReason(file: File, t: (k: "studio.upload.badType" | "studio.upload.tooBig", v?: Record<string, string | number>) => string): string | null {
   const ext = extOf(file.name);
   if (!ACCEPT.includes(ext)) return t("studio.upload.badType", { ext: ext || "?" });
-  if (file.size > MAX_BYTES) return t("studio.upload.tooBig", { mb: 20 });
+  if (file.size > MAX_BYTES) return t("studio.upload.tooBig", { mb: MAX_MB });
   return null;
 }
 
 /** Turn an extraction (AI reader or column mapping) into review-tray items. */
-export function toTrayItems(res: Pick<Extraction, "proposals" | "section_edits" | "unparsed">, file: string, prefix: string): TrayItem[] {
-  return [
+export function toTrayItems(res: Pick<Extraction, "proposals" | "section_edits" | "unparsed"> & { source_rows?: SourceRows[] }, file: string, prefix: string): TrayItem[] {
+  const items: TrayItem[] = [
     ...splitRefused(res.proposals).usable.map((proposal, i): TrayItem => ({ key: `${prefix}-r${i}`, origin: "upload", file, state: "pending", type: "rule", proposal })),
     // refused by the AI source policy: listed for a planner decision with the reason
     ...refusedAsDecisions(splitRefused(res.proposals).refused).map((unparsed, i): TrayItem => ({ key: `${prefix}-d${i}`, origin: "upload", file, state: "pending", type: "unparsed", unparsed })),
     ...res.section_edits.map((edit, i): TrayItem => ({ key: `${prefix}-e${i}`, origin: "upload", file, state: "pending", type: "edit", edit })),
     ...res.unparsed.map((unparsed, i): TrayItem => ({ key: `${prefix}-u${i}`, origin: "upload", file, state: "pending", type: "unparsed", unparsed })),
   ];
+  return items.map((it) => {
+    const around = rowsAround(res.source_rows, it.type === "rule" ? it.proposal.source_ref : it.type === "edit" ? it.edit.source_ref : it.unparsed.source_ref);
+    return around ? { ...it, around } : it;
+  });
+}
+
+/** Asks the server every 1.5 s what it does with a running upload. The first answer that is missing ends it: the upload
+ *  is done, or another worker has it and the general "reading" line stays. */
+export function followStage(read: () => Promise<UploadStage>, on: (s: UploadStage) => void): () => void {
+  let live = true;
+  let timer = 0;
+  const ask = () => {
+    timer = window.setTimeout(async () => {
+      try {
+        const s = await read();
+        if (!live) return;
+        on(s);
+        ask();
+      } catch {
+        live = false;
+      }
+    }, 1500);
+  };
+  ask();
+  return () => {
+    live = false;
+    window.clearTimeout(timer);
+  };
+}
+
+/** The files this term's rules came from, the most used first. */
+export function filesUsed(rules: readonly Pick<StudioRule, "source" | "source_ref">[]): { file: string; n: number }[] {
+  const n = new Map<string, number>();
+  for (const r of rules) if (r.source === "UPLOAD" && typeof r.source_ref?.file === "string") n.set(r.source_ref.file, (n.get(r.source_ref.file) ?? 0) + 1);
+  return [...n].map(([file, count]) => ({ file, n: count })).sort((a, b) => b.n - a.n || a.file.localeCompare(b.file, "tr"));
 }
 
 /** (c) Upload preference files: dropzone + per-file stage line (real upload %, then server reading). */
 export function UploadPanel({ onClose }: { onClose: () => void }) {
   const { t, locale } = useI18n();
-  const { termId, store } = useStudio();
+  const { termId, store, rules } = useStudio();
+  const used = useMemo(() => filesUsed(rules?.rules ?? []), [rules]);
   const [rows, setRows] = useState<FileRow[]>([]);
   const [tab, setTab] = useState<"files" | "paste">("files");
   const [paste, setPaste] = useState("");
@@ -76,7 +117,7 @@ export function UploadPanel({ onClose }: { onClose: () => void }) {
   const patch = (id: string, p: Partial<FileRow>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)));
 
   const ingest = useCallback(
-    (id: string, file: File, res: Pick<Extraction, "proposals" | "section_edits" | "unparsed"> & { warnings?: string[] }) => {
+    (id: string, file: File, res: Pick<Extraction, "proposals" | "section_edits" | "unparsed"> & { warnings?: string[]; source_rows?: SourceRows[] }) => {
       const items = toTrayItems(res, file.name, `up-${id}`);
       store.getState().addTray(items);
       const ready = items.filter((i) => (i.type === "rule" ? i.proposal.status === "ok" : i.type === "edit" ? i.edit.status === "ok" : false)).length;
@@ -89,9 +130,21 @@ export function UploadPanel({ onClose }: { onClose: () => void }) {
 
   const upload = useCallback(
     async (id: string, file: File) => {
-      patch(id, { stage: "uploading", percent: 0, message: undefined });
+      patch(id, { stage: "uploading", percent: 0, message: undefined, server: undefined });
+      const uploadId = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+      let stop: (() => void) | null = null;
       try {
-        const res = await api.studio.uploadPreferences(termId, file, pairLang(locale), (p) => patch(id, { stage: p.stage, percent: p.percent }));
+        const res = await api.studio.uploadPreferences(
+          termId,
+          file,
+          pairLang(locale),
+          (p) => {
+            patch(id, { stage: p.stage, percent: p.percent });
+            if (p.stage === "reading") stop ??= followStage(() => api.studio.uploadStage(termId, uploadId), (server) => patch(id, { server }));
+          },
+          undefined,
+          uploadId,
+        );
         // AI intake off (the default since P19-A1): the backend answers 200 with every row unparsed instead of
         // 409. A spreadsheet with nothing read goes to the column mapping, like the old 409 path.
         if (TABULAR.test(file.name) && res.proposals.length === 0 && res.section_edits.length === 0 && res.unparsed.length > 0) {
@@ -110,8 +163,10 @@ export function UploadPanel({ onClose }: { onClose: () => void }) {
           else patch(id, { stage: "error", message: t("studio.upload.needsAi") });
           return;
         }
-        const scan = e instanceof HttpError && /no text|scan/i.test(e.message);
+        const scan = e instanceof HttpError && /no text|scan/i.test(e.raw);
         patch(id, { stage: "error", message: scan ? t("studio.upload.scanned") : e instanceof Error ? e.message : String(e) });
+      } finally {
+        (stop as (() => void) | null)?.();
       }
     },
     [termId, locale, ingest, t],
@@ -155,6 +210,8 @@ export function UploadPanel({ onClose }: { onClose: () => void }) {
       case "uploading":
         return t("studio.upload.stage.uploading", { pct: r.percent });
       case "reading":
+        if (r.server?.stage === "file") return t("studio.upload.stage.file");
+        if (r.server?.stage === "rules") return r.server.parts > 1 ? t("studio.upload.stage.rulesPart", { part: r.server.part, parts: r.server.parts }) : t("studio.upload.stage.rules");
         return t("studio.upload.stage.reading");
       case "ready":
         return t("studio.upload.stage.ready", { ready: r.counts?.ready ?? 0, look: r.counts?.look ?? 0, unread: r.counts?.unread ?? 0 });
@@ -195,7 +252,7 @@ export function UploadPanel({ onClose }: { onClose: () => void }) {
         >
           <FileUp className="size-6 text-label-2" aria-hidden />
           <p className="text-sm">{drag ? t("studio.upload.release") : t("studio.upload.drop")}</p>
-          <p className="text-xs text-label-2">{t("studio.upload.limits", { files: MAX_FILES, mb: 20 })}</p>
+          <p className="text-xs text-label-2">{t("studio.upload.limits", { files: MAX_FILES, mb: MAX_MB })}</p>
           <Button size="sm" variant="outline" onClick={() => input.current?.click()} data-testid="upload-choose">
             {t("studio.upload.choose")}
           </Button>
@@ -275,7 +332,23 @@ export function UploadPanel({ onClose }: { onClose: () => void }) {
           ))}
         </ul>
       ) : null}
-      <AiNotice />
+      {used.length ? (
+        <details className="group text-xs" data-testid="files-used">
+          <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md py-1 text-label-2 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) pointer-coarse:min-h-11">
+            <ChevronDown className="size-3.5 transition-transform duration-(--dur-fast) group-open:rotate-180" aria-hidden />
+            {t("studio.upload.used", { n: used.length })}
+          </summary>
+          <ul className="space-y-1 pt-1 pl-5">
+            {used.map((f) => (
+              <li key={f.file} className="flex gap-2">
+                <span className="min-w-0 flex-1 truncate" title={f.file}>{f.file}</span>
+                <span className="shrink-0 text-label-2 tnum">{t("studio.upload.usedRules", { n: f.n })}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      <AiNotice feature="intake" />
     </section>
   );
 }

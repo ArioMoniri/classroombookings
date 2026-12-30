@@ -9,8 +9,8 @@ screens of docs/CRBS_PARITY.md §5.
 A row is proven by
   * ``api``: existing test node ids (``tests/<file>.py::<test>``) — reused, not duplicated — plus every test
     under tests/parity marked ``@pytest.mark.parity("<row id>")``;
-  * ``ui``: Playwright test titles (``<spec>::<title>``) in smartsched/frontend/e2e/{bookings,calendar,admin-gaps,reserve,wave1}.spec.ts,
-    which pod CI runs against the real backend (gate e2e-real).
+  * ``ui``: Playwright test titles (``<spec>::<title>``) in smartsched/frontend/e2e (the specs of
+    ``UI_SPECS`` in the script), which pod CI runs against the real backend (gate e2e-real).
 
 ``difference`` names a deliberate difference from CRBS (decided by the user or the orchestrator) that the
 tests assert; ``gap`` / ``ui_gap`` declare what is not covered yet, why, and the proposed fix. A row without
@@ -59,6 +59,13 @@ W1_E2E = {
 }
 UI_A = "admin-gaps.spec.ts::"
 UI_R = "reserve.spec.ts::"
+MULTI_CANCEL = UI_R + "10. administrators bulk-cancel other people's bookings from the grid (CRBS cancel_multi)"
+MULTI_BOOK = UI_R + "12. multi-booking: include per row and details per slot with copy-down"
+HOOKS_E2E = (
+    "approval-first.spec.ts::approval-first 8. webhooks: a loopback URL is refused next to the field; the secret shows "
+    "once; delete asks first"
+)
+MAIL_E2E = "w3-mail.spec.ts::1. admin desktop 1440: guided setup to a working test e-mail, then the themed templates"
 
 E2E = {
     1: UI_B + "1. the administrator creates a teacher in Setup → Users",
@@ -111,9 +118,11 @@ PANEL_UI_GAP = (
     "backend contract docs/product/calendar-sync-api.md; the reservation panel (frontend agent) builds the screens, "
     "no Playwright step yet"
 )
-FRONTEND_UI_GAP = (
-    "screen exists (frontend-engineer, CRBS bookings + admin, 2026-10-08) but no Playwright test drives it; "
-    "proposed: add a bookings.spec.ts step on the real backend"
+UI_SETUP = (
+    "parity-setup.spec.ts::setup 1. the requirements step lists the server's checks and an error blocks the install"
+)
+UI_STAFF = (
+    "parity-staff.spec.ts::staff dashboard: my upcoming bookings, others' bookings in my rooms, totals and my limit"
 )
 
 
@@ -151,8 +160,7 @@ ROWS: tuple[Row, ...] = (
         "an error blocks the install",
         "Install::check_requirements",
         FO + "test_missing6_installer_requirements_step",
-        ui_gap="the wizard's Requirements step exists (frontend 2026-10-08 13:26) but no e2e step loads it on an "
-        "empty database; proposed: e2e run against a second, empty backend",
+        ui=(UI_SETUP,),
     ),
     _r(
         "B-SETUP-03",
@@ -772,7 +780,7 @@ ROWS: tuple[Row, ...] = (
         "Multi-booking: select slots, per-slot single details, atomic create, dry run",
         "MultiAgent",
         TB + "test_multi_booking_selection_and_atomic_create",
-        ui_gap="the multi-select tray and wizard exist but no e2e step uses them; proposed: bookings.spec.ts step",
+        ui=(MULTI_BOOK,),
     ),
     _r(
         "B-BOOK-16",
@@ -846,7 +854,7 @@ ROWS: tuple[Row, ...] = (
         "Cancel many selected bookings (only those the user may cancel)",
         "Bookings::cancel_multi",
         TB + "test_cancel_one_future_all_and_owner_rules",
-        ui_gap="my-bookings cancel-many exists but no e2e step selects several bookings",
+        ui=(MULTI_CANCEL,),
     ),
     _r(
         "B-BOOK-27",
@@ -869,7 +877,7 @@ ROWS: tuple[Row, ...] = (
         "Dashboard::index",
         TB + "test_booking_for_another_user_notifies_and_shows_on_dashboard",
         FB + "test_dashboard_totals_use_the_current_term",
-        ui_gap=FRONTEND_UI_GAP,
+        ui=(UI_STAFF,),
     ),
     _r(
         "B-BOOK-30",
@@ -917,7 +925,7 @@ ROWS: tuple[Row, ...] = (
         TU + "test_reset_tokens_with_and_without_smtp",
         TB + "test_booking_for_another_user_notifies_and_shows_on_dashboard",
         difference="superset",
-        ui_gap="SMTP settings + outbox screen exist but no e2e step drives them",
+        ui=(MAIL_E2E,),
     ),
     _r(
         "X-03",
@@ -1030,7 +1038,7 @@ ROWS: tuple[Row, ...] = (
         WH + "test_resolved_metadata_address_is_refused_at_delivery",
         WH + "test_approval_events_carry_the_request",
         difference="superset",
-        ui_gap=PANEL_UI_GAP,
+        ui=(HOOKS_E2E,),
     ),
     # ---------------------------------------------------------------- booking enhancements wave 1 (ROADMAP Phase 17)
     _r(
@@ -1191,9 +1199,7 @@ ROWS: tuple[Row, ...] = (
         "MISS-1",
         "The CRBS frontend (grid, sheets, admin screens, login extras)",
         "audit MISSING 1",
-        ui=(E2E[3], E2E[9], E2E[14], ADMIN_E2E[13], ADMIN_E2E[15]),
-        gap="UI-only row without an API test; screens built 2026-10-08, per-screen coverage in the S-* rows (the "
-        "shell items login logo/message, What's new and the i18n overlay are driven by admin-gaps 13 and 15)",
+        ui=(E2E[3], E2E[9], E2E[14], ADMIN_E2E[13], ADMIN_E2E[15]),  # API: test_parity_bookings.py
     ),
     _r(
         "MISS-2",
@@ -1395,8 +1401,8 @@ ROWS: tuple[Row, ...] = (
         "Multi-booking wizard",
         "MultiAgent views",
         TB + "test_multi_booking_selection_and_atomic_create",
+        ui=(MULTI_BOOK,),
         screen=True,
-        ui_gap=FRONTEND_UI_GAP,
     ),
     _r(
         "S-07",
@@ -1419,9 +1425,8 @@ ROWS: tuple[Row, ...] = (
         "Cancel dialog (one / future / all, reason) and cancel many",
         "Bookings::cancel",
         TB + "test_cancel_one_future_all_and_owner_rules",
-        ui=(E2E[6],),
+        ui=(E2E[6], MULTI_CANCEL),
         screen=True,
-        ui_gap="cancel-many is not driven by an e2e step",
     ),
     _r(
         "S-10",
@@ -1429,7 +1434,7 @@ ROWS: tuple[Row, ...] = (
         "Dashboard",
         TB + "test_booking_for_another_user_notifies_and_shows_on_dashboard",
         screen=True,
-        ui_gap=FRONTEND_UI_GAP,
+        ui=(UI_STAFF,),
     ),
     _r(
         "S-11",
@@ -1536,9 +1541,7 @@ ROWS: tuple[Row, ...] = (
         "E-mail (SMTP) settings, test message and outbox",
         "(SmartSched)",
         TU + "test_reset_tokens_with_and_without_smtp",
-        ui=(ADMIN_E2E[14],),
-        ui_gap="the e2e stack has no SMTP server: the test message and saving an SMTP configuration are not driven "
-        "(a configured SMTP would make the other specs' reset codes e-mailed instead of shown)",
+        ui=(ADMIN_E2E[14], MAIL_E2E),
         screen=True,
     ),
     _r(

@@ -52,6 +52,13 @@ describe("ClassInspector", () => {
     expect(screen.getByTestId("inspector-room-seats")).toHaveTextContent("Capacity 156 · Exam capacity 74");
   });
 
+  // #329: an imported exam board has one row per room; the click is on one of them
+  it("an exam in several rooms shows all of its rooms and their seats", () => {
+    const cell = { ...a, size: 58, origin: "IMPORT" };
+    wrap(<ClassInspector {...base({ kind: "exams", assignment: cell, rooms: [4, 5], roomName: (id) => `A 10${id + 2}`, roomCap: (ids) => ids.length * 30 })} />);
+    expect(screen.getByTestId("inspector-room")).toHaveTextContent("A 106 + A 107 · 58 students · 60 seats (97%)");
+  });
+
   it("without room seats (the classes page) there is no capacity line", () => {
     wrap(<ClassInspector {...base()} />);
     expect(screen.queryByTestId("inspector-room-seats")).toBeNull();
@@ -124,6 +131,14 @@ describe("ClassInspector notes (A-04)", () => {
     expect(notes).toHaveTextContent("JASP kürsü bilgisayarında kurulu olsun");
     expect(await screen.findByTestId("notes-unread")).toHaveTextContent("not read");
     expect(notes).toHaveTextContent("No rule was read from this note");
+  });
+
+  it("persona A-19: an import warning is said once, in the reader's language", () => {
+    const text = { tr: "Hafta değeri anlaşılamadı; bütün haftalar alındı", en: "Weeks value not understood; all weeks assumed" };
+    const warned = { ...row, req: { ...row.req, warnings: ["row 11: weeks value 0; assuming all"], warning_texts: [text] }, issues: [{ code: "parse", severity: "soft" as const, text, weeks: [] }] };
+    wrap(<ClassInspector {...base({ assignment: undefined, row: warned, runId: null, surface: "classes" })} />);
+    expect(screen.getAllByText(text.en)).toHaveLength(1);
+    expect(screen.queryByText(/assuming all/)).toBeNull();
   });
 
   it("no notes → no notes section", () => {

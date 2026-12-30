@@ -13,6 +13,7 @@ import pytest
 from app.core import db as dbmod
 from app.models import CalendarFeedToken, User
 from app.models.base import utcnow
+from app.services.calendar_feeds import active_consent_id
 from sqlalchemy import select
 
 from tests.crbs_env import env  # noqa: F401
@@ -47,6 +48,29 @@ async def admin_settings(env, **values) -> None:  # noqa: F811
     assert r.status_code == 200, r.text
 
 
+async def test_a_link_of_my_bookings_keeps_the_consent_it_was_made_under(env):  # noqa: F811
+    """Round 10: made, reset or renewed, a /my-bookings link names the person's active consent like the others."""
+    uid, teacher = await env.user("riza.kaydi@uni.edu.tr")
+    await new_token(env, teacher)
+
+    async def stored() -> tuple[int, str, int | None]:
+        async with dbmod.get_session_factory()() as s:
+            row = (await s.execute(select(CalendarFeedToken).where(CalendarFeedToken.user_id == uid))).scalar_one()
+            return row.id, row.token_hash, row.consent_id
+
+    async with dbmod.get_session_factory()() as s:
+        want = await active_consent_id(s, uid)
+    _id, first, consent = await stored()
+    assert want is not None and consent == want
+    r = await env.client.post("/api/v1/calendar/feeds/reset", json={}, headers=teacher)
+    assert r.status_code in (200, 201), r.text
+    sub_id, second, consent = await stored()
+    assert second != first and consent == want
+    r = await env.client.post(f"/api/v1/calendar/subscriptions/{sub_id}/rotate", headers=teacher)
+    assert r.status_code == 201, r.text
+    assert (await stored())[2] == want
+
+
 async def test_mine_feed_is_valid_rfc5545_and_token_is_stored_hashed(env):  # noqa: F811
     uid, teacher = await env.user("takvim.abone@uni.edu.tr", displayname="Çağrı Öztürk")
     b = (await env.book(teacher, "A101", MON, "P1", notes=NOTE)).json()
@@ -73,7 +97,9 @@ async def test_mine_feed_is_valid_rfc5545_and_token_is_stored_hashed(env):  # no
     ev = events(r.text)[f"booking-{b['id']}@smartsched"]
     assert ev.decoded("DTSTART") == datetime(2026, 2, 16, 8, 30, tzinfo=IST)
     assert ev.decoded("DTEND") == datetime(2026, 2, 16, 9, 10, tzinfo=IST)
-    assert str(ev["SUMMARY"]) == "A 101 – P1" and str(ev["LOCATION"]) == "A 101"
+    # persona A-15: the title says what the booking is for, cut at 40 characters
+    assert str(ev["SUMMARY"]) == "Şube toplantısı – İç Hastalıkları; ölçme… (A 101)"
+    assert str(ev["LOCATION"]) == "A 101"
     assert str(ev["DESCRIPTION"]) == NOTE  # escaped on the wire (\\; \\, \\\\), identical after parsing; no own name
     assert "\\;" in r.text.replace("\r\n ", "") and "\\\\" in r.text.replace("\r\n ", "")
     assert str(ev["STATUS"]) == "CONFIRMED" and int(ev["SEQUENCE"]) == 0
@@ -307,3 +333,12 @@ async def test_pending_requests_are_tentative_in_mine_only_and_rejected_ones_can
         await s.commit()
     ev = events((await env.client.get(f"/api/v1/calendar/feeds/{mine}/mine.ics")).text)[uid]
     assert str(ev["STATUS"]) == "CANCELLED" and int(ev["SEQUENCE"]) == 1
+
+
+def test_title_is_the_note_then_the_room_and_without_a_note_the_period():
+    """Persona A-15 (docs/testing/2026-10-15-persona-academician.md)."""
+    from app.services.calendar_feeds import _summary
+
+    assert _summary("A 101", "P1", None) == "A 101 – P1" and _summary("A 101", "", "  ") == "A 101"
+    assert _summary("A 101", "P1", "Anatomi  pratik\nikinci satır") == "Anatomi pratik (A 101)"
+    assert _summary("A 101", "P1", "x" * 41) == "x" * 40 + "… (A 101)"

@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `774d72a` (committed 2026-12-25 23:11 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `79f418a` (committed 2026-12-26 06:32 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -59,7 +59,7 @@ Done 67 · Backend only 7 · In progress 2 · Planned 0 (from [`docs/features.ym
 
 | Feature | Status | Phase | Evidence |
 |---|---|---|---|
-| Structured intake through the Ingestion Council: xlsx, xls, ods, csv, tsv, json, xml and ics, read without AI, with a dry-run diff | Done: readers, limits, dry-run API, the onboarding stepper with Fark keep / take; e2e on the real Bahar planning list and board | P19 I1-I5 | [`intake.spec.ts`](../smartsched/frontend/e2e/intake.spec.ts) |
+| Structured intake through the Ingestion Council: xlsx, xls, ods, csv, tsv, html, json, xml and ics, read without AI, with a dry-run diff | Done: readers, limits, dry-run API, the onboarding stepper with Fark keep / take; e2e on the real Bahar planning list and board | P19 I1-I5 | [`intake.spec.ts`](../smartsched/frontend/e2e/intake.spec.ts) |
 | AI-assisted intake of pdf, docx, txt, eml and images; every extracted row needs a coordinator's review; off by default | Done: review screen: bulk accept at most 50 with confirm, low-confidence rows one at a time; needs an AI key (off by default), so the e2e AI path is skipped without one | P19 A1-A4 | [`rows-panel.tsx`](../smartsched/frontend/src/components/onboarding/rows-panel.tsx) |
 | Schedule map to a baseline import run, so a re-solve keeps the published board | Done: Fark reads the dry run's baseline_run (run and counts), Kaydet can skip the map or write it into another run, the run report lists its source files and re-solves keeping it | P19 I5 | [`intake.spec.ts`](../smartsched/frontend/e2e/intake.spec.ts) |
 | Intake memory: confirmed column mappings and lexicon additions remembered per file signature | Done: remembered decisions show in İnceleme; Hatırlanan kararlar (onboarding, Ayarlar › Öğrenme) lists them by signature (GET /council/memory) and forgets one or a signature as an undoable reset (tests/council/test_intake_memory_api.py) | P19 | [`intake.spec.ts`](../smartsched/frontend/e2e/intake.spec.ts) |
@@ -186,7 +186,7 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 
 <!-- AUTO:agents check=no -->
 
-628 agents in [`docs/agents/registry.json`](agents/registry.json): running 21 · finished 589 · stopped 11 · superseded 7.
+685 agents in [`docs/agents/registry.json`](agents/registry.json): running 12 · finished 655 · stopped 11 · superseded 7.
 
 | Running ledger | Agent type | Started (UTC) |
 |---|---|---|
@@ -201,16 +201,7 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 | `CI-FIX-3` | backend-engineer | 2026-12-25 08:09 |
 | `CI-FIX-4` | frontend-engineer | 2026-12-25 08:10 |
 | `R06 suggester` | strict-reviewer | 2026-12-25 08:23 |
-| `E2E lane` | general-purpose | 2026-12-25 22:25 |
-| `Fix reserve picker and find-room date` | frontend-engineer | 2026-12-25 22:46 |
-| `Glisse layout defects from baseline` | frontend-engineer | 2026-12-25 22:46 |
-| `Clear recorded follow-ups` | frontend-engineer | 2026-12-25 23:02 |
-| `Replace real names in fixtures` | backend-engineer | 2026-12-25 23:12 |
-| `Roadmap lane` | solver-engineer | 2026-12-25 23:12 |
-| `Roadmap lane` | frontend-engineer | 2026-12-25 23:12 |
-| `Roadmap lane` | backend-engineer | 2026-12-25 23:12 |
-| `Roadmap lane` | frontend-engineer | 2026-12-25 23:12 |
-| `Roadmap lane` | backend-engineer | 2026-12-25 23:12 |
+| `Roadmap leftovers` | general-purpose | 2026-12-30 10:00 |
 
 <!-- /AUTO:agents -->
 
@@ -266,7 +257,7 @@ Owner and user decisions recorded in [`docs/ROADMAP.md`](ROADMAP.md), newest fir
 
 | Language | Backend offers | Frontend offers | Message catalogue |
 |---|---|---|---|
-| Turkish (`tr`) | yes | yes | 1 keys missing |
+| Turkish (`tr`) | yes | yes | complete (a value for every English key) |
 | English (`en`) | yes | yes | source catalogue |
 
 Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de es fi fr it nl pt pt-br sv. Their catalogues stay in [`messages/`](../smartsched/frontend/messages); a stored code is kept and shown in English.
@@ -277,117 +268,117 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 
 <!-- AUTO:roadmap -->
 
-[`docs/ROADMAP.md`](ROADMAP.md): **656 ticked · 234 open** checkboxes in 105 sections (76 with open items).
+[`docs/ROADMAP.md`](ROADMAP.md): **812 ticked · 81 open** checkboxes in 105 sections (45 with open items).
 
 <details><summary>Per section</summary>
 
 | Section | Ticked | Open |
 |---|---:|---:|
-| Backlog / nice-to-have (reviewers add here) | 13 | 10 |
-| Backend Phase 1 backlog (backend-engineer, 2026-10-07) | 3 | 7 |
-| Phase 8 Generator Studio backlog (from docs/design/generator-studio.md, 2026-10-08) | 10 | 2 |
-| Phase 5 deploy/devops backlog (devops-engineer, 2026-10-08) | 8 | 3 |
-| Phase 3 AI layer backlog (ai-engineer, 2026-10-08) | 9 | 2 |
-| Phase 6 integration backlog (integration-engineer, 2026-10-08) | 8 | 1 |
+| Backlog / nice-to-have (reviewers add here) | 21 | 2 |
+| Backend Phase 1 backlog (backend-engineer, 2026-10-07) | 7 | 3 |
+| Phase 8 Generator Studio backlog (from docs/design/generator-studio.md, 2026-10-08) | 12 | 0 |
+| Phase 5 deploy/devops backlog (devops-engineer, 2026-10-08) | 9 | 2 |
+| Phase 3 AI layer backlog (ai-engineer, 2026-10-08) | 10 | 1 |
+| Phase 6 integration backlog (integration-engineer, 2026-10-08) | 9 | 0 |
 | UI polish backlog (screenshot pass, 2026-10-08) | 5 | 0 |
-| Phase 9 real-data feasibility backlog (solver-engineer, 2026-10-08) | 12 | 2 |
-| Phase 8 Generator Studio frontend backlog (frontend-engineer, 2026-10-08) | 3 | 8 |
-| Frontend UX fixes for the Liquid Glass implementation wave (from… | 8 | 2 |
+| Phase 9 real-data feasibility backlog (solver-engineer, 2026-10-08) | 13 | 1 |
+| Phase 8 Generator Studio frontend backlog (frontend-engineer, 2026-10-08) | 11 | 0 |
+| Frontend UX fixes for the Liquid Glass implementation wave (from… | 10 | 0 |
 | Phase 11 CRBS parity backend backlog (backend-engineer, 2026-10-08) | 10 | 0 |
 | Reservation panel (user request 2026-10-08) | 4 | 0 |
 | Wave 1 frontend (backend landed 2026-10-08; contract docs/product/wave1-api.md) | 5 | 0 |
-| Reservation panel follow-ups (2026-10-08) | 1 | 2 |
-| Test-stack follow-ups (2026-10-08) | 2 | 1 |
+| Reservation panel follow-ups (2026-10-08) | 3 | 0 |
+| Test-stack follow-ups (2026-10-08) | 3 | 0 |
 | Calendar sync follow-ups (2026-10-08) | 2 | 3 |
-| Phase 17 — Booking enhancements wave 1 (from docs/product/booking-enhancements.md) | 5 | 1 |
+| Phase 17 — Booking enhancements wave 1 (from docs/product/booking-enhancements.md) | 6 | 0 |
 | Phase 18 — CRBS superset gate (user requirement 2026-10-08: "all functionalities… | 3 | 2 |
 | Shell follow-ups (from the CRBS screens hand-off, 2026-10-08) | 4 | 0 |
-| Calendar follow-ups (from the calendar/classes/rooms hand-off, 2026-10-08) | 1 | 4 |
+| Calendar follow-ups (from the calendar/classes/rooms hand-off, 2026-10-08) | 4 | 1 |
 | Planner comparison follow-ups (docs/testing/2026-10-08-schedule-vs-planner.md) | 9 | 1 |
-| Review follow-ups (docs/review/2026-10-08-backend-ai-studio-review.md + planner… | 3 | 9 |
+| Review follow-ups (docs/review/2026-10-08-backend-ai-studio-review.md + planner… | 11 | 1 |
 | No-placeholder audit follow-ups (docs/review/2026-10-08-no-placeholder-audit.md… | 1 | 2 |
-| Phase 18 part 1 — done 2026-10-08 (backend-engineer, CRBS superset gate) | 8 | 2 |
-| Phase 19 tickets (from docs/review/2026-10-15-phase19-engineering.md §5; full acceptance… | 23 | 1 |
-| Motion audit tickets (docs/review/2026-10-15-motion-audit.md; 35 findings, 0 blocker /… | 3 | 6 |
-| Persona test loop (user request 2026-10-15: "user, academician and admin subagents test… | 3 | 5 |
+| Phase 18 part 1 — done 2026-10-08 (backend-engineer, CRBS superset gate) | 9 | 1 |
+| Phase 19 tickets (from docs/review/2026-10-15-phase19-engineering.md §5; full acceptance… | 24 | 0 |
+| Motion audit tickets (docs/review/2026-10-15-motion-audit.md; 35 findings, 0 blocker /… | 9 | 0 |
+| Persona test loop (user request 2026-10-15: "user, academician and admin subagents test… | 7 | 1 |
 | Persona test: staff user (docs/testing/2026-10-15-persona-user.md: 0 blocker / 7 major /… | 9 | 0 |
-| Persona test: academician (docs/testing/2026-10-15-persona-academician.md: 0 blocker /… | 13 | 2 |
-| Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal… | 2 | 7 |
+| Persona test: academician (docs/testing/2026-10-15-persona-academician.md: 0 blocker /… | 15 | 0 |
+| Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal… | 6 | 3 |
 | Universal merge landed (2026-10-15, d714c5b; both branches at 102eda5) | 2 | 0 |
-| Persona test: admin/coordinator (docs/testing/2026-10-15-persona-admin.md on snapshot… | 24 | 1 |
-| AI backlog finished (2026-10-15) | 1 | 2 |
+| Persona test: admin/coordinator (docs/testing/2026-10-15-persona-admin.md on snapshot… | 25 | 0 |
+| AI backlog finished (2026-10-15) | 2 | 1 |
 | README media (user request 2026-10-15: "include Recordly GIFs and real screenshots in… | 5 | 2 |
 | Owner feedback 2026-10-15 21:00: design quality, README, branches, memory | 5 | 1 |
-| Hand-offs 2026-10-15 ~21:30 | 4 | 8 |
-| Security-fix agent finished (71d9f1b + checkpoints) | 3 | 2 |
-| Moderation backend finished (M1–M3, 0024_moderation_indexes; ledger 00eebaf) | 0 | 5 |
-| Backend agent finished (parity PASS 179 / GAP 13 / FAIL 0; full suite green on re-run… | 4 | 3 |
-| Intake agent finished (I1–I5, council gaps, intake memory, commit lock, A2–A4; head… | 1 | 3 |
+| Hand-offs 2026-10-15 ~21:30 | 11 | 1 |
+| Security-fix agent finished (71d9f1b + checkpoints) | 5 | 0 |
+| Moderation backend finished (M1–M3, 0024_moderation_indexes; ledger 00eebaf) | 5 | 0 |
+| Backend agent finished (parity PASS 179 / GAP 13 / FAIL 0; full suite green on re-run… | 6 | 1 |
+| Intake agent finished (I1–I5, council gaps, intake memory, commit lock, A2–A4; head… | 3 | 1 |
 | Approval-first bookings + user channels + credential-free login (owner request… | 13 | 0 |
 | Standing flow loop: test → suggest → build → re-test (owner request 2026-10-15 22:20) | 2 | 0 |
-| Flow loop tickets — round 1 (suggester, 2026-10-16) | 52 | 1 |
+| Flow loop tickets — round 1 (suggester, 2026-10-16) | 53 | 0 |
 | Flow loop tickets — round 2 (suggester, 2026-10-17) | 35 | 0 |
 | Devops agent finished: first full gate table (5d0e6c2) + seed profiles + per-branch pods | 0 | 1 |
-| Owner decisions 2026-10-15 ~22:45: channels + login (from… | 3 | 3 |
+| Owner decisions 2026-10-15 ~22:45: channels + login (from… | 5 | 1 |
 | Owner decisions 2026-10-15 ~22:50: identity and sign-up | 1 | 0 |
 | Docs update automatically (owner request 2026-10-15 ~22:55) | 2 | 0 |
 | Approval-first backend finished (0025_approval_first) | 2 | 0 |
-| Phase 19 UI finished (F1–F4; e2e/phase19.spec.ts 5/5 on the real backend) | 10 | 2 |
+| Phase 19 UI finished (F1–F4; e2e/phase19.spec.ts 5/5 on the real backend) | 11 | 1 |
 | Flow scripts finished (2026-10-15): gaps to close before round 1 | 11 | 1 |
-| Approval and notification follow-ups finished (2026-10-16) | 5 | 1 |
+| Approval and notification follow-ups finished (2026-10-16) | 6 | 0 |
 | Approval-first UI finished (2026-10-16) | 1 | 0 |
 | Microsoft Entra ID sign-in backend finished (2026-10-16) | 0 | 4 |
 | Notification channels backend finished (2026-10-16) | 1 | 3 |
-| Shell / admin sweep finished (2026-10-16); dedicated UI agents launched | 2 | 3 |
+| Shell / admin sweep finished (2026-10-16); dedicated UI agents launched | 5 | 0 |
 | Phase 19 backend gaps finished (2026-10-16); Phase 19 UI follow-up launched | 1 | 2 |
-| Design-system overhaul finished (2026-10-16) | 3 | 3 |
-| Importer and comparison follow-ups finished (2026-10-16) | 2 | 2 |
+| Design-system overhaul finished (2026-10-16) | 5 | 1 |
+| Importer and comparison follow-ups finished (2026-10-16) | 4 | 3 |
 | Phase 19 UI follow-up finished (2026-10-16) | 4 | 0 |
-| Identity frontend finished (2026-10-16) | 3 | 4 |
-| README media finished (2026-10-16) | 3 | 2 |
+| Identity frontend finished (2026-10-16) | 5 | 2 |
+| README media finished (2026-10-16) | 4 | 1 |
 | Remaining features: builders launched (2026-10-16 03:35) | 2 | 0 |
 | Follow-ups UI finished (2026-10-16) | 4 | 0 |
-| Backend follow-ups finished (2026-10-16) | 4 | 3 |
-| Planning analytics backend finished (2026-10-16); analytics UI launched | 3 | 2 |
-| Design migration and phone sweep finished (2026-10-16) | 3 | 1 |
-| Bookings wave-2 backend finished (2026-10-16); wave-2 + KVKK UI launched | 0 | 2 |
-| Backend test isolation finished (2026-10-16) | 1 | 1 |
-| Planning analytics UI finished (2026-10-16) | 4 | 1 |
+| Backend follow-ups finished (2026-10-16) | 5 | 2 |
+| Planning analytics backend finished (2026-10-16); analytics UI launched | 4 | 1 |
+| Design migration and phone sweep finished (2026-10-16) | 4 | 0 |
+| Bookings wave-2 backend finished (2026-10-16); wave-2 + KVKK UI launched | 1 | 1 |
+| Backend test isolation finished (2026-10-16) | 2 | 0 |
+| Planning analytics UI finished (2026-10-16) | 5 | 0 |
 | Backend asks batch 2 finished (2026-10-16) | 5 | 0 |
 | Batch-2 endpoints UI finished (2026-10-16) | 2 | 0 |
 | Mobile polish finished (2026-10-16) | 1 | 0 |
-| Bookings wave-2 + KVKK UI finished (2026-10-16) | 2 | 3 |
-| Dense grids on phones finished (2026-10-16) | 1 | 1 |
+| Bookings wave-2 + KVKK UI finished (2026-10-16) | 4 | 1 |
+| Dense grids on phones finished (2026-10-16) | 2 | 0 |
 | Backend asks batch 3 finished (2026-10-16) | 1 | 0 |
 | Consent gates finished (2026-10-16) | 2 | 1 |
-| Remaining feature UIs finished (2026-10-16) | 0 | 2 |
+| Remaining feature UIs finished (2026-10-16) | 1 | 1 |
 | Batch 4 finished (2026-10-16) | 5 | 2 |
 | Flow loop round 1: academician and admin reports in (2026-10-16) | 2 | 2 |
-| Round 1 integrity fixes (2026-10-16) | 10 | 2 |
-| Wave 3 enhancements (ranked, research 2026-10-17) | 7 | 19 |
-| Wave 3 — W3-SEC (2026-10-17) | 10 | 1 |
+| Round 1 integrity fixes (2026-10-16) | 12 | 0 |
+| Wave 3 enhancements (ranked, research 2026-10-17) | 18 | 8 |
+| Wave 3 — W3-SEC (2026-10-17) | 11 | 0 |
 | Wave 3b (owner request 2026-10-17 ~20:15 UTC): identity, e-mail and integration setup | 4 | 0 |
-| Wave 3 — W3-OPS (2026-10-17) | 7 | 1 |
-| Wave 3 — W3-AI (2026-10-17) | 7 | 1 |
-| Wave 3b — W3-MAIL (2026-10-17) | 5 | 1 |
-| Wave 3 — W3-SLOT (2026-10-17) | 10 | 2 |
+| Wave 3 — W3-OPS (2026-10-17) | 8 | 0 |
+| Wave 3 — W3-AI (2026-10-17) | 8 | 0 |
+| Wave 3b — W3-MAIL (2026-10-17) | 6 | 0 |
+| Wave 3 — W3-SLOT (2026-10-17) | 12 | 0 |
 | Wave 3b — W3-HUB (2026-10-17) | 6 | 0 |
-| Calendar export & sync for academicians (owner request 2026-10-17) | 11 | 2 |
+| Calendar export & sync for academicians (owner request 2026-10-17) | 12 | 1 |
 | Wave 3b — W3-IDP identity providers (2026-10-17) | 6 | 0 |
-| Welcome guide per role (owner request 2026-10-17) | 8 | 3 |
-| Adaptive scheduling, seasons and predictions (owner request 2026-10-17) | 17 | 4 |
-| Voice for AI features (owner request 2026-10-17) | 7 | 6 |
+| Welcome guide per role (owner request 2026-10-17) | 10 | 1 |
+| Adaptive scheduling, seasons and predictions (owner request 2026-10-17) | 21 | 0 |
+| Voice for AI features (owner request 2026-10-17) | 9 | 4 |
 | Charts & telemetry views (owner request 2026-10-17) | 12 | 0 |
-| Real-not-fake & admin editability (owner request 2026-10-17; audit… | 18 | 1 |
+| Real-not-fake & admin editability (owner request 2026-10-17; audit… | 19 | 0 |
 | AI helper: backend, governance, local models (owner request 2026-10-17) | 17 | 3 |
-| AI helper: search, "where is it", generative actions (owner request 2026-10-17) — UX | 11 | 13 |
+| AI helper: search, "where is it", generative actions (owner request 2026-10-17) — UX | 22 | 2 |
 | Sign-in, 2FA and passkeys (owner request 2026-10-18) — UX | 12 | 0 |
 | Sign-in, 2FA and passkeys (owner request 2026-10-18) — backend | 18 | 0 |
 | Bugs seen while recording the launch video (2026-10-18) | 2 | 0 |
-| FIX-B (e2e results 2026-10-18: phone layout stability, reflow, settings M-05, hydration… | 6 | 2 |
+| FIX-B (e2e results 2026-10-18: phone layout stability, reflow, settings M-05, hydration… | 8 | 0 |
 | FIX-A: e2e results 2026-10-18 backend fixes (fix-a-2026-10-18) | 5 | 0 |
-| FIX-C: e2e results 2026-10-18 bundle, charts, welcome and voice fixes (fix-c-2026-10-18) | 1 | 7 |
-| HB-23 · Helper file router (owner 2026-10-18) | 2 | 1 |
+| FIX-C: e2e results 2026-10-18 bundle, charts, welcome and voice fixes (fix-c-2026-10-18) | 8 | 0 |
+| HB-23 · Helper file router (owner 2026-10-18) | 3 | 0 |
 
 </details>
 

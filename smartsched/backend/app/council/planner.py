@@ -171,8 +171,10 @@ def plan(
     for f in files:
         idx = f["index"]
         recs = records.get(idx, [])
-        if recs and all(r["type"] in ("room", "staff") for r in recs):
-            global_files.append(idx)  # rooms and staff are not term-scoped: committed with every group
+        if recs and all(r["type"] in ("room", "staff", "calendar") for r in recs):
+            # rooms and staff are not term-scoped, an academic calendar covers every term of its year: no term of its
+            # own, committed with every group
+            global_files.append(idx)
             continue
         names = [f["filename"], *f.get("sheets", [])]
         # the file name says what the file is; sheet names only help when it is silent

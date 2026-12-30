@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveTerm } from "@/components/shell/term-switcher";
+import { pairLang } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { formatDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -15,10 +16,11 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useStudio } from "./studio-context";
 import type { Horizon } from "./studio-reducer";
 import { BareButton } from "@/components/shell/bare-button";
+import { serverDate } from "@/lib/server-time";
 
 function relDays(iso: string | null | undefined, locale: string): string {
   if (!iso) return "";
-  const days = Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  const days = Math.round((Date.now() - serverDate(iso).getTime()) / 86_400_000);
   return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-days, "day");
 }
 
@@ -28,11 +30,12 @@ export function nextWeeks(chosen: number[], i: number, additive: boolean): numbe
   return chosen.includes(i) ? chosen.filter((x) => x !== i) : [...chosen, i].sort((a, b) => a - b);
 }
 
-export function ScopeStep({ onKind }: { onKind: (k: "COURSE" | "EXAM") => void }) {
+/** `onTerm`: called before the term changes, so the page stays on this step (the other term's draft remembers its own). */
+export function ScopeStep({ onKind, onTerm }: { onKind: (k: "COURSE" | "EXAM") => void; onTerm: () => void }) {
   const { t, n, locale } = useI18n();
   const { terms } = useActiveTerm();
   const setTermId = useUiStore((s) => s.setTermId);
-  const { termId, kind, local, dispatch, store, termWeeks, summary, summaryData, classes, classesLoading } = useStudio();
+  const { termId, kind, local, dispatch, termWeeks, summary, summaryData, classes, classesLoading, record } = useStudio();
   const isAdmin = useStudio().isAdmin;
 
   const lecture = termWeeks.filter((w) => w.kind !== "EXAM" || kind === "EXAM");
@@ -43,7 +46,7 @@ export function ScopeStep({ onKind }: { onKind: (k: "COURSE" | "EXAM") => void }
     const before = { horizon: local.horizon, horizon_params: local.horizon_params };
     const hp = horizon === "TERM" ? {} : horizon === "MONTH" ? { start_week: start ?? chosen[0] ?? selectable[0]?.index ?? 1 } : { weeks: weeks ?? chosen };
     dispatch({ type: "setScope", horizon, horizon_params: hp });
-    store.getState().record({ label: t("studio.history.scope"), undo: () => dispatch({ type: "setScope", ...before }), redo: () => dispatch({ type: "setScope", horizon, horizon_params: hp }) });
+    record(t("studio.history.scope"), [{ type: "setScope", ...before }], [{ type: "setScope", horizon, horizon_params: hp }]);
   };
   /** Plain click/Enter **replaces** the selection (usability M10: W1 stayed selected and W3 was added);
    *  ⌘/Ctrl/⇧ + click adds or removes one week, like selecting files in Finder or Explorer. */
@@ -85,6 +88,7 @@ export function ScopeStep({ onKind }: { onKind: (k: "COURSE" | "EXAM") => void }
             defaultKind={kind === "EXAM" ? "FINAL" : "REGULAR"}
             data-testid="scope-term"
             onChange={(id) => {
+              onTerm();
               setTermId(id);
               toast(t("nav.switched", { term: terms.find((x) => x.id === id)?.name ?? "" }));
             }}
@@ -120,7 +124,7 @@ export function ScopeStep({ onKind }: { onKind: (k: "COURSE" | "EXAM") => void }
         </div>
       </div>
 
-      {noExamWeeks ? <p className="rounded-md bg-status-warning px-3 py-2 text-sm text-status-warning-fg">{t("studio.scope.examNoWeeks")}</p> : null}
+      {noExamWeeks ? <p className="rounded-md bg-status-warning px-3 py-2 text-sm text-status-warning-fg" data-testid="exam-no-weeks">{t("studio.scope.examNoWeeks")} <Link href="/admin/weeks" className="font-medium underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{t("studio.scope.examWeeksLink")}</Link></p> : null}
 
       {local.horizon !== "TERM" ? (
         <div className="space-y-1.5">
@@ -145,11 +149,11 @@ export function ScopeStep({ onKind }: { onKind: (k: "COURSE" | "EXAM") => void }
                       key={w.id}
                       aria-pressed={on}
                       disabled={holiday}
-                      title={holiday ? t("studio.scope.holiday", { label: w.label }) : w.label}
+                      title={holiday ? t("studio.scope.holiday", { label: w.label }) : w.no_sheet ? t("studio.scope.noSheet") : w.label}
                       aria-label={`${t("glass.studio.weekN", { n: w.index })} ${formatDate(w.start_date, locale)}${holiday ? `, ${t("studio.scope.holiday", { label: w.label })}` : ""}`}
                       onClick={(e) => pickWeek(w.index, e.metaKey || e.ctrlKey || e.shiftKey)}
                       className={cn(
-                        "flex min-w-14 flex-col items-center rounded-xl px-2.5 py-1.5 type-footnote transition-[background-color,color,scale] duration-(--dur-fast) ease-(--spring-snappy) active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--focus) pointer-coarse:min-h-11 disabled:cursor-not-allowed disabled:opacity-50",
+                        "flex min-w-14 flex-col items-center rounded-xl px-2.5 py-1.5 type-footnote transition-[background-color,color,scale] duration-(--spring-snappy-ms) ease-(--spring-snappy) active:scale-[0.98] pointer-coarse:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--focus) pointer-coarse:min-h-11 disabled:cursor-not-allowed disabled:opacity-50",
                         on ? "bg-tint-soft text-tint-text edge-tint" : "bg-fill-3 text-label-1 edge-hairline hover:bg-fill-2",
                         holiday && "hatch-preoccupied",
                       )}
@@ -178,22 +182,23 @@ export function ScopeStep({ onKind }: { onKind: (k: "COURSE" | "EXAM") => void }
         <div className="rounded-xl bg-fill-3 p-4 edge-hairline">
           {/* one loading signal, no zero counts while counting (review 2026-10-15 §2 "Loading states") */}
           <p className="type-body text-label-1" aria-live="polite" data-testid="scope-sentence">
+            {/* one exam can hold several requests: the server's sentence says both */}
             {/* the selected term's summary is not in yet (a term switch): count, never "0 derslikte" (round-1 R1-S-21) */}
-            {(classesLoading && !classes) || summary.rooms === null ? t("studio.scope.counting") : t("studio.scope.sentence", { n: summary.classesIn, rooms: summary.rooms, weeks: summary.weekCount })}
+            {(classesLoading && !classes) || summary.rooms === null ? t("studio.scope.counting") : kind === "EXAM" && summaryData ? summaryData.sentence[pairLang(locale)] : t("studio.scope.sentence", { n: summary.classesIn, rooms: summary.rooms, weeks: summary.weekCount })}
           </p>
           {(classesLoading && !classes) || summary.rooms === null ? (
             <Skeleton className="mt-1.5 h-3.5 w-2/3 rounded-sm" />
           ) : (
             <p className="mt-1 type-callout text-label-2">{t("studio.scope.line2", { out: n(summary.classesOut), pinned: n(summary.pinned), holidays })}</p>
           )}
-          {summary.rooms !== null && local.horizon === "TERM" && summary.datedWeeks < summary.weekCount ? (
-            // Güz has 14 weeks but only 2 dated week rows: say so instead of "2 hafta" (round-1 R1-S-22)
-            <p className="mt-1 type-footnote text-label-2" data-testid="scope-term-weeks">{t("studio.scope.termWeeks", { total: n(summary.weekCount), dated: n(summary.datedWeeks) })}</p>
+          {summary.rooms !== null && local.horizon === "TERM" && summary.sheetWeeks < summary.weeks.length ? (
+            // Güz has 14 weeks but its board has sheets for 2 of them: say so (round-1 R1-S-22, #191)
+            <p className="mt-1 type-footnote text-label-2" data-testid="scope-term-weeks">{t("studio.scope.termWeeks", { total: n(summary.weekCount), dated: n(summary.sheetWeeks) })}</p>
           ) : null}
           {summaryData?.last_good_run ? (
             <p className="mt-2 text-sm">
               <Link href={`/runs/${summaryData.last_good_run.id}`} className="text-tint-text underline-offset-2 hover:underline">
-                {t("studio.scope.lastRun", { id: summaryData.last_good_run.id, when: relDays(summaryData.last_good_run.finished_at, locale) })}
+                {t("studio.scope.lastRun", { id: summaryData.last_good_run.id, when: relDays(summaryData.last_good_run.finished_at, locale) }).replace(/[\s·]+$/, "") /* an imported plan has no finishing time */}
               </Link>
               {summaryData.last_good_run.status === "FEASIBLE_PARTIAL" ? (
                 <span className="text-status-warning-fg"> · {t("glass.studio.lastPartial")}</span>

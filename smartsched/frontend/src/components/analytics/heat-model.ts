@@ -33,7 +33,7 @@ export function columnHeader(col: HeatColumn, locale: string): { label: string; 
 export type Source = "live" | "run";
 export type Scope = "week" | "term";
 /** "peaks": AS-16 Yoğun saatler (components/analytics/peaks-view.tsx) */
-export type HeatTab = "rooms" | "instructors" | "peaks";
+export type HeatTab = "rooms" | "instructors" | "peaks" | "report";
 
 export interface HeatUrlState {
   tab: HeatTab;
@@ -54,8 +54,9 @@ export function readHeatUrl(p: URLSearchParams): HeatUrlState {
   const run = int(p.get("run"));
   const group = p.get("group");
   return {
-    tab: p.get("tab") === "instructors" ? "instructors" : p.get("tab") === "peaks" ? "peaks" : "rooms",
-    source: p.get("source") === "run" && run !== null ? "run" : "live",
+    tab: p.get("tab") === "instructors" ? "instructors" : p.get("tab") === "peaks" ? "peaks" : p.get("tab") === "report" ? "report" : "rooms",
+    // a link with a run means that run, unless it asks for the published program
+    source: run !== null && p.get("source") !== "live" ? "run" : "live",
     run,
     group: (GROUP_BY as readonly string[]).includes(group ?? "") ? (group as GroupBy) : "building",
     scope: p.get("scope") === "term" ? "term" : "week",
@@ -65,6 +66,9 @@ export function readHeatUrl(p: URLSearchParams): HeatUrlState {
     g: p.get("g") ?? "",
   };
 }
+
+/** The week of the address inside the term (#201: `?week=99` of 14 is week 14); null = the busiest week. */
+export const weekInTerm = (week: number | null, weekCount: number) => (week === null || weekCount < 1 ? week : Math.min(weekCount, Math.max(1, week)));
 
 export interface OverviewRow {
   key: string;

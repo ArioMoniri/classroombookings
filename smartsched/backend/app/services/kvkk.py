@@ -49,7 +49,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import rls
 from app.core.config import get_settings
 from app.core.export_safety import safe_writer
-from app.core.security import hash_password, revoke_tokens
+from app.core.security import decrypt_secret, hash_password, revoke_tokens
 from app.importers import normalize as tr_norm
 from app.models import (
     ApprovalRequest,
@@ -59,8 +59,10 @@ from app.models import (
     BookingPeriod,
     BookingSeries,
     BookingSlot,
+    BookingWait,
     CalendarConnection,
     CalendarFeedToken,
+    ImportUndo,
     InAppNotification,
     Instructor,
     MultiBooking,
@@ -72,6 +74,7 @@ from app.models import (
     Setting,
     User,
     UserConstraint,
+    UserDepartment,
 )
 from app.models.base import utcnow
 from app.models.booking import BOOKED, CANCELLED, PENDING
@@ -100,27 +103,50 @@ PURPOSES: dict[str, tuple[str, str]] = {
 PHONE_CHANNELS = ("sms", "whatsapp")
 ACTIONS = ("delete", "anonymise")
 
-#: the inventory; ``retention`` = the class has a retention policy the daily job applies
+#: the legal basis of a class nobody has decided yet: the software never invents one (``to_confirm`` names what the
+#: institution's KVKK officer has to settle; the screen and the CSV say so)
+UNCONFIRMED = "Belirlenmedi: KVKK sorumlusu onaylamalı"
+TO_CONFIRM = ["legal_basis", "retention"]
+
+#: the inventory; ``retention`` = the class has a retention policy the daily job applies. Every model table is named
+#: here or in :data:`NO_PERSONAL_DATA`; ``tests/test_loop_r9_kvkkadmin.py`` fails for a table that is in neither (#232).
 DATA_CLASSES: dict[str, dict[str, Any]] = {
     "account": {
-        "tr": "Hesap: ad, kullanıcı adı, e-posta, rol, bölüm, dil, son giriş",
-        "en": "Account: name, username, e-mail, role, department, language, last sign-in",
-        "tables": ["users", "user_identities", "sso_invites"],
+        "tr": "Hesap: ad, kullanıcı adı, e-posta, rol, bölüm, dil, son giriş; onaycılık, kişiye özel rezervasyon "
+        "sınırı ve derslik erişimi",
+        "en": "Account: name, username, e-mail, role, department, language, last sign-in; approver scopes, own booking "
+        "limits and room access",
+        "tables": [
+            "users",
+            "user_departments",
+            "user_identities",
+            "sso_invites",
+            "approver_scopes",
+            "user_constraints",
+            "room_acl",
+        ],
         "legal_basis": "KVKK m.5/2(c) sözleşmenin ifası, (ç) hukuki yükümlülük (kurumun kamu görevi)",
         "retention": None,
         "kept": "hesap silme talebine ya da kurumdan ayrılışa kadar",
     },
     "booking": {
-        "tr": "Rezervasyonlar ve seriler: kimin adına, oda, tarih, notlar",
+        "tr": "Rezervasyonlar ve seriler: kimin adına, derslik, tarih, notlar",
         "en": "Bookings and series: for whom, room, date, notes",
-        "tables": ["bookings", "booking_series", "approval_requests", "approval_decisions"],
+        "tables": [
+            "bookings",
+            "booking_series",
+            "booking_waits",
+            "multi_bookings",
+            "approval_requests",
+            "approval_decisions",
+        ],
         "legal_basis": "KVKK m.5/2(c), (f) meşru menfaat (derslik kullanımının planlanması)",
         "retention": {"default_days": 1095, "floor_days": 365, "action": "anonymise"},
     },
     "audit": {
         "tr": "Denetim kaydı: kim neyi ne zaman değiştirdi (ağ adresi yalnızca /24 HMAC)",
         "en": "Audit log: who changed what and when (network only as an HMAC of the /24)",
-        "tables": ["audit_events"],
+        "tables": ["audit_events", "audit_purge_windows"],
         "legal_basis": "KVKK m.5/2(ç) hukuki yükümlülük, (e) bir hakkın tesisi ve korunması",
         "retention": {"default_days": 730, "floor_days": 365, "action": "delete"},
     },
@@ -142,7 +168,14 @@ DATA_CLASSES: dict[str, dict[str, Any]] = {
     "calendar": {
         "tr": "Takvim abonelik bağlantıları ve Google / Microsoft bağlantıları",
         "en": "Calendar feed links and Google / Microsoft connections",
-        "tables": ["calendar_feed_tokens", "calendar_connections", "calendar_event_links"],
+        "tables": [
+            "calendar_feed_tokens",
+            "calendar_connections",
+            "calendar_event_links",
+            "calendar_cleanups",
+            "calendar_sync_jobs",
+            "oauth_states",
+        ],
         "legal_basis": "KVKK m.5/1 açık rıza; yurt dışı aktarım m.9 (7499 sayılı Kanun)",
         "retention": None,
         "kept": "kişi bağlantıyı kaldırana kadar",
@@ -150,7 +183,14 @@ DATA_CLASSES: dict[str, dict[str, Any]] = {
     "learning": {
         "tr": "Öğrenilen tercihler (geçmiş planlardan çıkarılan kanıt)",
         "en": "Learned preferences (evidence from past timetables)",
-        "tables": ["learned_observations", "learned_priors", "suggestion_feedback"],
+        "tables": [
+            "learned_observations",
+            "learned_priors",
+            "suggestion_feedback",
+            "learned_prior_snapshots",
+            "learning_versions",
+            "learning_resets",
+        ],
         "legal_basis": "KVKK m.5/2(f) meşru menfaat",
         "retention": None,
         "kept": "sıfırlama ya da silme talebine kadar (30 gün geri alma süresi)",
@@ -221,9 +261,9 @@ DATA_CLASSES: dict[str, dict[str, Any]] = {
     # AU-B two-step sign-in (app/services/mfa.py): secrets encrypted, codes and device tokens only as hashes
     "sign_in_security": {
         "tr": "Giriş güvenliği: doğrulama uygulaması (şifreli), kurtarma kodları (özet), geçiş anahtarları (açık "
-        "anahtar), güvenilir cihazlar (özet), giriş adımları",
+        "anahtar), güvenilir cihazlar (özet), giriş adımları, parola sıfırlama kodları, başarısız giriş sayacı (özet)",
         "en": "Sign-in security: authenticator app (encrypted), recovery codes (hashed), passkeys (public keys), "
-        "trusted devices (hashed), sign-in steps",
+        "trusted devices (hashed), sign-in steps, password reset codes and the failed sign-in counter (hashed)",
         "tables": [
             "user_mfa",
             "mfa_recovery_codes",
@@ -231,6 +271,9 @@ DATA_CLASSES: dict[str, dict[str, Any]] = {
             "trusted_devices",
             "auth_challenges",
             "user_sessions",
+            "sso_auth_states",
+            "password_reset_tokens",
+            "login_failures",
         ],
         "legal_basis": "KVKK m.12 veri güvenliği tedbiri; m.5/2(c) sözleşmenin ifası (hesaba güvenli giriş)",
         "retention": None,
@@ -252,7 +295,7 @@ DATA_CLASSES: dict[str, dict[str, Any]] = {
         "sihirbazı dosyaları (ad ve öğrenci sayısı içerebilir)",
         "en": "Uploaded source files: imported workbooks, classroombookings dumps, setup-wizard files (may hold names "
         "and enrolments)",
-        "tables": [],
+        "tables": ["import_undo"],
         "files": ["uploads/imports", "uploads/council"],
         "legal_basis": "KVKK m.5/2(c) sözleşmenin ifası, (ç) hukuki yükümlülük, (f) meşru menfaat (dönem planlaması)",
         "retention": None,
@@ -274,6 +317,169 @@ DATA_CLASSES: dict[str, dict[str, Any]] = {
         "anahtar HKDF ile sunucu sırrından ve belirteçteki parçadan türetilir: anahtarın bir parçası yalnızca kişinin "
         "tarayıcısındaki belirteçte tutulur, sunucu tek başına dosyayı açamaz",
     },
+    # ---- #232: per-person tables nobody had listed. What is stored and what the code does with it is described; the
+    # ---- legal basis and the period are the KVKK officer's (``to_confirm``)
+    "consent_records": {
+        "tr": "Açık rızalar ve aydınlatma metni onayları: kim, hangi amaç ya da sürüm, verildiği ve geri alındığı an",
+        "en": "Explicit consents and privacy notice acknowledgements: who, which purpose or version, when given and "
+        "withdrawn",
+        "tables": ["consents", "notice_acks"],
+        "legal_basis": UNCONFIRMED,
+        "to_confirm": TO_CONFIRM,
+        "retention": None,
+        "kept": "hesapla birlikte; silme talebinde silinir",
+    },
+    "data_requests": {
+        "tr": "KVKK talepleri: talep eden, tür, not, karar, gerekçe ve süre",
+        "en": "Data-subject requests: who asked, kind, note, decision, reason and deadline",
+        "tables": ["dsr_requests"],
+        "legal_basis": UNCONFIRMED,
+        "to_confirm": TO_CONFIRM,
+        "retention": None,
+        "kept": "kendiliğinden silinmez; silme tamamlanınca kişi yerine takma ad kalır, not kalır",
+    },
+    "ai_usage": {
+        "tr": "Yapay zekâ kullanımı: kişi, özellik, belirteç sayısı, maliyet, sonuç (istem metni yok, yalnızca özeti)",
+        "en": "AI usage: person, feature, token count, cost, outcome (no prompt text, only its hash)",
+        "tables": ["ai_usage"],
+        "legal_basis": UNCONFIRMED,
+        "to_confirm": TO_CONFIRM,
+        "retention": None,
+        "kept": "kendiliğinden silinmez",
+    },
+    "wishes": {
+        "tr": "İstekler ve planlama kuralları: öğretim elemanının tercih ettiği ya da istemediği gün ve saat, talep "
+        "metni, koordinatörün kararı, kişiye verilen öncelik ve notu",
+        "en": "Wishes and planning rules: the days and hours an instructor prefers or refuses, the request text, the "
+        "coordinator's decision, a person's priority and its note",
+        "tables": ["constraints", "ai_proposal_decisions", "priority_overrides"],
+        "legal_basis": UNCONFIRMED,
+        "to_confirm": TO_CONFIRM,
+        "retention": None,
+        "kept": "kendiliğinden silinmez; hesap silme talebi de bu kayıtları silmez",
+    },
+    "teaching": {
+        "tr": "Öğretim elemanı listesi ve görevleri: ad, unvan, e-posta, verdiği dersler (içe aktarılan satırın "
+        "kopyasıyla), sınav ve toplantı talepleri, gözetmenlik görevleri",
+        "en": "Instructor list and duties: name, title, e-mail, classes taught (with a copy of the imported row), exam "
+        "and meeting requests, invigilation duties",
+        "tables": [
+            "instructors",
+            "section_instructors",
+            "sections",
+            "assignments",
+            "exam_requests",
+            "meeting_requests",
+            "calendar_class_revisions",
+            "invigilation_duties",
+            "invigilator_pool",
+        ],
+        "legal_basis": UNCONFIRMED,
+        "to_confirm": TO_CONFIRM,
+        "retention": None,
+        "kept": "kendiliğinden silinmez; hesap silme talebinde yalnızca hesapla bağı kaldırılır",
+    },
+    "import_records": {
+        "tr": "İçe aktarma ve kurulum sihirbazı kayıtları: yükleyen, dosya adı, okunan satırlar (ad içerebilir)",
+        "en": "Import and setup-wizard records: who uploaded, file name, rows read from the file (may hold names)",
+        "tables": ["import_jobs", "council_jobs", "council_steps", "council_artifacts", "imported_snapshots"],
+        "legal_basis": UNCONFIRMED,
+        "to_confirm": TO_CONFIRM,
+        "retention": None,
+        "kept": "kendiliğinden silinmez (dosyaların kendisi 30 gün sonra silinir)",
+    },
+    "planning_chat": {
+        "tr": "Planlama sohbeti: bir plan çalıştırmasına yazılan mesajlar ve yanıtlar, önerilen değişikliği uygulayan",
+        "en": "Planning chat: the messages written about a timetable run, the answers, who applied a proposed change",
+        "tables": ["chat_messages", "chat_apply_claims"],
+        "legal_basis": UNCONFIRMED,
+        "to_confirm": TO_CONFIRM,
+        "retention": None,
+        "kept": "plan çalıştırmasıyla birlikte",
+    },
+    "webhook_log": {
+        "tr": "Dış sistemlere gönderilen webhook kayıtları: olay ve rezervasyon sahibinin adı (not ve e-posta yok)",
+        "en": "Webhook deliveries to other systems: the event and the booking owner's name (no notes, no e-mail)",
+        "tables": ["webhook_deliveries"],
+        "legal_basis": UNCONFIRMED,
+        "to_confirm": TO_CONFIRM,
+        "retention": None,
+        "kept": "webhook silinene kadar",
+    },
+    "record_authors": {
+        "tr": "Kayıtlarda işlemi yapan kişi: oluşturan, değiştiren, onaylayan ya da sahibi (kişi numarası; KVKK "
+        "onaylarında adı)",
+        "en": "Who worked on a record: created, changed, approved or owns it (user id; the name in KVKK sign-offs)",
+        "tables": [
+            "approval_rules",
+            "booking_conflicts",
+            "booking_policies",
+            "channel_department_targets",
+            "error_events",
+            "invigilation_plans",
+            "notify_channel_configs",
+            "privacy_notices",
+            "program_drafts",
+            "retention_policies",
+            "rooms",
+            "schedule_runs",
+            "season_profiles",
+            "season_segments",
+            "settings",
+            "sso_providers",
+            "sso_role_mappings",
+            "studio_drafts",
+            "studio_presets",
+            "webhook_endpoints",
+            "welcome_content",
+        ],
+        "legal_basis": UNCONFIRMED,
+        "to_confirm": TO_CONFIRM,
+        "retention": None,
+        "kept": "kaydın kendisiyle birlikte",
+    },
+    "personal_settings": {
+        "tr": 'Kişisel ayarlar: bildirim tercihleri ve "Daha sonra" denen aydınlatma metni',
+        "en": "Personal settings: notification preferences and a postponed privacy notice",
+        "tables": ["settings (user.<id>.*)"],
+        "legal_basis": UNCONFIRMED,
+        "to_confirm": TO_CONFIRM,
+        "retention": None,
+        "kept": "hesapla birlikte; silme talebinde silinir",
+    },
+}
+#: model tables without personal data, each with the reason (#232). A table with a column that names a person (a link
+#: to ``users`` / ``instructors``, ``user_id``, an e-mail, a full name) may not stand here: it belongs in the inventory.
+NO_PERSONAL_DATA: dict[str, str] = {
+    "blocks": "a room closed for a time and why; no person field",
+    "booking_periods": "bookable hours",
+    "booking_schedules": "sets of bookable hours",
+    "booking_slots": "room and time of a booking; the person is in bookings",
+    "buildings": "building catalogue",
+    "calendar_event_revisions": "hash and counter per booking; the person is in bookings",
+    "catalog_aliases": "other spellings of rooms and programmes",
+    "courses": "course catalogue",
+    "demand_events": "aggregate cells, no user id and no text (AS-05)",
+    "faculties": "faculty catalogue",
+    "holidays": "dates",
+    "multi_booking_slots": "room and time of a selection; the person is in multi_bookings",
+    "permissions": "names of the permissions",
+    "programs": "programme catalogue",
+    "role_permissions": "permissions per role",
+    "roles": "role names",
+    "room_acl_permissions": "permissions per room access row; the person is in room_acl",
+    "room_custom_field_options": "room fields",
+    "room_custom_field_values": "room fields",
+    "room_custom_fields": "room fields",
+    "room_groups": "room groups",
+    "term_booking_settings": "settings per term",
+    "term_dates": "dates per term",
+    "term_locks": "which job holds a term, for minutes",
+    "term_schedules": "bookable hours per term",
+    "terms": "terms",
+    "timetable_weeks": "names of the weeks",
+    "translations": "interface texts",
+    "weeks": "weeks of a term",
 }
 FLOORS = {k: v["retention"]["floor_days"] for k, v in DATA_CLASSES.items() if v["retention"]}
 
@@ -539,56 +745,110 @@ async def _count_delete(session: AsyncSession, stmt: Any) -> int:
     return int(getattr(res, "rowcount", 0) or 0)
 
 
-async def _purge_class(session: AsyncSession, p: RetentionPolicy, now: datetime) -> dict[str, int]:
-    cutoff = now - timedelta(days=max(p.retain_days, FLOORS[p.data_class]))
-    out: dict[str, int] = {}
-    if p.data_class == "audit":
-        window = AuditPurgeWindow(kind="retention", cutoff=cutoff, created_at=now)
-        session.add(window)
-        await session.flush()
-        out["audit_events"] = await _count_delete(session, delete(AuditEvent).where(AuditEvent.ts < cutoff))
-        await session.delete(window)
-        await session.flush()
-    elif p.data_class == "notification":
-        out["inapp_notifications"] = await _count_delete(
-            session, delete(InAppNotification).where(InAppNotification.created_at < cutoff)
-        )
-        out["notification_deliveries"] = await _count_delete(
-            session, delete(NotificationDelivery).where(NotificationDelivery.created_at < cutoff)
-        )
-        out["notification_outbox"] = await _count_delete(
-            session,
-            delete(NotificationOutbox).where(
-                NotificationOutbox.created_at < cutoff, NotificationOutbox.status.in_(("SENT", "FAILED", "UNSENT"))
+def _cutoff(p: RetentionPolicy, now: datetime) -> datetime:
+    return now - timedelta(days=max(p.retain_days, FLOORS[p.data_class]))
+
+
+def _targets(data_class: str, cutoff: datetime) -> list[tuple[str, Any, tuple[Any, ...]]]:
+    """What the retention run of a class touches: ``(count key, model, conditions)``. The run and its preview both
+    read this, so the numbers shown before are the numbers of the run (#233)."""
+    if data_class == "audit":
+        return [("audit_events", AuditEvent, (AuditEvent.ts < cutoff,))]
+    if data_class == "notification":
+        return [
+            ("inapp_notifications", InAppNotification, (InAppNotification.created_at < cutoff,)),
+            ("notification_deliveries", NotificationDelivery, (NotificationDelivery.created_at < cutoff,)),
+            (
+                "notification_outbox",
+                NotificationOutbox,
+                (NotificationOutbox.created_at < cutoff, NotificationOutbox.status.in_(("SENT", "FAILED", "UNSENT"))),
             ),
-        )
-        out["channel_deliveries"] = await _count_delete(
-            session,
-            delete(ChannelDelivery).where(
-                ChannelDelivery.created_at < cutoff, ChannelDelivery.status.in_(("SENT", "FAILED", "SKIPPED"))
+            (
+                "channel_deliveries",
+                ChannelDelivery,
+                (ChannelDelivery.created_at < cutoff, ChannelDelivery.status.in_(("SENT", "FAILED", "SKIPPED"))),
             ),
-        )
-    elif p.data_class == "booking":
+        ]
+    if data_class == "booking":
         day = cutoff.date()
-        q = (
-            update(Booking)
-            .where(Booking.date < day, or_(Booking.user_id.is_not(None), Booking.notes.is_not(None)))
-            .values(user_id=None, notes=None, created_by=None, updated_by=None, cancelled_by=None)
-        )
-        out["bookings"] = await _count_delete(session, q)
         last = (
             select(BookingSeries.id)
             .join(Booking, Booking.series_id == BookingSeries.id)
             .group_by(BookingSeries.id)
             .having(func.max(Booking.date) < day)
         )
-        out["booking_series"] = await _count_delete(
-            session,
-            update(BookingSeries)
-            .where(BookingSeries.id.in_(last), BookingSeries.user_id.is_not(None))
-            .values(user_id=None, notes=None, created_by=None, updated_by=None, cancelled_by=None),
-        )
+        return [
+            ("bookings", Booking, (Booking.date < day, or_(Booking.user_id.is_not(None), Booking.notes.is_not(None)))),
+            ("booking_series", BookingSeries, (BookingSeries.id.in_(last), BookingSeries.user_id.is_not(None))),
+        ]
+    return []
+
+
+async def _purge_class(session: AsyncSession, p: RetentionPolicy, now: datetime) -> dict[str, int]:
+    cutoff = _cutoff(p, now)
+    out: dict[str, int] = {}
+    window: AuditPurgeWindow | None = None
+    if p.data_class == "audit":
+        window = AuditPurgeWindow(kind="retention", cutoff=cutoff, created_at=now)
+        session.add(window)
+        await session.flush()
+    for key, model, conds in _targets(p.data_class, cutoff):
+        stmt: Any = delete(model).where(*conds)
+        if p.data_class == "booking":  # anonymised, never deleted: the use of the rooms still adds up
+            stmt = (
+                update(model)
+                .where(*conds)
+                .values(user_id=None, notes=None, created_by=None, updated_by=None, cancelled_by=None)
+            )
+        out[key] = await _count_delete(session, stmt)
+    if window is not None:
+        await session.delete(window)
+        await session.flush()
     return out
+
+
+async def retention_preview(session: AsyncSession, now: datetime | None = None) -> dict[str, Any]:
+    """The dry run of :func:`purge_expired`: how many records each rule would remove now. Writes nothing.
+
+    ``rules``: every rule with ``state`` (``run`` / ``off`` / ``legal_hold``) and, for ``run``, its ``counts``;
+    ``automatic``: what the run also removes on its own fixed periods (demand ledger, helper notes and
+    conversations); ``total``: everything the run would remove, to be sent back as ``expected``."""
+    from app.ai.helper import memory as helper_memory
+    from app.services import demand
+
+    now = now or utcnow()
+    rules: list[dict[str, Any]] = []
+    total = 0
+    for p in await ensure_policies(session):
+        state = "off" if not p.enabled else "legal_hold" if p.legal_hold else "run"
+        counts: dict[str, int] = {}
+        if state == "run":
+            for key, model, conds in _targets(p.data_class, _cutoff(p, now)):
+                q = select(func.count()).select_from(model).where(*conds)
+                counts[key] = int((await session.execute(q)).scalar_one())
+        n = sum(counts.values())
+        total += n
+        rules.append({**policy_out(p), "state": state, "counts": counts, "total": n})
+    automatic = {**await demand.due(session, now), **await helper_memory.due(session, now)}
+    total += sum(automatic.values())
+    return {"at": now.isoformat(timespec="seconds") + "Z", "rules": rules, "automatic": automatic, "total": total}
+
+
+async def run_retention(session: AsyncSession, expected: int | None) -> dict[str, Any]:
+    """The button "Şimdi uygula". ``expected``: the total the administrator confirmed; when the numbers are different by
+    now (a rule was changed in the meantime), nothing is deleted and the new preview comes back (409)."""
+    now = utcnow()
+    if expected is not None:
+        preview = await retention_preview(session, now)
+        if preview["total"] != expected:
+            raise KvkkError(
+                409,
+                "counts_changed",
+                "the number of records changed since they were counted; check the new numbers",
+                "kayıt sayısı bu arada değişti; yeni sayılara bakıp yeniden onaylayın",
+                preview=preview,
+            )
+    return await purge_expired(session, now)
 
 
 async def purge_expired(session: AsyncSession, now: datetime | None = None) -> dict[str, Any]:
@@ -632,6 +892,8 @@ async def purge_once() -> dict[str, Any]:
 
     async with get_session_factory()() as session:
         out = await purge_expired(session)
+        # the undo journal holds names from the workbook: it goes with the uploaded file (UPLOAD_RETENTION_DAYS)
+        await session.execute(delete(ImportUndo).where(ImportUndo.created_at < utcnow() - timedelta(days=30)))
         await session.commit()
     return out
 
@@ -692,6 +954,8 @@ async def inventory(session: AsyncSession) -> dict[str, Any]:
                 "files": spec.get("files", []),
                 "rows": counts,
                 "legal_basis": spec["legal_basis"],
+                # what the institution's KVKK officer still has to settle: [] | ["legal_basis", "retention"]
+                "to_confirm": spec.get("to_confirm", []),
                 "retention": policy_out(p) if p else None,
                 "kept": spec.get("kept"),
             }
@@ -742,6 +1006,37 @@ async def needs_ack(session: AsyncSession, user: User) -> bool:
     same_version = select(PrivacyNotice.id).where(PrivacyNotice.version == n.version)
     q = select(NoticeAck.id).where(NoticeAck.user_id == user.id, NoticeAck.notice_id.in_(same_version))
     return (await session.execute(q)).first() is None
+
+
+#: "Daha sonra": how long an administrator is not asked again, on every device
+NOTICE_LATER = timedelta(days=1)
+
+
+def _later_key(user_id: int) -> str:
+    return f"user.{user_id}.notice_later"  # erased with the person's other settings rows
+
+
+async def postpone_notice(session: AsyncSession, user: User, notice_id: int) -> datetime:
+    """ "Daha sonra" for this notice; the next version asks again at once."""
+    n = await session.get(PrivacyNotice, notice_id)
+    if n is None or n.published_at is None:
+        raise KvkkError(404, "notice", "notice not found", "aydınlatma metni bulunamadı")
+    until = utcnow() + NOTICE_LATER
+    row = await session.get(Setting, _later_key(user.id))
+    if row is None:
+        row = Setting(key=_later_key(user.id), is_secret=False)
+        session.add(row)
+    row.value = json.dumps({"notice_id": n.id, "until": until.isoformat(timespec="seconds")})
+    await session.flush()
+    return until
+
+
+async def notice_postponed(session: AsyncSession, user: User, notice: PrivacyNotice | None) -> bool:
+    row = await session.get(Setting, _later_key(user.id)) if notice else None
+    if notice is None or row is None or not row.value:
+        return False
+    kept = json.loads(row.value)
+    return bool(kept["notice_id"] == notice.id and datetime.fromisoformat(kept["until"]) > utcnow())
 
 
 async def ack(session: AsyncSession, user: User, notice_id: int) -> NoticeAck:
@@ -1136,6 +1431,15 @@ def _csv(rows: list[dict[str, Any]]) -> str:
     return buf.getvalue()
 
 
+def _masked_phone(enc: str | None) -> str | None:
+    from app.services.channels.links import phone_hint
+
+    try:
+        return phone_hint(decrypt_secret(enc)) if enc else None
+    except ValueError:  # APP_SECRET changed since: the number cannot be read any more
+        return None
+
+
 async def export_data(session: AsyncSession, user: User) -> dict[str, Any]:
     """The person's own records. Other people on shared items (approvers, the one who booked for them) appear as
     their role ("Onaycı", "Yönetici"), never by name or e-mail."""
@@ -1211,6 +1515,40 @@ async def export_data(session: AsyncSession, user: User) -> dict[str, Any]:
     data["channel_deliveries"] = [
         {"channel": d.kind, "event": d.event, "status": d.status, "created_at": d.created_at} for d in cdel
     ]
+    mails = (
+        await session.execute(
+            select(NotificationOutbox)
+            .where(
+                or_(NotificationOutbox.user_id == uid, NotificationOutbox.to_email == user.email)
+                if user.email
+                else NotificationOutbox.user_id == uid
+            )
+            .order_by(NotificationOutbox.id)
+        )
+    ).scalars()
+    data["emails"] = [
+        {
+            "kind": m.kind,
+            "subject": m.subject,
+            "body": m.body,
+            "details": m.details,
+            "status": m.status,
+            "created_at": m.created_at,
+            "sent_at": m.sent_at,
+        }
+        for m in mails
+    ]
+    codes = (await session.execute(select(ChannelLinkCode).where(ChannelLinkCode.user_id == uid))).scalars()
+    data["channel_link_codes"] = [
+        {
+            "kind": x.kind,
+            "address": _masked_phone(x.address_enc),
+            "created_at": x.created_at,
+            "expires_at": x.expires_at,
+            "used_at": x.used_at,
+        }
+        for x in codes
+    ]
     chans = (await session.execute(select(UserChannel).where(UserChannel.user_id == uid))).scalars()
     data["channels"] = [
         {"kind": c.kind, "address": c.display_hint, "label": c.label, "status": c.status, "verified_at": c.verified_at}
@@ -1270,6 +1608,9 @@ async def export_data(session: AsyncSession, user: User) -> dict[str, Any]:
     from app.services import mail_senders  # RF-11: the new-device check's hashed devices
 
     data["known_devices"] = await mail_senders.dsr_rows(session, uid)
+    from app.services import booking_waits  # W3E-23: the full slots the person waits for
+
+    data["booking_waits"] = await booking_waits.export(session, uid)
     data.update(await _person_records(session, user, rooms))
     return await _scrub_others(session, user, data)
 
@@ -1866,6 +2207,15 @@ EXPORT_FILES: dict[str, tuple[str, str]] = {
         "SMS / Telegram gibi kanallara gönderim kayıtları.",
         "Deliveries to channels such as SMS or Telegram.",
     ),
+    "emails": (
+        "Size gönderilen ya da gönderilecek e-postalar: konu, metin ve ayrıntı kartı (derslik, tarih, ders saati, "
+        "talep no).",
+        "E-mails sent or waiting to be sent to you: subject, text and details card (room, date, period, request no).",
+    ),
+    "channel_link_codes": (
+        "Kanal bağlamak için istediğiniz doğrulama kodları: kanal, maskeli numara, zamanlar (kodlar saklanmaz).",
+        "Codes you asked for to link a channel: channel, masked number, times (the codes are not kept).",
+    ),
     "channels": (
         "Bağladığınız bildirim kanalları (adresler maskeli).",
         "The notification channels you linked (addresses masked).",
@@ -1928,6 +2278,10 @@ EXPORT_FILES: dict[str, tuple[str, str]] = {
     "calendar_links": (
         "Takvim aktarımı bağlantılarınız (Google / Microsoft) ve takvim adresleriniz (anahtarlar hariç).",
         "Your calendar sync connections (Google / Microsoft) and feed links (without the keys).",
+    ),
+    "booking_waits": (
+        "Dolu olduğu için sıraya girdiğiniz saatler (derslik ya da arama) ve varsa süren teklif.",
+        "The full times you wait for (a room or a search) and the running offer, if any.",
     ),
     "booking_limits": (
         "Size özel rezervasyon sınırları (R: rolün değeri, U: size özel, X: sınırsız).",
@@ -2060,7 +2414,27 @@ async def refuse(session: AsyncSession, admin: User, request_id: int, reason: st
     return r
 
 
-async def complete(session: AsyncSession, admin: User, request_id: int, note: str | None) -> DsrRequest:
+#: the typed word of an erasure: SİL in Turkish, ERASE in English, either in either language (as ``learning``'s
+#: SIFIRLA / RESET); only the case may differ, with Turkish casing
+ERASE_WORDS = frozenset({"sil", "erase"})
+
+
+def check_erase_word(word: str | None) -> None:
+    """#234: the server's half of the typed confirmation; nothing is written before it passes."""
+    if word is not None and tr_norm.tr_casefold(tr_norm.clean_text(word) or "") in ERASE_WORDS:
+        return
+    raise KvkkError(
+        422,
+        "erase_word_mismatch",
+        "type SİL or ERASE to confirm the erasure",
+        "silmeyi onaylamak için SİL (ya da ERASE) yazın",
+        field="confirm_word",
+    )
+
+
+async def complete(
+    session: AsyncSession, admin: User, request_id: int, note: str | None, confirm_word: str | None = None
+) -> DsrRequest:
     r = await _load_open(session, request_id)
     now = utcnow()
     result: dict[str, Any] = {"note": (note or "").strip() or None}
@@ -2088,6 +2462,7 @@ async def complete(session: AsyncSession, admin: User, request_id: int, note: st
                 raise KvkkError(
                     409, "last_admin", "the last active administrator cannot be erased", "son etkin yönetici silinemez"
                 )
+        check_erase_word(confirm_word)
         was = User(id=subject.id, email=subject.email, language=subject.language)
         result.update(await erase_user(session, admin, subject))
         r.subject_label = pseudonym(subject.id)
@@ -2289,6 +2664,7 @@ async def erase_user(session: AsyncSession, admin: User, subject: User) -> dict[
     staged = helper_files.clear(uid)  # HB-23b: a file the person staged for the helper goes at once
     if staged:
         counts["helper_file_stages"] = staged
+    await session.execute(delete(ImportUndo))  # the undo of the last import may hold the person's name
     # 0. push calendars first, while nothing is written yet: pushed events removed, grants revoked at the provider
     n_conns, calendar_out, failures = await _erase_calendars(session, uid)
     today = await bsvc.today(session)
@@ -2371,9 +2747,11 @@ async def erase_user(session: AsyncSession, admin: User, subject: User) -> dict[
         ("oauth_states", delete(OAuthState).where(OAuthState.user_id == uid)),
         ("password_reset_tokens", delete(PasswordResetToken).where(PasswordResetToken.user_id == uid)),
         ("multi_bookings", delete(MultiBooking).where(MultiBooking.user_id == uid)),
+        ("booking_waits", delete(BookingWait).where(BookingWait.user_id == uid)),
         ("settings", delete(Setting).where(Setting.key.like(f"user.{uid}.%"))),
         ("consents", delete(Consent).where(Consent.user_id == uid)),
         ("notice_acks", delete(NoticeAck).where(NoticeAck.user_id == uid)),
+        ("user_departments", delete(UserDepartment).where(UserDepartment.user_id == uid)),
         ("approver_scopes", delete(ApproverScope).where(ApproverScope.user_id == uid)),
         ("user_constraints", delete(UserConstraint).where(UserConstraint.user_id == uid)),
         ("room_acl", delete(RoomAcl).where(RoomAcl.context_type == "user", RoomAcl.context_id == uid)),

@@ -5,6 +5,7 @@
 import { withSuffix } from "@/lib/i18n/turkish";
 import { googleSubscribeUrl, outlookSubscribeUrl, webcalUrl } from "@/components/bookings/reserve-model";
 import { PROVIDERS, REASONS, SCOPE_KINDS, type ExportOptions, type FieldKey, type Provider, type PushChannel, type Reason, type SampleEvent, type ScopeKind, type ScopeOption, type Subscription, type SubscriptionUrls } from "@/lib/api/calendar-export";
+import { serverDate } from "@/lib/server-time";
 
 export type Step = "what" | "how" | "approve" | "done";
 export const STEPS: readonly Step[] = ["what", "how", "approve", "done"];
@@ -22,6 +23,8 @@ export interface ScopeChoice {
   /** the backend's own sentence for an unknown code, in the reader's language */
   reasonText: string | null;
   upcoming: number | null;
+  /** events already over that the link and the file still carry; null = the backend does not say */
+  past?: number | null;
   hours: number | null;
   sample: SampleEvent | null;
   fields: string[] | null;
@@ -57,6 +60,7 @@ export function scopeChoices(options: ExportOptions | undefined, locale: string)
           available,
           ...reasonOf(available, d.reason ?? sc.reason, { tr: sc.reason_tr, en: sc.reason_en }, locale),
           upcoming: d.upcoming ?? null,
+          past: d.past ?? null,
           hours: null,
           sample: d.sample === undefined ? (sc.sample ?? null) : d.sample,
           fields: sc.fields ?? null,
@@ -78,6 +82,7 @@ function single(kind: ScopeKind, sc: ScopeOption, locale: string): ScopeChoice {
     available: sc.available,
     ...reasonOf(sc.available, sc.reason, { tr: sc.reason_tr, en: sc.reason_en }, locale),
     upcoming: sc.upcoming ?? null,
+    past: sc.past ?? null,
     hours: sc.hours ?? null,
     sample: sc.sample ?? null,
     fields: sc.fields ?? null,
@@ -134,7 +139,7 @@ function classFields(choice: Pick<ScopeChoice, "kind" | "fields">, adminFields?:
   // CAL-13: a duty never carries the other invigilators' names, whatever the class setting says
   if (choice.kind === "my_duties") known.delete("co_instructors");
   if (choice.fields?.length) return choice.fields.filter((f): f is FieldKey => known.has(f));
-  if (choice.kind === "my_bookings") return ["booking_title", "room", "time"];
+  if (choice.kind === "my_bookings") return ["booking_title", "room", "time", "department"];
   const on = (k: string, dflt: boolean) => (adminFields && k in adminFields ? !!adminFields[k] : dflt);
   const out: FieldKey[] = ["code"];
   if (on("title", false)) out.push("title");
@@ -173,8 +178,8 @@ export function sampleParts(sample: SampleEvent, locale: string, sectionWord: st
   }
   const code = sample.course_code ?? null;
   const what = code ? [code, sample.section ? `${sectionWord} ${sample.section}` : null].filter(Boolean).join(" · ") : (sample.summary ?? sample.title ?? "");
-  const start = new Date(sample.starts_at);
-  const end = new Date(sample.ends_at);
+  const start = serverDate(sample.starts_at);
+  const end = serverDate(sample.ends_at);
   const day = Number.isNaN(start.getTime()) ? "" : start.toLocaleDateString(intlTag(locale), { timeZone: TZ, weekday: "short" });
   const times = Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) ? "" : `${clock(start, locale)}–${clock(end, locale)}`;
   return { what, where: sample.location ?? null, when: [day, times].filter(Boolean).join(" ") };
@@ -231,7 +236,9 @@ export function findPushRow(subs: Subscription[] | undefined, provider: string, 
 /** The manage list: links and push rows, grouped by provider account for the disconnect action. */
 export function manageRows(subs: Subscription[] | undefined): Subscription[] {
   if (!subs) return [];
-  const order = (x: Subscription) => (SCOPE_KINDS as readonly string[]).indexOf(x.scope_kind);
+  const kinds: readonly string[] = SCOPE_KINDS;
+  // a link without a scope, or of a kind the sheet does not offer (a room feed), comes last (#213)
+  const order = (x: Subscription) => (x.scope_kind && kinds.includes(x.scope_kind) ? kinds.indexOf(x.scope_kind) : kinds.length);
   return [...subs].sort((a, b) => order(a) - order(b) || (a.channel === b.channel ? 0 : a.channel === "push" ? -1 : 1) || String(a.id).localeCompare(String(b.id)));
 }
 

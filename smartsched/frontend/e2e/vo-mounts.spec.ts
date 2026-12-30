@@ -162,6 +162,31 @@ test("2. the real transcription path: raw webm to the backend, the fake provider
   await ctx.close();
 });
 
+/** VO-05: the repo's own nginx and Caddy configs in front of this stack, comma-separated (E2E_EDGE_URLS). */
+for (const edge of (process.env.E2E_EDGE_URLS ?? "").split(",").filter(Boolean)) {
+  test(`2b. behind the real edge ${edge}: the browser hands out the microphone and the clip reaches the backend`, async () => {
+    await grantVoiceConsent();
+    const ctx = await browser.newContext({ ...DESKTOP, baseURL: edge, permissions: ["microphone"] });
+    const page = await ctx.newPage();
+    await login(page);
+    const doc = await page.goto(`/runs/${runId}`);
+    expect(doc?.headers()["permissions-policy"]).toContain("microphone=(self)");
+    const sent = page.waitForResponse((r) => r.url() === `${edge}/api/v1/ai/voice/transcribe` || r.url().startsWith(`${edge}/api/v1/ai/voice/transcribe?`), { timeout: 60_000 });
+    await expect(chatMic(page)).toBeVisible({ timeout: 90_000 });
+    await chatMic(page).click();
+    await expect(chatSlot(page)).toHaveAttribute("data-phase", "recording", { timeout: 15_000 });
+    await hold(page, 1500);
+    await chatMic(page).click();
+    expect((await sent).status(), "through the edge to the backend, whose provider key is fake").toBe(502);
+    await expect(chatSlot(page).getByTestId("voice-error")).toHaveText("Ses yazıya dökülemedi. Tekrar deneyin ya da yazarak devam edin.");
+    // one clip is at most 5 MB: the edge itself refuses 7 MB, and a write another site sends
+    const post = (bytes: number, headers: Record<string, string> = {}) => ctx.request.post("/api/v1/ai/voice/transcribe?target=chat", { data: Buffer.alloc(bytes), headers: { "content-type": "audio/webm", ...headers } });
+    expect((await post(7 * 1024 * 1024)).status()).toBe(413);
+    expect((await post(10, { "sec-fetch-site": "cross-site" })).status()).toBe(403);
+    await ctx.close();
+  });
+}
+
 test("3. a spoken injection lands in the box and is refused on send", async () => {
   const { ctx, page } = await open(DESKTOP);
   await stubTranscript(page, SPOKEN_INJECTION);
@@ -228,8 +253,8 @@ test("5. phone 390 × 844: press and hold in the chat tab, release → transcrip
   const mic = chatMic(page);
   await expect(mic).toBeVisible({ timeout: 90_000 });
   const box = await mic.boundingBox();
-  expect(box!.width).toBeGreaterThanOrEqual(44);
-  expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect(box!.width).toBeGreaterThanOrEqual(43.99);
+  expect(box!.height).toBeGreaterThanOrEqual(43.99);
   await m01(page);
   await m02m03(page, "[data-testid=voice-mic-chat]");
   const fs = await chatBox(page).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));

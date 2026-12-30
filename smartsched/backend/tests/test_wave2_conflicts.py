@@ -13,8 +13,10 @@ from collections import Counter
 from datetime import date, timedelta
 
 from app.core import db as dbmod
-from app.models import Assignment, AuditEvent, Booking, InAppNotification, NotificationOutbox, ScheduleRun
+from app.models import Assignment, AuditEvent, Booking, InAppNotification, NotificationOutbox, ScheduleRun, Term
 from app.models.conflicts import BookingConflict
+from app.services import bookings as bsvc
+from app.services.bookings_calendar import term_info
 from sqlalchemy import func, select, update
 
 from tests.crbs_env import env  # noqa: F401
@@ -118,7 +120,7 @@ async def test_publishing_opens_the_resolver_and_a_batch_apply_is_atomic(env):  
     assert len(series["conflicts"]) == 4 and series["default_scope"] == "one"
     for g in plan["groups"]:
         moves = [o for o in g["options"] if o["kind"].startswith("move_")]
-        assert moves or g["no_room_reason"]["tr"].startswith("Yayınlanan programla çakıştı, uygun oda bulunamadı")
+        assert moves or g["no_room_reason"]["tr"].startswith("Yayınlanan programla çakıştı, uygun derslik bulunamadı")
         assert {"cancel"} <= {o["kind"] for o in g["options"]}
         assert "override" not in {o["kind"] for o in g["options"]}  # the planner is not planning.admin
         for c in g["conflicts"]:
@@ -134,7 +136,7 @@ async def test_publishing_opens_the_resolver_and_a_batch_apply_is_atomic(env):  
     auto = r.json()
     good = [*auto["items"]]
     good += [
-        {"conflict_id": u["conflict_id"], "action": "cancel", "reason": "Uygun oda yok"} for u in auto["unresolved"]
+        {"conflict_id": u["conflict_id"], "action": "cancel", "reason": "Uygun derslik yok"} for u in auto["unresolved"]
     ]
     assert len(good) == 34 and len(auto["items"]) >= 20
     bad = [*good, {"conflict_id": good[0]["conflict_id"] + 100000, "action": "cancel"}]
@@ -265,3 +267,18 @@ async def test_auto_suggestions_and_admin_override(env):  # noqa: F811
     # re-scan finds nothing new
     r = await env.client.post(f"{C}/{env.run_id}/detect", headers=env.planner)
     assert r.status_code == 200 and r.json()["new"] == 0
+
+
+async def test_the_timetable_of_a_batch_is_what_one_read_per_day_gives(env):  # noqa: F811
+    """``apply`` reads the timetable of its rooms once for all its dates instead of once per booking."""
+    async with dbmod.get_session_factory()() as s:
+        term = await s.get(Term, env.term_id)
+        info = await term_info(s, term)
+        first, last = info.start - timedelta(days=9), info.start + timedelta(days=16)
+        together = await bsvc.timetable_occupancy(s, None, first, last, day_by_day=True)
+        single = {}
+        for n in range((last - first).days + 1):
+            d = first + timedelta(days=n)
+            single |= await bsvc.timetable_occupancy(s, None, d, d)
+    assert {k: v for k, v in together.items() if v} == {k: v for k, v in single.items() if v}
+    assert len(single) > 20

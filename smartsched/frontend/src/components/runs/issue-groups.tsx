@@ -9,6 +9,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import type { CollapsedDiagnosis } from "./diagnosis-format";
 import { plannerText } from "./diagnosis-format";
+import { BoardLinkButton, linkableCells } from "./board-link";
 import { BareButton } from "@/components/shell/bare-button";
 
 /** Rule clashes come before data problems; the unplaced group is rendered as fix cards above. */
@@ -62,7 +63,7 @@ function collapse(items: DataIssueItem[], text: (i: DataIssueItem) => string) {
 }
 
 /** Server-grouped problems (`GET /runs/{id}/data-issues`): planner titles, hints, Excel rows, download. */
-export function IssueGroups({ runId, groups }: { runId: number; groups: DataIssueGroup[] }) {
+export function IssueGroups({ runId, groups, canEdit = false }: { runId: number; groups: DataIssueGroup[]; canEdit?: boolean }) {
   const { t, locale } = useI18n();
   const [limit, setLimit] = useState<Record<string, number>>({});
   const text = (i: DataIssueItem) => (locale === "tr" ? i.message_tr || i.message : i.message).replace(/\s*\(#\d+\)/g, "");
@@ -91,6 +92,7 @@ export function IssueGroups({ runId, groups }: { runId: number; groups: DataIssu
                       {text(item)}
                       {count > 1 ? <span className="ml-1.5 type-footnote text-label-3 tabular-nums">{t("glass.report.times", { n: count })}</span> : null}
                       {rowsOf.length ? <span className="mt-0.5 block type-footnote text-label-3">{t("glass.report.excelRows", { rows: [...new Set(rowsOf)].slice(0, 6).join(", ") })}</span> : null}
+                      {canEdit && linkableCells(item).length ? <BoardLinkButton runId={runId} ids={linkableCells(item)} /> : null}
                     </li>
                   );
                 })}

@@ -4,13 +4,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AiNotice } from "@/components/admin/ai/ai-kit";
+import { focusAfter } from "@/components/bookings/focus-after";
 import { AiUsageBanner } from "@/components/admin/ai/my-ai-usage";
 import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
 import { BusyGlyph } from "@/components/ui/busy-label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { ACTIVE_JOB, councilApi, type CommitIn, type CommitOut, type DecisionIn } from "@/lib/api/council";
+import { ACTIVE_JOB, councilApi, HolidayItem, type CommitIn, type CommitOut, type DecisionIn, type ReviewItem } from "@/lib/api/council";
 import { problemText } from "@/lib/api/error-text";
 import { aiRefusalText } from "@/components/studio/write-it";
 import { pairLang } from "@/lib/i18n";
@@ -31,6 +32,16 @@ export function refusalLines(text: string): string {
     .map((l) => l.trim())
     .filter(Boolean)
     .join("\n");
+}
+
+/** The term most of the calendar's holidays belong to (a calendar on its own names no term to write into). */
+export function holidayTerm(items: ReviewItem[]): string | null {
+  const count = new Map<string, number>();
+  for (const it of items) {
+    if (it.kind !== "holiday") continue;
+    for (const x of HolidayItem.safeParse(it).data?.terms ?? []) count.set(x.code, (count.get(x.code) ?? 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
 /**
@@ -64,6 +75,7 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CommitOut | null>(null);
   const [follow, setFollow] = useState(0);
+  const [rowsFile, setRowsFile] = useState<{ index: number; filename: string } | null>(null);
   const c = useOnboardingCopy();
   const job = useCouncilJob(jobId, follow);
   const status = job.data?.status;
@@ -87,6 +99,7 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
       qc.setQueryData(councilKey(created.id), created);
       setJobId(created.id);
       setResult(null);
+      focusAfter(["[data-testid='onboarding-progress']"], 0); // the pressed button is gone with the drop zone
     } catch (e) {
       // a coded AI refusal (422 / 429: quota, guard) reads in the user's words, like the Studio's (write-it.tsx).
       // FLT R4 #96: the request is silent (no generic "Sunucu bu isteği kabul etmedi" toast on top); a refusal that
@@ -134,6 +147,10 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
 
   // ① Dosyalar ② İnceleme ③ Fark ④ Kaydet: where the job is (phase19-intake, one header stepper)
   const stepNow = jobId === null || !job.data || ACTIVE_JOB.has(job.data.status) ? 0 : result ? 3 : review.data && review.data.blocking > 0 ? 1 : 2;
+  const showRows = (file: typeof rowsFile) => {
+    setRowsFile(file);
+    focusAfter(["[data-testid='onboarding-rows']"], 0);
+  };
   const rerunning = review.data?.rerun_queued && job.data && ACTIVE_JOB.has(job.data.status);
 
   return (
@@ -143,7 +160,7 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
         subtitle={t("onboarding.subtitle")}
         actions={
           jobId !== null ? (
-            <Button variant="outline" onClick={() => { setJobId(null); setResult(null); }}>
+            <Button variant="outline" onClick={() => { setJobId(null); setResult(null); setRowsFile(null); }}>
               {t("onboarding.newJob")}
             </Button>
           ) : null
@@ -168,7 +185,7 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
         <>
           <AiUsageBanner />
           <FileDrop busy={busy} onStart={start} />
-          <AiNotice />
+          <AiNotice feature="intake" />
         </>
       ) : null}
       {jobId === null && recent.data?.length ? (
@@ -195,7 +212,14 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
           <Skeleton className="h-80 rounded-2xl" />
         </div>
       ) : null}
-      {job.data ? <CouncilProgress job={job.data} /> : null}
+      {job.data ? <CouncilProgress
+        job={job.data}
+        onRows={
+          !ACTIVE_JOB.has(job.data.status) && review.data?.content
+            ? (f) => showRows({ index: f.index, filename: f.filename })
+            : undefined
+        }
+      /> : null}
       {job.data && reviewable && !ACTIVE_JOB.has(job.data.status) && !review.data && !review.isError ? (
         <div className="min-h-[50dvh]" aria-busy="true" data-testid="onboarding-review-loading">
           <Skeleton className="h-80 rounded-2xl" />
@@ -207,14 +231,25 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
           <ReviewPanel review={review.data} busy={busy} onDecide={(d) => void decide(d)} />
           {review.data.content && jobId !== null ? (
             <RowsPanel
+              key={`${jobId}:${rowsFile?.index ?? "all"}`}
               jobId={jobId}
+              file={rowsFile}
+              onAllFiles={() => showRows(null)}
               onChanged={() => {
                 void qc.invalidateQueries({ queryKey: ["council-review", jobId] });
                 void qc.invalidateQueries({ queryKey: rowsKey(jobId) });
               }}
             />
           ) : null}
-          <CommitPanel job={job.data} blocking={review.data.blocking} busy={busy} result={result} onCommit={(b) => void commit(b)} />
+          <CommitPanel
+            job={job.data}
+            blocking={review.data.blocking}
+            busy={busy}
+            result={result}
+            onCommit={(b) => void commit(b)}
+            decided={JSON.stringify(review.data.items.flatMap((it) => (it.decision ? [[it.id, it.decision.action, it.decision.value ?? null]] : [])))}
+            termHint={holidayTerm(review.data.items)}
+          />
         </>
       ) : null}
     </div>

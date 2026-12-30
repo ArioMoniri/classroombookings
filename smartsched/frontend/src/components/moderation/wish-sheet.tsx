@@ -2,7 +2,7 @@
 /**
  * "Tercih ekle" (P19-T2, F-05 S03; owner: academicians add their own wishes, coordinators moderate them, nothing
  * is ever applied by itself): a side sheet on desktop and a bottom sheet on phones. Pick the classes you teach,
- * the kind (oda / bina / zaman aralığı) and its fields, an optional note. Rooms come from a searchable picker
+ * the kind (derslik / bina / zaman aralığı) and its fields, an optional note. Rooms come from a searchable picker
  * grouped by building with the capacity (`GET /moderation/me/rooms`); a typed code is still accepted. Before
  * sending, the server previews the wish (`?dry_run=1`, debounced, same body): the summary shows its own
  * `items[].text` and `effective` (a local sentence only while it loads) and a refusal reads like the real one.
@@ -32,7 +32,7 @@ import { PERIODS, dayName } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { pairText, requestedText } from "./moderation-model";
 import { usePhone } from "./use-media";
-import { MAX_ROOMS, NOTE_MAX, buildingCode, classLabel, classOrder, buildingOf, buildingsOf, emptyWish, fixedClasses, formIssues, groupRooms, isKnownError, listedRoom, previewBody, roomCode, wishBody, wishSentence, type FormIssue, type WishForm } from "./wish-model";
+import { MAX_ROOMS, NOTE_MAX, buildingCode, classLabel, classOrder, buildingOf, buildingsOf, emptyWish, fitsJoint, fixedClasses, formIssues, groupRooms, isKnownError, jointClasses, listedRoom, previewBody, roomCode, wishBody, wishSentence, type FormIssue, type WishForm } from "./wish-model";
 
 /** 44 px rows and controls on touch (MOBILE.md M-02) */
 const ROW = "flex min-h-11 items-start gap-3 rounded-md px-2 py-2 md:min-h-9 md:py-1.5 hover:bg-fill-3";
@@ -72,19 +72,19 @@ function useRefusalText() {
   };
 }
 
-export function WishSheet({ open, onOpenChange, classes, initial }: { open: boolean; onOpenChange: (v: boolean) => void; classes: readonly Matching[]; initial: readonly number[] }) {
+export function WishSheet({ open, onOpenChange, classes, initial, department = false }: { open: boolean; onOpenChange: (v: boolean) => void; classes: readonly Matching[]; initial: readonly number[]; /** a secretary proposes for the department's classes */ department?: boolean }) {
   const phone = usePhone();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={phone ? "bottom" : "right"} className="gap-4 overflow-y-auto p-5 sm:max-w-lg md:p-6" data-testid="wish-sheet" data-variant={phone ? "sheet" : "side"}>
         {/* a fresh form each time the sheet opens on a row (the row's class preselected) */}
-        {open ? <WishFormBody key={initial.join(",")} classes={classes} initial={initial} onClose={() => onOpenChange(false)} /> : null}
+        {open ? <WishFormBody key={initial.join(",")} classes={classes} initial={initial} department={department} onClose={() => onOpenChange(false)} /> : null}
       </SheetContent>
     </Sheet>
   );
 }
 
-function WishFormBody({ classes, initial, onClose }: { classes: readonly Matching[]; initial: readonly number[]; onClose: () => void }) {
+function WishFormBody({ classes, initial, department, onClose }: { classes: readonly Matching[]; initial: readonly number[]; department: boolean; onClose: () => void }) {
   const { t, locale, n } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const [form, setForm] = useState<WishForm>(() => emptyWish(initial));
@@ -114,6 +114,7 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
     setForm((f) => ({ ...f, ...patch }));
   };
   const selected = classes.filter((m) => form.requestIds.includes(m.request_id));
+  const joint = jointClasses(selected);
   const labels = classOrder(selected.map((m) => classLabel(m.label)));
   const fixed = fixedClasses(classes, form.requestIds);
   const allFixed = selected.length > 0 && fixed.length === selected.length;
@@ -151,6 +152,9 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
   // the send waits for a preview that would refuse it (the preview's own words say why, above)
   const blocked = localBlock ?? (previewRefusal ? t("moderation.wish.blockedPreview") : null);
 
+  // the note's own error stands under the note (round 16: it was one screen away, behind the footer)
+  const noteLong = tried && issues.includes("noteLong");
+  const listed = issues.filter((i) => i !== "noteLong");
   const issueText = (i: FormIssue) => t(`moderation.wish.issue.${i}` as MessageKey, { n: i === "tooManyRooms" ? MAX_ROOMS : NOTE_MAX });
 
   const send = async () => {
@@ -215,7 +219,7 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
           <span className="min-w-0 flex-1">{t("moderation.wish.classes")}</span>
           <span className="type-footnote font-normal text-label-2">{t("moderation.wish.classesCount", { n: n(selected.length) })}</span>
         </legend>
-        <p id={`${ids}-classes-hint`} className="type-footnote text-label-2">{t("moderation.wish.classesHint")}</p>
+        <p id={`${ids}-classes-hint`} className="type-footnote text-label-2">{t(department ? "moderation.wish.classesHintDept" : "moderation.wish.classesHint")}</p>
         <div className="flex flex-wrap gap-2 py-1">
           <Button type="button" size="sm" variant="outline" className="max-md:h-11" onClick={() => set({ requestIds: classes.map((m) => m.request_id) })}>{t("moderation.wish.selectAll")}</Button>
           {form.requestIds.length ? <Button type="button" size="sm" variant="ghost" className="max-md:h-11" onClick={() => set({ requestIds: [] })}>{t("moderation.wish.clear")}</Button> : null}
@@ -277,6 +281,11 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
               ))}
             </div>
           ) : null}
+          {joint.map((j) => (
+            <p key={j.label} className="type-footnote text-label-2" data-testid="wish-joint">
+              {t(j.complete ? "moderation.wish.joint" : "moderation.wish.jointAtLeast", { label: j.label, n: n(j.students) })}
+            </p>
+          ))}
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-label-3" aria-hidden />
             <Input id={`${ids}-room-q`} type="search" value={roomQ} onChange={(e) => setRoomQ(e.target.value)} onKeyDown={(e) => {
@@ -311,6 +320,7 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
                         const id = `${ids}-r${r.id}`;
                         const on = form.roomIds.includes(r.id);
                         const full = !on && roomCount >= MAX_ROOMS;
+                        const fits = fitsJoint(r.capacity, joint);
                         return (
                           <li key={r.id}>
                             <label htmlFor={id} className={cn(ROW, "items-center", full && "opacity-60")} data-testid="wish-room" data-code={r.code}>
@@ -319,7 +329,16 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
                                 {r.name || r.code}
                                 {r.tags.length ? <span className="ml-1.5 type-caption text-label-3">{r.tags.join(" · ")}</span> : null}
                               </span>
-                              {r.capacity ? <span className="shrink-0 type-footnote text-label-2 tnum">{t("moderation.wish.seats", { n: n(r.capacity) })}</span> : null}
+                              {r.capacity ? (
+                                <span className="shrink-0 text-right type-footnote text-label-2 tnum">
+                                  {t("moderation.wish.seats", { n: n(r.capacity) })}
+                                  {fits === null ? null : (
+                                    <span className={cn("block", fits ? "text-status-feasible-fg" : "text-status-warning-fg")} data-testid="wish-room-fit" data-fits={fits}>
+                                      {t(fits ? "moderation.wish.jointFits" : "moderation.wish.jointTooSmall")}
+                                    </span>
+                                  )}
+                                </span>
+                              ) : null}
                             </label>
                           </li>
                         );
@@ -410,7 +429,8 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
       {/* 4 · note */}
       <div className="flex flex-col gap-1">
         <label htmlFor={`${ids}-note`} className="type-headline">{t("moderation.wish.note")}</label>
-        <Textarea id={`${ids}-note`} rows={2} value={form.note} maxLength={NOTE_MAX + 50} onChange={(e) => set({ note: e.target.value })} placeholder={t("moderation.wish.notePh")} aria-describedby={`${ids}-note-count`} data-testid="wish-note" />
+        <Textarea id={`${ids}-note`} rows={2} value={form.note} maxLength={NOTE_MAX + 50} onChange={(e) => set({ note: e.target.value })} placeholder={t("moderation.wish.notePh")} aria-invalid={noteLong || undefined} aria-describedby={noteLong ? `${ids}-note-error ${ids}-note-count` : `${ids}-note-count`} data-testid="wish-note" />
+        {noteLong ? <p id={`${ids}-note-error`} role="alert" className="type-footnote text-status-infeasible-fg" data-testid="wish-note-error">{issueText("noteLong")}</p> : null}
         <span id={`${ids}-note-count`} className={cn("self-end type-caption", form.note.trim().length > NOTE_MAX ? "text-status-infeasible-fg" : "text-label-3")}>{t("moderation.wish.noteCount", { n: n(form.note.trim().length), max: n(NOTE_MAX) })}</span>
       </div>
 
@@ -451,10 +471,10 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
         )}
       </section>
 
-      {tried && issues.length ? (
+      {tried && listed.length ? (
         <Alert tone="error" data-testid="wish-issues">
           <ul className="flex flex-col">
-            {issues.map((i) => <li key={i}>{issueText(i)}</li>)}
+            {listed.map((i) => <li key={i}>{issueText(i)}</li>)}
           </ul>
         </Alert>
       ) : null}

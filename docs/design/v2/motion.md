@@ -412,6 +412,7 @@ dropped frames, no `Layout` events per frame after the first, nothing > 300 ms i
 | Column resize (DataTable, /classes) | none: direct manipulation follows the pointer 1:1 (frequent action, skill §2.1); keyboard steps 8 / 32 px | — | — | — |
 | "+N çakışma" chip → popover list | popover panel reveal (pattern 1) | Popover primitive (`glass-morph`) | opacity only | thick solid |
 | Forced-move reason dialog | Dialog open (pattern 1 / modal) | Dialog primitive | opacity 100 ms | opaque |
+| FadePanel: a section or a fresh result takes the place of the old one (`components/analytics/fade-panel.tsx`; heatmap, compare, invigilation plan) | enter only: opacity 0 → 1 and y 4 → 0; the old panel is gone at once, so nothing blocks input. Never on filters, sorting or cell focus | `springs.smooth` (settles ≈ 280 ms) | 100 ms opacity (`tween.reduced`), no travel | same |
 | BarList values, KPI numerals, heatmap | none on load (A9); a KPI that changes while open rolls (pattern 11) | `ticker` | final value | — |
 
 ### 3.18 Charts (`docs/design/v3/charts.md` §8; CH-02/CH-03, designer charts-p2-2026-10-17)

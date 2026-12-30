@@ -6,14 +6,19 @@
  * A store (instead of useReducer) lets the autosaver and `flush()` read the latest state synchronously.
  */
 import { createStore } from "zustand/vanilla";
+import type { RowsAround } from "./source-rows";
 import type { ProposedConstraint } from "@/lib/api/schemas";
-import type { Precheck, ProposedSectionEdit, Unparsed } from "@/lib/api/studio-schemas";
+import type { ClassRow, MeetingPatch, Precheck, ProposedSectionEdit, Unparsed } from "@/lib/api/studio-schemas";
+import type { ExamPatch, Op } from "./studio-history";
 import { initialStudioState, studioReducer, type StudioAction, type StudioState } from "./studio-reducer";
 
 export interface HistoryEntry {
   label: string;
   undo: () => Promise<unknown> | unknown;
-  redo: () => Promise<unknown> | unknown;
+  /** absent for a step read back after a reload whose redo needs the page it was done on */
+  redo?: () => Promise<unknown> | unknown;
+  /** the same as data, kept over a reload (./studio-history.ts) */
+  ops?: { undo: Op[]; redo?: Op[] };
 }
 
 /** One suggestion waiting in the review tray (NL text, an uploaded file row, a pasted e-mail). */
@@ -24,6 +29,8 @@ export type TrayItem = {
   file?: string;
   state: "pending" | "accepted" | "rejected";
   createdIds?: number[];
+  /** uploaded tables: the header and the rows around the one it was read from */
+  around?: RowsAround;
 } & ({ type: "rule"; proposal: ProposedConstraint } | { type: "edit"; edit: ProposedSectionEdit } | { type: "unparsed"; unparsed: Unparsed });
 
 /** A rule whose POST is in flight or whose refetch has not landed yet: the Kurallar counter counts it at once
@@ -50,6 +57,9 @@ export interface ActiveRun {
   startedAt: number;
 }
 
+/** what a pre-check fix changed on classes, or on exams */
+export type FixChange = { rows: ClassRow[]; patch: MeetingPatch; exam?: undefined } | { rows: ClassRow[]; exam: ExamPatch };
+
 export interface StudioStoreState {
   studio: StudioState;
   dispatch: (a: StudioAction) => void;
@@ -59,7 +69,13 @@ export interface StudioStoreState {
   record: (e: HistoryEntry) => void;
   undo: () => Promise<string | null>;
   redo: () => Promise<string | null>;
+  /** rule id → the id it got when an undo or redo made it again */
+  ruleIds: Record<number, number>;
+  /** a class change a fix made in this draft, offered for the term's data (./fix-for-everyone.tsx) */
+  fixOffer: (FixChange & { label: string }) | null;
   precheck: Precheck | null;
+  /** when `precheck` arrived (ms); a summary fetched later may say that its data is out of date */
+  precheckAt: number;
   checking: boolean;
   precheckError: string | null;
   setPrecheck: (p: Precheck | null) => void;
@@ -83,6 +99,8 @@ export interface StudioStoreState {
   removePending: (key: string) => void;
   /** the Write-it box text (kept across steps; "Rephrase as text…" moves an unreadable row here) */
   nlText: string;
+  /** the words behind the suggestion under the pointer or focus: marked in the text box they were typed into */
+  sourceQuote: string | null;
   setNlText: (v: string) => void;
 }
 
@@ -94,28 +112,31 @@ export function createStudioStore() {
     dispatch: (a) => set((s) => ({ studio: studioReducer(s.studio, a), changeTick: isEdit(a) ? s.changeTick + 1 : s.changeTick })),
     past: [],
     future: [],
+    ruleIds: {},
+    fixOffer: null,
     record: (e) => set((s) => ({ past: [...s.past.slice(-HISTORY_LIMIT + 1), e], future: [], changeTick: s.changeTick + 1 })),
     undo: async () => {
       const e = get().past.at(-1);
       if (!e) return null;
-      set((s) => ({ past: s.past.slice(0, -1), future: [...s.future, e] }));
+      set((s) => ({ past: s.past.slice(0, -1), future: e.redo ? [...s.future, e] : [] }));
       await e.undo();
       set((s) => ({ changeTick: s.changeTick + 1 }));
       return e.label;
     },
     redo: async () => {
       const e = get().future.at(-1);
-      if (!e) return null;
+      if (!e?.redo) return null;
       set((s) => ({ future: s.future.slice(0, -1), past: [...s.past, e] }));
       await e.redo();
       set((s) => ({ changeTick: s.changeTick + 1 }));
       return e.label;
     },
     precheck: null,
+    precheckAt: 0,
     checking: false,
     precheckError: null,
     // a result for an older version of the same draft (a fix answered first) never replaces a newer one
-    setPrecheck: (p) => set((s) => (p && s.precheck && p.draft_id === s.precheck.draft_id && p.version < s.precheck.version ? { checking: false } : { precheck: p, checking: false, precheckError: null })),
+    setPrecheck: (p) => set((s) => (p && s.precheck && p.draft_id === s.precheck.draft_id && p.version < s.precheck.version ? { checking: false } : { precheck: p, precheckAt: Date.now(), checking: false, precheckError: null })),
     setChecking: (v, error = null) => set({ checking: v, precheckError: error }),
     changeTick: 0,
     touch: () => set((s) => ({ changeTick: s.changeTick + 1 })),
@@ -133,6 +154,7 @@ export function createStudioStore() {
     setPendingId: (key, id) => set((s) => ({ pendingRules: s.pendingRules.map((x) => (x.key === key ? { ...x, id } : x)) })),
     removePending: (key) => set((s) => ({ pendingRules: s.pendingRules.filter((x) => x.key !== key) })),
     nlText: "",
+    sourceQuote: null,
     setNlText: (v) => set({ nlText: v }),
   }));
 }

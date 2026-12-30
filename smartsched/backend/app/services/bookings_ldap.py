@@ -145,13 +145,15 @@ async def authenticate(session: AsyncSession, username: str, password: str) -> L
     except ValueError:
         return LdapResult(False, errors=["invalid_username"])
     user = (await session.execute(select(User).where(User.username == key))).scalar_one_or_none()
+    # the directory is asked first for every name: an answer without a bind would be quicker and tell that the account
+    # is disabled, or that the name has none here
+    res = verify(cfg, username.strip(), password)
+    if not res.ok:
+        return res
     if user is not None and not user.is_active:
         return LdapResult(False, errors=["user_not_enabled"])
     if user is None and not cfg["create_users"]:
         return LdapResult(False, errors=["user_not_found_no_create"])
-    res = verify(cfg, username.strip(), password)
-    if not res.ok:
-        return res
     props = map_attributes(cfg, res.attributes) if res.attributes else {}
     email = None
     if props.get("email"):

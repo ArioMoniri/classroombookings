@@ -3,7 +3,7 @@
  * and shared by every lens, the drag checks, the heat and compare. A lens or week switch is a lookup, never a
  * refetch. Week sets are 32-bit masks so overlap tests are a single AND.
  */
-import type { CalendarIndex, IndexAssignment, IndexBlock, IndexBooking, IndexRoom, IndexUnplaced } from "@/lib/api/calendar";
+import type { CalendarIndex, IndexAssignment, IndexBlock, IndexBooking, IndexHoliday, IndexRoom, IndexUnplaced } from "@/lib/api/calendar";
 
 export type WeekMask = number;
 
@@ -78,6 +78,9 @@ export interface CalendarModel {
   byInstructorDay: Map<string, CalEvent[]>;
   byCohortDay: Map<string, CalEvent[]>;
   unplaced: IndexUnplaced[];
+  /** "week:day" → the closed day (ADM-002), and per weekday (1–7) the weeks it is closed in */
+  closed: Map<string, IndexHoliday>;
+  closedByDay: WeekMask[];
 }
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
@@ -91,6 +94,24 @@ export function roomCap(model: Pick<CalendarModel, "exam">, room: IndexRoom | un
   return model.exam ? room.exam_capacity || room.capacity : room.capacity;
 }
 
+/**
+ * The seats an event's students have. An imported exam board has one row per room, so an exam in several rooms has more
+ * seats than the room of the row; the server sends the sum of them all in `cap` (#329: 58 students in two rooms of 30
+ * read "58/30").
+ */
+export function seatsFor(model: Pick<CalendarModel, "exam" | "roomById">, e: Pick<CalEvent, "a" | "room">): number {
+  const own = roomCap(model, model.roomById.get(e.room));
+  return model.exam ? Math.max(own, e.a.cap ?? 0) : own;
+}
+
+/** The rooms an event's students sit in: its own, and for an exam those of its other rows at that time (see seatsFor). */
+export function roomsFor(model: Pick<CalendarModel, "exam" | "events">, e: CalEvent): number[] {
+  const { ex } = e.a;
+  if (!model.exam || !ex) return e.a.rooms;
+  const same = model.events.filter((o) => o.a.ex === ex && o.day === e.day && (o.mask & e.mask) !== 0 && o.sp <= e.ep && e.sp <= o.ep);
+  return [...new Set([...e.a.rooms, ...same.flatMap((o) => o.a.rooms)])];
+}
+
 /** The rooms' own seats and exam seats, summed (a multi-room exam): the inspector shows both (owner report 2026-11-02). */
 export function roomSeats(model: Pick<CalendarModel, "roomById">, ids: readonly number[]): { capacity: number; exam: number } {
   let capacity = 0;
@@ -102,6 +123,11 @@ export function roomSeats(model: Pick<CalendarModel, "roomById">, ids: readonly 
     exam += r.exam_capacity;
   }
   return { capacity, exam };
+}
+
+/** The students in the room: every programme of a joint lecture sits in the same seats (BME 102: 150 + 25). */
+export function seated(a: { size: number; joint_size?: number }): number {
+  return a.joint_size || a.size;
 }
 
 export function isConflictReason(r: string): boolean {
@@ -158,6 +184,9 @@ export function buildModel(index: CalendarIndex, prev?: CalendarModel | null): C
   const bookings: CalBooking[] = index.bookings.map((bk) => ({ key: `k${bk.id}`, bk, room: bk.room, day: bk.day, sp: bk.sp, ep: bk.ep, mask: bk.week ? maskOf([bk.week]) : 0 }));
   const bookingsByRoomDay = new Map<string, CalBooking[]>();
   for (const b of bookings) push(bookingsByRoomDay, `${b.room}:${b.day}`, b);
+  const closed = new Map((index.holidays ?? []).map((h) => [`${h.week}:${h.day}`, h]));
+  const closedByDay: WeekMask[] = Array.from({ length: 8 }, () => 0);
+  for (const h of closed.values()) closedByDay[h.day] = ((closedByDay[h.day] ?? 0) | maskOf([h.week])) >>> 0;
   return {
     index,
     exam,
@@ -176,7 +205,27 @@ export function buildModel(index: CalendarIndex, prev?: CalendarModel | null): C
     byInstructorDay,
     byCohortDay,
     unplaced: index.unplaced,
+    closed,
+    closedByDay,
   };
+}
+
+/** The holiday on this day of this week, else null. */
+export function closedDay(model: Pick<CalendarModel, "closed">, week: number, day: number): IndexHoliday | null {
+  return model.closed.get(`${week}:${day}`) ?? null;
+}
+
+/** Every week of `mask` is closed on `day`: nothing can be put there. */
+export function allClosed(model: Pick<CalendarModel, "closedByDay">, mask: WeekMask, day: number): boolean {
+  return mask !== 0 && (mask & ~(model.closedByDay[day] ?? 0)) === 0;
+}
+
+/** The weeks a placement really meets: not on a holiday, unless an administrator put it there. Exams stay. */
+export function meetingMask(model: Pick<CalendarModel, "exam" | "closed" | "closedByDay">, e: Pick<CalEvent, "a" | "day" | "mask">): WeekMask {
+  const off = e.mask & (model.closedByDay[e.day] ?? 0);
+  if (model.exam || !off) return e.mask;
+  const kept = maskOf(weeksOfMask(off).filter((w) => closedDay(model, w, e.day)?.kept.includes(e.a.id)));
+  return ((e.mask & ~off) | kept) >>> 0;
 }
 
 /**
@@ -212,6 +261,14 @@ export function seriesWeeks(model: Pick<CalendarModel, "byRoomDay">, ev: CalEven
 export function eventsOf(model: CalendarModel, week: number, day?: number, keep?: (e: CalEvent) => boolean): CalEvent[] {
   const bit = week >= 1 && week <= 31 ? 1 << (week - 1) : 0;
   return model.events.filter((e) => (e.mask & bit) !== 0 && (day === undefined || e.day === day) && (!keep || keep(e)));
+}
+
+/**
+ * What the header of a subject's week says: any class of the subject (its name, also in a week without one) and how many
+ * different classes run in `week`. Round 16: counted over every week it said "5 ders" above a week of four.
+ */
+export function subjectWeek(model: CalendarModel, week: number, keep: (e: CalEvent) => boolean): { any: CalEvent | undefined; n: number } {
+  return { any: model.events.find(keep), n: new Set(eventsOf(model, week, undefined, keep).map((e) => e.a.id)).size };
 }
 
 export function blocksOf(model: CalendarModel, week: number, day?: number): CalBlock[] {

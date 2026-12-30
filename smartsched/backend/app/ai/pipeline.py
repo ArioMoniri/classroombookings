@@ -2,7 +2,8 @@
 :class:`GatewayContext` to the :class:`~app.ai.client.AIClient`; every ``complete`` / ``stream_complete`` then runs:
 
 1. route: the feature (declared scope or the call stack) -> provider + model + effort / caps / fallback;
-2. KVKK transfer basis for a feature that can carry personal data (R-AI-03; 409 ``ai_transfer_basis_missing``);
+2. KVKK transfer register: a complete entry for the provider, the default one included, for every feature that can
+   carry personal data (R-AI-03, W3E-04; 409 ``ai_transfer_basis_missing``);
 3. tool-round cap and per-user requests per minute (``ai_reservations`` rows, shared by every worker; HB-10);
 4. the input guard on the person's typed text, once per interaction (+ the optional model-based scope check);
 5. what the model is known to handle (HB-13): tools / images it lacks refuse with ``model_lacks_capability``, a
@@ -10,7 +11,8 @@
    room left; then the limits: reserve the estimated tokens / cost against the quota chain (org → feature → faculty
    → department → role → user) and the person's concurrent calls, in ``ai_reservations`` (HB-10);
 6. caps (``max_tokens``, effort, timeout) and the guard preamble in ``system``;
-7. the provider call (one retry on the route's fallback provider / model after a provider failure);
+7. the provider call (one retry on the route's fallback provider / model after a provider failure; a fallback
+   without a complete register entry is skipped);
 8. output guard (only offered tools, schema-valid structured output, no links / code in free text);
 9. one ``ai_usage`` row per outcome (which also feeds the W3-OPS metric), settle the reservation, threshold alerts.
 
@@ -34,7 +36,7 @@ from fastapi import HTTPException
 from app.ai import capabilities as capmod
 from app.ai import guardrails as g
 from app.ai.context import current_actor, current_scope
-from app.ai.gateway import PERSONAL_FEATURES, ResolvedRoute
+from app.ai.gateway import ResolvedRoute, carries_personal_data
 from app.ai.providers import PROVIDERS, ProviderAdapter, has_credentials, make_adapter
 from app.ai.providers.base import ProviderError, output_schema
 
@@ -70,6 +72,7 @@ class AIGuardError(HTTPException):
 
 _STATUS = {
     "ai_limit_reached": 429,
+    "ai_user_blocked": 429,
     "ai_budget_exceeded": 429,
     "rate_limited": 429,
     "too_many_concurrent": 429,
@@ -106,6 +109,10 @@ class GatewayContext:
         if provider == "vertex" and not cfg.get("project_id"):
             return False
         return provider in PROVIDERS and has_credentials(provider, self.secrets.get(provider) or {})
+
+    def may_send(self, feature: str, provider: str) -> bool:
+        """Whether the transfer register lets ``feature``'s data go to ``provider``."""
+        return not carries_personal_data(feature) or self.transfer.get(provider, False)
 
     def caps_of(self, provider: str, model: str) -> dict[str, Any] | None:
         return (self.capabilities.get(provider) or {}).get(model)
@@ -199,7 +206,7 @@ async def run_call(
         return AIGuardError(code, _STATUS.get(code, 422), rule=rule)
 
     # 2. transfer basis
-    if feature in PERSONAL_FEATURES and not gw.transfer.get(provider, provider == "anthropic"):
+    if not gw.may_send(feature, provider):
         raise await refuse("ai_transfer_basis_missing", "refused_by_guardrail", provider)
     # 3. tool rounds, rate, concurrency
     if inter is not None:
@@ -357,7 +364,10 @@ async def _call_with_fallback(
     attempts = [(provider, model)]
     fb = route.fallback()
     if fb is not None and gw.usable(fb.provider) and (fb.provider, fb.model) != (provider, model):
-        attempts.append((fb.provider, fb.model))
+        if gw.may_send(str(base["feature"]), fb.provider):
+            attempts.append((fb.provider, fb.model))
+        else:
+            log.info("ai fallback %s has no complete transfer entry; skipped", fb.provider)
     last: Exception | None = None
     for i, (prov, mod) in enumerate(attempts):
         payload = {**call, "model": mod}
