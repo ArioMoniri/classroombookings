@@ -809,7 +809,8 @@ async def run_precheck(session: AsyncSession, draft: StudioDraft) -> dict[str, A
         if has_windows(inp):  # exams with a date window: checked on the calendar they may use
             cal_inp, cal = to_calendar(inp)
             return [diagnosis_back(cal, d) for d in static_check(prepare(cal_inp))]
-        return static_check(prepare(inp))
+        found: list[Any] = static_check(prepare(inp))
+        return found
 
     if inp.events:
         # every time and room option of the term's events: not on the event loop
