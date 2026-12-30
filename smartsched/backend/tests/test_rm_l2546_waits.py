@@ -103,7 +103,7 @@ async def test_a_cancelled_booking_is_offered_and_one_tap_books_it(env):  # noqa
     assert item["offer"] == {
         "room_id": env.rooms["A201"],
         "room_name": row["room_name"],
-        "until": "2026-02-16T08:30",
+        "until": "2026-02-16T08:30:00+03:00",
         "action": "book",
     }
     (bell,) = await _bell(uid)
@@ -155,7 +155,7 @@ async def test_the_first_to_take_it_wins_and_the_other_keeps_the_place(env):  # 
     env.set_now(datetime(2026, 2, 16, 9, 0))
     await _cancel(env, c, taken.json()["id"])
     await _sweep()
-    assert (await _mine(env, a))[0]["offer"]["until"] == "2026-02-16T09:30" and len(await _bell(ua)) == 2
+    assert (await _mine(env, a))[0]["offer"]["until"] == "2026-02-16T09:30:00+03:00" and len(await _bell(ua)) == 2
 
 
 async def test_taking_a_room_that_needs_approval_sends_a_request(env):  # noqa: F811
