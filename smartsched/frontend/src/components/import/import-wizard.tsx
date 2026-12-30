@@ -122,14 +122,17 @@ export function ImportWizard() {
   const reviewed = kind !== null && REVIEWED.includes(kind);
   const step = !kind ? 0 : reviewed ? FLOW_STEP[flow] : job ? 3 : preview ? 2 : 1;
   const effectiveTerm = termId ?? (termParam && terms.some((x) => x.id === termParam) ? termParam : null) ?? term?.id ?? 1;
+  // null until the terms are in: the upload names its term, so "Önizle" is off until then (a press did nothing before)
+  const targetTerm = terms.find((x) => x.id === effectiveTerm) ?? term ?? null;
+  const termReady = targetTerm !== null;
   const focusZone = () => requestAnimationFrame(() => document.querySelector('[data-testid="import-dropzone"]')?.querySelector<HTMLElement>('button:not([disabled]), [tabindex="0"]')?.focus());
   // the handed-over file is here: the page's own primary ("Önizle") takes the focus (§10)
   const handedToken = handedItem ? (handedItem.token ?? `file:${handedItem.name}`) : null;
   useEffect(() => {
-    if (!handedToken) return;
+    if (!handedToken || !termReady) return;
     const id = requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="import-start"]:not([disabled])')?.focus());
     return () => cancelAnimationFrame(id);
-  }, [handedToken]);
+  }, [handedToken, termReady]);
   // the token ran out on this page: the zone comes back and takes the focus
   useEffect(() => {
     if (handedExpired) focusZone();
@@ -263,7 +266,7 @@ export function ImportWizard() {
   /** Real progress: bytes from XMLHttpRequest, then the server's parse (no fake percentages). */
   const start = async () => {
     if (!kind) return;
-    const t0 = terms.find((x) => x.id === effectiveTerm) ?? term;
+    const t0 = targetTerm;
     if (!t0) return;
     // the step-1 probe staged this very file for this kind: send its token, not the bytes again
     const probeToken = !handedItem && probe && probe.file === file && probe.kind === kind && probe.stage && Date.parse(probe.stage.expires_at) > Date.now() ? probe.stage.upload_token : null;
@@ -329,7 +332,7 @@ export function ImportWizard() {
     }
   };
 
-  const canStart = (file !== null && !refused) || !!handedItem;
+  const canStart = termReady && ((file !== null && !refused) || !!handedItem);
   const counts = job ? countBySeverity(job.summary.warnings) : null;
 
   return (

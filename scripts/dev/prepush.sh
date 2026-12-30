@@ -14,8 +14,14 @@ step "generated docs, check" python3 -I scripts/docs/sync_docs.py --check
 step "docs generator tests" python3 -I -m unittest discover -s scripts/docs/tests
 # the pod's own command: `mypy app` checks other files together and misses errors that `make type` finds
 [ -x "$py" ] && step "backend lint and types (make lint type)" env PATH="$PWD/smartsched/backend/.venv/bin:$PATH" make -C smartsched/backend lint type
+# gates/infra.sh: one long line in infra/aws or pod-ci stops the run after 20 seconds
+lint_infra() {
+  local ruff="$PWD/smartsched/backend/.venv/bin/ruff"
+  "$ruff" check infra/aws smartsched/deploy/pod-ci && "$ruff" check --config smartsched/deploy/pod-ci/ruff.toml smartsched/deploy/seed
+}
+[ -x "$py" ] && step "infra and pod CI lint" lint_infra
 # a menu entry whose permission changed must change in the helper's index too (tests/helper/test_hb_01_index.py)
-[ -x "$py" ] && step "helper index matches the menu" env -C smartsched/backend PYTHONPATH=. "$PWD/smartsched/backend/.venv/bin/python" -m pytest -q -p no:cacheprovider tests/helper/test_hb_01_index.py
+[ -x "$py" ] && step "helper index matches the menu, every refusal has a Turkish sentence" env -C smartsched/backend PYTHONPATH=. "$PWD/smartsched/backend/.venv/bin/python" -m pytest -q -p no:cacheprovider tests/helper/test_hb_01_index.py tests/test_error_texts.py
 step "README links and media" python3 -I scripts/record/check_readme.py
 step "deploy/validate.sh" bash smartsched/deploy/validate.sh
 rm -f /tmp/prepush.$$

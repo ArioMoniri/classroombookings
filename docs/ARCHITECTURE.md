@@ -104,7 +104,7 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 
 <!-- AUTO:migrations -->
 
-52 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0056_ops_state`**. A new migration goes on top of it (`alembic heads` must print one line).
+53 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0056_ops_state`**. A new migration goes on top of it (`alembic heads` must print one line).
 
 | # | Revision | Revises | Summary (first line of the docstring) |
 |---:|---|---|---|
@@ -158,8 +158,9 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 | 48 | `0052_import_undo` | `0051_rls_links` | Undo of the last workbook import (ROADMAP RF-13; app/services/import_undo.py) |
 | 49 | `0053_user_departments` | `0052_import_undo` | Further departments of an account (academician needs Q11; app/services/department_scope.py) |
 | 50 | `0054_room_option_tags` | `0053_user_departments` | One solver tag per option of a choice feature (P19-T5; app/services/room_needs.py) |
-| 51 | `0055_login_failures` | `0054_room_option_tags` | Failed logins, counted for all workers (app/core/ratelimit.py) |
-| 52 | `0056_ops_state` | `0055_login_failures` | Durable provider cleanup (app/services/calendar_connectors.py) |
+| 51 | `0057_booking_waits` | `0054_room_option_tags` | Waiting list of full booking slots (W3E-23; app/services/booking_waits.py) |
+| 52 | `0055_login_failures` | `0057_booking_waits` | Failed logins, counted for all workers (app/core/ratelimit.py) |
+| 53 | `0056_ops_state` | `0055_login_failures` | Durable provider cleanup (app/services/calendar_connectors.py) |
 
 <!-- /AUTO:migrations -->
 
@@ -217,6 +218,7 @@ class SolverInput:
     # (trusted locks, then Event.priority, then most requests/weeks) or "most_classes_first"; bridge: run param
     # relaxation_policy > settings key term.<id>.relaxation_policy > lock_first
     relaxation_policy: Literal["lock_first","most_classes_first"] = "lock_first"
+    calendar: bool = False                # days are calendar days of an exam period (set by app/solver/datewindow.py)
 @dataclass(frozen=True)
 class Assignment:   event_id: int; day: int; start: int; end: int; room_ids: tuple[int, ...]; weeks: frozenset[int]; date: date | None = None
 @dataclass
@@ -262,7 +264,7 @@ Constraint kinds (v1): `capacity`, `no_room_overlap`, `no_cohort_overlap`, `no_i
 | `GET /runs/{id}/grid?week=` | room × period matrix for the UI |
 | `GET /analytics/compare?a=&b=[&format=csv&part=]` | scenario comparison of two runs of one term and kind: scores, per-class moves, instructor load / gaps, room deltas, rule-by-rule soft penalties (`services/scenario_compare.py`) |
 | `GET /analytics/heatmap/rooms`, `GET /analytics/heatmap/instructors` | utilisation heatmaps of a run or the live board (published runs + blocks + bookings) by building / room type / capacity band / room; instructor load (`services/utilisation.py`); JSON or CSV |
-| `GET /analytics/utilisation?term_id=[&format=csv]` | term report: open, booked, used and empty room hours per building and room (planned use; attendance is not recorded) |
+| `GET /analytics/utilisation?term_id=[&format=csv]` | term report: open, booked, used and empty room hours, seat fill and the busiest hour per building and room (planned use; attendance is not recorded) |
 | `/invigilation/pool*`, `/invigilation/plans*` | invigilator assignment for exam runs: staff pool, CP-SAT plans (run, view, lock, reassign, fill a short post by hand `POST …/duties`, re-run, publish), candidates (target post only, `check_post`, off the event loop), plan `progress {phase, pct}` stored by the queue job, startup sweep of plans of a dead process, roster / load CSV (`services/invigilation.py`, `solver/invigilation.py`) |
 | `GET /health`, `GET /metrics` | ops |
 | `POST /auth/logout` | revokes every token of the user (token version) |

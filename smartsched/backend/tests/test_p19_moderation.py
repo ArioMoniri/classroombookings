@@ -299,6 +299,33 @@ async def test_matchings_flags_on_known_rows(real: dict[str, Any]) -> None:
     assert d["verdict"] == "satisfied" and d["detail"]["raw_row"] and d["detail"]["history"]
 
 
+async def test_a_joint_class_carries_the_students_of_all_its_groups(real: dict[str, Any]) -> None:
+    """P19-T2: MAT 112 §1 is taught to two programmes at once (rows 2 and 1001); the room picker of "Tercih ekle" needs
+    both numbers. HEM 236 in the same room overlaps by mistake (two locks): not a joint class."""
+    c, tid = real["client"], real["term_id"]
+
+    async def matchings() -> list[dict[str, Any]]:
+        r = await c.get(f"/api/v1/terms/{tid}/moderation/matchings?check=false", headers=real["admin"])
+        assert r.status_code == 200, r.text
+        return r.json()["items"]
+
+    items = await matchings()
+    joint = _item(items, real["mat112"])["joint"]
+    # the list gives no number for the second programme: the sum is a lower bound
+    assert joint == {"labels": ["MAT 112 §1"], "students": 180, "complete": False}
+    assert _item(items, real["mat112_twin"])["joint"] == joint
+    assert _item(items, real["hem236"])["joint"] is None and _item(items, real["phar240"])["joint"] is None
+    async with dbmod.get_session_factory()() as s:
+        twin = await s.get(MeetingRequest, real["mat112_twin"])
+        assert twin is not None
+        sec = await s.get(Section, twin.section_id)
+        assert sec is not None
+        sec.enrolment = 60
+        await s.commit()
+    joint = _item(await matchings(), real["mat112"])["joint"]
+    assert joint["students"] == 240 and joint["complete"] is True
+
+
 async def test_visibility_academician_own_viewer_all_unlinked_403(real: dict[str, Any]) -> None:
     c, admin = real["client"], real["admin"]
     tid, own, other = real["term_id"], real["ins_phar240"], real["ins_phy102"]

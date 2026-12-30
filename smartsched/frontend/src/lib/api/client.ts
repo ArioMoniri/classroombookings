@@ -85,6 +85,15 @@ const errorListeners = new Set<Listener>();
 
 type UnauthorizedListener = (path: string) => void;
 const unauthorizedListeners = new Set<UnauthorizedListener>();
+let signingOut = false;
+
+/**
+ * The person is signing out: the 401s of requests still on their way are expected and are not an expired session.
+ * Without this the shell loaded /login?next=…&reason=expired over "Çıkış yaptınız". Ends with the next app shell.
+ */
+export function setSigningOut(on: boolean): void {
+  signingOut = on;
+}
 
 /**
  * Every 401 (silent requests included): the session is gone (expired, revoked after a password change or a
@@ -92,6 +101,7 @@ const unauthorizedListeners = new Set<UnauthorizedListener>();
  * false empty states. Not for the sign-in call itself.
  */
 export function onUnauthorized(listener: UnauthorizedListener): () => void {
+  signingOut = false; // a shell that mounts belongs to a new session
   unauthorizedListeners.add(listener);
   return () => unauthorizedListeners.delete(listener);
 }
@@ -174,7 +184,7 @@ export async function request<T = unknown>(path: string, opts: RequestOptions<T>
   }
   if (!res.ok) {
     const err = await parseError(res);
-    if (res.status === 401 && !/^\/?auth\/(login|change-password)\b/.test(path)) unauthorizedListeners.forEach((l) => l(path));
+    if (res.status === 401 && !signingOut && !/^\/?auth\/(login|change-password)\b/.test(path)) unauthorizedListeners.forEach((l) => l(path));
     // FIX-K (HX12B-F06): a background read the role may not make never toasts "izni gerekiyor"; the screen that
     // asked shows its own no-access state. A refused action (POST / PUT / PATCH / DELETE) still toasts.
     const backgroundRefusal = res.status === 403 && method === "GET";

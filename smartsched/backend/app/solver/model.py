@@ -120,6 +120,9 @@ class SolverInput:
     #: ``lock_first`` (user decision 2026-10-15: trusted locks, then ``Event.priority``, then the most classes)
     #: or ``most_classes_first`` (the most classes, then priority, then locks)
     relaxation_policy: Literal["lock_first", "most_classes_first"] = "lock_first"
+    #: the days are calendar days of an exam period (set by ``app/solver/datewindow.py`` only): the solver budgets
+    #: these seat-heavy models in wall-clock terms and searches large ones in neighbourhoods
+    calendar: bool = False
 
 
 @dataclass

@@ -28,7 +28,6 @@ TR: dict[str, str] = {
     "{} not found": f"Aradığınız kayıt {_NOT_FOUND}",
     "{} {} not found": f"Aradığınız kayıt {_NOT_FOUND}",
     "ACL entry not found": "Yetki kaydı bulunamadı.",
-    "AI intake is switched off by the administrator": "Dosya metinlerinin yapay zekâ ile okunması yönetici tarafından kapatıldı.",
     "assignment not found": "Bu yerleşim artık programda yok.",
     "assignment {} not found in run {}": "Bu yerleşim artık programda yok.",
     "audit event not found": "Geçmiş kaydı bulunamadı.",
@@ -294,6 +293,7 @@ TR: dict[str, str] = {
     "{}; a waiver needs a written reason": "Esnetmek için yazılı gerekçe gerekir.",
     "structural rule cannot be waived": "Bu yapısal kural esnetilemez.",
     "invalid constraint": "Kural geçerli değil.",
+    "the server is busy; try again in a moment": "Sunucu şu an yoğun; birazdan yeniden deneyin.",
     "the record changed since you loaded it; reload and retry": "Kayıt siz açtıktan sonra değişti; sayfayı yenileyip yeniden deneyin.",
     "the row was created or changed by someone else meanwhile; reload and retry": "Kaydı bu arada başkası ekledi ya da değiştirdi; sayfayı yenileyip yeniden deneyin.",
     'If-Match must be the draft etag, e.g. "3"': "Taslak değişti; sayfayı yenileyin.",
@@ -387,6 +387,7 @@ TR: dict[str, str] = {
     "{} must be between 0 and 200": "0 ile 200 arasında bir değer girin.",
     "{} must be between {} and {}": "{1} ile {2} arasında bir değer girin.",
     # --- studio
+    "AI intake is switched off by the administrator": "Yönetici, metinlerin yapay zekâyla okunmasını kapattı.",
     "built-in rule(s) {} cannot be switched off": "Bu yerleşik kurallar kapatılamaz: {0}",
     "built-in rule(s) {} cannot be switched off (switchable: {})": "Bu yerleşik kurallar kapatılamaz: {0}",
     "class ids not in this term: {}": "Seçilen derslerin bir bölümü bu dönemde değil.",

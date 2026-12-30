@@ -6559,7 +6559,9 @@
       "goal": "You are lane E2E-LOCAL: make the pod's Playwright gates (e2e-real-1/2/3) green. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md first (slug e2e-green, branch claude/e2e-green, base origin/claude/gracious-cerf-w1598m, now c871cf41). The pod's logs are behind an admin login we do not have, so re…",
       "ledger": "E2E lane: fix shard failures",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-30 04:16",
+      "left_off": "E2E-LOCAL is finished, but `loop-r2-laneE:253` and `shell-admin-sweep:31` may stay red on the pod: I did not find their cause. - **To merge:** I pushed one docs-only commit to PR #176 after your merge, `b34d7836`. It adds `docs/testing/e2e-queue/results-2026-12-25.md`; please take it into the next push. - **Product fixes (#176):** audit list height on phones (`loop-r1-laneE:219`), sign-out ending …"
     },
     {
       "id": "a97882b3932021621",
@@ -6718,8 +6720,8 @@
       "ledger": "Roadmap lane: solver and AI chat",
       "resumed": false,
       "status": "finished",
-      "finished_at": "2026-12-26 08:35",
-      "left_off": "RM-SOLVE: PR #164 is open, head b8dba1aa is pushed, label stream/perf: https://github.com/ArioMoniri/classroombookings/pull/164 It merges without conflicts into the current base (892fdcb6; merge-tree check only, base not merged in, no tests on the merged result). No migration, no CRBS language files. Worktree removed, branch kept. **Finished ROADMAP lines: 88, 761, 74, 159, 763, 2859. Partly finis…"
+      "finished_at": "2026-12-30 02:37",
+      "left_off": "RM-SOLVE follow-up: PR #173 is ready, head 8e43fbc2, base 8ef0b605 merged in, mergeable: https://github.com/ArioMoniri/classroombookings/pull/173 The tests needed no further fix. No migration. Worktree removed, branch kept. **1. Exam dates within the limit: done.** Same instance (612 open exams, 60 s limit, one worker): - Wall time: 402 s and 452 s before; 66.5 s and 59.1 s after on the busy host,…"
     },
     {
       "id": "aa32820992981181c",
@@ -6906,8 +6908,8 @@
       "ledger": "Roadmap lane: natural-language booking",
       "resumed": false,
       "status": "finished",
-      "finished_at": "2026-12-26 08:49",
-      "left_off": "RM-BOOK: both items are done in PR #170, https://github.com/ArioMoniri/classroombookings/pull/170 (branch claude/rm-booking, from integration/wave-b; no migration). Not seen in a browser yet. **ROADMAP 2539, booking line on /reserve: done** (b74b8135) - One input fills day, hour, length, people, building and features, and selects a named room if it is free. Below it the page shows what it understo…"
+      "finished_at": "2026-12-30 03:13",
+      "left_off": "RM-BOOK batch 2 is pushed as PR #175: https://github.com/ArioMoniri/classroombookings/pull/175 (`claude/rm-booking-2`, head 0155eaaf, label `stream/design`, GitHub says mergeable). All five items are done, one commit each. **The 174 paths** were my half-finished merge of the older base, with no stray files. I aborted it and merged 8ef0b605. The base has since gained 183cf31f (one test and agent do…"
     },
     {
       "id": "a4e84cb3a8b881333",
@@ -6943,7 +6945,9 @@
       "goal": "You are lane RM-DATA of the SmartSched project (FastAPI backend, Next.js frontend, OR-Tools CP-SAT solver; a university room booking and timetabling platform in /home/user/classroombookings). Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and the ../BRIEF.md it names first and follow …",
       "ledger": "Roadmap lane: studio data and room features",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-30 03:08",
+      "left_off": "RM-DATA: PR #174 https://github.com/ArioMoniri/classroombookings/pull/174, head e37f9102, base merged up to 183cf31f, mergeable. Not merged. DONE (finished ROADMAP lines: 313, 315, 568, 179, 83; issue #162) - L313: readiness and stored fixes expire when any row behind them changes. - L315: one cached solver input for all studio reads. Fastest call before/after: rules 0.52/0.13 s, summary 0.37/0.07…"
     },
     {
       "id": "a8074058e6ab84788",
@@ -7040,6 +7044,134 @@
       "status": "finished",
       "finished_at": "2026-12-30 02:25",
       "left_off": "<summary> ## 1. Primary Request and Intent I am a sub-agent (lane **E2E-LOCAL**, slug `e2e-green`), launched by a coordinator session (\"main\"). Job: make the pod's Playwright gates **e2e-real-1/2/3 green** (this lane blocks the deploy). For each failure decide: product regression (fix the product, with a unit test), stale expectation after an intended change (update the spec, naming the PR), or en…"
+    },
+    {
+      "id": "a8b8783699c1a4868",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 02:30",
+      "left_off": "Upload files myself"
+    },
+    {
+      "id": "a3496c8c3860d63c4",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 02:37",
+      "left_off": "keep real names for now and finish all remaining steps"
+    },
+    {
+      "id": "aa6161882d98c8262",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 02:48",
+      "left_off": "Upload files myself"
+    },
+    {
+      "id": "a6919f3e0e3f06e44",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 02:57",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent: lane **RM-SOLVE** of SmartSched (operations-research engineer, CP-SAT). My caller is the coordinator agent; a final report goes ONLY through `SubagentHandback({message: ...})` as the very last step (it ends the run; the coordinator may then send a new message). Two lanes are finished and handed back (PR #164 merged; PR #173 reviewed and m…"
+    },
+    {
+      "id": "ac677210229d9bc1d",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 03:11",
+      "left_off": "upload files myself, keep going with the rest"
+    },
+    {
+      "id": "a9d433d04a09eb613",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 03:14",
+      "left_off": "i will upload the files myself"
+    },
+    {
+      "id": "ac0bd9216fda09d60",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 03:15",
+      "left_off": "<summary> 1. Primary Request and Intent: **Overall goal (unchanged):** SmartSched (FastAPI, Next.js, CP-SAT, Claude API) as a superset of classroombookings: AI scheduler 100/100 on hard rules or explained infeasibility, Liquid Glass UI, import from the current system, one-click AWS pod deploy ($100 budget, alerts to umutk@getvivax.com, closed when unused, CI on the pod), no demo/test/placeholder d…"
+    },
+    {
+      "id": "af2cd0496bab03335",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 03:28",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (previously lane RM-BOOK, now lane **RM-NOTIFY**) of SmartSched (FastAPI + Next.js room booking and timetabling, repo `/home/user/classroombookings`). My caller is the coordinator. My final report goes only through `SubagentHandback({message})`, which ends the run, so it must be the last step. **Finished earlier:** batch 1 (PR #170) and ba…"
+    },
+    {
+      "id": "ab53ad6d6d49cd435",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 03:30",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (senior Python backend engineer) of the SmartSched project (FastAPI backend, Next.js frontend, OR-Tools solver) in `/home/user/classroombookings`. The first lane RM-DATA (PR #174, branch claude/rm-data, e37f9102) is finished, handed back, and was \"reviewed and merged on my side\" by the coordinator. **Current lane: RM-OPS** (coordinator's l…"
+    },
+    {
+      "id": "aef1bd5a04b36a51b",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 03:36",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a sub-agent (lane **E2E-LOCAL**, slug `e2e-green`), launched by a coordinator session (\"main\"). Job: make the pod's Playwright gates **e2e-real-1/2/3 green** (this lane blocks the deploy). For each failure decide: product regression (fix the product, with a unit test), stale expectation after an intended change (update the spec, naming the PR), or en…"
+    },
+    {
+      "id": "a5025ed76f38a7aed",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 03:48",
+      "left_off": "upload files myself, continue with the remaining steps"
+    },
+    {
+      "id": "a9a28e5b1eac50c94",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 03:49",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (\"Lane RM-UI of SmartSched\"), launched by a coordinator agent. System role: senior React/Next.js engineer (TypeScript strict, Tailwind 4, motion, TanStack Query, dnd-kit, responsive 360px→4K, dark mode, TR/EN i18n, accessible). First batch (PR #165) is finished and handed back. **Current batch (coordinator message, verbatim):** \"Next batch…"
+    },
+    {
+      "id": "a55ce09d90c978b30",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 04:01",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (previously lane RM-BOOK, now lane **RM-NOTIFY**) of SmartSched (FastAPI + Next.js room booking and timetabling, repo `/home/user/classroombookings`). My caller is the coordinator. My final report goes only through `SubagentHandback({message})`, which ends the run, so it must be the last step. **Finished earlier:** batch 1 (PR #170) and ba…"
+    },
+    {
+      "id": "ac6d5cef780ced57b",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 04:14",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent: lane **RM-SOLVE** of SmartSched (operations-research engineer, CP-SAT). My caller is the coordinator agent; a final report goes ONLY through `SubagentHandback({message: ...})` as the very last step (it ends the run; the coordinator may then send a new message). Two lanes are finished and merged (PR #164, PR #173). **The current lane is RM…"
+    },
+    {
+      "id": "ae63d8e76f77e72cf",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 04:16",
+      "left_off": "Keep real names for now"
+    },
+    {
+      "id": "a69ce9be78e2ff0f9",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 04:18",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (senior Python backend engineer) of the SmartSched project (FastAPI backend, Next.js frontend, OR-Tools solver) in `/home/user/classroombookings`. The first lane RM-DATA (PR #174, branch claude/rm-data, e37f9102) is finished and handed back. **Current lane: RM-OPS** (coordinator's latest message, verbatim): \"Next lane RM-OPS: new branch cl…"
     }
   ]
 }

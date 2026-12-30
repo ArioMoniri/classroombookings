@@ -1,0 +1,167 @@
+"""Large exam periods (app/solver/datesearch.py): small neighbourhoods, one budget, reproducible, honest reasons."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, replace
+from datetime import date, timedelta
+
+import pytest
+from app.services.data_issues import TextContext, planner_text
+from app.solver import cpsat, datesearch
+from app.solver.build import CALENDAR_SECOND, Clock, make_solver, prepare
+from app.solver.cpsat import solve
+from app.solver.datewindow import solve_dates, to_calendar
+from app.solver.model import Assignment, Block, Constraint, Event, SolverInput
+from app.solver.scoring import evaluate
+from tests.solver.conftest import make_input, room
+
+MON = date(2026, 6, 1)
+DATES = tuple((1, MON + timedelta(days=d)) for d in range(5))
+ROOMS = (
+    room(1, "A101", 120, exam_capacity=60),
+    room(2, "A102", 90, exam_capacity=45),
+    room(3, "A103", 60, exam_capacity=30),
+)
+
+
+def _exam(id: int, size: int = 30, cohort: str | None = None, dates=DATES, **kw) -> Event:  # type: ignore[no-untyped-def]
+    base = {
+        "kind": "exam",
+        "label": f"SINAV {id}",
+        "size": size,
+        "duration": 2,
+        "weeks": frozenset({1}),
+        "fixed_day": None,
+        "fixed_start": 1 + 2 * (id % 3),
+        "allowed_days": frozenset(d.isoweekday() for _w, d in dates),
+        "allowed_dates": dates,
+        "cohort_keys": frozenset({cohort or f"PROG:P{id % 7}:Y1"}),
+        "share_room": True,
+        "max_rooms": 2,
+    }
+    return Event(id=id, **{**base, **kw})
+
+
+def _inp(events: list[Event], *constraints: Constraint, rooms=ROOMS, limit: float = 8.0, **kw) -> SolverInput:  # type: ignore[no-untyped-def]
+    base = make_input(rooms, tuple(events), workers=1)
+    weights = {"exam_spread": 10, "seat_peak": 2}
+    return replace(
+        base, constraints=constraints, weeks=(1,), weights=weights, time_limit_s=limit, best_effort=True, **kw
+    )
+
+
+@pytest.fixture(autouse=True)
+def _always_large(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cpsat, "LARGE_OPTIONS", 1)
+
+
+def _key(res) -> list[tuple]:  # type: ignore[no-untyped-def, type-arg]
+    return [(a.event_id, a.date, a.start, a.room_ids) for a in res.assignments]
+
+
+def test_a_period_is_searched_in_one_budget_and_repeats_itself() -> None:
+    inp = _inp([_exam(i, size=12 + 5 * (i % 6)) for i in range(1, 36)])
+    res = solve_dates(inp, solve)
+    assert res.stats["solver_status"] == "DATE_SEARCH" and res.status == "FEASIBLE"
+    assert len(res.assignments) == 35 and res.hard_score == 100
+    assert res.stats["date_penalty"] == sum(res.objective_breakdown.values()) <= res.stats["date_plan_penalty"]
+    # every phase is charged to the one clock: at most the last step runs over
+    assert res.stats["clock_s"] <= inp.time_limit_s + 1.0
+    assert "wall_stops" not in res.stats
+    again = solve_dates(inp, solve)
+    assert _key(again) == _key(res) and again.stats["clock_s"] == res.stats["clock_s"]
+
+
+def test_a_calendar_second_costs_more_than_a_deterministic_one() -> None:
+    plain = _inp([_exam(1)])
+    cal, _axis = to_calendar(plain)
+    assert cal.calendar and not plain.calendar
+    assert make_solver(plain, 8.0).parameters.max_deterministic_time == 8.0
+    assert make_solver(cal, 8.0).parameters.max_deterministic_time == 8.0 / CALENDAR_SECOND
+
+    class Done:
+        deterministic_time = 1.5
+        parameters = make_solver(cal, 8.0).parameters
+
+        def WallTime(self) -> float:  # noqa: N802 - CP-SAT's name
+            return 0.1
+
+    for inp, spent in ((plain, 1.5), (cal, 1.5 * CALENDAR_SECOND)):
+        clock = Clock(inp)
+        clock.charge(Done())
+        assert (clock.elapsed(), clock.wall_stops) == (spent, 0)
+
+
+def test_an_exam_the_plan_left_out_gets_a_day_where_others_change_rooms() -> None:
+    """The big exam needs both large rooms; on each day a small exam sits in one of them although room 3 is free."""
+    small = [_exam(i, size=20, fixed_start=1, dates=DATES[i - 1 : i], max_rooms=1) for i in (1, 2)]
+    big = _exam(9, size=100, fixed_start=1, dates=DATES[:2])
+    cal, _axis = to_calendar(_inp([*small, big]))
+    prep = prepare(cal)
+    s = datesearch._Search(cal, prep, Clock(cal), 8.0)
+    assert s.start([Assignment(i, i, 1, 2, (1,), frozenset({1})) for i in (1, 2)])
+    s.place([big], 8.0)
+    assert set(s.at) == {1, 2, 9} and set(s.at[9].room_ids) == {1, 2}
+    assert not evaluate(cal, [s.at[i] for i in (1, 2, 9)]).hard_violations()
+
+
+def test_a_lower_priority_gives_way_and_not_the_other_way_round() -> None:
+    one_day, one_room = DATES[:1], ROOMS[:1]
+    kw = {"size": 60, "fixed_start": 1, "dates": one_day, "max_rooms": 1}
+    for low_first in (True, False):
+        low, high = _exam(1, **kw), _exam(2, priority=5, **kw)
+        cal, _axis = to_calendar(_inp([low, high], rooms=one_room))
+        s = datesearch._Search(cal, prepare(cal), Clock(cal), 8.0)
+        sitting, waiting = (low, high) if low_first else (high, low)
+        assert s.start([Assignment(sitting.id, 1, 1, 2, (1,), frozenset({1}))])
+        s.place([waiting], 8.0)
+        assert set(s.at) == {2}
+
+
+def test_a_cohorts_exams_leave_the_full_day() -> None:
+    events = [_exam(i, size=20, cohort="PROG:A:Y1", fixed_start=1 + 2 * i) for i in range(4)]
+    cal, _axis = to_calendar(_inp(events))
+    s = datesearch._Search(cal, prepare(cal), Clock(cal), 8.0)
+    assert s.start([Assignment(e.id, 1, e.fixed_start or 1, (e.fixed_start or 1) + 1, (1,), e.weeks) for e in events])
+    s.spread(8.0)
+    assert len({a.day for a in s.at.values()}) == 4
+
+
+def test_every_exam_without_a_place_has_its_reason() -> None:
+    huge = _exam(50, size=500)  # two rooms seat 105 at most
+    shut = _exam(
+        51,
+        size=20,
+        fixed_day=1,
+        fixed_start=1,
+        fixed_date=MON,
+        allowed_dates=(),
+        locked=Assignment(51, 1, 1, 2, (3,), frozenset({1})),
+    )
+    # four exams of 60 seats for one room, one slot and three days: one finds no place, and nobody proved it
+    rivals = [_exam(i, size=60, fixed_start=9, dates=DATES[:3], max_rooms=1) for i in (60, 61, 62, 63)]
+    inp = _inp([_exam(1), huge, shut, *rivals], blocks=(Block(3, 1, 1, 1, 4),))
+    res = solve_dates(inp, solve)
+    left = {e.id for e in inp.events} - {a.event_id for a in res.assignments}
+    assert {50, 51} < left and len(left) == 3 and res.status == "INFEASIBLE" and res.hard_score == 100
+    why = {d.event_ids[0]: d for d in res.diagnoses if d.code in ("no_room", "unplaced")}
+    assert set(why) == left
+    assert (why[50].params["split_seats"], why[50].params["max_rooms"]) == (105, 2)
+    assert why[50].params["rooms_needed"] is None  # all three rooms seat 135
+    assert "seat 105 together" in why[50].message
+    assert why[51].params["locked_blocked"] == ["A103"] and "blocked at its time" in why[51].message
+    rival = why[next(iter(left - {50, 51}))]
+    assert rival.params["proven"] is False and "cannot be placed" not in rival.message
+    summary = next(d for d in res.diagnoses if d.code == "unplaced_summary")
+    assert "found no place in the time given" in summary.message
+    texts = {i: planner_text(asdict(d), TextContext()) for i, d in why.items()}
+    assert "en çok 105 kişi" in texts[50]["tr"] and "seat 105 at most" in texts[50]["en"]
+    assert "A103" in texts[51]["tr"] and "blocked at its time" in texts[51]["en"]
+    assert "kanıtlanmadı" in texts[rival.event_ids[0]]["tr"]
+
+
+def test_strict_runs_store_nothing_and_say_why() -> None:
+    rivals = [_exam(i, size=60, fixed_start=9, dates=DATES[:1], max_rooms=1) for i in (1, 2)]
+    res = solve_dates(replace(_inp(rivals), best_effort=False), solve)
+    assert not res.assignments and res.status in ("INFEASIBLE", "TIMEOUT")
+    assert any(d.severity == "error" for d in res.diagnoses)

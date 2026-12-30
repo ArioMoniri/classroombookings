@@ -8,7 +8,7 @@
  * - days are read from the institution's `today` and the open terms, not from the browser's clock.
  * The optional AI fallback (`booking_nl`, not built) would take `unknown` + `asks` and answer in this same shape.
  */
-import { foldText, MONTHS, NOT_ROOM, WEEKDAYS } from "@/components/helper/intents";
+import { foldText, MONTHS, NOT_ROOM, weekdayAhead, WEEKDAYS } from "@/components/helper/intents";
 import { addDay } from "./quick-reserve-model";
 
 /** What was said about the time; the page maps it onto the day's own periods. */
@@ -245,19 +245,9 @@ function readDays(r: Reader, ctx: ReadContext): DayMention[] {
   const NAME = names.map(([w]) => `(${w})`).join("|");
   r.read(`\\b(?:(bu|this|gelecek|next|onumuzdeki|(?:the\\s+)?coming)\\s+)?(?:${NAME})(?:'?(?:yi|ya|ye|si|i|a|e|da|de|dan|den|nin))?\\b(?:\\s+gun\\w*)?`, (m, said) => {
     const wd = names[m.slice(2, 2 + names.length).findIndex(Boolean)]![1];
-    const gap = (wd - tw + 7) % 7;
-    const soon = addDay(today, gap || 7);
-    // Monday to Friday "haftaya" is the next calendar week; said on a weekend it can mean either of two weeks
-    const twoWeeks = [soon, addDay(soon, 7)];
-    let options: string[];
-    if (wk || m[1] === "bu" || m[1] === "this") {
-      const n = wk?.n ?? 0;
-      const d = addDay(monday, n * 7 + wd - 1);
-      options = n === 1 && tw > 5 ? twoWeeks : [d];
-      week = null;
-    } else if (m[1] === "gelecek" || m[1] === "next") options = tw <= 5 && soon >= addDay(monday, 7) ? [soon] : twoWeeks;
-    else if (m[1]) options = [soon];
-    else options = gap ? [soon] : [today, soon];
+    const which = wk ? wk.n : m[1] === "bu" || m[1] === "this" ? 0 : m[1] === "gelecek" || m[1] === "next" ? "next" : m[1] ? "coming" : "bare";
+    if (typeof which === "number") week = null;
+    const options = weekdayAhead(which, tw, wd).map((n) => addDay(today, n));
     const open = options.filter(inOpenTerm);
     out.push({ options: open.length ? open : options, exact: false, weekday: wd, said: wk ? `${wk.said} ${said}` : said });
   });

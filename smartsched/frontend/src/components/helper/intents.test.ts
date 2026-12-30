@@ -4,7 +4,7 @@
  * an "N. saat" → the booking period). No AI.
  */
 import { describe, expect, it } from "vitest";
-import { foldText, parseDate, parseIntent, parseRoom, parseTime, type Intent } from "./intents";
+import { foldText, parseDate, parseIntent, parseRoom, parseTime, type Intent, weekdayAhead } from "./intents";
 
 // Sunday 18 October 2026, 09:00 local
 const NOW = new Date(2026, 9, 18, 9, 0);
@@ -114,6 +114,41 @@ describe("intents", () => {
   it("folds Turkish İ/ı and diacritics, keeping word breaks", () => {
     expect(foldText("İPTAL ŞUBE Işık")).toBe("iptal sube isik");
     expect(foldText("PERŞEMBE  öğleden")).toBe("persembe ogleden");
+  });
+
+  it("reads 'haftaya' + a weekday as the next calendar week, from every weekday", () => {
+    const names = ["pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar"];
+    const wrong: string[] = [];
+    // Mon 19 Oct .. Fri 23 Oct 2026: always the week of Mon 26 Oct
+    for (let from = 19; from <= 23; from++) {
+      names.forEach((name, i) => {
+        const day = 26 + i;
+        const want = day > 31 ? "2026-11-01" : `2026-10-${day}`;
+        for (const text of [`haftaya ${name}`, `gelecek hafta ${name}`]) {
+          const got = parseDate(text, new Date(2026, 9, from, 9, 0));
+          if (got !== want) wrong.push(`${from}.10 ${text}: ${got}, want ${want}`);
+        }
+      });
+    }
+    expect(wrong).toEqual([]);
+    const friday = new Date(2026, 9, 23, 9, 0);
+    expect(parseDate("haftaya çarşamba", friday)).toBe("2026-10-28");
+    expect(parseDate("next wednesday", friday)).toBe("2026-10-28");
+    expect(parseDate("çarşamba", friday)).toBe("2026-10-28");
+    expect(parseDate("cuma", friday)).toBe("2026-10-23");
+    // two readings (the weekend, or a day still ahead this week): the later one, as before
+    expect(parseDate("haftaya çarşamba", new Date(2026, 9, 24, 9, 0))).toBe("2026-11-04");
+    expect(parseDate("gelecek cuma", new Date(2026, 9, 21, 9, 0))).toBe("2026-10-30");
+  });
+
+  it("gives /reserve the readings to ask about", () => {
+    expect(weekdayAhead(1, 5, 3)).toEqual([5]);
+    expect(weekdayAhead(1, 6, 3)).toEqual([4, 11]);
+    expect(weekdayAhead(0, 5, 3)).toEqual([-2]);
+    expect(weekdayAhead("next", 5, 3)).toEqual([5]);
+    expect(weekdayAhead("next", 1, 3)).toEqual([2, 9]);
+    expect(weekdayAhead("coming", 3, 3)).toEqual([7]);
+    expect(weekdayAhead("bare", 3, 3)).toEqual([0, 7]);
   });
 
   it("parses dates, times and room codes on their own", () => {

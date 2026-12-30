@@ -25,6 +25,7 @@ import { focusAfter } from "@/components/bookings/focus-after";
 import { timetableMissing } from "@/components/bookings/grid-model";
 import { useNow } from "@/components/bookings/room-info-sheet";
 import { periodVisible, slotLabel, type SlotDisplay } from "@/components/bookings/slot-display";
+import { WaitButton } from "@/components/bookings/wait-button";
 import { useBookingFormat, useProfileLanguage } from "@/components/bookings/use-booking-format";
 import { useSlotDisplay } from "@/components/bookings/use-slot-display";
 import { PeakChip } from "@/components/findroom/peak-chip";
@@ -40,7 +41,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { request } from "@/lib/api/client";
 import { BOOKING_KEYS, crbs, crbsError, useBookingContext, useBookingDates, useBookingGrid, useCrbsMe, useMyBookings, type GridPeriod } from "@/lib/api/crbs";
 import { useBuildings } from "@/lib/api/hooks";
-import { useFacets, wave1, type FindRow } from "@/lib/api/wave1";
+import { useFacets, wave1, type FindRow, type WaitIn } from "@/lib/api/wave1";
 import { bookingCapabilities } from "@/lib/permissions";
 import { useI18n } from "@/lib/i18n/provider";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -180,7 +181,7 @@ export function QuickReserveView() {
   const [note, setNote] = useState("");
   const [noteOpen, setNoteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ kind: "conflict" | "other"; text: string } | null>(null);
+  const [error, setError] = useState<{ kind: "conflict" | "other"; text: string; /** W3E-23: the room that was just taken */ wait?: WaitIn } | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [live, setLive] = useState("");
@@ -308,7 +309,7 @@ export function QuickReserveView() {
         void find.refetch();
       }
       const text = err.status === 0 ? t("quickReserve.error.network") : conflict ? t("quickReserve.conflict.body") : bookingErrorMessage(err, t, { formatDate: fmt.short, locale });
-      setError({ kind: conflict ? "conflict" : "other", text });
+      setError({ kind: conflict ? "conflict" : "other", text, wait: conflict ? { date: day, start_period: span[0]!.start_period, end_period: span[span.length - 1]!.end_period, term_id: termId, room_id: room.room_id } : undefined });
       window.requestAnimationFrame(() => document.getElementById("qr-error")?.focus());
     } finally {
       setBusy(false);
@@ -567,7 +568,7 @@ export function QuickReserveView() {
                 const label = blocks ? fmt.time(o.time) : text.primary;
                 const sub = blocks ? text.primary : text.secondary ?? undefined;
                 const name = blocks ? `${fmt.time(o.time)}, ${text.a11y}` : text.a11y;
-                return { value: o.key, label, sub: o.full ? t("quickReserve.slot.full") : sub, name: o.full ? t("quickReserve.slot.fullName", { slot: name }) : name, disabled: o.full, testId: `qr-slot-${o.key}` };
+                return { value: o.key, label, sub: o.full ? t("quickReserve.slot.full") : sub, name: o.full ? t("quickReserve.slot.fullName", { slot: name }) : name, muted: o.full, testId: `qr-slot-${o.key}` };
               })}
             />
           ) : g ? (
@@ -656,9 +657,13 @@ export function QuickReserveView() {
               title={t("quickReserve.empty.title")}
               description={t("quickReserve.empty.otherDay")}
               actions={
-                <Button variant="outline" size="sm" render={<Link href={`/find-room?date=${day ?? ""}${people ? `&headcount=${people}` : ""}`} />} nativeButton={false}>
-                  {t("quickReserve.empty.advanced")}
-                </Button>
+                <>
+                  {/* W3E-23: any room that fits these filters; the notice comes when one is free */}
+                  {!stale && query.date && span?.length ? <WaitButton slot={{ date: query.date, start_period: span[0]!.start_period, end_period: span[span.length - 1]!.end_period, term_id: query.term_id, headcount: people, features: query.features, buildings: query.buildings }} /> : null}
+                  <Button variant="outline" size="sm" render={<Link href={`/find-room?date=${day ?? ""}${people ? `&headcount=${people}` : ""}`} />} nativeButton={false}>
+                    {t("quickReserve.empty.advanced")}
+                  </Button>
+                </>
               }
               data-testid="qr-empty"
             />
@@ -714,6 +719,7 @@ export function QuickReserveView() {
                   <div id="qr-error" tabIndex={-1} className="outline-hidden">
                     <Alert tone="error" title={error.kind === "conflict" ? t("quickReserve.conflict.title") : undefined} testId="qr-error">
                       <span>{error.text}</span>
+                      {error.wait ? <WaitButton slot={error.wait} className="mt-2" /> : null}
                     </Alert>
                   </div>
                 ) : null}

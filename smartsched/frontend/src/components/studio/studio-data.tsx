@@ -10,7 +10,9 @@ import type { SentenceContext } from "./rule-sentence";
  * studio context so rule cards render in tests with a plain provider (or the defaults below). */
 export interface StudioData {
   rooms: Room[];
+  /** undefined while the class list is loading, or when it could not be loaded (`classesError`) */
   classes: ClassRow[] | undefined;
+  classesError?: boolean;
   termWeeks: Week[];
   sentence: SentenceContext;
   advanced: boolean;

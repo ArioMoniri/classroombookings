@@ -80,7 +80,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 
 - [ ] Live MySQL CRBS import is implemented (`mysql://` DSN via optional `pymysql`) but only the SQL-dump path is covered by tests; add an integration test against a MySQL service in CI (open 2026-10-15: no MySQL server in this container and `pymysql` is not installed; the read-only `ReadOnlyMysqlSource` of app/services/crbs_upgrade.py and the D16 allowlist are ready for a CI MySQL service — devops)
 - [x] `GET /runs/{id}/export?format=crbs` currently returns the generic CSV; map it to CRBS' booking import format (room name, date, period name, user/department) once the target schema is agreed (done 2026-10-15: CRBS's own export columns `bookings_export.CSV_COLUMNS`, one row per class meeting date, term booking periods, no person data; app/services/exports.py `export_crbs`; tests/test_crbs_export_solver.py::test_run_export_in_crbs_booking_format)
-- [ ] Venue-request parser (`parse_venue_request`) is regex-based; route the `confidence=low` rows through the AI constraint-elicitation tool (ai-engineer) and surface them in the inbox (open 2026-10-15: importer + AI agents' files, app/importers/normalize.py and app/ai/elicit.py)
+- [x] Venue-request parser (`parse_venue_request`) is regex-based; route the `confidence=low` rows through the AI constraint-elicitation tool (ai-engineer) and surface them in the inbox (open 2026-10-15: importer + AI agents' files, app/importers/normalize.py and app/ai/elicit.py) (done 2026-12-30, PR #174)
 - [x] "Same room as X" requests (`same_room_as`) are stored in notes but not yet turned into `same_room_group` constraints for the solver (open 2026-10-15: the Studio offers the `same_room_as` rule template (app/services/studio_rules.py); creating the rows at import time is the importer agent's planning_list.py)
 - [ ] Section identity uses (course, programme, şube); rows that only differ by class year collapse into one section — revisit if the planning office needs them separate (needs decision: does the planning office need sections split by class year? importer identity, app/importers/planning_list.py)
 - [x] Weekly-grid import stores one `assignment` per cell with `course_codes` list; linking to meeting requests is by (code, day, start period) and takes the first match — add an interactive reconciliation view (open 2026-10-15: board-vs-list differences are reported by `GET /runs/{id}/data-issues` (`board_vs_list`); the interactive view is frontend + importer work)
@@ -176,7 +176,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [ ] Write-it box: highlight the source sentence while hovering a proposal (needs a mirrored overlay; the textarea can't highlight).
 - [ ] Upload: per-file server stages (Reading → Finding rules) need `GET /terms/{id}/preferences/uploads/{upload_id}` or SSE; today the UI shows real upload % and then one "Reading and finding rules" stage. "Files used" history (rail, advanced) not built. (still open 2026-10-15: blocked on the backend — no `GET /terms/{id}/preferences/uploads/{upload_id}` or SSE route exists)
 - [ ] Provenance panel: show 2 context rows and the header for Excel (needs `context_rows` from the backend); shows the excerpt only today. (still open 2026-10-15: blocked on the backend — no `context_rows` in any studio schema)
-- [ ] Classes: Weeks inline editor, "Paste a column from Excel" (method h), bulk "Pin to room…" / "Set preferred building…" / Export, row ⋯ menu "Make a rule from this row", exam-kind columns (date, rooms needed, venue request). (done 2026-12-26, PR #163: weeks editor, pasted column, pin and building in bulk. Left: bulk export, rule from a row, exam-kind columns)
+- [x] Classes: Weeks inline editor, "Paste a column from Excel" (method h), bulk "Pin to room…" / "Set preferred building…" / Export, row ⋯ menu "Make a rule from this row", exam-kind columns (date, rooms needed, venue request). (done 2026-12-26, PR #163: weeks editor, pasted column, pin and building in bulk. Left: bulk export, rule from a row, exam-kind columns) (done 2026-12-30, PR #174)
 - [ ] Studio run status via SSE `GET /runs/{id}/events` (1 s polling of `GET /runs/{id}` today), "Must-rules broken" is not reported by the backend while running. (still open 2026-10-15: blocked on the backend — no `GET /runs/{id}/events` route)
 - [ ] Undo after reload: the stack is in memory; revert-to-imported covers class edits only.
 - [ ] Global sidebar auto-collapse on /generate below 1440 px (navigation-shell §3.1) — not done to avoid overriding the persisted user choice.
@@ -310,9 +310,9 @@ Backend wave C part 1 (2026-10-08, backend-engineer; API contract docs/product/w
 Done 2026-10-08 by backend-engineer (review fixes): B1-B3, M1-M13, MINOR 1, 2 (PDF page cap; parsing is off the event
 loop), 3, 4, 5, 6, 7, 8, 10, 12, 13, 14; usability U1-U6 and the default term. Still open:
 
-- [ ] **MINOR 9** — draft readiness and stored pre-check fixes go stale after other edits. The fix map is now only kept
+- [x] **MINOR 9** — draft readiness and stored pre-check fixes go stale after other edits. The fix map is now only kept (done 2026-12-30, PR #174)
       for the draft version it was computed on (M1), but readiness is not recomputed in the background.
-- [ ] **MINOR 11** — `/studio/classes` builds the full SolverInput per call (0.86 s); cache the draft input per
+- [x] **MINOR 11** — `/studio/classes` builds the full SolverInput per call (0.86 s); cache the draft input per (done 2026-12-30, PR #174)
       (draft version, term data version). The pre-check still writes `last_precheck` on every run (it is skipped when
       the draft changed meanwhile).
 - [ ] **If-Match mandatory on `/precheck/fix`** — the backend enforces it when sent (409 on a stale version); make it
@@ -521,7 +521,7 @@ Docs-refresh hand-off (2026-10-15):
   - meeting_requests duration + bridge support for start_period=None (time-flexible requests)
   - programs unique (faculty_id, canonical_name)
   - instructors.user_id
-- [ ] P19-C5: drop the duplicate audit row on programme create (flush hook department.create + explicit program.create); keep one.
+- [x] P19-C5: drop the duplicate audit row on programme create (flush hook department.create + explicit program.create); keep one. (done 2026-12-30, PR #175)
 - [x] P19-C6: a "copy from an earlier programme" endpoint on the catalog_admin services.
 - Test infra note: concurrent agents collide on /tmp/pytest-of-root. Use `--basetemp=$(mktemp -d)` while several agents run tests.
 
@@ -565,7 +565,7 @@ New Phase 19 tickets proposed by the persona (report §5):
 - [x] P19-T2 the academician's own planning requests, with outcomes and coordinator reasons, plus adding a preference (builds on M1/M2; Q12). Backend done 2026-10-16 ("Backend follow-ups finished"); UI done 2026-10-16 ("Follow-ups UI finished").
 - [x] P19-T3 per-academician notices after publish (owner decision: in-app + e-mail digest). (checked in code 2026-12-25: `smartsched/backend/app/services/notify_dispatch.py:29`)
 - [x] P19-T4 classes in personal calendar feeds (after L1). (checked in code 2026-12-25: `smartsched/backend/app/services/calendar_feeds.py:549`)
-- [ ] P19-T5 equipment/software/step-free attributes for rooms and requests (JASP/JAMOVI, projector, armrest chairs, ground-floor entrance), as typed features.
+- [x] P19-T5 equipment/software/step-free attributes for rooms and requests (JASP/JAMOVI, projector, armrest chairs, ground-floor entrance), as typed features. (done 2026-12-30, PR #174)
 - [x] Extend P19-06 to all per-role 403 dead ends (A-01, A-03, A-23). (checked in code 2026-12-25: `smartsched/frontend/src/components/timetable/no-access.tsx:10`)
 
 ### Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal 2026-10-08, merged 2026-10-15; overlaps Phase 19 intake)
@@ -2172,7 +2172,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
 - [ ] Owner question: a time wish is refused when the department form fixes the class's day and time, which is nearly every Bahar row. Should such a wish be stored anyway as a note for the coordinator?
 
 - [ ] **Owner question (P19-T2):** a time wish is refused (`fixed_by_department`) when the department form fixes the day and time, which is nearly every Bahar row. Should such a wish be stored anyway as a non-acting note for the coordinator?
-- [ ] P19-T2: show a capacity hint for the joint size when a wish is submitted. Carrying accepted wishes into later terms is optional and waits for the owner.
+- [x] P19-T2: show a capacity hint for the joint size when a wish is submitted. Carrying accepted wishes into later terms is optional and waits for the owner. (done 2026-12-30, PR #175; carrying wishes into later terms waits for the owner)
 - The follow-ups UI agent is running: Tercih ekle, coordinator review, the program-wizard issue codes and the Users server-side filter. The audit-undo UI and the import warnings note went to the design-migration sweep.
 
 ### Planning analytics backend finished (2026-10-16); analytics UI launched
@@ -2533,7 +2533,7 @@ Ledger `wave3-res-2026-10-17`. Source, evidence and scoring (value × fit × 4 �
 - [x] W3E-10 · 10.0 · W3-AI · Scope guard + spotlighting + TR/EN prompt-injection red-team suite in CI (OWASP LLM01/02/05/06/07/10) (checked in code 2026-12-25: `smartsched/backend/app/ai/guardrails.py:594`)
 - [x] W3E-11 · 10.0 · W3-OPS · Observability profile ≤ 768 MiB: Prometheus or VictoriaMetrics + Grafana + Loki or VictoriaLogs + Alloy (no Promtail, EOL 2026-03-02), internal-only, digest-pinned (checked in code 2026-12-25: `smartsched/deploy/docker-compose.yml:300`)
 - [x] W3E-12 · 9.6 · W3-OPS · Alert rules into the existing channels (down, 5xx, p95, disk, DB, solver failures, new error, AI budget, backup age, TLS) (checked in code 2026-12-25: `smartsched/deploy/observability/prometheus/alerts.yml:6`)
-- [ ] W3E-13 · 9.6 · analytics · Utilisation KPIs per term (booked vs used, seat fill, peak hours, empty-room hours) as a rectorate report (partly 2026-12-26, PR #164: booked, used and empty hours with CSV; seat fill and peak hours follow)
+- [x] W3E-13 · 9.6 · analytics · Utilisation KPIs per term (booked vs used, seat fill, peak hours, empty-room hours) as a rectorate report (partly 2026-12-26, PR #164: booked, used and empty hours with CSV; done 2026-12-30, PR #173: seat fill and busiest hour in the same tab and CSV)
 - [x] W3E-14 · 7.2 · W3-AI · Rule-extraction paraphrase / constraint-reorder invariance tests (SCHEDBench finding) (checked in code 2026-12-25: `smartsched/backend/tests/ai/test_w3_ai_guardrails.py:78`)
 - [x] W3E-15 · 7.2 · bookings · "Genellikle kullandığınız" room suggestions from booking history (done 2026-12-26, PR #170)
 - [x] W3E-16 · 6.4 · W3-SLOT + W3-AI · Turkish natural-language booking box: deterministic parser, live preview card, optional guarded AI fallback (`booking_nl`) (done 2026-12-26, PR #170; the AI fallback is not built)
@@ -2543,7 +2543,7 @@ Ledger `wave3-res-2026-10-17`. Source, evidence and scoring (value × fit × 4 �
 - [x] W3E-20 · 4.8 · bookings · Managed rebooking: displaced bookings get ranked alternatives with one-tap accept (done 2026-12-26, PR #165)
 - [ ] W3E-21 · 4.0 · solver · Student-level conflicts (sectioning-lite) for electives and exams from registrations
 - [ ] W3E-22 · 4.0 · exams · Exam seating plans: student-to-seat assignment, room striping, printable lists
-- [ ] W3E-23 · 4.0 · bookings · Waitlist with an automatic offer on cancel or release
+- [x] W3E-23 · 4.0 · bookings · Waitlist with an automatic offer on cancel or release (done 2026-12-30, PR #175)
 - [ ] W3E-24 · 4.0 · W3-OPS · Optional GlitchTip profile (all-in-one ≤ 512 MiB) for a Sentry-style UI; self-hosted Sentry ruled out (16 GB + 16 GB swap)
 - [ ] W3E-25 · 3.0 · solver · Research spike: room-wise decomposition + incremental repair for term-wide models; offline agentic model reformulation behind the planner gate
 - [ ] W3E-26 · 2.4 · integrations · Teams / Outlook bot or add-in for booking and check-in
@@ -2637,7 +2637,7 @@ R-AI-01…10 (docs/research/2026-10-17-state-of-the-art.md §2.2) folded in wher
 - [x] find-room start/end options and the public kiosk read the slot display (findroom/*, public-schedule, api/v1/public_schedule.py: asks) (checked in code 2026-12-25: `smartsched/frontend/src/components/findroom/find-room-view.tsx:135`)
 - [x] PUT /settings validates booking.slot_display.* values with a 422 (SD-13; settings.py is not this lane's; the read side sanitises meanwhile) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/settings.py:51`)
 - [ ] Per-user override of density / default view (slot-display.md `user_override`, SD-09) and server-side labels in e-mail / ICS
-- [ ] min_length is offered by the simple surfaces only; the booking API does not enforce it
+- [x] min_length is offered by the simple surfaces only; the booking API does not enforce it (done 2026-12-30, PR #175)
 
 
 ### Wave 3b — W3-HUB (2026-10-17)

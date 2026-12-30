@@ -339,6 +339,7 @@ async def create_program(
         is_evening=parsed.is_evening if is_evening is None else is_evening,
         description=_text(description, "description"),
     )
+    audit.recorded_by_service(p)  # one row, program.create below (P19-C5)
     session.add(p)
     await session.flush()
     await _audit(session, "program.create", "program", p.id, actor, after=_snap(p))
