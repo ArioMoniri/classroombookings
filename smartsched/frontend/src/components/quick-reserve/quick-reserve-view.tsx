@@ -518,7 +518,7 @@ export function QuickReserveView() {
                   setPickedSlot(null);
                   resetAfterChange();
                 }}
-                aria-label={t("quickReserve.day.pick")}
+                aria-label={t("quickReserve.day.pickLabel")}
                 data-testid="qr-date"
               />
             </label>

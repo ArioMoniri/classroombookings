@@ -212,3 +212,11 @@ describe("AS-17 the peak hint in step 1", () => {
     await waitFor(() => expect(screen.queryByTestId("fr-peak")).toBeNull());
   });
 });
+
+it("#322: the date field is announced with the label people see", async () => {
+  today = "2026-10-21";
+  const user = mount();
+  await screen.findByTestId("qr-days");
+  await user.click(await screen.findByTestId("qr-date-open"));
+  expect(await screen.findByTestId("qr-date")).toHaveAccessibleName("Başka bir tarih");
+});
