@@ -528,7 +528,7 @@ Precondition: full stack; `limited.admin` created in case 2; SMTP sink.
 |---|---|---|---|---|
 | R11-USR-1 | effect of a booking policy | After ADM-3's quiet-hours policy (no bookings after P9 for TEACHER), tries A 202 `D1` P10 | Cell explains the policy ("Rezervasyon kuralı"); `policy-why` wording reaches the user | M-11 |
 | R11-USR-2 | effect of a blackout | After ADM-3's blackout on `D2`, opens `D2` | Day closed with the reason; next-day link | M-05 `grid-closed-day-next` |
-| R11-USR-3 | effect of the slot display (feature 55) | After ADM-5 switches to 30-min blocks, opens `/bookings` | Time blocks drawn on the period rows; booking still per period; `/bookings` › Görünüm lets the user switch back for themself | M-08, M-03 |
+| R11-USR-3 | effect of the slot display (feature 55) | After ADM-5 switches to 30-min blocks, opens `/bookings` | Time blocks drawn on the period rows; booking still per period. The unit is the administrator's setting and has no personal switch (`docs/design/v3/slot-display.md` §3: only density and default view are personal, because the shortest length is counted in the unit) | M-08, M-03 |
 | R11-USR-4 | role change revokes tokens (feature 34) | ADM changes USR's role (ADM-1) while USR is signed in | USR's next request → 401 and a clean redirect to login with a sentence (`login-session-notice`) | – |
 | R11-USR-5 | new room visible | After ADM creates **Z 999** (ADM-2), searches it in find-room and the room list | Appears with its features; bookable | – |
 | R11-USR-6 | new feature usable | After ADM adds the typed feature "Akıllı tahta" to A 105, filters by it | A 105 found; the reason names the feature | M-04 |
