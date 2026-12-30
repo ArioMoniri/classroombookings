@@ -52,9 +52,10 @@ import { useHelperRunner } from "./use-helper-runner";
 
 export const DESKTOP_SHEET = "(min-width: 1024px)";
 
-/** Where the focus goes when the sheet closes: the opener if it is still on the page, else the page's h1 / main. */
+/** Where the focus goes when the sheet closes: the opener if it is still on the page, else the page's h1 / main.
+ *  Ctrl+J with nothing focused has `<body>` as its opener: that is no place to return to. */
 export function returnFocus(opener: HTMLElement | null) {
-  const target = opener && opener.isConnected ? opener : (document.querySelector<HTMLElement>("main h1") ?? document.getElementById("main"));
+  const target = opener && opener.isConnected && opener !== document.body ? opener : (document.querySelector<HTMLElement>("main h1") ?? document.getElementById("main"));
   if (target && target.tabIndex < 0 && !target.matches("a[href],button,input,select,textarea")) target.setAttribute("tabindex", "-1");
   target?.focus();
 }
