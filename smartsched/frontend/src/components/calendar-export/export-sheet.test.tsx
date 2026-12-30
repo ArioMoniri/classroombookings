@@ -364,3 +364,20 @@ describe("CalendarExportSheet", () => {
     expect(await screen.findByTestId("cal-scope-my_classes")).toHaveTextContent("42 teaching hours this term");
   });
 });
+
+describe("#338 (FL-R16-ACA-005): only past events", () => {
+  const preview = (past_count: number | undefined) => ({ upcoming_count: 0, past_count, sample: null, fields: [{ key: "room" }] });
+  it.each([
+    ["file", 48, "Dosyada 48 etkinlik var; hepsi geçmiş tarihli."],
+    ["file", 0, "Dosyada etkinlik yok."],
+    ["link", 48, "Yaklaşan etkinlik yok. Geçmiş tarihli 48 etkinlik takviminizde görünür; yenileri yayımlandıkça eklenir."],
+    ["file", undefined, "Bu dönemde henüz yaklaşan etkinlik yok"], // an older backend does not say
+  ] as const)("%s with %s past events: %s", async (channel, past, text) => {
+    api.options = baseOptions({ scopes: [{ kind: "my_classes", available: true, preview: preview(past) }] });
+    const user = userEvent.setup();
+    renderSheet();
+    await user.click(await screen.findByTestId("cal-scope-my_classes"));
+    await user.click(await screen.findByTestId(`cal-channel-${channel}`));
+    expect(await screen.findByTestId("cal-sample")).toHaveTextContent(text);
+  });
+});
