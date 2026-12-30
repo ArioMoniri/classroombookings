@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { moderationApi, refusal, type PriorityItem, type TierCode } from "@/lib/api/moderation";
 import { useI18n } from "@/lib/i18n/provider";
 
-export function BulkPriority({ ids }: { ids: readonly number[] }) {
+export function BulkPriority({ ids, variant = "ghost" }: { ids: readonly number[]; variant?: "ghost" | "secondary" }) {
   const { t, n, locale } = useI18n();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -46,11 +46,11 @@ export function BulkPriority({ ids }: { ids: readonly number[] }) {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button size="sm" variant="ghost" busy={busy} data-testid="bulk-priority" />}>
+      <DropdownMenuTrigger render={<Button size="sm" variant={variant} busy={busy} data-testid="bulk-priority" />}>
         <Flag aria-hidden />
         {t("moderation.priority.label")}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent align="start" className="min-w-60">
         {TIERS.map((v) => (
           <DropdownMenuItem key={v} onClick={() => void apply(v)}>
             <TierGlyph tier={v} />
