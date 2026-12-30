@@ -49,6 +49,7 @@ from app.models import (
 )
 from app.services import settings_service as ss
 from app.services import solver_bridge
+from app.services.run_estimate import run_estimate
 from app.services.run_params import EXAM_PERIOD_KEYS
 from app.services.tr_grammar import week_list
 from app.solver import model as sm
@@ -951,35 +952,6 @@ def _sealed_params(params: dict[str, Any], term_id: int, kind: str) -> dict[str,
     return rp.seal_studio({**clean, "studio": snap}, term_id, kind)
 
 
-# --------------------------------------------------------------------------- estimate
-
-
-def estimate_seconds(n_events: int, n_rooms: int, n_weeks: int, time_limit_s: float) -> dict[str, Any]:
-    """Run-time heuristic from the solver benchmarks (README: ~16 s for 300 events, ~100 s for 1 300
-    events on 60 rooms x 14 weeks): ``t = 16 * (events/300)^1.25 * sqrt(rooms/60)``, capped by the
-    time limit (+ the infeasibility diagnosis budget for the upper bound)."""
-    if n_events <= 0:
-        return {"low": 0, "high": 1, "words": {"tr": "birkaç saniye", "en": "a few seconds"}}
-    base = 16.0 * (n_events / 300.0) ** 1.25 * max(0.5, (max(n_rooms, 1) / 60.0)) ** 0.5
-    base *= max(0.6, min(1.2, (max(n_weeks, 1) / 14.0) ** 0.25))
-    low = max(1, int(round(min(base * 0.6, time_limit_s))))
-    high = max(low + 1, int(round(min(base * 2.0, time_limit_s + min(time_limit_s * 0.5, 120)))))
-    return {"low": low, "high": high, "words": estimate_words(low, high)}
-
-
-def estimate_words(low: int, high: int) -> dict[str, str]:
-    mid = (low + high) / 2
-    if high < 60:
-        return {"tr": "bir dakikadan az", "en": "under a minute"}
-    minutes = max(1, int(round(mid / 60)))
-    hi_m = max(minutes, int(round(high / 60)))
-    tail_tr = f" (en fazla {hi_m})" if hi_m > minutes else ""
-    tail_en = f" (at most {hi_m})" if hi_m > minutes else ""
-    if minutes == 1:
-        return {"tr": "yaklaşık 1 dakika" + tail_tr, "en": "about a minute" + tail_en}
-    return {"tr": f"yaklaşık {minutes} dakika" + tail_tr, "en": f"about {minutes} minutes" + tail_en}
-
-
 # --------------------------------------------------------------------------- summary
 
 
@@ -1041,7 +1013,9 @@ async def summary(session: AsyncSession, draft: StudioDraft) -> dict[str, Any]:
     )
     params = dict(draft.params or {})
     time_limit = float(params.get("time_limit_s") or await ss.get_value(session, "solver_default_time_limit") or 60)
-    est = estimate_seconds(len(din.inp.events), len(din.inp.rooms), len(weeks), time_limit)
+    est = await run_estimate(
+        session, kind=draft.kind, horizon=draft.horizon, n_events=len(din.inp.events), limit_s=time_limit
+    )
     last_good = (
         await session.execute(
             select(ScheduleRun)
@@ -1250,7 +1224,6 @@ __all__ = [
     "build_solver_input_for_draft",
     "build_solver_input_for_run",
     "draft_out",
-    "estimate_seconds",
     "generate",
     "get_draft",
     "run_draft_schedule",

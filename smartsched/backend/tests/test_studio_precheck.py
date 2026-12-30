@@ -35,7 +35,7 @@ async def _fix(b, item_id, option, headers=None):
 async def test_precheck_finds_too_big_class_and_leave_out_fix(bahar):
     pre = await _precheck(bahar)
     assert pre["readiness"] == "blocked" and pre["counts"]["events"] > 600 and pre["duration_s"] < 10
-    assert pre["estimate_s"]["low"] < pre["estimate_s"]["high"] and pre["estimate_s"]["words"]["en"]
+    assert pre["estimate_s"]["low"] is None and "not enough" in pre["estimate_s"]["words"]["en"]  # nothing ran yet
     assert all(it["message"]["tr"] and it["message"]["en"] and it["title"]["en"] for it in pre["items"])
     assert sum(g["count"] for g in pre["groups"]) == len(pre["items"]) and pre["groups"][0]["severity"] == "error"
     # pick a plain single-request class that the real term does not already flag

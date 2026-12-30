@@ -942,6 +942,7 @@
       "generateAnyway": "Generate anyway"
     },
     "estimate": {
+      "none": "not enough earlier runs of this size",
       "under": "under a minute",
       "aboutOne": "about a minute",
       "about": "about {n} minutes",

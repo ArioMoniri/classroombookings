@@ -389,7 +389,8 @@ export interface SummaryView {
   readiness: Readiness | "unknown" | "checking";
   problems: number;
   topIssues: Precheck["items"];
-  estimate: { low: number; high: number } | null;
+  /** null = not loaded yet; low / high null = too few earlier runs of this size */
+  estimate: RunEstimate | null;
   lastGoodRunId: number | null;
   stability: boolean;
 }
@@ -451,8 +452,15 @@ export function contentVersion(sameContent: Readonly<Record<number, number>> | u
   return cur;
 }
 
-/** Rounded words for an estimate in seconds ("under a minute", "about 2 minutes (at most 5)"). */
-export function estimateWords(est: { low: number; high: number }, t: (key: "under" | "aboutOne" | "about" | "atMost", vars?: Record<string, number>) => string): string {
+export interface RunEstimate {
+  low: number | null;
+  high: number | null;
+}
+
+/** Rounded words for an estimate in seconds ("under a minute", "about 2 minutes (at most 5)"), or that there is no
+ *  history to take one from. */
+export function estimateWords(est: RunEstimate, t: (key: "none" | "under" | "aboutOne" | "about" | "atMost", vars?: Record<string, number>) => string): string {
+  if (est.low === null || est.high === null) return t("none");
   if (est.high < 60) return t("under");
   const mid = (est.low + est.high) / 2;
   const minutes = Math.max(1, Math.round(mid / 60));

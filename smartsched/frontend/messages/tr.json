@@ -941,6 +941,7 @@
       "generateAnyway": "Yine de oluştur"
     },
     "estimate": {
+      "none": "bu boyutta yeterli geçmiş çalıştırma yok",
       "under": "bir dakikadan az",
       "aboutOne": "yaklaşık 1 dakika",
       "about": "yaklaşık {n} dakika",
