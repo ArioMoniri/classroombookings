@@ -46,6 +46,21 @@ function turkishOf(detail: unknown): string | null {
   return plain && looksTurkish(plain) ? plain : null;
 }
 
+/**
+ * The English sentence of a coded refusal (#250). FastAPI wraps a dict detail (`{detail: {code, message_en, …}}`), so
+ * the message was the bare status line, "409 Conflict", on about forty screens and the reason stayed unseen.
+ */
+function englishOf(detail: unknown): string | null {
+  const outer = obj(detail);
+  for (const b of [obj(outer?.detail), outer]) {
+    const text = said(b?.message_en) ?? said(b?.en) ?? said(b?.message);
+    if (text) return text;
+  }
+  return null;
+}
+/** "409 Conflict": what is left when the body had no plain text. */
+const STATUS_LINE = /^\d{3}(?: |$)/;
+
 /** What a Turkish page says when the server gave no Turkish sentence. */
 function turkishStatus(status: number, raw: string): string {
   if (raw.startsWith("Invalid response for ")) return "İşlem sunucuda tamamlandı ama yanıtı okunamadı. Sayfayı yenileyin.";
@@ -70,7 +85,7 @@ export class HttpError extends Error {
   readonly messageTr: string | null;
   constructor(status: number, message: string, detail?: unknown, errorId?: string, messageTr?: string | null) {
     const tr = messageTr ?? turkishOf(detail) ?? (looksTurkish(message) ? message : null);
-    super(pageIsTurkish() ? (tr ?? turkishStatus(status, message)) : message);
+    super(pageIsTurkish() ? (tr ?? turkishStatus(status, message)) : ((STATUS_LINE.test(message) ? englishOf(detail) : null) ?? message));
     this.name = "HttpError";
     this.status = status;
     this.detail = detail;
