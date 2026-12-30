@@ -25,7 +25,7 @@ import { focusAfter } from "@/components/bookings/focus-after";
 import { timetableMissing } from "@/components/bookings/grid-model";
 import { useNow } from "@/components/bookings/room-info-sheet";
 import { periodVisible, slotLabel, type SlotDisplay } from "@/components/bookings/slot-display";
-import { closedLabel } from "@/components/bookings/closed-day";
+import { ClosedDayNotice, closedLabel } from "@/components/bookings/closed-day";
 import { blockedHours, periodSpan } from "@/components/bookings/reserve-model";
 import { WaitButton } from "@/components/bookings/wait-button";
 import { useBookingFormat, useProfileLanguage } from "@/components/bookings/use-booking-format";
@@ -45,6 +45,8 @@ import { BOOKING_KEYS, crbs, crbsError, useBookingContext, useBookingDates, useB
 import { useBuildings } from "@/lib/api/hooks";
 import { pickLang, useFacets, wave1, type FindRow, type WaitIn } from "@/lib/api/wave1";
 import { bookingCapabilities } from "@/lib/permissions";
+import { NoteBack } from "@/components/common/note-back";
+import { dropKept, useKept } from "@/lib/unsent-text";
 import { useI18n } from "@/lib/i18n/provider";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
@@ -63,6 +65,7 @@ const SHOW_FIRST = 5;
 const DAYS = 7;
 /** one receipt toast at a time; "Geri al" on the receipt dismisses it */
 const TOAST_ID = "quick-reserve-receipt";
+const NOTE_KEEP = "quick-reserve";
 
 const Created = z.object({ id: z.number(), status: z.string(), room_name: z.string().nullish(), audit_event_id: z.number().nullish() }).passthrough();
 type Created = z.infer<typeof Created>;
@@ -104,6 +107,15 @@ export function QuickReserveView() {
   const today = dates.data?.today;
   const now = useNow();
 
+  const [dateOpen, setDateOpen] = useState(false);
+  // FL-R17-ACA-001: while the date field holds text that is no date there is no day, so nothing can be booked on the old one
+  const [dateRefused, setDateRefused] = useState<string | null>(null);
+  /** a day chosen elsewhere: a field with unreadable text closes */
+  const pickDay = (d: string | null) => {
+    setPickedDay(d);
+    if (dateRefused) setDateOpen(false);
+  };
+
   // ---- step 1: when
   // the schedule's school days (a weekday grid lists every period with its `days`): Saturday is not offered when no
   // period runs on it, even though the term calendar keeps it open
@@ -132,14 +144,20 @@ export function QuickReserveView() {
   const todayInside = !!today && (!term || (term.start <= today && today <= term.end));
   // a day the line left open ("gelecek cuma") stays empty until it is answered
   const dayHeld = !chosenDay && !!heard?.asks.some((a) => a.day);
-  const day = chosenDay ?? (dayHeld ? null : (autoDay ?? (todayInside && !over ? (today ?? null) : null)));
+  const formDay = chosenDay ?? (dayHeld ? null : (autoDay ?? (todayInside && !over ? (today ?? null) : null)));
+  const day = dateRefused ? null : formDay;
   const movedFrom = !chosenDay && firstDone && nextOpen ? firstOpen : null;
   const grid = useBookingGrid({ display: "day", date: day ?? undefined, term_id: termId }, !!day && termId != null);
   const g = grid.data && grid.data.date === day ? grid.data : undefined;
-  const options = useMemo(() => (g ? slotOptions(g, sd, now, allRooms) : []), [g, sd, now, allRooms]);
+  // #276: a day the row of chips does not hold (a link, the date field) can be closed or over too: it says so itself, with
+  // the next day one can book on, in place of a slot list of "closed"
+  const dayInfo = day && !dates.isPlaceholderData ? dates.data?.dates.find((d) => d.date === day) : undefined;
+  const dayPast = !!day && !!today && day < today;
+  const dayShut = !grid.isError && (dayPast || !!dayInfo?.holiday || (!!dayInfo && !dayInfo.open && dayInfo.reason !== "no_week"));
+  const openAfter = dayShut && (daysReady || daysFailed) ? (dates.data?.dates.find((d) => d.date > day! && d.date >= today! && d.open && !d.holiday && (!school || school.has(d.weekday)))?.date ?? null) : null;
+  const options = useMemo(() => (g && !dayShut ? slotOptions(g, sd, now, allRooms) : []), [g, dayShut, sd, now, allRooms]);
   const visible = useMemo(() => (g ? g.periods.filter((p) => periodVisible(p, sd)) : []), [g, sd]);
   const [pickedSlot, setPickedSlot] = useState<string | null>(null);
-  const [dateOpen, setDateOpen] = useState(false);
   const tapped = options.find((o) => o.key === pickedSlot) ?? null;
   const timeHeld = !tapped && !!heard?.asks.some((a) => a.time);
   const heardTime = heard?.time;
@@ -174,7 +192,7 @@ export function QuickReserveView() {
   const [taken, setTaken] = useState<Set<string>>(new Set());
   const takenKey = (roomId: number) => `${day}|${span?.map((p) => p.id).join(",")}|${roomId}`;
   // W3E-15: the person's usual rooms first, under their own small heading; without a history nothing changes
-  const split = useMemo(() => splitUsual(rankRooms(find.data?.results ?? [], recent), find.data?.usual ?? []), [find.data, recent]);
+  const split = useMemo(() => splitUsual(rankRooms((dateRefused ? null : find.data)?.results ?? [], recent), find.data?.usual ?? []), [find.data, recent, dateRefused]);
   const rooms = useMemo(() => [...split.usual, ...split.rest], [split]);
   const usualCount = split.usual.length;
   const [showAll, setShowAll] = useState(false);
@@ -184,7 +202,10 @@ export function QuickReserveView() {
   const stale = find.isPlaceholderData || find.isFetching;
 
   // ---- step 3: confirm
-  const [note, setNote] = useState("");
+  // the note of a session that ended comes back with the field open (R15 NAI-002)
+  const [typedNote, setNote] = useState<string | null>(null);
+  const kept = useKept(NOTE_KEEP, !!room);
+  const note = typedNote ?? kept ?? "";
   const [noteOpen, setNoteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ kind: "conflict" | "other"; text: string; /** W3E-23: the room that was just taken */ wait?: WaitIn } | null>(null);
@@ -240,7 +261,7 @@ export function QuickReserveView() {
     const h = readReserveText(line, { today: now.date, terms: sessions ?? [], features: yesNo, buildings: allBuildings.data ?? [] });
     setHeard(h);
     if (h.day || h.asks.some((a) => a.day)) {
-      setPickedDay(null);
+      pickDay(null);
       setPickedTerm(null);
     }
     if (h.time || h.asks.some((a) => a.time)) {
@@ -295,7 +316,8 @@ export function QuickReserveView() {
       const pending = created.some((c) => c.status === "PENDING");
       const r: Receipt = { room, span, date: day, created, pending };
       setReceipt(r);
-      setNote("");
+      setNote(null);
+      dropKept(NOTE_KEEP);
       setNoteOpen(false);
       // HX12B-F04: the pressed "Rezerve et" unmounts; the receipt title takes focus at once and keeps it while the
       // booking lists refetch (focus fell to <body> at 1440 while the refresh re-rendered the columns)
@@ -405,7 +427,7 @@ export function QuickReserveView() {
   if (heard?.room && roomId == null && !room && query && find.data && !stale) notes.push({ text: t("quickReserve.text.room", { room: heard.room }) });
   // #276 / #277: why a day or an hour cannot be chosen, in sight (a phone has no hover, and the chip's name is not shown)
   const closedChips = chips.filter((c) => c.closed && (c.holiday || c.why)).map((c) => `${formatPattern(c.date, "EEE d MMM", locale)} · ${c.holiday ? t("quickReserve.day.holiday", { name: c.holiday }) : closedLabel({ closed: c.why }, locale)}`);
-  const closedHours = g ? blockedHours([g], locale).filter((x) => x.everywhere) : [];
+  const closedHours = g && !dayShut ? blockedHours([g], locale).filter((x) => x.everywhere) : [];
   const questions = (heard?.asks ?? [])
     .filter((a) => (a.day && dayHeld) || (a.time && timeHeld))
     .map((a) => ({
@@ -459,7 +481,7 @@ export function QuickReserveView() {
           className="lg:max-w-[720px]"
           onPick={(o) => {
             setPickedTerm(null);
-            setPickedDay(today);
+            pickDay(today);
             setPickedSlot(o.key);
             resetAfterChange();
             focusAfter(["[data-testid=qr-rooms] [role=radio][tabindex='0']", "[data-testid=qr-slots] [role=radio][tabindex='0']"], 50, 3000);
@@ -479,7 +501,7 @@ export function QuickReserveView() {
               testId="qr-days"
               value={day}
               onChange={(d) => {
-                setPickedDay(d);
+                pickDay(d);
                 setPickedSlot(null);
                 resetAfterChange();
               }}
@@ -519,7 +541,8 @@ export function QuickReserveView() {
             <label className="flex flex-col gap-1">
               <span className="type-footnote font-medium text-label-2">{t("quickReserve.day.pickLabel")}</span>
               <DateField
-                value={day ?? today}
+                value={formDay ?? today}
+                onRefused={setDateRefused}
                 min={term && term.start > today ? term.start : today}
                 max={term?.end ?? g?.term.end}
                 onChange={(d) => {
@@ -534,7 +557,7 @@ export function QuickReserveView() {
             </label>
           ) : null}
 
-          {day || !over ? (
+          {(day || !over) && !dayShut ? (
             <h3 id="qr-slot-label" className="mt-1 type-headline text-label-1">
               {t("quickReserve.slot.label")}
             </h3>
@@ -554,7 +577,7 @@ export function QuickReserveView() {
                     size="sm"
                     className="pointer-coarse:min-h-11"
                     onClick={() => {
-                      setPickedDay(wayBack);
+                      pickDay(wayBack);
                       setPickedSlot(null);
                       resetAfterChange();
                       focusAfter(["[data-testid=qr-days] [role=radio][tabindex='0']"], 50, 3000);
@@ -565,6 +588,19 @@ export function QuickReserveView() {
                 ) : null}
               </div>
             </Alert>
+          ) : dayShut && day ? (
+            <ClosedDayNotice
+              title={fmt.long(day)}
+              reason={dayPast ? t("reserve.free.pastDay") : dayInfo?.holiday ? t("quickReserve.day.holiday", { name: dayInfo.holiday }) : (closedLabel(dayInfo, locale) ?? t("quickReserve.day.closed"))}
+              next={openAfter}
+              long={fmt.long}
+              onGo={(d) => {
+                pickDay(d);
+                setPickedSlot(null);
+                resetAfterChange();
+                focusAfter(["[data-testid=qr-slots] [role=radio][tabindex='0']", "[data-testid=qr-days] [role=radio][tabindex='0']"], 50, 3000);
+              }}
+            />
           ) : (grid.isLoading && !g) || (!day && !daysReady && !daysFailed) ? (
             <Skeleton className="h-11 w-full rounded-full" />
           ) : options.length ? (
@@ -655,7 +691,7 @@ export function QuickReserveView() {
             </div>
           ) : null}
           <p className="type-callout font-medium text-label-2" data-testid="qr-count">
-            {!query ? (day || !over ? t("quickReserve.rooms.chooseFirst") : "") : stale && !find.data ? t("quickReserve.rooms.searching") : t("quickReserve.rooms.count", { n: rooms.length })}
+            {!query ? ((day || !over) && !dayShut ? t(dateRefused ? "quickReserve.rooms.chooseDay" : "quickReserve.rooms.chooseFirst") : "") : stale && !find.data ? t("quickReserve.rooms.searching") : t("quickReserve.rooms.count", { n: rooms.length })}
           </p>
           {find.isError ? (
             <Alert tone="error" title={t("quickReserve.error.network")}>
@@ -744,11 +780,14 @@ export function QuickReserveView() {
                 ) : null}
                 {request_ ? <p className="flex items-start gap-1.5 type-footnote text-tint-text" data-testid="qr-approval"><Stamp className="mt-0.5 size-3.5 shrink-0" aria-hidden />{t("quickReserve.approval.body")}</p> : null}
                 {quotaNone ? <p className="type-footnote text-status-warning-fg">{t("quickReserve.quota.none")}</p> : null}
-                {!room ? null : noteOpen ? (
+                {!room ? null : noteOpen || kept !== null ? (
+                  <div className="flex flex-col gap-1">
                   <label className="flex flex-col gap-1">
                     <span className="type-footnote font-medium text-label-2">{t("quickReserve.note.label")}</span>
-                    <Textarea rows={1} maxLength={255} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("quickReserve.note.placeholder")} className="min-h-11 pointer-coarse:text-base" data-testid="qr-note" autoFocus />
+                    <Textarea rows={1} maxLength={255} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("quickReserve.note.placeholder")} className="min-h-11 pointer-coarse:text-base" data-testid="qr-note" data-keep={NOTE_KEEP} autoFocus={noteOpen} />
                   </label>
+                  <NoteBack shown={kept !== null && note === kept} />
+                  </div>
                 ) : (
                   <Button variant="ghost" size="sm" className="self-start" onClick={() => setNoteOpen(true)} data-testid="qr-note-add">
                     {t("quickReserve.note.add")}

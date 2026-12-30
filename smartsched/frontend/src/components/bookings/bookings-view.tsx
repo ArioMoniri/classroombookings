@@ -323,6 +323,14 @@ export function BookingsView() {
     [scope, g, weekKey, locale],
   );
 
+  // FL-R15-NAI-004: a day (or week) that is over says so, with the next day one can book on: of this term, else of the
+  // current one. Not for those who may still book it
+  const shownEnd = g ? (weekMonday ? addDays(weekMonday, 6) : display === "room" ? (g.dates[g.dates.length - 1]?.date ?? g.date) : g.date) : null;
+  const over = !!g && (weekMonday !== null || !isClosedDay(g)) && !!dates.data && !!shownEnd && shownEnd < dates.data.today && !mayBookStarted(g);
+  const homeTerm = ctx.data?.current_term_id ?? undefined;
+  const homeDates = useBookingDates({ term_id: homeTerm }, over && !dates.data?.next_open && homeTerm != null && homeTerm !== g?.term.id);
+  const freeDay = over ? (dates.data?.next_open ? { date: dates.data.next_open, term: g.term.id } : homeDates.data?.next_open ? { date: homeDates.data.next_open, term: homeTerm! } : null) : null;
+
   // T-R1-19 (R1-A-32): the page hydrates after the shell, whose queries (me, the booking context) may already have
   // filled the shared cache: the first client render would then differ from the server's (React #418). The
   // cache-fed markup starts after hydration; until then both render the same skeleton.
@@ -401,7 +409,8 @@ export function BookingsView() {
   // classes and bookings of a day a rule closed for new ones stay readable under the notice (not on a holiday, #89)
   const closedWithEntries = closedDay && lens === "grid" && !dayInfo?.holiday && hasEntries(g);
   const goNextDay = (d: string) => {
-    goDate(d);
+    if (freeDay && freeDay.term !== g?.term.id) setParams({ date: d, term: freeDay.term }, "push");
+    else goDate(d);
     focusAfter(["#free-title", '[data-testid="booking-grid"] button[data-tone="available"]'], 50, 5000);
   };
   // a day outside every term has no grid and no neighbours of its own: the bar leads to the terms around it
@@ -593,8 +602,8 @@ export function BookingsView() {
         actions={
           // #89 (M-05): on a closed day the phone's capsule carries the one useful action, the next bookable day (the
           // quick reserve and find-a-room links would open the closed date)
-          compact && nextDay ? (
-            <ClosedDayNextButton next={nextDay} long={fmt.long} onGo={goNextDay} size="md" className="max-sm:w-full" />
+          compact && (nextDay ?? freeDay) ? (
+            <ClosedDayNextButton next={(nextDay ?? freeDay?.date)!} long={fmt.long} onGo={goNextDay} size="md" className="max-sm:w-full" />
           ) : (
           <>
             {/* W3-SLOT: the simple way to book comes first */}
@@ -780,7 +789,12 @@ export function BookingsView() {
             <ClosedDayNotice next={compact ? null : nextDay} holiday={holidayOf(g)} reason={closedLabel(closedDayInfo(g), locale)} long={fmt.long} onGo={goNextDay} />
           </div>
         ) : null}
-        {g && closedDay && !closedWithEntries ? null : g && lens === "free" ? (
+        {g && over ? (
+          <div className="mb-3">
+            <ClosedDayNotice title={t(display === "day" && !weekMonday ? "reserve.free.pastDay" : "reserve.free.pastWeek")} next={compact ? null : (freeDay?.date ?? null)} long={fmt.long} onGo={goNextDay} />
+          </div>
+        ) : null}
+        {(g && closedDay && !closedWithEntries) || (over && lens === "free") ? null : g && lens === "free" ? (
           <FreeSlotsList
             rooms={freeRooms}
             loading={grid.isFetching || weekGrids.some((x) => x.isLoading)}

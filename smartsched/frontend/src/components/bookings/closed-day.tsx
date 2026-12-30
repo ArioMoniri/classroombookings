@@ -60,13 +60,13 @@ export function closedLabel(d: Pick<DateInfo, "closed"> | undefined | null, loca
   return d?.closed ? (locale === "tr" ? d.closed.tr : d.closed.en) : null;
 }
 
-export function ClosedDayNotice({ next, long, onGo, holiday = null, reason = null }: { /** null: no next open day, or the button is in the page capsule (below lg) */ next: string | null; long: (day: string) => string; onGo: (day: string) => void; /** #89: the holiday's name ("Tatil: Ulusal Egemenlik ve Çocuk Bayramı") */ holiday?: string | null; /** #276: why it is closed otherwise (`closedLabel`) */ reason?: string | null }) {
+export function ClosedDayNotice({ next, long, onGo, holiday = null, reason = null, title }: { /** another heading: the day itself, or that it is over */ title?: string;  /** null: no next open day, or the button is in the page capsule (below lg) */ next: string | null; long: (day: string) => string; onGo: (day: string) => void; /** #89: the holiday's name ("Tatil: Ulusal Egemenlik ve Çocuk Bayramı") */ holiday?: string | null; /** #276: why it is closed otherwise (`closedLabel`) */ reason?: string | null }) {
   const { t } = useI18n();
   return (
     <Alert
       tone="neutral"
       data-testid="grid-closed-day"
-      title={t("reserve.free.closedDay")}
+      title={title ?? t("reserve.free.closedDay")}
       action={next ? <ClosedDayNextButton next={next} long={long} onGo={onGo} /> : null}
     >
       {holiday ? <span data-testid="grid-closed-day-holiday">{t("crbs.slot.reason.holiday", { name: holiday })}</span> : reason ? <span data-testid="grid-closed-day-reason">{reason}</span> : null}
