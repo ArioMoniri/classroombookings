@@ -232,7 +232,7 @@ function SignoffPanel({ c, onSave, pending }: { c: ChannelConfig; onSave: (b: Ch
       </h3>
       {s?.signed ? (
         <>
-          <StatusDot tone="feasible">{t("channels.admin.kvkkSigned", { by: s.officer || s.by || "—", at: s.at ? fmt.dateTime(s.at) : "—" })}</StatusDot>
+          <StatusDot wrap tone="feasible">{t("channels.admin.kvkkSigned", { by: s.officer || s.by || "—", at: s.at ? fmt.dateTime(s.at) : "—" })}</StatusDot>
           {s.legal_basis ? <p className="type-footnote text-label-2">{t("channels.admin.kvkkBasis", { basis: s.legal_basis })}</p> : null}
           <Button type="button" size="sm" variant="ghost" className="self-start" onClick={() => setWithdraw(true)} data-testid={`kvkk-withdraw-${c.kind}`}>
             {t("channels.admin.kvkkWithdraw")}
@@ -284,7 +284,7 @@ function TransferPanel({ c, mechanisms, onSave, pending }: { c: ChannelConfig; m
       <h3 id={`transfer-${c.kind}`} className="type-headline text-label-1">
         {t("aiAdmin.transfer.title")}
       </h3>
-      <StatusDot tone={c.transfer_missing.length ? "warning" : "feasible"}>{c.transfer_missing.length ? missingText(c.transfer_missing) : t("aiAdmin.transfer.ok")}</StatusDot>
+      <StatusDot wrap tone={c.transfer_missing.length ? "warning" : "feasible"}>{c.transfer_missing.length ? missingText(c.transfer_missing) : t("aiAdmin.transfer.ok")}</StatusDot>
       <p className="type-footnote text-label-2">{t("channels.admin.transferLead")}</p>
       <TransferFields id={`transfer-${c.kind}`} name={c.kind} draft={draft} onChange={setDraft} mechanisms={mechanisms} />
       <div>

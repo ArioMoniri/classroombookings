@@ -70,7 +70,7 @@ function ProviderCard({ provider: p, mechanisms, canEdit }: { provider: Provider
   const [config, setConfig] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(p.config).filter(([k]) => k !== "enabled").map(([k, v]) => [k, String(v ?? "")])));
   const [transfer, setTransfer] = useState(() => transferDraft(p.transfer));
   const [error, setError] = useState<string | null>(null);
-  const missingText = useTransferMissing(); // the list only for a provider in use: the others would all say the same
+  const missingText = useTransferMissing(); // in the closed line only for a provider in use: the others would all say the same
   const status = providerStatus(p);
   const statusTone = status === "ok" ? "ok" : status === "error" ? "error" : status;
   const fail = (e: unknown) => setError(errorMessage(e, locale, t("aiAdmin.error.save")));
@@ -208,6 +208,7 @@ function ProviderCard({ provider: p, mechanisms, canEdit }: { provider: Provider
         <summary className="cursor-pointer py-1 type-callout font-medium text-label-1 pointer-coarse:min-h-11 pointer-coarse:py-3">
           {t("aiAdmin.transfer.title")} · {p.transfer_ok ? t("aiAdmin.transfer.ok") : p.has_credentials && p.transfer_missing.length ? missingText(p.transfer_missing) : t("aiAdmin.transfer.missing")}
         </summary>
+        {!p.has_credentials && p.transfer_missing.length ? <p className="mt-1 type-callout text-label-1" data-testid={`ai-transfer-open-${p.id}`}>{missingText(p.transfer_missing)}</p> : null}
         <p className="mt-1 type-footnote text-label-2">{t("aiAdmin.transfer.lead")}</p>
         <div className="mt-3">
           <TransferFields id={ids.base} name={p.id} draft={transfer} onChange={setTransfer} mechanisms={mechanisms} disabled={!canEdit}>
