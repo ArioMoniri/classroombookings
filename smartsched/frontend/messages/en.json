@@ -905,7 +905,7 @@
       "checking": "Checking…",
       "readyHelp": "Nothing impossible found.",
       "needsLookHelp": "Only preferences or notes to look at. You can generate.",
-      "blockedHelp": "At least one class can't be placed under your Must-rules.",
+      "blockedHelp": "Something can't be placed under your Must-rules.",
       "unknownHelp": "SmartSched checks a moment after every change.",
       "checkingHelp": "Looking for impossible classes and clashing rules…",
       "again": "Check again",
@@ -947,6 +947,7 @@
       "details": "Show details",
       "fixed": "Done: {label}",
       "fixFailed": "Couldn't apply the fix: {reason}",
+      "blockedConfirmExam": "{n, plural, one {# exam can't} other {# exams can't}} be placed under your Must-rules. SmartSched will stop and explain why. Fix them first, or generate anyway to see the full diagnosis.",
       "blockedConfirm": "{n, plural, one {# class can't} other {# classes can't}} be placed under your Must-rules. SmartSched will stop and explain why. Fix them first, or generate anyway to see the full diagnosis.",
       "fixFirst": "Fix first",
       "generateAnyway": "Generate anyway"

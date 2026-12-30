@@ -904,7 +904,7 @@
       "checking": "Kontrol ediliyor…",
       "readyHelp": "İmkânsız bir şey bulunmadı.",
       "needsLookHelp": "Sadece tercihler veya notlar var. Plan oluşturabilirsiniz.",
-      "blockedHelp": "En az bir ders kesin kurallarınızla yerleştirilemiyor.",
+      "blockedHelp": "Kesin kurallarınızla yerleştirilemeyenler var.",
       "unknownHelp": "SmartSched her değişiklikten kısa süre sonra kontrol eder.",
       "checkingHelp": "İmkânsız dersler ve çelişen kurallar aranıyor…",
       "again": "Tekrar kontrol et",
@@ -946,6 +946,7 @@
       "details": "Ayrıntıları göster",
       "fixed": "Yapıldı: {label}",
       "fixFailed": "Düzeltme uygulanamadı: {reason}",
+      "blockedConfirmExam": "{n, plural, other {# sınav}} kesin kurallarınızla yerleştirilemiyor. SmartSched durup nedenini açıklayacak. Önce düzeltin ya da tam tanıyı görmek için yine de oluşturun.",
       "blockedConfirm": "{n, plural, other {# ders}} kesin kurallarınızla yerleştirilemiyor. SmartSched durup nedenini açıklayacak. Önce düzeltin ya da tam tanıyı görmek için yine de oluşturun.",
       "fixFirst": "Önce düzelt",
       "generateAnyway": "Yine de oluştur"
