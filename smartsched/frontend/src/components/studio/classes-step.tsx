@@ -64,7 +64,7 @@ export function useIsNarrow(): boolean {
 }
 
 const NO_NEEDS: RoomNeed[] = [];
-/** Columns of one kind only. An exam's date, time and seats come from the exam list and are not edited here: the cell
+/** Columns of one kind only. An exam's date, time and seats come from the exam list and are not edited here (a changed one can go back to it): the cell
  *  editors write course meetings, whose ids are other rows. */
 const COURSE_ONLY = new Set(["year", "dayTime", "weeks", "students", "mode", "rooms", "changed"]);
 const EXAM_ONLY = new Set(["examDate", "examTime", "examStudents", "roomsNeeded", "venue"]);
@@ -255,8 +255,8 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
       },
       { id: "examDate", header: () => t("studio.classes.col.date"), cell: ({ row }) => <span className="whitespace-nowrap">{row.original.date ? formatPattern(row.original.date, "d MMM yyyy EEE", locale) : "—"}</span>, size: 140 },
       { id: "examTime", header: () => t("studio.classes.col.time"), cell: ({ row }) => <span className={cn("whitespace-nowrap tabular-nums", row.original.start_period === null && "text-status-warning-fg")}>{row.original.time_label ?? t("studio.classes.noTime")}</span>, size: 120 },
-      { id: "examStudents", header: () => t("studio.classes.col.students"), cell: ({ row }) => <span className="tabular-nums">{row.original.enrolment === null ? "—" : n(row.original.enrolment)}</span>, size: 84 },
-      { id: "roomsNeeded", header: () => t("studio.classes.col.roomsNeeded"), cell: ({ row }) => <span className="tabular-nums">{row.original.needs_room ? (row.original.requested_room_count ?? "—") : t("studio.classes.noRoomNeeded")}</span>, size: 110 },
+      { id: "examStudents", header: () => t("studio.classes.col.students"), cell: ({ row }) => <ChangedMark row={row.original} group="students" onRevert={(f) => void edits.revert(row.original, f)}><span className="tabular-nums">{row.original.enrolment === null ? "—" : n(row.original.enrolment)}</span></ChangedMark>, size: 84 },
+      { id: "roomsNeeded", header: () => t("studio.classes.col.roomsNeeded"), cell: ({ row }) => <ChangedMark row={row.original} group="roomsNeeded" onRevert={(f) => void edits.revert(row.original, f)}><span className="tabular-nums">{row.original.needs_room ? (row.original.requested_room_count ?? "—") : t("studio.classes.noRoomNeeded")}</span></ChangedMark>, size: 110 },
       {
         id: "venue",
         header: () => t("studio.classes.col.venue"),

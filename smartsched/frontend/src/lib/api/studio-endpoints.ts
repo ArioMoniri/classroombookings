@@ -123,9 +123,9 @@ export const studioApi = {
     request(`/terms/${termId}/studio/classes`, { query: { kind, limit: 2000, ...q }, schema: ClassPage }),
   bulkEdit: (body: { ids?: number[]; patch?: MeetingPatch; items?: { id: number; patch: MeetingPatch }[]; dry_run?: boolean }) =>
     request("/studio/meetings/bulk", { method: "PUT", body, schema: BulkEditResult, silent: true }),
-  revert: (id: number, fields?: string[]) => request(`/studio/meetings/${id}/revert`, { method: "POST", body: { fields: fields ?? null }, schema: ClassRow }),
-  revertMany: (ids: number[], fields?: string[]) =>
-    request("/studio/meetings/revert", { method: "POST", body: { ids, fields: fields ?? null }, schema: z.array(ClassRow) }),
+  revert: (kind: StudioKind, id: number, fields?: string[]) => request(`/studio/meetings/${id}/revert`, { method: "POST", body: { kind, fields: fields ?? null }, schema: ClassRow }),
+  revertMany: (kind: StudioKind, ids: number[], fields?: string[]) =>
+    request("/studio/meetings/revert", { method: "POST", body: { kind, ids, fields: fields ?? null }, schema: z.array(ClassRow) }),
   precheck: (termId: number, kind: StudioKind) => request(`/terms/${termId}/studio/precheck`, { method: "POST", query: kindQ(kind), body: {}, schema: Precheck, silent: true }),
   /** `version`: the draft version the fix was chosen on (409 when the draft changed meanwhile);
    * `writeThrough` + `confirm`: write a class / exam edit into the term's data instead of this draft. */

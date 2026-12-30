@@ -1224,7 +1224,8 @@ async def planner_edits(session: AsyncSession, mr: MeetingRequest) -> list[dict[
             if cur != imported:
                 changes[k] = {"imported": imported, "current": cur}
         if changes:
-            out.append({"kind": "snapshot", "entity": entity, "at": snap.created_at.isoformat(), "changes": changes})
+            at = max(filter(None, (snap.created_at, getattr(obj, "updated_at", None))))  # the edit, not the import
+            out.append({"kind": "snapshot", "entity": entity, "at": at.isoformat(), "changes": changes})
     events = list(
         (
             await session.execute(

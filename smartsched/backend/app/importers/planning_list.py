@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import time, timedelta
 from pathlib import Path
@@ -30,9 +30,11 @@ from app.importers.identity import (
     is_legacy_key,
     meeting_identity,
     meeting_snapshot_fp,
+    meeting_snapshot_values,
     occurrences,
     plain,
     section_snapshot_fp,
+    section_snapshot_values,
     time_sort_key,
 )
 from app.importers.preference_rules import RoomMate, TextCell, same_room_rules, sync_text_preferences
@@ -706,8 +708,34 @@ async def import_planning_list(
     await session.flush()
     relink = await relink_assignments(session, term.id)
     report.extra["relinked_assignments"] = relink.as_dict()
+    # the imported values, so every later edit (studio, chat, data issues) shows as one (L99)
+    written = {mr.section_id for mr, _r in text_rows}
+    keep_imported_values(session, snaps, [mr for mr, _r in text_rows], {i: sections_now[i] for i in written})
     await session.commit()
     return report
+
+
+def keep_imported_values(
+    session: AsyncSession,
+    snaps: Mapping[tuple[str, int], ImportedSnapshot | None],
+    meetings: Iterable[MeetingRequest],
+    sections: Mapping[int, Section],
+) -> None:
+    """A snapshot of the imported values for each row that has none; an existing one was updated by :func:`_merge`."""
+    for sid, sec in sections.items():
+        if ("section", sid) not in snaps:
+            fp = section_snapshot_fp(sec.source_row, sec.source_key)
+            snap = ImportedSnapshot(
+                entity="section", entity_id=sid, values=section_snapshot_values(sec), fingerprint=fp
+            )
+            session.add(snap)
+    for mr in meetings:
+        if ("meeting", mr.id) not in snaps:
+            fp = meeting_snapshot_fp(sections[mr.section_id].source_row, mr.source_key, mr.source_row_index)
+            snap = ImportedSnapshot(
+                entity="meeting", entity_id=mr.id, values=meeting_snapshot_values(mr), fingerprint=fp
+            )
+            session.add(snap)
 
 
 def _typed(m: MeetingRequest) -> bool:

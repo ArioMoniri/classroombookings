@@ -188,15 +188,21 @@ async def bulk_edit(body: BulkEditIn, db: DB, user: Planner) -> dict[str, Any]:
     return out
 
 
+async def _revert(db: AsyncSession, ids: list[int], body: RevertIn, user: User) -> list[dict[str, Any]]:
+    return await (sc.revert_exams if body.kind == "EXAM" else sc.revert)(db, ids, body.fields, user)
+
+
+def _entity(body: RevertIn) -> str:
+    return "exam_request" if body.kind == "EXAM" else "meeting_request"
+
+
 @router.post("/studio/meetings/{mr_id}/revert", response_model=ClassRow)
 async def revert_meeting(mr_id: int, body: RevertIn, db: DB, user: Planner) -> dict[str, Any]:
     try:
-        rows = await sc.revert(db, [mr_id], body.fields, user)
+        rows = await _revert(db, [mr_id], body, user)
     except st.StudioError as exc:
         raise _http(exc) from exc
-    await studio_audit.record(
-        db, "studio.meetings.revert", "meeting_request", mr_id, user, after={"fields": body.fields}
-    )
+    await studio_audit.record(db, "studio.meetings.revert", _entity(body), mr_id, user, after={"fields": body.fields})
     return rows[0]
 
 
@@ -204,11 +210,11 @@ async def revert_meeting(mr_id: int, body: RevertIn, db: DB, user: Planner) -> d
 async def revert_meetings(body: BulkRevertIn, db: DB, user: Planner) -> list[dict[str, Any]]:
     """Revert several rows ("Revert all" in the changes sheet)."""
     try:
-        out = await sc.revert(db, body.ids, body.fields, user)
+        out = await _revert(db, body.ids, body, user)
     except st.StudioError as exc:
         raise _http(exc) from exc
     await studio_audit.record(
-        db, "studio.meetings.revert", "meeting_request", None, user, after={"ids": body.ids, "fields": body.fields}
+        db, "studio.meetings.revert", _entity(body), None, user, after={"ids": body.ids, "fields": body.fields}
     )
     return out
 

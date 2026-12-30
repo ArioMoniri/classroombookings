@@ -193,6 +193,7 @@ class BulkEditOut(BaseModel):
 
 
 class RevertIn(BaseModel):
+    kind: Literal["COURSE", "EXAM"] = "COURSE"  # what the ids are: meeting requests or exam requests
     fields: list[str] | None = None  # None = every changed field
 
 

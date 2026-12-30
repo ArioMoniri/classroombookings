@@ -55,9 +55,10 @@ from app.council.reconcile import rid, room_key
 from app.council.review import build_items, decisions, effective_plan
 from app.importers.adopt import HandMadeSections, is_hand_made
 from app.importers.catalog import Catalog, merged_names
-from app.importers.identity import meeting_identity, occurrences, plain, time_sort_key
+from app.importers.exam_list import exam_snapshot_values
+from app.importers.identity import meeting_identity, meeting_snapshot_fp, occurrences, plain, time_sort_key
 from app.importers.normalize import PERIODS, non_person_reason, parse_section_label, parse_weeks
-from app.importers.planning_list import _META, _merge
+from app.importers.planning_list import _META, _merge, keep_imported_values
 from app.importers.report import ImportReport
 from app.models import (
     Block,
@@ -544,6 +545,7 @@ class Writer:
             )
             self.s.add(section)
             await self.s.flush()
+            keep_imported_values(self.s, {}, [], {section.id: section})
             self.counts["sections"] += 1
         elif planned.merged_rows:  # the section gains the merged class years too (as the importer's does)
             union = sorted({*(int(y) for y in (section.class_years or [])), *years})
@@ -612,6 +614,7 @@ class Writer:
             new = MeetingRequest(**fields)
             self.s.add(new)
             await self.s.flush()
+            keep_imported_values(self.s, {("section", section.id): None}, [new], {section.id: section})
             self.created.add(new.id)  # a row this commit wrote is never the "committed" match of another record
             self.counts["meeting_requests"] += 1
         else:
@@ -623,6 +626,8 @@ class Writer:
                 self.counts["meeting_requests_updated"] += 1
             else:
                 self.unchanged["meeting_requests"] += 1
+            if snap is not None:
+                snap.fingerprint = meeting_snapshot_fp(section.source_row, mr.source_key, mr.source_row_index)
 
     async def exam(self, fi: int, i: int, r: dict[str, Any]) -> None:
         faculty = await self.cat.faculty(r.get("faculty"))
@@ -664,12 +669,19 @@ class Writer:
         )
         ex = await self.find(ExamRequest, fields["source_key"], self.key(fi, i))
         if ex is None:
-            self.s.add(ExamRequest(**fields))
+            ex = ExamRequest(**fields)
+            self.s.add(ex)
+            await self.s.flush()
             self.counts["exam_requests"] += 1
         elif self.assign(ex, fields):
             self.counts["exam_requests_updated"] += 1
         else:
             self.unchanged["exam_requests"] += 1
+        snap = await self.snapshot("exam", ex.id)
+        if snap is None:
+            snap = ImportedSnapshot(entity="exam", entity_id=ex.id)
+            self.s.add(snap)
+        snap.values = exam_snapshot_values(fields)
 
     async def booking(self, fi: int, i: int, r: dict[str, Any], week_of: dict[str, int]) -> None:
         if r.get("course_codes"):  # course entries go to the baseline run (app/council/baseline.py)
