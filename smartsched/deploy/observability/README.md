@@ -26,8 +26,10 @@ exports `RELEASE_SHA` (git HEAD) and `DEPLOYED_AT` for the panel's "last deploy"
 \* `docker stats` on 2026-10-17 (x86_64 dev host, cgroup v1), idle and after opening the dashboards. Together
 ≈ 0.37 GB idle, ≈ 0.49 GB after use; the caps total **768 MiB**. Grafana 13 was OOM-killed at a 192 MiB cap
 (≈ 240 MiB at start), hence 384 MiB. Promtail (end of life 2026-03-02), node-exporter, postgres-exporter and
-cAdvisor are replaced by Alloy's embedded components; there are no per-container memory metrics (no cAdvisor,
-no Docker socket): the "Bellek" panel shows each service's own process memory and the host's used memory.
+cAdvisor are replaced by Alloy's embedded components. The "Bellek" panel shows each service's own process memory,
+the host's used memory and, for the backend, its container's memory and cap (the backend reads its own cgroup:
+`smartsched_container_memory_bytes`). The other containers have no such figure: reading them needs cAdvisor or the
+Docker socket, which this stack does not hand out.
 
 **Memory budget on the 8 GB pod.** The core caps are db 2g + backend 4g + frontend 1g + proxy 256m + caddy 256m
 = 7.5 GB of *limits* (caps, not reservations; the stack normally uses far less). When `deploy.sh` turns the profile

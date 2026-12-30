@@ -117,6 +117,12 @@ AI_BUDGET = Gauge(
 PROCESS_RSS = Gauge(
     "smartsched_process_resident_memory_bytes", "resident memory of the backend workers", multiprocess_mode="livesum"
 )
+CONTAINER_MEMORY = Gauge(
+    "smartsched_container_memory_bytes",
+    "memory of the backend container as its own cgroup counts it, page cache that can be dropped left out",
+    ["kind"],  # used | limit (no limit sample without a cap)
+    multiprocess_mode="mostrecent",
+)
 GUARD_REFUSALS = Counter(
     "smartsched_guard_refusals", "integrity / AI guard refusals (publish, pin, move, AI scope)", ["guard"]
 )
@@ -678,6 +684,38 @@ def route_template(scope: Scope) -> str:
     return "unmatched"
 
 
+def container_memory(root: str = "/sys/fs/cgroup") -> dict[str, int]:
+    """``used`` and ``limit`` (bytes) of this container from its own cgroup (v2, else v1); empty when neither is
+    there. ``used`` leaves the inactive page cache out, as ``docker stats`` does."""
+
+    def read(name: str) -> str | None:
+        try:
+            with open(os.path.join(root, name), encoding="ascii") as fh:
+                return fh.read()
+        except OSError:
+            return None
+
+    for current, stat, cache, limit in (
+        ("memory.current", "memory.stat", "inactive_file", "memory.max"),
+        (
+            "memory/memory.usage_in_bytes",
+            "memory/memory.stat",
+            "total_inactive_file",
+            "memory/memory.limit_in_bytes",
+        ),
+    ):
+        raw = read(current)
+        if raw is None:
+            continue
+        inactive = next((int(x.split()[1]) for x in (read(stat) or "").splitlines() if x.startswith(cache + " ")), 0)
+        out = {"used": max(0, int(raw) - inactive)}
+        cap = (read(limit) or "").strip()
+        if cap.isdigit() and int(cap) < 1 << 60:  # "max" (v2) and a huge number (v1) mean: no cap
+            out["limit"] = int(cap)
+        return out
+    return {}
+
+
 def _sample_pool() -> None:
     try:
         from app.core.db import get_engine
@@ -691,6 +729,8 @@ def _sample_pool() -> None:
         DB_POOL.labels("overflow").set(overflow)
         with open("/proc/self/statm", encoding="ascii") as fh:
             PROCESS_RSS.set(int(fh.read().split()[1]) * os.sysconf("SC_PAGE_SIZE"))
+        for kind, value in container_memory().items():
+            CONTAINER_MEMORY.labels(kind).set(value)
     except Exception:  # noqa: BLE001
         pass
 
