@@ -27,4 +27,19 @@ describe("DateField invalid", () => {
     await userEvent.tab();
     expect(input).toHaveAttribute("aria-invalid", "true");
   });
+
+  it("a real date outside min / max names the days that can be chosen; unreadable text stays invalid (#224)", async () => {
+    render(
+      <I18nProvider initialLocale="tr">
+        <DateField value="2026-12-30" min="2026-12-23" max="2027-04-29" onChange={() => undefined} data-testid="df" aria-label="Tarih" />
+      </I18nProvider>,
+    );
+    const input = screen.getByTestId("df");
+    await userEvent.clear(input);
+    await userEvent.type(input, "01.01.2030{Enter}");
+    expect(screen.getByRole("status")).toHaveTextContent("23.12.2026 ile 29.04.2027 arasında bir gün seçin");
+    await userEvent.clear(input);
+    await userEvent.type(input, "abc{Enter}");
+    expect(screen.getByRole("status")).toHaveTextContent("Geçersiz tarih");
+  });
 });

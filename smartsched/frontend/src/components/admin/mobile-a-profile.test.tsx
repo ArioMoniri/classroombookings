@@ -61,6 +61,10 @@ describe("mobile-a: /profile layout stability and reach", () => {
     const bar = screen.getByTestId("profile-save-bar");
     expect(bar).toContainElement(screen.getByTestId("profile-save"));
     expect(screen.getAllByTestId("profile-save")).toHaveLength(1);
+    // #225: it sticks inside the section it saves and leaves with it; fixed to the screen it lay over "Gizlilik"
+    expect(bar.closest("section")).toHaveAttribute("aria-labelledby", "pf-details");
+    expect(bar.className).toContain("sticky");
+    expect(bar.className).not.toContain("fixed");
   });
 
   it("keeps the save button in the form on desktop", () => {

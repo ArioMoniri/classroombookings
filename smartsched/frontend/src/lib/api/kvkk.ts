@@ -5,14 +5,15 @@
  * Signed-in user (Profil › Gizlilik):
  * - `GET /me/privacy`: the current notice (my language, else Turkish), `needs_ack`, my consents, my requests, `due_days`.
  * - `POST /me/privacy/ack {notice_id}`.
- * - `POST /me/consents/{purpose}` / `DELETE /me/consents/{purpose}` (`sms`, `photo`, `calendar_sync`, `ai_personal`);
+ * - `POST /me/consents/{purpose}` / `DELETE /me/consents/{purpose}` (`sms`, `photo`, `calendar_sync`, `ai_personal`,
+ *   `voice`);
  *   a withdrawal applies at once and answers the counts (`removed_channels`, `removed_photo`, `revoked_feeds`,
  *   `disconnected_calendars`), `ai_excluded` and `effects[]` (`{code, count, message_en, message_tr}`, one sentence per
  *   consequence: `phones_deleted | phones_none | photo_deleted | photo_none | feeds_revoked | calendars_disconnected |
  *   calendar_none | ai_excluded`); the Gizlilik toast shows those sentences.
  * - `POST /me/data-requests {kind: export|erase|rectify|info, note?}` (409 `duplicate` with `id`); `GET /me/data-requests`;
  *   `GET /me/data-requests/{id}/download` (the export zip, built at download time, 7 days; 410 `expired`).
- * No sign-in: `GET /public/privacy-notice?lang=` (404 while nothing is published).
+ * No sign-in: `GET /public/privacy-notice?lang=` (404 while nothing is published); the page /privacy-notice.
  *
  * Administrators: `setup.users` for the request queue (`GET /admin/dsr?status=open|all|OPEN|IN_PROGRESS|DONE|REFUSED`,
  * default `open` = OPEN + IN_PROGRESS; `POST /admin/dsr/{id}/complete {note?}` — 409 `own_request | last_admin | closed |
@@ -39,7 +40,7 @@ import { API_PREFIX, HttpError, request } from "./client";
 
 const s = { silent: true } as const;
 
-export const PURPOSES = ["sms", "photo", "calendar_sync", "ai_personal"] as const;
+export const PURPOSES = ["sms", "photo", "calendar_sync", "ai_personal", "voice"] as const;
 export type Purpose = (typeof PURPOSES)[number];
 export const KINDS = ["export", "erase", "rectify", "info"] as const;
 export type DsrKind = (typeof KINDS)[number];
@@ -198,6 +199,7 @@ export const kvkkApi = {
   retention: () => request("/admin/retention", { schema: z.array(RetentionPolicy), ...s }),
   saveRetention: (dataClass: string, body: RetentionIn) => request(`/admin/retention/${encodeURIComponent(dataClass)}`, { method: "PUT", body, schema: RetentionPolicy, ...s }),
   runRetention: () => request<Record<string, unknown>>("/admin/retention/run", { method: "POST", ...s }),
+  publicNotice: (lang: string) => request("/public/privacy-notice", { query: { lang }, schema: Notice, ...s }),
   inventory: () => request("/admin/kvkk/inventory", { schema: Inventory, ...s }),
   notices: () => request("/admin/privacy-notices", { schema: z.array(Notice), ...s }),
   createNotice: (body: NoticeIn) => request("/admin/privacy-notices", { method: "POST", body, schema: Notice, ...s }),
@@ -236,6 +238,11 @@ export async function downloadExport(id: number): Promise<void> {
 
 export function useMyPrivacy(enabled = true) {
   return useQuery({ queryKey: kvkkKeys.me, queryFn: kvkkApi.me, enabled, staleTime: 60_000, retry: false });
+}
+
+/** The published notice, without a session (/privacy-notice); a 404 (nothing published) is an answer, not retried. */
+export function usePublicNotice(lang: string) {
+  return useQuery({ queryKey: ["public", "privacy-notice", lang], queryFn: () => kvkkApi.publicNotice(lang), retry: false, staleTime: 60_000 });
 }
 
 function useInvalidate(...keys: readonly (readonly unknown[])[]) {

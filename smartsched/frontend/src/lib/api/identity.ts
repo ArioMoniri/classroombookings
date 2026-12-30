@@ -57,7 +57,7 @@ export const OrgPublicAuth = z.object({
   default_language: z.string().nullish(),
   languages: z.array(z.string()).nullish(),
   auth: PublicAuth.nullish(),
-  /** the institution's KVKK notice (footer link); rendered only when the backend provides it */
+  /** the KVKK notice (footer link): the institution's own page, else "/privacy-notice" once one is published, else null */
   kvkk_notice_url: z.string().nullish(),
   /** AU-B / AUX-03 (auth.md §4.1): passkeys on, passwordless passkey sign-in, "Bu cihazı hatırla" days */
   passkeys: z.object({ enabled: z.boolean().default(false), sign_in: z.boolean().default(false), trusted_device_days: z.number().default(30) }).nullish(),

@@ -176,6 +176,8 @@ export type PlannerEdit = z.infer<typeof PlannerEdit>;
 
 export const HistoryItem = Matching.extend({
   role: z.string().nullable().default(null),
+  /** when the request was recorded (imported or entered), UTC */
+  recorded_at: z.string().nullish(),
   raw: z.object({ room_text: z.string().nullable().default(null), notes: z.string().nullable().default(null), row: z.number().nullable().default(null), source_row: z.record(z.string(), z.unknown()).nullable().default(null) }).default({ room_text: null, notes: null, row: null, source_row: null }),
   parsed: z.object({
     day: z.number().nullable().default(null),

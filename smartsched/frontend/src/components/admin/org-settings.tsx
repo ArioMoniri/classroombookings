@@ -124,6 +124,9 @@ function OrgForm({ data }: { data: OrgSettings & { grid_highlight?: boolean } })
           <FieldRow label={t("crbs.org.website")} hint={t("crbs.org.websiteHint")} htmlFor="org-web" className="hairline-t">
             <Input id="org-web" type="url" className="w-72" placeholder="https://" value={v.website ?? ""} onChange={(e) => set("website", e.target.value)} />
           </FieldRow>
+          <FieldRow label={t("crbs.org.noticeUrl")} hint={t("crbs.org.noticeUrlHint")} htmlFor="org-notice-url" className="hairline-t">
+            <Input id="org-notice-url" type="url" className="w-72" placeholder="https://" maxLength={1024} value={v.kvkk_notice_url ?? ""} onChange={(e) => set("kvkk_notice_url", e.target.value)} />
+          </FieldRow>
           <FieldRow label={t("crbs.org.logo")} hint={t("crbs.org.logoHint")} className="hairline-t">
             {/* eslint-disable-next-line @next/next/no-img-element -- uploaded by an administrator, served by the backend */}
             {logo ? <img src={logo} alt={t("crbs.org.logo")} className="h-10 max-w-40 rounded-md object-contain" /> : null}
