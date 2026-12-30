@@ -366,9 +366,9 @@ loop), 3, 4, 5, 6, 7, 8, 10, 12, 13, 14; usability U1-U6 and the default term. S
 - [x] README: state the measured result (README is outside this agent's fence). (verified 2026-10-15: README.md 'The CRBS superset gate ...' section)
 - [x] e2e-real gate: also write a Playwright JSON report (`--reporter=list,json`, `PLAYWRIGHT_JSON_OUTPUT_NAME=/w/playwright-report.json`)
       so parity.sh reports UI results, not only titles. (verified 2026-10-15: smartsched/deploy/pod-ci/gates/e2e-real.sh; the parity gate is registered in podci/gates.py)
-- [ ] UI gaps (frontend): Playwright steps for the admin screens S-16..S-24, the staff dashboard (S-10), the
+- [x] UI gaps (frontend): Playwright steps for the admin screens S-16..S-24, the staff dashboard (S-10), the
       multi-booking wizard (S-06), cancel-many (S-09); mount login logo / message / forgot link, "What's new", i18n
-      overlay (ROADMAP 'Shell follow-ups'); then run the gate with `--strict`.
+      overlay (ROADMAP 'Shell follow-ups'); then run the gate with `--strict`. **Done** (30 Dec: every row has a spec in the parity inventory; two declared gaps stay (calendar OAuth client, legacy CRBS)).
 - [x] B-AUTH-11 sign-out: per-user `token_version` claim bumped by `POST /auth/logout` and password changes
       (`app/core/security.py`, `app/api/deps.py`). (verified 2026-10-15: alembic 0006_token_version, `revoke_tokens` on logout, password change/set/reset, disable, role change and role deletion (app/api/v1/{auth,users,roles,org}.py); tests/parity/test_parity_setup_auth.py::test_sign_out_revokes_the_token_on_every_device, ::test_password_changes_and_resets_revoke_older_tokens)
 - [x] Part 2 (P18-LANG): import the 13 CRBS language files as message catalogues, widen the backend language list
@@ -489,9 +489,9 @@ Defaults adopted (owner may override):
   - The accepted proposal does not travel into the rule list (layoutId).
   - It has no size limit above 40 items.
 - [x] T6: onboarding progress. Replace the per-agent spinners with one progress row, add a live region, and keep focus while busy. (done 2026-12-30, PR #177.)
-- [ ] T7–T12: the minor items in the audit doc.
-- [ ] T13: the e2e reduced-transparency assertion reads `backgroundColor`, which is always transparent for gradient glass. Fix the spec, and the same check in .claude/skills/motion_designer/references/audit.md, then run `check_snippets.py` and expect PASS.
-- [ ] Re-run audit §1 for the features admin, approvals, audit viewer, find-room and onboarding once they land.
+- [x] T7–T12: the minor items in the audit doc. **Done** (30 Dec, #209).
+- [x] T13: the e2e reduced-transparency assertion reads `backgroundColor`, which is always transparent for gradient glass. Fix the spec, and the same check in .claude/skills/motion_designer/references/audit.md, then run `check_snippets.py` and expect PASS. **Done** (30 Dec, #209: both read the painted layer, `check_snippets.py` passes).
+- [x] Re-run audit §1 for the features admin, approvals, audit viewer, find-room and onboarding once they land. **Done** (30 Dec, #209: table in the audit's §5; two places that lost the focus are fixed. Dialogs still drop 38 to 46 frames under host load).
 
 ### Persona test loop (user request 2026-10-15: "user, academician and admin subagents test each part, button, motion design and feature, report issues and enhancements, and wire them")
 - Three user-tester agents (staff booking user, academician, admin/coordinator), each on its own isolated real stack built from a frozen snapshot (commit cc9c45d): real backend, real Bahar/Güz/Final workbooks, production frontend. Every reachable screen, button and form, TR + EN, 390 px, keyboard-only, reduced motion, plus frame-drop measurement against the motion_designer audit checklist.
@@ -559,7 +559,7 @@ Docs-refresh hand-off (2026-10-15):
   - NEW A-09: "büyük olmasına gerek yok" is read as an amphitheatre requirement
   Importer agent.
 - [x] A-21 = U-07 (focus after actions). A-32: the my-bookings row expand takes a 451 ms frame (wave-1 agent). (checked in code 2026-12-25: `smartsched/frontend/src/components/bookings/focus-after.ts:1`)
-- [ ] The 15 minors: see the report §3 (wave-1 / shell-bookings sweep).
+- [x] The 15 minors: see the report §3 (wave-1 / shell-bookings sweep). **Done** (30 Dec, #209: five built, the others were already right. A-28 is measured again on an idle host).
 New Phase 19 tickets proposed by the persona (report §5):
 - [x] P19-T1 "Derslerim / where is my class this week": the academician's own timetable (needs P19-L1 user↔instructor). (checked in code 2026-12-25: `smartsched/backend/app/api/v1/my_classes.py:30`)
 - [x] P19-T2 the academician's own planning requests, with outcomes and coordinator reasons, plus adding a preference (builds on M1/M2; Q12). Backend done 2026-10-16 ("Backend follow-ups finished"); UI done 2026-10-16 ("Follow-ups UI finished").
@@ -716,7 +716,7 @@ Frontend follow-ups:
 ### Hand-offs 2026-10-15 ~21:30
 - Brand (4fe999c): the "Fitted S" logo system, favicons, README header, a <Logo> component, docs/design/brand.md. The logo-design skill (MIT) is vendored as markdown only in .claude/skills/logo-design. The swap into the app goes to the shell agent; the README header to the media agent.
   - [ ] Trademark clearance (TÜRKPATENT / EUIPO / WIPO) before external use; owner action.
-  - [ ] GitHub social preview image.
+  - [x] GitHub social preview image. **Done** (30 Dec: `docs/launch/media/social-preview.png` is ready; the owner uploads it in the repository settings).
 - Learning lane finished: L1–L4 + C4 (0023_learning).
   - Real data: 24,653 observations; 31 locked double bookings and 91 over-capacity rows excluded.
   - Sample suggestion "SYS 19 → A Blok" (5/5 across 2 terms); a run with it accepted reaches hard 100.
@@ -735,7 +735,7 @@ Frontend follow-ups:
   Comparison: 0 regressions, hard 100 on all 4; Final matches 274 → 399.
   - [x] Owner decision: exams are never moved. Exams cover any overlapped period; the half rule applies to classes only (sent to the importer). (checked in code 2026-12-25: `smartsched/backend/app/importers/normalize.py:490`)
   - [x] Soft "one of these room sets" solver kind. (done 2026-12-30, PR #178: `room_sets`)
-  - [ ] A "Yazılım" room feature for JASP/JAMOVI.
+  - [x] A "Yazılım" room feature for JASP/JAMOVI. **Done** (30 Dec: "Yazılım" with JASP, JAMOVI and SPSS exists and the importer reads it).
   - [x] An "import as …" button on wrong-file errors. (checked in code 2026-12-25: `smartsched/frontend/src/components/import/import-wizard.tsx:404`)
   - [x] Adopt a matching MAN section on import.
   - [x] Council commit lock (intake agent). (checked in code 2026-12-25: `smartsched/backend/app/api/v1/council.py:446`)
@@ -1040,7 +1040,7 @@ Owns: `smartsched/frontend/src/components/onboarding/**`, `smartsched/frontend/s
       dedup: new
 - [x] T-R1-22 · blocker · lane C · R1-S-18 · KVKK: instructor names travel to viewers in review item ids, and the intake memory keeps them after masking · verified deb38315 2026-10-17
       done (lane C, 458ba8a): merge ids are `merge:<kind>:<16 hex of the folded pair's hash>` (`memory.merge_item_id`; decisions stored under the old id are still read); the pair only travels in `current`, which viewers do not get. Intake-memory merge rows keep the hash and `merge_kind`, no item id; `scrub_legacy` drops old item ids (remember + GET /council/memory). Hatırlanan kararlar names a pair for planners only while one spelling is a live instructor name, else "Birleştirme (öğretim elemanı)". Check on the lane's stack: viewer GET …/review → 0 of 408 instructor/merge spellings; after `stack.sh mask`: Hatırlanan kararlar + GET /council/memory 0 hits, DB 3 intake-memory rows with 0 names. Tests: tests/council/test_review_kvkk.py (real Bahar list, pre-masking viewer check), e2e intake.spec.ts "T-R1-22".
-      - [ ] for lane D / G (outside lane C's paths): `smartsched/frontend/src/lib/api/__fixtures__/real/council_review.json` (+ `council_review_post.json`), recorded from the real backend and committed, carries instructor spellings in the old merge ids and titles. Re-record them from a masked stack or replace the names with synthetic ones (only `src/test/fixtures/council.ts` → onboarding-flow.test.tsx reads them).
+      - [x] for lane D / G (outside lane C's paths): `smartsched/frontend/src/lib/api/__fixtures__/real/council_review.json` (+ `council_review_post.json`), recorded from the real backend and committed, carries instructor spellings in the old merge ids and titles. Re-record them from a masked stack or replace the names with synthetic ones (only `src/test/fixtures/council.ts` → onboarding-flow.test.tsx reads them). **Done** (30 Dec, #209: 14 names replaced in three fixtures).
       verified: confirmed in code (42142fe)
       cause: review.py:125 builds merge item ids as f"merge:{kind}:{a}|{b}" from the two person names. A VIEWER's review payload (content=false) still carries them. memory.py:158 stores "item": item_id in the remembered row, although the module promises 'never cell content or names' (memory.py:6). memory_admin.py:126-136 parses the names back out for 'Hatırlanan kararlar'. The memory row is not covered by masking or erasure.
       fix: Make item ids opaque: a hash of the folded pair, like memory._merge_key (memory.py:69). The pair appears only inside `current`, and only when content=true. Memory stores only the hash key, with no item id. memory_admin resolves names only for planners, from the live job's dataset. Otherwise it shows 'Birleştirme (öğretim elemanı)'. Rows are name-free by construction, so no KVKK erasure change is needed (kvkk.py belongs to lane D).
@@ -1804,7 +1804,7 @@ Orchestrator decisions (owner may override):
   - [x] instructor load + section search: `GET /terms/{id}/instructors/load?ids=&q=` (periods/week, a joint lecture counted once, limit setting `planning.instructor_load_limit` = 20), `GET /terms/{id}/sections/search?q=&course_code=&program_id=` (published placement), `GET /terms/{id}/rooms/fit`; joint links copy the linked section's meetings so the bridge merges them (real MBG 534 + MBG 014)
   - [x] activate notify_people (digest): `POST /runs/{id}/activate {notify_people: true}` -> `notified`; one `timetable.published` notice per linked academician (their changed classes only) through notify_dispatch (in-app + e-mail, per-user opt-out, once per run)
   - [ ] `POST /audit/{id}/undo` does not delegate `program.create` to the drafts undo yet (use `POST /program-drafts/{id}/undo`); `POST /priorities/bulk`, `/terms/{id}/priorities/summary` and the P19-P-02/03/06 policy endpoints are still open (2026-12-30, PR #181: `POST /moderation/priorities/bulk`, audit undo of `program.create` and copying a programme are done; left: may a term change the order "locks first, then priority"? owner)
-- [ ] After the gaps land, a dedicated UI follow-up:
+- [x] After the gaps land, a dedicated UI follow-up: **Done** (30 Dec: drafts, person priority, staged changes and undo are there. Left out unless the owner asks: a policy page with "Politika etkisi" (the order is fixed and shown as text) and an intake mount (the same suggestions are in Moderasyon and the studio)).
   - switch the wizard to drafts; joint-teaching + cohorts steps
   - person priority; server-side staged changes
   - suggestion undo
@@ -1954,7 +1954,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
   - UI/UX review §3 shell items.
   - Checks: vitest 206/206, tsc clean, and e2e 31 of 32 on a production build against the real backend.
 - [x] admin-gaps 6: a room created from ⌘K doesn't appear in room search, probably a timing issue. Confirm on a clean database in pod CI. (checked in code 2026-12-25: `smartsched/frontend/e2e/admin-gaps.spec.ts:225`)
-- [ ] Open design items: one bookings toolbar, a filters sheet at 390 px, the find-room layout, mobile tab-bar labels always visible. They go to the mobile builders.
+- [x] Open design items: one bookings toolbar, a filters sheet at 390 px, the find-room layout, mobile tab-bar labels always visible. They go to the mobile builders. **Done** (30 Dec: checked at 390 px).
 - [x] M-21 backend: the job summary has `warnings_count`, `warnings_shown` and `warnings_truncated`, viewers included (9adc7b2). The "first 500 of N" note is UI.
 - [x] M-31: a term switcher. M-46: capacity edit and a building-create confirm. The multi-book dialog doesn't send `confirm_unpublished` yet. Point "Taleplerim" to `/moderation/me` once that route exists. (partly 2026-12-26, PR #165: multi-book confirms, groups from buildings ask; M-31 and M-46 follow) (checked in code 2026-12-30: done)
 - [x] `scripts/parity_check.py`: a DIFF status for rows that carry a recorded `difference`. (done 2026-12-30, PR #180)
@@ -2029,10 +2029,10 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
 - Gates:
   - `npm run check:design` is in `npm run check`, as a per-file ratchet
   - `e2e/visual-quality.spec.ts` covers desktop plus a mobile project; mobile 23/23
-- [ ] Re-run desktop visual-quality after the /timetable target-size fix (7681177).
+- [x] Re-run desktop visual-quality after the /timetable target-size fix (7681177). **Done** (30 Dec: axe finds no target-size violation in the three lenses).
 - [x] check:design fails on new files from the approval UI and identity agents. Both have been told to fix them. (checked in code 2026-12-25: `smartsched/frontend/package.json:15`)
 - [x] Design migration and phone sweep (design-migration-mobile-2026-10-16): `text-[Npx]`, `shadow-[`, raw `<button>` and Sparkles are at 0 in its screens (check-design allow-list entries removed); bookings has one compact toolbar with a Filtreler sheet below 1024 px; find-room, rooms and the audit log put their filters in a sheet on phones; find-room keeps Ara sticky above the tab bar; tab-bar labels always show; native date inputs are the localised DateField; no horizontal scroll on any planning/setup route at 390 or 768; 44 px touch targets in the setup lists. Open asks for components/ui are in its hand-off (sheet edge-to-edge on phones, Switch/Chip/Segmented/DateField touch sizes, NativeSelect 16 px on phones, DataTable card-mode targets).
-- [ ] The full smoke studio flow needs the Bahar e2e backend: it hard-codes week 3.
+- [x] The full smoke studio flow needs the Bahar e2e backend: it hard-codes week 3. **Done** (30 Dec: the pod runs the Bahar backend with the clock at 2026-02-16).
 - [x] The backend still has one "Şifre" string in `app/`. (checked in code 2026-12-25: `smartsched/backend/app/services/identity/errors.py:13`)
 - [ ] Generate visual baselines on the pod CI runner.
 
@@ -2221,7 +2221,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
     - Button `variant="bare"`
   - **mobile polish:** done 2026-10-16 (mobile-polish; 59680ce, a307334). Phone Dialog = bottom sheet (M-04), shell scroll-padding (focus never under the bars), 44 px toggle rows, Tabs / Checkbox / command-row hit areas, /classes filter sheet on touch; 390 px probe 519 -> 323 M-02 offenders over 42 routes (bars 177 -> 2), sheets/dialogs 20 -> 1.
     - [x] Dense grids on phones: done 2026-10-16 (dense-grids-phone; 47edcfb, bb085af, 00c02fb + checkpoints 061f089 / 6a3a68b). < 640 px: /rooms/[id] day view (day SegmentedControl, today preselected, 44 px period rows), /admin/sessions 46 px day cells with Gün / Hafta / Aralık tap modes, dashboard heat cells as a ranked BarList per day, /admin/roles role picker + 44 px booking permission rows; /runs/[id] back link 44 px and its tabs scroll in their own row (page was 421 px wide). 390 px probe: sessions 144 -> 0, rooms/1 123 -> 1 (the disabled prev-week button), dashboard 30 -> 0, roles 4 -> 0, runs/1 1 -> 0; 42 routes 323 -> 22.
-    - [ ] Left: /profile pref matrix 16 and /settings password reveal (40 px) for wave-2 (59a8f4d claims both; re-probe); /analytics 2 for analytics UI.
+    - [x] Left: /profile pref matrix 16 and /settings password reveal (40 px) for wave-2 (59a8f4d claims both; re-probe); /analytics 2 for analytics UI. **Done** (30 Dec: re-measured, no small target left on the three pages).
     - [x] Testers: the touch probe counts a disabled control (pointer-events none) as a miss (/rooms/1 "Önceki hafta" in week 1). (checked in code 2026-12-25: `docs/testing/flows/MOBILE.md:134`)
     - [x] Testers: the M-04 snippet counts only descendant scrollers; a popup that scrolls itself (ui/dialog on phones) reads as not scrollable. Done in T-R1-43 (lane G): the snippet includes the dialog itself.
   - **e2e stabilisation:**
