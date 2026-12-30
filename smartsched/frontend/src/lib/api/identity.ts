@@ -72,6 +72,8 @@ export const PublicInvite = z.object({
   kind: z.string(),
   inviter_name: z.string().nullish(),
   role_name: z.string().nullish(),
+  /** the role for people, in both languages (#294) */
+  role_label: z.object({ tr: z.string(), en: z.string() }).nullish(),
   invited_masked: z.string().nullish(),
   login_hint: z.string(),
   days_left: z.number(),

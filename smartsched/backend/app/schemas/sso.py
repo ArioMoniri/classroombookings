@@ -159,6 +159,8 @@ class PublicInviteOut(BaseModel):
     start_url: str | None = None
     inviter_name: str | None
     role_name: str | None
+    #: the role in both languages (``bookings_perms.role_label``); a renamed or custom role keeps its own name
+    role_label: dict[str, str] | None = None
     invited_masked: str | None
     #: the invited UPN, passed to the start URL as ``login_hint``
     login_hint: str

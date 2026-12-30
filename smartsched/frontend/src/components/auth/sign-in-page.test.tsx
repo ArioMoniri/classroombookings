@@ -175,7 +175,7 @@ describe("SignInPage (docs/design/v2/sign-in.md)", () => {
     expect(u.searchParams.get("prompt")).toBe("select_account");
     expect(u.searchParams.get("next")).toBe("/x");
     a.unmount();
-    const invite: InviteState = { state: "valid", token: "tok_12345678", inviter: "Fatih Demir", role: "Planlamacı", masked: "ay•••@ornek.edu.tr", loginHint: "ayse.yilmaz@ornek.edu.tr", daysLeft: 27 };
+    const invite: InviteState = { state: "valid", token: "tok_12345678", inviter: "Fatih Demir", role: "Planner", roleLabel: { tr: "Planlamacı", en: "Planner" }, masked: "ay•••@ornek.edu.tr", loginHint: "ayse.yilmaz@ornek.edu.tr", daysLeft: 27 };
     view(org(), "error=invite_mismatch&invite=tok_12345678&invited_masked=ay•••@ornek.edu.tr&signed_in=ba•••@ornek.edu.tr", invite);
     expect(screen.getByRole("alert")).toHaveTextContent("ay•••@ornek.edu.tr");
     const m = new URL(screen.getByTestId("signin-switch-account").getAttribute("href")!, "http://h");
@@ -209,7 +209,7 @@ describe("SignInPage (docs/design/v2/sign-in.md)", () => {
   });
 
   it("invite: banner with inviter, role, masked address and days; no disclosure; start link carries invite + login_hint (§15 #21)", () => {
-    const invite: InviteState = { state: "valid", token: "tok_12345678", inviter: "Fatih Demir", role: "Planlamacı", masked: "ay•••@ornek.edu.tr", loginHint: "ayse.yilmaz@ornek.edu.tr", daysLeft: 27 };
+    const invite: InviteState = { state: "valid", token: "tok_12345678", inviter: "Fatih Demir", role: "Planner", roleLabel: { tr: "Planlamacı", en: "Planner" }, masked: "ay•••@ornek.edu.tr", loginHint: "ayse.yilmaz@ornek.edu.tr", daysLeft: 27 };
     view(org(), "invite=tok_12345678", invite);
     const banner = screen.getByTestId("signin-invite");
     expect(banner).toHaveTextContent("Fatih Demir sizi SmartSched'e davet etti.");

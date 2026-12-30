@@ -2202,6 +2202,7 @@ async def public_invite(db: AsyncSession, token: str) -> dict[str, Any] | None:
         "start_url": f"/api/v1/auth/sso/{inv.provider}/start" if prov is not None else None,
         "inviter_name": audit.user_label(inviter),
         "role_name": role.name if role is not None else None,
+        "role_label": role_label(role),  # #294: "Öğretim elemanı", not the stored "Teacher"
         "invited_masked": mask_email(inv.email),
         "login_hint": inv.email,
         "days_left": max(0, left.days + (1 if left.seconds else 0)),
