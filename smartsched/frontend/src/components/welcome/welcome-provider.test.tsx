@@ -120,6 +120,18 @@ describe("WelcomeProvider", () => {
     expect(await screen.findByTestId("welcome-sheet", {}, { timeout: 3000 })).toBeInTheDocument();
   });
 
+  it("waits while the helper is open beside the page (a non-modal sheet)", async () => {
+    const other = document.createElement("div");
+    other.setAttribute("role", "complementary");
+    other.setAttribute("data-helper-sheet", "");
+    document.body.appendChild(other);
+    renderWelcome(<WelcomeProvider />);
+    await act(async () => new Promise((r) => setTimeout(r, 900)));
+    expect(screen.queryByTestId("welcome-sheet")).toBeNull();
+    other.remove();
+    expect(await screen.findByTestId("welcome-sheet", {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
   it("switched off by the institution: nothing", async () => {
     api.state = makeState({ enabled: { sheet: false, tour: true, checklist: true, hints: true }, show: { kind: "sheet" } });
     renderWelcome(<WelcomeProvider />);
