@@ -134,7 +134,7 @@ describe("quick reserve density (ia-simplify §4.4)", () => {
   it("the strip sits above step 1 and prefills the slot on tap", () => {
     expect(view.indexOf("<TodayStrip")).toBeGreaterThan(0);
     expect(view.indexOf("<TodayStrip")).toBeLessThan(view.indexOf('id="qr-when"'));
-    expect(view).toMatch(/onPick=\{[\s\S]*?setPickedDay\(today\)[\s\S]*?setPickedSlot\(o\.key\)/);
+    expect(view).toMatch(/onPick=\{[\s\S]*?pickDay\(today\)[\s\S]*?setPickedSlot\(o\.key\)/);
   });
   it("Tümünü göster keeps the first five rooms; the feature chip row scrolls inside its own scroller", () => {
     expect(view).toContain("const SHOW_FIRST = 5;");

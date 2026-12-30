@@ -933,7 +933,7 @@ export function PrecheckPanel({ draftId, result, onResult, onFix, disabled }: { 
         </Button>
       </div>
       {disabled ? <p className="type-footnote text-label-2">{t("programWizard.precheck.fixFirst")}</p> : null}
-      {error ? <p role="alert" className="type-footnote text-status-infeasible-fg">{refused ? t("programWizard.precheck.draftErrors", { n: n(refused.errors) }) : error}</p> : null}
+      {error ? <p role="alert" className="type-footnote text-status-infeasible-fg">{refused ? t("programWizard.precheck.draftErrors", { n: refused.errors }) : error}</p> : null}
       {refused?.issues.length ? <RefusedIssues issues={refused.issues} onFix={onFix} /> : null}
       {result ? (
         <div role="status" aria-live="polite" className="flex flex-col gap-2" data-testid="precheck-result" data-readiness={result.readiness}>

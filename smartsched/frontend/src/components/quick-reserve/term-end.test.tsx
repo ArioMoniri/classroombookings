@@ -28,6 +28,8 @@ let today = "2026-12-26";
 let sessions = [BAHAR, GUZ];
 let current = 2;
 let gridDown = false;
+/** what `/bookings/dates` adds to a day: a holiday, a blackout */
+let shut: Record<string, object> = {};
 let gridDays: string[] = [];
 /** periods the published history marks as a peak on Wednesdays (AS-17) */
 let peakAt: number[] = [];
@@ -40,7 +42,7 @@ function answer(u: URL): [number, unknown] {
   if (path.endsWith("/bookings/dates")) {
     if (!term) return [409, { detail: { code: "calendar", message: "no term" } }];
     const dates = [];
-    for (let d = term.start; d <= term.end; d = addDay(d, 1)) dates.push({ date: d, weekday: weekday(d), open: true });
+    for (let d = term.start; d <= term.end; d = addDay(d, 1)) dates.push({ date: d, weekday: weekday(d), open: true, ...shut[d] });
     return [200, { term_id: term.id, today, weeks: [], dates }];
   }
   if (path.endsWith("/bookings/grid")) {
@@ -77,6 +79,7 @@ beforeEach(() => {
   sessions = [BAHAR, GUZ];
   current = 2;
   gridDown = false;
+  shut = {};
   gridDays = [];
   peakAt = [];
   url.search = "";
@@ -210,6 +213,55 @@ describe("AS-17 the peak hint in step 1", () => {
     expect(chosen()).toHaveAccessibleName(/P3|3/);
     await user.click(within(screen.getByTestId("qr-slots")).getAllByRole("radio")[1]!);
     await waitFor(() => expect(screen.queryByTestId("fr-peak")).toBeNull());
+  });
+});
+
+describe("#276 a closed day reached by its address", () => {
+  beforeEach(() => {
+    today = "2027-02-10";
+    current = 4;
+  });
+  const go = async (day: string) => {
+    const next = await screen.findByTestId("grid-closed-day-next");
+    expect(next).toHaveTextContent(day);
+    await userEvent.setup().click(next);
+    await waitFor(() => expect(gridDays.at(-1)).toBe("2027-03-01"));
+    expect(screen.queryByTestId("grid-closed-day")).toBeNull();
+  };
+
+  it.each([
+    ["a blackout", { open: false, reason: "blackout", closed: { reason: "blackout", tr: "Kapalı: Bakım", en: "Closed: Maintenance", name: "Bakım" } }, "Kapalı: Bakım"],
+    ["a holiday", { open: false, reason: "holiday", holiday: "Deneme" }, "Tatil: Deneme"],
+  ])("%s: the day, the reason and the next open day", async (_, info, reason) => {
+    shut = { "2027-02-26": info };
+    url.search = "date=2027-02-26";
+    mount();
+    const notice = await screen.findByTestId("grid-closed-day");
+    expect(notice).toHaveTextContent("26 Şubat");
+    expect(notice).toHaveTextContent(reason);
+    expect(screen.queryByTestId("qr-slots")).toBeNull();
+    await go("1 Mart");
+  });
+
+  it("a day that is over says so", async () => {
+    url.search = "date=2027-02-03";
+    mount();
+    const notice = await screen.findByTestId("grid-closed-day");
+    expect(notice).toHaveTextContent("Bu gün geçti; artık rezervasyon yapılamaz.");
+  });
+
+  it("FL-R17-ACA-001: unreadable text in the date field leaves no day to book on", async () => {
+    url.search = "date=2027-02-11";
+    const user = mount();
+    expect(await screen.findByTestId("qr-slots")).toBeInTheDocument();
+    await user.click(screen.getByTestId("qr-date-open"));
+    const field = screen.getByTestId<HTMLInputElement>("qr-date");
+    await user.clear(field);
+    await user.type(field, "99.99.2027");
+    await user.tab();
+    expect(await screen.findByTestId("date-field-refused")).toHaveTextContent("Bu bir tarih değil.");
+    expect(within(screen.queryByTestId("qr-slots") ?? document.createElement("div")).queryAllByRole("radio")).toHaveLength(0);
+    expect(screen.getByText("Önce bir gün seçin.")).toBeInTheDocument();
   });
 });
 

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { PrefStatus } from "@/lib/api/moderation";
 import { useMyPreferences, useWithdrawWish, wishError } from "@/lib/api/teacher-preferences";
-import type { MessageKey } from "@/lib/i18n";
+import { intlLocale, type MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { pairText } from "./moderation-model";
@@ -39,7 +39,7 @@ export function useDateText() {
   // timestamps ("2026-10-16T04:31:58+00:00"), shown in the browser's time zone: "16 Eki 07:31"
   return (iso: string | null | undefined) => {
     const d = iso ? serverDate(iso) : null;
-    return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d) : "";
+    return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat(intlLocale(locale), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d) : "";
   };
 }
 

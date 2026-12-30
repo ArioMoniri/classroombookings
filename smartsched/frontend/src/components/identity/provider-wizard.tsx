@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { BusyButton } from "@/components/ui/busy-label";
 import { Button, IconButton } from "@/components/ui/button";
 import { StatusDot } from "@/components/ui/data-table/data-table";
+import { DateField, stopAtRefusedDate } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -499,7 +500,7 @@ function ValuesStep({ p, setup, onNext }: { p: Provider; setup: Setup; onNext: (
             busyLabel={t("busy.saving")}
             disabled={!Object.keys(body).length}
             className="min-h-11"
-            onClick={() => save(body, t("identity.saved"), () => setV((o) => ({ ...o, client_secret: "", metadata_xml: "" })))}
+            onClick={() => !stopAtRefusedDate() && save(body, t("identity.saved"), () => setV((o) => ({ ...o, client_secret: "", metadata_xml: "" })))}
             data-testid="idp-values-save"
           >
             {t("identity.save")}
@@ -549,7 +550,7 @@ function ValuesStep({ p, setup, onNext }: { p: Provider; setup: Setup; onNext: (
       {p.kind !== "saml" ? <SecretField key={`${p.client_secret_set}-${p.version}`} p={p} value={v.client_secret} onChange={set("client_secret")} /> : null}
       {p.kind !== "saml" ? (
         <Field label={t("identity.field.secret_expires")} htmlFor="idp-secret-expires" hint={t("identity.hint.secretExpires")}>
-          <Input id="idp-secret-expires" type="date" value={v.secret_expires} onChange={(e) => set("secret_expires")(e.target.value)} className="max-w-48 text-base sm:text-sm" data-testid="idp-secret-expires" />
+          <DateField id="idp-secret-expires" value={v.secret_expires} onChange={set("secret_expires")} className="max-w-48" data-testid="idp-secret-expires" />
         </Field>
       ) : null}
       {p.kind === "entra" ? <ClientCert p={p} /> : null}

@@ -107,7 +107,7 @@ export function KioskFrame({ title, subtitle, back, today, date, onDate, updated
           <IconButton label={t("publicSchedule.prevDay")} variant="outline" onClick={() => go(-1)} disabled={addDays(shown, -1) < win.min} data-testid="kiosk-prev">
             <ChevronLeft aria-hidden />
           </IconButton>
-          <DateField value={shown} min={win.min} max={win.max} onChange={(v) => v && onDate(v === today ? null : v)} onRefused={setRefused} aria-describedby={refused ? refusedId : undefined} aria-label={t("publicSchedule.date")} className="w-44" data-testid="kiosk-date" />
+          <DateField value={shown} min={win.min} max={win.max} onChange={(v) => v && onDate(v === today ? null : v)} onRefused={setRefused} showRefusal={false} aria-describedby={refused ? refusedId : undefined} aria-label={t("publicSchedule.date")} className="w-44" data-testid="kiosk-date" />
           <IconButton label={t("publicSchedule.nextDay")} variant="outline" onClick={() => go(1)} disabled={addDays(shown, 1) > win.max} data-testid="kiosk-next">
             <ChevronRight aria-hidden />
           </IconButton>

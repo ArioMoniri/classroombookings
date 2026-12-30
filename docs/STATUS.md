@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `cfc96c4` (committed 2026-12-30 20:07 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `34c059a` (committed 2026-12-30 21:16 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -59,7 +59,7 @@ Done 67 · Backend only 7 · In progress 2 · Planned 0 (from [`docs/features.ym
 
 | Feature | Status | Phase | Evidence |
 |---|---|---|---|
-| Structured intake through the Ingestion Council: xlsx, xls, ods, csv, tsv, json, xml and ics, read without AI, with a dry-run diff | Done: readers, limits, dry-run API, the onboarding stepper with Fark keep / take; e2e on the real Bahar planning list and board | P19 I1-I5 | [`intake.spec.ts`](../smartsched/frontend/e2e/intake.spec.ts) |
+| Structured intake through the Ingestion Council: xlsx, xls, ods, csv, tsv, html, json, xml and ics, read without AI, with a dry-run diff | Done: readers, limits, dry-run API, the onboarding stepper with Fark keep / take; e2e on the real Bahar planning list and board | P19 I1-I5 | [`intake.spec.ts`](../smartsched/frontend/e2e/intake.spec.ts) |
 | AI-assisted intake of pdf, docx, txt, eml and images; every extracted row needs a coordinator's review; off by default | Done: review screen: bulk accept at most 50 with confirm, low-confidence rows one at a time; needs an AI key (off by default), so the e2e AI path is skipped without one | P19 A1-A4 | [`rows-panel.tsx`](../smartsched/frontend/src/components/onboarding/rows-panel.tsx) |
 | Schedule map to a baseline import run, so a re-solve keeps the published board | Done: Fark reads the dry run's baseline_run (run and counts), Kaydet can skip the map or write it into another run, the run report lists its source files and re-solves keeping it | P19 I5 | [`intake.spec.ts`](../smartsched/frontend/e2e/intake.spec.ts) |
 | Intake memory: confirmed column mappings and lexicon additions remembered per file signature | Done: remembered decisions show in İnceleme; Hatırlanan kararlar (onboarding, Ayarlar › Öğrenme) lists them by signature (GET /council/memory) and forgets one or a signature as an undoable reset (tests/council/test_intake_memory_api.py) | P19 | [`intake.spec.ts`](../smartsched/frontend/e2e/intake.spec.ts) |
@@ -268,7 +268,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 
 <!-- AUTO:roadmap -->
 
-[`docs/ROADMAP.md`](ROADMAP.md): **810 ticked · 83 open** checkboxes in 105 sections (45 with open items).
+[`docs/ROADMAP.md`](ROADMAP.md): **812 ticked · 81 open** checkboxes in 105 sections (45 with open items).
 
 <details><summary>Per section</summary>
 
@@ -303,7 +303,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Persona test loop (user request 2026-10-15: "user, academician and admin subagents test… | 7 | 1 |
 | Persona test: staff user (docs/testing/2026-10-15-persona-user.md: 0 blocker / 7 major /… | 9 | 0 |
 | Persona test: academician (docs/testing/2026-10-15-persona-academician.md: 0 blocker /… | 15 | 0 |
-| Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal… | 4 | 5 |
+| Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal… | 6 | 3 |
 | Universal merge landed (2026-10-15, d714c5b; both branches at 102eda5) | 2 | 0 |
 | Persona test: admin/coordinator (docs/testing/2026-10-15-persona-admin.md on snapshot… | 25 | 0 |
 | AI backlog finished (2026-10-15) | 2 | 1 |

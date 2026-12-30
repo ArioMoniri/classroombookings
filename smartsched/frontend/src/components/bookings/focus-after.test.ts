@@ -71,4 +71,29 @@ describe("focusAfter", () => {
     vi.advanceTimersByTime(200);
     expect(document.activeElement).toBe(document.body);
   });
+
+  it("R15 NAI-006: the slot that became a link to the request takes the focus; the landmark never scrolls the page", () => {
+    const title = document.createElement("p");
+    title.dataset.focusFallback = "";
+    title.tabIndex = -1;
+    const scrolls: unknown[] = [];
+    title.focus = function (o?: FocusOptions) {
+      scrolls.push(o?.preventScroll);
+      HTMLElement.prototype.focus.call(this, o);
+    };
+    document.body.append(title, cell());
+    focusAfter([cellSelector(slot)]);
+    vi.advanceTimersByTime(330);
+    const link = document.createElement("a");
+    link.href = "/my-bookings?request=5";
+    link.dataset.slotKey = `${slot.date}|${slot.period_id}|${slot.room_id}`;
+    document.querySelector("button")!.replaceWith(link);
+    vi.advanceTimersByTime(100);
+    expect(document.activeElement).toBe(link);
+    expect(scrolls).toHaveLength(0);
+    link.remove();
+    vi.advanceTimersByTime(100);
+    expect(document.activeElement).toBe(title);
+    expect(scrolls).toEqual([true]);
+  });
 });

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { DataTable, StatusDot, type DataColumn } from "@/components/ui/data-table";
 import { useMe, useRuns } from "@/lib/api/hooks";
 import type { ScheduleRun } from "@/lib/api/schemas";
+import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { isBaselineRun } from "@/lib/api/council";
 import dynamic from "next/dynamic";
@@ -78,7 +79,7 @@ export function RunsList() {
   const me = useMe();
   const runs = useRuns(term ? { term_id: term.id } : undefined);
   const duration = useDuration();
-  const dateFmt = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }), [locale]);
+  const dateFmt = useMemo(() => new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeStyle: "short" }), [locale]);
   const columns = useMemo<DataColumn<ScheduleRun>[]>(
     () => [
       {

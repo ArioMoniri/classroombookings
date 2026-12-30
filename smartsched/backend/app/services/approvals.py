@@ -1459,7 +1459,7 @@ async def withdraw(session: AsyncSession, access: Access, request_id: int) -> Ap
         raise _err(
             409,
             "not_pending",
-            f"the request is {STATUS_EN.get(req.status, req.status.lower())}",
+            f"The request is {STATUS_EN.get(req.status, req.status.lower())}; it cannot be withdrawn.",
             f"Bu talep {STATUS_TR.get(req.status, req.status.lower())}; geri çekilemez.",
         )
     rows = await bookings_of(session, req)
@@ -1480,7 +1480,7 @@ async def _nothing_open(session: AsyncSession, reqs: list[ApprovalRequest]) -> A
         return _err(
             409,
             "not_pending",
-            f"the request is already {STATUS_EN.get(status, status.lower())}",
+            f"The request is already {STATUS_EN.get(status, status.lower())}.",
             f"Bu talep zaten {STATUS_TR.get(status, status.lower())}.",
         )
     tr, en = [], []
@@ -1492,7 +1492,7 @@ async def _nothing_open(session: AsyncSession, reqs: list[ApprovalRequest]) -> A
     return _err(
         409,
         "not_pending",
-        f"no open request is left in this submission: {', '.join(en)}",
+        f"No open request is left in this submission: {', '.join(en)}.",
         f"Bu talepte bekleyen saat kalmadı: {', '.join(tr)}.",
     )
 
@@ -1590,7 +1590,7 @@ async def decide(
         raise _err(
             409,
             "not_pending",
-            f"the request is already {STATUS_EN.get(req.status, req.status.lower())}",
+            f"The request is already {STATUS_EN.get(req.status, req.status.lower())}.",
             f"Bu talep zaten {STATUS_TR.get(req.status, req.status.lower())}.",
         )
     if not access.can(DECIDE):

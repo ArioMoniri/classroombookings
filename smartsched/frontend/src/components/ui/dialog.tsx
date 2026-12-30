@@ -25,6 +25,7 @@ import { cn } from "cn"
 import { usePressOnce } from "@/components/ui/press-once"
 import { Button } from "@/components/ui/button"
 import { KeyboardClearance } from "@/components/ui/keyboard-clearance"
+import { useFooterLift } from "@/components/ui/footer-lift"
 import { useFocusTrap } from "@/components/ui/focus-trap"
 import { XIcon } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
@@ -154,12 +155,15 @@ function DialogFooter({
   showCloseButton = false,
   children,
   ...props
-}: React.ComponentProps<"div"> & {
+}: Omit<React.ComponentProps<"div">, "ref"> & {
   showCloseButton?: boolean
 }) {
+  const ref = React.useRef<HTMLDivElement>(null)
+  useFooterLift(ref)
   const pressOnce = usePressOnce() // a confirm that is double pressed counts once (press-once.ts)
   return (
     <div
+      ref={ref}
       onClickCapture={pressOnce}
       data-slot="dialog-footer"
       className={cn(

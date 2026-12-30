@@ -391,7 +391,7 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
   const rows = open ? diffRows(e) : [];
   const words = { yes: t("wave1.audit.yes"), no: t("wave1.audit.no") };
   const panel = `audit-${e.id}`;
-  const shown = (field: string, v: unknown) => codedValue(field, v, t) ?? diffValueText(field, v, e.refs, words);
+  const shown = (field: string, v: unknown) => codedValue(field, v, t) ?? diffValueText(field, v, e.refs, words, fmt);
   const tail = helperTail(e, t) ?? bookingTail(e, fmt.short) ?? auditTail(e);
   return (
     <li
