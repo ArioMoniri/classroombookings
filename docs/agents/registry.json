@@ -6943,7 +6943,9 @@
       "goal": "You are lane RM-DATA of the SmartSched project (FastAPI backend, Next.js frontend, OR-Tools CP-SAT solver; a university room booking and timetabling platform in /home/user/classroombookings). Read /tmp/claude-0/s/763982244560/scratchpad/roadmap/BUILD.md and the ../BRIEF.md it names first and follow …",
       "ledger": "Roadmap lane: studio data and room features",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-30 03:08",
+      "left_off": "RM-DATA: PR #174 https://github.com/ArioMoniri/classroombookings/pull/174, head e37f9102, base merged up to 183cf31f, mergeable. Not merged. DONE (finished ROADMAP lines: 313, 315, 568, 179, 83; issue #162) - L313: readiness and stored fixes expire when any row behind them changes. - L315: one cached solver input for all studio reads. Fastest call before/after: rules 0.52/0.13 s, summary 0.37/0.07…"
     },
     {
       "id": "a8074058e6ab84788",
@@ -7048,6 +7050,30 @@
       "status": "finished",
       "finished_at": "2026-12-30 02:30",
       "left_off": "Upload files myself"
+    },
+    {
+      "id": "a3496c8c3860d63c4",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 02:37",
+      "left_off": "keep real names for now and finish all remaining steps"
+    },
+    {
+      "id": "aa6161882d98c8262",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 02:48",
+      "left_off": "Upload files myself"
+    },
+    {
+      "id": "a6919f3e0e3f06e44",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 02:57",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent: lane **RM-SOLVE** of SmartSched (operations-research engineer, CP-SAT). My caller is the coordinator agent; a final report goes ONLY through `SubagentHandback({message: ...})` as the very last step (it ends the run; the coordinator may then send a new message). Two lanes are finished and handed back (PR #164 merged; PR #173 reviewed and m…"
     }
   ]
 }

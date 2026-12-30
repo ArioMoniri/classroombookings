@@ -80,7 +80,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 
 - [ ] Live MySQL CRBS import is implemented (`mysql://` DSN via optional `pymysql`) but only the SQL-dump path is covered by tests; add an integration test against a MySQL service in CI (open 2026-10-15: no MySQL server in this container and `pymysql` is not installed; the read-only `ReadOnlyMysqlSource` of app/services/crbs_upgrade.py and the D16 allowlist are ready for a CI MySQL service — devops)
 - [x] `GET /runs/{id}/export?format=crbs` currently returns the generic CSV; map it to CRBS' booking import format (room name, date, period name, user/department) once the target schema is agreed (done 2026-10-15: CRBS's own export columns `bookings_export.CSV_COLUMNS`, one row per class meeting date, term booking periods, no person data; app/services/exports.py `export_crbs`; tests/test_crbs_export_solver.py::test_run_export_in_crbs_booking_format)
-- [ ] Venue-request parser (`parse_venue_request`) is regex-based; route the `confidence=low` rows through the AI constraint-elicitation tool (ai-engineer) and surface them in the inbox (open 2026-10-15: importer + AI agents' files, app/importers/normalize.py and app/ai/elicit.py)
+- [x] Venue-request parser (`parse_venue_request`) is regex-based; route the `confidence=low` rows through the AI constraint-elicitation tool (ai-engineer) and surface them in the inbox (open 2026-10-15: importer + AI agents' files, app/importers/normalize.py and app/ai/elicit.py) (done 2026-12-30, PR #174)
 - [x] "Same room as X" requests (`same_room_as`) are stored in notes but not yet turned into `same_room_group` constraints for the solver (open 2026-10-15: the Studio offers the `same_room_as` rule template (app/services/studio_rules.py); creating the rows at import time is the importer agent's planning_list.py)
 - [ ] Section identity uses (course, programme, şube); rows that only differ by class year collapse into one section — revisit if the planning office needs them separate (needs decision: does the planning office need sections split by class year? importer identity, app/importers/planning_list.py)
 - [x] Weekly-grid import stores one `assignment` per cell with `course_codes` list; linking to meeting requests is by (code, day, start period) and takes the first match — add an interactive reconciliation view (open 2026-10-15: board-vs-list differences are reported by `GET /runs/{id}/data-issues` (`board_vs_list`); the interactive view is frontend + importer work)
@@ -176,7 +176,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [ ] Write-it box: highlight the source sentence while hovering a proposal (needs a mirrored overlay; the textarea can't highlight).
 - [ ] Upload: per-file server stages (Reading → Finding rules) need `GET /terms/{id}/preferences/uploads/{upload_id}` or SSE; today the UI shows real upload % and then one "Reading and finding rules" stage. "Files used" history (rail, advanced) not built. (still open 2026-10-15: blocked on the backend — no `GET /terms/{id}/preferences/uploads/{upload_id}` or SSE route exists)
 - [ ] Provenance panel: show 2 context rows and the header for Excel (needs `context_rows` from the backend); shows the excerpt only today. (still open 2026-10-15: blocked on the backend — no `context_rows` in any studio schema)
-- [ ] Classes: Weeks inline editor, "Paste a column from Excel" (method h), bulk "Pin to room…" / "Set preferred building…" / Export, row ⋯ menu "Make a rule from this row", exam-kind columns (date, rooms needed, venue request). (done 2026-12-26, PR #163: weeks editor, pasted column, pin and building in bulk. Left: bulk export, rule from a row, exam-kind columns)
+- [x] Classes: Weeks inline editor, "Paste a column from Excel" (method h), bulk "Pin to room…" / "Set preferred building…" / Export, row ⋯ menu "Make a rule from this row", exam-kind columns (date, rooms needed, venue request). (done 2026-12-26, PR #163: weeks editor, pasted column, pin and building in bulk. Left: bulk export, rule from a row, exam-kind columns) (done 2026-12-30, PR #174)
 - [ ] Studio run status via SSE `GET /runs/{id}/events` (1 s polling of `GET /runs/{id}` today), "Must-rules broken" is not reported by the backend while running. (still open 2026-10-15: blocked on the backend — no `GET /runs/{id}/events` route)
 - [ ] Undo after reload: the stack is in memory; revert-to-imported covers class edits only.
 - [ ] Global sidebar auto-collapse on /generate below 1440 px (navigation-shell §3.1) — not done to avoid overriding the persisted user choice.
@@ -310,9 +310,9 @@ Backend wave C part 1 (2026-10-08, backend-engineer; API contract docs/product/w
 Done 2026-10-08 by backend-engineer (review fixes): B1-B3, M1-M13, MINOR 1, 2 (PDF page cap; parsing is off the event
 loop), 3, 4, 5, 6, 7, 8, 10, 12, 13, 14; usability U1-U6 and the default term. Still open:
 
-- [ ] **MINOR 9** — draft readiness and stored pre-check fixes go stale after other edits. The fix map is now only kept
+- [x] **MINOR 9** — draft readiness and stored pre-check fixes go stale after other edits. The fix map is now only kept (done 2026-12-30, PR #174)
       for the draft version it was computed on (M1), but readiness is not recomputed in the background.
-- [ ] **MINOR 11** — `/studio/classes` builds the full SolverInput per call (0.86 s); cache the draft input per
+- [x] **MINOR 11** — `/studio/classes` builds the full SolverInput per call (0.86 s); cache the draft input per (done 2026-12-30, PR #174)
       (draft version, term data version). The pre-check still writes `last_precheck` on every run (it is skipped when
       the draft changed meanwhile).
 - [ ] **If-Match mandatory on `/precheck/fix`** — the backend enforces it when sent (409 on a stale version); make it
@@ -565,7 +565,7 @@ New Phase 19 tickets proposed by the persona (report §5):
 - [x] P19-T2 the academician's own planning requests, with outcomes and coordinator reasons, plus adding a preference (builds on M1/M2; Q12). Backend done 2026-10-16 ("Backend follow-ups finished"); UI done 2026-10-16 ("Follow-ups UI finished").
 - [x] P19-T3 per-academician notices after publish (owner decision: in-app + e-mail digest). (checked in code 2026-12-25: `smartsched/backend/app/services/notify_dispatch.py:29`)
 - [x] P19-T4 classes in personal calendar feeds (after L1). (checked in code 2026-12-25: `smartsched/backend/app/services/calendar_feeds.py:549`)
-- [ ] P19-T5 equipment/software/step-free attributes for rooms and requests (JASP/JAMOVI, projector, armrest chairs, ground-floor entrance), as typed features.
+- [x] P19-T5 equipment/software/step-free attributes for rooms and requests (JASP/JAMOVI, projector, armrest chairs, ground-floor entrance), as typed features. (done 2026-12-30, PR #174)
 - [x] Extend P19-06 to all per-role 403 dead ends (A-01, A-03, A-23). (checked in code 2026-12-25: `smartsched/frontend/src/components/timetable/no-access.tsx:10`)
 
 ### Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal 2026-10-08, merged 2026-10-15; overlaps Phase 19 intake)

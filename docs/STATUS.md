@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `3c3aa77` (committed 2026-12-30 02:37 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `69b298e` (committed 2026-12-30 03:08 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -186,7 +186,7 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 
 <!-- AUTO:agents check=no -->
 
-659 agents in [`docs/agents/registry.json`](agents/registry.json): running 13 · finished 628 · stopped 11 · superseded 7.
+662 agents in [`docs/agents/registry.json`](agents/registry.json): running 12 · finished 632 · stopped 11 · superseded 7.
 
 | Running ledger | Agent type | Started (UTC) |
 |---|---|---|
@@ -202,7 +202,6 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 | `CI-FIX-4` | frontend-engineer | 2026-12-25 08:10 |
 | `R06 suggester` | strict-reviewer | 2026-12-25 08:23 |
 | `E2E lane` | general-purpose | 2026-12-25 22:25 |
-| `Roadmap lane` | backend-engineer | 2026-12-26 08:30 |
 
 <!-- /AUTO:agents -->
 
@@ -269,21 +268,21 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 
 <!-- AUTO:roadmap -->
 
-[`docs/ROADMAP.md`](ROADMAP.md): **693 ticked · 197 open** checkboxes in 105 sections (72 with open items).
+[`docs/ROADMAP.md`](ROADMAP.md): **698 ticked · 192 open** checkboxes in 105 sections (72 with open items).
 
 <details><summary>Per section</summary>
 
 | Section | Ticked | Open |
 |---|---:|---:|
 | Backlog / nice-to-have (reviewers add here) | 16 | 7 |
-| Backend Phase 1 backlog (backend-engineer, 2026-10-07) | 6 | 4 |
+| Backend Phase 1 backlog (backend-engineer, 2026-10-07) | 7 | 3 |
 | Phase 8 Generator Studio backlog (from docs/design/generator-studio.md, 2026-10-08) | 10 | 2 |
 | Phase 5 deploy/devops backlog (devops-engineer, 2026-10-08) | 8 | 3 |
 | Phase 3 AI layer backlog (ai-engineer, 2026-10-08) | 9 | 2 |
 | Phase 6 integration backlog (integration-engineer, 2026-10-08) | 9 | 0 |
 | UI polish backlog (screenshot pass, 2026-10-08) | 5 | 0 |
 | Phase 9 real-data feasibility backlog (solver-engineer, 2026-10-08) | 13 | 1 |
-| Phase 8 Generator Studio frontend backlog (frontend-engineer, 2026-10-08) | 3 | 8 |
+| Phase 8 Generator Studio frontend backlog (frontend-engineer, 2026-10-08) | 4 | 7 |
 | Frontend UX fixes for the Liquid Glass implementation wave (from… | 10 | 0 |
 | Phase 11 CRBS parity backend backlog (backend-engineer, 2026-10-08) | 10 | 0 |
 | Reservation panel (user request 2026-10-08) | 4 | 0 |
@@ -296,14 +295,14 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Shell follow-ups (from the CRBS screens hand-off, 2026-10-08) | 4 | 0 |
 | Calendar follow-ups (from the calendar/classes/rooms hand-off, 2026-10-08) | 3 | 2 |
 | Planner comparison follow-ups (docs/testing/2026-10-08-schedule-vs-planner.md) | 9 | 1 |
-| Review follow-ups (docs/review/2026-10-08-backend-ai-studio-review.md + planner… | 5 | 7 |
+| Review follow-ups (docs/review/2026-10-08-backend-ai-studio-review.md + planner… | 7 | 5 |
 | No-placeholder audit follow-ups (docs/review/2026-10-08-no-placeholder-audit.md… | 1 | 2 |
 | Phase 18 part 1 — done 2026-10-08 (backend-engineer, CRBS superset gate) | 8 | 2 |
 | Phase 19 tickets (from docs/review/2026-10-15-phase19-engineering.md §5; full acceptance… | 23 | 1 |
 | Motion audit tickets (docs/review/2026-10-15-motion-audit.md; 35 findings, 0 blocker /… | 5 | 4 |
 | Persona test loop (user request 2026-10-15: "user, academician and admin subagents test… | 5 | 3 |
 | Persona test: staff user (docs/testing/2026-10-15-persona-user.md: 0 blocker / 7 major /… | 9 | 0 |
-| Persona test: academician (docs/testing/2026-10-15-persona-academician.md: 0 blocker /… | 13 | 2 |
+| Persona test: academician (docs/testing/2026-10-15-persona-academician.md: 0 blocker /… | 14 | 1 |
 | Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal… | 2 | 7 |
 | Universal merge landed (2026-10-15, d714c5b; both branches at 102eda5) | 2 | 0 |
 | Persona test: admin/coordinator (docs/testing/2026-10-15-persona-admin.md on snapshot… | 24 | 1 |
