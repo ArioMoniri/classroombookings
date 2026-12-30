@@ -141,6 +141,7 @@ class Held:
     run_id: int | None = None
     series_id: int | None = None
     pending: bool = False  # a PENDING approval request (P1), not a booking yet
+    codes: tuple[str, ...] = ()  # the course codes of a class, apart from ``label`` (which may name the section too)
 
     def overlaps(self, start: int, end: int) -> bool:
         return self.start <= end and start <= self.end
@@ -203,10 +204,13 @@ async def timetable_occupancy(
             need = {
                 a.meeting_request_id for a in assignments if not a.label and not a.course_codes and a.meeting_request_id
             }
-            request_labels = await _request_labels(session, need) if need else {}
+            named = await _request_labels(session, need) if need else {}
             for a in assignments:
                 rooms = [int(r) for r in (a.room_ids or [])]
-                label = a.label or ", ".join(a.course_codes or []) or request_labels.get(a.meeting_request_id or 0, "")
+                own = tuple(str(c) for c in a.course_codes or [])
+                derived, course = named.get(a.meeting_request_id or 0, ("", ""))
+                label = a.label or ", ".join(own) or derived
+                codes = own or ((course,) if course else ())
                 dates: list[date] = []
                 if a.date is not None:
                     dates = [a.date]
@@ -221,7 +225,19 @@ async def timetable_occupancy(
                             d += timedelta(days=7)
                 for d in dates:
                     for rid in rooms:
-                        add(Held("timetable", rid, d, a.start_period, a.end_period, label, a.id, run_id=a.run_id))
+                        add(
+                            Held(
+                                "timetable",
+                                rid,
+                                d,
+                                a.start_period,
+                                a.end_period,
+                                label,
+                                a.id,
+                                run_id=a.run_id,
+                                codes=codes,
+                            )
+                        )
         bq = select(Block).where(
             Block.term_id == term.id,
             Block.archived.is_(False),
@@ -248,8 +264,9 @@ async def timetable_occupancy(
     return out
 
 
-async def _request_labels(session: AsyncSession, request_ids: set[int]) -> dict[int, str]:
-    """Meeting request id -> "MAT 112-2" (course display code and section label) for unlabelled assignments."""
+async def _request_labels(session: AsyncSession, request_ids: set[int]) -> dict[int, tuple[str, str]]:
+    """Meeting request id -> ("MAT 112-2", "MAT 112"): the course display code with the section label, and the code
+    alone, for unlabelled assignments."""
     from app.models import Course, MeetingRequest, Section  # local: keeps this module's import list unchanged
 
     ids = [i for i in request_ids if i]
@@ -259,7 +276,7 @@ async def _request_labels(session: AsyncSession, request_ids: set[int]) -> dict[
         .join(Course, Course.id == Section.course_id)
         .where(MeetingRequest.id.in_(ids))
     )
-    return {int(mid): f"{code}-{sec}" if sec else str(code) for mid, code, sec in rows}
+    return {int(mid): (f"{code}-{sec}" if sec else str(code), str(code)) for mid, code, sec in rows}
 
 
 async def _class_groups(session: AsyncSession, assignment_ids: set[int]) -> dict[int, dict[str, Any]]:
