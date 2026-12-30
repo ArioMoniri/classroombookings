@@ -416,8 +416,8 @@ test.describe("motion audit: helper drag on phones (HX-19)", () => {
     const handle = page.getByTestId("helper-handle");
     await expect(handle).toHaveAccessibleName(/Kapat \(aşağı sürükleyin\)|Close \(drag down\)/);
     const box = (await handle.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(43.99);
+    expect(box.width).toBeGreaterThanOrEqual(43.99);
     expect(await handle.getAttribute("tabindex")).toBe("-1");
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   }

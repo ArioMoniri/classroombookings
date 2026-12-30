@@ -245,7 +245,7 @@ test("phone: users and audit start their lists high, no sideways scroll; weekday
     return g ? [...g.querySelectorAll("button[aria-pressed]")].map((b) => { const r = b.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }) : [];
   });
   expect(boxes.length).toBe(7);
-  for (const b of boxes) expect(Math.min(b.w, b.h)).toBeGreaterThanOrEqual(44);
+  for (const b of boxes) expect(Math.min(b.w, b.h)).toBeGreaterThanOrEqual(43.99);
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
     const a = boxes[i]!, b = boxes[j]!;
     expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h, `toggles ${i} and ${j} overlap`).toBe(false);

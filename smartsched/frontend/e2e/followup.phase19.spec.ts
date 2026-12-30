@@ -495,7 +495,7 @@ test("phone 390 × 844: the wizard's compact stepper and floating footer, modera
   // the footer capsule: 44 px controls within thumb reach
   const next = page.getByTestId("wizard-next");
   const box = (await next.boundingBox())!;
-  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(43.99);
   expect(box.y + box.height).toBeLessThanOrEqual(844);
   await page.getByTestId("wizard-paste").click();
   await expect(page.getByTestId("paste-dialog")).toHaveAttribute("data-variant", "sheet");

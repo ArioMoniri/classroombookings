@@ -276,7 +276,8 @@ test("5. phone: the consent step and Admin › KVKK › Yapay zekâ fit 390 px w
   await noSideScroll(p);
   for (const id of ["calendar-consent-grant", "calendar-consent-cancel"]) {
     const box = await step.getByTestId(id).boundingBox();
-    expect(box!.height, id).toBeGreaterThanOrEqual(44);
+    // 44 px; the browser reports 43.99997 for some of them (pod run 273), so every 44 px check in e2e/ allows 0.01
+    expect(box!.height, id).toBeGreaterThanOrEqual(43.99);
   }
   await c.clearCookies();
   await login(p, ADMIN_EMAIL, ADMIN_PASSWORD);
@@ -285,9 +286,9 @@ test("5. phone: the consent step and Admin › KVKK › Yapay zekâ fit 390 px w
   await noSideScroll(p);
   for (const v of ["included", "excluded"]) {
     const box = await p.getByTestId(`kvkk-ai-option-${v}`).boundingBox();
-    expect(box!.height, v).toBeGreaterThanOrEqual(44);
+    expect(box!.height, v).toBeGreaterThanOrEqual(43.99);
   }
   const save = await p.getByTestId("kvkk-ai-save").boundingBox();
-  expect(save!.height).toBeGreaterThanOrEqual(44);
+  expect(save!.height).toBeGreaterThanOrEqual(43.99);
   await c.close();
 });

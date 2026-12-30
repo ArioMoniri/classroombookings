@@ -35,8 +35,8 @@
     "en": "The locked room does not fit"
    },
    "message": {
-    "tr": "ODY 206 §1 C 603 dersliğine kilitli ama bu derslik kullanılamıyor (room blocked at every allowed time (block)).",
-    "en": "ODY 206 §1 is locked to C 603, which can't be used (room blocked at every allowed time (block))."
+    "tr": "ODY 206 §1 C 603 dersliğine kilitli ama bu derslik kullanılamıyor (o saatte kapalı).",
+    "en": "ODY 206 §1 is locked to C 603, which can't be used (closed at that time)."
    },
    "detail": "locked assignment of ODY 206 §1 (#132) uses room(s) C603 which are not eligible: room blocked at every allowed time (block)",
    "event_ids": [
@@ -317,17 +317,18 @@
   }
  ],
  "estimate_s": {
-  "low": 28,
-  "high": 90,
+  "low": null,
+  "high": null,
+  "runs": 0,
   "words": {
-   "tr": "yaklaşık 1 dakika (en fazla 2)",
-   "en": "about a minute (at most 2)"
+   "tr": "bu boyutta yeterli geçmiş çalıştırma yok",
+   "en": "not enough earlier runs of this size"
   }
  },
  "summary": {
   "tr": "62 ders kesin kurallarınızla yerleştirilemiyor.",
   "en": "62 classes can't be placed under your Must-rules."
  },
- "duration_s": 0.318,
- "data_version": "3d9e5b315ff6dafb9afd8ed873f3c137"
+ "duration_s": 0.486,
+ "data_version": "1556b52704ab0d3c332c0fa9e46bfec9"
 }
