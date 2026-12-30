@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import DB, CurrentAccess, CurrentUser, Planner, Viewer, forbidden
 from app.core import rls
 from app.core.db import get_session_factory
-from app.models import ScheduleRun, Term
+from app.models import MeetingRequest, ScheduleRun, Term
 from app.schemas.moderation import (
     BulkPriorityIn,
     MatchingActionIn,
@@ -177,22 +177,26 @@ async def moderation_history(
     return out
 
 
-async def _issues(db: AsyncSession, term: Term, run: ScheduleRun | None) -> dict[int, dict[str, Any]]:
+async def _issues(
+    db: AsyncSession, term: Term, run: ScheduleRun | None, meetings: list[MeetingRequest]
+) -> dict[int, dict[str, Any]]:
     """Per request: the ``/classes`` placement status and its issues (calendar_views, the same as the class table)."""
     from app.services.calendar_views import classes
 
-    data = await classes(db, term, kind="meetings", run=run)
+    data = await classes(db, term, kind="meetings", run=run, meetings=meetings)
     return {
         r.id: {"placement_status": r.placement_status, "issues": [i.model_dump(mode="json") for i in r.issues]}
         for r in data.items
     }
 
 
-async def _findings(db: AsyncSession, run: ScheduleRun) -> tuple[dict[int, list[dict[str, Any]]], dict[str, Any]]:
+async def _findings(
+    db: AsyncSession, run: ScheduleRun, meetings: list[MeetingRequest]
+) -> tuple[dict[int, list[dict[str, Any]]], dict[str, Any]]:
     """Per request: the planner-level findings of the stored run (``planner_check``), violations and exceptions."""
     from app.services.planner_check import check_run
 
-    res = await check_run(db, run)
+    res = await check_run(db, run, meetings=meetings)
     out: dict[int, list[dict[str, Any]]] = {}
     for f in res.findings:
         item = {**f.as_dict(), "violation": f.violation}
@@ -226,7 +230,7 @@ async def moderation_matchings(
     except mod.ModerationError as exc:
         raise _raise(exc) from exc
     _published_only(scope, run)
-    _td, items = await mod.term_matchings(db, term, run, scope)
+    td, items = await mod.term_matchings(db, term, run, scope)
     counts = mod.counts_of(items)
     if verdict:
         wanted = {v.strip() for v in verdict.split(",") if v.strip()}
@@ -244,11 +248,11 @@ async def moderation_matchings(
     page = items[offset : offset + limit]
     # the term-wide checks name classes of other departments: they stay with the planning office
     check = check and not scope.program_ids
-    issues = {} if scope.program_ids else await _issues(db, term, run)
+    issues = {} if scope.program_ids else await _issues(db, term, run, td.meetings)
     findings: dict[int, list[dict[str, Any]]] = {}
     summary = None
     if check and run is not None:
-        findings, summary = await _findings(db, run)
+        findings, summary = await _findings(db, run, td.meetings)
     wishes = await _wishes(db, term.id, scope)
     for it in page:
         extra = issues.get(int(it["request_id"])) or {}

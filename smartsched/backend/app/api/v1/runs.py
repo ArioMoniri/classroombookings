@@ -178,7 +178,8 @@ def placement(run: ScheduleRun) -> tuple[int | None, int | None, bool]:
 
 async def runs_out(db: AsyncSession, runs: list[ScheduleRun]) -> list[RunOut]:
     codes = await _term_codes(db, runs)
-    return [run_out(r, codes) for r in runs]
+    # a term's runs carry thousands of diagnoses, each suggestion of which is parsed: not on the event loop
+    return await asyncio.to_thread(lambda: [run_out(r, codes) for r in runs])
 
 
 @router.get("", response_model=list[RunOut])

@@ -732,8 +732,14 @@ def _cohorts(program: str | None, years: Iterable[Any]) -> frozenset[str]:
     return frozenset(out)
 
 
-async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assignment] | None = None) -> CheckData:
-    """The run's rows, the requests in its scope (the bridge's filters), rooms, blocks and diagnoses."""
+async def load(
+    session: AsyncSession,
+    run: ScheduleRun,
+    assignments: list[Assignment] | None = None,
+    meetings: Iterable[MeetingRequest] | None = None,
+) -> CheckData:
+    """The run's rows, the requests in its scope (the bridge's filters), rooms, blocks and diagnoses. ``meetings``: the
+    term's requests, loaded with section, course, program and instructors, when the caller has them."""
     from app.services.bookings_solver import booking_blocks
     from app.services.calendar import week_index_for_date
     from app.services.exam_windows import STATS_KEY as EXAM_WINDOWS_KEY
@@ -817,7 +823,9 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
                 selectinload(MeetingRequest.section).selectinload(Section.instructors),
             )
         )
-        for mr in (await session.execute(qm)).scalars():
+        if meetings is None:
+            meetings = (await session.execute(qm)).scalars()
+        for mr in sorted((m for m in meetings if m.needs_room), key=lambda m: m.id):
             start, end = mr.start_period, mr.end_period
             free_start = (start is None or end is None) and mr.id in chosen
             if free_start and mr.duration_periods:
@@ -928,10 +936,13 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
 
 
 async def check_run(
-    session: AsyncSession, run: ScheduleRun, assignments: list[Assignment] | None = None
+    session: AsyncSession,
+    run: ScheduleRun,
+    assignments: list[Assignment] | None = None,
+    meetings: Iterable[MeetingRequest] | None = None,
 ) -> PlannerCheck:
-    """Planner-level check of ``run`` (optionally of an edited set of its rows)."""
-    return check(await load(session, run, assignments))
+    """Planner-level check of ``run`` (optionally of an edited set of its rows); ``meetings`` as in :func:`load`."""
+    return check(await load(session, run, assignments, meetings))
 
 
 __all__ = [

@@ -18,6 +18,7 @@ docs/design/v2/calendar.md §9, §13, §17 and docs/design/v2/all-classes.md §4
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import json
@@ -33,7 +34,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.export_safety import neutralize_workbook, safe_writer
+from app.core.export_safety import safe_writer, workbook_bytes
 from app.importers.normalize import PERIODS
 from app.models import (
     Assignment,
@@ -1738,13 +1739,15 @@ async def classes(
     kind: str = "meetings",
     run: ScheduleRun | None = None,
     compare: ScheduleRun | None = None,
+    meetings: list[MeetingRequest] | None = None,
 ) -> ClassesOut:
+    """``meetings``: the term's requests when the caller has them (``_meeting_rows``)."""
     rooms = {r.id: r for r in (await session.execute(select(Room))).scalars()}
     jobs = await _provenance_jobs(session, term)
     if kind == "exams":
         items = await _exam_rows(session, term, rooms, run, jobs)
     else:
-        items = await _meeting_rows(session, term, rooms, run, compare, jobs)
+        items = await _meeting_rows(session, term, rooms, run, compare, jobs, meetings)
     return ClassesOut(
         term_id=term.id,
         kind="exams" if kind == "exams" else "meetings",
@@ -1834,7 +1837,10 @@ async def _meeting_rows(
     run: ScheduleRun | None,
     compare: ScheduleRun | None,
     jobs: dict[str, ImportJob],
+    meetings: list[MeetingRequest] | None = None,
 ) -> list[ClassRow]:
+    """``meetings``: every request of the term in list order, loaded with section, course, program, faculty and
+    instructors (as the query here does), when the caller has them."""
     q = (
         select(MeetingRequest)
         .join(Section, Section.id == MeetingRequest.section_id)
@@ -1848,7 +1854,8 @@ async def _meeting_rows(
         )
         .order_by(MeetingRequest.source_row_index, MeetingRequest.id)
     )
-    meetings = list((await session.execute(q)).scalars())
+    if meetings is None:
+        meetings = list((await session.execute(q)).scalars())
     rows = await _run_rows(session, run)
     by_mr: dict[int, list[Assignment]] = defaultdict(list)
     for a in rows:
@@ -1863,7 +1870,7 @@ async def _meeting_rows(
     reasons: dict[int, list[str]] = {}
     names: dict[int, tuple[str, str | None]] = {}
     if run is not None and rows:
-        en = await enrich_assignments(session, run, rows, all_rows=rows, rooms_by_id=rooms)
+        en = await enrich_assignments(session, run, rows, all_rows=rows, rooms_by_id=rooms, meetings=meetings)
         reasons = {aid: e.conflict_reasons for aid, e in en.items()}
         names = {
             aid: (f"{e.course_code or f'#{aid}'}{f' §{e.section_label}' if e.section_label else ''}", e.course_name)
@@ -2266,9 +2273,6 @@ def _placement_text(r: ClassRow) -> str:
 async def export_planning_list(session: AsyncSession, term: Term, data: ClassesOut) -> bytes:
     """The planner's planning-list shape (original Turkish headers, row order) with **SmartSched Derslik**
     inserted right after *Kesinleşen Derslik*. The planner's own column is never overwritten."""
-    from openpyxl import Workbook
-    from openpyxl.styles import Alignment, Font, PatternFill
-
     by_id = {r.id: r for r in data.items}
     meetings = list(
         (
@@ -2297,6 +2301,15 @@ async def export_planning_list(session: AsyncSession, term: Term, data: ClassesO
             KESINLESEN,
         ]
     kes = next((i for i, h in enumerate(headers) if KESINLESEN.lower() in h.lower()), len(headers) - 1)
+    return await asyncio.to_thread(_planning_workbook, meetings, headers, kes, by_id, data.run_id)
+
+
+def _planning_workbook(
+    meetings: list[MeetingRequest], headers: list[str], kes: int, by_id: dict[int, ClassRow], run_id: int | None
+) -> bytes:
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+
     out_headers = [*headers[: kes + 1], SMARTSCHED_COLUMN, *headers[kes + 1 :]]
     wb = Workbook()
     ws = wb.active
@@ -2325,13 +2338,10 @@ async def export_planning_list(session: AsyncSession, term: Term, data: ClassesO
     ws.freeze_panes = "A2"
     legend = wb.create_sheet("SmartSched")
     legend.append(["Sütun", "Açıklama"])
-    legend.append([SMARTSCHED_COLUMN, f"Çalıştırma #{data.run_id} yerleşimi; '{KESINLESEN}' sütununa dokunulmadı."])
+    legend.append([SMARTSCHED_COLUMN, f"Çalıştırma #{run_id} yerleşimi; '{KESINLESEN}' sütununa dokunulmadı."])
     legend.append(["Yerleşmedi", "Bu çalıştırmada derslik bulunamadı."])
     legend.append(["Derslik gerekmez", "Online / uzaktan ders."])
-    buf = io.BytesIO()
-    neutralize_workbook(wb)  # review M8
-    wb.save(buf)
-    return buf.getvalue()
+    return workbook_bytes(wb)  # review M8
 
 
 def export_csv_rows(data: ClassesOut) -> str:

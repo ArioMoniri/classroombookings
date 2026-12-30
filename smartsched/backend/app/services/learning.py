@@ -511,44 +511,22 @@ async def forget_fresh(session: AsyncSession, term_id: int | None = None) -> Non
     await session.execute(q.execution_options(synchronize_session=False))
 
 
-async def recompute_priors(
-    session: AsyncSession, term_id: int, *, subjects: list[tuple[str, str]] | None = None
-) -> int:
-    """Upsert the priors of target term ``term_id`` from the visible observations (``reset_id IS NULL``).
-
-    ``subjects`` (``[(subject_type, subject_key), ...]``) limits the work to those subjects' priors: a person reset
-    and its undo recompute the person at once (milliseconds) instead of leaving the whole term to the next read."""
-    terms = {t.id: t for t in (await session.execute(select(Term))).scalars()}
-    target = terms.get(term_id)
-    if target is None:
-        raise LearningError(404, "term not found")
-    season = season_of(target)
-    exam_term = season in EXAM_SEASONS
+def _priors_from(
+    evidence: Iterable[Any],
+    term_id: int,
+    terms: dict[int, Term],
+    rooms: dict[int, Room],
+    tagged: dict[str, list[int]],
+    habits: dict[str, dict[str, Any]],
+    min_conf: dict[str, float],
+    now: datetime,
+) -> dict[tuple[str, str, str, str], dict[str, Any]]:
+    """The priors of target term ``term_id``, per ``(subject type, subject, attribute, value)``, from the rows of
+    evidence :func:`recompute_priors` read. Pure computation: it runs in a worker thread."""
     from app.services import learning_versions as lv
 
-    habits = await lv.habit_overrides(session)  # RF-07: disabled / corrected habits are never suggested
-    min_conf = await lv.min_confidence(session)  # AS-13: per-attribute minimum confidence an admin applied
-    rooms = {r.id: r for r in (await session.execute(select(Room))).scalars()}
-    tagged: dict[str, list[int]] = defaultdict(list)
-    for r in sorted(rooms.values(), key=lambda r: (-int(r.capacity or 0), r.code)):
-        if r.is_bookable:
-            for t in r.tags or []:
-                tagged[str(t).upper()].append(r.id)
-    q = select(
-        LearnedObservation.term_id,
-        LearnedObservation.kind,
-        LearnedObservation.subject_type,
-        LearnedObservation.subject_key,
-        LearnedObservation.attribute,
-        LearnedObservation.value,
-        LearnedObservation.sign,
-        LearnedObservation.weight,
-        LearnedObservation.source_table,
-        LearnedObservation.source_id,
-        LearnedObservation.detail,
-    ).where(LearnedObservation.reset_id.is_(None), LearnedObservation.subject_type != "intake")
-    if subjects is not None:
-        q = q.where(_subject_clause(LearnedObservation, subjects))
+    season = season_of(terms[term_id])
+    exam_term = season in EXAM_SEASONS
     groups: dict[tuple[str, str, str], _Group] = defaultdict(_Group)
     cross: dict[tuple[str, str, str, str], bool] = defaultdict(bool)
     taught: dict[str, dict[int, dict[Unit, str]]] = defaultdict(lambda: defaultdict(dict))
@@ -556,7 +534,7 @@ async def recompute_priors(
     declined: set[tuple[str, str, str]] = set()
     seasons = {tid: season_of(t) for tid, t in terms.items()}
     decays = {tid: 0.5 ** (term_distance(terms, term_id, tid) / 2) for tid in terms}
-    for t_id, kind, st, sk, attr, val, sign, weight, src, sid, detail in (await session.execute(q)).all():
+    for t_id, kind, st, sk, attr, val, sign, weight, src, sid, detail in evidence:
         tid_k = int(t_id) if t_id is not None else -1
         known = tid_k in terms
         other = known and seasons[tid_k] != season
@@ -597,7 +575,6 @@ async def recompute_priors(
         if other:
             cross[(st, sk, attr, val)] = True
 
-    now = utcnow()
     computed: dict[tuple[str, str, str, str], dict[str, Any]] = {}
     for (st, sk, attr), g in groups.items():
         for val in set(g.rows_pos) | set(g.rows_neg) | set(g.excluded):
@@ -704,6 +681,49 @@ async def recompute_priors(
                 },
                 "computed_at": now,
             }
+    return computed
+
+
+async def recompute_priors(
+    session: AsyncSession, term_id: int, *, subjects: list[tuple[str, str]] | None = None
+) -> int:
+    """Upsert the priors of target term ``term_id`` from the visible observations (``reset_id IS NULL``).
+
+    ``subjects`` (``[(subject_type, subject_key), ...]``) limits the work to those subjects' priors: a person reset
+    and its undo recompute the person at once (milliseconds) instead of leaving the whole term to the next read."""
+    terms = {t.id: t for t in (await session.execute(select(Term))).scalars()}
+    target = terms.get(term_id)
+    if target is None:
+        raise LearningError(404, "term not found")
+    from app.services import learning_versions as lv
+
+    habits = await lv.habit_overrides(session)  # RF-07: disabled / corrected habits are never suggested
+    min_conf = await lv.min_confidence(session)  # AS-13: per-attribute minimum confidence an admin applied
+    rooms = {r.id: r for r in (await session.execute(select(Room))).scalars()}
+    tagged: dict[str, list[int]] = defaultdict(list)
+    for r in sorted(rooms.values(), key=lambda r: (-int(r.capacity or 0), r.code)):
+        if r.is_bookable:
+            for t in r.tags or []:
+                tagged[str(t).upper()].append(r.id)
+    q = select(
+        LearnedObservation.term_id,
+        LearnedObservation.kind,
+        LearnedObservation.subject_type,
+        LearnedObservation.subject_key,
+        LearnedObservation.attribute,
+        LearnedObservation.value,
+        LearnedObservation.sign,
+        LearnedObservation.weight,
+        LearnedObservation.source_table,
+        LearnedObservation.source_id,
+        LearnedObservation.detail,
+    ).where(LearnedObservation.reset_id.is_(None), LearnedObservation.subject_type != "intake")
+    if subjects is not None:
+        q = q.where(_subject_clause(LearnedObservation, subjects))
+    evidence = (await session.execute(q)).all()
+    now = utcnow()
+    # half a second of counting on a full term, so not on the event loop
+    computed = await asyncio.to_thread(_priors_from, evidence, term_id, terms, rooms, tagged, habits, min_conf, now)
 
     fields = tuple(k for k in next(iter(computed.values()), {}) if k != "computed_at")
     cols = [getattr(LearnedPrior, k) for k in fields]

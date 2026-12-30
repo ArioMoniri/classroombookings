@@ -481,19 +481,23 @@ def _apply(base: WeekSplit, replaced: dict[int, list[Event]], diags: list[Diagno
     )
 
 
-def split_by_rows(split: WeekSplit, rows_by_event: Mapping[int, Iterable[Assignment]]) -> WeekSplit:
+def split_by_rows(
+    split: WeekSplit, rows_by_event: Mapping[int, Iterable[Assignment]], *, next_id: int | None = None
+) -> WeekSplit:
     """Split unlocked fixed-time events along the week partition of their *previous* placement (round-2 T-R2-34).
 
     A term run's stored rows keep one row per room set of a class whose room changes between weeks (a residual
     week-split round of ``solve_segmented``).  A minimal-change repair that starts from those rows must see the
     same segments, else the class is read as "one room for every week" (a cell that may not exist any more) and
     gets freed or dropped.  Events already split, locked events (their lock covers every week), room-less, sharing
-    and single-week events are left alone.  The largest row keeps the event id; weeks no row covers join it."""
+    and single-week events are left alone.  The largest row keeps the event id; weeks no row covers join it.
+    ``next_id``: the first (negative) id for the new segments; below every id of ``split`` when not given."""
     inp = split.inp
     by_id = {e.id: e for e in inp.events}
     replaced: dict[int, list[Event]] = {}
     diags: list[Diagnosis] = []
-    next_id = min([0, *(e.id for e in inp.events)]) - 1
+    if next_id is None:
+        next_id = min([0, *(e.id for e in inp.events)]) - 1
     for root in sorted(rows_by_event):
         e = by_id.get(root)
         if e is None or e.locked is not None or not e.needs_room or shares_room(e) or len(e.weeks) < 2:

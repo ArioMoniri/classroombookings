@@ -430,8 +430,14 @@ async def run_isolated[T](fn: Callable[..., T], *args: Any, **kwargs: Any) -> T:
     pool = ProcessPoolExecutor(
         max_workers=1, mp_context=_context(), initializer=_limit_memory, initargs=(int(s.parse_memory_mb) * MiB,)
     )
+
+    async def in_child() -> T:
+        # the first submit starts the child (and once per process the fork server, which imports the readers): that
+        # is up to seconds of waiting for a process, so it happens in a thread too
+        return await asyncio.wrap_future(await loop.run_in_executor(None, pool.submit, call))
+
     try:
-        return await asyncio.wait_for(loop.run_in_executor(pool, call), timeout)
+        return await asyncio.wait_for(in_child(), timeout)
     except MemoryError as exc:
         raise UnsafeFileError(413, "the file needs too much memory to read") from exc
     except BrokenProcessPool as exc:

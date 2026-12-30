@@ -149,8 +149,11 @@ class Held:
 Occ = dict[tuple[int, date], list[Held]]
 
 
-async def timetable_occupancy(session: AsyncSession, room_ids: set[int] | None, d_from: date, d_to: date) -> Occ:
-    """Active-run assignments and blocks holding rooms between ``d_from`` and ``d_to``."""
+async def timetable_occupancy(
+    session: AsyncSession, room_ids: set[int] | None, d_from: date, d_to: date, *, day_by_day: bool = False
+) -> Occ:
+    """Active-run assignments and blocks holding rooms between ``d_from`` and ``d_to``. ``day_by_day``: exactly what
+    one call per date gives (a term's rows only on dates of that term), for callers that ask about many dates."""
     out: Occ = defaultdict(list)
     infos: list[TermInfo] = []
     for term in (await session.execute(select(Term))).scalars():
@@ -158,12 +161,16 @@ async def timetable_occupancy(session: AsyncSession, room_ids: set[int] | None, 
         if info is not None and info.start <= d_to and d_from <= info.end:
             infos.append(info)
 
+    first, last = d_from, d_to
+
     def add(held: Held) -> None:
-        if (room_ids is None or held.room_id in room_ids) and d_from <= held.date <= d_to:
+        if (room_ids is None or held.room_id in room_ids) and first <= held.date <= last:
             out[(held.room_id, held.date)].append(held)
 
     for info in infos:
         term = info.term
+        if day_by_day:
+            first, last = max(d_from, info.start), min(d_to, info.end)
         runs = list(
             (
                 await session.execute(
