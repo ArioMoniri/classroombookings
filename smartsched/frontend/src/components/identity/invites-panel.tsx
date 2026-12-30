@@ -181,7 +181,7 @@ export function InvitesPanel({ providers }: { providers: Provider[] }) {
               rows={5}
               value={csv}
               onChange={(e) => setCsv(e.target.value)}
-              placeholder={"E-posta;Ad Soyad;Rol\nayse.yilmaz@uni.edu.tr;Ayşe Yılmaz;Öğretmen"}
+              placeholder={"E-posta;Ad Soyad;Rol\nad.soyad@uni.edu.tr;Ad Soyad;Öğretim elemanı"}
               className="font-mono text-base sm:text-sm"
               aria-label={t("identity.invites.bulkText")}
               data-testid="inv-bulk-text"
