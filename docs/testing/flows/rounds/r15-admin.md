@@ -67,7 +67,7 @@ With week 7 = Holiday, `POST /bookings/recurring/preview` from 9 Mar lists 9 Mar
 "Son geçerlilik: 2027-02-09T11:50:00+03:00". Expected: a formatted date. Evidence: text of `/admin/audit` approval event.
 
 ## Left on the stack
-:8851: holiday "Deneme" deleted; one A 202 P5 series (18 Feb - 13 May request, re-made after the restart, not listed for other testers as needed); admin language `en`.
+:8851: holiday "Deneme" deleted; the A 202 P5 series re-made after the restart (4 Feb - 13 May, it took 4 Mar) is cancelled, all 14 dates; admin language `en`.
 :3852: account "R. S." erased; three retention rules on; public address `https://r15.example.test`; a Microsoft provider draft; one programme draft; one pending booking by P. T.; two run 7 assignments moved to 29 Oct.
 No tickets created.
 
