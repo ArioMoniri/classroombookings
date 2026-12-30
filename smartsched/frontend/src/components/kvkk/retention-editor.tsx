@@ -4,15 +4,20 @@
  * audit log, notifications). Every rule ships switched off — nothing is deleted until the institution's KVKK officer
  * agreed the period and an administrator turns it on. The minimum the law needs is enforced (the field's `min` and the
  * backend's 422 `below_floor`); bookings are anonymised, never deleted; a legal hold stops the daily job for that class
- * and needs a written reason. "Şimdi uygula" runs the job once; each row shows its last run and counts. A 422 from
+ * and needs a written reason. "Şimdi uygula" first asks what it would remove (`GET /admin/retention/preview`, #233): the
+ * dialog lists every rule and the records with a period of their own with their counts, offers nothing to confirm when
+ * there is nothing to remove, and sends the confirmed total; when the numbers changed meanwhile the server removes nothing
+ * (409 `counts_changed`) and the dialog shows the new ones. Each row shows its last run and counts. A 422 from
  * `PUT /admin/retention/{class}` lists `errors[]`; each is shown under its field (`retain_days`, `action`, `enabled`,
  * `legal_hold`, `legal_hold_reason`) with the floor / range / allowed actions in the reader's words, and stays until
  * that field is edited; `data_class` (unknown class) and errors without a field are the row's own message.
  */
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Play } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { Alert, ConfirmDialog, Field, Loading } from "@/components/admin/kit";
+import { Alert, Field, Loading } from "@/components/admin/kit";
+import { ResponsiveDialog } from "@/components/approvals/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { BusyLabel, busyProps } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
@@ -21,15 +26,15 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { retentionErrors, useRetention, useRunRetention, useSaveRetention, type RetentionField, type RetentionFieldError, type RetentionIn, type RetentionPolicy } from "@/lib/api/kvkk";
+import { kvkkApi, retentionErrors, RetentionPreview, useRetention, useRunRetention, useSaveRetention, type RetentionField, type RetentionFieldError, type RetentionIn, type RetentionPolicy } from "@/lib/api/kvkk";
 import { errorText, wave1Error } from "@/lib/api/wave1";
+import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { useDateTime } from "@/components/privacy/privacy-section";
 
 export function RetentionEditor() {
   const { t, locale } = useI18n();
   const q = useRetention();
-  const run = useRunRetention();
   const [confirm, setConfirm] = useState(false);
   const rows = q.data ?? [];
   const anyOn = rows.some((r) => r.enabled && !r.legal_hold);
@@ -43,33 +48,126 @@ export function RetentionEditor() {
       ))}
       {rows.length ? (
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="outline" onClick={() => setConfirm(true)} {...busyProps(run.isPending, !anyOn)} data-testid="retention-run">
-            <BusyLabel busy={run.isPending} label={t("busy.working")} icon={<Play aria-hidden />}>
-              {t("kvkk.retention.run")}
-            </BusyLabel>
+          <Button variant="outline" onClick={() => setConfirm(true)} disabled={!anyOn} data-testid="retention-run">
+            <Play aria-hidden />
+            {t("kvkk.retention.run")}
           </Button>
           <p className="type-footnote text-label-3">{anyOn ? t("kvkk.retention.runHint") : t("kvkk.retention.allOff")}</p>
         </div>
       ) : null}
-      <ConfirmDialog
-        open={confirm}
-        onOpenChange={setConfirm}
-        title={t("kvkk.retention.runTitle")}
-        description={t("kvkk.retention.runBody")}
-        confirmLabel={t("kvkk.retention.runConfirm")}
-        destructive
-        busy={run.isPending}
-        onConfirm={() =>
-          run.mutate(undefined, {
-            onSuccess: () => {
-              setConfirm(false);
-              toast.success(t("kvkk.retention.ran"));
-            },
-            onError: (e) => toast.error(errorText(wave1Error(e), locale)),
-          })
-        }
-      />
+      {confirm ? <RunDialog onClose={() => setConfirm(false)} /> : null}
     </div>
+  );
+}
+
+/** retention count keys → words (#235); a key without one reads "başka kayıt" */
+const RECORD_KEYS: Record<string, MessageKey> = {
+  audit_events: "kvkk.retention.record.audit_events",
+  inapp_notifications: "kvkk.retention.record.inapp_notifications",
+  notification_deliveries: "kvkk.retention.record.notification_deliveries",
+  notification_outbox: "kvkk.retention.record.notification_outbox",
+  channel_deliveries: "kvkk.retention.record.channel_deliveries",
+  bookings: "kvkk.retention.record.bookings",
+  booking_series: "kvkk.retention.record.booking_series",
+  demand_events: "kvkk.retention.record.demand_events",
+  helper_notes: "kvkk.retention.record.helper_notes",
+  helper_threads: "kvkk.retention.record.helper_threads",
+  helper_events_anonymised: "kvkk.retention.record.helper_events_anonymised",
+};
+
+function useRecordWords() {
+  const { t, n } = useI18n();
+  return (counts: Record<string, number>) =>
+    Object.entries(counts)
+      .map(([k, v]) => `${n(v)} ${t(RECORD_KEYS[k] ?? "kvkk.retention.record.other")}`)
+      .join(", ");
+}
+
+/** "Şimdi uygula": the numbers first, then the confirm (#233). */
+function RunDialog({ onClose }: { onClose: () => void }) {
+  const { t, locale, n } = useI18n();
+  const words = useRecordWords();
+  const run = useRunRetention();
+  const [error, setError] = useState<string | null>(null);
+  // the numbers of the moment the dialog opened: never cached ones
+  const q = useQuery({ queryKey: ["kvkk", "retention-preview"], queryFn: kvkkApi.retentionPreview, retry: false, gcTime: 0, staleTime: Infinity, refetchOnWindowFocus: false });
+  const qc = useQueryClient();
+  const p = q.data;
+  const nothing = p?.total === 0;
+  const apply = () => {
+    if (!p) return;
+    setError(null);
+    run.mutate(p.total, {
+      onSuccess: () => {
+        onClose();
+        toast.success(t("kvkk.retention.ranN", { n: p.total }));
+      },
+      onError: (e) => {
+        const err = wave1Error(e);
+        const fresh = RetentionPreview.safeParse(err.data.preview);
+        if (err.data.code === "counts_changed" && fresh.success) {
+          qc.setQueryData(["kvkk", "retention-preview"], fresh.data);
+          setError(t("kvkk.retention.changed"));
+        } else setError(errorText(err, locale));
+      },
+    });
+  };
+  const verb = (r: RetentionPreview["rules"][number]) => t(r.action === "anonymise" ? "kvkk.retention.willAnonymise" : "kvkk.retention.willDelete");
+  return (
+    <ResponsiveDialog
+      open
+      onOpenChange={(o) => !o && !run.isPending && onClose()}
+      title={nothing ? t("kvkk.retention.nothingTitle") : t("kvkk.retention.runTitle")}
+      description={q.isError ? t("kvkk.retention.countFailed") : !p ? t("kvkk.retention.counting") : nothing ? t("kvkk.retention.nothing") : t("kvkk.retention.runLead")}
+      role="alertdialog"
+      testId="retention-dialog"
+      footer={
+        <>
+          <Button variant="ghost" className="pointer-coarse:min-h-11" onClick={onClose} disabled={run.isPending}>
+            {nothing ? t("common.close") : t("crbs.common.cancel")}
+          </Button>
+          {q.isError ? (
+            <Button className="pointer-coarse:min-h-11" onClick={() => void q.refetch()} data-testid="retention-recount">
+              {t("kvkk.retention.recount")}
+            </Button>
+          ) : p && !nothing ? (
+            <Button variant="destructive" className="pointer-coarse:min-h-11" onClick={apply} {...busyProps(run.isPending)} data-testid="retention-confirm">
+              <BusyLabel busy={run.isPending} label={t("busy.working")}>
+                {t("kvkk.retention.runN", { n: p.total })}
+              </BusyLabel>
+            </Button>
+          ) : null}
+        </>
+      }
+    >
+      {q.isLoading ? <Loading /> : null}
+      {q.isError ? <Alert tone="error">{errorText(wave1Error(q.error), locale)}</Alert> : null}
+      {error ? <Alert tone="warning" testId="retention-changed">{error}</Alert> : null}
+      {p ? (
+        <ul className="flex flex-col gap-2" data-testid="retention-preview">
+          {p.rules.map((r) => (
+            <li key={r.data_class} className="rounded-xl bg-fill-3 px-3 py-2" data-testid={`retention-preview-${r.data_class}`} data-state={r.state}>
+              <div className="flex items-baseline justify-between gap-3 type-callout">
+                <span className="text-label-1">{(locale === "tr" ? r.label_tr : r.label_en) ?? r.data_class}</span>
+                {r.state === "run" ? <span className="font-semibold text-label-1" data-numeric>{n(r.total)}</span> : null}
+              </div>
+              <p className="type-footnote text-label-2">
+                {r.state === "off" ? t("kvkk.retention.stateOff") : r.state === "legal_hold" ? t("kvkk.retention.stateHeld") : `${t("kvkk.retention.ruleOlder", { days: r.retain_days })}, ${verb(r)}`}
+              </p>
+              {r.state === "run" && r.total ? <p className="type-footnote text-label-2">{words(r.counts)}</p> : null}
+            </li>
+          ))}
+          <li className="rounded-xl bg-fill-3 px-3 py-2" data-testid="retention-preview-automatic">
+            <div className="flex items-baseline justify-between gap-3 type-callout">
+              <span className="text-label-1">{t("kvkk.retention.automatic")}</span>
+              <span className="font-semibold text-label-1" data-numeric>{n(Object.values(p.automatic).reduce((a, b) => a + b, 0))}</span>
+            </div>
+            <p className="type-footnote text-label-2">{t("kvkk.retention.automaticHint")}</p>
+            {Object.values(p.automatic).some((v) => v > 0) ? <p className="type-footnote text-label-2">{words(Object.fromEntries(Object.entries(p.automatic).filter(([, v]) => v > 0)))}</p> : null}
+          </li>
+        </ul>
+      ) : null}
+    </ResponsiveDialog>
   );
 }
 
@@ -133,7 +231,8 @@ function RetentionRow({ row }: { row: RetentionPolicy }) {
   const daysError = below ? t("kvkk.retention.belowFloor", { n: floor }) : fieldText(errs.retain_days);
   const reasonError = hold && holdNeedsReason ? t("kvkk.retention.holdReasonRequired") : fieldText(errs.legal_hold_reason);
   const err = (f: string) => `${ids.err}-${f}`;
-  const counts = row.last_result ? Object.entries(row.last_result).filter((e): e is [string, number] => typeof e[1] === "number") : [];
+  const words = useRecordWords();
+  const counts = Object.fromEntries(Object.entries(row.last_result ?? {}).filter((e): e is [string, number] => typeof e[1] === "number"));
   return (
     <Card className="gap-3 px-4 py-4" data-testid={`retention-${row.data_class}`}>
       <div className="flex flex-col gap-1">
@@ -230,7 +329,7 @@ function RetentionRow({ row }: { row: RetentionPolicy }) {
       {error ? <Alert tone="error" testId={`retention-error-${row.data_class}`}>{error}</Alert> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="type-footnote text-label-3" data-testid={`retention-last-${row.data_class}`}>
-          {row.last_run_at ? t("kvkk.retention.lastRun", { date: when(row.last_run_at, true), counts: counts.map(([k, v]) => `${k}: ${v}`).join(", ") || "0" }) : t("kvkk.retention.neverRun")}
+          {row.last_run_at ? t("kvkk.retention.lastRun", { date: when(row.last_run_at, true), counts: words(counts) || "0" }) : t("kvkk.retention.neverRun")}
         </p>
         {/* touch: a 44 px target (M-02) */}
         <Button size="sm" className="pointer-coarse:min-h-11" onClick={() => put({ retain_days: n, action, legal_hold: hold, legal_hold_reason: hold ? reason.trim() : null }, t("kvkk.retention.saved"))} {...busyProps(save.isPending, !dirty || below || holdNeedsReason)} data-testid={`retention-save-${row.data_class}`}>

@@ -28,6 +28,7 @@ from app.models.policies import BookingPolicy
 from app.services import audit
 from app.services import booking_policies as svc
 from app.services.bookings_calendar import CalendarError, resolve_term
+from app.services.room_types import room_types
 
 router = APIRouter(prefix="/booking-policies", tags=["booking-policies"])
 SettingsAdmin = Annotated[User, Depends(require_permission("setup.settings"))]
@@ -95,7 +96,8 @@ async def _get(db: DB, policy_id: int) -> BookingPolicy:
 @router.get("")
 async def list_policies(db: DB, _: SettingsAdmin) -> dict[str, Any]:
     rows = (await db.execute(select(BookingPolicy).order_by(BookingPolicy.id))).scalars()
-    return {"policies": [svc.policy_out(p) for p in rows], "exam_period": await svc.exam_settings(db)}
+    types = await room_types(db)
+    return {"policies": [svc.policy_out(p, types) for p in rows], "exam_period": await svc.exam_settings(db)}
 
 
 @router.post("", status_code=201)
@@ -110,7 +112,7 @@ async def create_policy(body: PolicyIn, db: DB, admin: SettingsAdmin) -> dict[st
     await audit.record(db, "booking_policy.create", "booking_policy", p.id, after=svc.policy_out(p), actor=admin)
     await db.commit()
     await db.refresh(p)
-    return svc.policy_out(p)
+    return svc.policy_out(p, await room_types(db))
 
 
 @router.put("/exam-period")
@@ -132,7 +134,7 @@ async def update_policy(policy_id: int, body: PolicyIn, db: DB, admin: SettingsA
     p = await _get(db, policy_id)
     before = svc.policy_out(p)
     try:
-        values = await svc.validate(db, _payload(body))
+        values = await svc.validate(db, _payload(body), keep_tag=p.tag)
     except svc.PolicyError as exc:
         raise _err(exc) from exc
     for k, v in values.items():
@@ -144,7 +146,7 @@ async def update_policy(policy_id: int, body: PolicyIn, db: DB, admin: SettingsA
     )
     await db.commit()
     await db.refresh(p)
-    return svc.policy_out(p)
+    return svc.policy_out(p, await room_types(db))
 
 
 @router.delete("/{policy_id}", status_code=204)

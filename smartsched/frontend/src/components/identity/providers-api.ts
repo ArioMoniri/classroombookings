@@ -6,7 +6,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { z } from "zod";
 import { request } from "@/lib/api/client";
-import { RoleRef } from "@/lib/api/identity";
+import { absoluteLink, RoleRef } from "@/lib/api/identity";
 
 export const ProviderKind = z.enum(["entra", "google_workspace", "oidc", "saml"]);
 export type ProviderKind = z.infer<typeof ProviderKind>;
@@ -231,7 +231,7 @@ export const ProviderInvite = z.object({
   created_at: z.string(),
   expires_at: z.string(),
   created_by: z.number().nullish(),
-  link: z.string().nullish(),
+  link: z.string().nullish().transform(absoluteLink),
 });
 export type ProviderInvite = z.infer<typeof ProviderInvite>;
 

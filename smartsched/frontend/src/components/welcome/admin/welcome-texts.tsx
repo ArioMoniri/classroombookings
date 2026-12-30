@@ -19,6 +19,7 @@ import { HttpError } from "@/lib/api/client";
 import { AUDIENCES, type Audience, type WelcomeContent, useSaveWelcomeContent, useWelcomeContent } from "@/lib/api/welcome";
 import { intlLocale, translate, type Locale, type MessageKey } from "@/lib/i18n";
 import { useI18n, useMessagesFor } from "@/lib/i18n/provider";
+import { serverDate } from "@/lib/server-time";
 import { cn } from "@/lib/utils";
 import { CARDS, audienceKey, cardKey, sheetKey } from "../content";
 import { badPlaceholders } from "../model";
@@ -129,7 +130,7 @@ function Editor({ audience, content }: { audience: Audience; content: WelcomeCon
   const fields = fieldsFor(audience);
   const setDraft = (loc: Locale, field: string, v: string) => setDrafts((d) => ({ ...d, [loc]: { ...(d[loc] ?? {}), [field]: v } }));
   const invalid = LOCALES.some((loc) => Object.values(drafts[loc] ?? {}).some((v) => badPlaceholders(v).length > 0 || v.length > 200));
-  const when = content.updatedAt ? new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(new Date(content.updatedAt)) : null;
+  const when = content.updatedAt ? new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(serverDate(content.updatedAt)) : null;
   const doSave = () => {
     setStale(null);
     // only the fields the editor knows; "" = back to the product text

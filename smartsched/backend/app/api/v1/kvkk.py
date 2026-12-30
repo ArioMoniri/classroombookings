@@ -15,7 +15,9 @@ No sign-in: ``GET /public/privacy-notice?lang=`` (the notice the login page link
 
 Administrators: ``setup.users`` for the request queue (``GET /admin/dsr?status=open|all|OPEN|IN_PROGRESS|DONE|REFUSED``,
 default ``open`` = OPEN + IN_PROGRESS, ``all`` = every queued request; ``POST /admin/dsr/{id}/complete``,
-``POST /admin/dsr/{id}/refuse``); ``setup.settings`` for ``GET/PUT /admin/retention``, ``POST /admin/retention/run``,
+``POST /admin/dsr/{id}/refuse``; completing an erasure needs ``confirm_word`` SİL / ERASE, else 422
+``erase_word_mismatch``); ``setup.settings`` for ``GET/PUT /admin/retention``, ``GET /admin/retention/preview`` (the
+counts, removes nothing), ``POST /admin/retention/run`` ``{expected}`` (409 ``counts_changed``),
 ``/admin/privacy-notices`` (drafts, publish) and ``GET /admin/kvkk/inventory``.
 
 ``PUT /admin/retention/{data_class}`` 422s (backend asks batch 3): ``detail = {code, field, message, message_en,
@@ -65,6 +67,16 @@ class RequestIn(BaseModel):
 class DecisionIn(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
     reason: str | None = Field(default=None, max_length=2000)
+
+
+class CompleteIn(DecisionIn):
+    #: an erasure needs the typed word (SİL / ERASE), checked by ``kvkk.check_erase_word``; other requests ignore it
+    confirm_word: str | None = Field(default=None, max_length=64)
+
+
+class RetentionRunIn(BaseModel):
+    #: ``total`` of the preview the administrator confirmed; another number now answers 409 ``counts_changed``
+    expected: int | None = None
 
 
 class RetentionIn(BaseModel):
@@ -217,9 +229,11 @@ async def dsr_queue(
 
 
 @admin_router.post("/dsr/{request_id}/complete")
-async def dsr_complete(request_id: int, body: DecisionIn, db: DB, admin: UsersAdmin) -> dict[str, Any]:
+async def dsr_complete(request_id: int, body: CompleteIn, db: DB, admin: UsersAdmin) -> dict[str, Any]:
     try:
-        r = await svc.complete(db, admin, request_id, n.clean_text(body.note) if body.note else None)
+        r = await svc.complete(
+            db, admin, request_id, n.clean_text(body.note) if body.note else None, confirm_word=body.confirm_word
+        )
     except svc.KvkkError as exc:
         await db.rollback()
         raise _err(exc) from exc
@@ -254,9 +268,21 @@ async def put_retention(data_class: str, body: RetentionIn, db: DB, admin: Setti
     return svc.policy_out(p)
 
 
+@admin_router.get("/retention/preview")
+async def preview_retention(db: DB, _: SettingsAdmin) -> dict[str, Any]:
+    """How many records "Şimdi uygula" would remove per rule; removes nothing."""
+    out = await svc.retention_preview(db)
+    await db.commit()  # only the rows of rules seen for the first time (disabled)
+    return out
+
+
 @admin_router.post("/retention/run")
-async def run_retention(db: DB, _: SettingsAdmin) -> dict[str, Any]:
-    out = await svc.purge_expired(db)
+async def run_retention(db: DB, _: SettingsAdmin, body: RetentionRunIn | None = None) -> dict[str, Any]:
+    try:
+        out = await svc.run_retention(db, body.expected if body else None)
+    except svc.KvkkError as exc:
+        await db.rollback()
+        raise _err(exc) from exc
     await db.commit()
     return out
 

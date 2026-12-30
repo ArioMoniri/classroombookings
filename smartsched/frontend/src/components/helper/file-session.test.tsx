@@ -95,9 +95,9 @@ describe("sign-out paths", () => {
   it("the shell's 401 redirect clears it too (the next person never sees the token or the name)", async () => {
     const { readFileSync } = await import("node:fs");
     const { resolve } = await import("node:path");
-    const src = readFileSync(resolve(import.meta.dirname, "../shell/app-shell.tsx"), "utf8");
+    const src = readFileSync(resolve(import.meta.dirname, "../shell/session-end.tsx"), "utf8");
     // the 401 listener calls the helper's session clear before it signs out and leaves
-    const listener = src.slice(src.indexOf("return onUnauthorized("), src.indexOf("window.location.assign"));
+    const listener = src.slice(src.indexOf("async function leave("), src.indexOf("window.location.assign"));
     expect(listener).toMatch(/clearHelperFileSession\(\)/);
     expect(listener.indexOf("clearHelperFileSession")).toBeLessThan(listener.indexOf('fetch("/api/auth/logout"'));
     await act(async () => undefined);

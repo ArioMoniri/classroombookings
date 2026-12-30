@@ -133,6 +133,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         from app.services.term_weeks import complete_terms
 
         await complete_terms(session)  # #191: terms imported before get the weeks their board has no sheet for
+    async with get_session_factory()() as session:
+        from app.services.board_requests import complete_boards
+
+        await complete_boards(session)  # FL-R13-ADM-002: every programme of a joint lecture is on an imported board
     from app.workers import integrations
 
     await integrations.on_startup()  # calendar push / webhook outbox rows left by a previous process

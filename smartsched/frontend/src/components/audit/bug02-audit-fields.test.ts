@@ -4,7 +4,8 @@
  * (`refs`, app/services/audit_refs.py) reads as the name, an id it did not name stays a number.
  */
 import { describe, expect, it } from "vitest";
-import { AUDIT_FIELD_KEYS, diffRows, diffValueText, fieldLabel } from "./audit-model";
+import { ACTION_PREFIX_ENTITY, ACTION_PREFIXES, AUDIT_FIELD_KEYS, diffRows, diffValueText, fieldLabel, isErasedAccount } from "./audit-model";
+import { entityLabel } from "./audit-view";
 import { translate, type MessageKey } from "@/lib/i18n";
 
 const tr = (k: MessageKey, v?: Record<string, string | number>) => translate("tr", k, v);
@@ -25,8 +26,20 @@ describe("BUG-02 audit diff labels", () => {
       expect(fieldLabel(f, tr), f).not.toMatch(RAW);
       expect(fieldLabel(f, en), f).not.toMatch(RAW);
     }
-    expect(fieldLabel("max_active_bookings", tr)).toBe("Max active bookings");
-    expect(fieldLabel("legacy_crbs_room_id", en)).toBe("Legacy crbs room");
+    expect(fieldLabel("some_new_field", en)).toBe("Some new field");
+  });
+  it("#236: approval, import and account fields read in Turkish", () => {
+    expect(["booking_ids", "room", "rule_id", "held_until", "expires_at"].map((f) => fieldLabel(f, tr))).toEqual(["Rezervasyonlar", "Derslik", "Onay kuralı", "Yer tutma sonu", "Son geçerlilik"]);
+    expect(["filename", "warnings_count", "is_active", "auth_source"].map((f) => fieldLabel(f, tr))).toEqual(["Dosya adı", "Uyarı sayısı", "Etkin", "Hesap kaynağı"]);
+    for (const f of Object.keys(AUDIT_FIELD_KEYS)) for (const t of [tr, en]) expect(fieldLabel(f, t), f).not.toMatch(/^wave1\./);
+  });
+  it("#236: the action filter names records, and an erased account has no made-up name", () => {
+    const names = ACTION_PREFIXES.map((p) => entityLabel(ACTION_PREFIX_ENTITY[p], tr));
+    expect(names).toContain("Rezervasyon");
+    expect(new Set(names).size).toBe(names.length);
+    for (const n of names) expect(n).not.toMatch(/[._*]/);
+    expect(isErasedAccount("silinmis-446618b2")).toBe(true);
+    expect(isErasedAccount("silinmis.ad")).toBe(false);
   });
   it("shows the names the backend resolved for this viewer, and the number otherwise", () => {
     const e = { diff: { room_id: [14, 17], user_id: [5, 9] }, before: null, after: null, refs: { room_id: { "14": "A 101", "17": "A 106" }, user_id: { "9": "Ayşe Yılmaz" } } };

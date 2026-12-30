@@ -16,11 +16,13 @@
  * No sign-in: `GET /public/privacy-notice?lang=` (404 while nothing is published); the page /privacy-notice.
  *
  * Administrators: `setup.users` for the request queue (`GET /admin/dsr?status=open|all|OPEN|IN_PROGRESS|DONE|REFUSED`,
- * default `open` = OPEN + IN_PROGRESS; `POST /admin/dsr/{id}/complete {note?}` — 409 `own_request | last_admin | closed |
+ * default `open` = OPEN + IN_PROGRESS; `POST /admin/dsr/{id}/complete {note?, confirm_word?}` — an erasure needs the
+ * typed word SİL / ERASE (422 `erase_word_mismatch`); 409 `own_request | last_admin | closed |
  * gone` —, `POST /admin/dsr/{id}/refuse {reason}`); `setup.settings` for retention (`GET /admin/retention`,
  * `PUT /admin/retention/{data_class}` — 422 `{code, field, message_en, message_tr, errors[]}`, every error with its
  * `field` (`retain_days | action | enabled | legal_hold | legal_hold_reason | data_class`) and `floor_days` / `max_days`
- * / `allowed` when they apply —, `POST /admin/retention/run`), the inventory (`GET /admin/kvkk/inventory`) and the notices
+ * / `allowed` when they apply —, `GET /admin/retention/preview` (counts, writes nothing), `POST /admin/retention/run {expected}` — 409
+ * `counts_changed` with a new `preview` —), the inventory (`GET /admin/kvkk/inventory`) and the notices
  * (`GET/POST /admin/privacy-notices`, `PUT/DELETE /admin/privacy-notices/{id}` drafts only, `POST …/{id}/publish`).
  *
  * Consent gates (2026-10-16): `GET /me/privacy` also says what a never-given `ai_personal` consent means here
@@ -134,6 +136,16 @@ export const RetentionPolicy = z.object({
 });
 export type RetentionPolicy = z.infer<typeof RetentionPolicy>;
 
+/** `GET /admin/retention/preview`: what "Şimdi uygula" would remove now, per rule, and the records with a period of their own. */
+export const RetentionPreview = z.object({
+  rules: z
+    .array(RetentionPolicy.extend({ state: z.enum(["run", "off", "legal_hold"]).catch("off"), counts: z.record(z.string(), z.number()).default({}), total: z.number().default(0) }))
+    .default([]),
+  automatic: z.record(z.string(), z.number()).default({}),
+  total: z.number(),
+});
+export type RetentionPreview = z.infer<typeof RetentionPreview>;
+
 export interface RetentionIn {
   retain_days?: number;
   action?: "delete" | "anonymise";
@@ -151,6 +163,8 @@ export const InventoryClass = z.object({
   legal_basis: z.string(),
   retention: RetentionPolicy.nullish(),
   kept: z.string().nullish(),
+  /** `legal_basis`, `retention`: not decided yet, the institution's KVKK officer must confirm them */
+  to_confirm: z.array(z.string()).default([]),
 });
 export type InventoryClass = z.infer<typeof InventoryClass>;
 export const Inventory = z.object({ generated_at: z.string().nullish(), classes: z.array(InventoryClass).default([]) });
@@ -194,12 +208,13 @@ export const kvkkApi = {
   createRequest: (kind: DsrKind, note: string | null) => request("/me/data-requests", { method: "POST", body: { kind, note }, schema: Dsr, ...s }),
   downloadUrl: (id: number) => `${API_PREFIX}/me/data-requests/${id}/download`,
   queue: (status: QueueFilter) => request("/admin/dsr", { query: { status }, schema: z.array(Dsr), ...s }),
-  complete: (id: number, note: string | null) => request(`/admin/dsr/${id}/complete`, { method: "POST", body: { note }, schema: Dsr, ...s }),
+  complete: (id: number, note: string | null, confirmWord?: string | null) => request(`/admin/dsr/${id}/complete`, { method: "POST", body: confirmWord ? { note, confirm_word: confirmWord } : { note }, schema: Dsr, ...s }),
   refuse: (id: number, reason: string) => request(`/admin/dsr/${id}/refuse`, { method: "POST", body: { reason }, schema: Dsr, ...s }),
   retention: () => request("/admin/retention", { schema: z.array(RetentionPolicy), ...s }),
   saveRetention: (dataClass: string, body: RetentionIn) => request(`/admin/retention/${encodeURIComponent(dataClass)}`, { method: "PUT", body, schema: RetentionPolicy, ...s }),
-  runRetention: () => request<Record<string, unknown>>("/admin/retention/run", { method: "POST", ...s }),
   publicNotice: (lang: string) => request("/public/privacy-notice", { query: { lang }, schema: Notice, ...s }),
+  retentionPreview: () => request("/admin/retention/preview", { schema: RetentionPreview, ...s }),
+  runRetention: (expected: number) => request<Record<string, unknown>>("/admin/retention/run", { method: "POST", body: { expected }, ...s }),
   inventory: () => request("/admin/kvkk/inventory", { schema: Inventory, ...s }),
   notices: () => request("/admin/privacy-notices", { schema: z.array(Notice), ...s }),
   createNotice: (body: NoticeIn) => request("/admin/privacy-notices", { method: "POST", body, schema: Notice, ...s }),
@@ -283,7 +298,7 @@ export function useDsrQueue(status: QueueFilter, enabled = true) {
 }
 export function useDecideDsr() {
   const done = useInvalidate(["kvkk", "dsr"], kvkkKeys.me);
-  return useMutation({ mutationFn: ({ id, refuse, text }: { id: number; refuse: boolean; text: string | null }) => (refuse ? kvkkApi.refuse(id, text ?? "") : kvkkApi.complete(id, text)), onSuccess: () => void done() });
+  return useMutation({ mutationFn: ({ id, refuse, text, confirmWord }: { id: number; refuse: boolean; text: string | null; confirmWord?: string | null }) => (refuse ? kvkkApi.refuse(id, text ?? "") : kvkkApi.complete(id, text, confirmWord)), onSuccess: () => void done() });
 }
 
 export function useRetention(enabled = true) {
@@ -455,16 +470,24 @@ export function erasureCalendars(result: Dsr["result"]): ErasureCalendar[] {
   });
 }
 
+/** The erasure's typed word: SİL (tr) or ERASE (en), either in either language. Exact letters, only the case may differ
+ *  (Turkish casing: "sil" passes, "sıl" does not); the server checks it again (`check_erase_word`). */
+export function eraseWordOk(input: string): boolean {
+  const w = input.trim();
+  return w.toLocaleUpperCase("tr-TR") === "SİL" || w.toLowerCase() === "erase";
+}
+
 /** RFC 4180 CSV of the data inventory (UTF-8 BOM so Excel reads the Turkish letters). */
 export function inventoryCsv(inv: Inventory, locale: string): string {
   const esc = (v: string) => (/[",\n;]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const head = locale === "tr" ? ["Kod", "Veri", "Tablolar", "Satır", "Hukuki dayanak", "Saklama", "İşlem", "Etkin", "Yasal saklama"] : ["Code", "Data", "Tables", "Rows", "Legal basis", "Retention", "Action", "Enabled", "Legal hold"];
+  const head = locale === "tr" ? ["Kod", "Veri", "Tablolar", "Satır", "Hukuki dayanak", "Saklama", "İşlem", "Etkin", "Yasal saklama", "KVKK sorumlusu onaylayacak"] : ["Code", "Data", "Tables", "Rows", "Legal basis", "Retention", "Action", "Enabled", "Legal hold", "KVKK officer to confirm"];
   const lines = [head.map(esc).join(",")];
   for (const c of inv.classes) {
     const rows = Object.values(c.rows).reduce((a, b) => a + b, 0);
     const r = c.retention;
     const kept = r ? String(r.retain_days) : (c.kept ?? "");
-    lines.push([c.code, locale === "tr" ? c.label_tr : c.label_en, c.tables.join(" "), String(rows), c.legal_basis, kept, r?.action ?? "", r ? (r.enabled ? "1" : "0") : "", r ? (r.legal_hold ? "1" : "0") : ""].map(esc).join(","));
+    const open = c.to_confirm.map((x) => (locale === "tr" ? (x === "legal_basis" ? "hukuki dayanak" : "saklama süresi") : x === "legal_basis" ? "legal basis" : "retention period")).join(" + ");
+    lines.push([c.code, locale === "tr" ? c.label_tr : c.label_en, c.tables.join(" "), String(rows), c.legal_basis, kept, r?.action ?? "", r ? (r.enabled ? "1" : "0") : "", r ? (r.legal_hold ? "1" : "0") : "", open].map(esc).join(","));
   }
   return `﻿${lines.join("\r\n")}\r\n`;
 }

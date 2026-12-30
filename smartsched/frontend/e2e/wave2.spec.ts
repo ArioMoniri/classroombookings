@@ -287,7 +287,7 @@ test("2. policies: the editor's refusing rule and an API request rule show in a 
 
 test("3. public day view: sign-off to switch on, signed-out pages with a date switcher, the plain 404 when off", async ({ page, browser }) => {
   await signInAs(page);
-  await page.goto("/admin/integrations?area=calendar&setup=calendar.push");
+  await page.goto("/admin/integrations?area=calendar&setup=calendar.public");
   const card = page.getByTestId("public-schedule-admin");
   await expect(card.getByTestId("public-no-signoff").or(card.getByTestId("public-signoff"))).toBeVisible();
   await card.getByTestId("public-schedule-switch").click();
@@ -388,6 +388,8 @@ test("4. KVKK: publish a notice, the teacher reads it first; Gizlilik; export; e
   await row.getByTestId(`dsr-complete-${erase.id}`).click();
   const dialog = page.getByTestId("dsr-dialog");
   await expect(dialog).toContainText("Geri alınamaz");
+  await expect(dialog.getByTestId("dsr-confirm")).toBeDisabled();
+  await dialog.getByTestId("dsr-word").fill("SİL");
   await dialog.getByTestId("dsr-confirm").click();
   const result = page.getByTestId("dsr-result");
   await expect(result).toBeVisible();

@@ -16,9 +16,10 @@ import { ResponsiveDialog } from "@/components/approvals/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { BusyLabel, busyProps } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
+import { Input, useShake } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Textarea } from "@/components/ui/textarea";
-import { dueTone, erasureCalendars, erasureCounts, erasureFailures, useDecideDsr, useDsrQueue, type Dsr, type QueueFilter } from "@/lib/api/kvkk";
+import { dueTone, eraseWordOk, erasureCalendars, erasureCounts, erasureFailures, useDecideDsr, useDsrQueue, type Dsr, type QueueFilter } from "@/lib/api/kvkk";
 import { errorText, wave1Error } from "@/lib/api/wave1";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
@@ -30,7 +31,7 @@ const FILTERS = ["open", "done", "refused", "all"] as const;
 type Filter = (typeof FILTERS)[number];
 const STATUS_PARAM: Record<Filter, QueueFilter> = { open: "open", done: "DONE", refused: "REFUSED", all: "all" };
 
-/** erasure count keys the backend returns → words; anything else shows the table name */
+/** erasure count keys the backend returns → words (#235); a key without one reads "başka kayıt", never a table name */
 const COUNT_KEYS: Record<string, MessageKey> = {
   bookings_cancelled: "kvkk.dsr.count.bookings_cancelled",
   bookings_anonymised: "kvkk.dsr.count.bookings_anonymised",
@@ -47,6 +48,27 @@ const COUNT_KEYS: Record<string, MessageKey> = {
   audit_pseudonymised: "kvkk.dsr.count.audit_pseudonymised",
   audit_account_rows: "kvkk.dsr.count.audit_account_rows",
   audit_booking_rows: "kvkk.dsr.count.audit_booking_rows",
+  known_devices: "kvkk.dsr.count.known_devices",
+  channel_deliveries: "kvkk.dsr.count.channel_deliveries",
+  channel_link_codes: "kvkk.dsr.count.channel_link_codes",
+  sso_invites: "kvkk.dsr.count.sso_invites",
+  sso_auth_states: "kvkk.dsr.count.sso_auth_states",
+  oauth_states: "kvkk.dsr.count.oauth_states",
+  password_reset_tokens: "kvkk.dsr.count.password_reset_tokens",
+  multi_bookings: "kvkk.dsr.count.multi_bookings",
+  booking_waits: "kvkk.dsr.count.booking_waits",
+  settings: "kvkk.dsr.count.settings",
+  notice_acks: "kvkk.dsr.count.notice_acks",
+  user_departments: "kvkk.dsr.count.user_departments",
+  approver_scopes: "kvkk.dsr.count.approver_scopes",
+  user_constraints: "kvkk.dsr.count.user_constraints",
+  room_acl: "kvkk.dsr.count.room_acl",
+  welcome_progress: "kvkk.dsr.count.welcome_progress",
+  helper: "kvkk.dsr.count.helper",
+  helper_file_stages: "kvkk.dsr.count.helper_file_stages",
+  sign_in_security: "kvkk.dsr.count.sign_in_security",
+  profile_photo: "kvkk.dsr.count.profile_photo",
+  learning_user: "kvkk.dsr.count.learning_user",
 };
 
 export function DsrQueue() {
@@ -57,27 +79,47 @@ export function DsrQueue() {
   const when = useDateTime();
   const [acting, setActing] = useState<{ r: Dsr; refuse: boolean } | null>(null);
   const [text, setText] = useState("");
+  // #234: an erasure cannot be undone, so it needs the typed word (the server checks it too: `confirm_word`)
+  const [word, setWord] = useState("");
+  const [wordRefused, setWordRefused] = useState(false);
+  const { ref: wordRef, shake } = useShake<HTMLInputElement>();
+  const needsWord = !!acting && acting.r.kind === "erase" && !acting.refuse;
+  const wordOk = !needsWord || eraseWordOk(word);
+  const wordWrong = needsWord && (wordRefused || (word.trim().length > 0 && !wordOk));
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Dsr | null>(null);
   const rows = q.data ?? [];
 
   const start = (r: Dsr, refuse: boolean) => {
     setText("");
+    setWord("");
+    setWordRefused(false);
     setError(null);
     setActing({ r, refuse });
   };
   const submit = () => {
     if (!acting) return;
     if (acting.refuse && text.trim().length < 3) return setError(t("kvkk.dsr.reasonRequired"));
+    if (!wordOk) {
+      setWordRefused(true);
+      shake();
+      return wordRef.current?.focus();
+    }
     decide.mutate(
-      { id: acting.r.id, refuse: acting.refuse, text: text.trim() || null },
+      { id: acting.r.id, refuse: acting.refuse, text: text.trim() || null, confirmWord: needsWord ? word.trim() : null },
       {
         onSuccess: (res) => {
           setActing(null);
           setDone(res.kind === "erase" && res.status === "DONE" ? res : null);
           toast.success(acting.refuse ? t("kvkk.dsr.refused") : t("kvkk.dsr.completed"));
         },
-        onError: (e) => setError(errorText(wave1Error(e), locale)),
+        onError: (e) => {
+          const err = wave1Error(e);
+          if (err.data.code !== "erase_word_mismatch") return setError(errorText(err, locale));
+          setWordRefused(true);
+          shake();
+          wordRef.current?.focus();
+        },
       },
     );
   };
@@ -146,7 +188,7 @@ export function DsrQueue() {
             <Button variant="ghost" onClick={() => setActing(null)} disabled={decide.isPending}>
               {t("crbs.common.cancel")}
             </Button>
-            <Button variant={acting?.r.kind === "erase" && !acting.refuse ? "destructive" : "default"} onClick={submit} {...busyProps(decide.isPending)} data-testid="dsr-confirm">
+            <Button variant={acting?.r.kind === "erase" && !acting.refuse ? "destructive" : "default"} onClick={submit} {...busyProps(decide.isPending, !wordOk)} data-testid="dsr-confirm">
               <BusyLabel busy={decide.isPending} label={t("busy.saving")}>
                 {acting?.refuse ? t("kvkk.dsr.refuse") : acting?.r.kind === "erase" ? t("kvkk.dsr.eraseConfirm") : t("kvkk.dsr.complete")}
               </BusyLabel>
@@ -158,6 +200,37 @@ export function DsrQueue() {
         <Field label={acting?.refuse ? t("kvkk.dsr.reason") : t("kvkk.dsr.note")} htmlFor="dsr-text" hint={acting?.refuse ? t("kvkk.dsr.reasonHint") : t("kvkk.dsr.noteHint")}>
           <Textarea id="dsr-text" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} data-testid="dsr-text" />
         </Field>
+        {needsWord ? (
+          <Field label={t("kvkk.dsr.typeWord")} htmlFor="dsr-word">
+            <Input
+              id="dsr-word"
+              ref={wordRef}
+              className="t-input"
+              value={word}
+              onChange={(e) => {
+                setWord(e.target.value);
+                setWordRefused(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                submit();
+              }}
+              autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-invalid={wordWrong || undefined}
+              aria-describedby={wordWrong ? "dsr-word-error" : undefined}
+              data-testid="dsr-word"
+            />
+            {wordWrong ? (
+              <p id="dsr-word-error" role="status" className="type-footnote text-status-infeasible-fg" data-testid="dsr-word-error">
+                {t("kvkk.dsr.wrongWord")}
+              </p>
+            ) : null}
+          </Field>
+        ) : null}
         {error ? <Alert tone="error" testId="dsr-error">{error}</Alert> : null}
       </ResponsiveDialog>
     </div>
@@ -195,7 +268,7 @@ function ErasureResult({ r, onClose }: { r: Dsr; onClose: () => void }) {
           <ul className="mt-1 grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
             {counts.map((c) => (
               <li key={c.key}>
-                <span className="font-semibold tabular-nums">{c.n}</span> {COUNT_KEYS[c.key] ? t(COUNT_KEYS[c.key]!) : <span className="font-mono">{c.key}</span>}
+                <span className="font-semibold tabular-nums">{c.n}</span> {t(COUNT_KEYS[c.key] ?? "kvkk.dsr.count.other")}
               </li>
             ))}
           </ul>

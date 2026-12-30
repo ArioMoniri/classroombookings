@@ -77,7 +77,7 @@ export function KioskFrame({ title, subtitle, back, today, date, onDate, updated
     if (next < win.min || next > win.max) return;
     onDate(next === today ? null : next);
   };
-  const updated = updatedAt ? new Intl.DateTimeFormat(intlLocale(locale), { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }).format(new Date(updatedAt)) : null;
+  const updated = updatedAt ? new Intl.DateTimeFormat(intlLocale(locale), { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }).format(updatedAt) : null;
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[1800px] flex-col gap-5 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pr-[max(2rem,env(safe-area-inset-right))] sm:pl-[max(2rem,env(safe-area-inset-left))] sm:pt-6" data-testid="kiosk">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

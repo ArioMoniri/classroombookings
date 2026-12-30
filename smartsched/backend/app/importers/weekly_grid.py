@@ -24,6 +24,7 @@ from app.importers.report import ImportReport
 from app.importers.settings import importer_settings
 from app.models import Assignment, Block, ScheduleRun, Week
 from app.services.assignment_links import relink_assignments
+from app.services.board_requests import is_partner
 from app.services.planner_check import store_check
 from app.services.term_weeks import add_missing_weeks
 from app.services.week_snapshots import remember_imported_week
@@ -634,7 +635,9 @@ async def import_weekly_grid(
                 report.updated["blocks"] += 1
         report.rows_imported += 1
     for skey, a in existing_assign.items():
-        if skey and skey not in seen and not a.archived:
+        if is_partner(a):  # not a cell: written again from its cell by the linking pass below
+            a.archived = True
+        elif skey and skey not in seen and not a.archived:
             a.archived = True
             report.updated["assignments_archived"] += 1
     for skey, b in existing_blocks.items():
@@ -657,7 +660,8 @@ async def import_weekly_grid(
     await cat.finalize_rooms(lecture_side=not exam_workbook)
     await session.flush()
     for run in runs.values():
-        await store_check(session, run)
+        if run.kind != "COURSE" or not linked:  # ``relink_assignments`` stored the check of a linked board
+            await store_check(session, run)
     report.extra.update(
         missing_weeks=missing_weeks,
         carried_forward_weeks=carried,

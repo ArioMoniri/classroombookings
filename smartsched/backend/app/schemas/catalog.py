@@ -159,6 +159,9 @@ class BuildingOut(ORMModel):
 class RoomIn(BaseModel):
     #: M-46: a code of an unknown block creates that building too, only once the person has said so
     create_building: bool = False
+    #: the group the room will be filed into: "A Blok" also decides the building, whatever letter the code starts
+    #: with (#288). Only the building is taken from it; ``PUT /room-admin/rooms/{id}`` sets the group itself.
+    room_group_id: int | None = None
     code: str
     display_name: str | None = None
     building_id: int | None = None
@@ -188,6 +191,8 @@ class RoomUpdate(BaseModel):
 class RoomOut(ORMModel):
     id: int
     building_id: int | None
+    #: the block every view names (#288): the room's building, or the first letter of the code without one
+    building_code: str | None = None
     code: str
     display_name: str
     floor: str | None

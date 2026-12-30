@@ -37,7 +37,7 @@ import { STEPS, newPayload, parseStep, stepState, type Payload, type Step } from
 import { serverDate } from "@/lib/server-time";
 
 function relTime(at: string, locale: string): string {
-  const s = Math.round((Date.now() - new Date(at).getTime()) / 1000);
+  const s = Math.round((Date.now() - serverDate(at).getTime()) / 1000);
   const rtf = new Intl.RelativeTimeFormat(locale === "tr" ? "tr" : "en", { numeric: "auto" });
   return s < 60 ? rtf.format(0, "minute") : s < 3600 ? rtf.format(-Math.round(s / 60), "minute") : s < 86_400 ? rtf.format(-Math.round(s / 3600), "hour") : rtf.format(-Math.round(s / 86_400), "day");
 }

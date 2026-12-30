@@ -171,7 +171,7 @@ test("1. admin desktop: stub provider synced, tested, routed; metered call, refu
   await admin.dispose();
 
   await page.getByTestId("ai-tab-usage").click();
-  await expect(page.getByTestId("ai-kpi-tokens")).not.toContainText(/^Token0$/);
+  await expect(page.getByTestId("ai-kpi-tokens")).not.toContainText(/^Yapay zekâ birimi0$/);
   await expect(page.getByTestId("ai-users")).toContainText(ADMIN_EMAIL);
   // CH-05: the daily chart is a ChartCard; with < 3 days it shows the numbers and the table at once (no toggle)
   const toggle = page.getByTestId("chart-table-toggle-ai-daily-tokens");

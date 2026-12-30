@@ -150,10 +150,15 @@ def permission_text(name: str) -> dict[str, str]:
     return {"tr": PERMISSION_TR.get(name, name), "en": PERMISSION_EN.get(name, name)}
 
 
-def permission_list(names: Iterable[str]) -> dict[str, str]:
-    """Several permissions as one ``{"tr", "en"}`` text (refusals that name what is missing)."""
+def permission_list(names: Iterable[str], limit: int | None = None) -> dict[str, str]:
+    """Several permissions as one ``{"tr", "en"}`` text (refusals that name what is missing); ``limit``: the first
+    ones and how many more there are (a role such as Administrator lacks forty)."""
     items = [permission_text(n) for n in sorted(names)]
-    return {"tr": ", ".join(i["tr"] for i in items), "en": ", ".join(i["en"] for i in items)}
+    shown = items[:limit]
+    out = {"tr": ", ".join(i["tr"] for i in shown), "en": ", ".join(i["en"] for i in shown)}
+    if rest := len(items) - len(shown):
+        out = {"tr": f"{out['tr']} ve {rest} izin daha", "en": f"{out['en']} and {rest} more"}
+    return out
 
 
 GROUP_ORDER = (

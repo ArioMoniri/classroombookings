@@ -8,7 +8,7 @@
  * "dot + word" and sign-in method columns, "Kendi kaydı" filter, "Sonraki Microsoft girişinde bağla", the
  * break-glass warning, the edit dialog's identities section and the instructor link.
  */
-import { Copy, Mail, MoreHorizontal, Pencil, ShieldQuestion, Trash2, Upload, UserPlus } from "lucide-react";
+import { Copy, Mail, MoreHorizontal, Pencil, ShieldQuestion, Trash2, Upload, UserCheck, UserPlus, UserX } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -64,6 +64,8 @@ import { ScopePicker, scopeLabel, useScopeLookups } from "@/components/approvals
 import type { Scope } from "@/lib/api/wave1";
 
 const PAGE = 25;
+/** who may read the role list (`GET /roles`): also a user administrator without the right to edit roles (#285) */
+const ROLE_READERS = ["setup.roles", "setup.users"];
 const SEEDED = [
   { code: "ADMIN", key: "crbs.users.roleAdmin" },
   { code: "PLANNER", key: "crbs.users.rolePlanner" },
@@ -75,7 +77,7 @@ const SEEDED = [
 const TOUCH_CHIP = "pointer-coarse:h-9 relative after:absolute after:inset-x-0 after:-inset-y-1";
 
 export function UsersAdmin() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { can, perms, userId } = usePermissions();
   // ?role=<id> (the role editor's "all users" link), ?department=<id> and ?q= preset the filters
   const params = useSearchParams();
@@ -141,7 +143,7 @@ export function UsersAdmin() {
   };
   const visible = users.data?.items ?? [];
   const privileged = (u: AdminUser) => u.role === "ADMIN" || isPrivilegedRole(roles.data?.find((r) => r.id === u.role_id)) || (u.approves_for?.length ?? 0) > 0;
-  const roles = useRoles(can("setup.roles"));
+  const roles = useRoles(can(ROLE_READERS));
   const departments = useDepartments();
   const [editing, setEditing] = useState<AdminUser | "new" | null>(null);
   useEffect(() => {
@@ -167,6 +169,19 @@ export function UsersAdmin() {
   const toastError = useErrorToast();
   const reset = useCrbsMutation((u: AdminUser) => crbs.users.resetToken(u.id));
   const del = useCrbsMutation((u: AdminUser) => crbs.users.remove(u.id), [["crbs", "users"]]);
+  const [disabling, setDisabling] = useState<AdminUser | null>(null);
+  const active = useCrbsMutation((v: { id: number; on: boolean }) => crbs.users.update(v.id, { is_active: v.on }), [["crbs", "users"]]);
+  const setActive = (u: AdminUser, on: boolean) =>
+    active.mutate(
+      { id: u.id, on },
+      {
+        onSuccess: () => {
+          toast.success(t(on ? "crbs.users.enabledDone" : "crbs.users.disabledDone", { name: u.displayname || u.username || u.email || "" }));
+          setDisabling(null);
+        },
+        onError: (e) => toast.error(bookingErrorMessage(crbsError(e), t, { locale })),
+      },
+    );
   const total = users.data?.total ?? 0;
   const manageable = (u: AdminUser) => canManageAccount(perms, userId, { id: u.id, role: u.role, role_permissions: roles.data?.find((r) => r.id === u.role_id)?.permissions });
   const fmt = useBookingFormat();
@@ -411,7 +426,7 @@ export function UsersAdmin() {
                 {usersAdmin && idStatus.data ? <TableHead className="hidden sm:table-cell">{t("sso.users.statusColumn")}</TableHead> : null}
                 <TableHead className="hidden xl:table-cell">{t("crbs.users.department")}</TableHead>
                 <TableHead className="hidden lg:table-cell">{t("crbs.users.lastLogin")}</TableHead>
-                <TableHead className="w-10 pr-4">
+                <TableHead pin="end" className="w-10 pr-4">
                   <span className="sr-only">{t("crbs.common.actions")}</span>
                 </TableHead>
               </TableRow>
@@ -478,7 +493,7 @@ export function UsersAdmin() {
                   ) : null}
                   <TableCell className="hidden text-label-2 xl:table-cell">{u.department_name ?? "—"}</TableCell>
                   <TableCell className="hidden text-label-2 tabular-nums lg:table-cell">{dt(u.last_login_at)}</TableCell>
-                  <TableCell className="pr-4 text-right">
+                  <TableCell pin="end" className="pr-4 text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="pointer-coarse:size-(--control-h-md)" aria-label={t("crbs.users.actionsFor", { name: u.username ?? u.email ?? "" })} />}>
                         <MoreHorizontal />
@@ -496,6 +511,13 @@ export function UsersAdmin() {
                         </DropdownMenuItem>
                         {usersAdmin ? <IdentityMenuItems user={u} s={statusOf(u)} invite={inviteOf.get(u.id)} canManage={manageable(u)} msEnabled={msEnabled} onBind={setBinding} onRevoke={(invite, kind) => setRevoking({ invite, kind })} /> : null}
                         {usersAdmin && manageable(u) ? security.menuItems(secUser(u)) : null}
+                        {/* #291: one step instead of Düzenle > Gelişmiş > switch > Kaydet; disabling asks, enabling does not */}
+                        {userId !== u.id ? (
+                          <DropdownMenuItem disabled={!manageable(u) || active.isPending} onClick={() => (u.is_active ? setDisabling(u) : setActive(u, true))} data-testid={`user-active-${u.id}`}>
+                            {u.is_active ? <UserX aria-hidden /> : <UserCheck aria-hidden />}
+                            {t(u.is_active ? "crbs.users.disable" : "crbs.users.enable")}
+                          </DropdownMenuItem>
+                        ) : null}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem variant="destructive" disabled={!manageable(u)} onClick={() => setDeleting(u)}>
                           <Trash2 aria-hidden />
@@ -538,14 +560,23 @@ export function UsersAdmin() {
         user={editing}
         prefill={handover}
         onClose={() => setEditing(null)}
-        canListRoles={can("setup.roles")}
+        canListRoles={can(ROLE_READERS)}
         identityFor={(u) => (usersAdmin ? { s: statusOf(u), invite: inviteOf.get(u.id), msEnabled, onBind: () => (setEditing(null), setBinding(u)), security: manageable(u) ? security.block(secUser(u)) : null } : null)}
       />
       {security.dialogs}
-      <InviteSheet open={inviteOpen} onOpenChange={setInviteOpen} auth={auth} canListRoles={can("setup.roles")} prefill={handover} local={!msEnabled} />
+      <InviteSheet open={inviteOpen} onOpenChange={setInviteOpen} auth={auth} canListRoles={can(ROLE_READERS)} prefill={handover} local={!msEnabled} />
       <BindDialog key={binding?.id ?? "none"} user={binding} privileged={!!binding && privileged(binding)} onClose={() => setBinding(null)} />
       <RevokeDialog value={revoking} onClose={() => setRevoking(null)} />
-      <ImportDialog open={importOpen} onOpenChange={setImportOpen} canListRoles={can("setup.roles")} />
+      <ImportDialog open={importOpen} onOpenChange={setImportOpen} canListRoles={can(ROLE_READERS)} />
+      <ConfirmDialog
+        open={!!disabling}
+        onOpenChange={(o) => !o && setDisabling(null)}
+        title={t("crbs.users.disableTitle", { name: disabling?.displayname || disabling?.username || disabling?.email || "" })}
+        description={t("crbs.users.disableBody")}
+        confirmLabel={t("crbs.users.disable")}
+        busy={active.isPending}
+        onConfirm={() => disabling && setActive(disabling, false)}
+      />
       <TokenDialog value={token} onClose={() => setToken(null)} />
       <ConfirmDialog
         open={!!deleting}
@@ -572,9 +603,9 @@ export function UsersAdmin() {
 
 /**
  * Role picker for user create/edit and the CSV default role. No escalation (backend rule): a role whose
- * permissions are not all held by the current user is disabled, with what is missing. Without setup.roles
- * the role list is not readable, so only the seeded codes are offered and only Administrator is known to be
- * out of reach; the backend's 403 explains anything else.
+ * permissions are not all held by the current user is disabled, with what is missing (#285: also for a user
+ * administrator without setup.roles). Only when the role list cannot be read are the seeded codes offered; the
+ * backend's 403 explains the rest.
  */
 function RoleSelect({ value, onChange, canListRoles, id, error }: { value: string; onChange: (v: string) => void; canListRoles: boolean; id?: string; error?: string | null }) {
   const { t } = useI18n();
@@ -582,7 +613,9 @@ function RoleSelect({ value, onChange, canListRoles, id, error }: { value: strin
   const roles = useRoles(canListRoles);
   const options = roles.data
     ? roles.data.map((r) => ({ value: `id:${r.id}`, label: roleLabel(t, r), check: roleGrantCheck(perms, r) }))
-    : SEEDED.map((r) => ({ value: `code:${r.code}`, label: t(r.key as MessageKey), check: roleGrantCheck(perms, { code: r.code }) }));
+    : roles.isLoading
+      ? []
+      : SEEDED.map((r) => ({ value: `code:${r.code}`, label: t(r.key as MessageKey), check: roleGrantCheck(perms, { code: r.code }) }));
   const anyDisabled = options.some((o) => !o.check.allowed);
   // T-R2-32 (R2-M-20, F-11 S01): a missing role is said next to the field, read with it (aria-describedby), not only
   // in the form's alert
@@ -670,7 +703,7 @@ function UserForm({ user, onClose, canListRoles, identity, prefill = null }: { u
   // the hand-over's role once the role list is known, only one this admin may grant (RoleSelect's rule)
   const prefillRoles = useRoles(canListRoles && !!prefill?.role);
   const [rolePrefilled, setRolePrefilled] = useState(!prefill?.role);
-  if (!rolePrefilled && (!canListRoles || prefillRoles.data)) {
+  if (!rolePrefilled && !prefillRoles.isLoading) {
     setRolePrefilled(true);
     const v = roleValueFor(prefill?.role ?? "", prefillRoles.data);
     const r = v.startsWith("id:") ? prefillRoles.data?.find((x) => `id:${x.id}` === v) : v ? { code: v.slice(5) } : null;
@@ -809,6 +842,11 @@ function UserForm({ user, onClose, canListRoles, identity, prefill = null }: { u
             </label>
           </div>
         </details>
+        {!user && !f.password ? (
+          <p className="type-footnote text-label-2" data-testid="user-no-way-in">
+            {t("crbs.users.noWayIn")}
+          </p>
+        ) : null}
         {canDesignate ? (
           <details className="group rounded-xl bg-fill-3 px-3 py-2" open={approves.length > 0 || undefined} data-testid="user-approves-for">
             <summary className="cursor-pointer list-none type-callout font-medium text-label-1 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:flex-col pointer-coarse:justify-center">

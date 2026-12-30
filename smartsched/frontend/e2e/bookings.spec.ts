@@ -24,7 +24,7 @@ const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http
 const SEED_ADMIN = { email: process.env.E2E_ADMIN_EMAIL ?? "admin@smartsched.local", password: process.env.E2E_ADMIN_PASSWORD ?? "Admin-2026!" };
 const TERM_CODE = process.env.E2E_TERM_CODE ?? "2026-BAHAR";
 const STAMP = Date.now().toString(36);
-const ADMIN = { username: `e2e.yonetici.${STAMP}`, email: `e2e.yonetici.${STAMP}@uni.edu.tr`, password: "Yonetici-2026!" };
+const ADMIN = { username: `e2e.yonetici.${STAMP}`, email: `e2e.yonetici.${STAMP}@uni.edu.tr`, password: "Mavi-Kapi-2026!" };
 const TEACHER = { username: `e2e.hoca.${STAMP}`, email: `e2e.hoca.${STAMP}@uni.edu.tr`, first: "Elif", last: "Şahin", password: "Ogretmen-2026!" };
 const MONDAY = "2026-02-16";
 const THURSDAY = "2026-02-19";
@@ -405,23 +405,26 @@ test("14. no escalation: a role manager without planning rights cannot grant, ed
   const roleName = `E2E Rol yöneticisi ${STAMP}`;
   const own = ["setup.roles", "setup.users", "room.view", "book_single.create"];
   const role = await api<{ id: number }>("POST", "/roles", { name: roleName, permissions: own });
-  const mgr = { username: `e2e.rolyon.${STAMP}`, password: "Rolyonetici-2026!" };
+  const mgr = { username: `e2e.rolyon.${STAMP}`, password: "Yesil-Kapi-2026!" };
   await api("POST", "/users", { username: mgr.username, email: `${mgr.username}@uni.edu.tr`, role_id: role.id, password: mgr.password });
   const roles = await api<{ id: number; code: string | null; name: string; permissions: string[] }[]>("GET", "/roles");
   const planner = roles.find((r) => r.code === "PLANNER")!;
   const plannerMissing = planner.permissions.filter((p) => !own.includes(p)).sort();
 
-  // the backend refuses with the missing permissions in the detail
+  // the backend refuses and says which permissions are missing
   const mgrToken = await loginToken(mgr.username, mgr.password);
   const refused = await ctx.api.fetch(`${API}/roles/${planner.id}`, { method: "PUT", data: { description: "x" }, headers: { Authorization: `Bearer ${mgrToken}` } });
   expect(refused.status()).toBe(403);
-  expect(await refused.text()).toContain(plannerMissing[0]!);
+  const tr = JSON.parse(fs.readFileSync("messages/tr.json", "utf-8")) as { crbs: { perm: Record<string, string> }; approvals?: { perm?: Record<string, string> } };
+  const permLabel = (name: string) => tr.crbs.perm[name.replace(".", "_")] ?? tr.approvals?.perm?.[name.replace(".", "_")] ?? name;
+  // in words, never by the code (#285)
+  const why = ((await refused.json()) as { message_tr: string }).message_tr;
+  expect(why).toContain("sizde olmayan izinler gerekiyor");
+  expect(why).not.toContain(plannerMissing[0]!);
 
   await uiLogin(page, mgr.username, mgr.password);
   // role editor: Planner is read-only (names what is missing), cannot be deleted. The built-in role reads as
   // "Planlamacı" (roleLabel, T-R1-30 / T-R1-06) and the missing permissions as their Turkish labels (T-R1-33)
-  const tr = JSON.parse(fs.readFileSync("messages/tr.json", "utf-8")) as { crbs: { perm: Record<string, string> }; approvals?: { perm?: Record<string, string> } };
-  const permLabel = (name: string) => tr.crbs.perm[name.replace(".", "_")] ?? tr.approvals?.perm?.[name.replace(".", "_")] ?? name;
   await page.goto("/admin/roles");
   await page.getByRole("button", { name: /^Planlamacı/ }).click();
   const editor = page.getByTestId("role-editor");

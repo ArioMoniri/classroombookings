@@ -86,6 +86,7 @@ vi.mock("@/lib/api/client", async (orig) => {
   };
 });
 
+import { SETTINGS_INDEX } from "@/components/settings/settings-index";
 import { IntegrationsGallery } from "./integrations-gallery";
 
 function c(key: string, name: string, status: string, extra: Record<string, unknown> = {}) {
@@ -107,6 +108,7 @@ function status() {
         cards: [
           c("calendar.google", "Google Takvim", state.calendarOn ? "connected" : "disabled", { enabled: state.calendarOn, changed_by: "Mehmet Kaya", changed_at: "2026-10-17T16:40:00Z", toggle: { method: "PUT", path: "/calendar/admin/settings", field: "calendar_sync_enabled", enable_in_setup: true } }),
           c("calendar.microsoft", "Microsoft 365 takvimi", "not_configured"),
+          c("calendar.public", "Herkese açık günlük görünüm", "disabled", { enabled: false, toggle: { method: "PUT", path: "/public-schedule/admin/settings", field: "enabled", enable_in_setup: true } }),
         ],
       },
       { key: "channels", label_tr: "Kanallar", label_en: "Channels", cards: [c("channels.telegram", "Telegram", "connected", { enabled: true, toggle: { method: "PUT", path: "/channels/admin/telegram", field: "enabled", enable_in_setup: true } })] },
@@ -195,8 +197,8 @@ describe("IntegrationsGallery", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("Telegram kapatılsın mı?");
     expect(state.calls.some((x) => x.method === "PUT")).toBe(false);
-    // the dialog's own ✕ (rendered last) is also named "Kapat"; the destructive action comes first
-    await user.click(within(dialog).getAllByRole("button", { name: "Kapat" })[0]);
+    // the dialog's own ✕ is "Kapat" and cancels, so the action has a name of its own
+    await user.click(within(dialog).getByRole("button", { name: "Bağlantıyı kapat" }));
     await waitFor(() => expect(state.calls).toContainEqual({ path: "/channels/admin/telegram", method: "PUT", body: { enabled: false } }));
     expect(toast.success).toHaveBeenCalledWith("Telegram kapatıldı");
     await waitFor(() => expect(within(tg).getByTestId("connector-primary")).toHaveFocus());
@@ -208,6 +210,7 @@ describe("IntegrationsGallery", () => {
     const sheet = await screen.findByTestId("setup-sheet");
     expect(within(sheet).getByTestId("embed-calendar-sync")).toBeInTheDocument();
     expect(within(sheet).getByTestId("embed-calendar-push")).toBeInTheDocument();
+    expect(within(sheet).queryByTestId("embed-public-schedule")).toBeNull(); // #238: it has its own card
     // Bitti closes the sheet and focus returns to the card
     await user.click(within(sheet).getByTestId("setup-done"));
     expect(state.url).toBe("");
@@ -223,6 +226,20 @@ describe("IntegrationsGallery", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("Takvim eşitleme kapatılsın mı?");
     expect(within(dialog).getByTestId("embed-off-text")).toBeInTheDocument();
+  });
+
+  it("#238: the public day view has its own card, and its sheet shows only that panel", async () => {
+    const user = userEvent.setup();
+    renderIt();
+    const card = await screen.findByTestId("connector-calendar.public");
+    expect(card).toHaveTextContent("Herkese açık günlük görünüm");
+    expect(within(card).getByTestId("connector-status")).toHaveTextContent("Kapalı");
+    await user.click(within(card).getByTestId("connector-primary"));
+    const sheet = await screen.findByTestId("setup-sheet");
+    expect(state.url).toBe("setup=calendar.public");
+    expect(within(sheet).getByTestId("embed-public-schedule")).toBeInTheDocument();
+    expect(within(sheet).queryByTestId("embed-calendar-sync")).toBeNull();
+    expect(SETTINGS_INDEX.find((e) => e.id === "public-schedule")?.query).toBe("area=calendar&setup=calendar.public");
   });
 
   it("planning admins see the same cards read-only (no switches, Yalnız görüntüleme)", async () => {

@@ -51,7 +51,7 @@ export function cardName(card: Pick<ConnectorCard, "name_tr" | "name_en">, local
   return locale === "tr" ? card.name_tr : card.name_en;
 }
 
-/** A card managed on another screen (only /admin/ai today) opens it instead of the setup sheet. */
+/** A card managed on another screen (/admin/ai, LDAP in /settings) opens it instead of the setup sheet. */
 export function isExternal(card: Pick<ConnectorCard, "setup_href">): boolean {
   return !card.setup_href.startsWith("/admin/integrations");
 }
@@ -159,7 +159,7 @@ export const ConnectorCardView = forwardRef<HTMLButtonElement, Props>(function C
             size="md"
             variant={action === "setup" ? "default" : "outline"}
             onClick={() => onPrimary(card)}
-            aria-label={action === "open" ? t("integrations.card.openFor", { name, screen: t("integrations.screen.ai") }) : t(action === "setup" ? "integrations.card.setupFor" : "integrations.card.editFor", { name })}
+            aria-label={action === "open" ? t("integrations.card.openFor", { name, screen: t(card.setup_href.startsWith("/admin/ai") ? "integrations.screen.ai" : "integrations.screen.settings") }) : t(action === "setup" ? "integrations.card.setupFor" : "integrations.card.editFor", { name })}
             className="pointer-coarse:min-h-11"
             data-testid="connector-primary"
           >

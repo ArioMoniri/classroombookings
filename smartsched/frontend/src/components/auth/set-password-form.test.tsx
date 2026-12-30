@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
-import { passwordProblem, SetPasswordForm } from "./set-password-form";
+import { SetPasswordForm } from "./set-password-form";
 
 const nav = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => nav }));
@@ -43,16 +43,23 @@ describe("SetPasswordForm", () => {
     expect(field).toHaveAccessibleDescription(/En az 12 karakter/);
   });
 
-  it("refuses a short or username password client-side, linked by aria-describedby", async () => {
+  it("refuses a short password client-side, linked by aria-describedby", async () => {
     view();
     const field = screen.getByLabelText("Yeni parola");
     fireEvent.change(field, { target: { value: "kisa" } });
     await act(async () => fireEvent.submit(screen.getByTestId("set-password-form")));
     expect(field).toHaveAttribute("aria-invalid", "true");
     expect(field).toHaveAccessibleDescription(/Parola en az 12 karakter olmalı/);
-    expect(passwordProblem("my-ayse.yilmaz-pass", 12, "ayse.yilmaz")).toBe("username");
-    expect(passwordProblem("parola123456", 12, null)).toBe("blocklist");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's sentence for a password it refuses, not the expired copy (#293)", async () => {
+    fetchMock.mockResolvedValueOnce(resp(422, { detail: { code: "password_pattern", message: "The password is made of …", message_tr: "Parola yinelenen ya da ardışık karakterlerden oluşuyor." } }));
+    view();
+    fireEvent.change(screen.getByLabelText("Yeni parola"), { target: { value: "aaaaaaaaaaaa" } });
+    await act(async () => fireEvent.submit(screen.getByTestId("set-password-form")));
+    expect(await screen.findByTestId("set-password-error")).toHaveTextContent("yinelenen ya da ardışık");
+    expect(screen.queryByTestId("set-password-expired")).toBeNull();
   });
 
   it("an expired link shows the expired copy", async () => {

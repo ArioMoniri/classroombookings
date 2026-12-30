@@ -20,8 +20,9 @@ for (const [device, size] of [["desktop", { width: 1440, height: 900 }], ["phone
       const weeks = await api<{ index: number; no_sheet: boolean }[]>(page, `/terms/${guz!.id}/weeks`);
       expect(weeks.map((w) => w.index)).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
       expect(weeks.filter((w) => !w.no_sheet).map((w) => w.index)).toEqual([1, 2]);
-      const runs = await api<{ id: number; params: { source?: string } }[]>(page, `/runs?term_id=${guz!.id}&kind=COURSE`);
-      const board = runs.find((r) => r.params?.source);
+      const runs = await api<{ id: number; parent_run_id: number | null; params: { source?: string } }[]>(page, `/runs?term_id=${guz!.id}&kind=COURSE`);
+      // the uploaded board itself: a re-solve of it (moderation specs make one) has a parent and classes in every week
+      const board = runs.find((r) => r.params?.source === "GRID_IMPORT" && !r.parent_run_id);
       test.skip(!board, "no imported Güz board");
 
       await page.goto(`/timetable?run=${board!.id}&week=3`);

@@ -2040,11 +2040,12 @@ async def create_invite(db: AsyncSession, actor: User, body: dict[str, Any]) -> 
         )
     role = await _resolve_role(db, body.get("role_id"), body.get("role"), prov)
     if not await may_grant_role(db, actor, role):
+        label = role_label(role) or {"tr": role.name, "en": role.name}
         raise SsoAdminError(
             403,
             "no_escalation",
-            f"granting the role {role.name!r} requires permissions you do not hold",
-            f"{role.name!r} rolünü vermek için sahip olmadığınız izinler gerekir",
+            f"You cannot give the role {label['en']}: it holds permissions you do not have.",
+            f"{label['tr']} rolünü veremezsiniz: sizde olmayan izinler içeriyor.",
         )
     dept = body.get("department_id")
     if dept is not None and await db.get(Program, dept) is None:
@@ -2201,6 +2202,7 @@ async def public_invite(db: AsyncSession, token: str) -> dict[str, Any] | None:
         "start_url": f"/api/v1/auth/sso/{inv.provider}/start" if prov is not None else None,
         "inviter_name": audit.user_label(inviter),
         "role_name": role.name if role is not None else None,
+        "role_label": role_label(role),  # #294: "Öğretim elemanı", not the stored "Teacher"
         "invited_masked": mask_email(inv.email),
         "login_hint": inv.email,
         "days_left": max(0, left.days + (1 if left.seconds else 0)),

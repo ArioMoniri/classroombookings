@@ -22,6 +22,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { authSecurity, mfaErrorCode, mfaErrorText, type MfaStatus, type PasskeyRow } from "@/lib/api/auth-security";
 import { useI18n } from "@/lib/i18n/provider";
+import { behindModal } from "@/lib/behind-modal";
 import { defaultPasskeyName } from "./aaguid";
 import { relative, shortDate } from "./format";
 import { SecurityRow } from "./mfa-row";
@@ -37,9 +38,15 @@ export function PasskeysRow({ status, org, onChanged }: { status: MfaStatus; org
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fresh, setFresh] = useState<number | null>(null);
-  const [codes, setCodes] = useState<string[] | null>(null);
+  const [codes, setCodes] = useState<{ list: string[]; passkey: number } | null>(null);
   const [removing, setRemoving] = useState<PasskeyRow | null>(null);
   const list = status.passkeys;
+  // once the dialog has given the focus back, the new row's name field takes it
+  const closeCodes = () => {
+    if (codes) setFresh(codes.passkey);
+    setCodes(null);
+    focusAfter(['[data-testid="passkey-rename-input"]', '[data-testid="passkey-add"]']);
+  };
   const isLastFactor = list.length === 1 && !status.totp.enabled;
   // the menu that opened the dialog goes with its row: next row's menu, else the one before, else the add button (#230)
   const afterRemoval = (id: number) => {
@@ -62,8 +69,10 @@ export function PasskeysRow({ status, org, onChanged }: { status: MfaStatus; org
       const made = await createPasskey(o.options);
       const out = await authSecurity.registerVerify(o.challenge_token ?? "", made.credential, defaultPasskeyName(made.aaguid, locale));
       toast.success(t("auth.security.passkeyAdded"));
-      setFresh(out.passkey.id);
-      if (out.recovery_codes?.length) setCodes(out.recovery_codes);
+      // the new row asks for its name and takes the focus: after the codes when there are codes, not behind them (#299)
+      const first = out.recovery_codes?.length ? out.recovery_codes : null;
+      setCodes(first && { list: first, passkey: out.passkey.id });
+      setFresh(first ? null : out.passkey.id);
       onChanged();
     } catch (e) {
       if (e instanceof ReauthCancelled) return;
@@ -112,12 +121,12 @@ export function PasskeysRow({ status, org, onChanged }: { status: MfaStatus; org
         </ul>
       ) : null}
       <RemoveDialog p={removing} last={isLastFactor ? (status.required ? "required" : "optional") : null} run={run} onClose={() => setRemoving(null)} onRemoved={afterRemoval} />
-      <Dialog open={codes !== null} onOpenChange={(o) => (!o ? setCodes(null) : undefined)}>
+      <Dialog open={codes !== null} onOpenChange={(o) => (!o ? closeCodes() : undefined)}>
         <DialogContent data-testid="passkey-codes-dialog">
           <DialogHeader>
             <DialogTitle>{t("auth.setup.step3")}</DialogTitle>
           </DialogHeader>
-          {codes ? <RecoveryCodes codes={codes} org={org} account="" onFinish={() => setCodes(null)} /> : null}
+          {codes ? <RecoveryCodes codes={codes.list} org={org} account="" onFinish={closeCodes} /> : null}
         </DialogContent>
       </Dialog>
     </SecurityRow>
@@ -127,13 +136,20 @@ export function PasskeysRow({ status, org, onChanged }: { status: MfaStatus; org
 function PasskeyItem({ p, fresh, onRenamed, onRemove }: { p: PasskeyRow; fresh: boolean; onRenamed: () => void; onRemove: () => void }) {
   const { t, locale } = useI18n();
   const [editing, setEditing] = useState(fresh);
+  // the row can be there before it is asked for its name (first passkey: the codes come first)
+  const [wasFresh, setWasFresh] = useState(fresh);
+  if (fresh !== wasFresh) {
+    setWasFresh(fresh);
+    if (fresh) setEditing(true);
+  }
   const [name, setName] = useState(p.name);
   const [saving, setSaving] = useState(false);
   const menuRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const labelId = useId();
   useEffect(() => {
-    if (editing) inputRef.current?.focus();
+    const el = inputRef.current;
+    if (editing && el && !behindModal(el)) el.focus();
   }, [editing]);
 
   const close = () => {

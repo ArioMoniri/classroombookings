@@ -16,7 +16,7 @@ from app.api.deps import DB, CurrentAccess, CurrentUser, bearer, get_current_use
 from app.core.config import get_settings
 from app.core.identity import clean_email, fold_username
 from app.core.images import ImageError, sanitize_image
-from app.core.security import hash_password, revoke_tokens, verify_password
+from app.core.security import continued_token, hash_password, revoke_tokens, verify_password
 from app.importers import normalize as n
 from app.models import (
     BookingSchedule,
@@ -61,7 +61,7 @@ from app.services.bookings_settings import (
     set_user_value,
     smtp_configured,
 )
-from app.services.bookings_users import consume_reset_token, find_login_user, issue_reset_token
+from app.services.bookings_users import consume_reset_token, find_login_user, issue_reset_token, reset_code_spent
 
 router = APIRouter(prefix="/org", tags=["org"])
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
@@ -162,6 +162,10 @@ async def first_run_setup(body: SetupIn, db: DB) -> dict[str, Any]:
     failed = bookings_setup.failing(await bookings_setup.check_requirements(db, await smtp_configured(db)))
     if failed:
         raise HTTPException(409, f"requirements not met: {', '.join(failed)} (GET /org/setup/requirements)")
+    try:  # #293: the same rule as for every other password
+        _mfa.check_password_quality(body.admin_password, body.admin_email, body.admin_username, body.admin_displayname)
+    except _mfa.MfaError as exc:
+        raise exc.http() from exc
     try:
         email = clean_email(body.admin_email)
         username = fold_username(body.admin_username) if body.admin_username else None
@@ -623,17 +627,22 @@ async def put_profile(body: ProfileIn, db: DB, user: CurrentUser) -> ProfileOut:
 
 
 @auth_router.post("/change-password")
-async def change_password(body: ChangePasswordIn, db: DB, user: CurrentUser) -> dict[str, Any]:
+async def change_password(body: ChangePasswordIn, request: Request, db: DB, user: CurrentUser) -> dict[str, Any]:
     """Own password (CRBS ``Profile::save`` / ``new_password``): the current password is required unless
-    a forced change is pending; the new password must differ from the current one. Every session of the user
-    ends (``signed_out``: the caller signs in again with the new password; parity B-AUTH-11)."""
+    a forced change is pending; the new password must differ from the current one. Every token of the user ends, this
+    one included (``signed_out``; parity B-AUTH-11), and the remembered devices with them. ``session`` continues this
+    device alone, until the moment its old token would have ended (#298): it has passed its second step already, and a
+    second sign-in from the page could not (the answer to the new password was a challenge)."""
+    proven = bool(user.password_hash and body.current_password) and verify_password(
+        body.current_password or "", user.password_hash or ""
+    )
     if not user.force_password_reset or user.password_hash is None:
-        if user.password_hash and not verify_password(body.current_password or "", user.password_hash):
+        if user.password_hash and not proven:
             raise HTTPException(403, "current password is wrong")
     if user.password_hash and verify_password(body.new_password, user.password_hash):
         raise HTTPException(422, "the new password must differ from the current one")
     try:  # AU-B owner default: 12 characters, or 8 with 2FA
-        await _mfa.check_password_length(db, user, body.new_password)
+        await _mfa.check_new_password(db, user, body.new_password)
     except _mfa.MfaError as exc:
         raise exc.http() from exc
     user.password_hash = hash_password(body.new_password)
@@ -641,7 +650,12 @@ async def change_password(body: ChangePasswordIn, db: DB, user: CurrentUser) -> 
     revoke_tokens(user)  # B-AUTH-11: every session, this one included, signs in again with the new password
     await _mfa.on_password_changed(db, user)  # AU-B: remembered devices end with the old password
     await db.commit()
-    return {"ok": True, "signed_out": True}
+    token, left = continued_token(user, request.state.token_payload, proven=proven)
+    return {
+        "ok": True,
+        "signed_out": True,
+        "session": {"access_token": token, "token_type": "bearer", "expires_in": left},
+    }
 
 
 @auth_router.post("/password-reset/request", status_code=202)
@@ -683,30 +697,39 @@ async def reset_request(body: ResetRequestIn, db: DB, request: Request) -> dict[
     return {"detail": "if the account exists, instructions were sent or an administrator was notified"}
 
 
+#: #302: a code nobody was given. The same answer whatever account the caller has in mind: a code carries no name.
 _INVALID_CODE = {
     "code": "invalid_code",
-    "message": "invalid or expired code",
-    "message_en": "The code is wrong or has expired. Request a new one.",
-    "message_tr": "Kod hatalı ya da süresi dolmuş. Yenisini isteyin.",
+    "message": "invalid code",
+    "message_en": "The code is wrong. Compare it with the one you were sent, or ask for a new one.",
+    "message_tr": "Kod hatalı. Size gelen kodla karşılaştırın ya da yeni bir kod isteyin.",
+}
+#: only for someone who holds a code that was really issued, so it tells nobody else anything
+_EXPIRED_CODE = {
+    "code": "code_expired",
+    "message": "expired or used code",
+    "message_en": "This code has expired or was already used. Ask for a new one.",
+    "message_tr": "Bu kodun süresi dolmuş ya da kod daha önce kullanılmış. Yeni bir kod isteyin.",
 }
 
 
 @auth_router.post("/password-reset/confirm")
 async def reset_confirm(body: ResetConfirmIn, db: DB) -> dict[str, Any]:
     """Public. A code that is too short or too long is refused exactly like a wrong one (T-R2-06, R2-M-22: the
-    schema's min_length answered a raw English 422)."""
+    schema's min_length answered a raw English 422). A code that was issued but has expired or was used says so
+    (#302); tries per address stay limited (``security_http`` ``reset_confirm``)."""
     token = body.token.strip()
     if not 8 <= len(token) <= 128:
         raise HTTPException(400, _INVALID_CODE)
     owner = await _mfa.user_for_reset_code(db, token)
     if owner is not None:
         try:  # AU-B owner default: 12 characters, or 8 with 2FA
-            await _mfa.check_password_length(db, owner, body.password)
+            await _mfa.check_new_password(db, owner, body.password)
         except _mfa.MfaError as exc:
             raise exc.http() from exc
     user = await consume_reset_token(db, token, body.password)
     if user is None:
-        raise HTTPException(400, _INVALID_CODE)
+        raise HTTPException(400, _EXPIRED_CODE if await reset_code_spent(db, token) else _INVALID_CODE)
     # AU-B: remembered devices end with the old password; the answer signs the person in through the same gate as
     # the password step (a second factor is still asked when it is on: ASVS 6.4.3)
     await _mfa.on_password_changed(db, user)

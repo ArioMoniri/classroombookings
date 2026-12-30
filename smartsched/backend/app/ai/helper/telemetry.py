@@ -315,25 +315,30 @@ def _tiles(days: int, turns: dict[str, Any], fb: dict[str, Any], defl: dict[str,
            thumbs: dict[str, Any]) -> list[dict[str, str]]:  # fmt: skip
     n, nav = turns["total"], defl["nav_clicks"]
     if n:
+        times = "time" if nav == 1 else "times"
         q = (
-            f"Son {days} günde {n} soru; {nav} kez doğrudan sayfaya gidildi (%{_pct(defl['share'])}).",
-            f"{n} questions in the last {days} days; {nav} times people went straight to a page "
-            f"({_pct(defl['share'])}%).",
+            f"Son {days} günde {n} soru; {nav} kez doğrudan sayfaya gidildi (kullanımların %{_pct(defl['share'])}).",
+            f"{n} {'question' if n == 1 else 'questions'} in the last {days} {'day' if days == 1 else 'days'}; "
+            f"{nav} {times} people went straight to a page ({_pct(defl['share'])}% of all uses).",
         )
         m = (
             f"Yanıtların {turns['ai']} tanesi yapay zekâdan, {turns['index']} tanesi dizinden geldi; "
             f"{fb['count']} kez yedeğe geçildi.",
-            f"{turns['ai']} answers came from the AI and {turns['index']} from the index; it fell back "
-            f"{fb['count']} times.",
+            f"{turns['ai']} {'answer' if turns['ai'] == 1 else 'answers'} came from the AI and {turns['index']} from "
+            f"the index; it fell back {fb['count']} {'time' if fb['count'] == 1 else 'times'}.",
         )
     else:
-        q = (f"Son {days} günde yardımcıya soru sorulmadı.", f"No questions to the helper in the last {days} days.")
+        q = (
+            f"Son {days} günde yardımcıya soru sorulmadı.",
+            f"No questions to the helper in the last {days} {'day' if days == 1 else 'days'}.",
+        )
         m = ("Henüz yanıt yok.", "No answers yet.")
     confirmed = sum(a["confirm"] for a in acts)
     undone = sum(a["undo"] for a in acts)
     a = (
         (f"Yardımcıdan {confirmed} işlem onaylandı, {undone} tanesi geri alındı.",
-         f"{confirmed} actions were confirmed through the helper and {undone} undone.")
+         f"{confirmed} {'action was' if confirmed == 1 else 'actions were'} confirmed through the helper and "
+         f"{undone} undone.")
         if confirmed or undone
         else ("Yardımcıdan henüz işlem yapılmadı.", "No actions through the helper yet.")
     )  # fmt: skip
@@ -423,7 +428,8 @@ async def summary(session: AsyncSession, days: int = 7, now: datetime | None = N
         "share": _share(fb_count, turns["ai"] + fb_count),
         "by_reason": [{"reason": r, "count": c} for r, c in sorted(fb_reasons.items(), key=lambda x: (-x[1], x[0]))],
     }
-    deflection = {"queries": turns["total"], "nav_clicks": nav, "share": _share(nav, turns["total"])}
+    # a page opened directly is not one of the questions: the share is of all uses, so it never passes 100 % (#258)
+    deflection = {"queries": turns["total"], "nav_clicks": nav, "share": _share(nav, turns["total"] + nav)}
     thumbs["share_up"] = _share(thumbs["up"], thumbs["up"] + thumbs["down"])
     thumbs["notes"] = int(notes)
     by_mode: dict[str, list[int]] = {"ai": [], "index": []}

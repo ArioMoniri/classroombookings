@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import date
 
 from app.ai.helper.actions import registry as reg
+from app.api.v1 import find_room as find_api
 
 from tests.crbs_env import env  # noqa: F401
 from tests.helper.support import card, personas
@@ -40,3 +41,24 @@ async def test_a_day_outside_every_term_is_refused_in_the_reader_s_language(env)
         said = r.json()["detail"]["card"]["message"]
         assert said["tr"].startswith("31.12.2026") and "dönemin" in said["tr"], (action, said)
         assert "31.12.2026" in said["en"] and "term" in said["en"], (action, said)
+
+
+async def test_the_helper_says_why_a_day_is_closed(env):  # noqa: F811
+    """#276: "no room is free" was the answer on a day a blackout closes, and the room's day only said "Kapalı"."""
+    find_api.FIND_LIMIT.reset()
+    r = await env.client.post(
+        "/api/v1/booking-policies",
+        json={"name": "Bakım", "blackouts": [{"from": "2026-02-18", "label": "Bakım"}]},
+        headers=env.admin,
+    )
+    assert r.status_code == 201, r.text
+    t = (await personas(env))["teacher"]
+    r = await card(env, t, "find_free_rooms", date="2026-02-18", start="10:10", end="10:50")
+    assert r.status_code == 200, r.text
+    out = r.json().get("card", r.json())
+    assert out["rows"] == [] and out["empty"]["tr"] == "Kapalı: Bakım"
+    r = await card(env, t, "room_day_schedule", room="A 102", date="2026-02-18")
+    assert r.status_code == 200, r.text
+    out = r.json().get("card", r.json())
+    said = {x["cells"]["status"]["tr"] for x in out["rows"]}
+    assert "Kapalı: Bakım" in said and "Boş" not in said

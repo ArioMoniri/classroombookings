@@ -37,6 +37,7 @@ from app.services import approvals as svc
 from app.services import bookings as bsvc
 from app.services import notify_dispatch as nd
 from app.services.bookings_perms import load_access, may_manage_user
+from app.services.room_types import room_types
 
 router = APIRouter(prefix="/approvals", tags=["approvals"])
 rules_router = APIRouter(prefix="/approval-rules", tags=["approvals"])
@@ -293,7 +294,8 @@ async def _rule(db: DB, rule_id: int) -> ApprovalRule:
 @rules_router.get("", response_model=list[RuleOut])
 async def list_rules(db: DB, _: RulesAdmin) -> list[dict[str, Any]]:
     rows = (await db.execute(select(ApprovalRule).order_by(ApprovalRule.id))).scalars()
-    return [svc.rule_out(r) for r in rows]
+    types = await room_types(db)
+    return [svc.rule_out(r, types) for r in rows]
 
 
 @rules_router.post("", response_model=RuleOut, status_code=201)
@@ -308,7 +310,7 @@ async def create_rule(body: RuleIn, db: DB, me: RulesAdmin) -> dict[str, Any]:
     await audit.record(db, "approval_rule.create", "approval_rule", r.id, after=svc.rule_out(r), actor=me)
     await db.commit()
     await db.refresh(r)
-    return svc.rule_out(r)
+    return svc.rule_out(r, await room_types(db))
 
 
 @rules_router.put("/{rule_id}", response_model=RuleOut)
@@ -317,7 +319,7 @@ async def update_rule(rule_id: int, body: RuleIn, db: DB, me: RulesAdmin) -> dic
     r = await _rule(db, rule_id)
     before = svc.rule_out(r)
     try:
-        data = await svc.validate_rule(db, body.model_dump(mode="json"))
+        data = await svc.validate_rule(db, body.model_dump(mode="json"), keep_tag=r.tag)
     except bsvc.BookingError as exc:
         raise _err(exc) from exc
     for k, v in data.items():
@@ -329,7 +331,7 @@ async def update_rule(rule_id: int, body: RuleIn, db: DB, me: RulesAdmin) -> dic
     )
     await db.commit()
     await db.refresh(r)
-    return svc.rule_out(r)
+    return svc.rule_out(r, await room_types(db))
 
 
 @rules_router.delete("/{rule_id}", status_code=204)

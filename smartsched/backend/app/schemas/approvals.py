@@ -25,8 +25,8 @@ class RuleIn(BaseModel):
     name: str | None = Field(default=None, max_length=100)
     entity_type: Literal["room", "room_group", "tag"]
     entity_id: int | None = None
-    #: room type (solver tag), e.g. TIP, PC, AMPHI
-    tag: str | None = Field(default=None, max_length=16)
+    #: room type: the code (TIP, PC) or its label; stored as the code (#284)
+    tag: str | None = Field(default=None, max_length=120)
     term_id: int | None = None
     steps: list[Step] = Field(default_factory=lambda: [Step()], min_length=1, max_length=5)
     hold_minutes: int = Field(default=0, ge=0, le=10080)
@@ -55,6 +55,8 @@ class RuleOut(BaseModel):
     expires_before_start_minutes: int
     allow_self_approve: bool
     active: bool
+    #: a room-type rule: how many rooms have the type (0 = the rule never applies, #284)
+    matching_rooms: int | None = None
     created_by: int | None
     created_at: str | None
 
@@ -63,7 +65,7 @@ class ScopeIn(BaseModel):
     #: all = every room; room / room_group = ``id``; tag = room type such as TIP or PC
     type: Literal["all", "room", "room_group", "tag"]
     id: int | None = None
-    tag: str | None = Field(default=None, max_length=16)
+    tag: str | None = Field(default=None, max_length=120)
 
 
 class ApproverIn(BaseModel):
