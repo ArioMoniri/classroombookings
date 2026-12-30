@@ -25,6 +25,8 @@ import { HttpError } from "@/lib/api/client";
 import { apiText, useProfileActions, useProfiles, type AppliesTo, type Profile, type ProfileList } from "@/lib/api/seasons";
 import { useI18n } from "@/lib/i18n/provider";
 import { appliesText, groupProfiles, nextRowKey, profileKey, weightOverrides, type ProfileGroup } from "./season-model";
+import { limitsText, readLimits, writeLimits, type LimitRow } from "./booking-limits";
+import { BookingLimitsField } from "./booking-limits-field";
 import { SeasonPeriods } from "./season-periods";
 import { useWeightLabel } from "./weight-label";
 import { serverDate } from "@/lib/server-time";
@@ -159,7 +161,7 @@ export function SeasonProfiles() {
         open={!!confirm}
         onOpenChange={(o) => !o && setConfirm(null)}
         title={confirm ? t(`seasons.confirm.${confirm.kind}.title`, { name: confirm.profile.name[lang], v: confirm.profile.version }) : ""}
-        description={confirm ? t(`seasons.confirm.${confirm.kind}.body`) : undefined}
+        description={confirm ? [t(`seasons.confirm.${confirm.kind}.body`), confirm.kind === "activate" ? limitsText(confirm.profile.booking_overlays, lang, q.data?.scopes) : null].filter(Boolean).join(" ") : undefined}
         confirmLabel={confirm ? t(`seasons.confirm.${confirm.kind}.go`) : ""}
         destructive={confirm?.kind === "delete" || confirm?.kind === "retire"}
         busy={act.activate.isPending || act.revert.isPending || act.remove.isPending}
@@ -186,6 +188,7 @@ function ProfileRow({ g, meta, lang, canActivate, onEdit, onConfirm }: { g: Prof
   const explanation = pending ? (pending.explanation[lang] ?? pending.explanation.tr ?? "") : (p.explanation[lang] ?? "");
   const evidence = pending ? Object.entries(pending.evidence).filter(([, v]) => typeof v === "number" || typeof v === "string") : [];
   const diff = (pending ?? p).weights_diff;
+  const limits = limitsText((pending ?? p).booking_overlays, lang, meta?.scopes);
   return (
     <li className="flex flex-col gap-2 px-4 py-3 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) not-last:edge-hairline-b" tabIndex={-1} data-row-key={g.key} data-testid="profile-row" data-status={p.status}>
       <div className="flex flex-wrap items-center gap-2">
@@ -195,6 +198,7 @@ function ProfileRow({ g, meta, lang, canActivate, onEdit, onConfirm }: { g: Prof
         {pending && pending.origin === "learned" ? <Badge tone="tint">{t("seasons.origin.learned")}</Badge> : null}
       </div>
       {applies ? <p className="type-footnote text-label-2">{t("seasons.appliesTo", { text: applies })}</p> : null}
+      {limits ? <p className="type-callout text-label-1" data-testid="profile-limits">{limits}</p> : null}
       {explanation ? <p className="type-callout text-label-1" data-testid="profile-explanation">{explanation}</p> : null}
       {evidence.length ? (
         <p className="type-footnote text-label-3" data-testid="profile-evidence">
@@ -285,6 +289,7 @@ function ProfileForm({ meta, profile, onClose, onSaved }: { meta: ProfileList; p
   const [why, setWhy] = useState(profile?.explanation.tr ?? "");
   const [threshold, setThreshold] = useState(String(profile?.peak_threshold_pct ?? 85));
   const [weights, setWeights] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(profile?.solver_weights ?? {}).map(([k, v]) => [k, String(v)])));
+  const [limits, setLimits] = useState<LimitRow[]>(() => readLimits(profile?.booking_overlays ?? []));
   const [error, setError] = useState<string | null>(null);
   const busy = act.create.isPending || act.update.isPending;
 
@@ -294,7 +299,9 @@ function ProfileForm({ meta, profile, onClose, onSaved }: { meta: ProfileList; p
     if (w.invalid.length) return setError(t("seasons.form.weightInvalid", { names: w.invalid.map(wl).join(", ") }));
     const pct = Number(threshold);
     if (!Number.isInteger(pct) || pct < 50 || pct > 100) return setError(t("seasons.form.thresholdInvalid"));
-    const body = { name_tr: nameTr.trim(), name_en: nameEn.trim() || nameTr.trim(), applies_to: applies, solver_weights: w.weights, peak_threshold_pct: pct, explanation: { tr: why.trim(), en: why.trim() } };
+    const overlays = writeLimits(limits);
+    if (overlays === null) return setError(t("seasons.limits.invalid"));
+    const body = { name_tr: nameTr.trim(), name_en: nameEn.trim() || nameTr.trim(), applies_to: applies, solver_weights: w.weights, booking_overlays: overlays, peak_threshold_pct: pct, explanation: { tr: why.trim(), en: why.trim() } };
     const ok = (p: Profile) => {
       toast.success(profile?.status === "active" ? t("seasons.done.newVersion", { v: p.version }) : t("seasons.done.saved"));
       onClose();
@@ -350,6 +357,7 @@ function ProfileForm({ meta, profile, onClose, onSaved }: { meta: ProfileList; p
           <Field label={t("seasons.form.why")} htmlFor="pf-why" hint={t("seasons.form.whyHint")}>
             <Textarea id="pf-why" value={why} onChange={(e) => setWhy(e.target.value)} rows={2} />
           </Field>
+          <BookingLimitsField rows={limits} onChange={setLimits} scopes={meta.scopes} />
           <details className="rounded-lg bg-fill-3 px-3 py-1" data-testid="pf-advanced">
             <summary className="flex min-h-11 cursor-pointer items-center type-callout font-medium text-label-1">{t("seasons.form.advanced")}</summary>
             <div className="flex flex-col gap-3 pb-3">

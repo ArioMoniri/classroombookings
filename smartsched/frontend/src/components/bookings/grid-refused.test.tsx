@@ -6,8 +6,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 
-const nav = vi.hoisted(() => ({ search: "", replace: vi.fn() }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(nav.search), useRouter: () => ({ push: vi.fn(), replace: nav.replace }), usePathname: () => "/bookings" }));
+const nav = vi.hoisted(() => ({ search: "", replace: vi.fn(), push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(nav.search), useRouter: () => ({ push: nav.push, replace: nav.replace }), usePathname: () => "/bookings" }));
 vi.mock("@/lib/use-hydrated", () => ({ useHydrated: () => true }));
 vi.mock("./use-is-phone", () => ({ useIsPhone: () => false, useIsCompact: () => false }));
 vi.mock("./use-booking-format", async (orig) => ({ ...(await orig<typeof import("./use-booking-format")>()), useProfileLanguage: () => undefined }));
@@ -32,6 +32,7 @@ function mount() {
 
 beforeEach(() => {
   nav.replace.mockClear();
+  nav.push.mockClear();
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     const p = new URL(String(url), "http://localhost").pathname;
     const refused = p.endsWith("/bookings/grid");
@@ -63,5 +64,30 @@ describe("#152 /bookings on a day outside every term", () => {
     await user.click(await screen.findByRole("button", { name: "Bahar 2027 dönemine geç" }));
     expect(nav.replace).toHaveBeenLastCalledWith("/bookings?date=2027-03-01&term=4", { scroll: false });
     expect(screen.queryByRole("button", { name: /gününe dön/ })).toBeNull();
+  });
+});
+
+describe("#334 (FL-R16-NAI-003): the date bar on a day outside every term", () => {
+  it("shows the day, and its arrows lead to the terms around the break", async () => {
+    nav.search = "date=2027-01-05&group=1";
+    const user = mount();
+    await screen.findByTestId("grid-refused");
+    expect(screen.getByTestId("date-picker-trigger")).toHaveTextContent("5 Ocak 2027");
+    await user.click(screen.getByTestId("nav-next"));
+    expect(nav.push).toHaveBeenLastCalledWith("/bookings?date=2027-02-01&group=1&term=4", { scroll: false });
+    await user.click(screen.getByTestId("nav-prev"));
+    expect(nav.push).toHaveBeenLastCalledWith("/bookings?date=2026-12-25&group=1&term=2", { scroll: false });
+  });
+
+  it("picks a day of any open term; the days of the break cannot be picked", async () => {
+    nav.search = "date=2027-01-05";
+    const user = mount();
+    await screen.findByTestId("grid-refused");
+    await user.click(screen.getByTestId("date-picker-trigger"));
+    const day = (d: string) => document.querySelector<HTMLButtonElement>(`button[data-day="${d}"]`);
+    await waitFor(() => expect(day("2027-01-06")).toBeDisabled());
+    await user.click(screen.getByRole("button", { name: "Sonraki ay" }));
+    await user.click(day("2027-02-03")!);
+    expect(nav.push).toHaveBeenLastCalledWith("/bookings?date=2027-02-03&term=4", { scroll: false });
   });
 });

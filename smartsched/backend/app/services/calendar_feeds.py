@@ -1003,27 +1003,33 @@ async def preview(
     session: AsyncSession, access: Access, kind: str, scope_id: int | None, *, snaps: SharedSnapshots | None = None
 ) -> dict[str, Any]:
     """Tap 3 "Takviminize şunlar gönderilecek": the fields that leave SmartSched, the number of upcoming events
-    and a sample event card from the real first upcoming one (``sample`` is null when there is none). ``snaps``: the
-    published classes one request reads for several scopes (:class:`SharedSnapshots`)."""
+    and a sample event card from the real first upcoming one (``sample`` is null when there is none), and
+    ``past_count``, the events of the last ``feed_past_days`` days the feed and the one-off file carry as well.
+    ``snaps``: the published classes one request reads for several scopes (:class:`SharedSnapshots`)."""
     from app.services import calendar_classes as cc
     from app.services import calendar_duties as cd
 
     today: date = await booking_svc.today(session)
+    since = today - timedelta(days=max(0, int((await get_group(session, "integrations"))["feed_past_days"] or 0)))
     fields = (await cc.fields_setting(session)).as_dict()
     if kind == "my_duties":  # CAL-13: never another person's name, whatever the class setting says
         fields = {**fields, "section": False, "co_instructors": False}
     sample: dict[str, Any] | None = None
-    count = 0
+    count = past = 0
     if kind == "my_bookings":
         q = (
             select(Booking)
-            .where(Booking.user_id == access.user_id, Booking.status.in_((BOOKED, PENDING)), Booking.date >= today)
+            .where(Booking.user_id == access.user_id, Booking.status.in_((BOOKED, PENDING)), Booking.date >= since)
             .order_by(Booking.date, Booking.start_period, Booking.id)
         )
-        rows = list((await session.execute(q)).scalars())
+        cache = _Cache(session)
+        kept = list((await session.execute(q)).scalars())
+        rows = [b for b in kept if b.date >= today]
         count = len(rows)
+        # counted as the feed writes them: adjacent periods of one booking are one event
+        past = len(merge_blocks([v for b in kept if b.date < today and (v := await event_view(cache, None, b))]))
         if rows:
-            view = await event_view(_Cache(session), None, rows[0])
+            view = await event_view(cache, None, rows[0])
             if view is not None:
                 tr, en = sample_text(view.start, view.end, view.summary, view.location)
                 sample = {"summary": view.summary, "location": view.location, "start": view.start.isoformat(),
@@ -1033,14 +1039,15 @@ async def preview(
         sel = None
         if kind == "my_duties":
             mine = frozenset(await cc.linked_instructor_ids(session, access.user_id))
-            sel = await cd.select_duties(session, mine, today, cd.horizon(today), grace_days=0)
+            sel = await cd.select_duties(session, mine, since, cd.horizon(today), grace_days=0)
         elif flt is not None:
             horizon = await cc.horizon_end(session, today)
-            shared = await snaps.get(session, today, horizon) if snaps is not None else None
-            sel = await cc.select_classes(session, flt, today, horizon, grace_days=0, snaps=shared)
+            shared = await snaps.get(session, since, horizon) if snaps is not None else None
+            sel = await cc.select_classes(session, flt, since, horizon, grace_days=0, snaps=shared)
         if sel is not None:
-            live = sorted((o for o, _ in sel.live), key=lambda o: (o.start, o.uid))
-            count = len(live)
+            every = sorted((o for o, _ in sel.live), key=lambda o: (o.start, o.uid))
+            live = [o for o in every if o.start.date() >= today]
+            count, past = len(live), len(every) - len(live)
             if live:
                 o = live[0]
                 tr, en = sample_text(o.start, o.end, o.summary(), o.location)
@@ -1056,6 +1063,7 @@ async def preview(
         "scope_kind": kind,
         "scope_id": scope_id,
         "upcoming_count": count,
+        "past_count": past,
         "sample": sample,
         "fields": [{"key": k, "label_tr": labels[k][0], "label_en": labels[k][1]} for k in sent],
         "never_tr": "Rezervasyon etkinliklerinde, okuyabildiğiniz rezervasyon notu yer alır. "

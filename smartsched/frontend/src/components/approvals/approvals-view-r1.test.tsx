@@ -86,7 +86,7 @@ describe("approvals · flow-loop round 1", () => {
     renderView();
     const empty = await screen.findByTestId("approvals-empty");
     expect(empty).toHaveTextContent("Sizi bekleyen talep yok.");
-    await waitFor(() => expect(screen.getByTestId("approvals-empty-mode")).toHaveTextContent("Her talep önce onaya modunda tüm boş saat talepleri buraya düşer."));
+    await waitFor(() => expect(screen.getByTestId("approvals-empty-mode")).toHaveTextContent("“Her talep önce onaya” modunda tüm boş saat talepleri buraya düşer."));
     const link = screen.getByTestId("approvals-empty-rules");
     expect(link).toHaveAttribute("href", "/admin/booking-rules");
     expect(link.className).toContain("pointer-coarse:min-h-11");

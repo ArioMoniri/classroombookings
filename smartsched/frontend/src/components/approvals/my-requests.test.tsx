@@ -197,3 +197,37 @@ describe("arriving from a link (motion audit #24)", () => {
     state.query = "";
   });
 });
+
+describe("#332 (FL-R16-NAI-001): a booking cancelled after its approval", () => {
+  const gone = (date: string, p = 3) => ({ ...booking(date, p), status: "CANCELLED", cancelled_at: "2026-02-18T10:00:00" });
+
+  it("reads 'İptal edildi', and the history ends with the cancellation", async () => {
+    state.rows = [req(1, "APPROVED", { decided_at: "2026-02-17T09:00:00", bookings: [gone("2026-02-19")] })];
+    renderMine();
+    const row = (await screen.findByTestId("my-request-1")).closest("li")!;
+    expect(row).toHaveTextContent("İptal edildi");
+    expect(row).not.toHaveTextContent("Onaylandı");
+    await userEvent.click(screen.getByTestId("my-request-1"));
+    const steps = within(await screen.findByTestId("request-timeline")).getAllByRole("listitem");
+    expect(steps.map((li) => li.dataset.kind)).toEqual(["requested", "final", "cancelled"]);
+    expect(steps[2]).toHaveTextContent("Rezervasyon iptal edildi");
+  });
+
+  it("a series with one date cancelled stays approved and says how many", async () => {
+    state.rows = [req(1, "APPROVED", { bookings: [gone("2026-02-19"), { ...booking("2026-02-26", 3), status: "BOOKED" }] })];
+    renderMine();
+    const button = await screen.findByTestId("my-request-1");
+    expect(button).toHaveTextContent("Onaylandı");
+    await userEvent.click(button);
+    expect(await screen.findByTestId("request-timeline")).toHaveTextContent("1 tarih iptal edildi");
+  });
+
+  it("one period of a submission cancelled: each period shows its own state", async () => {
+    state.rows = [req(1, "APPROVED", { group_id: 9, bookings: [gone("2026-02-19", 3)] }), req(2, "APPROVED", { group_id: 9, bookings: [{ ...booking("2026-02-19", 4), status: "BOOKED" }] })];
+    renderMine();
+    const row = await screen.findByTestId("my-request-group");
+    expect(row).toHaveAttribute("data-status", "MIXED");
+    expect(row).toHaveTextContent("İptal edildi");
+    expect(row).toHaveTextContent("Onaylandı");
+  });
+});

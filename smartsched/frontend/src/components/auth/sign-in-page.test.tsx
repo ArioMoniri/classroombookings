@@ -221,6 +221,17 @@ describe("SignInPage (docs/design/v2/sign-in.md)", () => {
     for (const el of [...screen.queryAllByRole("link"), ...screen.queryAllByRole("button")]) expect(el.textContent ?? "").not.toMatch(SIGNUP);
   });
 
+  it("a local invitation shows the set-password form only, with one title (#294)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ kind: "local", provider: "local", inviter_name: null, role_name: "Teacher", invited_masked: "ay•••@ornek.edu.tr", login_hint: "ayse.yilmaz@ornek.edu.tr", days_left: 27, expires_at: "2027-01-01T00:00:00" }), { status: 200, headers: { "content-type": "application/json" } })));
+    view(org({ ms: false }), "invite=tok_12345678", { state: "valid", token: "tok_12345678", inviter: null, role: "Teacher", roleLabel: { tr: "Öğretim elemanı", en: "Teacher" }, masked: "ay•••@ornek.edu.tr", loginHint: "ayse.yilmaz@ornek.edu.tr", daysLeft: 27 });
+    expect(await screen.findByTestId("signin-local-invite")).toHaveTextContent("Parolanızı belirleyin");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Davetinizi kabul edin");
+    expect(screen.getByTestId("signin-invite")).toHaveTextContent("Rol: Öğretim elemanı");
+    expect(document.querySelectorAll('input[type="password"]')).toHaveLength(1);
+    expect(screen.getByTestId("signin-invite-login")).toHaveAttribute("href", "/login");
+    vi.unstubAllGlobals();
+  });
+
   it("an expired invite token reads as the invite_expired error", () => {
     view(org(), "invite=tok_12345678", { state: "expired", token: "tok_12345678" });
     expect(screen.getByRole("alert")).toHaveTextContent("Davetin süresi doldu.");

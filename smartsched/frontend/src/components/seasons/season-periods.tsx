@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Alert, Field, Loading, SectionTitle, SelectField } from "@/components/admin/kit";
 import { useActiveTerm } from "@/components/shell/term-switcher";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { apiText, useProfileActions, useProfiles, useTermPeriods, type Period } from "@/lib/api/seasons";
@@ -74,12 +74,12 @@ export function SeasonPeriods() {
                   </span>
                   {draft ? (
                     <span className="flex gap-2">
-                      <Button size="sm" onClick={() => act.approveSegment.mutate(p.segment_id ?? 0, { onSuccess: () => toast.success(t("seasons.periods.approved")), onError: (e) => toast.error(apiText(e, locale)) })} data-testid="period-approve">
+                      <BusyButton size="sm" busy={act.approveSegment.isPending && act.approveSegment.variables === p.segment_id} busyLabel={t("busy.approving")} onClick={() => act.approveSegment.mutate(p.segment_id ?? 0, { onSuccess: () => toast.success(t("seasons.periods.approved")), onError: (e) => toast.error(apiText(e, locale)) })} data-testid="period-approve">
                         {t("seasons.periods.approve")}
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => act.removeSegment.mutate(p.segment_id ?? 0, { onSuccess: () => toast.success(t("seasons.periods.removed")), onError: (e) => toast.error(apiText(e, locale)) })} data-testid="period-remove">
+                      </BusyButton>
+                      <BusyButton size="sm" variant="ghost" busy={act.removeSegment.isPending && act.removeSegment.variables === p.segment_id} busyLabel={t("busy.removing")} onClick={() => act.removeSegment.mutate(p.segment_id ?? 0, { onSuccess: () => toast.success(t("seasons.periods.removed")), onError: (e) => toast.error(apiText(e, locale)) })} data-testid="period-remove">
                         {t("seasons.periods.remove")}
-                      </Button>
+                      </BusyButton>
                     </span>
                   ) : null}
                 </li>
@@ -104,9 +104,9 @@ export function SeasonPeriods() {
           <Field label={t("seasons.periods.to")} htmlFor="seg-to">
             <Input id="seg-to" type="number" inputMode="numeric" min={1} value={to} onChange={(e) => setTo(e.target.value)} className="w-24" placeholder={from} />
           </Field>
-          <Button variant="outline" onClick={add} disabled={act.createSegment.isPending || !from} data-testid="segment-add">
+          <BusyButton variant="outline" busy={act.createSegment.isPending} busyLabel={t("busy.adding")} onClick={add} disabled={!from} data-testid="segment-add">
             {t("seasons.periods.add")}
-          </Button>
+          </BusyButton>
         </div>
       </details>
     </section>

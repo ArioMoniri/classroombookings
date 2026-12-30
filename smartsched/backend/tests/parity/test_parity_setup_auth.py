@@ -237,33 +237,33 @@ async def test_sign_out_revokes_the_token_on_every_device(env):
 async def test_password_changes_and_resets_revoke_older_tokens(env):
     """Own password change, admin password set and the one-time reset code all end the existing sessions."""
     c = env.client
-    uid, h = await env.user("parola.degis@uni.edu.tr", username="ömer.çelik")
+    uid, h = await env.user("hesap.degis@uni.edu.tr", username="ömer.çelik")
     r = await c.post(
         "/api/v1/auth/change-password",
-        json={"current_password": "parola-1234", "new_password": "yeni-Parola-1"},
+        json={"current_password": "parola-1234", "new_password": "mavi-Kapi-2026"},
         headers=h,
     )
     assert r.status_code == 200, r.text
     assert await _me(env, h) == 401
-    h = await _sign_in(env, "ömer.çelik", "yeni-Parola-1")
+    h = await _sign_in(env, "ömer.çelik", "mavi-Kapi-2026")
     assert await _me(env, h) == 200
     # the administrator sets a new password (Users -> password)
-    r = await c.post(f"/api/v1/users/{uid}/password", json={"password": "admin-verdi-2"}, headers=env.admin)
+    r = await c.post(f"/api/v1/users/{uid}/password", json={"password": "yesil-Kapi-2026"}, headers=env.admin)
     assert r.status_code == 200, r.text
     assert await _me(env, h) == 401
-    h = await _sign_in(env, "ömer.çelik", "admin-verdi-2")
+    h = await _sign_in(env, "ömer.çelik", "yesil-Kapi-2026")
     # ... or through the user edit form
-    r = await c.put(f"/api/v1/users/{uid}", json={"password": "duzenle-parola-3"}, headers=env.admin)
+    r = await c.put(f"/api/v1/users/{uid}", json={"password": "sari-Kapi-2026"}, headers=env.admin)
     assert r.status_code == 200, r.text
     assert await _me(env, h) == 401
-    h = await _sign_in(env, "ömer.çelik", "duzenle-parola-3")
+    h = await _sign_in(env, "ömer.çelik", "sari-Kapi-2026")
     # one-time reset code
     code = (await c.post(f"/api/v1/users/{uid}/reset-token", headers=env.admin)).json()["token"]
     assert await _me(env, h) == 200  # issuing a code alone does not sign anyone out
-    r = await c.post("/api/v1/auth/password-reset/confirm", json={"token": code, "password": "kod-parola-4"})
+    r = await c.post("/api/v1/auth/password-reset/confirm", json={"token": code, "password": "beyaz-Kapi-2026"})
     assert r.status_code == 200, r.text
     assert await _me(env, h) == 401
-    assert await _me(env, await _sign_in(env, "ömer.çelik", "kod-parola-4")) == 200
+    assert await _me(env, await _sign_in(env, "ömer.çelik", "beyaz-Kapi-2026")) == 200
 
 
 @pytest.mark.parity("B-AUTH-11", "B-AUTH-02")

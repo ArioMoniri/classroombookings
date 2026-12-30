@@ -73,7 +73,7 @@ import { MyWishes, WishStatusBadge } from "./my-wishes";
 import { TeacherWishesReview, softRuleKey } from "./teacher-wishes-review";
 import { groupWishes } from "./wish-model";
 import { Badge } from "@/components/ui/badge";
-import { useTermTeacherPreferences } from "@/lib/api/teacher-preferences";
+import { useMyPreferences, useTermTeacherPreferences } from "@/lib/api/teacher-preferences";
 
 type PrefView = "rules" | "suggestions" | "teacher";
 const parsePrefView = (v: string | null): PrefView => (v === "suggestions" || v === "teacher" ? v : "rules");
@@ -97,6 +97,21 @@ function ConsoleSkeleton() {
       <Skeleton className="h-4 w-64" />
       <Skeleton className="h-9 w-full max-w-xl" />
       <ListSkeleton />
+    </div>
+  );
+}
+
+/** Taleplerim while it loads: the term switch, the hint and the class cards at their own heights */
+function MineSkeleton({ listOnly = false }: { listOnly?: boolean }) {
+  return (
+    <div className="flex flex-col gap-3" aria-busy data-testid="moderation-skeleton">
+      {listOnly ? null : <Skeleton className="h-9 w-full max-w-sm rounded-full pointer-coarse:h-12" />}
+      <Skeleton className="h-8 w-full max-w-md" />
+      <div className="flex flex-col gap-2 rounded-xl bg-card p-2 edge-hairline">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-28 w-full rounded-xl md:h-12" />
+        ))}
+      </div>
     </div>
   );
 }
@@ -668,6 +683,12 @@ export function MyRequests() {
       </Link>
     );
   };
+  // FL-R14-ACA-001 (CLS 0.222 on a phone with slow requests): the header, the room requests, the term switch, the classes and
+  // the wishes come from separate requests and pushed each other down; until the first ones are all in, one placeholder of
+  // the page's shape stands there and everything takes its place at once
+  // the wishes at the end of the page are asked for now, not once the placeholder is gone
+  useMyPreferences(termId, termId !== null && me.data?.can_add_preference === true);
+  const firstLoad = me.isLoading || roomRequests.isLoading || (pickedTerm === null && termId !== null && q.isLoading);
   // P19-T2 "Tercih ekle": from the header (any of my classes) or from a class's row (that class preselected)
   const canWish = Boolean(me.data?.can_add_preference) && items.length > 0;
   const [wishFor, setWishFor] = useState<number[] | null>(null);
@@ -682,9 +703,14 @@ export function MyRequests() {
     <div className="flex flex-col gap-3" data-testid="my-requests">
       <PageHeader
         title={t(dept ? "moderation.mine.titleDept" : "moderation.mine.title")}
-        subtitle={[termName, dept ? me.data?.departments.join(", ") : me.data?.instructor ? [me.data.instructor.title, me.data.instructor.full_name].filter(Boolean).join(" ") : null].filter(Boolean).join(" · ")}
+        subtitle={firstLoad ? <Skeleton className="inline-block h-4 w-56 align-middle" /> : [termName, dept ? me.data?.departments.join(", ") : me.data?.instructor ? [me.data.instructor.title, me.data.instructor.full_name].filter(Boolean).join(" ") : null].filter(Boolean).join(" · ")}
         actions={
-          (own || dept) && linked ? (
+          firstLoad ? (
+            <>
+              <Skeleton className="h-9 w-24 rounded-full pointer-coarse:h-11" />
+              <Skeleton className="h-9 w-32 rounded-full pointer-coarse:h-11" />
+            </>
+          ) : (own || dept) && linked ? (
             <>
               {dept ? null : <Button variant="outline" render={<Link href={`/moderation/people/${own}`} />} nativeButton={false} data-testid="mine-history">{t("moderation.mine.history")}</Button>}
               {canWish ? (
@@ -697,11 +723,11 @@ export function MyRequests() {
           ) : null
         }
       />
-      <RoomRequests fmt={fmt} testId="my-room-requests" openInBookings />
-      {hasRoomRequests && linked ? <SectionTitle id="mine-courses">{t(dept ? "moderation.mine.titleDept" : "moderation.mine.courses")}</SectionTitle> : null}
-      {termSwitch}
-      {me.isLoading ? (
-        <ConsoleSkeleton />
+      {firstLoad ? null : <RoomRequests fmt={fmt} testId="my-room-requests" openInBookings />}
+      {!firstLoad && hasRoomRequests && linked ? <SectionTitle id="mine-courses">{t(dept ? "moderation.mine.titleDept" : "moderation.mine.courses")}</SectionTitle> : null}
+      {firstLoad ? null : termSwitch}
+      {firstLoad ? (
+        <MineSkeleton />
       ) : me.isError ? (
         <p role="alert" className="type-callout text-label-2">{t("moderation.loadError")}</p>
       ) : forbidden && hasRoomRequests ? (
@@ -715,7 +741,7 @@ export function MyRequests() {
       ) : termId === null ? (
         <EmptyState title={t("moderation.mine.emptyTitle")} description={t("moderation.mine.noTerm")} />
       ) : !q.data ? (
-        <ConsoleSkeleton />
+        <MineSkeleton listOnly />
       ) : items.length === 0 ? (
         <EmptyState data-testid="mine-empty-term" title={termOptions.length > 1 ? t("moderation.mine.noClassesInTerm") : t("moderation.mine.emptyTitle")} description={t(dept ? "moderation.mine.emptyDept" : "moderation.mine.empty", { term: termName })} actions={<Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href="/reserve" />} nativeButton={false} data-testid="mine-empty-reserve">{t("moderation.mine.emptyReserve")}</Button>} />
       ) : (
@@ -758,7 +784,7 @@ export function MyRequests() {
           />
         </>
       )}
-      {linked && me.data?.can_add_preference ? <MyWishes termId={termId} /> : null}
+      {!firstLoad && linked && me.data?.can_add_preference ? <MyWishes termId={termId} /> : null}
       {canWish ? <WishSheet open={wishFor !== null} onOpenChange={(o) => !o && setWishFor(null)} classes={items} initial={wishFor ?? []} department={dept} /> : null}
     </div>
   );

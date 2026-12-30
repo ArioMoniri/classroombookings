@@ -74,7 +74,8 @@
       "miniMonth": "kuukausi"
     },
     "move": {
-      "day": "päivää"
+      "day": "päivää",
+      "onlyWeek": "viikko"
     },
     "scrubber": "viikko"
   },

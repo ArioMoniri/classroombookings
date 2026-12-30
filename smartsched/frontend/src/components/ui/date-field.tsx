@@ -143,16 +143,21 @@ export function DateField({
     [locale],
   )
 
+  // typed and not committed yet: a default that arrives late (the term's day on /find-room) must not replace it
+  const [typing, setTyping] = React.useState(false)
   // re-sync the text when the value or locale changes from outside (state adjusted during render, no effect)
   const [synced, setSynced] = React.useState(`${value}|${locale}`)
   if (synced !== `${value}|${locale}`) {
     setSynced(`${value}|${locale}`)
-    setText(formatDateField(value, locale))
-    setRefused(null)
+    if (!typing) {
+      setText(formatDateField(value, locale))
+      setRefused(null)
+    }
   }
 
   const inRange = (iso: string) => (!min || iso >= min) && (!max || iso <= max)
   const commit = (raw: string) => {
+    setTyping(false)
     if (!raw.trim()) {
       setRefused(null)
       if (value) onChange("")
@@ -237,7 +242,10 @@ export function DateField({
         aria-invalid={invalid || invalidProp || undefined}
         data-testid={testId}
         data-value={value}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setTyping(true)
+          setText(e.target.value)
+        }}
         onBlur={(e) => commit(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") commit(e.currentTarget.value)

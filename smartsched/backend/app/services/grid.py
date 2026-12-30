@@ -26,6 +26,7 @@ from app.models import (
     Term,
     Week,
 )
+from app.services import exam_seats
 from app.services.calendar import date_for, day_label
 
 
@@ -264,6 +265,8 @@ async def enrich_assignments(
         return ("a", int(a.id))
 
     def planner_lock(a: Assignment) -> bool:
+        if a.exam_request_id:
+            return exam_seats.planner_room(exams.get(a.exam_request_id), a.room_ids)
         mr = by_request.get(a.meeting_request_id or 0)
         if mr is None or mr.status != "LOCKED" or not mr.definitive_room_ids:
             return False

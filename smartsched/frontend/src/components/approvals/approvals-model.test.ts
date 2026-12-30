@@ -1,3 +1,5 @@
+import en from "../../../messages/en.json";
+import tr from "../../../messages/tr.json";
 import { describe, expect, it } from "vitest";
 import { ApprovalRequest } from "@/lib/api/wave1";
 import { conflictAlternatives, groupInbox, normaliseScopes, openDates, requestSlots, ruleCovered, ruleTarget, statusTone, timeline, toggleScope } from "./approvals-model";
@@ -99,5 +101,12 @@ describe("T-R2-18 per-rule approver coverage", () => {
     expect(ruleCovered(tagRule, [approver([{ type: "tag", tag: "PC" }])], rooms)).toBe(true);
     expect(ruleCovered(tagRule, [approver([{ type: "room", id: 2 }])], rooms)).toBe(false);
     expect(ruleCovered(tagRule, [approver([{ type: "room_group", id: 10 }])], rooms)).toBe(true);
+  });
+});
+
+describe("#341: the sentence of the empty approvals page", () => {
+  it("puts the mode's name in quotes, in both languages", () => {
+    expect(tr.wave1.approvals.emptyModeAll).toBe("“Her talep önce onaya” modunda tüm boş saat talepleri buraya düşer.");
+    expect(en.wave1.approvals.emptyModeAll).toContain("“every request is approved first”");
   });
 });

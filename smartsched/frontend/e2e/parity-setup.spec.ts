@@ -13,7 +13,7 @@ test.skip(!WEB, "needs a second, empty backend: E2E_EMPTY_API_URL and a finished
 test.use({ baseURL: WEB, locale: "tr-TR", timezoneId: "Europe/Istanbul" });
 
 // made for this throwaway database only
-const ADMIN = { email: "kurulum@uni.edu.tr", password: ["Kurulum", "2026", "deneme"].join("-") };
+const ADMIN = { email: "kurulum@uni.edu.tr", password: ["Mavi", "Kapi", "2026"].join("-") };
 
 test("setup 1. the requirements step lists the server's checks and an error blocks the install", async ({ page }) => {
   const status = (await (await page.request.get("/api/v1/org/setup-status")).json()) as { setup_required: boolean };

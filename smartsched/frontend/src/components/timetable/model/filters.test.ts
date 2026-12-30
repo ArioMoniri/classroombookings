@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { assignment, fixtureIndex } from "@/test/fixtures/calendar-index";
 import { EMPTY_FILTERS, eventFilter, fold, queryMatchesRoom, searchTarget } from "./filters";
-import { buildModel, eventsOf, seriesWeeks } from "./index-model";
+import { buildModel, eventsOf, seriesWeeks, subjectWeek } from "./index-model";
 
 // a per-week board import: PHAR 240 §1 in D 106 (a room outside the first lens' columns), Monday P1–P3, weeks 1–3
 const index = fixtureIndex([
@@ -44,5 +44,23 @@ describe("weekly series of a board import (#67)", () => {
     expect(seriesWeeks(model, other)).toEqual([3]);
     const solver = eventsOf(model, 3).find((e) => e.a.label === "BME 419 §1")!;
     expect(seriesWeeks(model, solver)).toHaveLength(14);
+  });
+});
+
+describe("#339 (FL-R16-ADM-002): the header of a subject's week", () => {
+  // two weekly classes; one of them moved in week 3 only: the server split its row in two
+  const split = buildModel(
+    fixtureIndex([
+      assignment({ id: 1, label: "PSY 277 §1", day: 1, sp: 1, ep: 3, rooms: [6], weeks: [1, 2, 4], instr_ids: [157] }),
+      assignment({ id: 2, label: "PSY 277 §1", day: 5, sp: 7, ep: 8, rooms: [6], weeks: [3], instr_ids: [157] }),
+      assignment({ id: 3, label: "PSY 101 §1", day: 2, sp: 1, ep: 3, rooms: [6], weeks: [1, 2, 3, 4], instr_ids: [157] }),
+    ]),
+  );
+  const mine = (e: { a: { instr_ids: number[] } }) => e.a.instr_ids.includes(157);
+  it("counts the classes of the week on screen, not the rows of all weeks", () => {
+    expect([1, 3, 4].map((w) => subjectWeek(split, w, mine).n)).toEqual([2, 2, 2]);
+  });
+  it("a week without a class still knows the subject", () => {
+    expect(subjectWeek(split, 9, mine)).toMatchObject({ n: 0, any: { a: { id: 1 } } });
   });
 });

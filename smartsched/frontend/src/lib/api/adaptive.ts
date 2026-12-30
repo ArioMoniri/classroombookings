@@ -247,7 +247,7 @@ export const ExamAdvice = z.object({
 });
 export type ExamAdvice = z.infer<typeof ExamAdvice>;
 
-export const AdviceApplyIn = z.object({ term_id: z.number(), request_ids: z.array(z.number()), date: z.string(), start_period: z.number() });
+export const AdviceApplyIn = z.object({ term_id: z.number(), request_ids: z.array(z.number()), date: z.string(), start_period: z.number(), force: z.boolean().optional(), reason: z.string().optional() });
 export type AdviceApplyIn = z.infer<typeof AdviceApplyIn>;
 export const AdviceApplyOut = z.object({ applied: z.array(z.number()).catch([]).default([]), undo: AdviceApplyIn, message_tr: z.string().default(""), message_en: z.string().default("") });
 export type AdviceApplyOut = z.infer<typeof AdviceApplyOut>;

@@ -46,12 +46,12 @@ describe("fix 4 · landscape (≤ 500 px tall): compact bars", () => {
     expect(lineOf("components/shell/tab-bar.tsx", 'data-testid="open-palette-mobile"')).toContain("[@media(max-height:500px)]:p-0");
     expect(tabBar).toContain("[@media(max-height:500px)]:bottom-[max(0.5rem,env(safe-area-inset-bottom))]");
   });
-  it("the shell's bottom reservation follows the compact bar, and the top bar (static there) reserves nothing", () => {
+  it("the shell's bottom reservation follows the compact bar, and the top bar (in the flow there) reserves nothing", () => {
     const css = read("app/globals.css");
     const q = css.slice(css.indexOf("@media (max-height: 500px) {\n    :root"), css.indexOf("@media (width >= 64rem) {\n    :root"));
     expect(q).toContain("--shell-top-h: 0px;");
     expect(q).toContain("--shell-bottom-h: calc(2.75rem + max(0.5rem, env(safe-area-inset-bottom)));");
-    expect(lineOf("components/shell/top-bar.tsx", "<header className=\"sticky top-0 z-30 box-content flex h-12")).toContain("[@media(max-height:500px)]:static");
+    expect(lineOf("components/shell/top-bar.tsx", "<header className=\"sticky top-0 z-30 box-content flex h-12")).toContain("[@media(max-height:500px)]:relative");
   });
   it("/reserve's one-row confirm bar sits just above the compact tab bar", () => {
     const qr = lineOf("components/quick-reserve/quick-reserve-view.tsx", 'data-testid="qr-confirm"');

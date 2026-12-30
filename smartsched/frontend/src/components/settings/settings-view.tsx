@@ -26,7 +26,7 @@ import { crbs, crbsKeys, parseThemeChoice, type ThemeChoice } from "@/lib/api/cr
 import { useHydrated } from "@/lib/use-hydrated";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { LocaleToggle } from "@/components/shell/locale-toggle";
+import { AccountLocaleToggle } from "@/components/shell/account-locale-toggle";
 import { useI18n } from "@/lib/i18n/provider";
 import { useUiStore } from "@/stores/ui";
 
@@ -156,7 +156,7 @@ function GeneralCard() {
         <CardHeader><CardTitle>{t("settings.general")}</CardTitle></CardHeader>
         <CardContent>
           <SettingsRow label={t("settings.language")} hint={t("glass.settings.languageHint")}>
-            <LocaleToggle />
+            <AccountLocaleToggle />
           </SettingsRow>
         </CardContent>
       </Card>

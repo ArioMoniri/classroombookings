@@ -20,7 +20,7 @@ import { ordinalWeek } from "@/lib/i18n/turkish";
 import { PERIODS, PERIODS_PER_DAY, dayName, formatDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { FloatingPanel } from "./floating-panel";
-import { checkMove, jointPartners, whenText, type CheckIssue } from "./model/check";
+import { EXAM_TIME, checkMove, jointPartners, whenText, type CheckIssue } from "./model/check";
 import { dateOf } from "./model/dates";
 import { maskOf, roomCap, seriesMask, weeksOfMask, type CalEvent, type CalendarModel } from "./model/index-model";
 import { BareButton } from "@/components/shell/bare-button";
@@ -86,10 +86,10 @@ export function ScopeRadio({ model, ev, value, onChange, day }: { model: Calenda
         null,
       )}
       {value.scope !== "all" ? (
-        // "Başlangıç haftası": the week the "only" / "from" scope starts at, whatever week is on screen (round-1 R1-M-31);
+        // "Hafta" for one week, "Başlangıç haftası" for "from … on": the week the scope means, whatever week is on screen (round-1 R1-M-31);
         // a design-system select: 16 px text and 44 px on phones (MOBILE.md M-02 / M-03)
         <label className="mt-1 flex flex-col gap-1 type-footnote text-label-2">
-          {t("calendar.move.fromWeek")}
+          {t(value.scope === "week" ? "calendar.move.onlyWeek" : "calendar.move.fromWeek")}
           <NativeSelect size="sm" className="pointer-coarse:[--control-h-sm:var(--control-h-md)]" selectClassName="type-footnote text-label-1" value={value.week} onChange={(e) => onChange({ ...value, week: Number(e.target.value) })} data-testid="move-from-week">
             {weeks.map((w) => (
               <option key={w} value={w}>
@@ -243,6 +243,8 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
   const ok = !!shown && shown.hard.length === 0;
   const changed = room !== ev.room || day !== ev.day || sp !== ev.sp || ep !== ev.ep;
   const fromRoom = model.roomById.get(ev.room)?.name ?? "";
+  // the hour of an exam is the university's: its own words, for the administrator and for the planner
+  const examTime = !!shown?.hard.some((h) => h.code === EXAM_TIME);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -325,12 +327,12 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
           canForce ? (
             // an administrator may move despite the listed breaks, only with a written reason (listed in the run report)
             <div className="grid gap-1.5 rounded-xl bg-status-warning px-3 py-2" data-testid="move-force-panel">
-              <p className="type-callout font-medium text-status-warning-fg">{t("calendar.move.forceTitle")}</p>
+              <p className="type-callout font-medium text-status-warning-fg">{t(examTime ? "calendar.move.forceExamTitle" : "calendar.move.forceTitle")}</p>
               <label htmlFor={reasonId} className="type-footnote font-semibold text-label-1">{t("calendar.move.forceReason")}</label>
-              <Textarea id={reasonId} rows={2} value={forceReason} onChange={(e) => setForceReason(e.target.value)} placeholder={t("calendar.move.forcePlaceholder")} data-testid="move-force-reason" />
+              <Textarea id={reasonId} rows={2} value={forceReason} onChange={(e) => setForceReason(e.target.value)} placeholder={t(examTime ? "calendar.move.forceExamPlaceholder" : "calendar.move.forcePlaceholder")} data-testid="move-force-reason" />
             </div>
           ) : (
-            <p className="type-footnote text-label-2" data-testid="move-force-admin-only">{t("calendar.move.forceAdmin")}</p>
+            <p className="type-footnote text-label-2" data-testid="move-force-admin-only">{t(examTime ? "calendar.move.forceExamAdmin" : "calendar.move.forceAdmin")}</p>
           )
         ) : null}
         <DialogFooter>
@@ -347,7 +349,7 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
                 if (done) onOpenChange(false);
               }}
             >
-              {busy ? t("calendar.move.moving") : t("calendar.move.force")}
+              {busy ? t("calendar.move.moving") : t(examTime ? "calendar.move.forceExam" : "calendar.move.force")}
             </Button>
           ) : null}
           <Button

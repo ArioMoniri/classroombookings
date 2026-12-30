@@ -546,12 +546,12 @@ test("6. batch 3: withdrawal effects in the toast; find-room 'Neden?' verdict; a
   await view.getByTestId("fr-search").click();
   await expect(view.getByTestId("fr-summary")).toBeVisible();
   await view.getByText(/Uymayan \d+ derslik/).click();
-  const refused = view.locator('[data-testid^="fr-room-"][data-status="policy"]').first();
-  await expect(refused).toBeVisible();
-  await refused.getByTestId("policy-why").click();
-  await expect(why).toContainText("Rezerve edilemez");
-  await expect(why.getByTestId("policy-why-violations")).toContainText(/Kapalı gün|kapalı/i);
-  await page.keyboard.press("Escape");
+  // a day the rule closes from morning to night is a closed day (#276): the reason at the top, the next open day behind
+  // a button, and no per-room verdict
+  await expect(view.getByTestId("fr-closed")).toContainText(/Kapalı/);
+  await expect(view.getByTestId("fr-next-open")).toBeVisible();
+  const refused = view.locator('[data-testid^="fr-room-"][data-status="closed"]').first();
+  await expect(refused).toContainText(/Kapalı/);
 
   // --- retention: over 36 500 days passes the form, the backend's 422 lands at the days field
   await signInAs(page);
