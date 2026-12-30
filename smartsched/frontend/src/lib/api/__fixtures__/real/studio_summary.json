@@ -4,10 +4,10 @@
  "kind": "COURSE",
  "counts": {
   "classes_total": 1512,
-  "classes_need_room": 959,
+  "classes_need_room": 924,
   "classes_in": 869,
   "classes_out": 0,
-  "classes_without_time": 90,
+  "classes_without_time": 55,
   "events": 719,
   "rooms": 56,
   "weeks": 15,
@@ -22,7 +22,7 @@
  ],
  "holiday_weeks": [],
  "readiness": "unknown",
- "data_version": "c5abf1e69dc9aa11b6ccd36ca4a0686c",
+ "data_version": "3d9e5b315ff6dafb9afd8ed873f3c137",
  "estimate_s": {
   "low": 28,
   "high": 90,
@@ -42,10 +42,10 @@
  "warnings": [
   {
    "code": "no_time",
-   "count": 90,
+   "count": 55,
    "message": {
-    "tr": "90 dersin günü/saati yok; plana alınamaz.",
-    "en": "90 classes have no day/time and cannot be planned."
+    "tr": "55 dersin günü/saati yok; plana alınamaz.",
+    "en": "55 classes have no day/time and cannot be planned."
    }
   }
  ],

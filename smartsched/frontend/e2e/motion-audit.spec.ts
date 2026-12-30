@@ -16,7 +16,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { ADMIN_PASSWORD, FIXTURES, login as signIn } from "./helpers";
 import { adminApi as identityApi, disableMicrosoft, enableMicrosoft, ensurePublicUrl, type Admin } from "./identity";
 import { pinLanguage } from "./language";
-import { DESKTOP, PHONE, adminApi, makeAcademician, signIn as signInAs, unlink, type Api } from "./wg-helpers";
+import { DESKTOP, PHONE, adminApi, makeAcademician, unlink, type Api } from "./wg-helpers";
 
 test.skip(process.env.E2E_REAL !== "1", "motion audit runs against the real backend: set E2E_REAL=1 (see playwright.config.ts)");
 // the assertions read Turkish (the product default): pin it, whatever the previous spec left behind
@@ -571,6 +571,17 @@ test.describe("motion audit: welcome", () => {
       return { gaps: w.__scrim.gaps, frames: w.__scrim.frames };
     });
 
+  /** The sheet opens by itself once. The page the sign-in lands on (/reserve) is a home page too and could open it before
+   *  the test left that page, so the landing page gets no welcome answer; /my-bookings is the first one that does. */
+  const LANDING = "**/api/v1/welcome?**";
+  async function openWithSheet(page: Page, person: { username: string; password: string }): Promise<void> {
+    await page.route(LANDING, (r) => r.abort());
+    await signIn(page, person.username, person.password, { welcome: true });
+    await page.goto("about:blank");
+    await page.unroute(LANDING);
+    await page.goto("/my-bookings", { waitUntil: "domcontentloaded" });
+  }
+
   for (const [label, opts] of [
     ["1440", DESKTOP],
     ["390", PHONE],
@@ -578,9 +589,10 @@ test.describe("motion audit: welcome", () => {
     test(`${label}: sheet open, tour steps across routes, no scrim flash`, async ({ browser }) => {
       const ayse = await makeAcademician(api, `wg.motion.${label}`);
       linked.push(ayse);
-      const { context, page } = await signInAs(browser, ayse, opts);
+      const context = await browser.newContext(opts);
+      const page = await context.newPage();
       // start away from /reserve so step 2 ("Önce zamanı seçin", /reserve) is a cross-route step
-      await page.goto("/my-bookings", { waitUntil: "domcontentloaded" });
+      await openWithSheet(page, ayse);
       const sheet = page.getByTestId("welcome-sheet");
       await startFrameProbe(page);
       await sheet.waitFor({ timeout: 20_000 });
@@ -620,8 +632,7 @@ test.describe("motion audit: welcome", () => {
     linked.push(ayse);
     const context = await browser.newContext({ ...PHONE, reducedMotion: "reduce" });
     const page = await context.newPage();
-    await signIn(page, ayse.username, ayse.password, { welcome: true });
-    await page.goto("/my-bookings", { waitUntil: "domcontentloaded" });
+    await openWithSheet(page, ayse);
     await page.getByTestId("welcome-sheet").waitFor({ timeout: 20_000 });
     const moving = () =>
       page.evaluate(

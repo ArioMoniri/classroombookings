@@ -433,6 +433,12 @@
        "type": "integer"
       },
       "description": "room ids (resolved from codes)"
+     },
+     "weeks": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
      }
     },
     "additionalProperties": false
