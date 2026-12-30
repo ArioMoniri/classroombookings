@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `a707aa9` (committed 2026-12-30 09:38 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `4f383b3` (committed 2026-12-30 10:00 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -186,7 +186,7 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 
 <!-- AUTO:agents check=no -->
 
-682 agents in [`docs/agents/registry.json`](agents/registry.json): running 11 · finished 653 · stopped 11 · superseded 7.
+684 agents in [`docs/agents/registry.json`](agents/registry.json): running 13 · finished 653 · stopped 11 · superseded 7.
 
 | Running ledger | Agent type | Started (UTC) |
 |---|---|---|
@@ -201,6 +201,8 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 | `CI-FIX-3` | backend-engineer | 2026-12-25 08:09 |
 | `CI-FIX-4` | frontend-engineer | 2026-12-25 08:10 |
 | `R06 suggester` | strict-reviewer | 2026-12-25 08:23 |
+| `Roadmap leftovers` | general-purpose | 2026-12-30 10:00 |
+| `Roadmap leftovers` | general-purpose | 2026-12-30 10:00 |
 
 <!-- /AUTO:agents -->
 
@@ -267,7 +269,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 
 <!-- AUTO:roadmap -->
 
-[`docs/ROADMAP.md`](ROADMAP.md): **788 ticked · 105 open** checkboxes in 105 sections (54 with open items).
+[`docs/ROADMAP.md`](ROADMAP.md): **789 ticked · 104 open** checkboxes in 105 sections (54 with open items).
 
 <details><summary>Per section</summary>
 
@@ -354,7 +356,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Batch 4 finished (2026-10-16) | 5 | 2 |
 | Flow loop round 1: academician and admin reports in (2026-10-16) | 2 | 2 |
 | Round 1 integrity fixes (2026-10-16) | 12 | 0 |
-| Wave 3 enhancements (ranked, research 2026-10-17) | 16 | 10 |
+| Wave 3 enhancements (ranked, research 2026-10-17) | 17 | 9 |
 | Wave 3 — W3-SEC (2026-10-17) | 11 | 0 |
 | Wave 3b (owner request 2026-10-17 ~20:15 UTC): identity, e-mail and integration setup | 4 | 0 |
 | Wave 3 — W3-OPS (2026-10-17) | 7 | 1 |
