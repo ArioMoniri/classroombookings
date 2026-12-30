@@ -27,7 +27,7 @@ def _choice(arg: str, rooms: list[Any], args: dict[str, Any], action_name: str) 
         id=cards.new_id(),
         action=action_name,
         arg=arg,
-        question=cards.txt("Hangi salon?", "Which room?"),
+        question=cards.txt("Hangi derslik?", "Which room?"),
         options=[
             s.Option(
                 value=str(r.id),  # the room arguments are text (code, name or id)
@@ -141,9 +141,9 @@ async def find_free_rooms(ctx: Ctx, args: FindFreeRoomsArgs) -> s.CardBase:
     return s.ListCard(
         id=cards.new_id(),
         action="find_free_rooms",
-        title=cards.txt(f"Boş salonlar · {tr_day} {time_text}", f"Free rooms · {en_day} {time_text}"),
+        title=cards.txt(f"Boş derslikler · {tr_day} {time_text}", f"Free rooms · {en_day} {time_text}"),
         columns=[
-            s.Column(key="room", label=cards.txt("Salon", "Room"), kind="room"),
+            s.Column(key="room", label=cards.txt("Derslik", "Room"), kind="room"),
             s.Column(key="capacity", label=cards.txt("Kapasite", "Capacity"), kind="number"),
             s.Column(key="status", label=cards.txt("Durum", "Status"), kind="status"),
         ],
@@ -153,7 +153,7 @@ async def find_free_rooms(ctx: Ctx, args: FindFreeRoomsArgs) -> s.CardBase:
         # #276 / #277: a closed day or a booking rule is the answer, not "no room is free"
         empty=cards.txt(why["tr"], why["en"])
         if why
-        else cards.txt("Bu saatte uygun salon yok.", "No room is free at this time."),
+        else cards.txt("Bu saatte uygun derslik yok.", "No room is free at this time."),
     )
 
 
@@ -178,7 +178,7 @@ SLOT_TEXT = {
     kind="read",
     permission=("room.view",),
     args=RoomDayArgs,
-    summary_tr="Salonun günlük durumu",
+    summary_tr="Dersliğin günlük durumu",
     summary_en="A room's day",
     description="Show one room's periods on one day: free, booked or in the timetable.",
     route="GET /bookings/grid",
@@ -193,7 +193,7 @@ async def room_day_schedule(ctx: Ctx, args: RoomDayArgs) -> s.CardBase:
         raise ActionRefused(
             404,
             "room_not_found",
-            f"“{args.room}” adında bir salon bulunamadı.",
+            f"“{args.room}” adında bir derslik bulunamadı.",
             f"No room called “{args.room}” was found.",
         )
     if len(rooms) > 1:
@@ -352,7 +352,7 @@ async def my_bookings(ctx: Ctx, args: MyBookingsArgs) -> s.CardBase:
         columns=[
             s.Column(key="date", label=cards.txt("Gün", "Day"), kind="date"),
             s.Column(key="time", label=cards.txt("Saat", "Time"), kind="time"),
-            s.Column(key="room", label=cards.txt("Salon", "Room"), kind="room"),
+            s.Column(key="room", label=cards.txt("Derslik", "Room"), kind="room"),
             s.Column(key="status", label=cards.txt("Durum", "Status"), kind="status"),
         ],
         rows=[*waiting, *booked][: cards.LIST_ROWS],

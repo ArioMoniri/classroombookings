@@ -377,7 +377,7 @@ describe("HX-18 design audit fixes (docs/testing/audits/2026-10-18-helper-design
   it("m4: the Değiştir form's labels come from the message keys (English too)", () => {
     const form = formFromConfirm({ ...card("confirm"), expires_at: future() } as ConfirmCard)!;
     // HB-E: the start time, and the chosen period (the fixture's confirm has period_id 3)
-    expect(form.fields.map((f) => f.label.tr)).toEqual(["Salon", "Tarih", "Başlangıç", "Ders saati", "Amaç"]);
+    expect(form.fields.map((f) => f.label.tr)).toEqual(["Derslik", "Tarih", "Başlangıç", "Ders saati", "Amaç"]);
     expect(form.fields.map((f) => f.label.en)).toEqual(["Room", "Date", "Start", "Period", "Purpose"]);
   });
 
