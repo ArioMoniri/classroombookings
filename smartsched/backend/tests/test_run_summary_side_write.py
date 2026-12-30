@@ -1,5 +1,5 @@
 """GET /runs/{id}/summary stores the verdict for the run list on the side: that write failing (the run was deleted or
-written by the worker at the same moment) must not turn the report into an error (pod run 265: a 500 here)."""
+written by the worker at the same moment) must not turn the report into an error."""
 
 from __future__ import annotations
 

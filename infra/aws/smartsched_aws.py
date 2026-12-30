@@ -1164,7 +1164,7 @@ NAME = re.compile(r"\b" + CAP + r"(\s+" + CAP + r")+")
 ARIA = re.compile(r"^(\s*-\s+)(/?[\w-]+)(.*)$")
 
 
-BACKEND_CAUSE = re.compile(r"\" 5\d\d |^\s*[A-Za-z_][\w.]*(?:Error|Exception|Timeout|NotFound|Closed)\b(?::|$)")
+BACKEND_CAUSE = re.compile(r"\" 5\d\d |held by: |^\s*[A-Za-z_][\w.]*(?:Error|Exception|Timeout|NotFound|Closed)\b(?::|$)")
 
 
 def redact(line, snapshot):

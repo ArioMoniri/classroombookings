@@ -109,6 +109,9 @@ class Settings(BaseSettings):
     run_cancel_grace_s: float = 30.0  # wait this long for a stopped search to return
     max_active_runs_per_user: int = 3  # QUEUED + RUNNING runs one user may have (429 above)
     sqlite_busy_timeout_ms: int = 15_000
+    # database connections of one process: kept open + extra under load (PostgreSQL's own limit is 100 by default)
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
 
     upload_dir: str = "./uploads"
     #: KVKK guard of recording / test stacks (app/core/kvkk_guard.py, FIX-J E2EA-F01): refuse uploads that still

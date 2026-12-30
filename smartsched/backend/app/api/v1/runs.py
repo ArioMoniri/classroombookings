@@ -17,7 +17,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from app.api.deps import DB, Planner, Viewer
 from app.core import error_texts
-from app.core.db import get_session_factory
+from app.core.db import get_session_factory, release
 from app.models import Assignment, ExamRequest, MeetingRequest, Room, ScheduleRun, Section, Term
 from app.schemas.runs import (
     TERMINAL_STATUSES,
@@ -445,6 +445,13 @@ async def activate_run(
 async def run_events(run_id: int, db: DB, _: Viewer) -> StreamingResponse:
     """Server-sent events with solver phase/progress until the run reaches a terminal status."""
     run = await _run(db, run_id)
+    first = {
+        "run_id": run_id,
+        "status": run.status,
+        "progress": (run.stats or {}).get("progress", 0),
+        "phase": (run.stats or {}).get("phase"),
+    }
+    await release(db)  # the stream lives as long as the solve; it borrows its own connection per look
     queue = get_queue()
     factory = get_session_factory()
 
@@ -452,14 +459,8 @@ async def run_events(run_id: int, db: DB, _: Viewer) -> StreamingResponse:
         key = f"run:{run_id}"
         q = queue.subscribe(key)
         try:
-            first = {
-                "run_id": run_id,
-                "status": run.status,
-                "progress": (run.stats or {}).get("progress", 0),
-                "phase": (run.stats or {}).get("phase"),
-            }
             yield f"event: status\ndata: {json.dumps(first)}\n\n"
-            if run.status in TERMINAL:
+            if first["status"] in TERMINAL:
                 return
             while True:
                 try:
@@ -475,15 +476,15 @@ async def run_events(run_id: int, db: DB, _: Viewer) -> StreamingResponse:
                             break
             async with factory() as s:
                 row = await s.get(ScheduleRun, run_id)
-                if row is not None:
-                    done = {
-                        "run_id": run_id,
-                        "status": row.status,
-                        "hard_score": row.hard_score,
-                        "soft_score": row.soft_score,
-                        "progress": 100,
-                    }
-                    yield f"event: done\ndata: {json.dumps(done)}\n\n"
+            if row is not None:
+                done = {
+                    "run_id": run_id,
+                    "status": row.status,
+                    "hard_score": row.hard_score,
+                    "soft_score": row.soft_score,
+                    "progress": 100,
+                }
+                yield f"event: done\ndata: {json.dumps(done)}\n\n"
         finally:
             queue.unsubscribe(key, q)
 
@@ -1097,7 +1098,7 @@ async def run_summary(run_id: int, db: DB, _: Viewer) -> dict[str, Any]:
     }
     if store_truth:
         # The run list shows the stored verdict. Keeping it is a side job of this read: a run deleted or written by
-        # the worker at the same moment must not turn the report into an error (pod run 265, a 500 here).
+        # the worker at the same moment must not turn the report into an error.
         run.stats = stats
         try:
             await db.commit()

@@ -293,6 +293,7 @@ TR: dict[str, str] = {
     "{}; a waiver needs a written reason": "Esnetmek için yazılı gerekçe gerekir.",
     "structural rule cannot be waived": "Bu yapısal kural esnetilemez.",
     "invalid constraint": "Kural geçerli değil.",
+    "the server is busy; try again in a moment": "Sunucu şu an yoğun; birazdan yeniden deneyin.",
     "the record changed since you loaded it; reload and retry": "Kayıt siz açtıktan sonra değişti; sayfayı yenileyip yeniden deneyin.",
     "the row was created or changed by someone else meanwhile; reload and retry": "Kaydı bu arada başkası ekledi ya da değiştirdi; sayfayı yenileyip yeniden deneyin.",
     'If-Match must be the draft etag, e.g. "3"': "Taslak değişti; sayfayı yenileyin.",

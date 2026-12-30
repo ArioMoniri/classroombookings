@@ -786,6 +786,9 @@ class ObservabilityMiddleware:
                         request_id[0] = v.decode("latin-1")[:64]
             await send(message)
 
+        from app.core.db import request_scope
+
+        borrower = request_scope.set(scope)  # who borrows a database connection (app/core/db.py pool_holders)
         HTTP_IN_FLIGHT.inc()
         failure: BaseException | None = None
         try:
@@ -796,6 +799,7 @@ class ObservabilityMiddleware:
             raise
         finally:
             HTTP_IN_FLIGHT.dec()
+            request_scope.reset(borrower)
             duration = time.perf_counter() - start
             method = str(scope.get("method", "GET"))
             route = route_template(scope)

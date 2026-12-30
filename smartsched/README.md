@@ -233,6 +233,7 @@ Read by `app/core/config.py` (and `app/importers/settings.py` for `IMPORT_*`) fr
 | `DATABASE_URL` | `sqlite+aiosqlite:///./smartsched.db` | async SQLAlchemy URL. Production: `postgresql+psycopg://user:pass@host/db` |
 | `CREATE_TABLES_ON_STARTUP` | `true` | migrate a dev/test SQLite database on start (never in `prod`) |
 | `SQLITE_BUSY_TIMEOUT_MS` | `15000` | SQLite lock wait |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | `10` / `20` | database connections kept open / extra under load; when all are out the API answers 503 and the log names the requests that hold them |
 | `APP_SECRET` | none usable (a placeholder that `prod` refuses) | Fernet key for encrypted settings (API keys, OAuth client secrets) and studio run seals; back it up |
 | `JWT_SECRET` | falls back to `APP_SECRET` in dev/test | JWT signing key; required in `prod`, at least 32 characters, different from `APP_SECRET` |
 | `JWT_ALGORITHM`, `JWT_EXPIRE_MINUTES` | `HS256`, `720` | token algorithm and lifetime |
