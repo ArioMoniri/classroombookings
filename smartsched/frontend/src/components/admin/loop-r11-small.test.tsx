@@ -82,7 +82,7 @@ describe("breadcrumb on touch (#292, M-02)", () => {
     const s = ALL_SETUP_SECTIONS.find((x) => x.href === "/admin/rooms")!;
     wrap(<SectionRail current={s} pages={[s]} pathname="/admin/rooms" />);
     for (const nav of screen.getAllByTestId("admin-crumb")) {
-      expect(nav).toHaveClass("pointer-coarse:-my-3");
+      expect(nav).toHaveClass("pointer-coarse:-my-3.5");
       for (const a of nav.querySelectorAll("a")) expect(a).toHaveClass("pointer-coarse:min-h-11");
     }
   });

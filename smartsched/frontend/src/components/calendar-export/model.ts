@@ -23,6 +23,8 @@ export interface ScopeChoice {
   /** the backend's own sentence for an unknown code, in the reader's language */
   reasonText: string | null;
   upcoming: number | null;
+  /** events already over that the link and the file still carry; null = the backend does not say */
+  past?: number | null;
   hours: number | null;
   sample: SampleEvent | null;
   fields: string[] | null;
@@ -58,6 +60,7 @@ export function scopeChoices(options: ExportOptions | undefined, locale: string)
           available,
           ...reasonOf(available, d.reason ?? sc.reason, { tr: sc.reason_tr, en: sc.reason_en }, locale),
           upcoming: d.upcoming ?? null,
+          past: d.past ?? null,
           hours: null,
           sample: d.sample === undefined ? (sc.sample ?? null) : d.sample,
           fields: sc.fields ?? null,
@@ -79,6 +82,7 @@ function single(kind: ScopeKind, sc: ScopeOption, locale: string): ScopeChoice {
     available: sc.available,
     ...reasonOf(sc.available, sc.reason, { tr: sc.reason_tr, en: sc.reason_en }, locale),
     upcoming: sc.upcoming ?? null,
+    past: sc.past ?? null,
     hours: sc.hours ?? null,
     sample: sc.sample ?? null,
     fields: sc.fields ?? null,

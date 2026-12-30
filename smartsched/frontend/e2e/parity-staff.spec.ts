@@ -21,6 +21,10 @@ test("staff dashboard: my upcoming bookings, others' bookings in my rooms, total
     api.json<{ id: number }>("POST", "/bookings", { room_id: s!.roomId, date: DAY, period_id: grid.periods.find((p) => p.time_start.startsWith(s!.time))!.id, term_id: grid.term.id, notes: "Bölüm toplantısı" }, token);
   const made = [await book(mine, mineToken), await book(theirs, otherToken)];
   await api.json("PUT", `/room-admin/rooms/${theirs!.roomId}`, { owner_user_id: ben.id });
+  // another spec may have left a booking in the same room: the count is the room's own
+  const rooms = await api.json<{ id: number; upcoming: unknown[] }[]>("GET", "/bookings/owned-rooms", undefined, mineToken);
+  const upcoming = rooms.find((r) => r.id === theirs!.roomId)!.upcoming.length;
+  expect(upcoming).toBeGreaterThan(0);
   try {
     for (const use of [DESKTOP, PHONE]) {
       const { context, page } = await signIn(browser, ben, use);
@@ -32,7 +36,7 @@ test("staff dashboard: my upcoming bookings, others' bookings in my rooms, total
       await expect(owned).toContainText(theirs!.room);
       // as in CRBS, whose booking it is needs the "see other people's names" permission
       await expect(owned.getByTestId("booking-list")).not.toContainText("Ekin");
-      await expect(owned).toContainText("1 yaklaşan");
+      await expect(owned).toContainText(`${upcoming} yaklaşan`);
       await expect(page.getByTestId("my-stat-active")).toContainText("1");
       await expect(page.getByTestId("my-stat-term")).toContainText("1");
       await expect(page.getByTestId("my-stats-quota")).toContainText("1 / 5 aktif rezervasyon hakkı kullanıldı");

@@ -93,7 +93,7 @@ describe("#63 Taleplerim opens on the term with the person's classes", () => {
     // the matchings were asked for Güz, never for the active Bahar
     expect(calls.map((c) => c.term)).toEqual([2]);
     expect(screen.getByTestId("wish-open")).toBeInTheDocument();
-    expect(screen.getByTestId("my-wishes-counts")).toHaveTextContent("1 bekliyor");
+    expect(await screen.findByTestId("my-wishes-counts")).toHaveTextContent("1 bekliyor");
     // the switcher names both terms, Güz with its pending wish, and is a radiogroup (44 px on touch via the track)
     const sw = screen.getByTestId("mine-term");
     expect(sw).toHaveTextContent("Dönem");

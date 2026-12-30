@@ -67,6 +67,7 @@ from app.schemas.ai import (
     UsageOut,
 )
 from app.schemas.runs import USABLE_STATUSES
+from app.services import exam_time
 from app.services.assignment_links import merge_board_cells
 from app.services.grid import assignment_labels
 from app.services.solver_bridge import persist_result
@@ -428,6 +429,8 @@ async def record_edit(
         end = int(inp.get("end_period") or 0) or (start + (a.end_period - a.start_period))
         if not (1 <= day <= 7 and 1 <= start <= end <= len(PERIODS)):
             return {"error": f"invalid time: day {day}, P{start}-P{end} (days 1..7, periods 1..{len(PERIODS)})"}
+        if exam_time.changes(state.run, a, day, start, end):  # FL-R14-ADM-001
+            return {"error": f"{exam_time.CODE}: {exam_time.ASSISTANT_EN}"}
         weeks = [int(w) for w in inp.get("weeks") or []] or None
         from app.services.conflicts import check_room_conflicts
 
@@ -1172,6 +1175,10 @@ async def _apply_claimed(
                     end = op.end_period or (start + old.end - old.start)
                     if not (1 <= day <= 7 and 1 <= start <= end <= inp.periods_per_day):
                         reasons.append(f"invalid time: day {day} P{start}-P{end}")
+                    # FL-R14-ADM-001; against the exam's own hours: a cell of an imported board is one period of it
+                    fixed = exam_time.is_set(parent, state.rows_by_id[aid].exam_request_id)
+                    if fixed and (day, start, end) != (old.day, old.start, old.end):
+                        reasons.append(f"{exam_time.CODE}: {exam_time.ASSISTANT_EN}")
                     bad = [r for r in rooms if r not in room_ids_ok]
                     if bad:
                         reasons.append(f"rooms not available to the solver: {[state.room_code(r) for r in bad]}")
@@ -1761,6 +1768,7 @@ def run_facts(run: ScheduleRun) -> dict[str, Any]:
         # best-effort runs (FEASIBLE_PARTIAL): the stored timetable places `placed` of `events_total`
         "placed": stats.get("placed") if stats.get("partial") else None,
         "events_total": stats.get("events_total") if stats.get("partial") else None,
+        "exam": run.kind == "EXAM",
         "warnings": list(stats.get("warnings") or [])[:10],
         "diagnoses": [
             {
@@ -1790,7 +1798,7 @@ def render_template(facts: dict[str, Any], lang: str) -> tuple[str, list[dict[st
         if facts.get("placed") is not None and facts.get("events_total"):
             placed, total = facts["placed"], facts["events_total"]
             head += (
-                f" Kısmi plan: {placed}/{total} ders yerleşti; kalanlar teşhiste."
+                f" Kısmi plan: {placed}/{total} {'sınav' if facts.get('exam') else 'ders'} yerleşti; kalanlar teşhiste."
                 if tr
                 else f" Partial plan: {placed}/{total} events placed; the rest are in the diagnosis."
             )

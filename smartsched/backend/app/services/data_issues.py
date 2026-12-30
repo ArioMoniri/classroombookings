@@ -41,13 +41,14 @@ from app.models import (
     Section,
     SectionInstructor,
 )
+from app.services import exam_seats
 from app.services.board_exams import REASONS as EXAM_REASONS
 from app.services.board_links import is_manual, manual_links
 from app.services.board_publish import is_grid_import
 from app.services.board_requests import REASONS as BOARD_REASONS
 from app.services.board_requests import is_partner
 from app.services.calendar import period_times
-from app.services.tr_grammar import dative
+from app.services.tr_grammar import dative, exam_words
 
 DAY_TR = {1: "Pazartesi", 2: "Salı", 3: "Çarşamba", 4: "Perşembe", 5: "Cuma", 6: "Cumartesi", 7: "Pazar"}
 DAY_EN = {1: "Monday", 2: "Tuesday", 3: "Wednesday", 4: "Thursday", 5: "Friday", 6: "Saturday", 7: "Sunday"}
@@ -798,6 +799,15 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
                 "en": f"Shared exam room overflows: {rooms} ({p.get('seats')} exam seats) holds {size} students on "
                 f"{slot_en} ({who}). The planner's decision is kept; check the enrolments or the rooms.",
             }
+        elif ctx.exam:
+            said = exam_seats.sentence(p.get("seats"), size, planner=True)
+            fits = ", ".join(map(str, _as_list(p.get("fitting_rooms"))[:4]))
+            out = {
+                "tr": f"{first} ({rooms}): {said['tr'][:1].lower()}{said['tr'][1:]}. Derslik korunuyor."
+                + (f" Sığan derslikler: {fits}." if fits else ""),
+                "en": f"{first} ({rooms}): {said['en'][:1].lower()}{said['en'][1:]}. The room is kept."
+                + (f" Rooms that fit: {fits}." if fits else ""),
+            }
         else:
             out = {
                 "tr": f"{first}: beklenen {size} öğrenci, kilitli derslik {rooms} {p.get('seats')} kişilik. "
@@ -1047,7 +1057,13 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
     if out is None:
         text = humanize(str(d.get("message") or ""), ctx, "en")
         out = {"tr": humanize(str(d.get("message") or ""), ctx, "tr"), "en": text}
-    return out
+    return exam_words(out) if ctx.exam and code in _EXAM_WORDED else out
+
+
+#: sentences about "classes" that a run of exams says about exams
+_EXAM_WORDED = frozenset(
+    {"partial", "unplaced", "unplaced_summary", "no_room", "core", "no_core", "timeout", "pigeonhole", "week_split"}
+)
 
 
 _CAUSE_TR = {

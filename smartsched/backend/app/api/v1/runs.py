@@ -30,7 +30,7 @@ from app.schemas.runs import (
     RunCreated,
     RunOut,
 )
-from app.services import audit, run_truth
+from app.services import audit, exam_time, run_truth
 from app.services import settings_service as ss
 from app.services.calendar import day_label
 from app.services.conflicts import check_room_conflicts
@@ -650,7 +650,8 @@ async def _assignment(db: AsyncSession, run_id: int, aid: int) -> Assignment:
 
 
 async def _conflict_messages(db: AsyncSession, conflicts: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Add a human-readable ``message`` (and the other assignment's label) to every conflict."""
+    """Add a human-readable ``message`` (and the other assignment's label) to every conflict. Sections taught together
+    are several rows with one name at one hour in one room: the planner reads (and the audit counts) them once."""
     ids = [int(c["id"]) for c in conflicts if c.get("kind") == "assignment"]
     labels: dict[int, str] = {}
     if ids:
@@ -660,7 +661,8 @@ async def _conflict_messages(db: AsyncSession, conflicts: list[dict[str, Any]]) 
     names: dict[int, str] = {}
     if room_ids:
         names = {r.id: r.display_name for r in (await db.execute(select(Room).where(Room.id.in_(room_ids)))).scalars()}
-    out = []
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
     for c in conflicts:
         when = f"{day_label(int(c.get('day') or 0))} P{c.get('start_period')}-P{c.get('end_period')}"
         rid = int(c["room_id"]) if c.get("room_id") else None
@@ -668,6 +670,9 @@ async def _conflict_messages(db: AsyncSession, conflicts: list[dict[str, Any]]) 
         if c.get("kind") == "assignment":
             label = labels.get(int(c["id"]), c.get("label") or f"#{c['id']}")
             msg = f"{room} is taken by {label} ({when})"
+            if msg in seen:
+                continue
+            seen.add(msg)
             named = {**c, "room": room, "label": label, "with_assignment_id": c["id"], "with_label": label}
             out.append({**named, "message": msg, "message_tr": f"{room} dolu: {label} ({when})", "message_en": msg})
         elif c.get("kind") == "block":
@@ -729,6 +734,16 @@ async def move_assignment(run_id: int, aid: int, body: MoveIn, db: DB, user: Pla
     else:
         conflicts += await _capacity_conflict(db, run, a, room_ids)
     conflicts = await _conflict_messages(db, conflicts)
+    if exam_time.changes(run, a, day, sp, ep):  # FL-R14-ADM-001: the university set this time
+        conflicts.insert(
+            0,
+            {
+                "kind": exam_time.CODE,
+                "message": exam_time.MESSAGE_TR,
+                "message_tr": exam_time.MESSAGE_TR,
+                "message_en": exam_time.MESSAGE_EN,
+            },
+        )
     # round-1 R1-M-05: the run's own hard-rule evaluation (planner level) on the moved row, e.g. a LOCKED class
     # leaving its definitive room; a check that passes here keeps the hard score
     from app.services import move_guard

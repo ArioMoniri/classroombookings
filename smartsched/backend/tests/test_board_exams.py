@@ -236,6 +236,25 @@ async def test_an_exam_in_several_rooms_is_one_exam(session: AsyncSession) -> No
     assert [h.room_codes for h in d.history] == [["A101", "A102"]]
 
 
+async def test_the_planners_rooms_are_read_over_all_cells(session: AsyncSession) -> None:
+    """An exam too large for the two rooms its LOCKED list row names: one finding, and it says who chose the rooms."""
+    from app.services import calendar_views as cv
+
+    b = await _board(
+        session,
+        [{"course_code": "ING 101", "enrolment": 130, "rooms": ["A101", "A102"], "status": "LOCKED"}],
+        [("ING 101", "A101", 2, 2), ("ING 101", "A102", 2, 2)],
+    )
+    rows = await _rows(session, b["run"])
+    enrich = await enrich_assignments(session, b["run"], rows, all_rows=rows)
+    assert [e.planner_lock for e in enrich.values()] == [True, True]
+    listed = await cv.classes(session, b["term"], kind="exams", run=b["run"])
+    said = "Sınav kapasitesi aşılıyor: 100 yer, 130 öğrenci; dersliği planlayıcı seçti"
+    assert [x.text.tr for r in listed.items for x in r.issues] == [said]
+    d = await cv.class_detail(session, b["term"], b["reqs"][0].id, kind="exams", run=b["run"])
+    assert [c["text"]["tr"] for c in d.checks if c["key"] == "capacity"] == [said]
+
+
 async def test_each_reason_is_named(session: AsyncSession) -> None:
     b = await _board(
         session,

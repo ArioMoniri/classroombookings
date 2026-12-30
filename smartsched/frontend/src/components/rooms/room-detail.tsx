@@ -40,10 +40,9 @@ import { RoomVisual, floorText, nowLine, tagWords } from "./room-card";
 import { freeRuns, heldAt, roomWeek, rowSegments, weekClasses, weekShare, type FreeRun, type RoomCell } from "./room-occupancy";
 import { defaultWeek, roomPanels, useRunNow } from "./use-room-week";
 import { BareButton } from "@/components/shell/bare-button";
-import { daysAround } from "@/components/bookings/grid-refused";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
-import { scheduleDay } from "@/components/quick-reserve/quick-reserve-model";
 import { RoomClassesList, RoomDayView, initialDay } from "./room-day-view";
+import { RoomBookAction, RoomFreeTimes, roomWeekDay, useRoomFree } from "./room-free-times";
 
 
 export function RoomDetail({ id }: { id: number }) {
@@ -83,6 +82,10 @@ export function RoomDetail({ id }: { id: number }) {
   const day = pickedDay !== null && days.includes(pickedDay) ? pickedDay : initialDay(days, now?.day ?? (((new Date().getDay() + 6) % 7) + 1));
 
   const r = room.data;
+  // without a run of their own to read, the free times come from the booking grid (round 16: a teacher saw none)
+  const fromGrid = !permsLoading && (!panels.timetable || panels.noRun);
+  const free = useRoomFree(id, params.get("date") ?? todayIso(), { enabled: fromGrid && !!r, mayBook: can("book_single.create") || can("book_recur.create"), bookable: !!r?.is_bookable });
+  const freeCard = fromGrid && free.bookable && free.mayBook && !free.restricted;
   if (room.isError) {
     return (
       <div className="flex flex-col items-start gap-3">
@@ -128,17 +131,31 @@ export function RoomDetail({ id }: { id: number }) {
             // the grid lists bookable rooms only: a closed room has no week there, so no dead link
             <RoomWeekLink id={id} date={params.get("date")} />
           ) : null}
-          {bookingsOn ? (
-            <Button size="sm" onClick={() => document.getElementById("free-finder")?.focus()} data-testid="room-book">{t("roomsV2.book")}</Button>
+          {permsLoading ? null : fromGrid ? (
+            <RoomBookAction free={free} />
+          ) : bookingsOn ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                // the first free time is picked, so the booking step shows under it
+                if (!picked && runs[0]) setPicked(runs[0]);
+                document.getElementById("free-finder")?.focus();
+              }}
+              data-testid="room-book"
+            >
+              {t("roomsV2.book")}
+            </Button>
           ) : null}
         </div>
       </div>
 
       {panels.noRun ? <p className="type-callout text-label-2">{t("roomsV2.noRun")}</p> : null}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className={cn("grid gap-4", (r.photo_url || panels.timetable || freeCard) && "xl:grid-cols-[minmax(0,1fr)_340px]")}>
         <div className="flex min-w-0 flex-col gap-4">
           {r.photo_url ? <RoomVisual room={r} variant="hero" className="max-h-[360px]" /> : null}
+          {/* round 16: without the run's week the free times are the page's content, so they take the wide column */}
+          {fromGrid ? <RoomFreeTimes free={free} phone={phone} /> : null}
 
           {/* a room.view-only user has no run access: the timetable panels stay out quietly (roomPanels) */}
           {panels.timetable ? (
@@ -208,6 +225,7 @@ export function RoomDetail({ id }: { id: number }) {
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
+          {permsLoading || fromGrid ? null : (
           <Card className="gap-3 p-4">
             <h2 id="free-finder" tabIndex={-1} className="type-headline outline-hidden">{t("roomsV2.freeFinder")}</h2>
             <SegmentedControl
@@ -265,6 +283,7 @@ export function RoomDetail({ id }: { id: number }) {
               />
             ) : null}
           </Card>
+          )}
 
           {panels.heat ? (
             <Card className="gap-3 p-4">
@@ -391,12 +410,10 @@ function RoomWeekLink({ id, date }: { id: number; date: string | null }) {
   const day = date ?? todayIso();
   const sessions = ctx.data?.sessions;
   const query: Record<string, string> = { display: "room", room: String(id), ...(date ? { date } : {}) };
-  if (sessions && !sessions.some((s) => s.start <= day && day <= s.end)) {
-    const { before, after } = daysAround(sessions, day);
-    const term = after ?? before;
-    if (!term) return <p className="max-w-xs type-footnote text-label-2" data-testid="room-no-week">{t("roomsV2.noWeek")}</p>;
-    query.date = scheduleDay(day, term);
-    query.term = String(term.id);
+  if (sessions) {
+    const at = roomWeekDay(sessions, day);
+    if (!at) return <p className="max-w-xs type-footnote text-label-2" data-testid="room-no-week">{t("roomsV2.noWeek")}</p>;
+    if (at.term) Object.assign(query, { date: at.date, term: String(at.term) });
   }
   return (
     <Button variant="outline" size="sm" render={<Link href={`/bookings?${new URLSearchParams(query).toString()}`} />} nativeButton={false} data-testid="room-open-grid">

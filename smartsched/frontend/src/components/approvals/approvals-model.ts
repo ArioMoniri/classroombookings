@@ -46,6 +46,18 @@ export function groupStatus(reqs: readonly Pick<ApprovalRequest, "status">[]): A
   return set.size === 1 ? reqs[0]!.status : null;
 }
 
+/** The dates of an approved request that were cancelled afterwards, and when the last of them was. */
+export function cancelledDates(r: Pick<ApprovalRequest, "bookings">): { n: number; all: boolean; at: string | null } {
+  const gone = r.bookings.filter((b) => b.status === "CANCELLED");
+  return { n: new Set(gone.map((b) => b.date)).size, all: gone.length > 0 && gone.length === r.bookings.length, at: gone.map((b) => b.cancelled_at ?? "").sort().at(-1) || null };
+}
+
+/** The request with the status its booking has now: the decision stays APPROVED on the server when the booking is
+ * cancelled later, and Taleplerim said "Onaylandı" about a room nobody holds any more (FL-R16-NAI-001). */
+export function asItStands<R extends Pick<ApprovalRequest, "status" | "bookings">>(r: R): R {
+  return r.status === "APPROVED" && cancelledDates(r).all ? { ...r, status: "CANCELLED" } : r;
+}
+
 /** Bookings of the request that are still open (a series may have dates the approver can pick). */
 export function openDates(r: Pick<ApprovalRequest, "bookings">): string[] {
   return [...new Set(r.bookings.filter((b) => b.status === "PENDING").map((b) => b.date))].sort();
@@ -55,7 +67,8 @@ export type TimelineEntry =
   | { kind: "requested"; at: string | null; by: string | null }
   | { kind: "decision"; at: string | null; by: string | null; decision: "approve" | "reject"; note: string | null; reasonCode: string | null; step: number; alternative: Record<string, unknown> | null }
   | { kind: "waiting"; step: number; steps: number; approvers: string[]; expires: string | null }
-  | { kind: "final"; at: string | null; status: Exclude<RequestStatus, "PENDING"> };
+  | { kind: "final"; at: string | null; status: Exclude<RequestStatus, "PENDING"> }
+  | { kind: "cancelled"; at: string | null; /** cancelled dates while others stand; null = the whole booking */ n: number | null };
 
 /**
  * Requested → each decision (per step) → either "waiting for step n" (open) or the final state. Decisions
@@ -78,8 +91,12 @@ export function timeline(r: ApprovalRequest): TimelineEntry[] {
   }
   if (r.status === "PENDING") {
     out.push({ kind: "waiting", step: r.step, steps: r.steps, approvers: r.approvers.map((a) => a.name ?? "").filter(Boolean), expires: r.expires_at ?? null });
-  } else if (r.status === "APPROVED" || r.status === "REJECTED" || r.status === "EXPIRED" || r.status === "WITHDRAWN") {
+  } else if (r.status === "REJECTED" || r.status === "EXPIRED" || r.status === "WITHDRAWN") {
     out.push({ kind: "final", at: r.decided_at ?? null, status: r.status });
+  } else if (r.status === "APPROVED" || r.status === "CANCELLED") {
+    out.push({ kind: "final", at: r.decided_at ?? null, status: "APPROVED" });
+    const gone = cancelledDates(r);
+    if (gone.n) out.push({ kind: "cancelled", at: gone.at, n: gone.all ? null : gone.n });
   }
   return out;
 }

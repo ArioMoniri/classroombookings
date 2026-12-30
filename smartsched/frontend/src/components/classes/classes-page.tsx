@@ -27,7 +27,7 @@ import { ClassInspector, SelectionSummary } from "./class-inspector";
 import { useSavedViews, useSaveView, useDeleteView, type SavedView } from "@/lib/api/calendar";
 import { useClasses, classesApi, type ClassKind, type ClassRow, type ClassesOut } from "@/lib/api/classes";
 import { api } from "@/lib/api/endpoints";
-import { useMe, usePrograms, useRooms, useRuns } from "@/lib/api/hooks";
+import { useMe, usePrograms, useRooms, useRun, useRuns } from "@/lib/api/hooks";
 import { useI18n } from "@/lib/i18n/provider";
 import { springs, useReduce } from "@/lib/motion";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -107,12 +107,16 @@ export function ClassesPage() {
   const requestedRun = params.get("run") ? Number(params.get("run")) : null;
   // AS20-F04: a deep link names its term (/requests?kind=exams&id=…&term=… from the exam advisor); the sidebar's
   // term is the fallback
-  const { term, termId } = useTermContext(Number(params.get("term")) || null);
+  // FL-R14-ADM-007: a run in the link decides the term (its classes are of that term only); the list waits for it
+  const linkedRun = useRun(requestedRun);
+  const waitsForRun = requestedRun !== null && linkedRun.isPending;
+  const { term, termId } = useTermContext(linkedRun.data?.term_id ?? (Number(params.get("term")) || null));
   const runsQ = useRuns(termId !== null ? { term_id: termId } : undefined);
   const hydrated = useHydrated();
   const runs = useMemo(() => (hydrated ? usableRuns(runsQ.data, termId).filter((r) => (r.kind === "EXAM") === (kind === "exams")) : []), [hydrated, runsQ.data, termId, kind]);
   const runId = requestedRun ?? defaultRun(runs, term)?.id ?? runs[0]?.id ?? null;
-  const classes = useClasses(termId, kind, runId);
+  const classes = useClasses(waitsForRun ? null : termId, kind, runId);
+  const listLoading = waitsForRun || classes.isLoading;
   const allRows = useMemo(() => classes.data?.items ?? [], [classes.data]);
   const programs = usePrograms();
   const rooms = useRooms();
@@ -455,7 +459,7 @@ export function ClassesPage() {
   const noRun = runId === null;
   const toolbarCapsule = "glass-chrome flex h-11 min-w-0 items-center gap-1 rounded-full px-1.5";
 
-  const emptySlot = !classes.isLoading && rows.length === 0 ? (
+  const emptySlot = !listLoading && rows.length === 0 ? (
     <div className="px-4 py-8">
       {allRows.length === 0 ? (
         <EmptyState size="sm" title={t("classes.empty.term")} actions={<Button size="sm" onClick={() => router.push("/import")}>{t("classes.empty.import")}</Button>} />
@@ -493,7 +497,7 @@ export function ClassesPage() {
             its controls (Classes / Exams) clear of it (400 px panel + 12 px inset) */}
         <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-2", active && !mobile && !wide && "pr-[412px]")} data-inspector-overlay={active && !mobile && !wide ? "" : undefined}>
           <h1 className="type-large-title">{t("classes.title")}</h1>
-          <span className="type-callout text-label-2 tabular-nums">{term?.name}{runId ? ` · #${runId}` : ""}</span>
+          <span className="type-callout text-label-2 tabular-nums">{waitsForRun ? "" : term?.name}{runId ? ` · #${runId}` : ""}</span>
           {runs.length > 1 ? (
             <NativeSelect size="sm" className="w-auto min-w-40 pointer-coarse:[--control-h-sm:var(--control-h-md)]" aria-label={t("calendar.sidebar.run")} value={runId ?? ""} onChange={(e) => setParam({ run: e.target.value })}>
               {runs.map((r) => { const l = runOptionLabel(r, t, new Set(runs.map((x) => x.kind)).size > 1); return <option key={r.id} value={r.id} title={l.full}>{l.short}</option>; })}
@@ -518,7 +522,7 @@ export function ClassesPage() {
                   {on ? <motion.span layoutId="view-pill" transition={reduce ? { duration: 0 } : springs.glassMorph} aria-hidden className="absolute inset-0 -z-10 rounded-full bg-fill-2 edge-hairline" style={{ borderRadius: 999 }} /> : null}
                   {tab.label}
                   {/* no "Tümü 0" while the classes load: a glyph-sized skeleton (review §3 Classes loading) */}
-                  {tab.count !== undefined ? <LoadingValue className="type-footnote text-label-2" value={classes.isLoading ? undefined : tab.count} format={(v) => n(v)} chars={3} /> : null}
+                  {tab.count !== undefined ? <LoadingValue className="type-footnote text-label-2" value={listLoading ? undefined : tab.count} format={(v) => n(v)} chars={3} /> : null}
                 </BareButton>
               );
             })}
@@ -636,7 +640,7 @@ export function ClassesPage() {
             }}>{t("classes.view.delete")}</Button> : null}
           </div>
         ) : null}
-        {noRun && !classes.isLoading ? (
+        {noRun && !listLoading ? (
           <div className="flex items-center gap-2 rounded-xl bg-fill-3 px-3 py-2 type-callout" role="status">{t("classes.noRunBanner")}<Button size="xs" onClick={() => router.push("/generate")}>{t("classes.generate")}</Button></div>
         ) : null}
 
@@ -644,7 +648,7 @@ export function ClassesPage() {
         <div className="cal-canvas relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl">
           {classes.isError && !classes.data ? (
             <div className="p-4"><p className="mb-2 type-callout">{t("classes.error")}</p><Button size="sm" variant="secondary" onClick={() => void classes.refetch()}>{t("classes.retry")}</Button></div>
-          ) : classes.isLoading ? (
+          ) : listLoading ? (
             <div aria-busy className="flex flex-col">
               {Array.from({ length: 10 }, (_, i) => (
                 <div key={i} className="flex h-11 items-center gap-4 px-4 hairline-b"><span className="h-2 w-[30%] rounded-full bg-fill-2" /><span className="h-2 w-[18%] rounded-full bg-fill-3" /></div>
@@ -688,7 +692,7 @@ export function ClassesPage() {
           )}
           {!mobile ? (
             <footer className="flex h-8 shrink-0 items-center gap-2 px-3 type-footnote text-label-2 tabular-nums hairline-t">
-              {classes.isLoading ? t("classes.loadingFooter") : t("classes.footer", { shown: n(rows.length), total: n(allRows.length), sel: n(selection.size), s: n(sumStudents) })}
+              {listLoading ? t("classes.loadingFooter") : t(kind === "exams" ? "classes.footerExams" : "classes.footer", { shown: n(rows.length), total: n(allRows.length), sel: n(selection.size), s: n(sumStudents) })}
             </footer>
           ) : null}
         </div>

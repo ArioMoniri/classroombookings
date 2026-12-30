@@ -51,6 +51,11 @@ describe("move scope of a weekly series (#67)", () => {
     expect(screen.getByTestId("move-scope-all")).toHaveTextContent("1–3");
     expect(screen.getByTestId("move-scope-week").querySelector("input")).toBeChecked();
     expect(screen.getByTestId("move-scope-week")).toHaveTextContent("Sadece 3. hafta");
+    // #340: one week is a "Hafta"; it starts something only with "… tarihinden itibaren"
+    expect(screen.getByLabelText("Hafta")).toBe(screen.getByTestId("move-from-week").querySelector("select") ?? screen.getByTestId("move-from-week"));
+    await userEvent.click(screen.getByTestId("move-scope-from").querySelector("input")!);
+    expect(screen.getByLabelText("Başlangıç haftası")).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("move-scope-week").querySelector("input")!);
     await waitFor(() => expect(screen.getByTestId("move-confirm")).toBeEnabled());
     await userEvent.click(screen.getByTestId("move-confirm"));
     await waitFor(() => expect(onConfirm).toHaveBeenCalled());

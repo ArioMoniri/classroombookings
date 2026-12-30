@@ -184,7 +184,7 @@ export function RunCard({ compact }: { compact?: boolean }) {
           ) : r.status === "FEASIBLE_PARTIAL" ? (
             // a best-effort run: the honest count, amber (UX fix "partial runs never show a green 100/100")
             <p data-testid="run-result" className="text-status-warning-fg">
-              {t("runs.partialRing", { placed: n(num(r.stats.placed) ?? 0), total: n(num(r.stats.events_total) ?? 0) })}
+              {t(r.kind === "EXAM" ? "runs.partialRingExam" : "runs.partialRing", { placed: n(num(r.stats.placed) ?? 0), total: n(num(r.stats.events_total) ?? 0) })}
             </p>
           ) : (
             <p data-testid="run-result">

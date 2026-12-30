@@ -26,7 +26,7 @@ import { useReduce } from "@/lib/motion";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { focusAfter } from "@/components/bookings/focus-after";
-import { groupInbox, groupStatus, isOpen, requestSlots, suggestionRooms } from "./approvals-model";
+import { asItStands, groupInbox, groupStatus, isOpen, requestSlots, suggestionRooms } from "./approvals-model";
 import { GroupSlotLine, RequestReason, RequestTimeline, SlotLine, StatusPill } from "./request-parts";
 import { ResponsiveDialog } from "./responsive-dialog";
 
@@ -76,7 +76,7 @@ export function MyRequests({ fmt, testId = "my-requests", openInBookings = false
   const params = useSearchParams();
   const asked = Number(params.get("request")) || null;
   const hydrated = useHydrated();
-  const rows = mine.data ?? [];
+  const rows = (mine.data ?? []).map(asItStands);
   if (!hydrated || !rows.length) return null;
   // T-R1-13 (A-12): one row per submission ("A 103 · P6–P7"), the periods inside; the count is of submissions
   const entries = groupInbox(rows);

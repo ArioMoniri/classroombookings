@@ -65,6 +65,10 @@ async def test_f08_job_reads_in_turkish(client):
     assert bad == {}
     pdf = job["files"][2]
     assert pdf["message"].startswith("Okunmadı: bu dosyada okunabilir metin yok")
+    # round 16: the row said three times that there is no readable text; now once, and the step adds only why
+    pdf_step = next(st for st in pdf["steps"] if st["agent"] == "intake")
+    row = [pdf["message"], *(line for line in (pdf_step["message"] or "").split("\n") if line)]
+    assert len(row) == 2 and [("okunabilir metin yok" in line) for line in row] == [True, False], row
     csv_step = next(st for st in job["files"][1]["steps"] if st["agent"] == "intake")
     assert "CSV · UTF-8 · ," in csv_step["message"]  # the encoding and the delimiter (T-R1-26)
     # the English stays the stored text (and the default for an English reader)
