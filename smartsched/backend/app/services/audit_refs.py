@@ -198,8 +198,8 @@ async def refs_for(
                     names[str(i)] = name
             if names:
                 refs[field] = names
-        slot = slots.get(str(ev.entity_id)) if ev.entity_type == _REQUEST_ENTITY else None
-        if slot is not None and room_ok(slot[0]):
-            refs["request"] = {"room": str(_name("room", rooms[slot[0]])), **slot[1]}
+        asked = slots.get(str(ev.entity_id)) if ev.entity_type == _REQUEST_ENTITY else None
+        if asked is not None and room_ok(asked[0]):
+            refs["request"] = {"room": str(_name("room", rooms[asked[0]])), **asked[1]}
         out[ev.id] = refs
     return out

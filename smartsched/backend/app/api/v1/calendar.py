@@ -11,6 +11,7 @@ Saved views: ``GET/POST /views``, ``PUT/DELETE /views/{id}``.
 from __future__ import annotations
 
 import logging
+from functools import partial
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
@@ -40,6 +41,7 @@ from app.schemas.calendar import (
 from app.services import calendar_views as cv
 from app.services import class_history, move_guard, publish_guard, run_copy
 from app.services.bookings_perms import load_access
+from app.services.calendar import date_for
 from app.services.events import Item
 from app.services.planning_audit import assignment_snapshot, forced_suffix, record_assignments, snapshot_from_undo
 
@@ -262,7 +264,7 @@ async def _bulk(db: DB, user: object, run: ScheduleRun, body: BulkMoveIn) -> Bul
                 p.target_sp,
                 p.target_ep,
                 tuple(p.target_rooms),
-                lambda w, d=p.target_day: cv.date_for(ctx.term, w, d, ctx.weeks),
+                partial(date_for, ctx.term, day=p.target_day, weeks=ctx.weeks),
             )
             for p in plans
         ],
