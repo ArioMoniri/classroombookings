@@ -12,6 +12,7 @@ import { Ellipsis, KeyRound } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { createPasskey, passkeyErrorKey, passkeyErrorKind } from "@/components/auth/passkey";
+import { focusAfter } from "@/components/bookings/focus-after";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { BusyButton } from "@/components/ui/busy-label";
@@ -40,6 +41,13 @@ export function PasskeysRow({ status, org, onChanged }: { status: MfaStatus; org
   const [removing, setRemoving] = useState<PasskeyRow | null>(null);
   const list = status.passkeys;
   const isLastFactor = list.length === 1 && !status.totp.enabled;
+  // the menu that opened the dialog goes with its row: next row's menu, else the one before, else the add button (#230)
+  const afterRemoval = (id: number) => {
+    const i = list.findIndex((x) => x.id === id);
+    const near = list[i + 1] ?? list[i - 1];
+    focusAfter([near ? `[data-passkey-id="${near.id}"] [data-testid="passkey-menu"]` : null, '[data-testid="passkey-add"]']);
+    onChanged();
+  };
 
   if (!status.passkeys_available) {
     return <SecurityRow title={t("auth.security.passkeys")} status={status.policy.passkeys_enabled ? t("auth.passkey.unavailable") : t("auth.security.passkeysOff")} testId="security-passkeys" />;
@@ -103,7 +111,7 @@ export function PasskeysRow({ status, org, onChanged }: { status: MfaStatus; org
           ))}
         </ul>
       ) : null}
-      <RemoveDialog p={removing} lastFactor={isLastFactor} run={run} onClose={() => setRemoving(null)} onRemoved={onChanged} />
+      <RemoveDialog p={removing} last={isLastFactor ? (status.required ? "required" : "optional") : null} run={run} onClose={() => setRemoving(null)} onRemoved={afterRemoval} />
       <Dialog open={codes !== null} onOpenChange={(o) => (!o ? setCodes(null) : undefined)}>
         <DialogContent data-testid="passkey-codes-dialog">
           <DialogHeader>
@@ -160,7 +168,7 @@ function PasskeyItem({ p, fresh, onRenamed, onRemove }: { p: PasskeyRow; fresh: 
   const meta = p.last_used_at ? t("auth.security.passkeyMeta", { created: shortDate(p.created_at, locale), used: relative(p.last_used_at, locale) }) : t("auth.security.passkeyNeverUsed", { created: shortDate(p.created_at, locale) });
 
   return (
-    <li className="auth-row-in flex items-center gap-3 px-3 py-2.5" data-testid="passkey-row">
+    <li className="auth-row-in flex items-center gap-3 px-3 py-2.5" data-passkey-id={p.id} data-testid="passkey-row">
       <KeyRound aria-hidden className="size-6 shrink-0 text-label-2" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {editing ? (
@@ -209,7 +217,9 @@ function PasskeyItem({ p, fresh, onRenamed, onRemove }: { p: PasskeyRow; fresh: 
   );
 }
 
-function RemoveDialog({ p, lastFactor, run, onClose, onRemoved }: { p: PasskeyRow | null; lastFactor: boolean; run: ReturnType<typeof useReauth>["run"]; onClose: () => void; onRemoved: () => void }) {
+/** `last`: the passkey is the only second step. Then the policy decides: optional = sign-in goes back to the password
+ *  alone; required = the server refuses the removal, so the dialog says what to do first and offers none (#231). */
+function RemoveDialog({ p, last, run, onClose, onRemoved }: { p: PasskeyRow | null; last: "optional" | "required" | null; run: ReturnType<typeof useReauth>["run"]; onClose: () => void; onRemoved: (id: number) => void }) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -221,7 +231,7 @@ function RemoveDialog({ p, lastFactor, run, onClose, onRemoved }: { p: PasskeyRo
       await run((pw) => authSecurity.removePasskey(p.id, pw));
       toast.success(t("auth.security.removed"));
       onClose();
-      onRemoved();
+      onRemoved(p.id);
     } catch (e) {
       if (!(e instanceof ReauthCancelled)) setError(mfaErrorText(e, locale) ?? t("auth.admin.errGeneric"));
     } finally {
@@ -234,8 +244,8 @@ function RemoveDialog({ p, lastFactor, run, onClose, onRemoved }: { p: PasskeyRo
         <DialogHeader>
           <DialogTitle>{t("auth.security.removeTitle", { name: p?.name ?? "" })}</DialogTitle>
           <DialogDescription>
-            {t("auth.security.removeBody")}
-            {lastFactor ? ` ${t("auth.security.removeLast")}` : ""}
+            {last === "required" ? t("auth.security.removeLastRequired") : t("auth.security.removeBody")}
+            {last === "optional" ? ` ${t("auth.security.removeLast")}` : ""}
           </DialogDescription>
         </DialogHeader>
         {error ? <Alert tone="error">{error}</Alert> : null}
@@ -243,9 +253,11 @@ function RemoveDialog({ p, lastFactor, run, onClose, onRemoved }: { p: PasskeyRo
           <Button type="button" variant="secondary" shape="rect" onClick={onClose}>
             {t("auth.security.cancel")}
           </Button>
-          <BusyButton type="button" variant="destructive" shape="rect" busy={busy} busyLabel={t("busy.deleting")} onClick={() => void remove()} data-testid="passkey-remove-confirm">
-            {t("auth.security.remove")}
-          </BusyButton>
+          {last === "required" ? null : (
+            <BusyButton type="button" variant="destructive" shape="rect" busy={busy} busyLabel={t("busy.deleting")} onClick={() => void remove()} data-testid="passkey-remove-confirm">
+              {t("auth.security.remove")}
+            </BusyButton>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

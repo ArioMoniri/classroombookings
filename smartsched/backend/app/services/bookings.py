@@ -48,10 +48,12 @@ from app.services.bookings_calendar import (
     applied_schedule,
     current_term_ids,
     date_infos,
+    default_term,
     period_for,
     recurring_dates,
     resolve_term,
     term_info,
+    usable_terms,
 )
 from app.services.bookings_collation import tr_sort_key
 from app.services.bookings_perms import Access, effective_limits
@@ -1984,7 +1986,8 @@ async def dashboard(session: AsyncSession, access: Access) -> dict[str, Any]:
     """CRBS ``Dashboard::index``: my next 14 days, bookings by others in rooms I own, totals, limits.
 
     ``totals`` (sessions unless named ``*_periods``): ``all`` every live booking of mine; ``session`` those in the
-    term that contains today (``session_term`` ``{id, code}``, or ``None`` outside every term); ``active`` /
+    term the booking pages open on (``session_term`` ``{id, code}``: the running one, else the next to start, else the
+    most recent past one, #214; ``None`` only without any term the user may open); ``active`` /
     ``active_periods`` the quota counters (future single bookings I made myself, as ``max_active_bookings`` counts
     them); ``upcoming`` (#40) every live booking of mine still to come, whoever made it, series included, with
     ``upcoming_on_behalf`` the part someone else made for me; ``pending`` open requests; ``cancelled`` rows."""
@@ -2025,6 +2028,10 @@ async def dashboard(session: AsyncSession, access: Access) -> dict[str, Any]:
     rows = [r for r in all_rows if r.status == BOOKED]
     pending_rows = [r for r in all_rows if r.status == PENDING]
     current = sorted(await current_term_ids(session, t))  # computed from the dates like CRBS (audit B3)
+    if not current:  # between terms: the same term as GET /bookings/context
+        usable = await usable_terms(session, view_all=access.can("system.view_all_sessions"))
+        shown = default_term(usable, set(), t)
+        current = [shown.term.id] if shown is not None else []
 
     def sessions(items: list[Any]) -> int:
         return len({(r.multi_booking_id, r.date, r.room_id) if r.multi_booking_id else r.id for r in items})
