@@ -37,7 +37,7 @@ export const IndexRoom = z.object({
 });
 export type IndexRoom = z.infer<typeof IndexRoom>;
 
-export const IndexWeek = z.object({ index: z.number(), start_date: z.string().nullable(), kind: z.string(), label: z.string().nullable() });
+export const IndexWeek = z.object({ index: z.number(), start_date: z.string().nullable(), kind: z.string(), label: z.string().nullable(), /** the imported board has no sheet for this week (#191) */ no_sheet: z.boolean().optional() });
 export type IndexWeek = z.infer<typeof IndexWeek>;
 
 export const IndexAssignment = z.object({

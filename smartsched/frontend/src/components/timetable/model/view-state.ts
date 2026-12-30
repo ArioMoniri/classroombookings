@@ -5,6 +5,7 @@
  */
 import type { Density } from "./geometry";
 import { DEFAULT_ZOOM, clampZoom } from "./geometry";
+import { hasWeek, type CalendarModel } from "./index-model";
 
 export const LENSES = ["board", "week", "day", "month", "term", "agenda"] as const;
 export type Lens = (typeof LENSES)[number];
@@ -99,6 +100,17 @@ export function serializeViewState(s: ViewState, base?: URLSearchParams, default
   set("zoom", s.zoom !== DEFAULT_ZOOM ? String(s.zoom) : null);
   set("sel", s.sel !== null ? String(s.sel) : null);
   return p;
+}
+
+/**
+ * The weeks a run has something to say about, [] = all of them: a WEEK run's own weeks; for an imported board the weeks
+ * with a sheet (#191: Güz has 2 of 14) and those a class was put in since.
+ */
+export function weeksCovered(model: Pick<CalendarModel, "index" | "events">): number[] {
+  const { run, weeks } = model.index;
+  if (run.horizon === "WEEK") return run.weeks;
+  if (!run.origin_import || !weeks.some((w) => w.no_sheet)) return [];
+  return weeks.filter((w) => !w.no_sheet || model.events.some((e) => hasWeek(e.mask, w.index))).map((w) => w.index);
 }
 
 /** The week a run covers that is closest to `preferred` (planner usability M1: never open an empty week). */

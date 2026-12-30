@@ -153,6 +153,7 @@ export const TermWeek = z.object({
   kind: z.string(),
   label: z.string().nullable(),
   edited: z.boolean().optional().default(false),
+  no_sheet: z.boolean().optional(),
 });
 export type TermWeek = z.infer<typeof TermWeek>;
 export interface TermWeekIn {

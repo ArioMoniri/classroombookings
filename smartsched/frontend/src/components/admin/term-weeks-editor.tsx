@@ -119,6 +119,7 @@ function WeekRow({ termId, week }: { termId: number; week: TermWeek }) {
           <p className="type-callout font-medium text-label-1">{t("rf.weeks.week", { n: week.index })}</p>
           <p className="truncate type-footnote text-label-2">{[week.start_date ? formatDate(week.start_date, locale, { year: "numeric" }) : t("rf.weeks.noDate"), week.label].filter(Boolean).join(" · ")}</p>
         </div>
+        {week.no_sheet ? <Badge variant="outline">{t("rf.weeks.noSheet")}</Badge> : null}
         {week.edited ? <Badge variant="secondary">{t("rf.weeks.edited")}</Badge> : null}
         <NativeSelect
           className="w-40"

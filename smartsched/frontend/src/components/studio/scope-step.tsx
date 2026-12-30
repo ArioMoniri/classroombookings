@@ -148,7 +148,7 @@ export function ScopeStep({ onKind, onTerm }: { onKind: (k: "COURSE" | "EXAM") =
                       key={w.id}
                       aria-pressed={on}
                       disabled={holiday}
-                      title={holiday ? t("studio.scope.holiday", { label: w.label }) : w.label}
+                      title={holiday ? t("studio.scope.holiday", { label: w.label }) : w.no_sheet ? t("studio.scope.noSheet") : w.label}
                       aria-label={`${t("glass.studio.weekN", { n: w.index })} ${formatDate(w.start_date, locale)}${holiday ? `, ${t("studio.scope.holiday", { label: w.label })}` : ""}`}
                       onClick={(e) => pickWeek(w.index, e.metaKey || e.ctrlKey || e.shiftKey)}
                       className={cn(
@@ -190,9 +190,9 @@ export function ScopeStep({ onKind, onTerm }: { onKind: (k: "COURSE" | "EXAM") =
           ) : (
             <p className="mt-1 type-callout text-label-2">{t("studio.scope.line2", { out: n(summary.classesOut), pinned: n(summary.pinned), holidays })}</p>
           )}
-          {summary.rooms !== null && local.horizon === "TERM" && summary.datedWeeks < summary.weekCount ? (
-            // Güz has 14 weeks but only 2 dated week rows: say so instead of "2 hafta" (round-1 R1-S-22)
-            <p className="mt-1 type-footnote text-label-2" data-testid="scope-term-weeks">{t("studio.scope.termWeeks", { total: n(summary.weekCount), dated: n(summary.datedWeeks) })}</p>
+          {summary.rooms !== null && local.horizon === "TERM" && summary.sheetWeeks < summary.weeks.length ? (
+            // Güz has 14 weeks but its board has sheets for 2 of them: say so (round-1 R1-S-22, #191)
+            <p className="mt-1 type-footnote text-label-2" data-testid="scope-term-weeks">{t("studio.scope.termWeeks", { total: n(summary.weekCount), dated: n(summary.sheetWeeks) })}</p>
           ) : null}
           {summaryData?.last_good_run ? (
             <p className="mt-2 text-sm">

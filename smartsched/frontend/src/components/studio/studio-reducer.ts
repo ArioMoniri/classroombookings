@@ -379,8 +379,8 @@ export interface SummaryView {
   weeks: number[];
   /** weeks the plan spans: the term's week_count for a whole-term plan, else the chosen weeks */
   weekCount: number;
-  /** week rows that carry dates (the chips); fewer than weekCount when a term is half-set-up */
-  datedWeeks: number;
+  /** the plan's weeks that the imported board has a sheet for (#191); fewer than weekCount on a half-filled board */
+  sheetWeeks: number;
   holidayWeeks: number[];
   must: number;
   tryTo: number;
@@ -429,9 +429,9 @@ export function deriveSummary(i: SummaryInput): SummaryView {
     // null until the selected term's summary is in: the scope sentence shows "counting", never "0 derslikte" (R1-S-21)
     rooms: i.summary?.counts.rooms ?? null,
     weeks,
-    // a whole-term plan spans the term's week_count even when only some week rows carry dates (Güz: 2 of 14, R1-S-22)
+    // a whole-term plan spans the term's week_count even when it has fewer week rows (R1-S-22)
     weekCount: i.local.horizon === "TERM" ? Math.max(weeks.length, i.summary?.counts.weeks ?? 0) : weeks.length,
-    datedWeeks: weeks.length,
+    sheetWeeks: weeks.length - i.termWeeks.filter((w) => w.no_sheet && weeks.includes(w.index)).length,
     holidayWeeks: weeks.filter((w) => holidays.has(w)),
     must,
     tryTo,

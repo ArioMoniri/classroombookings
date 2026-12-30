@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { dateOf, monthGrid, parseIso, weekDayOf, weekTypeKey } from "./model/dates";
 import { countStep, heatStep, weeklyMean, type HeatMetric, type HeatValue } from "./model/heat";
 import type { CalendarModel } from "./model/index-model";
+import { weeksCovered } from "./model/view-state";
 import { BareButton } from "@/components/shell/bare-button";
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -73,6 +74,9 @@ function TermHeatImpl(p: HeatLensProps & { onBrush: (weeks: [number, number] | n
   const max = useMax(p.model, p.heat, p.metric, p.unplacedByDay);
   const step = (v: number) => (p.metric === "occupancy" ? heatStep(v) : countStep(v, max));
   const weeks = p.model.weeks;
+  // a week the board has no sheet for is unknown, not free: it stays out of the average (#191)
+  const board = weeksCovered(p.model);
+  const covered = board.length ? board : weeks;
   const weekInfo = new Map(p.model.index.weeks.map((w) => [w.index, w]));
   const buildings = p.model.buildings;
 
@@ -158,7 +162,7 @@ function TermHeatImpl(p: HeatLensProps & { onBrush: (weeks: [number, number] | n
         <div role="row" className="contents">
           <span className="type-caption text-label-2">{t("calendar.heat.dayAvg")}</span>
           {DAYS.map((d) => {
-            const avg = weeks.reduce((s, w) => s + (p.heat.get(`${w}:${d}`)?.occupancy ?? 0), 0) / Math.max(1, weeks.length);
+            const avg = covered.reduce((s, w) => s + (p.heat.get(`${w}:${d}`)?.occupancy ?? 0), 0) / Math.max(1, covered.length);
             return <span key={d} className="text-center type-caption font-semibold tabular-nums">{t("calendar.heat.cellShort", { p: Math.round(avg * 100) })}</span>;
           })}
           <span />

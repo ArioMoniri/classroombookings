@@ -77,6 +77,8 @@ from app.models import (
 )
 from app.models.base import utcnow
 from app.services.events import publish_event
+from app.services.term_weeks import add_missing_weeks, weeks_without_sheet
+from app.services.week_snapshots import remember_imported_week
 
 SECTION_MODES = {"F2F", "ONLINE", "HYBRID", "UZEM", "ASYNC", "HOSPITAL", "SIMULATION", "OTHER"}
 
@@ -741,6 +743,7 @@ class Writer:
         existing = {
             w.index: w for w in (await self.s.execute(select(Week).where(Week.term_id == self.term.id))).scalars()
         }
+        added = await weeks_without_sheet(self.s, list(existing.values()))
         out: dict[str, int] = {}
         for w in group.get("weeks", []):
             idx = int(w["index"])
@@ -748,7 +751,13 @@ class Writer:
                 continue  # beyond the term's own length (a file's longer guess): no week row, no label (R3-S-04)
             if w.get("label"):
                 out[w["label"]] = idx
-            if idx in existing:
+            row = existing.get(idx)
+            if row is not None:
+                if row.index in added and not row.edited:  # a week no board had a sheet for: this file has it
+                    row.label = w.get("label") or None
+                    row.start_date = date.fromisoformat(w["start_date"]) if w.get("start_date") else row.start_date
+                    row.kind = w.get("kind") or "LECTURE"
+                    await remember_imported_week(self.s, row)
                 continue
             self.s.add(
                 Week(
@@ -760,6 +769,7 @@ class Writer:
                 )
             )
             self.counts["weeks"] += 1
+        await add_missing_weeks(self.s, self.term)  # #191: the term's other weeks too
         return out
 
 
