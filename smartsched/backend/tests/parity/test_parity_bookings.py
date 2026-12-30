@@ -281,3 +281,31 @@ async def test_permissions_are_grouped_like_crbs(env):
         "book_single.view_other_notes",
         "book_recur.view_other_notes",
     }
+
+
+@pytest.mark.parity("MISS-1")
+async def test_everything_the_crbs_front_page_shows_is_served(env):
+    """CRBS renders one page from PHP; here the login page and the bookings page read the API. A person without any
+    administrator right gets every part of both: the login extras before signing in, then the grid with its class
+    names and colours, the display settings, their own limits, the texts and the changelog; the administrator screens
+    refuse them."""
+    c = env.client
+    r = await c.put(
+        "/api/v1/org/settings",
+        json={"name": "Örnek Üniversitesi", "login_message_enabled": True, "login_message_text": "İyi dersler"},
+        headers=env.admin,
+    )
+    assert r.status_code == 200, r.text
+    public = (await c.get("/api/v1/org/public")).json()
+    assert public["name"] == "Örnek Üniversitesi" and public["login_message"] == "İyi dersler"
+    assert {"logo_url", "maintenance_mode", "maintenance_message"} <= set(public)
+    assert (await c.get("/api/v1/org/i18n", params={"language": "tr"})).json()["messages"]["email"]
+
+    _, teacher = await env.user("on.sayfa@uni.edu.tr")
+    context = (await c.get("/api/v1/bookings/context", headers=teacher)).json()
+    assert context["display"]["type"] and "max_active_bookings" in context["limits"]
+    grid = await c.get("/api/v1/bookings/grid", params={"date": MON.isoformat()}, headers=teacher)
+    assert grid.status_code == 200 and "FZT 132" in grid.text and "A 101" in grid.text
+    assert (await c.get("/api/v1/org/changelog", headers=teacher)).json()["entries"]
+    for path in ("/api/v1/users", "/api/v1/booking-admin/weeks", "/api/v1/org/settings"):
+        assert (await c.get(path, headers=teacher)).status_code in (403, 404), path

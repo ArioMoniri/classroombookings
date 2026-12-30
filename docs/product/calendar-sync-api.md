@@ -216,9 +216,12 @@ delete; a booking that is cancelled, rejected, moved to another user or deleted 
 `Delivery`: `{"id", "webhook_id", "event_id", "event_type", "status", "attempts", "next_attempt_at",
 "response_status", "response_ms", "last_error", "created_at", "delivered_at"}`.
 
-URL rules: `https://` anywhere, `http://` too (the in-pod Activepieces is `http://activepieces/…`); no user
-info in the URL; link-local and cloud-metadata addresses (`169.254.0.0/16`, `fe80::/10`, `0.0.0.0`) are refused
-(`422`), and the resolved address is checked again before each delivery. Redirects are not followed.
+URL rules: `https://` and `http://` to external addresses; no user info in the URL. Loopback, private, CGNAT,
+unique-local, link-local and cloud-metadata addresses and `localhost` names are refused (`422`), and the resolved
+address is checked again before each delivery. Redirects are not followed. Exception: hosts the operator lists in
+`WEBHOOK_ALLOWED_HOSTS` (environment, empty by default; e.g. `activepieces, n8n:5678`) may lie inside the server's
+network, so an in-pod `http://activepieces/…` works only then. Link-local and cloud-metadata addresses are refused
+even for a listed host.
 
 ### What a receiver gets
 

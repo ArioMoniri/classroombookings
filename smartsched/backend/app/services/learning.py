@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import logging
 import math
 import re
@@ -41,6 +42,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, func, insert, or_, select, update
@@ -61,6 +63,7 @@ from app.models import (
     ScheduleRun,
     Section,
     SectionInstructor,
+    Setting,
     Term,
     User,
 )
@@ -439,7 +442,13 @@ def _avoid_text(day: int, total: int, terms: list[dict[str, Any]]) -> dict[str, 
     }
 
 
-async def _fingerprint(session: AsyncSession) -> tuple[Any, ...]:
+#: this file's content: a release that computes priors differently computes them once more
+_CODE = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
+#: settings row per term: the evidence its priors were computed from, shared by every worker and kept over a restart
+FRESH_PREFIX = "learning.fresh."
+
+
+async def _fingerprint(session: AsyncSession) -> str:
     obs = (
         await session.execute(
             select(func.count(), func.max(LearnedObservation.id), func.count(LearnedObservation.reset_id))
@@ -455,41 +464,51 @@ async def _fingerprint(session: AsyncSession) -> tuple[Any, ...]:
             )
         )
     ).one()
-    return (*tuple(obs), *tuple(rs))
+    return "|".join(str(v if v is not None else "") for v in (*tuple(obs), *tuple(rs), _CODE))
 
 
-_FRESH: dict[tuple[str, int], tuple[Any, ...]] = {}
+async def _mark_fresh(session: AsyncSession, term_id: int, fingerprint: str) -> None:
+    """In the transaction of the priors themselves (kept or rolled back with them); an upsert, as two workers may
+    finish the same term together, and not through the ORM: this is bookkeeping, not a setting somebody changed."""
+    from sqlalchemy.dialects import postgresql, sqlite
 
-
-def _db_key(session: AsyncSession, term_id: int) -> tuple[str, int]:
-    bind = session.get_bind()
-    return (str(getattr(bind, "url", id(bind))), term_id)
+    insert_ = postgresql.insert if session.get_bind().dialect.name == "postgresql" else sqlite.insert
+    row = {"value": fingerprint, "updated_at": utcnow()}
+    stmt = insert_(Setting).values(key=f"{FRESH_PREFIX}{term_id}", is_secret=False, **row)
+    await session.execute(stmt.on_conflict_do_update(index_elements=["key"], set_=row))
 
 
 async def ensure_priors(session: AsyncSession, term_id: int, *, force: bool = False) -> bool:
-    """Recompute the term's priors when the evidence changed since the last computation in this process."""
+    """Recompute the term's priors when the evidence changed since the last computation, by whichever worker."""
     fp = await _fingerprint(session)
-    key = _db_key(session, term_id)
     has = (await session.execute(select(func.count()).where(LearnedPrior.term_id == term_id))).scalar_one()
-    if not force and has and _FRESH.get(key) == fp:
-        return False
     if not force and has:
+        kept = await session.execute(select(Setting.value).where(Setting.key == f"{FRESH_PREFIX}{term_id}"))
+        if kept.scalar_one_or_none() == fp:
+            return False
         from app.services import learning_versions as lv
 
         if await lv.pinned(session, term_id):  # AS-13: a reverted version holds until the next manual refresh
             return False
-    await recompute_priors(session, term_id)
-    # a reset or an extraction that committed while this recompute ran must trigger the next one (T-R2-24):
-    # the term is marked fresh only when the evidence it read is still the evidence in the database
-    if await _fingerprint(session) == fp:
-        _FRESH[key] = fp
+    await _recompute_fresh(session, term_id, fp)
     return True
 
 
-def _forget(term_id: int | None = None) -> None:
-    for k in list(_FRESH):
-        if term_id is None or k[1] == term_id:
-            _FRESH.pop(k, None)
+async def _recompute_fresh(session: AsyncSession, term_id: int, fp: str) -> int:
+    count = await recompute_priors(session, term_id)
+    # a reset or an extraction that committed while this recompute ran must trigger the next one (T-R2-24):
+    # the term is marked fresh only when the evidence it read is still the evidence in the database
+    if await _fingerprint(session) == fp:
+        await _mark_fresh(session, term_id, fp)
+    return count
+
+
+async def forget_fresh(session: AsyncSession, term_id: int | None = None) -> None:
+    """The next read computes the term's priors again (None: every term's), on every worker once this commits."""
+    q = delete(Setting).where(Setting.key.startswith(FRESH_PREFIX, autoescape=True))
+    if term_id is not None:
+        q = delete(Setting).where(Setting.key == f"{FRESH_PREFIX}{term_id}")
+    await session.execute(q.execution_options(synchronize_session=False))
 
 
 async def recompute_priors(
@@ -1330,7 +1349,7 @@ async def restore(session: AsyncSession, prior_id: int, actor: User) -> dict[str
         actor=actor,
         term_id=p.term_id,
     )
-    _forget(p.term_id)
+    await forget_fresh(session, p.term_id)
     # ``disabled_constraint_id`` stays (always null) for clients built before #112
     return {
         "id": p.id,
@@ -1477,7 +1496,7 @@ async def reset(session: AsyncSession, actor: User, *, scope: str, value: Any, r
     rs.counts = {"observations": int(n_obs or 0), "feedback": int(n_fb or 0), "suggestions": before_open}
     if scope == "person" and scope_value is not None:
         await _recompute_subjects(session, await _person_keys(session, int(scope_value)))
-    _forget()
+    await forget_fresh(session)
     await publish_event(
         session,
         "learning.reset",
@@ -1573,7 +1592,7 @@ async def undo_reset(
     rs.undone_at, rs.undone_by = now, actor.id
     if rs.scope_type == "person" and rs.scope_value is not None and str(rs.scope_value).isdigit():
         await _recompute_subjects(session, await _person_keys(session, int(rs.scope_value)))
-    _forget()
+    await forget_fresh(session)
     await publish_event(
         session,
         "learning.reset.undo",
@@ -1621,7 +1640,7 @@ async def purge_expired(session: AsyncSession, *, now: datetime | None = None) -
             after={"scope": rs.scope_type, "subject": rs.scope_value, "observations": n_obs, "feedback": n_fb},
         )
     if due:
-        _forget()
+        await forget_fresh(session)
     return totals
 
 
@@ -1658,7 +1677,7 @@ async def erase_person(session: AsyncSession, actor: User, *, instructor_id: int
         "priors": int(n_pr or 0),
         "snapshot_rows": int(n_snap),
     }
-    _forget()
+    await forget_fresh(session)
     await publish_event(
         session,
         "learning.erase",
@@ -1706,8 +1725,7 @@ async def refresh(session: AsyncSession, term_id: int | None = None) -> dict[str
     rep = await learning_extract.extract(session)
     out: dict[str, Any] = {"extract": rep.as_dict()}
     if term_id is not None:
-        out["priors"] = await recompute_priors(session, term_id)
-        _forget(term_id)
+        out["priors"] = await _recompute_fresh(session, term_id, await _fingerprint(session))
     return out
 
 

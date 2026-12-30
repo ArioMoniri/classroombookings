@@ -271,7 +271,7 @@ Backend wave C part 1 (2026-10-08, backend-engineer; API contract docs/product/w
 
 ### Phase 18 — CRBS superset gate (user requirement 2026-10-08: "all functionalities classroombookings has and more, not less in any way")
 
-- [ ] Every row of the CRBS parity inventory (docs/review/2026-10-08-crbs-parity-audit.md, 91 behaviours + every CRBS screen) has an automated acceptance test (API + Playwright on the real backend); `scripts/parity_check.py` prints a pass/fail table and runs in pod CI; the README states the measured result. (measured 2026-10-15 by backend-backlog-2026-10-15: PASS 179 · GAP 13 · FAIL 0 · MISSING 0, was 172 · 20 · 0 · 0. Backend-column gaps left: MISS-1 (UI-only row) and P18-DIFF (needs the pod's legacy CRBS on MySQL); the other 11 are UI/e2e columns)
+- [ ] Every row of the CRBS parity inventory (docs/review/2026-10-08-crbs-parity-audit.md, 91 behaviours + every CRBS screen) has an automated acceptance test (API + Playwright on the real backend); `scripts/parity_check.py` prints a pass/fail table and runs in pod CI; the README states the measured result. (measured 2026-10-15 by backend-backlog-2026-10-15: PASS 179 · GAP 13 · FAIL 0 · MISSING 0, was 172 · 20 · 0 · 0. Backend-column gaps left: MISS-1 (UI-only row) and P18-DIFF (needs the pod's legacy CRBS on MySQL); the other 11 are UI/e2e columns) (2026-12-30, PR #180: eight of the 13 gaps closed; the report is refreshed by the next run with Playwright results)
 - [x] All 13 classroombookings UI languages (Czech, Danish, Dutch, English, Finnish, French, German, Italian, Portuguese, Portuguese-Brazilian, Spanish, Swedish, Welsh) **plus Turkish**, in the frontend and in backend texts (e-mails, ICS, exports, diagnoses); strings shared with CRBS reuse its language files; per-user language and admin translation overrides applied at runtime.
 - [x] CRBS grid display options (`displaytype`, `d_columns`, `grid_highlight`), print views, room info popup, icons, week colours, login logo/message/maintenance banner, changelog indicator, profile language picker. (verified 2026-10-15: docs/review/2026-10-08-crbs-ui-gap-audit.md all 25 gaps PRESENT per docs/review/2026-10-15-phase19-engineering.md §2; parity S-02, S-27, S-28 PASS)
 - [x] Legacy CRBS upgrade path: import a running classroombookings MySQL database (users with their passwords, roles, ACLs, constraints, room groups/fields, sessions/weeks/holidays, bookings and series) into SmartSched with a dry-run report — verified against a real CRBS install in the pod's `--profile legacy`. (done 2026-10-15, P18-LEGACY: app/services/crbs_upgrade.py, `POST /api/v1/crbs-upgrade`, `python -m app.cli crbs-upgrade`; dry-run diff, commit on the reviewed fingerprint, live DSN read-only behind the D16 allowlist; tests/test_p18_legacy_upgrade.py on the repo's own CRBS structure.sql + data.sql + Installer rows. A run against the pod's live `--profile legacy` MySQL is still to do: no MySQL server in this container)
@@ -315,8 +315,8 @@ loop), 3, 4, 5, 6, 7, 8, 10, 12, 13, 14; usability U1-U6 and the default term. S
 - [x] **MINOR 11** — `/studio/classes` builds the full SolverInput per call (0.86 s); cache the draft input per (done 2026-12-30, PR #174)
       (draft version, term data version). The pre-check still writes `last_precheck` on every run (it is skipped when
       the draft changed meanwhile).
-- [ ] **If-Match mandatory on `/precheck/fix`** — the backend enforces it when sent (409 on a stale version); make it
-      required (428) once the frontend sends `version` / `If-Match` (frontend: `studio-endpoints.ts` `precheckFix`). (frontend part done 2026-10-15: `studio-endpoints.ts` `applyFix` sends `version` (the draft version the fix was chosen on); a 409 re-runs the pre-check with a "draft changed" warning; use-fixes.test.ts. Open: make it required in the backend)
+- [x] **If-Match mandatory on `/precheck/fix`** — the backend enforces it when sent (409 on a stale version); make it
+      required (428) once the frontend sends `version` / `If-Match` (frontend: `studio-endpoints.ts` `precheckFix`). (frontend part done 2026-10-15: `studio-endpoints.ts` `applyFix` sends `version` (the draft version the fix was chosen on); a 409 re-runs the pre-check with a "draft changed" warning; use-fixes.test.ts. Open: make it required in the backend) (done 2026-12-30, PR #180)
 - [ ] **Frontend follow-ups** (backend ready): settings pill from `anthropic_api_key.status`
       (`none|unverified|ok|failed`, never "connected" on save); pre-check fixes show `applied.scope` (draft / term)
       and offer the confirmed write-through; import screen offers `on_conflict` (keep|take form field of
@@ -330,9 +330,9 @@ loop), 3, 4, 5, 6, 7, 8, 10, 12, 13, 14; usability U1-U6 and the default term. S
       imported snapshot (revertable). A child run with draft-scoped exclusions needs a run-level snapshot. (2026-10-15: `include_sections` / `exclude_sections` take
       `scope` term | run; run scope edits the child's sealed run-level snapshot `params.studio.excluded_event_ids`
       (term data untouched, inherited by chat children); tests/ai/test_run_scope_exclusions.py)
-- [ ] **Login limiter** is per process (in memory); move it to the DB/Redis when the backend runs with several
-      workers behind a load balancer. (open 2026-10-15: auth now belongs to the second backend agent)
-- [ ] **CRBS SQL dumps** are size-capped (413) but still loaded in-process into SQLite; run them in the parse child. (partial 2026-10-15: the legacy upgrade path parses dumps in `safe_files.run_isolated` (app/services/crbs_upgrade.py, tests/test_p18_legacy_upgrade.py::test_dumps_are_parsed_in_the_isolated_child); `POST /imports/crbs` is the importer agent's imports.py / crbs_legacy.py)
+- [x] **Login limiter** is per process (in memory); move it to the DB/Redis when the backend runs with several
+      workers behind a load balancer. (open 2026-10-15: auth now belongs to the second backend agent) (done 2026-12-30, PR #180)
+- [x] **CRBS SQL dumps** are size-capped (413) but still loaded in-process into SQLite; run them in the parse child. (partial 2026-10-15: the legacy upgrade path parses dumps in `safe_files.run_isolated` (app/services/crbs_upgrade.py, tests/test_p18_legacy_upgrade.py::test_dumps_are_parsed_in_the_isolated_child); `POST /imports/crbs` is the importer agent's imports.py / crbs_legacy.py) (done 2026-12-30, PR #180)
 - [x] **SVG logos** (`POST /org/logo`) are served from the public `/uploads/rooms` path: sanitise or rasterise SVG. (verified 2026-10-15: SVG refused, jpg/png/gif decoded and re-encoded by app/core/images.py `sanitize_image`; tests/test_crbs_fixes_org.py::test_b2_logo_is_reencoded_and_svg_is_refused)
 - [x] **Course-code folding** covers the dotted capital İ only (`BİF111` = `BIF111`); decide with the planner whether
       `ÇEV`/`CEV`-style ASCII spellings are the same department code. (2026-10-15, decision ÇEV = CEV: `normalize.course_key`
@@ -724,7 +724,7 @@ Frontend follow-ups:
   - Confidence uses a Wilson lower bound with z=1 (z=1.96 could never satisfy the owner's 2-terms/3-repeats rule).
   - [x] Soft "prefer weekday" rule kind, so avoided-day priors can propose something. (done 2026-12-30, PR #178: `day_preference`)
   - [x] Exam-term priors. (done 2026-12-30, PR #178: exam terms learn from exam terms only)
-  - [ ] Persist the priors fingerprint for multi-worker deployments.
+  - [x] Persist the priors fingerprint for multi-worker deployments. (done 2026-12-30, PR #180)
   - [x] The P19-02 audit reader hook (learning_extract._planning_audit). (checked in code 2026-12-25: `smartsched/backend/app/services/learning_extract.py:582`)
 - Importer finished:
   - period snapping, plus `time_snapped` issues
@@ -751,8 +751,8 @@ Done:
 Open:
 - [x] M-32 frontend: week vs term export menu (diff sent to the shell agent) (checked in code 2026-12-25: `smartsched/frontend/src/components/timetable/capsule-toolbar.tsx:147`)
 - [x] runs.py `weeks` parsing (ranges, 422) (backend agent) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/runs.py:594`)
-- [ ] Operator-level webhook allowlist (env, empty by default) for in-pod automation such as the Activepieces engine. Until then those URLs are refused; fix docs/deploy/calendar-oauth.md and docs/product/calendar-sync-api.md, which still say they are allowed.
-- [ ] LDAP: check a disabled account after the directory bind, for equal timing
+- [x] Operator-level webhook allowlist (env, empty by default) for in-pod automation such as the Activepieces engine. Until then those URLs are refused; fix docs/deploy/calendar-oauth.md and docs/product/calendar-sync-api.md, which still say they are allowed. (done 2026-12-30, PR #180)
+- [x] LDAP: check a disabled account after the directory bind, for equal timing (done 2026-12-30, PR #180)
 - [x] Admin KVKK screen showing the sign-off record (E-8 / M-40) (checked in code 2026-12-25: `smartsched/frontend/src/components/settings/calendar-sync-admin.tsx:1`)
 
 ### Moderation backend finished (M1–M3, 0024_moderation_indexes; ledger 00eebaf)
@@ -762,7 +762,7 @@ Open:
 - [x] A comparable soft score in diffs (re-score with the base run's weights). (done 2026-12-30, PR #178: both runs re-scored with the base run's weights)
 - [x] Flexible-start events for meeting_requests.duration_periods; today they get a `flexible_start` diagnosis. (done 2026-12-26, PR #164)
 - [x] A department-scoped role for secretaries (Q11); today planning.view sees all.
-- [ ] Link assignment-audit rows to requests in the moderation history (after P19-02).
+- [x] Link assignment-audit rows to requests in the moderation history (after P19-02). (done 2026-12-30, PR #180)
 - F1–F4 frontend started 2026-10-15 ~21:45.
 
 ### Backend agent finished (parity PASS 179 / GAP 13 / FAIL 0; full suite green on re-run; head 0024)
@@ -781,7 +781,7 @@ Decisions:
 Open:
 - [ ] P18-DIFF (needs the pod's legacy CRBS on MySQL); MISS-1 UI row; live MySQL CI test
 - [x] A3 notification hub, P2 conflict resolver, P8 booking policies, V2 public view, A4 KVKK retention (checked in code 2026-12-25: `smartsched/backend/app/services/notify_dispatch.py:1`)
-- [ ] DB-backed login limiter
+- [x] DB-backed login limiter (done 2026-12-30, PR #180)
 - [x] Carry forced overrides from a parent run into child re-solves
 - [x] Studio audit events (13 gaps, importer) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/studio.py:116`)
 - [x] TEST_POSTGRES_URL in the pod backend gate (devops) (checked in code 2026-12-25: `smartsched/deploy/pod-ci/gates/backend-lib.sh:16`)
@@ -1957,7 +1957,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
 - [ ] Open design items: one bookings toolbar, a filters sheet at 390 px, the find-room layout, mobile tab-bar labels always visible. They go to the mobile builders.
 - [x] M-21 backend: the job summary has `warnings_count`, `warnings_shown` and `warnings_truncated`, viewers included (9adc7b2). The "first 500 of N" note is UI.
 - [ ] M-31: a term switcher. M-46: capacity edit and a building-create confirm. The multi-book dialog doesn't send `confirm_unpublished` yet. Point "Taleplerim" to `/moderation/me` once that route exists. (partly 2026-12-26, PR #165: multi-book confirms, groups from buildings ask; M-31 and M-46 follow)
-- [ ] `scripts/parity_check.py`: a DIFF status for rows that carry a recorded `difference`.
+- [x] `scripts/parity_check.py`: a DIFF status for rows that carry a recorded `difference`. (done 2026-12-30, PR #180)
 - Dedicated agents, with file-level fences:
   - **Approval UI**:
     - the approval-mode setting
@@ -2362,7 +2362,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
   - The KVKK queue has a "Tümü" filter (`status=all`).
   - e2e `wave2.spec.ts` test 6 covers all four, phone included; the spec passes 6/6, three runs in a row.
 - [x] The conflict banner in the timetable header.
-- [ ] Persist the admins' "Daha sonra" on the server.
+- [x] Persist the admins' "Daha sonra" on the server. (done 2026-12-30, PR #180)
 - [ ] A legal review of the Gizlilik consequence texts.
 
 ### Dense grids on phones finished (2026-10-16)
@@ -2440,7 +2440,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
 - [ ] **Owner decisions:**
   - Should serving existing feed links also check consent? Today only creating a link or connection is gated, and adding the check would stop links that already exist.
   - Which `kvkk.ai_personal_default` the institution uses.
-- [ ] Move provider cleanup after an erasure timeout to a durable job (today it is a detached task and does not survive a restart).
+- [x] Move provider cleanup after an erasure timeout to a durable job (today it is a detached task and does not survive a restart). (done 2026-12-30, PR #180)
 
 ### Batch 4 finished (2026-10-16)
 

@@ -209,17 +209,25 @@ class Catalog:
         self._faculties[parsed.canonical] = f
         return f
 
+    async def known_program(self, text: Any) -> Program | None:
+        """The programme a file names, when the database has it (also under a name an admin changed)."""
+        parsed = n.canon_program(text)
+        if parsed is None:
+            return None
+        if parsed.canonical not in self._programs:
+            p = (
+                await self.s.execute(select(Program).where(Program.canonical_name == parsed.canonical))
+            ).scalar_one_or_none() or await self._aliased("program", Program, parsed.canonical)
+            if p is None:
+                return None
+            self._programs[parsed.canonical] = p
+        return self._programs[parsed.canonical]
+
     async def program(self, text: Any, faculty: Faculty | None = None) -> Program | None:
         parsed = n.canon_program(text)
         if parsed is None:
             return None
-        if parsed.canonical in self._programs:
-            return self._programs[parsed.canonical]
-        p = (
-            await self.s.execute(select(Program).where(Program.canonical_name == parsed.canonical))
-        ).scalar_one_or_none()
-        if p is None:
-            p = await self._aliased("program", Program, parsed.canonical)
+        p = await self.known_program(text)
         if p is None:
             p = Program(
                 name=parsed.name,

@@ -1,8 +1,8 @@
 """Outbox dispatcher of the integrations (calendar push connectors, outgoing webhooks).
 
 Request handlers never call a provider or a webhook URL. The services write durable outbox rows
-(``calendar_sync_jobs``, ``webhook_deliveries``, ``notification_outbox`` e-mails) inside the transaction of the
-change; after the commit
+(``calendar_sync_jobs``, ``calendar_cleanups``, ``webhook_deliveries``, ``notification_outbox``
+e-mails) inside the transaction of the change; after the commit
 :func:`kick_after_commit` schedules :func:`drain` on a dedicated :class:`app.workers.queue.JobQueue` (one slot, so
 a long CP-SAT solve never delays a calendar update). Rows are claimed with a conditional UPDATE (``PENDING`` ->
 ``RUNNING`` with a lease), so several processes can drain the same tables. Failed attempts back off 1 min, 5 min,
@@ -84,14 +84,26 @@ def _drainers() -> list[Drainer]:
     from app.services import bookings_notify, calendar_connectors, webhooks
     from app.services.channels import outbox as channels_outbox
 
-    return [calendar_connectors.drain_due, webhooks.drain_due, bookings_notify.drain_due, channels_outbox.drain_due]
+    return [
+        calendar_connectors.drain_due,
+        calendar_connectors.drain_cleanups,
+        webhooks.drain_due,
+        bookings_notify.drain_due,
+        channels_outbox.drain_due,
+    ]
 
 
 def _next_due_fns() -> list[Callable[[], Awaitable[datetime | None]]]:
     from app.services import bookings_notify, calendar_connectors, webhooks
     from app.services.channels import outbox as channels_outbox
 
-    return [calendar_connectors.next_due, webhooks.next_due, bookings_notify.next_due, channels_outbox.next_due]
+    return [
+        calendar_connectors.next_due,
+        calendar_connectors.next_cleanup_due,
+        webhooks.next_due,
+        bookings_notify.next_due,
+        channels_outbox.next_due,
+    ]
 
 
 async def drain(now: datetime | None = None, limit: int = 200) -> int:
@@ -112,8 +124,11 @@ async def _job(_progress: Any) -> dict[str, Any]:
         _again = False
         processed += await drain()
         if not _again:
+            await _arm_timer()
+        if not _again:  # looked at again: rows committed while the timer was set would wait for it
             break
-    await _arm_timer()
+    else:
+        await _arm_timer()
     return {"processed": processed}
 
 
@@ -154,26 +169,35 @@ def schedule_drain(delay: float = 0.0) -> None:
     q.enqueue(KEY, _job)
 
 
-def kick_after_commit(session: AsyncSession) -> None:
-    """Schedule a drain once the caller's transaction commits (the rows are invisible to other sessions before)."""
+def after_commit(session: AsyncSession, key: str, fn: Callable[[], None]) -> None:
+    """Call ``fn`` once when the caller's transaction has committed (its rows are invisible to other sessions before),
+    not at all when it is rolled back; asked again under the same ``key`` meanwhile, still once. SQLAlchemy reports a
+    released savepoint as a commit too: a drain started by one found nothing, and the rows waited for other work."""
     sync = session.sync_session
-    if sync.info.get(KEY):
+    sync.info[key] = True
+    if sync.info.get(f"{key}:listening"):
         return
-    sync.info[KEY] = True
+    sync.info[f"{key}:listening"] = True
 
-    def _after_commit(s: Any) -> None:
-        s.info.pop(KEY, None)
-        schedule_drain()
+    def _committed(s: Any) -> None:
+        if not s.in_nested_transaction() and s.info.pop(key, None):
+            fn()
 
-    def _after_rollback(s: Any, _previous_transaction: Any = None) -> None:  # after_soft_rollback passes both
-        s.info.pop(KEY, None)
+    def _rolled_back(s: Any, previous_transaction: Any) -> None:
+        if not previous_transaction.nested:
+            s.info.pop(key, None)
 
-    event.listen(sync, "after_commit", _after_commit, once=True)
-    event.listen(sync, "after_soft_rollback", _after_rollback, once=True)
+    event.listen(sync, "after_commit", _committed)
+    event.listen(sync, "after_soft_rollback", _rolled_back)
+
+
+def kick_after_commit(session: AsyncSession) -> None:
+    """Schedule a drain once the caller's transaction commits."""
+    after_commit(session, KEY, lambda: schedule_drain())
 
 
 def run_detached(fn: Callable[[], Awaitable[None]], key: str) -> None:
-    """Fire-and-forget work on the integrations queue (e.g. revoking a token at the provider after disconnect)."""
+    """Fire-and-forget work on the integrations queue; it is lost with the process, so durable work gets rows."""
     try:
         asyncio.get_running_loop()
     except RuntimeError:

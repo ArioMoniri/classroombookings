@@ -2,8 +2,9 @@
 
 Two steps, from the admin API (``/api/v1/crbs-upgrade``) or the CLI (``python -m app.cli crbs-upgrade``):
 
-1. **Dry run** (:func:`dry_run`): the CRBS database -- a ``mysqldump`` / install SQL (loaded into an in-memory
-   SQLite by the importer's DDL adapter) or a live MySQL DSN opened **read-only** -- is mapped onto the SmartSched
+1. **Dry run** (:func:`dry_run`): the CRBS database -- a ``mysqldump`` / install SQL (loaded into a temporary
+   SQLite file by the importer's DDL adapter, in the isolated parse child) or a live MySQL DSN opened
+   **read-only** -- is mapped onto the SmartSched
    models by the CRBS importer (:func:`app.importers.crbs_legacy.import_crbs`: users with their password hashes,
    roles + permissions, ACLs, constraints, room groups / fields, sessions / weeks / holidays, bookings + series).
    Everything happens inside one transaction that is rolled back: the report lists, per SmartSched table, the
@@ -22,7 +23,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import AsyncIterator, Iterable, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -32,7 +34,7 @@ from sqlalchemy import func, select, table
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import get_engine
-from app.importers.crbs_legacy import CrbsSource, import_crbs, open_source
+from app.importers.crbs_legacy import CrbsSource, dump_source, import_crbs
 from app.services import term_lock
 
 LOCK_KEY = "crbs-upgrade"
@@ -170,53 +172,19 @@ class ReadOnlyMysqlSource:
         self.conn.close()
 
 
-def open_crbs(source: str | Sequence[str | Path]) -> tuple[CrbsSource, list[str]]:
-    """A CRBS source from a ``mysql://`` DSN (read-only) or dump / install SQL paths."""
+@asynccontextmanager
+async def _open(source: str | Sequence[str | Path]) -> AsyncIterator[tuple[CrbsSource, list[str]]]:
+    """A CRBS source from a ``mysql://`` address (read-only) or dump / install SQL paths (parsed in the isolated
+    child, :func:`app.importers.crbs_legacy.dump_source`)."""
     if isinstance(source, str) and source.lower().startswith("mysql"):
-        return ReadOnlyMysqlSource(source), []
-    paths = [source] if isinstance(source, str | Path) else list(source)
-    return open_source(paths)
-
-
-def _load_dump_to_file(paths: list[str], target: str) -> list[str]:
-    """Child-process half of :func:`_open`: load the dump into an SQLite file, return the loader's warnings."""
-    import sqlite3
-
-    from app.importers.crbs_legacy import load_dump_into_sqlite
-
-    conn, warnings = load_dump_into_sqlite(paths)
-    out = sqlite3.connect(target)
-    try:
-        conn.backup(out)
-    finally:
-        out.close()
-        conn.close()
-    return warnings
-
-
-async def _open(source: str | Sequence[str | Path]) -> tuple[CrbsSource, list[str], Path | None]:
-    """Like :func:`open_crbs`, but a dump is parsed in the isolated parse child (``safe_files.run_isolated``:
-    separate process, memory and time limits; review follow-up "CRBS SQL dumps ... run them in the parse child")
-    into a temporary SQLite file the parent then reads. Returns the temporary directory to remove."""
-    import sqlite3
-    import tempfile
-
-    from app.core import safe_files
-    from app.importers.crbs_legacy import SqliteSource
-
-    if isinstance(source, str) and source.lower().startswith("mysql"):
-        return ReadOnlyMysqlSource(source), [], None
-    paths = [str(p) for p in ([source] if isinstance(source, str | Path) else source)]
-    tmp = Path(tempfile.mkdtemp(prefix="crbs-dump-"))
-    target = tmp / "crbs.sqlite"
-    try:
-        warnings = await safe_files.run_isolated(_load_dump_to_file, paths, str(target))
-    except BaseException:
-        import shutil
-
-        shutil.rmtree(tmp, ignore_errors=True)
-        raise
-    return SqliteSource(sqlite3.connect(str(target))), list(warnings), tmp
+        live = ReadOnlyMysqlSource(source)
+        try:
+            yield live, []
+        finally:
+            live.close()
+    else:
+        async with dump_source([source] if isinstance(source, str | Path) else source) as opened:
+            yield opened
 
 
 def source_counts(src: CrbsSource) -> dict[str, int]:
@@ -240,8 +208,7 @@ async def _counts(session: AsyncSession) -> dict[str, int]:
 async def _run(
     source: str | Sequence[str | Path], *, apply: bool, expect: str | None, filename: str | None
 ) -> UpgradeReport:
-    src, warnings, tmp = await _open(source)
-    try:
+    async with _open(source) as (src, warnings):
         counts = source_counts(src)
         paths = [] if isinstance(source, str) and source.lower().startswith("mysql") else list(source)
         fp = fingerprint(counts, paths)
@@ -266,16 +233,6 @@ async def _run(
             importer={k: importer[k] for k in ("created", "updated", "rows_skipped_count", "skip_reasons", "extra")},
             warnings=[*warnings, *rep.warnings],
         )
-    finally:
-        close = getattr(src, "close", None)
-        if callable(close):
-            close()
-        elif hasattr(src, "conn"):
-            src.conn.close()
-        if tmp is not None:
-            import shutil
-
-            shutil.rmtree(tmp, ignore_errors=True)
 
 
 async def dry_run(source: str | Sequence[str | Path], *, filename: str | None = None) -> UpgradeReport:
@@ -298,6 +255,5 @@ __all__ = [
     "commit",
     "dry_run",
     "fingerprint",
-    "open_crbs",
     "source_counts",
 ]
