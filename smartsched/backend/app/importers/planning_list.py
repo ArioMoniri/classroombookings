@@ -228,6 +228,8 @@ def parse_planning_row(
     needs_room = mode.needs_room
     if day.needs_room is False or weeks.needs_room is False or venue.needs_room is False:
         needs_room = False
+    if venue.needs_room is None and n.says_no_room(g("notes")):  # "Derslik gerekmemektedir." next to an empty request
+        needs_room = False
     if definitive.status in {"NO_ROOM", "CANCELLED"}:
         needs_room = False
     if definitive.status == "ROOMS":
