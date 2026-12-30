@@ -11,6 +11,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import delete, func, select, update
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.deps import DB, UsersAdmin
 from app.core.error_texts import refusal
@@ -90,7 +91,7 @@ async def _user(db: DB, user_id: int) -> User:
     return u
 
 
-def role_refusal(role: Role, missing: list[str]) -> HTTPException:
+def role_refusal(role: Role, missing: list[str]) -> StarletteHTTPException:
     """The refusal in words (#285): the role and the rights by their names, never by their codes."""
     name = role_label(role) or {"tr": role.name, "en": role.name}
     rights = permission_list(missing, 3)
