@@ -109,13 +109,13 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
       const up = await backend(req, "/auth/login", payload, trusted ? { "x-trusted-device": trusted } : {});
       const json = (await up.json().catch(() => null)) as TokenAnswer | null;
       if (!up.ok) return passthrough(up, json);
-      return settle(json ?? {}, { masked: identifier ? maskIdentifier(identifier) : null, next, secure });
+      return settle(json ?? {}, { masked: identifier ? maskIdentifier(identifier) : null, next, secure, from: req.headers });
     }
     case "verify": {
       const method = body.method === "recovery" ? "recovery" : "totp";
       const r = await challengeCall("/auth/mfa/verify", { method, code: str(body.code, 64), trust_device: body.trust_device === true }, "mfa");
       if (r instanceof NextResponse) return r;
-      return settle(r.json as TokenAnswer, { masked: pending!.a, next, secure });
+      return settle(r.json as TokenAnswer, { masked: pending!.a, next, secure, from: req.headers });
     }
     case "passkey-options": {
       const r = await challengeCall("/auth/mfa/passkey/options", {}, "mfa");
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
     case "passkey-verify": {
       const r = await challengeCall("/auth/mfa/passkey/verify", { credential: body.credential ?? {}, trust_device: body.trust_device === true }, "mfa");
       if (r instanceof NextResponse) return r;
-      return settle(r.json as TokenAnswer, { masked: pending!.a, next, secure });
+      return settle(r.json as TokenAnswer, { masked: pending!.a, next, secure, from: req.headers });
     }
     case "signin-passkey-options": {
       const up = await backend(req, "/auth/passkey/options", {});
@@ -145,7 +145,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
         clear(res, secure, PASSKEY_COOKIE);
         return res;
       }
-      return settle(json ?? {}, { masked: null, next, secure });
+      return settle(json ?? {}, { masked: null, next, secure, from: req.headers });
     }
     case "setup-totp-start": {
       const r = await challengeCall("/auth/mfa/setup/totp/start", {}, "setup");
@@ -154,7 +154,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
     case "setup-totp-confirm": {
       const r = await challengeCall("/auth/mfa/setup/totp/confirm", { code: str(body.code, 64) }, "setup");
       if (r instanceof NextResponse) return r;
-      return settle(r.json as TokenAnswer, { masked: pending!.a, next, secure }, { recovery_codes: r.json.recovery_codes });
+      return settle(r.json as TokenAnswer, { masked: pending!.a, next, secure, from: req.headers }, { recovery_codes: r.json.recovery_codes });
     }
     case "setup-passkey-options": {
       const r = await challengeCall("/auth/mfa/setup/passkey/options", {}, "setup");
@@ -163,7 +163,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
     case "setup-passkey-verify": {
       const r = await challengeCall("/auth/mfa/setup/passkey/verify", { credential: body.credential ?? {}, name: typeof body.name === "string" ? body.name.slice(0, 64) : null }, "setup");
       if (r instanceof NextResponse) return r;
-      return settle(r.json as TokenAnswer, { masked: pending!.a, next, secure }, { recovery_codes: r.json.recovery_codes, passkey: r.json.passkey });
+      return settle(r.json as TokenAnswer, { masked: pending!.a, next, secure, from: req.headers }, { recovery_codes: r.json.recovery_codes, passkey: r.json.passkey });
     }
     case "reset-confirm":
     case "invite-password": {
@@ -176,7 +176,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
       const json = (await up.json().catch(() => null)) as (Json & { session?: TokenAnswer }) | null;
       if (!up.ok) return passthrough(up, json);
       if (!json?.session) return NextResponse.json({ status: "none", ok: true });
-      return settle(json.session, { masked: typeof body.identifier === "string" ? maskIdentifier(body.identifier) : null, next, secure }, { ok: true });
+      return settle(json.session, { masked: typeof body.identifier === "string" ? maskIdentifier(body.identifier) : null, next, secure, from: req.headers }, { ok: true });
     }
     case "cancel": {
       const res = NextResponse.json({ status: "none" });

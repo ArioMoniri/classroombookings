@@ -3,6 +3,7 @@ periods on the shared 18-period grid (CRBS ``Dates_model``, ``Sessions_model``, 
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, time, timedelta
 
@@ -23,6 +24,7 @@ from app.models import (
 )
 from app.models.catalog import Room
 from app.services.calendar import term_monday, week_index_for_date
+from app.services.terms import by_dates
 
 
 class CalendarError(ValueError):
@@ -173,6 +175,20 @@ async def current_term_ids(session: AsyncSession, today: date) -> set[int]:
         return set()
     best = max(containing, key=lambda i: (i.start, i.term.id))
     return {best.term.id}
+
+
+async def usable_terms(session: AsyncSession, *, view_all: bool) -> list[TermInfo]:
+    """The terms with dates a user may open (every one, or the selectable ones), latest start first."""
+    terms = (await session.execute(select(Term).order_by(Term.start_date.desc().nullslast(), Term.id))).scalars()
+    infos = [await term_info(session, t) for t in terms]
+    return [i for i in infos if i is not None and (view_all or i.is_selectable)]
+
+
+def default_term(infos: Sequence[TermInfo], current: set[int], today: date) -> TermInfo | None:
+    """The term the booking pages open on (#214): the current one (:func:`current_term_ids`), else by the dates like
+    every other page (``app.services.terms``): the next to start, else the most recent past one."""
+    now = next((i for i in infos if i.term.id in current), None)
+    return now or by_dates(infos, lambda i: (i.start, i.end, i.term.id), today)
 
 
 async def resolve_term(
