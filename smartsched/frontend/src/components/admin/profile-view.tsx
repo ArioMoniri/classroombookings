@@ -163,12 +163,9 @@ function ProfileForm({ data, phone }: { data: Profile; phone: boolean }) {
   const initialLanguage = displayLocale(storedLanguage) ?? "";
   const [f, setF] = useState({ email: data.email ?? "", firstname: data.firstname ?? "", lastname: data.lastname ?? "", displayname: data.displayname ?? "", ext: data.ext ?? "", language: initialLanguage });
   const [error, setError] = useState<string | null>(null);
-  // #264: with no language stored the field shows the institution's; saving the form saves what it shows, or the
-  // welcome list's "Profilinizi tamamlayın" could never be ticked by someone who is happy with it
-  const shownLanguage = f.language || (displayLocale(org.data?.default_language) ?? "tr");
   const set = <K extends keyof typeof f>(k: K, v: string) => setF((p) => ({ ...p, [k]: v }));
   const save = useCrbsMutation(
-    () => crbs.auth.putProfile({ email: f.email.trim() || null, firstname: f.firstname.trim() || null, lastname: f.lastname.trim() || null, displayname: f.displayname.trim() || null, ext: f.ext.trim() || null, ...(shownLanguage !== initialLanguage ? { language: shownLanguage } : {}) }),
+    () => crbs.auth.putProfile({ email: f.email.trim() || null, firstname: f.firstname.trim() || null, lastname: f.lastname.trim() || null, displayname: f.displayname.trim() || null, ext: f.ext.trim() || null, ...(f.language && f.language !== initialLanguage ? { language: f.language } : {}) }),
     [["crbs", "profile"], ["crbs", "me"], ["me"]],
   );
   const languages = [...new Set((org.data?.languages ?? ["tr", "en"]).map((l) => displayLocale(l)).filter((l) => l !== null))];
@@ -217,7 +214,7 @@ function ProfileForm({ data, phone }: { data: Profile; phone: boolean }) {
             <Field label={t("crbs.profile.language")} htmlFor="pf-lang" hint={legacyLanguage && f.language === initialLanguage ? t("crbs.profile.languageLegacy", { code: legacyLanguage }) : t("crbs.profile.languageHint")}>
               {/* R2-A-19 (owner decision 2026-10-15, decided 2026-10-17): Türkçe and English only; a stored institution
                   default (no language) reads as the institution's language until the user picks one */}
-              <SelectField id="pf-lang" value={shownLanguage} onChange={(e) => set("language", e.target.value)} data-testid="profile-language">
+              <SelectField id="pf-lang" value={f.language || (displayLocale(org.data?.default_language) ?? "tr")} onChange={(e) => set("language", e.target.value)} data-testid="profile-language">
                 {languages.map((l) => (
                   <option key={l} value={l} lang={l}>
                     {langLabel(l)}

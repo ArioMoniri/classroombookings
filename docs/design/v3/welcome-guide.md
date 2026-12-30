@@ -350,8 +350,8 @@ and per-step state need columns.
 | GET | `/api/v1/welcome/stats?days=30` | same | Per audience `{shown, tour_completed_pct, checklist_80_pct, dismissed_pct, median_days_to_first_booking}`; `null` + `"small_group": true` under `min_cohort` |
 
 **Checklist signals (server):**
-- `profile`: name and language set, the two things a person can change under Profil (the department is set by an
-  administrator, so it is never asked for here).
+- `profile`: the account has a name. An account without a stored language follows the institution's, so that is no gap;
+  the department is set by an administrator, so it is never asked for here.
 - `first_booking`: the user has a booking.
 - `channel`: a linked channel or an explicit e-mail preference.
 - `calendar`: a calendar subscription or connection (CAL-03 tables). Before CAL lands, `mine.ics` token use counts.

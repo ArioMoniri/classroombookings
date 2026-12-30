@@ -55,7 +55,7 @@ async def test_wg_02_a_real_booking_ticks_first_booking_without_a_client_event(e
     assert r.status_code == 201, r.text
     body = await get(env, h)
     assert _items(body)["first_booking"] is True
-    assert body["checklist"]["done"] == 1
+    assert body["checklist"]["done"] == 2  # with the profile: the account has a name (#264)
     item = next(i for i in body["checklist"]["items"] if i["key"] == "first_booking")
     assert item["manual"] is False and item["href"] == "/reserve"
     # sticky: cancelling the booking does not un-tick the step the person already did
@@ -73,7 +73,7 @@ async def test_wg_02_profile_channel_and_calendar_come_from_rows(env, clock):  #
         await s.execute(update(User).where(User.id == uid).values(department_id=None, language="tr"))
         await s.commit()
     items = _items(await get(env, h))
-    # #264: the department is the administrator's to set, so it is not asked for; name and language are the person's
+    # #264: the department is the administrator's to set, so it is not asked for
     assert items["profile"] is True
     assert items["channel"] is True  # an explicit e-mail preference (the stored settings row) counts
     assert items["calendar"] is False
@@ -81,11 +81,16 @@ async def test_wg_02_profile_channel_and_calendar_come_from_rows(env, clock):  #
 
 async def test_wg_02_profile_ticks_from_what_the_profile_page_can_save(env, clock):  # type: ignore[no-untyped-def]  # noqa: F811
     uid, h = await academician(env)
+    # no name: missing. No department and no stored language: not asked for (the institution's language counts, R2-A-19)
     async with dbmod.get_session_factory()() as s:
-        await s.execute(update(User).where(User.id == uid).values(department_id=None, language=None))
+        await s.execute(
+            update(User)
+            .where(User.id == uid)
+            .values(full_name="", firstname=None, lastname=None, department_id=None, language=None)
+        )
         await s.commit()
     assert _items(await get(env, h))["profile"] is False
-    r = await env.client.put("/api/v1/auth/profile", json={"language": "tr"}, headers=h)
+    r = await env.client.put("/api/v1/auth/profile", json={"firstname": "A."}, headers=h)
     assert r.status_code == 200, r.text
     assert _items(await get(env, h))["profile"] is True
 

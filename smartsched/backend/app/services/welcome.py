@@ -447,9 +447,9 @@ def signals(user: User, facts: Mapping[str, bool], st: Settings) -> dict[str, bo
     channel = facts["channel_linked"] or st.get(f"user.{user.id}.notification_prefs") is not None
     calendar = facts["feed_token"] or facts["calendar_connection"]
     return {
-        # #264: only what /profile lets the person change; the department is the administrator's to set
-        "profile": any(x and x.strip() for x in (user.full_name, user.firstname, user.lastname))
-        and bool(user.language),
+        # #264: only what /profile lets the person change; the department is the administrator's to set, and an account
+        # without a stored language follows the institution's (R2-A-19), which is a language, not a gap
+        "profile": any(x and x.strip() for x in (user.full_name, user.firstname, user.lastname)),
         "first_booking": facts["booking"],
         "channel": channel,
         "approver_channel": channel,
