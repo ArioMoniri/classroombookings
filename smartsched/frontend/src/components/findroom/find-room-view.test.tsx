@@ -368,3 +368,30 @@ describe("L242 what holds a busy room", () => {
     if (locale === "en") expect(card).not.toHaveTextContent("Rezervasyon");
   });
 });
+
+describe("#197 / #204 the result card and the fold on a phone", () => {
+  const search = async (rows: unknown[]) => {
+    api.search.mockResolvedValue(ok(rows));
+    const user = mount();
+    await pickBaharDate();
+    await user.click(screen.getByTestId("fr-search"));
+  };
+
+  it("#197: the 'Uymayan n derslik' line is a 44 px target on touch", async () => {
+    await search([row("A105", "A 105", 5, 60, "free"), row("B207", "B 207", 7, 20, "too_small", "none")]);
+    expect((await screen.findByTestId("fr-others")).querySelector("summary")).toHaveClass("pointer-coarse:min-h-11");
+  });
+
+  it("#204: a requestable room says it needs approval in one badge and one line; a partly free one keeps its sentence", async () => {
+    const generic = { ...row("A105", "A 105", 5, 60, "requestable", "request"), reason: { tr: "Onay gerekli: talep oluşturulur", en: "Needs approval: a request is created" } };
+    const byRule = { ...row("A106", "A 106", 6, 60, "requestable", "request"), reason: { tr: "En çok 14 gün önceden", en: "At most 14 days ahead" } };
+    const partial = { ...row("A107", "A 107", 8, 60, "partial", "request"), reason: { tr: "1/2 tarih boş", en: "free on 1 of 2 dates" } };
+    await search([generic, byRule, partial]);
+    const card = await screen.findByTestId("fr-room-A105");
+    expect(card.textContent!.match(/onay/gi)).toHaveLength(2);
+    expect(card).toHaveTextContent("Onay gerekli: talep oluşturulur");
+    expect(screen.getByTestId("fr-room-A106")).toHaveTextContent("En çok 14 gün önceden");
+    expect(screen.getByTestId("fr-room-A106")).toHaveTextContent("Onay gerekir");
+    expect(screen.getByTestId("fr-room-A107")).toHaveTextContent("Bu dersliği bir onaycı onaylar");
+  });
+});

@@ -695,7 +695,7 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
       ) : null}
       {others.length ? (
         <details className="group rounded-xl" onToggle={(e) => setOthersOpen(e.currentTarget.open)} data-testid="fr-others">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg py-1 type-callout text-label-2 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg py-1 type-callout text-label-2 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) pointer-coarse:min-h-11">
             <ChevronDown className="size-4 transition-transform duration-(--dur-fast) group-open:rotate-180" aria-hidden />
             {t("wave1.find.othersN", { n: others.length })}
           </summary>
@@ -850,9 +850,10 @@ function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, hr
         {reason ? <p className="mt-1 type-callout text-label-1">{reason}</p> : null}
         {extra.length ? <p className="type-footnote text-label-3">{extra.join(" · ")}</p> : null}
         {holder ? <p className="type-footnote text-label-2">{t("wave1.find.busyWith", { what: holder })}</p> : null}
-        {request ? <p className="mt-1 type-footnote text-tint-text">{t("wave1.find.needsApproval")}</p> : null}
-        {/* P8 "Neden?": the booking policies that refuse this room or turn it into a request (full verdict with the slot's period_id) */}
-        {why && (r.status === "policy" || r.status === "requestable") ? <PolicyWhy className="mt-1" query={why} violation={r.status === "policy" ? { effect: "refuse", message_tr: r.reason?.tr ?? "", message_en: r.reason?.en ?? "" } : null} /> : null}
+        {/* #204: a "requestable" row says it in its badge and its reason; the sentence is for the other rows that end in a request */}
+        {request && r.status !== "requestable" ? <p className="mt-1 type-footnote text-tint-text">{t("wave1.find.needsApproval")}</p> : null}
+        {/* P8 "Neden?": the booking policies that refuse this room (full verdict with the slot's period_id) */}
+        {why && r.status === "policy" ? <PolicyWhy className="mt-1" query={why} violation={{ effect: "refuse", message_tr: r.reason?.tr ?? "", message_en: r.reason?.en ?? "" }} /> : null}
         {multi && r.per_date?.length ? (
           <details className="mt-1">
             <summary className="cursor-pointer type-footnote text-label-2 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">{t("wave1.find.perDate")}</summary>
@@ -873,10 +874,14 @@ function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, hr
           {t("wave1.find.openRequest")}
         </Button>
       ) : onReserve && r.action !== "none" ? (
-        <Button size="sm" variant="outline" className="min-h-11 self-start sm:pointer-fine:min-h-0" onClick={onReserve} disabled={opening} aria-label={t(request ? "wave1.find.requestRoom" : "wave1.find.reserveRoom", { room: r.name })} data-testid={`fr-reserve-${r.code}`}>
-          {opening ? <Loader2 className="animate-spin" aria-hidden /> : request ? <Stamp aria-hidden /> : <CalendarClock aria-hidden />}
-          {t(request ? "wave1.find.request" : "wave1.find.reserve")}
-        </Button>
+        // #204: "Neden?" of a request shares the button's row on a phone (it had 52 px of its own), and stands under it on desktop
+        <div className="flex items-center gap-4 sm:flex-col sm:items-end sm:gap-1">
+          <Button size="sm" variant="outline" className="min-h-11 sm:pointer-fine:min-h-0" onClick={onReserve} disabled={opening} aria-label={t(request ? "wave1.find.requestRoom" : "wave1.find.reserveRoom", { room: r.name })} data-testid={`fr-reserve-${r.code}`}>
+            {opening ? <Loader2 className="animate-spin" aria-hidden /> : request ? <Stamp aria-hidden /> : <CalendarClock aria-hidden />}
+            {t(request ? "wave1.find.request" : "wave1.find.reserve")}
+          </Button>
+          {why && r.status === "requestable" ? <PolicyWhy query={why} /> : null}
+        </div>
       ) : wait ? (
         <WaitButton slot={wait} roomName={r.name} />
       ) : null}
