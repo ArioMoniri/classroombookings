@@ -26,6 +26,7 @@ from app.services.bookings_perms import (
     may_grant_role,
     missing_permissions,
     permission_list,
+    role_label,
     role_permission_names,
     set_user_role,
 )
@@ -291,12 +292,13 @@ async def import_users_csv(
                 if is_privileged_role(role)
                 else role_permission_names(role),
             )
-            names = permission_list(missing)
+            names = permission_list(missing, 3)
+            label = role_label(role) or {"tr": role.name, "en": role.name}
             _texts(
                 result,
                 "error",
-                f"“{role.name}” rolünü vermek için sizde olmayan izinler gerekir: {names['tr']}",
-                f"granting the role {role.name!r} needs permissions you do not hold: {', '.join(missing)}",
+                f"“{label['tr']}” rolünü vermek için sizde olmayan izinler gerekir: {names['tr']}",
+                f"you cannot give the role {label['en']}; it needs permissions you do not have: {names['en']}",
                 language,
             )
             result["status"] = "forbidden"

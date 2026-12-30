@@ -415,7 +415,7 @@ async def test_setup_users_cannot_grant_or_take_over_administrator_without_setup
     res = r.json()
     assert res["created"] == 1
     assert [x["status"] for x in res["results"]] == ["success", "forbidden"]
-    assert "setup.roles" in res["results"][1]["error"]
+    assert "the role Administrator" in res["results"][1]["error"]  # in words since #285
     # a Teacher row is refused too: it needs booking permissions the secretary does not hold
     r = await c.post(
         "/api/v1/users/import",
@@ -495,7 +495,7 @@ async def test_no_escalation_role_editors_cannot_grant_permissions_they_lack(env
     ok = await c.post("/api/v1/roles", json={"name": "Görüntüleyici", "permissions": ["room.view"]}, headers=rol_yon)
     assert ok.status_code == 201, ok.text
     r = await c.post("/api/v1/roles", json={"name": "Süper", "permissions": ["setup.settings"]}, headers=rol_yon)
-    assert r.status_code == 403 and "setup.settings" in r.json()["detail"]
+    assert r.status_code == 403 and "Manage organisation and general settings" in r.json()["detail"]
     # raising their own role, or any role, is refused
     r = await c.put(
         f"/api/v1/roles/{yonetici['id']}",

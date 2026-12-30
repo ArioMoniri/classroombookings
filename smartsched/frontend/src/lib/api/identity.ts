@@ -9,6 +9,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryKey 
 import { z } from "zod";
 import { HttpError, request } from "./client";
 
+/** Where the panel's public address is set (Entegrasyonlar › Takvim). */
+export const PUBLIC_ADDRESS_HREF = "/admin/integrations?area=calendar&setup=calendar.push";
+
 /* ------------------------------------------------------------------------------------------ public */
 
 export const MicrosoftAuth = z.object({
@@ -150,6 +153,11 @@ export interface SsoConfigIn {
 export const Mapping = z.object({ id: z.number(), claim: z.enum(["role", "group"]), value: z.string(), role: RoleRef, created_at: z.string() });
 export type Mapping = z.infer<typeof Mapping>;
 
+/** An invite link without the panel's public address comes as a path (#283): the address of this window completes it. */
+export function absoluteLink(link: string | null | undefined): string | null | undefined {
+  return link?.startsWith("/") && typeof window !== "undefined" ? `${window.location.origin}${link}` : link;
+}
+
 export const Invite = z.object({
   id: z.number(),
   user_id: z.number(),
@@ -159,8 +167,10 @@ export const Invite = z.object({
   created_at: z.string(),
   expires_at: z.string(),
   created_by: z.number().nullish(),
-  link: z.string().nullish(),
-  /** RF-03: with `send_email`, whether the invitation e-mail went out (`SENT`, else `UNSENT` / `FAILED`) */
+  /** which door it opens (`local`: the link sets a password); #287 */
+  provider: z.string().nullish(),
+  link: z.string().nullish().transform(absoluteLink),
+  /** RF-03: with `send_email`, whether the invitation e-mail went out (`SENT`, else `UNSENT` / `FAILED` / `NO_LINK`: no public address) */
   email_status: z.string().nullish(),
 });
 export type Invite = z.infer<typeof Invite>;
@@ -186,7 +196,7 @@ export type IdentityStatus = z.infer<typeof IdentityStatus>;
 export const UserIdentityStatus = z.object({
   status: IdentityStatus.catch("none"),
   auth_methods: z.array(z.string()).default([]),
-  invite: z.object({ id: z.number(), kind: z.string(), expires_at: z.string(), invited_by: z.number().nullish() }).nullish(),
+  invite: z.object({ id: z.number(), kind: z.string(), expires_at: z.string(), invited_by: z.number().nullish(), provider: z.string().nullish() }).nullish(),
   binding_pending: z.boolean().default(false),
   self_signup_at: z.string().nullish(),
   break_glass: z.boolean().default(false),
@@ -237,7 +247,7 @@ export const identity = {
   deleteMapping: (id: number) => request<void>(`/auth/sso/admin/entra/mappings/${id}`, { method: "DELETE", silent: true }),
   invites: () => request("/auth/sso/admin/invites", { schema: z.array(Invite), silent: true }),
   /** RF-03: whether SMTP is set up, so the users screen's invite sheet can e-mail the link (setup.users) */
-  inviteMail: () => request("/auth/sso/admin/invite-mail", { schema: z.object({ configured: z.boolean() }), silent: true }),
+  inviteMail: () => request("/auth/sso/admin/invite-mail", { schema: z.object({ configured: z.boolean(), /** #283: without the panel's address a mail holds no link */ public_url: z.boolean().default(true) }), silent: true }),
   createInvite: (body: InviteIn) => request("/auth/sso/admin/invites", { method: "POST", body, schema: Invite, silent: true }),
   renewInvite: (id: number) => request(`/auth/sso/admin/invites/${id}/renew`, { method: "POST", schema: Invite, silent: true }),
   deleteInvite: (id: number) => request<void>(`/auth/sso/admin/invites/${id}`, { method: "DELETE", silent: true }),

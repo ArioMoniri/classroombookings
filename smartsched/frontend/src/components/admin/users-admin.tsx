@@ -64,6 +64,8 @@ import { ScopePicker, scopeLabel, useScopeLookups } from "@/components/approvals
 import type { Scope } from "@/lib/api/wave1";
 
 const PAGE = 25;
+/** who may read the role list (`GET /roles`): also a user administrator without the right to edit roles (#285) */
+const ROLE_READERS = ["setup.roles", "setup.users"];
 const SEEDED = [
   { code: "ADMIN", key: "crbs.users.roleAdmin" },
   { code: "PLANNER", key: "crbs.users.rolePlanner" },
@@ -141,7 +143,7 @@ export function UsersAdmin() {
   };
   const visible = users.data?.items ?? [];
   const privileged = (u: AdminUser) => u.role === "ADMIN" || isPrivilegedRole(roles.data?.find((r) => r.id === u.role_id)) || (u.approves_for?.length ?? 0) > 0;
-  const roles = useRoles(can("setup.roles"));
+  const roles = useRoles(can(ROLE_READERS));
   const departments = useDepartments();
   const [editing, setEditing] = useState<AdminUser | "new" | null>(null);
   useEffect(() => {
@@ -538,14 +540,14 @@ export function UsersAdmin() {
         user={editing}
         prefill={handover}
         onClose={() => setEditing(null)}
-        canListRoles={can("setup.roles")}
+        canListRoles={can(ROLE_READERS)}
         identityFor={(u) => (usersAdmin ? { s: statusOf(u), invite: inviteOf.get(u.id), msEnabled, onBind: () => (setEditing(null), setBinding(u)), security: manageable(u) ? security.block(secUser(u)) : null } : null)}
       />
       {security.dialogs}
-      <InviteSheet open={inviteOpen} onOpenChange={setInviteOpen} auth={auth} canListRoles={can("setup.roles")} prefill={handover} local={!msEnabled} />
+      <InviteSheet open={inviteOpen} onOpenChange={setInviteOpen} auth={auth} canListRoles={can(ROLE_READERS)} prefill={handover} local={!msEnabled} />
       <BindDialog key={binding?.id ?? "none"} user={binding} privileged={!!binding && privileged(binding)} onClose={() => setBinding(null)} />
       <RevokeDialog value={revoking} onClose={() => setRevoking(null)} />
-      <ImportDialog open={importOpen} onOpenChange={setImportOpen} canListRoles={can("setup.roles")} />
+      <ImportDialog open={importOpen} onOpenChange={setImportOpen} canListRoles={can(ROLE_READERS)} />
       <TokenDialog value={token} onClose={() => setToken(null)} />
       <ConfirmDialog
         open={!!deleting}
@@ -572,9 +574,9 @@ export function UsersAdmin() {
 
 /**
  * Role picker for user create/edit and the CSV default role. No escalation (backend rule): a role whose
- * permissions are not all held by the current user is disabled, with what is missing. Without setup.roles
- * the role list is not readable, so only the seeded codes are offered and only Administrator is known to be
- * out of reach; the backend's 403 explains anything else.
+ * permissions are not all held by the current user is disabled, with what is missing (#285: also for a user
+ * administrator without setup.roles). Only when the role list cannot be read are the seeded codes offered; the
+ * backend's 403 explains the rest.
  */
 function RoleSelect({ value, onChange, canListRoles, id, error }: { value: string; onChange: (v: string) => void; canListRoles: boolean; id?: string; error?: string | null }) {
   const { t } = useI18n();
@@ -582,7 +584,9 @@ function RoleSelect({ value, onChange, canListRoles, id, error }: { value: strin
   const roles = useRoles(canListRoles);
   const options = roles.data
     ? roles.data.map((r) => ({ value: `id:${r.id}`, label: roleLabel(t, r), check: roleGrantCheck(perms, r) }))
-    : SEEDED.map((r) => ({ value: `code:${r.code}`, label: t(r.key as MessageKey), check: roleGrantCheck(perms, { code: r.code }) }));
+    : roles.isLoading
+      ? []
+      : SEEDED.map((r) => ({ value: `code:${r.code}`, label: t(r.key as MessageKey), check: roleGrantCheck(perms, { code: r.code }) }));
   const anyDisabled = options.some((o) => !o.check.allowed);
   // T-R2-32 (R2-M-20, F-11 S01): a missing role is said next to the field, read with it (aria-describedby), not only
   // in the form's alert
@@ -670,7 +674,7 @@ function UserForm({ user, onClose, canListRoles, identity, prefill = null }: { u
   // the hand-over's role once the role list is known, only one this admin may grant (RoleSelect's rule)
   const prefillRoles = useRoles(canListRoles && !!prefill?.role);
   const [rolePrefilled, setRolePrefilled] = useState(!prefill?.role);
-  if (!rolePrefilled && (!canListRoles || prefillRoles.data)) {
+  if (!rolePrefilled && !prefillRoles.isLoading) {
     setRolePrefilled(true);
     const v = roleValueFor(prefill?.role ?? "", prefillRoles.data);
     const r = v.startsWith("id:") ? prefillRoles.data?.find((x) => `id:${x.id}` === v) : v ? { code: v.slice(5) } : null;

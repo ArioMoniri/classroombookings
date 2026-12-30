@@ -22,12 +22,15 @@ from app.schemas.users import PasswordIn, UserAdminOut, UserCreate, UserUpdate
 from app.services import approvals, department_scope
 from app.services.bookings import BookingError
 from app.services.bookings_collation import tr_sort_key  # Turkish alphabetical order (CRBS sort_map names)
+from app.core.error_texts import refusal
 from app.services.bookings_perms import (
     GRANT_GUARD,
     is_privileged_role,
     may_grant_role,
     may_manage_user,
     missing_permissions,
+    permission_list,
+    role_label,
     role_permission_names,
     set_user_role,
 )
@@ -78,6 +81,17 @@ async def _user(db: DB, user_id: int) -> User:
     return u
 
 
+def role_refusal(role: Role, missing: list[str]) -> HTTPException:
+    """The refusal in words (#285): the role and the rights by their names, never by their codes."""
+    name = role_label(role) or {"tr": role.name, "en": role.name}
+    rights = permission_list(missing, 3)
+    return refusal(
+        403,
+        f"You cannot give the role {name['en']}: it holds permissions you do not have ({rights['en']}).",
+        f"{name['tr']} rolünü veremezsiniz: sizde olmayan izinler içeriyor ({rights['tr']}).",
+    )
+
+
 async def guard_privileged(db: DB, me: User, role: Role | None = None, target: User | None = None) -> None:
     """403 when ``me`` lacks setup.roles and grants a privileged role or manages a privileged account
     (deliberate security difference from CRBS, ``app.services.bookings_perms.GRANT_GUARD``)."""
@@ -87,9 +101,7 @@ async def guard_privileged(db: DB, me: User, role: Role | None = None, target: U
             me,
             role_permission_names(role) | {GRANT_GUARD} if is_privileged_role(role) else role_permission_names(role),
         )
-        raise HTTPException(
-            403, f"granting the role {role.name!r} requires permissions you do not hold: {', '.join(missing)}"
-        )
+        raise role_refusal(role, missing)
     if target is not None and not await may_manage_user(db, me, target):
         raise HTTPException(403, "managing this account requires every permission its role holds")
 
@@ -135,12 +147,16 @@ IDENTITY_FILTERS = ("invited", "self_signup", "sso", "binding", "local", "ldap")
 
 def identity_method(st: dict[str, Any] | None, auth_source: str | None) -> str:
     """The sign-in method the Users screen shows (``methodView`` in users-admin-identity-model.ts):
-    ``microsoft`` | ``microsoft_invite`` | ``binding`` | ``ldap`` | ``local`` | ``none``."""
+    ``microsoft`` | ``microsoft_invite`` | ``local_invite`` | ``sso_invite`` | ``binding`` | ``ldap`` | ``local`` | ``none``."""
     if st is None:
         return "ldap" if auth_source == "ldap" else "local"
     status = st.get("status")
     if status in ("invited", "invite_expired"):
-        return "binding" if (st.get("invite") or {}).get("kind") == "bind" else "microsoft_invite"
+        invite = st.get("invite") or {}
+        if invite.get("kind") == "bind":
+            return "binding"
+        provider = invite.get("provider") or "entra"  # #287: a password invite is a local account
+        return {"local": "local_invite", "entra": "microsoft_invite"}.get(provider, "sso_invite")
     if status == "binding" or st.get("binding_pending"):
         return "binding"
     methods = st.get("auth_methods") or []
@@ -169,9 +185,9 @@ def _identity_values(identity: str | None) -> set[str]:
 
 async def identity_ids(db: DB, identity: str | None, self_signup_days: int | None = None) -> set[int] | None:
     """The user ids matching ``identity`` (OR of the values), or ``None`` for no filter. ``invited``: an open or
-    expired Microsoft invite ("Davet bekliyor"); ``self_signup``: created by a first Microsoft sign-in, within
+    expired invite ("Davet bekliyor"); ``self_signup``: created by a first Microsoft sign-in, within
     ``self_signup_days`` when given ("Kendi kaydı"); the method values follow :func:`identity_method`
-    (``sso`` = Microsoft or a Microsoft invite)."""
+    (``sso`` = Microsoft or an invite of a provider; ``local`` = a password or an invite to set one)."""
     wanted = _identity_values(identity)
     if not wanted:
         return None
@@ -190,9 +206,9 @@ async def identity_ids(db: DB, identity: str | None, self_signup_days: int | Non
             "invited": (st or {}).get("status") in ("invited", "invite_expired")
             and ((st or {}).get("invite") or {}).get("kind") != "bind",
             "self_signup": at is not None and (since is None or at.replace(tzinfo=None) >= since),
-            "sso": method in ("microsoft", "microsoft_invite"),
+            "sso": method in ("microsoft", "microsoft_invite", "sso_invite"),
             "binding": method == "binding",
-            "local": method == "local",
+            "local": method in ("local", "local_invite"),
             "ldap": method == "ldap",
         }
         if any(checks[w] for w in wanted):

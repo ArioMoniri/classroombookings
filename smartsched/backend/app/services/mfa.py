@@ -1378,6 +1378,17 @@ async def send_reset_link(db: AsyncSession, actor: User, target: User, reason: s
             "E-posta ayarlanmadığı için bağlantı gönderilemez. Ayarlar › E-posta bölümünü tamamlayın.",
             "The link cannot be sent because e-mail is not set up. Complete Settings › E-mail.",
         )
+    from app.services.calendar_feeds import public_base
+
+    if not (await public_base(db))[0]:  # #283: this mail is only its link; without an address it would hold none
+        raise MfaError(
+            409,
+            "no_public_url",
+            "Panelin genel adresi ayarlanmadığı için e-postaya bağlantı konamaz. Adresi Entegrasyonlar › Takvim "
+            "bölümünde girin ya da sıfırlama kodunu ekranda gösterin.",
+            "The public address of the panel is not set, so the e-mail cannot hold a link. Enter it in Integrations › "
+            "Calendar, or show the reset code on screen.",
+        )
     now = utcnow()
     await _revoke_open_tokens(db, target.id, now)
     token = secrets.token_urlsafe(24)

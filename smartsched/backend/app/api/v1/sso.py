@@ -304,10 +304,12 @@ async def set_instructor(user_id: int, body: InstructorIn, db: DB, me: UsersAdmi
 @router.get("/admin/invite-mail")
 async def invite_mail(db: DB, _: UsersAdmin) -> dict[str, bool]:
     """RF-03: whether the invite sheet can e-mail the link (SMTP set up in /admin/email); without it the sheet says
-    "E-posta ayarlanmadı" and the administrator copies the link."""
+    "E-posta ayarlanmadı" and the administrator copies the link. ``public_url`` (#283): whether the panel knows its
+    own address; without it the mail would hold no link, so none is sent."""
     from app.services import mail
+    from app.services.calendar_feeds import public_base
 
-    return {"configured": bool((await mail.status(db))["configured"])}
+    return {"configured": bool((await mail.status(db))["configured"]), "public_url": bool((await public_base(db))[0])}
 
 
 @router.get("/admin/user-status")
