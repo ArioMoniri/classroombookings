@@ -310,9 +310,7 @@ async def _list_meetings(session: AsyncSession, term_id: int) -> tuple[list[Any]
     }
     edited = {*ss, *(by_id[i].section_id for i in ms)}
     for part in batched(sorted(edited), 500):
-        for i, row in (
-            await session.execute(select(Section.id, Section.source_row).where(Section.id.in_(part)))
-        ).tuples():
+        for i, row in await session.execute(select(Section.id, Section.source_row).where(Section.id.in_(part))):
             sections[i].source_row = row
     return meetings, _still_valid(Snapshots(ms, ss), by_id, sections)
 
