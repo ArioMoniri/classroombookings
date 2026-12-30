@@ -85,6 +85,7 @@ export function RoomDetail({ id }: { id: number }) {
   // without a run of their own to read, the free times come from the booking grid (round 16: a teacher saw none)
   const fromGrid = !permsLoading && (!panels.timetable || panels.noRun);
   const free = useRoomFree(id, params.get("date") ?? todayIso(), { enabled: fromGrid && !!r, mayBook: can("book_single.create") || can("book_recur.create"), bookable: !!r?.is_bookable });
+  const freeCard = fromGrid && free.bookable && free.mayBook && !free.restricted;
   if (room.isError) {
     return (
       <div className="flex flex-col items-start gap-3">
@@ -150,9 +151,11 @@ export function RoomDetail({ id }: { id: number }) {
 
       {panels.noRun ? <p className="type-callout text-label-2">{t("roomsV2.noRun")}</p> : null}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className={cn("grid gap-4", (r.photo_url || panels.timetable || freeCard) && "xl:grid-cols-[minmax(0,1fr)_340px]")}>
         <div className="flex min-w-0 flex-col gap-4">
           {r.photo_url ? <RoomVisual room={r} variant="hero" className="max-h-[360px]" /> : null}
+          {/* round 16: without the run's week the free times are the page's content, so they take the wide column */}
+          {fromGrid ? <RoomFreeTimes free={free} phone={phone} /> : null}
 
           {/* a room.view-only user has no run access: the timetable panels stay out quietly (roomPanels) */}
           {panels.timetable ? (
@@ -222,7 +225,6 @@ export function RoomDetail({ id }: { id: number }) {
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
-          {fromGrid ? <RoomFreeTimes free={free} phone={phone} /> : null}
           {permsLoading || fromGrid ? null : (
           <Card className="gap-3 p-4">
             <h2 id="free-finder" tabIndex={-1} className="type-headline outline-hidden">{t("roomsV2.freeFinder")}</h2>
