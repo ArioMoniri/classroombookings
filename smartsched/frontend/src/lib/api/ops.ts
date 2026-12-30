@@ -233,7 +233,7 @@ export function resetClientReporter(): void {
 }
 
 function describe(value: unknown): { message: string; kind?: string; stack?: string } {
-  if (value instanceof Error) return { message: value.message || value.name, kind: value.name, stack: value.stack };
+  if (value instanceof Error) return { message: ("raw" in value && typeof value.raw === "string" ? value.raw : value.message) || value.name, kind: value.name, stack: value.stack };
   if (value && typeof value === "object" && "name" in value && "message" in value) {
     const v = value as { name: unknown; message: unknown; stack?: unknown };
     return { message: String(v.message || v.name), kind: String(v.name), stack: typeof v.stack === "string" ? v.stack : undefined };

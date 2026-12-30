@@ -28,6 +28,12 @@ import { problemDetail, problemText } from "@/lib/api/error-text";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 
+/** The server pauses an address after N failures in a row and writes that in English (L197). */
+function pausedReason(reason: string, t: ReturnType<typeof useI18n>["t"]): string {
+  const n = /^(\d+) deliveries in a row failed$/.exec(reason)?.[1];
+  return n ? t("notifications.admin.webhooks.pausedFailures", { n }) : reason;
+}
+
 export function WebhooksAdmin() {
   const { t, locale } = useI18n();
   const list = useWebhooks();
@@ -175,7 +181,7 @@ function WebhookRow({ w, busy, onTest, onToggle, onRotate, onDelete }: { w: Webh
         {w.description ? <span className="type-footnote text-label-2">{w.description}</span> : null}
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 type-caption text-label-2">
           <span className={cn("font-medium", w.active ? "text-status-feasible-fg" : "text-status-warning-fg")}>
-            {w.active ? t("notifications.admin.webhooks.active") : w.disabled_reason ? t("notifications.admin.webhooks.pausedWhy", { reason: w.disabled_reason }) : t("notifications.admin.webhooks.paused")}
+            {w.active ? t("notifications.admin.webhooks.active") : w.disabled_reason ? t("notifications.admin.webhooks.pausedWhy", { reason: pausedReason(w.disabled_reason, t) }) : t("notifications.admin.webhooks.paused")}
           </span>
           {w.consecutive_failures ? <span>{t("notifications.admin.webhooks.failures", { n: w.consecutive_failures })}</span> : null}
           {w.secret_hint ? <span>{t("notifications.admin.webhooks.secretHint", { hint: w.secret_hint })}</span> : null}

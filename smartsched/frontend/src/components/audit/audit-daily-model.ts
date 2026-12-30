@@ -38,3 +38,6 @@ export function auditDailySummary(rows: readonly DayRow[], t: Translate, f: Char
 export function filterToDay(filters: AuditFilterForm, day: string): AuditFilterForm {
   return { ...filters, from: day, to: day };
 }
+
+/** Today as the audit list counts days (Europe/Istanbul), `YYYY-MM-DD`, whatever zone the browser is in. */
+export const istanbulToday = (now = new Date()): string => now.toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });

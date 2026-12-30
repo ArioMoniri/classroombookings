@@ -14,7 +14,8 @@
  * and the guide then shows only what exists. Copy is never in the payload: it comes from `welcome.*` message keys,
  * with the admin's `overrides` for the reader's locale on top.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryState } from "@tanstack/react-query";
+import { useCallback, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { request } from "./client";
 
@@ -275,6 +276,18 @@ export function useWelcome(opts: { enabled: boolean; firstRoute?: string; route?
     staleTime: 60_000,
     retry: false,
   });
+}
+
+/**
+ * What the cache holds of GET /welcome, for readers that never fetch it. Not a `useQuery` with `skipToken`: every reader
+ * writes its options on the shared query, so the refetch after an event found no function to call when a reader had
+ * mounted last, and "Gizle" left the list on the screen until the next page load (#128).
+ */
+export function useWelcomeCache(): QueryState<WelcomeState> | undefined {
+  const qc = useQueryClient();
+  const subscribe = useCallback((changed: () => void) => qc.getQueryCache().subscribe(changed), [qc]);
+  const read = () => qc.getQueryState<WelcomeState>(welcomeKeys.state);
+  return useSyncExternalStore(subscribe, read, read);
 }
 
 /** Events are fire-and-forget for the UI; the state refetches so `done` / `show` follow the server. */

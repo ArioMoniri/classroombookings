@@ -20,16 +20,63 @@ function asApiError(json: unknown): ApiError | null {
 
 export const API_PREFIX = "/api/v1";
 
+/* ---------------------------------------------------------------- the words of an error, in the page's language
+ * L197: about forty screens show `error.message` as it is. The backend's plain refusals are English, so the message
+ * is chosen here, once: Turkish pages get the server's Turkish sentence, else a plain Turkish line for the status.
+ * This file stays free of the message dictionaries (it is in every page's first chunk), so the lines live here. */
+
+const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+const said = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
+
+/** The language of the page (`<html lang>`, kept current by the I18nProvider); English where there is no page. */
+export const pageIsTurkish = (): boolean => typeof document !== "undefined" && /^tr\b/i.test(document.documentElement.lang);
+
+/** A text the server already wrote in Turkish (an organisation's maintenance notice, a localised import line). */
+export const looksTurkish = (text: string): boolean => /[çğışöüÇĞİŞÖÜ]/.test(text) && !/\b(the|is|are|not|and|of|must|cannot|with|to|already|needs?)\b/i.test(text);
+
+/** The Turkish sentence a refusal carries, wherever the endpoint puts it; null when it sent only English. */
+function turkishOf(detail: unknown): string | null {
+  const outer = obj(detail);
+  const inner = obj(outer?.detail);
+  for (const b of [inner, outer]) {
+    const text = said(b?.message_tr) ?? said(b?.tr);
+    if (text) return text;
+  }
+  const plain = said(detail) ?? said(outer?.detail);
+  return plain && looksTurkish(plain) ? plain : null;
+}
+
+/** What a Turkish page says when the server gave no Turkish sentence. */
+function turkishStatus(status: number, raw: string): string {
+  if (raw.startsWith("Invalid response for ")) return "İşlem sunucuda tamamlandı ama yanıtı okunamadı. Sayfayı yenileyin.";
+  if (status === 0) return "Sunucuya ulaşılamadı. Bağlantınızı denetleyip yeniden deneyin.";
+  if (status === 401) return "Oturumunuz sona ermiş. Yeniden giriş yapın.";
+  if (status === 403) return "Bu işlem için yetkiniz yok.";
+  if (status === 404) return "Aradığınız kayıt bulunamadı.";
+  if (status === 409) return "İşlem şu anki durumla çakışıyor. Sayfayı yenileyip yeniden deneyin.";
+  if (status === 413) return "Dosya çok büyük.";
+  if (status === 429) return "Çok fazla istek gönderildi. Biraz sonra yeniden deneyin.";
+  if (status >= 500) return "Sunucuda bir sorun oluştu. Biraz sonra yeniden deneyin.";
+  return "Girilen bilgiler kabul edilmedi. Denetleyip yeniden deneyin.";
+}
+
 export class HttpError extends Error {
   readonly status: number;
   readonly errorId: string | undefined;
   readonly detail: unknown;
-  constructor(status: number, message: string, detail?: unknown, errorId?: string) {
-    super(message);
+  /** the server's own (English) text: for matching and for error reports, never for the screen */
+  readonly raw: string;
+  /** the server's Turkish sentence, when it sent one */
+  readonly messageTr: string | null;
+  constructor(status: number, message: string, detail?: unknown, errorId?: string, messageTr?: string | null) {
+    const tr = messageTr ?? turkishOf(detail) ?? (looksTurkish(message) ? message : null);
+    super(pageIsTurkish() ? (tr ?? turkishStatus(status, message)) : message);
     this.name = "HttpError";
     this.status = status;
     this.detail = detail;
     this.errorId = errorId;
+    this.raw = message;
+    this.messageTr = tr;
   }
 }
 
@@ -87,8 +134,10 @@ async function parseError(res: Response): Promise<HttpError> {
   let detail: unknown;
   let message = `${res.status} ${res.statusText}`;
   let errorId: string | undefined;
+  let messageTr: string | null = null;
   try {
     const json: unknown = await res.json();
+    messageTr = said(obj(json)?.message_tr);
     const parsed = asApiError(json);
     if (parsed) {
       // the raw detail is kept (zod would strip a validator's `ctx` with its Turkish text, lib/api/error-text.ts)
@@ -102,7 +151,7 @@ async function parseError(res: Response): Promise<HttpError> {
   } catch {
     /* non-JSON error body */
   }
-  return new HttpError(res.status, message, detail, errorId);
+  return new HttpError(res.status, message, detail, errorId, messageTr);
 }
 
 export async function request<T = unknown>(path: string, opts: RequestOptions<T> = {}): Promise<T> {

@@ -321,7 +321,7 @@ function SheetBody({ titleId, desktop, onClose }: { titleId: string; desktop: bo
             />
           </div>
         ) : null}
-        {mode.ai ? <AiNotice /> : null}
+        {mode.ai ? <AiNotice feature="helper" /> : null}
       </footer>
     </CardHostContext.Provider>
   );

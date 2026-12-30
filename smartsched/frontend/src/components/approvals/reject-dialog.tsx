@@ -31,6 +31,7 @@ export function RejectDialog({
   room,
   count = 1,
   suggestion,
+  date,
   initialText = "",
   busy = false,
   error,
@@ -43,6 +44,8 @@ export function RejectDialog({
   count?: number;
   /** "reject and suggest": the room offered instead */
   suggestion?: string | null;
+  /** one date of a series: only that date is refused, the others still wait */
+  date?: string | null;
   /** the "Talep edene not" draft, carried over */
   initialText?: string;
   busy?: boolean;
@@ -87,8 +90,8 @@ export function RejectDialog({
     <ResponsiveDialog
       open={open}
       onOpenChange={(o) => !busy && onOpenChange(o)}
-      title={count > 1 ? t("approvals.reject.titleGroup", { n: count }) : t("approvals.reject.title", { room })}
-      description={t("approvals.reject.lead")}
+      title={count > 1 ? t("approvals.reject.titleGroup", { n: count }) : date ? t("wave1.approvals.rejectDate", { date }) : t("approvals.reject.title", { room })}
+      description={date ? `${t("wave1.approvals.rejectDateLead")} ${t("approvals.reject.lead")}` : t("approvals.reject.lead")}
       testId="reject-dialog"
       footer={
         <>

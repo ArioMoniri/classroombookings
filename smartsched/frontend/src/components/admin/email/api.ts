@@ -174,7 +174,7 @@ export function mailError(err: unknown, locale: string): string {
   if (detail && typeof detail === "object") {
     const msg = locale === "tr" ? detail.message_tr : detail.message_en;
     if (msg) return msg;
-    if (detail.message) return detail.message;
+    if (detail.message && locale !== "tr") return detail.message;
   }
   return err instanceof Error ? err.message : String(err);
 }

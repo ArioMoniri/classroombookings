@@ -71,6 +71,8 @@ export function SortableList<T extends SortableItem>({ items, onReorder, render,
   );
 }
 
+const STEP = "text-label-2 pointer-fine:opacity-0 pointer-fine:group-focus-within/sort:opacity-100 pointer-fine:group-hover/sort:opacity-100";
+
 function Row({ item, children, onKeyMove, first, last }: { item: SortableItem; children: ReactNode; onKeyMove: (dir: -1 | 1) => void; first: boolean; last: boolean }) {
   const t = useT();
   const reduce = useReduce();
@@ -91,7 +93,7 @@ function Row({ item, children, onKeyMove, first, last }: { item: SortableItem; c
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition: transition ?? undefined }}
-      className={cn("relative flex items-center gap-2 bg-(--mat-thick-solid) px-2 py-2 not-last:edge-hairline-b", isDragging && "z-10 rounded-lg")}
+      className={cn("group/sort relative flex items-center gap-2 bg-(--mat-thick-solid) px-2 py-2 not-last:edge-hairline-b", isDragging && "z-10 rounded-lg")}
       data-sort-id={item.id}
     >
       {/* lift: a pre-rendered shadow layer fades in (no box-shadow animation, motion.md §8) */}
@@ -108,11 +110,12 @@ function Row({ item, children, onKeyMove, first, last }: { item: SortableItem; c
         <GripVertical aria-hidden />
       </IconButton>
       <div className="relative min-w-0 flex-1">{children}</div>
-      {/* touch: the drag is a shortcut, these are the visible way (MOBILE.md M-11; mobile-b phase 2) */}
-      <IconButton label={t("crbs.sort.up", { name: item.label })} disabled={first} onClick={() => onKeyMove(-1)} className="hidden text-label-2 pointer-coarse:inline-flex">
+      {/* the drag is a shortcut, these are the visible way: always on touch (MOBILE.md M-11), with a mouse on the row
+          you point at or tab into (WCAG 2.5.7: no drag needed) */}
+      <IconButton label={t("crbs.sort.up", { name: item.label })} disabled={first} onClick={() => onKeyMove(-1)} className={STEP}>
         <ChevronUp aria-hidden />
       </IconButton>
-      <IconButton label={t("crbs.sort.down", { name: item.label })} disabled={last} onClick={() => onKeyMove(1)} className="hidden text-label-2 pointer-coarse:inline-flex">
+      <IconButton label={t("crbs.sort.down", { name: item.label })} disabled={last} onClick={() => onKeyMove(1)} className={STEP}>
         <ChevronDown aria-hidden />
       </IconButton>
     </li>

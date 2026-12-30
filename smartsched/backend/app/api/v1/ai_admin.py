@@ -1097,4 +1097,12 @@ async def my_usage(db: DB, user: CurrentUser) -> dict[str, Any]:
     return {**state, "user_id": user.id, "by_feature": await meter.report(db, "feature", user_id=user.id)}
 
 
+@router.get("/ai/me/destination")
+async def my_destination(
+    db: DB, user: CurrentUser, feature: Annotated[str, Query(max_length=32)] = "other"
+) -> dict[str, Any]:
+    """The provider and region a request of ``feature`` goes to, for the AI notice (no key, address or model)."""
+    return await gw.destination(db, feature if feature in FEATURES else "other")
+
+
 __all__ = ["router"]

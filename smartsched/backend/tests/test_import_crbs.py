@@ -179,7 +179,12 @@ async def test_import_crbs_fills_the_parity_tables(session):
     # roles + permissions (data.sql verbatim, custom role with its limits)
     admin_role = await _one(session, Role, Role.code == "ADMIN")
     teacher_role = await _one(session, Role, Role.code == "TEACHER")
-    secretary = await _one(session, Role, Role.name == "Bölüm Sekreteri")
+    # (the ready-made "Bölüm sekreteri" only shares the name: it keeps its own permissions, the CRBS role comes beside it)
+    ours = await _one(session, Role, Role.name == "Bölüm sekreteri")
+    assert ours.legacy_crbs_id is None and ours.max_active_bookings is None
+    assert sorted(p.name for p in ours.permissions) == ["planning.department", "room.view"]
+    assert any("Bölüm Sekreteri (CRBS)" in w for w in rep.warnings)
+    secretary = await _one(session, Role, Role.name == "Bölüm Sekreteri (CRBS)")
     assert secretary.code is None and secretary.max_active_bookings == 5 and secretary.range_max == 30
     assert sorted(p.name for p in secretary.permissions) == ["book_single.create", "book_single.set_user", "room.view"]
     assert sorted(p.name for p in teacher_role.permissions) == [

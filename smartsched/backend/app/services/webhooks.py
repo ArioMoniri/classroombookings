@@ -495,12 +495,16 @@ async def _disable(session: AsyncSession, endpoint: WebhookEndpoint) -> None:
     endpoint.disabled_reason = f"{DISABLE_AFTER_FAILURES} deliveries in a row failed"
     endpoint.updated_at = utcnow()
     if endpoint.created_by:
+        from app.services.bookings_notify import _language
+
+        tr = (await _language(session, await session.get(User, endpoint.created_by))) == "tr"
+        why = f"art arda {DISABLE_AFTER_FAILURES} gönderim başarısız oldu" if tr else endpoint.disabled_reason
         session.add(
             InAppNotification(
                 user_id=endpoint.created_by,
                 kind="webhook.disabled",
-                title="Webhook kapatıldı / Webhook switched off",
-                body=f"{endpoint.url}: {endpoint.disabled_reason}",
+                title="Webhook kapatıldı" if tr else "Webhook switched off",
+                body=f"{endpoint.url}: {why}",
                 link="/admin/integrations",
             )
         )

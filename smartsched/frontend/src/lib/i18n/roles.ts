@@ -33,7 +33,7 @@ export const SHIPPED_ROLE_TEXTS: Record<"tr" | "en", { name: Record<BuiltinRole,
     description: {
       ADMIN: "Her izne sahip; kurulum, kullanıcılar ve roller",
       PLANNER: "Planlama birimi: içe aktarma, ders programları ve rezervasyonlar",
-      TEACHER: "Öğretim elemanı: salonları görür ve rezervasyon yapar",
+      TEACHER: "Öğretim elemanı: derslikleri görür ve rezervasyon yapar",
       VIEWER: "Planları ve rezervasyonları yalnızca görüntüler",
     },
   },

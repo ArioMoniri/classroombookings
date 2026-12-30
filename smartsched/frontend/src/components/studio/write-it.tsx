@@ -195,7 +195,7 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
       </div>
       <UnclearVenues onRead={(res) => (setError(null), take(res))} onError={refused} onRule={onOpenTemplate ? (eventIds) => onOpenTemplate({ templateId: "prefer_rooms", eventIds }) : undefined} />
       <AiUsageBanner />
-      <AiNotice />
+      <AiNotice feature="rules" />
       {keyMissing ? (
         // AI lives under Kurulum › Yapay zekâ (/admin/ai) since PR #5: the notice names the live nav words and links
         // administrators there (#72); `studio.write.noKeyOpen` wraps the link (round-4 strings)

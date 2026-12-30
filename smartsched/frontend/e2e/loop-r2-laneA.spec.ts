@@ -19,7 +19,7 @@
  *     npx playwright test e2e/loop-r2-laneA.spec.ts
  */
 import { expect, request as pwRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, login } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, login, settled } from "./helpers";
 import { pinLanguage } from "./language";
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
@@ -114,7 +114,9 @@ test.afterAll(async () => {
 test("T-R2-05 real 44 px boxes on touch: switches, the toast close, the recurring date table, the filter chips, the locale names", async ({ browser }) => {
   const page = await newPage(browser, PHONE, TEACHER.id, TEACHER.password);
   await page.goto("/profile#notifications");
-  await page.waitForTimeout(1200);
+  // the notification rows come after the page: count them once they are there, not after a fixed pause
+  await expect(page.locator("[role=switch]").nth(3)).toBeVisible();
+  await settled(page);
   await assertTouch(page);
   const switches = await page.locator("[role=switch]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
   expect(switches.length).toBeGreaterThan(3);

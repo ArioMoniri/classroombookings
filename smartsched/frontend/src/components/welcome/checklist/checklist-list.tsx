@@ -6,13 +6,12 @@
  *
  * Ticks come from the server (`done` on GET /welcome); a tick announces "{öğe} tamamlandı" once (polite).
  */
-import { skipToken, useQuery } from "@tanstack/react-query";
 import { Check, ChevronRight } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { welcomeKeys, type WelcomeState, useWelcomeEvent } from "@/lib/api/welcome";
+import { type WelcomeState, useWelcomeCache, useWelcomeEvent } from "@/lib/api/welcome";
 import { useI18n } from "@/lib/i18n/provider";
 import { useReduce } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -23,7 +22,7 @@ import { useWelcomeStore } from "../welcome-store";
 
 /** The cached GET /welcome (the provider fetches it; these readers never trigger a call). */
 export function useWelcomeData(): WelcomeState | undefined {
-  return useQuery<WelcomeState>({ queryKey: welcomeKeys.state, queryFn: skipToken }).data;
+  return useWelcomeCache()?.data;
 }
 
 export function useChecklistModel(): ChecklistModel | null {

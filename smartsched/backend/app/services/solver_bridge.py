@@ -96,7 +96,8 @@ def _call_solver(
 ) -> sm.SolverResult:
     """Solve ``inp`` (exams with a date window on the calendar axis: ``app.solver.datewindow``)."""
     if has_windows(inp):
-        return solve_dates(inp, lambda x: _solve(x, progress, choice, split_weeks=False))
+        dated: sm.SolverResult = solve_dates(inp, lambda x: _solve(x, progress, choice, split_weeks=False))
+        return dated
     return _solve(inp, progress, choice, split_weeks=split_weeks)
 
 
@@ -760,7 +761,8 @@ async def _settle_exam_dates(
             now = sm.Assignment(head, a.day, a.start_period, a.end_period, (), frozenset(a.weeks), a.date)
             if head not in at or a.start_period < at[head].start:
                 at[head] = now
-    return settle(events, at.values())
+    settled: list[sm.Event] = settle(events, at.values())
+    return settled
 
 
 async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[sm.SolverInput, dict[int, list[int]]]:

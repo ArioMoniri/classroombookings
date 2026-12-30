@@ -300,17 +300,17 @@ export function apiProblem(err: unknown, lang: "tr" | "en"): ApiProblem {
   if (!(err instanceof HttpError)) return { status: 0, code: null, text: null };
   let detail: unknown = err.detail;
   if (detail && typeof detail === "object" && !Array.isArray(detail) && "detail" in detail) detail = (detail as { detail: unknown }).detail;
-  if (typeof detail === "string") return { status: err.status, code: null, text: detail };
+  if (typeof detail === "string") return { status: err.status, code: null, text: lang === "tr" ? err.messageTr : detail };
   if (Array.isArray(detail)) {
     const msgs = detail.map((d) => (d && typeof d === "object" && "msg" in d ? String((d as { msg: unknown }).msg) : "")).filter(Boolean);
-    return { status: err.status, code: null, text: msgs.join("; ") || null };
+    return { status: err.status, code: null, text: lang === "tr" ? err.message : msgs.join("; ") || null };
   }
   if (detail && typeof detail === "object") {
     const d = detail as Record<string, unknown>;
     const code = typeof d.code === "string" ? d.code : null;
     const tr = typeof d.tr === "string" ? d.tr : typeof d.message_tr === "string" ? d.message_tr : null;
     const en = typeof d.en === "string" ? d.en : typeof d.message === "string" ? d.message : null;
-    return { status: err.status, code, text: (lang === "tr" ? (tr ?? en) : (en ?? tr)) ?? null };
+    return { status: err.status, code, text: (lang === "tr" ? (tr ?? err.messageTr) : (en ?? tr)) ?? null };
   }
   return { status: err.status, code: null, text: err.message || null };
 }

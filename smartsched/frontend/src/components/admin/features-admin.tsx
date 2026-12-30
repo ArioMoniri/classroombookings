@@ -419,7 +419,8 @@ function ValuesGrid({ features, rooms }: { features: Feature[]; rooms: AdminRoom
         ok++;
       } catch (e) {
         const err = wave1Error(e);
-        const list = Array.isArray(err.data.errors) ? (err.data.errors as unknown[]).map((x) => (typeof x === "string" ? x : x && typeof x === "object" && "message" in x ? String((x as { message: unknown }).message) : JSON.stringify(x))) : [];
+        const said = locale === "tr" ? err.data.errors_tr : err.data.errors;
+        const list = Array.isArray(said) ? (said as unknown[]).map((x) => (typeof x === "string" ? x : x && typeof x === "object" && "message" in x ? String((x as { message: unknown }).message) : JSON.stringify(x))) : [];
         errs[room.id] = list.length ? list.join("; ") : errorText(err, locale);
       }
     }

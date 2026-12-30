@@ -263,6 +263,7 @@ export function errorMessage(e: unknown, locale: string, fallback: string): stri
   const d = errorDetail(e);
   const text = locale === "tr" ? d?.message_tr : d?.message_en;
   if (text) return text;
+  if (locale === "tr") return e instanceof HttpError ? (e.messageTr ?? fallback) : fallback;
   return e instanceof HttpError && e.message && !/^\d{3}\b/.test(e.message) ? e.message : fallback;
 }
 

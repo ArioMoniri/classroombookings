@@ -124,6 +124,11 @@ _BY_KIND: dict[str, dict[str, dict[str, Any] | Any]] = {
         "tr": {"items": ["MAT 112 (1. şube): Salı P3 A 204 yerine Perşembe P5 A 101"]},
         "en": {"items": ["MAT 112 (section 1): Thursday P5 A 101 instead of Tuesday P3 A 204"]},
     },
+    "booking_displaced": {
+        "*": {"cta_url": f"{BASE}/bookings/mine"},
+        "tr": {"items": ["18.02.2026 10:10-10:50 A 201"]},
+        "en": {"items": ["18.02.2026 10:10-10:50 A 201"]},
+    },
     "booking_conflict_resolved": {
         "*": {"term": "2026-BAHAR", "cta_url": f"{BASE}/bookings/mine"},
         "tr": {"items": ["A 201, 18 Şubat 2026 P3: A 106 dersliğine taşındı"]},

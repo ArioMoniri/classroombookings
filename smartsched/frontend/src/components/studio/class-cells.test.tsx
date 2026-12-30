@@ -104,6 +104,23 @@ describe("PinCell says why small rooms are missing (#76)", () => {
     expect(options.some((o) => o?.startsWith("D 1"))).toBe(false); // not bookable stays out
   });
 
+  it("a room that is too small is pinned only with a written reason, which travels with the pin", async () => {
+    role = "ADMIN";
+    const onPin = vi.fn();
+    wrap(<PinCell row={row} pin={undefined} roomCode={(id) => `R${id}`} rooms={rooms} onPin={onPin} onUnpin={vi.fn()} open />);
+    await userEvent.click(await screen.findByTestId("pin-show-small"));
+    await userEvent.selectOptions(screen.getByRole("combobox"), "2");
+    expect(screen.getByTestId("pin-room")).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Derslik küçük. Neden yine de bu derslik?"), " Yarısı uzaktan ");
+    await userEvent.click(screen.getByTestId("pin-room"));
+    expect(onPin).toHaveBeenCalledWith({ event_id: 42, room_ids: [2], day: null, start_period: null, reason: "Yarısı uzaktan" });
+    // a room that fits asks for nothing and carries no reason
+    await userEvent.selectOptions(screen.getByRole("combobox"), "1");
+    expect(screen.queryByTestId("pin-reason")).toBeNull();
+    await userEvent.click(screen.getByTestId("pin-room"));
+    expect(onPin).toHaveBeenLastCalledWith({ event_id: 42, room_ids: [1], day: null, start_period: null });
+  });
+
   it("no line when every bookable room fits", () => {
     wrap(<PinCell row={{ ...row, enrolment: 10 } as ClassRow} pin={undefined} roomCode={(id) => `R${id}`} rooms={rooms} onPin={vi.fn()} onUnpin={vi.fn()} open />);
     expect(screen.queryByTestId("pin-small-hidden")).toBeNull();

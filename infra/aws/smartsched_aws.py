@@ -1131,6 +1131,27 @@ def e2e_lines(lines):
     return (picked + details)[:tail] if (picked or details) else lines[-tail:]
 
 
+# pytest and vitest: the names of the failed tests and the totals come first. The end of a pytest log is its list of the
+# slowest tests, which used to fill a gate's share before the first failed test was printed (run #261)
+ANSI = re.compile("\x1b\\[[0-9;]*m")
+UNIT_FAIL = re.compile(r"^(FAILED|ERROR) tests/|^\s*FAIL\s+\S")
+UNIT_TOTAL = re.compile(r"^=*\s*\d+ (failed|passed)\b.* in [\d.]+s|^\s*(Test Files|Tests)\s+\d+ ")
+UNIT_WHY = re.compile(r"^E   +\S|^\s*(AssertionError|TypeError|ReferenceError|TestingLibraryElementError|Error): ")
+SLOW = re.compile(r"^=+ slowest|^[\d.]+s (setup|call|teardown) |^\(\d+ durations")
+
+
+def unit_lines(lines):
+    lines = [ANSI.sub("", ln) for ln in lines]
+    failed = list(dict.fromkeys(ln.strip() for ln in lines if UNIT_FAIL.match(ln)))
+    if not failed:
+        return [ln for ln in lines if not SLOW.match(ln)][-tail:]
+    # (without pytest's "E": "E KeyError" would be redacted as a name)
+    why = list(dict.fromkeys(re.sub(r"^E\s+", "", ln).strip()[:160] for ln in lines if UNIT_WHY.match(ln)))
+    more = [f"... {len(failed) - 15} more failed tests"] if len(failed) > 15 else []
+    return failed[:15] + more + [ln.strip() for ln in lines if UNIT_TOTAL.match(ln) or "TIMEOUT after" in ln][-3:] + [
+        redact(ln, False) for ln in why[:6]]
+
+
 # redaction of everything taken from the app (backend errors, error-context.md), done here on the pod
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 PHONE = re.compile(r"(?<![\w:.-])\+?\d[\d ()/-]{7,}\d(?![\w:.-])")
@@ -1179,8 +1200,8 @@ for name, st, code, log_path in steps:
         print(f"(log unreadable: {exc})")
         continue
     # Playwright: failing titles + summary first, then each failure's Error / Expected / Received / locator / spec
-    # lines; any other gate: the end of its log (the pytest / ruff / mypy summary)
-    chosen = e2e_lines(lines) if name.startswith("e2e-real") else lines[-tail:]
+    # lines; pytest / vitest: the failed tests by name; any other gate: the end of its log (ruff / mypy summary)
+    chosen = e2e_lines(lines) if name.startswith("e2e-real") else unit_lines(lines)
     if name.startswith("e2e-real-"):
         # the shard's backend side of the failure (gates/e2e-real.sh: 500s, tracebacks, "database is locked")
         bpath = os.path.join(art, "backend-errors-" + name.rsplit("-", 1)[-1] + ".log")
@@ -1337,7 +1358,13 @@ POD_DIAG = (
     # why): systemd's own lines about the unit, what the worker wrote outside its log format (a traceback), the kernel's
     # out-of-memory kills and the memory now
     "echo '==== CI worker'; "
-    "journalctl _PID=1 UNIT=smartsched-ci-worker.service -n 12 --no-pager -o short-iso 2>&1 | cut -c1-220 | tail -12; "
+    # (the worker's timer starts an idle worker every 5 minutes: its three lines per start are left out)
+    "journalctl _PID=1 UNIT=smartsched-ci-worker.service --since '-36h' --no-pager -o short-iso 2>&1 "
+    "| grep -vE 'Starting |Finished |Deactivated successfully' | cut -c1-220 | tail -12; "
+    # what the system's automatic updates did (run #256's worker got a SIGTERM at 06:35, no memory kill)
+    "journalctl -u apt-daily-upgrade.service --since '-36h' --no-pager -o short-iso 2>&1 | cut -c1-200 | tail -6; "
+    "grep -E '^(Start-Date|Upgrade|Install)' /var/log/apt/history.log 2>&1 | cut -c1-260 | tail -6; "
+    "command -v needrestart 2>&1 || echo 'needrestart: not installed'; "
     "journalctl _SYSTEMD_UNIT=smartsched-ci-worker.service -n 300 --no-pager -o cat 2>&1 | grep -v '\\[pod-ci\\]' "
     "| cut -c1-220 | tail -12; "
     "journalctl -k --since '-6h' --no-pager -o short-iso 2>&1 "
