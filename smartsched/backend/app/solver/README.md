@@ -281,6 +281,10 @@ a rule silently: each produces a structured warning per case.
   partial (`stats.partial_reason="timeout"`: the rest is not proven impossible).  The relaxation budget is
   half the time limit (no fixed cap). In relax mode a lock binds only if the event is placed,
   so overlapping locks unplace one event instead of making the relaxation infeasible.
+* **Rooms in two stages** (`domains.near_domains`) — the relaxation first runs for up to 40 % of its budget with only
+  the 12 rooms nearest to each class's size, its preferred rooms and the warm start's rooms, then on the full model
+  from the result.  The small model finds fuller timetables sooner; only the full one may prove a class impossible.
+  Skipped when it would drop less than a quarter of the room options.  `stats.relax_near_placed`.
 
 Also: an event locked to *k* rooms may use *k* rooms (`normalize_input`; the Bahar list locks large
 lectures to `A 101 / A 106 / …` while the request is a single-room event).

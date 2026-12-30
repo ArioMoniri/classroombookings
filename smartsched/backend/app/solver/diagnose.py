@@ -23,6 +23,7 @@ import re
 import time
 from collections import Counter, defaultdict
 from collections.abc import Iterable
+from dataclasses import replace
 from typing import Any
 
 from ortools.sat.python import cp_model  # type: ignore[import-untyped]
@@ -44,6 +45,7 @@ from app.solver.domains import (
     EventDomain,
     TimeOption,
     effective_capacity,
+    near_domains,
     room_fits_alone,
     shares_room,
     sharing_capacity,
@@ -51,7 +53,7 @@ from app.solver.domains import (
     weeks_intersect,
 )
 from app.solver.model import Assignment, Diagnosis, Event, Room
-from app.solver.policy import clamp_priority, loss_reason, policy_name
+from app.solver.policy import better, clamp_priority, loss_reason, policy_name
 from app.solver.seats import seat_conflicts
 
 # --------------------------------------------------------------------------- helpers
@@ -1245,30 +1247,24 @@ def _kind_of(guard_name: str) -> str:
 # --------------------------------------------------------------------------- slack relaxation
 
 
-def relaxation_diagnosis(
+def _place_most(
     prep: Prepared,
+    ctx: ModelContext,
+    wanted: dict[int, Assignment],
+    start: list[Assignment],
     budget_s: float,
-    *,
-    hints: list[Assignment] | None = None,
-    explained: set[int] | frozenset[int] = frozenset(),
-    clock: Clock | None = None,
-) -> tuple[list[Diagnosis], dict[str, Any], dict[int, Assignment]]:
-    """Slack relaxation: maximise the number of placed events (hard rules intact).  ``hints`` (e.g.
-    the greedy placement) warm-start the model; unplaced events whose id is in ``explained`` (already
-    named by a static single-event error) are not explained twice."""
-    t0 = time.perf_counter()
-    clock = clock or Clock(prep.inp)
+    clock: Clock,
+    stats: dict[str, Any],
+) -> tuple[list[Assignment], list[tuple[Any, int]], Any, bool]:
+    """Solve the placement tiers of a relaxation model one after the other from the warm start ``start``.  Lowest tier:
+    stay in the rooms of ``wanted`` (the greedy hint follows the soft preferences, the relaxation itself has none), so
+    maximising the placement does not scatter the planner's rooms.  Returns the assignments, ``(expression, value)`` of
+    every finished stage (the bounds the canonical stage keeps), the last status and whether every stage is proven."""
     c0 = clock.elapsed()
-    stats: dict[str, Any] = {}
-    ctx = build_model(prep, "relax")
-    by_id = {a.event_id: a for a in (hints or [])}
-    by_id.update({a.event_id: a for a in hint_assignments(prep.inp)})
-    # lowest tier: stay in the warm start's rooms (the greedy hint follows the soft preferences, the
-    # relaxation itself has none), so maximising the placement does not scatter the planner's rooms
     stages = list(ctx.relax_stages) or [ctx.relax_objective]  # the policy's placement tiers (app/solver/policy.py)
     devs = []
     for e in prep.inp.events:
-        h = by_id.get(e.id)
+        h = wanted.get(e.id)
         if h is None or e.locked is not None or not e.needs_room:
             continue
         for r in h.room_ids:
@@ -1279,10 +1275,9 @@ def relaxation_diagnosis(
         stats["relax_hint_terms"] = len(devs)
     if len(stages) > 1:
         stats["relax_stages"] = len(stages)
-    ctx.add_hints([by_id[e.id] for e in prep.inp.events if e.id in by_id], unplaced_rest=True)
+    ctx.add_hints(start, unplaced_rest=True)
     if ctx.seats:  # split shared exams: a proportional seat hint may be inconsistent (roadmap Phase 9, L160)
         stats["relax_hint_repaired"] = ctx.repair_derived_hints(min(10.0, max(1.0, budget_s * 0.05)), clock)
-    #: (expression, value) of every finished stage: the bounds the canonical stage keeps
     tiers: list[tuple[Any, int]] = []
     assignments: list[Assignment] = []
     all_optimal = True
@@ -1316,7 +1311,47 @@ def relaxation_diagnosis(
             tiers.append((stage, value))
             ctx.model.ClearHints()
             ctx.add_hints(assignments, unplaced_rest=True)
-    stats["relax_status"] = solver.StatusName(status) if assignments or status != cp_model.UNKNOWN else "UNKNOWN"
+    return assignments, tiers, status, all_optimal
+
+
+#: share of the relaxation's budget for its first stage, which offers every class only the rooms near its size
+NEAR_SHARE = 0.4
+
+
+def relaxation_diagnosis(
+    prep: Prepared,
+    budget_s: float,
+    *,
+    hints: list[Assignment] | None = None,
+    explained: set[int] | frozenset[int] = frozenset(),
+    clock: Clock | None = None,
+) -> tuple[list[Diagnosis], dict[str, Any], dict[int, Assignment]]:
+    """Slack relaxation: maximise the number of placed events (hard rules intact).  ``hints`` (e.g.
+    the greedy placement) warm-start the model; unplaced events whose id is in ``explained`` (already
+    named by a static single-event error) are not explained twice."""
+    t0 = time.perf_counter()
+    clock = clock or Clock(prep.inp)
+    c0 = clock.elapsed()
+    stats: dict[str, Any] = {}
+    by_id = {a.event_id: a for a in (hints or [])}
+    by_id.update({a.event_id: a for a in hint_assignments(prep.inp)})
+    start = [by_id[e.id] for e in prep.inp.events if e.id in by_id]
+    near = near_domains(prep.doms, {i: a.room_ids for i, a in by_id.items()})
+    if near is not None:
+        # first stage (roadmap Phase 1): a model with a fraction of the room options finds a fuller timetable sooner;
+        # it proves nothing, the full model below starts from it
+        small = replace(prep, doms=near)
+        found, *_ = _place_most(small, build_model(small, "relax"), by_id, start, budget_s * NEAR_SHARE, clock, {})
+        stats["relax_near_placed"] = len(found)
+        if better(prep.inp, (a.event_id for a in found), (a.event_id for a in start)):
+            start = found
+    ctx = build_model(prep, "relax")
+    assignments, tiers, status, all_optimal = _place_most(
+        prep, ctx, by_id, start, budget_s - (clock.elapsed() - c0), clock, stats
+    )
+    if not assignments and near is not None:
+        assignments = found  # keeps every hard rule too: only the choice of rooms was smaller
+    stats["relax_status"] = status_name(cp_model.CpSolver(), status)
     stats["relax_s"] = round(time.perf_counter() - t0, 3)
     if not assignments and status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return (
