@@ -22,6 +22,7 @@ import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
+import { usePressOnce } from "@/components/ui/press-once"
 import { Button } from "@/components/ui/button"
 import { KeyboardClearance } from "@/components/ui/keyboard-clearance"
 import { useFocusTrap } from "@/components/ui/focus-trap"
@@ -156,8 +157,10 @@ function DialogFooter({
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean
 }) {
+  const pressOnce = usePressOnce() // a confirm that is double pressed counts once (press-once.ts)
   return (
     <div
+      onClickCapture={pressOnce}
       data-slot="dialog-footer"
       className={cn(
         "-mx-5 -mb-5 flex flex-col-reverse gap-2 rounded-b-[inherit] bg-fill-3 px-5 py-4 hairline-t sm:flex-row sm:justify-end",

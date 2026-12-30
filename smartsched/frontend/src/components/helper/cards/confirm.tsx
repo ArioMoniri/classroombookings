@@ -80,13 +80,9 @@ export function ConfirmView({ card, entry }: { card: ConfirmCard; entry: CardEnt
               size="md"
               variant={card.danger ? "destructive" : "default"}
               className="max-sm:h-12 whitespace-normal"
-              aria-busy={busy || undefined}
-              // HX-18 M2: aria-disabled, not disabled, so the focus stays on the button while the result comes
-              aria-disabled={busy || undefined}
-              onClick={(e) => {
-                if (busy) return;
-                void host.runner.confirm(entry, e);
-              }}
+              // HX-18 M2: busy, not disabled, so the focus stays on the button while the result comes
+              busy={busy}
+              onClick={(e) => void host.runner.confirm(entry, e)}
               data-testid="helper-card-confirm"
             >
               {busy ? t("busy.saving") : pickText(card.button, host.locale)}

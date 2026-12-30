@@ -56,4 +56,8 @@ if (typeof window !== "undefined") {
 
 // F-CH-1: the message dictionaries are one chunk per language in the app; component tests read both at once
 import { loadMessages } from "@/lib/i18n";
+import { PRESS_ONCE } from "@/components/ui/press-once";
 await Promise.all([loadMessages("tr"), loadMessages("en")]);
+
+// a test presses "Kaydet" again a few milliseconds after the answer; people do not (ui/press-once.ts)
+PRESS_ONCE.ms = 0;

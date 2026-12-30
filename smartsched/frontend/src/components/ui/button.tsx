@@ -101,6 +101,9 @@ function busyState(busy: boolean | undefined, disabled: boolean | undefined, foc
     : ({ disabled, focusableWhenDisabled } as const)
 }
 
+/** A button with a `busy` prop or a submit button sends something: a double press must send it once (press-once.ts). */
+const startsWork = (busy: boolean | undefined, type: ButtonProps["type"]) => busy !== undefined || type === "submit"
+
 /** The press of each variant: calm by default, a change of shape only for the filled and outlined text buttons. */
 function feelOf(variant: ButtonProps["variant"], icon = false): { "data-press": PressFeel; "data-press-tone"?: string } {
   if (variant === "bare" || variant === "link") return { "data-press": "none" }
@@ -133,7 +136,7 @@ function Button({
   focusableWhenDisabled,
   ...rest
 }: ButtonProps) {
-  const props = { ...busyState(busy, disabled, focusableWhenDisabled), ...rest }
+  const props = { ...busyState(busy, disabled, focusableWhenDisabled), ...rest, once: startsWork(busy, rest.type) }
   if (variant === "bare") {
     const compose = (extra: string | undefined) =>
       cn(buttonVariants({ variant, size, shape }), !WEIGHT.test(extra ?? "") && "[font-weight:inherit]", extra)
@@ -194,6 +197,7 @@ function IconButton({ className, label, size = "md", variant = "ghost", shape = 
       title={title ?? label}
       className={cn(buttonVariants({ variant, shape }), "p-0", iconButtonSize[size], className)}
       {...busyState(busy, disabled, focusableWhenDisabled)}
+      once={startsWork(busy, props.type)}
       {...props}
     >
       {children}

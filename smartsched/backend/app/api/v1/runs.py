@@ -409,12 +409,15 @@ async def activate_run(
         )
         res = await db.execute(
             update(ScheduleRun)
-            .where(ScheduleRun.id == run.id, ScheduleRun.status.in_(PUBLISHABLE))
+            .where(ScheduleRun.id == run.id, ScheduleRun.status.in_(PUBLISHABLE), ScheduleRun.is_active.is_(False))
             .values(is_active=True)
             .execution_options(synchronize_session=False)
         )
-        if not getattr(res, "rowcount", 0):  # cancelled or re-run meanwhile
+        if not getattr(res, "rowcount", 0):  # published by a double press, or cancelled / re-run meanwhile
             await db.rollback()
+            await db.refresh(run)
+            if run.is_active:  # FL-R17-ADM-002: nothing to do, so no second audit row, mail, webhook or feed push
+                return ActivateOut(**(await runs_out(db, [run]))[0].model_dump())
             raise HTTPException(409, f"run {run_id} changed while it was being published; try again")
         await publish_event(
             db,

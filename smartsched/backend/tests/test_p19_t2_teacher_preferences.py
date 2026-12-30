@@ -351,6 +351,9 @@ async def test_tercih_ekle_is_soft_targeted_lower_ranked_and_reviewed(real: dict
     assert (await c.delete(f"{API}/moderation/me/preferences/{wid}", headers=stranger)).status_code == 404
     _tr_en(await c.delete(f"{API}/moderation/me/preferences/{cid}", headers=teacher), 409, "decided")
     assert (await c.delete(f"{API}/moderation/me/preferences/{wid}", headers=teacher)).status_code == 204
+    # FL-R17-ACA-002: the second press of a double press has nothing left to do; nobody else learns that the wish existed
+    assert (await c.delete(f"{API}/moderation/me/preferences/{wid}", headers=teacher)).status_code == 204
+    assert (await c.delete(f"{API}/moderation/me/preferences/{wid}", headers=stranger)).status_code == 404
     async with dbmod.get_session_factory()() as s:
         assert await s.get(ConstraintRow, wid) is None
         assert (
