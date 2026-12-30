@@ -118,9 +118,11 @@ PANEL_UI_GAP = (
     "backend contract docs/product/calendar-sync-api.md; the reservation panel (frontend agent) builds the screens, "
     "no Playwright step yet"
 )
-FRONTEND_UI_GAP = (
-    "screen exists (frontend-engineer, CRBS bookings + admin, 2026-10-08) but no Playwright test drives it; "
-    "proposed: add a bookings.spec.ts step on the real backend"
+UI_SETUP = (
+    "parity-setup.spec.ts::setup 1. the requirements step lists the server's checks and an error blocks the install"
+)
+UI_STAFF = (
+    "parity-staff.spec.ts::staff dashboard: my upcoming bookings, others' bookings in my rooms, totals and my limit"
 )
 
 
@@ -158,8 +160,7 @@ ROWS: tuple[Row, ...] = (
         "an error blocks the install",
         "Install::check_requirements",
         FO + "test_missing6_installer_requirements_step",
-        ui_gap="the wizard's Requirements step exists (frontend 2026-10-08 13:26) but no e2e step loads it on an "
-        "empty database; proposed: e2e run against a second, empty backend",
+        ui=(UI_SETUP,),
     ),
     _r(
         "B-SETUP-03",
@@ -876,7 +877,7 @@ ROWS: tuple[Row, ...] = (
         "Dashboard::index",
         TB + "test_booking_for_another_user_notifies_and_shows_on_dashboard",
         FB + "test_dashboard_totals_use_the_current_term",
-        ui_gap=FRONTEND_UI_GAP,
+        ui=(UI_STAFF,),
     ),
     _r(
         "B-BOOK-30",
@@ -1433,7 +1434,7 @@ ROWS: tuple[Row, ...] = (
         "Dashboard",
         TB + "test_booking_for_another_user_notifies_and_shows_on_dashboard",
         screen=True,
-        ui_gap=FRONTEND_UI_GAP,
+        ui=(UI_STAFF,),
     ),
     _r(
         "S-11",

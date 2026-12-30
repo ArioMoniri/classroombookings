@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BACKEND = ROOT / "smartsched" / "backend"
 E2E_DIR = ROOT / "smartsched" / "frontend" / "e2e"
 UI_SPECS = ("bookings.spec.ts", "calendar.spec.ts", "admin-gaps.spec.ts", "reserve.spec.ts", "wave1.spec.ts",
-            "approval-first.spec.ts", "w3-mail.spec.ts")
+            "approval-first.spec.ts", "w3-mail.spec.ts", "parity-setup.spec.ts", "parity-staff.spec.ts")
 DEFAULT_REPORT = ROOT / "docs" / "testing" / "crbs-parity-report.md"
 
 PASS, FAIL, MISSING, GAP, NA, SPEC, NOTRUN = "PASS", "FAIL", "MISSING", "GAP", "-", "SPEC", "NOT RUN"

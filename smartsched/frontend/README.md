@@ -35,6 +35,7 @@ Playwright: Chromium is expected under `PLAYWRIGHT_BROWSERS_PATH` (defaults to `
 | Variable | Default | Meaning |
 |---|---|---|
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | FastAPI base URL. The browser never calls it directly: `src/app/api/v1/[...path]/route.ts` proxies `/api/v1/*` to it and attaches the JWT from the httpOnly cookie. |
+| `BACKEND_URL` | unset | Tests only: sends a finished build to another backend than the one it was built for (read at start). |
 
 ### Auth flow
 
