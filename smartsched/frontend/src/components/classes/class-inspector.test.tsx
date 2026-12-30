@@ -54,18 +54,8 @@ describe("ClassInspector", () => {
 
   // #329: an imported exam board has one row per room; the click is on one of them
   it("an exam in several rooms shows all of its rooms and their seats", () => {
-    const row = ClassRow.parse({
-      id: 42,
-      kind: "exam",
-      course_code: "FZT 264",
-      req: {},
-      definitive: {},
-      placement: { assignment_ids: [9, 10], day: 1, start_period: 1, end_period: 2, room_ids: [4, 5], room_codes: ["A 106", "A 107"], weeks_placed: [1], origin: "IMPORT", locked: false, matched: "request" },
-      placement_status: "placed",
-      provenance: { kind: "exam_list" },
-    });
     const cell = { ...a, size: 58, origin: "IMPORT" };
-    wrap(<ClassInspector {...base({ kind: "exams", assignment: cell, row, roomName: (id) => `A 10${id + 2}`, roomCap: (ids) => ids.length * 30 })} />);
+    wrap(<ClassInspector {...base({ kind: "exams", assignment: cell, rooms: [4, 5], roomName: (id) => `A 10${id + 2}`, roomCap: (ids) => ids.length * 30 })} />);
     expect(screen.getByTestId("inspector-room")).toHaveTextContent("A 106 + A 107 · 58 students · 60 seats (97%)");
   });
 

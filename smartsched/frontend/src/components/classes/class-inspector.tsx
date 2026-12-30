@@ -31,6 +31,8 @@ export interface InspectorProps {
   kind: ClassKind;
   /** calendar: the selected assignment (board rows matched to a request carry `mr`) */
   assignment?: IndexAssignment | null;
+  /** calendar: every room the students sit in, when that is more than the assignment's own (an exam on an imported board) */
+  rooms?: number[];
   roomName?: (id: number) => string;
   roomCap?: (ids: number[]) => number;
   /** the rooms' own seats and exam seats (Çizelge shows both, owner report 2026-11-02) */
@@ -171,7 +173,7 @@ export function ClassInspector(p: InspectorProps) {
   const sp = a?.sp ?? placement?.start_period ?? row?.req.start_period ?? null;
   const ep = a?.ep ?? placement?.end_period ?? row?.req.end_period ?? null;
   // an imported exam board has one row per room (#329): the exam's place is all of its rooms, not the one that was clicked
-  const held = a && p.kind === "exams" && !stale && placement && a.rooms.every((r) => placement.room_ids.includes(r)) ? placement.room_ids : (a?.rooms ?? []);
+  const held = p.rooms ?? a?.rooms ?? [];
   const rooms = a ? held.map((r) => p.roomName?.(r) ?? String(r)) : (placement?.room_codes ?? []);
   const cap = a ? (p.roomCap?.(held) ?? a.cap ?? 0) : (placement?.capacity ?? 0);
   const seats = held.length ? (p.roomSeats?.(held) ?? null) : null;

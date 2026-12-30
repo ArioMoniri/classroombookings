@@ -101,6 +101,14 @@ export function seatsFor(model: Pick<CalendarModel, "exam" | "roomById">, e: Pic
   return model.exam ? Math.max(own, e.a.cap ?? 0) : own;
 }
 
+/** The rooms an event's students sit in: its own, and for an exam those of its other rows at that time (see seatsFor). */
+export function roomsFor(model: Pick<CalendarModel, "exam" | "events">, e: CalEvent): number[] {
+  const { ex } = e.a;
+  if (!model.exam || !ex) return e.a.rooms;
+  const same = model.events.filter((o) => o.a.ex === ex && o.day === e.day && (o.mask & e.mask) !== 0 && o.sp <= e.ep && e.sp <= o.ep);
+  return [...new Set([...e.a.rooms, ...same.flatMap((o) => o.a.rooms)])];
+}
+
 /** The rooms' own seats and exam seats, summed (a multi-room exam): the inspector shows both (owner report 2026-11-02). */
 export function roomSeats(model: Pick<CalendarModel, "roomById">, ids: readonly number[]): { capacity: number; exam: number } {
   let capacity = 0;

@@ -20,7 +20,7 @@ import { EventMenu, eventIn, useEventMenu } from "./event-menu";
 import { MonthHeat, TermHeat } from "./heat-lenses";
 import { MoveDialog, scopedRoomName } from "./move-dialog";
 import { TimeGrid, type GridColumn } from "./time-grid";
-import { eventsOf, blocksOf, roomCap, roomSeats, seated, seatsFor, type CalEvent, type CalendarModel } from "./model/index-model";
+import { eventsOf, blocksOf, roomCap, roomSeats, roomsFor, seated, seatsFor, type CalEvent, type CalendarModel } from "./model/index-model";
 import type { HeatMetric, HeatValue } from "./model/heat";
 import { rowHeightFor } from "./model/geometry";
 import type { Lens, Subject } from "./model/view-state";
@@ -197,6 +197,7 @@ export function MobileCalendar(p: MobileCalendarProps) {
               runId={p.runId}
               kind={p.model.exam ? "exams" : "meetings"}
               assignment={open.a}
+              rooms={roomsFor(p.model, open)}
               roomName={(id) => p.model.roomById.get(id)?.name ?? `#${id}`}
               roomCap={(ids) => ids.reduce((s, id) => s + roomCap(p.model, p.model.roomById.get(id)), 0)}
               roomSeats={(ids) => roomSeats(p.model, ids)}

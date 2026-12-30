@@ -48,7 +48,7 @@ import { dateOf, minutesNow, rangeTitle, todayIso, weekDayOf, weekTypeKey } from
 import { EMPTY_FILTERS, activeFilterCount, eventFilter, eventPasses, queryMatchesRoom, roomPasses, searchTarget, type CalendarFilters } from "./model/filters";
 import { BAND_H, MINUTE_PX_STEPS, ROOM_COL, ROOM_HEADER_H, STRIP_SLOT_STEPS, clampZoom, periodAtMinute, rowHeightFor, type Density } from "./model/geometry";
 import { computeHeat, weeklyMean, type HeatMetric } from "./model/heat";
-import { blocksOf, bookingsOf, eventsOf, isConflictReason, roomCap, roomSeats, seated, seatsFor, termLongBlocks, type CalEvent, type CalendarModel } from "./model/index-model";
+import { blocksOf, bookingsOf, eventsOf, isConflictReason, roomCap, roomSeats, roomsFor, seated, seatsFor, termLongBlocks, type CalEvent, type CalendarModel } from "./model/index-model";
 import { useUndoStore } from "./model/undo-store";
 import { useActiveTerm, useFollowRunTerm } from "@/components/shell/term-switcher";
 import { useUiStore } from "@/stores/ui";
@@ -1120,6 +1120,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
               runId={runId}
               kind={model.exam ? "exams" : "meetings"}
               assignment={selected.a}
+              rooms={roomsFor(model, selected)}
               roomName={(id) => model.roomById.get(id)?.name ?? `#${id}`}
               roomCap={(ids) => ids.reduce((s, id) => s + roomCap(model, model.roomById.get(id)), 0)}
               roomSeats={(ids) => roomSeats(model, ids)}
