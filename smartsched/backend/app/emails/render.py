@@ -345,6 +345,9 @@ def render(
     cta_label = one_line(ctx.get("cta_label") or shipped_part("cta") or "")
     if not cta_label:
         cta_url = None
+    # #286: without the panel's public address no mail has a button; every one says where the address is set
+    target = one_line(ctx.get("cta_url") or ctx.get("link") or k.path or "")
+    no_address = S["layout.no_address"] if cta_label and not cta_url and not base_url and target[:1] == "/" else ""
     link_url = safe_url(k.link_path, base_url) if k.link_path and base_url else None
     link_label = one_line(shipped_part("link") or "") if link_url else ""
     calendar_url = safe_url(ctx.get("calendar_url") or "", base_url)
@@ -383,6 +386,8 @@ def render(
         blocks.append(layout.button(esc(cta_url), esc(cta_label), len(cta_label)))
         if k.fallback_url:
             blocks.append(layout.fallback(esc(S["layout.button_fallback"]), esc(cta_url)))
+    if no_address:
+        blocks.append(layout.note(esc(no_address)))
     if link_url and link_label:
         blocks.append(layout.text_link(esc(link_url), esc(link_label)))
     if after:
@@ -425,6 +430,8 @@ def render(
         parts.append("\n".join(f"{a}: {b}" for a, b in detail_rows))
     if cta_url:
         parts.append(f"{cta_label}: {cta_url}")
+    if no_address:
+        parts.append(no_address)
     if link_url and link_label:
         parts.append(f"{link_label}: {link_url}")
     if after:
@@ -441,7 +448,9 @@ def render(
     # the stored content leaves the links out: the re-render at send time adds them again
     urls = tuple(f"{label}: " for label in (cta_label, link_label) if label)
     content = "\n\n".join(
-        p for p in [body, *(parts[2:] if not composed else parts[1:])] if p and not (urls and p.startswith(urls))
+        p
+        for p in [body, *(parts[2:] if not composed else parts[1:])]
+        if p and p != no_address and not (urls and p.startswith(urls))
     )
     return Rendered(
         subject, html_out, text_out, k.kind if k.kind != "generic" else kind, lang, preheader, cta_url, content.strip()
