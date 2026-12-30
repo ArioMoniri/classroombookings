@@ -111,6 +111,15 @@ describe("/admin/departments on a phone (T-R2-32, MOBILE.md M-07)", () => {
 });
 
 describe("Kurum ayarları › Yenilikler (T-R2-33, R2-M-18)", () => {
+  it("#269: a Turkish list is shown as it is, without the English notice", () => {
+    const before = data.changelog;
+    Object.assign(data, { changelog: { ...before, language: "tr", entries: [{ version: "1.0.0", date: "2026-12-30", sections: { Herkes: ["Boş derslik için sıraya girin."] } }] } });
+    wrap(<WhatsNewPanel />);
+    expect(screen.getByText("Boş derslik için sıraya girin.")).toBeVisible();
+    expect(screen.queryByTestId("news-english")).toBeNull();
+    Object.assign(data, { changelog: before });
+  });
+
   it("keeps the English changelog behind a closed Turkish summary, marked lang=en", () => {
     wrap(<WhatsNewPanel />);
     const details = screen.getByTestId("news-english") as HTMLDetailsElement;
