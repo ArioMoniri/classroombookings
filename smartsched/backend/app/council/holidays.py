@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.council import airows, storage
 from app.council import text as tx
 from app.models import CouncilJob, Holiday, Term, User
+from app.schemas.names import ANY_NAME, fit
 
 #: the permission of the Holidays page
 PERMISSION = "setup.sessions"
@@ -94,7 +95,7 @@ class Proposal:
 
 def holiday_name(label: Any) -> str:
     """The name the holiday gets: the row's text on one line, cut at a word (the column holds 50 characters)."""
-    name = " ".join(tx.cell_text(label).split())
+    name, _ = fit(tx.cell_text(label), ANY_NAME)  # what the Holidays page takes: no markup, no control characters
     if len(name) > NAME_MAX:
         cut = name[: NAME_MAX - 1]
         name = (cut.rsplit(" ", 1)[0] if " " in cut[20:] else cut).rstrip(" ,;:-(") + "…"

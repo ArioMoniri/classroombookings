@@ -349,3 +349,14 @@ async def test_a_calendar_next_to_a_list_does_not_change_the_lists_term(client):
     out = await commit(client, h, job, {"group": 0, "term": {"code": "2026-BAHAR"}, "allow_pending": True})
     assert out["files"] == [0, 1] and out["changes"]["holidays"]["create"] == 1
     assert out["changes"]["meeting_requests"]["create"] > 1300
+
+
+def test_a_name_from_the_file_is_one_the_holidays_page_takes():
+    """The page refuses < and > and control characters (#392); a refusal while writing would stop half an import."""
+    from app.council.holidays import holiday_name
+    from app.schemas.crbs import HolidayIn
+
+    for label in ("Ramazan Bayramı <2. gün>", "Kurban\x07 Bayramı", "<>", "x" * 400, "a<" + " uzun bir ad" * 30):
+        HolidayIn(term_id=1, name=holiday_name(label), date_start=date(2026, 3, 20), date_end=date(2026, 3, 20))
+    assert holiday_name("Ramazan Bayramı <2. gün>") == "Ramazan Bayramı 2. gün"
+    assert holiday_name("<>") == "Tatil"
