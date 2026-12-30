@@ -3,7 +3,7 @@
 // The account is a functional one (the planning office), not an invented person.
 import { api, tr } from "./_shared.mjs";
 
-const ACCOUNT = { username: "planlama", email: "planlama@smartsched.local", first: "Planlama", last: "Ofisi", password: "Planlama-2026!" };
+const ACCOUNT = { username: "planlama", email: "planlama@smartsched.local", first: "Planlama", last: "Ofisi", password: "Mavi-Kapi-2026!" };
 
 export default {
   id: "admin-user",

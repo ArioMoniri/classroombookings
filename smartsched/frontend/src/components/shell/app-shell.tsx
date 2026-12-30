@@ -7,7 +7,6 @@ import { KeyboardClearance } from "@/components/ui/keyboard-clearance";
 import { AlertTriangle } from "lucide-react";
 import { useOrgPublic } from "@/lib/api/crbs";
 import { NoAccess } from "@/components/admin/kit";
-import { onUnauthorized } from "@/lib/api/client";
 import { hasPermission, useMeFull } from "@/lib/api/shell-extra";
 import { useI18n } from "@/lib/i18n/provider";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -24,7 +23,7 @@ import { useWorkspaceStore, useWorkspaceUser } from "./workspace";
 import { useProfileLanguage } from "@/components/bookings/use-booking-format";
 import { HelperRoot } from "@/components/helper/helper-root";
 import { PageFileTarget } from "@/components/helper/page-file-target";
-import { clearHelperFileSession } from "@/components/helper/file-session";
+import { SessionEnd, UnsentText } from "./session-end";
 import { PeriodGridGate } from "./period-grid-gate";
 import { WelcomeSettle } from "./welcome-settle";
 // F-CH-1: palette, shortcuts, welcome guide and privacy gate in their own chunks (lazy-shell.tsx)
@@ -103,25 +102,6 @@ function UserSync() {
   const router = useRouter();
   const pathname = usePathname();
   const mustChange = mustChangePassword(me);
-  useEffect(() => {
-    // a 401 anywhere = the session is gone (expired, revoked by a password change, signed out elsewhere):
-    // clear the cookie and go to the login page once, with a notice, instead of rendering empty lists
-    let leaving = false;
-    return onUnauthorized(() => {
-      if (leaving) return;
-      leaving = true;
-      const next = `${window.location.pathname}${window.location.search}`;
-      // KVKK (HB-23 review, condition 10): no file hand-over (token + name) survives into the next session
-      void clearHelperFileSession()
-        .catch(() => undefined)
-        .then(() => fetch("/api/auth/logout", { method: "POST" }))
-        .catch(() => undefined)
-        .finally(() => {
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops every cached query of the dead session
-          window.location.assign(`/login?next=${encodeURIComponent(next)}&reason=expired`);
-        });
-    });
-  }, []);
   useEffect(() => {
     // a forced password change cannot be skipped by opening a page directly
     if (mustChange) router.replace(`/login/change-password?next=${encodeURIComponent(pathname)}`);
@@ -205,6 +185,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Suspense>
         <OfflineBanner />
         <MaintenanceBanner />
+        {/* #303: the text of a session that ended, when it could not go back into its field */}
+        <UnsentText />
         <main id="main" tabIndex={-1} className={cn(ownBottomBar ? "pb-[calc(0.75rem+env(safe-area-inset-bottom))]" : "pb-[calc(6rem+env(safe-area-inset-bottom))]", "flex-1 outline-hidden pt-3 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] lg:px-8 lg:pt-4 lg:pb-8")}>
           <div className="mx-auto w-full max-w-[1600px]">
             {/* F-MB-1: on /dashboard, /reserve and /admin the card and the page appear together (no push-down) */}
@@ -239,6 +221,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <LazyShortcutsSheet />
       <Shortcuts />
       <UserSync />
+      {/* #303: a 401 = the session is gone; a warning before it ends */}
+      <SessionEnd />
       {/* A4 KVKK: the current privacy notice until acknowledged (never over /admin/kvkk; admins may postpone) */}
       <LazyPrivacyNoticeGate />
       {/* WG-04: the welcome guide (sheet, tour, checklist list, hints); it waits for any other dialog */}

@@ -411,17 +411,20 @@ test("14. no escalation: a role manager without planning rights cannot grant, ed
   const planner = roles.find((r) => r.code === "PLANNER")!;
   const plannerMissing = planner.permissions.filter((p) => !own.includes(p)).sort();
 
-  // the backend refuses with the missing permissions in the detail
+  // the backend refuses and says which permissions are missing
   const mgrToken = await loginToken(mgr.username, mgr.password);
   const refused = await ctx.api.fetch(`${API}/roles/${planner.id}`, { method: "PUT", data: { description: "x" }, headers: { Authorization: `Bearer ${mgrToken}` } });
   expect(refused.status()).toBe(403);
-  expect(await refused.text()).toContain(plannerMissing[0]!);
+  const tr = JSON.parse(fs.readFileSync("messages/tr.json", "utf-8")) as { crbs: { perm: Record<string, string> }; approvals?: { perm?: Record<string, string> } };
+  const permLabel = (name: string) => tr.crbs.perm[name.replace(".", "_")] ?? tr.approvals?.perm?.[name.replace(".", "_")] ?? name;
+  // in words, never by the code (#285)
+  const why = ((await refused.json()) as { message_tr: string }).message_tr;
+  expect(why).toContain("sizde olmayan izinler gerekiyor");
+  expect(why).not.toContain(plannerMissing[0]!);
 
   await uiLogin(page, mgr.username, mgr.password);
   // role editor: Planner is read-only (names what is missing), cannot be deleted. The built-in role reads as
   // "Planlamacı" (roleLabel, T-R1-30 / T-R1-06) and the missing permissions as their Turkish labels (T-R1-33)
-  const tr = JSON.parse(fs.readFileSync("messages/tr.json", "utf-8")) as { crbs: { perm: Record<string, string> }; approvals?: { perm?: Record<string, string> } };
-  const permLabel = (name: string) => tr.crbs.perm[name.replace(".", "_")] ?? tr.approvals?.perm?.[name.replace(".", "_")] ?? name;
   await page.goto("/admin/roles");
   await page.getByRole("button", { name: /^Planlamacı/ }).click();
   const editor = page.getByTestId("role-editor");

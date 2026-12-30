@@ -41,6 +41,7 @@ from app.services import (
 )
 from app.services import rooms_features as features
 from app.services import settings_service as runtime_settings
+from app.services.bookable import Bookable
 from app.services.bookings_calendar import date_infos, fgcol, term_info
 from app.services.bookings_collation import tr_sort_key
 from app.services.bookings_perms import Access, effective_limits
@@ -469,16 +470,22 @@ async def dates(
         w.id: {"id": w.id, "name": w.name, "bgcol": f"#{w.bgcol}", "fgcol": fgcol(w.bgcol)}
         for w in (await db.execute(select(TimetableWeek))).scalars()
     }
-    # HX12B-F02 / PER-F08: the first open day from today whose weekday has a bookable period (a Sunday opens on
-    # Monday), so a form's default date finds rooms
+    # #276: the same answer as the grid and the room search: a weekday without periods or a day a rule closes for this
+    # person (a blackout) is not open, with its reason. The rooms are read only when there is a rule to ask about
     taught = {
         int(x)
         for ds in (await db.execute(select(BookingPeriod.days).where(BookingPeriod.bookable.is_(True)))).scalars()
         for x in (ds or [])
     }
-    next_open = next(
-        (d for d, x in sorted(infos.items()) if d >= t and x.open and (not taught or x.weekday in taught)), None
-    )
+    may = await Bookable.load(db, access, info, t)
+    rooms: list[Room] = []
+    if await may.any_rules():
+        rooms = await svc.visible_rooms(db, access)
+        may.faculty_blocked = await room_faculty.restricted_room_ids(db, access, rooms)
+    closed = {d: await may.day(d, rooms, taught) for d in infos}
+    # HX12B-F02 / PER-F08: the first day from today one can book on (a Sunday opens on Monday), so a form's default
+    # date finds rooms
+    next_open = next((d for d in sorted(infos) if d >= t and closed[d] is None), None)
     return {
         "term_id": info.term.id,
         "today": t.isoformat(),
@@ -491,8 +498,9 @@ async def dates(
                 "term_week": x.term_week,
                 "timetable_week_id": x.timetable_week_id,
                 "holiday": x.holiday,
-                "open": x.open,
-                "reason": x.reason,
+                "open": closed[d] is None,
+                "reason": c.reason if (c := closed[d]) else None,
+                "closed": c.as_dict() if c else None,
             }
             for d, x in infos.items()
         ],

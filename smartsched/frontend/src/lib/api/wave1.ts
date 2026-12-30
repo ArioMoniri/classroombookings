@@ -173,6 +173,12 @@ export const FindResponse = z.object({
   largest: z.array(LargestRoom).default([]),
   /** W3E-15: room ids of `results` the caller books most often (at most 3, most used first); an older backend sends none */
   usual: z.array(z.number()).default([]),
+  /** #276: every searched date is closed: the next day one can book on */
+  next_open: z.string().nullish(),
+  /** #277: the booking rule behind an answer without a free room */
+  blocked: Bilingual.and(z.object({ rule: z.string(), rooms: z.number() })).nullish(),
+  /** a room is taken that the person could book once it is free; false: waiting is of no use (older servers send none) */
+  waitable: z.boolean().nullish(),
   timing_ms: z.number().nullish(),
 });
 export type FindResponse = z.infer<typeof FindResponse>;

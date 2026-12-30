@@ -149,6 +149,8 @@ class FindResult(BaseModel):
     #: booking periods of the slot (grid order) in the room's schedule; ``period_id`` = the first, for "Neden?"
     period_ids: list[int] = []
     period_id: int | None = None
+    #: the booking rule behind ``policy`` / ``requestable`` (rule, effect, message_tr, message_en …)
+    policy: dict[str, Any] | None = None
 
 
 class Alternative(BaseModel):
@@ -193,4 +195,10 @@ class FindOut(BaseModel):
     largest: list[LargestRoom] = []
     #: room ids of ``results`` the caller books most often and that are free now (at most 3, most used first)
     usual: list[int] = []
+    #: every searched date is closed: the next day one can book on (#276)
+    next_open: dt.date | None = None
+    #: the booking rule behind an answer without a free room: tr, en, rule, rooms (#277)
+    blocked: dict[str, Any] | None = None
+    #: a room is taken that the caller could book or request once it is free, so waiting makes sense
+    waitable: bool = False
     timing_ms: float

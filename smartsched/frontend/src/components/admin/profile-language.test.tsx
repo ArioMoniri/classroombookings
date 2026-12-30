@@ -11,11 +11,12 @@ import { I18nProvider, useI18n } from "@/lib/i18n/provider";
 const state = vi.hoisted(() => ({
   profile: { id: 7, email: "ogretmen@uni.edu.tr", username: "ogretmen", firstname: "Ayşe", lastname: "Yılmaz", displayname: null, ext: null, language: "de" as string | null, department_id: null, role: "TEACHER", role_name: "Öğretim elemanı" },
   put: vi.fn(),
+  refresh: vi.fn(),
   success: vi.fn(),
   orgLanguage: "tr",
 }));
 vi.mock("sonner", () => ({ toast: { success: state.success, error: vi.fn(), message: vi.fn() } }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/profile", useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/profile", useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: state.refresh }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/api/crbs", async (orig) => {
   const real = await orig<typeof import("@/lib/api/crbs")>();
   return {
@@ -97,6 +98,27 @@ describe("profile language: Turkish and English only", () => {
     await userEvent.click(screen.getByTestId("profile-save"));
     await waitFor(() => expect(state.put).toHaveBeenCalledTimes(1));
     expect(state.put.mock.calls[0]![0]).toMatchObject({ language: "tr" });
+  });
+
+  it("#306: a language that changed also asks the server for the page's title", async () => {
+    state.profile.language = "tr";
+    sessionStorage.setItem("crbs.profile-language", "7");
+    state.refresh.mockReset();
+    renderProfile();
+    await userEvent.click(screen.getByTestId("profile-save"));
+    await waitFor(() => expect(state.success).toHaveBeenCalledTimes(1));
+    expect(state.refresh).not.toHaveBeenCalled(); // the same language: nothing to ask for
+    await userEvent.selectOptions(screen.getByTestId("profile-language"), "en");
+    await userEvent.click(screen.getByTestId("profile-save"));
+    await waitFor(() => expect(state.refresh).toHaveBeenCalledTimes(1));
+  });
+
+  it("#306: so does the language a session takes from the profile", async () => {
+    state.profile.language = "en";
+    state.refresh.mockReset();
+    renderProfile();
+    await waitFor(() => expect(screen.getByTestId("locale")).toHaveTextContent("en"));
+    await waitFor(() => expect(state.refresh).toHaveBeenCalledTimes(1));
   });
 
   // T-R1-37 (round-1 R1-A-30): the "saved" toast is in the language just chosen, not the previous one

@@ -11,6 +11,7 @@ import { create } from "zustand";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { pageIsTurkish } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n/provider";
 import { EXAM_TIME } from "./model/check";
 
@@ -26,7 +27,8 @@ export function forceRefusal(detail: unknown): { rules: string[]; conflicts: str
   const d = detail && typeof detail === "object" ? (detail as Record<string, unknown>) : null;
   const inner = d && typeof d.detail === "object" && d.detail ? (d.detail as Record<string, unknown>) : d;
   if (!inner || !Array.isArray(inner.rules)) return null;
-  return { rules: inner.rules.map(String), conflicts: Array.isArray(inner.conflicts) ? inner.conflicts.map(String) : [] };
+  const said = (pageIsTurkish() ? inner.conflicts_tr : inner.conflicts_en) ?? inner.conflicts; // #301
+  return { rules: inner.rules.map(String), conflicts: Array.isArray(said) ? said.map(String) : [] };
 }
 
 export function ForceReasonHost() {
