@@ -616,7 +616,7 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
         {/* FL-R14: an exam search with 60 people showed 3 rooms and never said that 29 have no exam capacity on record */}
         {leftOut.length ? (
           <p className="w-full type-footnote text-label-2" data-testid="fr-left-out">
-            {t("wave1.find.leftOut", { n: n(tooSmall + noExam), why: leftOut.join(", ") })}
+            {t("wave1.find.leftOut", { why: leftOut.join(", ") })}
           </p>
         ) : null}
       </div>

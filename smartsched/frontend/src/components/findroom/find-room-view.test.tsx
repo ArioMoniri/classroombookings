@@ -84,7 +84,7 @@ describe("FL-R14 an exam search says what it left out", () => {
     api.search.mockResolvedValueOnce({ ...answer, summary: { ...answer.summary, left_out: { too_small: 12, no_exam_capacity: 29 } } });
     const user = mount();
     await user.click(await screen.findByTestId("fr-search"));
-    expect(await screen.findByTestId("fr-left-out")).toHaveTextContent("41 derslik bu sınava uymuyor: 12 dersliğin sınav kapasitesi yetmiyor, 29 dersliğin sınav kapasitesi girilmemiş.");
+    expect(await screen.findByTestId("fr-left-out")).toHaveTextContent("Listede olmayanlar: 12 dersliğin sınav kapasitesi yetmiyor, 29 dersliğin sınav kapasitesi girilmemiş.");
     api.search.mockResolvedValueOnce({ ...answer, summary: { ...answer.summary, left_out: { too_small: 0, no_exam_capacity: 0 } } });
     await user.click(screen.getByTestId("fr-search"));
     await waitFor(() => expect(screen.queryByTestId("fr-left-out")).toBeNull());

@@ -35,7 +35,9 @@ export const fixOf = (u: Unplaced, diagnosis: readonly Diagnosis[], locale: Loca
 type Section = { section: ReportSection; codes: Map<string, CollapsedDiagnosis[]> };
 /** The cards of a section without those a row of the list already shows. */
 export function cardsBeyondList(cards: Section | undefined, list: readonly Unplaced[], diagnosis: readonly Diagnosis[], locale: Locale = "tr"): Section | undefined {
-  const own = new Set(list.flatMap((u) => [reasonOf(u, diagnosis)?.id, fixOf(u, diagnosis, locale)?.id]));
+  const listed = new Set(list.flatMap((u) => [u.id, ...u.request_ids]));
+  // a finding about several classes (the uploaded board's) goes only when the list names every one of them
+  const own = new Set(list.flatMap((u) => [reasonOf(u, diagnosis), fixOf(u, diagnosis, locale)]).flatMap((d) => (d?.event_ids.every((id) => listed.has(id)) ? [d.id] : [])));
   if (!cards || !list.length) return cards;
   const codes = new Map([...cards.codes].map(([code, rows]) => [code, rows.filter((x) => !own.has(x.d.id))] as const).filter(([, rows]) => rows.length));
   return codes.size ? { ...cards, codes } : undefined;

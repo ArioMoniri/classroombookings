@@ -2960,9 +2960,9 @@
       "approvalsOpen": "{count, plural, one {# open request} other {# open requests}}"
     },
     "find": {
-      "leftOut": "{n} rooms do not fit this exam: {why}.",
-      "leftOutSmall": "{n} have too few exam seats",
-      "leftOutNoExam": "{n} have no exam capacity on record",
+      "leftOut": "Rooms not in the list: {why}.",
+      "leftOutSmall": "{n} with too few exam seats",
+      "leftOutNoExam": "{n} with no exam capacity on record",
       "title": "Find a room",
       "lead": "Free rooms for a date, a weekday in term weeks or a date range, ranked by how well they fit.",
       "palette": "Find a free room",

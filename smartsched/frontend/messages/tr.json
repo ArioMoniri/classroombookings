@@ -2959,7 +2959,7 @@
       "approvalsOpen": "{count, plural, other {# açık talep}}"
     },
     "find": {
-      "leftOut": "{n} derslik bu sınava uymuyor: {why}.",
+      "leftOut": "Listede olmayanlar: {why}.",
       "leftOutSmall": "{n} dersliğin sınav kapasitesi yetmiyor",
       "leftOutNoExam": "{n} dersliğin sınav kapasitesi girilmemiş",
       "title": "Boş derslik bul",
