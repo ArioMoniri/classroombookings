@@ -123,7 +123,7 @@ async def test_wg_01_new_linked_teacher_is_academician_and_gets_the_sheet(env, c
         "my_bookings",
         "calendar",
     ]
-    assert body["sheet"]["cards"][0]["href"] == "/reserve"
+    assert [c["href"] for c in body["sheet"]["cards"][:2]] == ["/my-classes", "/reserve"]
     assert body["name"] == "Ayşe"
     assert [s["anchor"] for s in body["tour"]["steps"]][:2] == ["nav-reserve", "reserve-when"]
     keys = [i["key"] for i in body["checklist"]["items"]]

@@ -53,22 +53,22 @@ async def test_a_link_of_my_bookings_keeps_the_consent_it_was_made_under(env):  
     uid, teacher = await env.user("riza.kaydi@uni.edu.tr")
     await new_token(env, teacher)
 
-    async def stored() -> tuple[int | None, int | None]:
+    async def stored() -> tuple[int, str, int | None]:
         async with dbmod.get_session_factory()() as s:
             row = (await s.execute(select(CalendarFeedToken).where(CalendarFeedToken.user_id == uid))).scalar_one()
-            return row.id, row.consent_id
+            return row.id, row.token_hash, row.consent_id
 
     async with dbmod.get_session_factory()() as s:
         want = await active_consent_id(s, uid)
-    first, consent = await stored()
+    _id, first, consent = await stored()
     assert want is not None and consent == want
     r = await env.client.post("/api/v1/calendar/feeds/reset", json={}, headers=teacher)
     assert r.status_code in (200, 201), r.text
-    second, consent = await stored()
+    sub_id, second, consent = await stored()
     assert second != first and consent == want
-    r = await env.client.post(f"/api/v1/calendar/subscriptions/{second}/rotate", headers=teacher)
+    r = await env.client.post(f"/api/v1/calendar/subscriptions/{sub_id}/rotate", headers=teacher)
     assert r.status_code == 201, r.text
-    assert (await stored())[1] == want
+    assert (await stored())[2] == want
 
 
 async def test_mine_feed_is_valid_rfc5545_and_token_is_stored_hashed(env):  # noqa: F811

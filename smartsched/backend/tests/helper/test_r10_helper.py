@@ -44,7 +44,7 @@ async def test_r10_cancel_my_booking_offers_to_withdraw_a_waiting_request(env) -
     people = await personas(env)
     t, other = people["teacher"], people["approver"]
     await _ask_first(env)
-    await _confirmed(env, t, "create_booking", room="A102", date=FAR.isoformat(), period_id=env.periods["P3"])
+    await _confirmed(env, t, "create_booking", room="A102", date=FAR.isoformat(), period_id=env.periods["P1"])
     for action in ("cancel_my_booking", "my_bookings"):
         c = (await card(env, t, action)).json()
         assert c["type"] == "list" and c["total"] == 1, c
@@ -81,12 +81,12 @@ async def test_r10_recent_actions_say_what_became_of_a_request(env) -> None:  # 
     assert row["label"]["tr"].startswith("Talep gönderildi: A 102 · 19.02.2026")
     assert row["state"] == {"tr": "Onay bekliyor", "en": "Waiting for approval"}
     asked = (await card(env, t, "cancel_my_booking")).json()["rows"][0]["actions"][0]["args"]["request_id"]
-    r = await env.client.post(f"/api/v1/approvals/{asked}/approve", json={}, headers=a.headers)
+    r = await env.client.post(f"/api/v1/approvals/{asked}/decide", json={"decision": "approve"}, headers=a.headers)
     assert r.status_code == 200, r.text
     row = (await _recent(env, t))[0]
     assert row["label"]["tr"].startswith("Talebiniz onaylandı") and "state" not in row
     # a second one, withdrawn: both rows are true
-    await _confirmed(env, t, "create_booking", room="A102", date=THU.isoformat(), period_id=env.periods["P3"])
+    await _confirmed(env, t, "create_booking", room="A102", date=FAR.isoformat(), period_id=env.periods["P1"])
     asked = (await card(env, t, "cancel_my_booking")).json()["rows"][0]["actions"][0]["args"]["request_id"]
     await _confirmed(env, t, "withdraw_my_request", request_id=asked)
     assert [x["label"]["en"].split(":")[0] for x in await _recent(env, t)] == [
