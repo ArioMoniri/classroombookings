@@ -7,6 +7,13 @@
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 cd "$WS/src"
 set +e
+# the bill of materials of this commit (W3E-05): the same locks give the same bytes, so the printed checksum proves later
+# which libraries this run checked; the files are written again from the commit with the same command
+section "bill of materials (report only): scripts/security/sbom.py"
+in_python -- 'python -I scripts/security/sbom.py --out /w/sbom && cd /w/sbom && sha256sum *.cdx.json'
+rc=$?
+[[ $rc -eq 0 ]] && echo "sbom: written to $WS/sbom (report only)" \
+  || echo "sbom: did not complete (exit $rc); report only, the gate continues"
 section "dependency audit (report only): pip-audit"
 pa=/w/home/pip-audit
 in_python -- "python -m venv $pa >/dev/null && $pa/bin/pip install -q --disable-pip-version-check pip-audit && $pa/bin/pip-audit --no-deps -r smartsched/backend/requirements.lock"
