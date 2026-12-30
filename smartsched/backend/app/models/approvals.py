@@ -79,7 +79,8 @@ class ApprovalRequest(Base):
     status: Mapped[str] = mapped_column(String(10), default="PENDING", index=True)
     requested_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     requested_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
-    #: local time (Europe/Istanbul, like booking dates) at which the request expires
+    #: wall time of the setting ``timezone`` (like booking dates) at which the request expires; the API adds the
+    #: offset (``services/bookings.wall_iso``)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     #: who closed the request: the deciding approver, the requester (withdrawn); None = expired by the clock

@@ -238,7 +238,7 @@ export const Wait = z.object({
   room_id: z.number().nullish(),
   room_name: z.string().nullish(),
   headcount: z.number().default(0),
-  /** a free room to take until `until` (local time); it is not held for the person */
+  /** a free room to take until `until` (the organisation's clock, with its offset); it is not held for the person */
   offer: z.object({ room_id: z.number(), room_name: z.string().nullish(), until: z.string(), action: z.string().nullish() }).nullish(),
 });
 export type Wait = z.infer<typeof Wait>;

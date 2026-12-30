@@ -262,7 +262,9 @@ async def _add_bookings(
         )
         return 0
     scope = set(weeks_in_scope)
-    clock_now = now or datetime.now()
+    from app.services.bookings import now_local  # a local wall time, like ``held_until`` (not the server's own clock)
+
+    clock_now = now or await now_local(session)
     n = 0
     for b in rows:
         w = week_index_for_date(term, b.date, weeks_rows)

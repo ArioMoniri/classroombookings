@@ -291,7 +291,7 @@ async def out(session: AsyncSession, w: BookingWait) -> dict[str, Any]:
         offer = {
             "room_id": w.offered_room_id,
             "room_name": await name(w.offered_room_id),
-            "until": w.offer_until.isoformat(timespec="minutes"),
+            "until": await bsvc.wall_iso(session, w.offer_until),
         }
     return {
         "id": w.id,
