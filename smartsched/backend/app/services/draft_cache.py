@@ -182,6 +182,8 @@ async def _read_on[T](
         finally:
             event.remove(own_conn, "before_cursor_execute", record)
     clean = one_connection and all(_reads_only(s) and p is not None for s, p in reads)
+    # a statement sent twice read the same rows twice (else ``version`` ends up ""): one check of them is enough
+    reads = list({repr(r): r for r in reads}.values())
     version = await _digest(conn, reads) if clean else ""
     if not fixed and (before is None or before != await _db_stamp(conn)):
         version = ""
