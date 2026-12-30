@@ -179,6 +179,26 @@ export const BookingContext = z.object({
 });
 export type BookingContext = z.infer<typeof BookingContext>;
 
+/** #276: why a day cannot be booked, for the person who asks (calendar, a weekday without periods, or a booking rule):
+ *  one answer of the server (`app/services/bookable.py`) for the grid, the day chips, the pickers and find-room */
+export const ClosedDay = z.object({ reason: z.string(), tr: z.string(), en: z.string(), name: z.string().nullish() });
+export type ClosedDay = z.infer<typeof ClosedDay>;
+
+/** #277: a booking rule that refuses times of a grid, with the periods and rooms it closes */
+export const RuleNote = z.object({
+  date: z.string(),
+  rule: z.string(),
+  tr: z.string(),
+  en: z.string(),
+  /** a rule about hours: the window without the weekday, so a week says it once for its days */
+  hours: z.object({ start: z.string(), end: z.string() }).nullish(),
+  period_ids: z.array(z.number()),
+  room_ids: z.array(z.number()),
+  /** no room (of any block) can be booked at these times, and none would be once it is free: nothing to wait for */
+  everywhere: z.boolean(),
+});
+export type RuleNote = z.infer<typeof RuleNote>;
+
 export const DateInfo = z.object({
   date: z.string(),
   weekday: z.number(),
@@ -187,6 +207,7 @@ export const DateInfo = z.object({
   holiday: z.string().nullish(),
   open: z.boolean(),
   reason: z.string().nullish(),
+  closed: ClosedDay.nullish(),
 });
 export type DateInfo = z.infer<typeof DateInfo>;
 
@@ -246,7 +267,9 @@ export const Grid = z.object({
   periods: z.array(GridPeriod),
   rooms: z.array(GridRoom),
   slots: z.array(GridSlot),
-  nav: z.object({ prev: z.string().nullish(), next: z.string().nullish() }),
+  rules: z.array(RuleNote).nullish(),
+  /** `next` is the next day of the grid (it may be closed); `next_open`, on a closed day, the next one to book on */
+  nav: z.object({ prev: z.string().nullish(), next: z.string().nullish(), next_open: z.string().nullish() }),
   limits: Limits,
   remaining_bookings: z.number().nullish(),
   problems: z.array(z.string()).default([]),

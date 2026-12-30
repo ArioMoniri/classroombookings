@@ -14,7 +14,7 @@ import { I18nProvider } from "@/lib/i18n/provider";
 import type { Grid } from "@/lib/api/crbs";
 import { ClosedDayNotice, holidayOf, isClosedDay } from "./closed-day";
 
-const state = vi.hoisted(() => ({ rows: [] as unknown[], perms: ["book_single.create"], toasts: { ok: [] as string[], err: [] as string[] }, fetches: [] as string[], status: 200, search: "", compact: false, grid: null as unknown, replaced: [] as string[], pushed: [] as string[] }));
+const state = vi.hoisted(() => ({ rows: [] as unknown[], perms: ["book_single.create"], toasts: { ok: [] as string[], err: [] as string[] }, fetches: [] as string[], status: 200, search: "", compact: false, grid: null as unknown, dates: null as unknown, replaced: [] as string[], pushed: [] as string[] }));
 vi.mock("sonner", () => ({ toast: { success: (s: string) => state.toasts.ok.push(s), error: (s: string) => state.toasts.err.push(s), message: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.search), useRouter: () => ({ push: (u: string) => state.pushed.push(u), replace: (u: string) => state.replaced.push(u) }), usePathname: () => "/my-bookings" }));
 vi.mock("./use-is-phone", () => ({ useIsPhone: () => state.compact, useIsCompact: () => state.compact }));
@@ -32,7 +32,7 @@ vi.mock("@/lib/api/crbs", async (orig) => ({
   useOrgI18n: () => ({ data: undefined }),
   useProfile: () => ({ data: undefined }),
   useBookingContext: () => (state.grid ? { data: CONTEXT, isSuccess: true } : { data: undefined }),
-  useBookingDates: () => ({ data: { today: "2026-12-23", dates: DATES, weeks: [] } }),
+  useBookingDates: () => ({ data: { today: "2026-12-23", dates: state.dates ?? DATES, weeks: [] } }),
   useBookingGrid: () => ({ data: state.grid, isSuccess: true }),
   useOrgPublic: () => ({ data: undefined }),
   useMyBookings: () => ({ data: state.rows, isLoading: false, isFetching: false }),
@@ -178,6 +178,50 @@ describe("/bookings · round 6", () => {
     expect(next.closest('[data-slot="page-actions"]')!.className).toContain("max-lg:fixed");
     await userEvent.click(next);
     expect(state.pushed.at(-1)).toContain("date=2027-04-26");
+  });
+
+  const SHUT = { reason: "blackout", tr: "Kapalı: Bakım", en: "Closed: Maintenance", name: "Bakım" };
+  const blackout = (entries: boolean) =>
+    ({
+      ...dayGrid(1),
+      dates: [{ date: "2027-02-04", weekday: 4, open: true, closed: SHUT }],
+      slots: dayGrid(1).slots.map((x) => (x.room_id === 2 && entries ? x : { ...x, status: "unavailable", reason: "policy" })),
+      nav: { prev: "2027-02-03", next: "2027-02-05", next_open: "2027-02-08" },
+    }) as unknown as Grid;
+
+  it.each([false, true])("#276: a day a blackout closes says why and leads to the next open day (phone: %s)", async (phone) => {
+    state.grid = blackout(false);
+    state.compact = phone;
+    tr(<BookingsView />);
+    const notice = await screen.findByTestId("grid-closed-day");
+    expect(notice).toHaveTextContent("Bu gün rezervasyona kapalı.");
+    expect(notice).toHaveTextContent("Kapalı: Bakım");
+    expect(document.querySelectorAll("[data-status]")).toHaveLength(0);
+    // not the grid's next day, which is closed too
+    await userEvent.click(screen.getByTestId("grid-closed-day-next"));
+    expect(state.pushed.at(-1)).toContain("date=2027-02-08");
+  });
+
+  it("#276: classes and bookings of a day closed by a rule stay readable under the notice", async () => {
+    state.grid = blackout(true);
+    tr(<BookingsView />);
+    expect(await screen.findByTestId("grid-closed-day")).toHaveTextContent("Kapalı: Bakım");
+    expect(screen.getByTestId("booking-grid")).toBeInTheDocument();
+  });
+
+  it("#280: the week list names the week's closed days with the reason", async () => {
+    state.grid = { ...dayGrid(1), date: "2027-04-22" } as Grid;
+    state.search = "lens=free&scope=week";
+    state.dates = [
+      { date: "2027-04-21", weekday: 3, open: false, reason: "blackout", closed: SHUT },
+      { date: "2027-04-22", weekday: 4, open: true },
+      ...DATES.slice(0, 1),
+      { date: "2027-04-25", weekday: 7, open: false, reason: "closed_day", closed: { reason: "closed_day", tr: "Pazar rezervasyona kapalı", en: "x" } },
+    ];
+    tr(<BookingsView />);
+    const rows = within(await screen.findByTestId("free-week-closed")).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringMatching(/21.*Kapalı: Bakım$/), expect.stringMatching(/23.*Tatil: Ulusal Egemenlik ve Çocuk Bayramı$/)]);
+    state.dates = null;
   });
 
   it("#146: a booker on desktop has the block tabs on the page and not a second time in Diğer", async () => {

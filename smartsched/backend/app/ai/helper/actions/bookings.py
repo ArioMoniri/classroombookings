@@ -113,6 +113,7 @@ async def find_free_rooms(ctx: Ctx, args: FindFreeRoomsArgs) -> s.CardBase:
     except fsvc.FindError as exc:
         raise ActionRefused(exc.status, exc.code, exc.message_tr, exc.message) from exc
     good = [r for r in out["results"] if r["status"] in ("free", "requestable") and r.get("action") != "none"]
+    why = out["closed_dates"][0]["label"] if out["closed_dates"] else out["blocked"]
     tr_day, en_day = day_label(d)
     time_text = f"{out['time'].get('start', args.start)}–{out['time'].get('end', args.end)}".strip("–")
     rows = []
@@ -149,7 +150,10 @@ async def find_free_rooms(ctx: Ctx, args: FindFreeRoomsArgs) -> s.CardBase:
         rows=rows,
         total=len(good),
         more="find_room",
-        empty=cards.txt("Bu saatte uygun salon yok.", "No room is free at this time."),
+        # #276 / #277: a closed day or a booking rule is the answer, not "no room is free"
+        empty=cards.txt(why["tr"], why["en"])
+        if why
+        else cards.txt("Bu saatte uygun salon yok.", "No room is free at this time."),
     )
 
 
@@ -211,6 +215,7 @@ async def room_day_schedule(ctx: Ctx, args: RoomDayArgs) -> s.CardBase:
     except CalendarError as exc:
         raise ActionRefused(409, "calendar", exc.message_tr or str(exc), exc.message_en or str(exc)) from exc
     periods = {p["id"]: p for p in grid["periods"]}
+    shut = next((x["closed"] for x in grid["dates"] if x["date"] == d.isoformat()), None)
     rows = []
     for slot in grid["slots"]:
         if slot["room_id"] != room.id or slot["date"] != d.isoformat():
@@ -220,6 +225,8 @@ async def room_day_schedule(ctx: Ctx, args: RoomDayArgs) -> s.CardBase:
             continue
         st = slot["status"]
         tr, en = SLOT_TEXT.get(st, ("Kapalı", "Closed"))
+        if st == "unavailable" and shut:
+            tr, en = shut["tr"], shut["en"]
         actions = []
         if st == "available" and slot.get("allow_single") and not slot.get("past"):
             actions.append(

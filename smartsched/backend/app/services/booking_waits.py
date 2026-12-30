@@ -156,7 +156,6 @@ async def _ready_room(
 async def join(session: AsyncSession, access: Access, body: JoinIn) -> tuple[BookingWait, bool]:
     """Put the caller in line for a full slot; ``(row, created)``. The same slot twice keeps the first place."""
     from app.services import approvals
-    from app.services.booking_policies import PolicyIndex
 
     now = await bsvc.now_local(session)
     if slot_start(body.date, body.start_period) <= now:
@@ -216,20 +215,18 @@ async def join(session: AsyncSession, access: Access, body: JoinIn) -> tuple[Boo
             "Your request for this time is already waiting for approval.",
         )
     # waiting only makes sense for a room the person could book or request once it is free
-    rules, policies = await approvals.RulesIndex.load(session), await PolicyIndex.load(session)
-    t0, t1 = n.PERIODS[body.start_period - 1].start, n.PERIODS[body.end_period - 1].end
+    rules = await approvals.RulesIndex.load(session)
     refusal: BookingError | None = None
     allowed = False
     for r in rows:
         room = await session.get(Room, r["room_id"])
+        if r["status"] == "policy" and r["policy"]:  # a rule refuses the time: it stays closed when the room is free
+            v = r["policy"]
+            refusal = refusal or _refuse(409, f"policy_{v['rule']}", v["message_tr"], v["message_en"])
+            continue
         if r["status"] != "busy" or room is None or not r["period_ids"]:
             continue
         if await rules.mode_for(session, access, room, found["term_id"]) == "none":
-            continue
-        hits = await policies.static_violations(session, access, room, found["term_id"], body.date, t0, t1, now.date())
-        hit = next((v for v in hits if v.effect == "refuse"), None)
-        if hit is not None:
-            refusal = refusal or _refuse(409, f"policy_{hit.rule}", hit.message_tr, hit.message_en)
             continue
         try:
             await _check_rules(session, access, room, body.date, found["term_id"], r["period_ids"])
