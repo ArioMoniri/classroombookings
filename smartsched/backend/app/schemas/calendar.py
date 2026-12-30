@@ -87,6 +87,8 @@ class IndexAssignment(BaseModel):
     needs_pc: bool = False
     #: assignment ids of the other groups of the same joint lecture (same rooms and time, one lesson)
     joint: list[int] = []
+    #: the students of all these groups together, this one included (0: not a joint lecture)
+    joint_size: int = 0
 
 
 class IndexBlock(BaseModel):

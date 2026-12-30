@@ -22,6 +22,7 @@ import { bookingErrorMessage } from "@/components/bookings/booking-errors";
 import { SsoSettings } from "@/components/identity/sso-settings";
 import { SecurityContactCard } from "@/components/settings/security-contact";
 import { SigninSecuritySettings } from "@/components/settings/signin-security";
+import { ldapTestText } from "./ldap-test-text";
 import { Alert, Field, FieldRow, Loading, PageTitle, SectionTitle, SelectField } from "./kit";
 
 export function LdapSettingsView() {
@@ -60,6 +61,24 @@ function LdapSection() {
   if (q.isLoading) return <Loading />;
   if (!q.data) return <Alert tone="error">{bookingErrorMessage(crbsError(q.error), t)}</Alert>;
   return <LdapForm key={JSON.stringify(q.data)} data={q.data} />;
+}
+
+/** One plain sentence with the next step; the directory's own text (codes, English) only on request. */
+function LdapTestReason({ errors }: { errors: string[] }) {
+  const { t } = useI18n();
+  const reason = ldapTestText(errors);
+  if (!reason) return null;
+  return (
+    <>
+      <p>{t(reason.key)}</p>
+      <details className="mt-1" data-testid="ldap-test-details">
+        <summary className="flex w-fit cursor-pointer items-center rounded-sm type-footnote underline underline-offset-4 pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-(--focus)">{t("common.details")}</summary>
+        <p lang="en" className="mt-1 font-mono type-footnote [overflow-wrap:anywhere]">
+          {reason.raw}
+        </p>
+      </details>
+    </>
+  );
 }
 
 const TEXT_FIELDS: { k: keyof LdapSettings; label: MessageKey; hint?: MessageKey; mono?: boolean }[] = [
@@ -167,7 +186,7 @@ function LdapForm({ data }: { data: LdapSettings }) {
         </form>
         {result ? (
           <Alert tone={result.ok ? "success" : "error"} title={result.ok ? t("crbs.ldap.ok") : result.connection_error ? t("crbs.ldap.unreachable") : t("crbs.ldap.failed")}>
-            {result.errors.length ? <p>{result.errors.join(", ")}</p> : null}
+            <LdapTestReason errors={result.errors} />
             {result.mapped && Object.keys(result.mapped).length ? (
               <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 type-footnote">
                 {Object.entries(result.mapped).map(([k, val]) => (

@@ -7,9 +7,11 @@ import { BusyLabel, busyProps } from "@/components/ui/busy-label";
 import type { Diagnosis } from "@/lib/api/schemas";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
-import { formatSuggestion, plannerText, type ReportSection } from "./diagnosis-format";
+import { BOARD_UNPLACED, formatSuggestion, plannerText, type ReportSection } from "./diagnosis-format";
 
 const ICON = { unplaced: XOctagon, rules: XOctagon, input: AlertTriangle, info: Info } as const;
+/** the classes of one reason before "Tümünü göster" */
+const CLASSES_SHOWN = 12;
 const TONE = { unplaced: "text-status-infeasible-fg", rules: "text-status-infeasible-fg", input: "text-status-warning-fg", info: "text-label-2" } as const;
 
 /**
@@ -26,6 +28,8 @@ export function DiagnosisCard({ d, section, count = 1, onApply, applying, onChat
   const visible = more ? options : options.slice(0, 2);
   const chosen = options.find((o) => o.s.id === choice);
   const Icon = ICON[section];
+  const [all, setAll] = useState(false);
+  const classes = BOARD_UNPLACED.has(d.code ?? "") ? [...new Set(d.event_labels)] : [];
   return (
     <article className="py-3.5 [&:not(:last-child)]:hairline-b" aria-labelledby={`${id}-t`} data-testid="diagnosis-card" data-code={d.code ?? ""}>
       <div className="flex items-start gap-2.5">
@@ -35,6 +39,16 @@ export function DiagnosisCard({ d, section, count = 1, onApply, applying, onChat
             {plannerText(d, locale)}
             {count > 1 ? <span className="ml-1.5 type-footnote whitespace-nowrap text-label-3 tabular-nums">{t("glass.report.times", { n: count })}</span> : null}
           </p>
+          {classes.length ? (
+            <p className="mt-1 type-footnote text-label-2 [overflow-wrap:anywhere]" data-testid="diagnosis-classes">
+              {(all ? classes : classes.slice(0, CLASSES_SHOWN)).join(", ")}
+              {classes.length > CLASSES_SHOWN && !all ? (
+                <Button variant="link" size="sm" onClick={() => setAll(true)} className="ml-1 pointer-coarse:min-h-11">
+                  {t("glass.report.showAll", { n: classes.length })}
+                </Button>
+              ) : null}
+            </p>
+          ) : null}
           {options.length ? (
             <fieldset className="mt-2.5">
               <legend className="mb-1 type-footnote text-label-3">{t("glass.report.fixes")}</legend>
