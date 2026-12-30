@@ -526,6 +526,7 @@ function ValuesStep({ p, setup, onNext }: { p: Provider; setup: Setup; onNext: (
           <Input id="idp-secret-expires" type="date" value={v.secret_expires} onChange={(e) => set("secret_expires")(e.target.value)} className="max-w-48 text-base sm:text-sm" data-testid="idp-secret-expires" />
         </Field>
       ) : null}
+      {p.kind === "entra" ? <ClientCert p={p} /> : null}
       {p.kind === "oidc" ? (
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField id="idp-groups-claim" label={t("identity.field.groups_claim")} hint={t("identity.hint.claims")} value={v.groups_claim} onChange={set("groups_claim")} />
@@ -566,6 +567,74 @@ function ValuesStep({ p, setup, onNext }: { p: Provider; setup: Setup; onNext: (
       <Checks checks={p.kind === "saml" ? p.discovery.checks.filter((x) => !ADVANCED_CHECKS.includes(x.key)) : p.discovery.checks} />
       <ErrorLine error={error} conflict={conflict} />
     </StepFrame>
+  );
+}
+
+/* ------------------------------------------------------------------------------ step 3 › Entra › certificate */
+
+function ClientCert({ p }: { p: Provider }) {
+  const { t } = useI18n();
+  const { save, error, conflict, pending } = useSave(p);
+  const cert = p.client_certificate ?? null;
+  const used = p.client_auth === "certificate";
+  const [open, setOpen] = useState(!!cert); // closed until somebody asks for a certificate (simplicity)
+  const locked = used && p.enabled; // the backend refuses to change a certificate that sign-ins use
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([cert?.pem ?? ""], { type: "application/x-pem-file" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "smartsched-entra.pem";
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const make = () => save({ client_key_generate: true }, t("identity.clientCert.made"));
+  return (
+    <div className="flex flex-col gap-3" data-testid="idp-client-cert">
+      <Button type="button" variant="ghost" className="-ml-2 min-h-11 self-start" aria-expanded={open} aria-controls="idp-client-cert-body" onClick={() => setOpen((o) => !o)} data-testid="idp-client-cert-toggle">
+        <ChevronDown aria-hidden className={cn("transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+        {t("identity.clientCert.toggle")}
+      </Button>
+      {open ? (
+        <div id="idp-client-cert-body" className="flex flex-col gap-3 rounded-xl bg-fill-3 p-3 sm:p-4">
+          <p className="type-footnote text-label-2">{t("identity.clientCert.lead")}</p>
+          {cert ? (
+            <>
+              <CertDetails cert={cert} testId="idp-client-cert-info" />
+              <FieldRow label={t("identity.clientCert.use")} hint={locked ? t("identity.clientCert.locked") : undefined} htmlFor="idp-client-cert-use" className="py-0">
+                <Switch
+                  id="idp-client-cert-use"
+                  checked={used}
+                  disabled={pending}
+                  onCheckedChange={(x) => save({ client_auth: x ? "certificate" : "secret" }, t(x ? "identity.clientCert.used" : "identity.clientCert.unused"))}
+                  data-testid="idp-client-cert-use"
+                />
+              </FieldRow>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" className="min-h-11" onClick={download} data-testid="idp-client-cert-download">
+                  {t("identity.clientCert.download")}
+                </Button>
+                {locked ? null : (
+                  <>
+                    <Button variant="ghost" className="min-h-11" disabled={pending} onClick={make} data-testid="idp-client-cert-renew">
+                      {t("identity.clientCert.renew")}
+                    </Button>
+                    <Button variant="ghost" className="min-h-11" disabled={pending} onClick={() => save({ client_key_remove: true }, t("identity.clientCert.removed"))} data-testid="idp-client-cert-remove">
+                      {t("identity.clientCert.remove")}
+                    </Button>
+                  </>
+                )}
+              </div>
+            </>
+          ) : (
+            <BusyButton variant="outline" busy={pending} busyLabel={t("busy.saving")} className="min-h-11 self-start" onClick={make} data-testid="idp-client-cert-make">
+              <KeyRound aria-hidden />
+              {t("identity.clientCert.make")}
+            </BusyButton>
+          )}
+          <ErrorLine error={error} conflict={conflict} />
+        </div>
+      ) : null}
+    </div>
   );
 }
 

@@ -3665,8 +3665,8 @@
       "linkAnother": "Link another",
       "cancel": "Cancel",
       "noneAvailable": "Your institution has not switched on any other channel yet.",
-      "department": "{channel}: new requests are posted to your department's channel.",
-      "departmentNone": "{channel}: your department has no channel yet.",
+      "department": "{channel}: new requests are posted to the channel of the room's department.",
+      "departmentNone": "{channel}: no department channel has been set up yet.",
       "push": {
         "lead": "This browser shows SmartSched notifications even when the tab is closed.",
         "action": "Send notifications to this device",
@@ -3820,7 +3820,8 @@
       "colEvent": "Event",
       "colStatus": "Status",
       "colError": "Error / next try",
-      "nextAttempt": "Next try {at}"
+      "nextAttempt": "Next try {at}",
+      "sentThisMonth": "Sent this month: {n}"
     }
   },
   "sso": {
@@ -4757,8 +4758,8 @@
       "max_duration_minutesHint": "One person's consecutive bookings in one room on one day ({min}–{max}).",
       "max_active_bookings": "Active bookings per person",
       "max_active_bookingsHint": "Future bookings and requests; a series counts once ({min}–{max}).",
-      "buffer_minutes": "Gap between bookings (minutes)",
-      "buffer_minutesHint": "Set-up time before and after someone else's booking in the room ({min}–{max})."
+      "buffer_minutes": "Gap between uses (minutes)",
+      "buffer_minutesHint": "Set-up time before and after someone else's booking or class in the room ({min}–{max})."
     },
     "quiet": {
       "title": "Quiet hours",
@@ -6383,7 +6384,8 @@
       "errorInviteProviderTitle": "Another sign-in method",
       "errorInviteProvider": "This invitation is for another sign-in method. Use the button in the invitation e-mail.",
       "localInviteTitle": "Accept your invitation"
-    }
+    },
+    "clientCert": {"toggle": "Certificate instead of a client secret", "lead": "SmartSched makes a certificate; the private key stays on the server. Download the certificate, upload it in Entra under \"Certificates & secrets\" of your application, then start using it. Until then the client secret stays in use.", "make": "Create certificate", "made": "Certificate created. Now download it and upload it in Entra.", "download": "Download certificate", "use": "Sign in with this certificate", "used": "Sign-ins now use the certificate", "unused": "Sign-ins use the client secret again", "renew": "Create a new one", "remove": "Remove", "removed": "Certificate removed", "locked": "To renew or remove it, switch back to the client secret first."}
   },
   "email": {
     "panel": {"setup": "Setup", "templates": "Templates", "outbox": "Outbox", "tabs": "E-mail settings sections"},

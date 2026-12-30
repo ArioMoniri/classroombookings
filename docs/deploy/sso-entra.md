@@ -60,8 +60,16 @@ public address, `https://<domain>` (for example `https://rezervasyon.<universite
    - The *Secret ID* is not the secret.
    - Do not send the value to anyone.
 
-Certificates (`private_key_jwt`) are not supported yet. Use a client secret. Certificate credentials are a roadmap
-item.
+**Or a certificate** (`private_key_jwt`), once the app is set up with a secret:
+
+1. In SmartSched open the Microsoft provider › step 3 › **Certificate instead of a client secret** ›
+   **Create certificate**, then **Download certificate**. The private key stays on the SmartSched server.
+2. In Entra upload the file under **Certificates & secrets** › **Certificates**.
+3. Back in SmartSched switch on **Sign in with this certificate** and test the connection. Until then the client
+   secret stays in use.
+
+The certificate lasts two years; SmartSched warns before it ends, as with a secret. To renew it, switch back to the
+client secret (or turn the provider off), create a new one, upload it and switch it on again.
 
 ### A4. Token configuration (claims)
 
@@ -242,7 +250,9 @@ built from it, and SmartSched refuses to enable sign-in without it.
 - **No deprovisioning push (SCIM).**
   - Someone disabled in Entra can no longer sign in, but a session that is already open lasts until it expires
     (`JWT_EXPIRE_MINUTES`).
-  - Disable the account in SmartSched too, or keep the session lifetime short.
+  - Disable the account in SmartSched too, or give people who sign in with Microsoft a shorter session:
+    `SSO_SESSION_MINUTES` in `.env` (for example `240`; `0`, the default, keeps `JWT_EXPIRE_MINUTES`). It never makes a
+    session longer, and password sign-ins keep their own lifetime.
 - **No single logout.** Signing out of SmartSched does not sign the person out of Microsoft.
 - **Not yet tested against the real tenant.** The flow is tested against a local fake of the Microsoft identity
   platform (`smartsched/backend/tests/test_sso_*.py`). Run the pod smoke test (B3) once IT has registered the app.

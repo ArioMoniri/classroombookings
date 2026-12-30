@@ -3664,8 +3664,8 @@
       "linkAnother": "Bir tane daha bağla",
       "cancel": "Vazgeç",
       "noneAvailable": "Kurumunuz henüz başka bir kanal açmadı.",
-      "department": "{channel}: yeni talepler bölümünüzün kanalına gönderilir.",
-      "departmentNone": "{channel}: bölümünüz için henüz kanal tanımlanmadı.",
+      "department": "{channel}: yeni talepler, dersliğin bölümünün kanalına gönderilir.",
+      "departmentNone": "{channel}: henüz bir bölüm kanalı tanımlanmadı.",
       "push": {
         "lead": "Bu tarayıcı, sekme kapalıyken bile SmartSched bildirimlerini gösterir.",
         "action": "Bu cihaza bildirim gönder",
@@ -3819,7 +3819,8 @@
       "colEvent": "Olay",
       "colStatus": "Durum",
       "colError": "Hata / sonraki deneme",
-      "nextAttempt": "Sonraki deneme {at}"
+      "nextAttempt": "Sonraki deneme {at}",
+      "sentThisMonth": "Bu ay gönderilen: {n}"
     }
   },
   "sso": {
@@ -4756,8 +4757,8 @@
       "max_duration_minutesHint": "Bir kişinin aynı gün aynı derslikteki art arda rezervasyonları ({min}–{max}).",
       "max_active_bookings": "Kişi başına etkin rezervasyon",
       "max_active_bookingsHint": "İleri tarihli rezervasyonlar ve talepler; bir seri bir sayılır ({min}–{max}).",
-      "buffer_minutes": "Rezervasyonlar arası boşluk (dakika)",
-      "buffer_minutesHint": "Derslikte başkasının rezervasyonundan önce ve sonra hazırlık süresi ({min}–{max})."
+      "buffer_minutes": "Kullanımlar arası boşluk (dakika)",
+      "buffer_minutesHint": "Derslikte başkasının rezervasyonundan ya da dersinden önce ve sonra hazırlık süresi ({min}–{max})."
     },
     "quiet": {
       "title": "Sessiz saatler",
@@ -6382,7 +6383,8 @@
       "errorInviteProviderTitle": "Başka bir giriş yöntemi",
       "errorInviteProvider": "Bu davet başka bir giriş yöntemi için. Davet e-postasındaki düğmeyi kullanın.",
       "localInviteTitle": "Davetinizi kabul edin"
-    }
+    },
+    "clientCert": {"toggle": "Gizli anahtar yerine sertifika", "lead": "SmartSched bir sertifika oluşturur; özel anahtar sunucuda kalır. Sertifikayı indirip Entra'da uygulamanızın \"Certificates & secrets\" bölümüne yükleyin, sonra kullanmaya başlayın. O zamana kadar gizli anahtar geçerlidir.", "make": "Sertifika oluştur", "made": "Sertifika oluşturuldu. Şimdi indirip Entra'ya yükleyin.", "download": "Sertifikayı indir", "use": "Girişte bu sertifikayı kullan", "used": "Girişler artık sertifikayı kullanıyor", "unused": "Girişler yeniden gizli anahtarı kullanıyor", "renew": "Yenisini oluştur", "remove": "Kaldır", "removed": "Sertifika kaldırıldı", "locked": "Yenilemek ya da kaldırmak için önce gizli anahtara dönün."}
   },
   "email": {
     "panel": {"setup": "Kurulum", "templates": "Şablonlar", "outbox": "Giden kutusu", "tabs": "E-posta ayarları bölümleri"},

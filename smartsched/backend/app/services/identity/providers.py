@@ -41,7 +41,7 @@ from app.services import audit, sso
 from app.services.bookings_perms import may_grant_role
 from app.services.bookings_settings import get_group
 from app.services.calendar_feeds import public_base
-from app.services.identity import errors, kinds, saml_crypto
+from app.services.identity import client_cert, errors, kinds, saml_crypto
 from app.services.identity import saml as idp_saml
 from app.services.identity.oidc import (
     GOOGLE_DISCOVERY,
@@ -128,6 +128,8 @@ async def provider_out(db: AsyncSession, row: SsoProvider) -> dict[str, Any]:
         "client_secret_set": bool(secret),
         "from_environment": from_env,
         "secret_expires": opts.get("secret_expires"),
+        "client_auth": "certificate" if opts.get("client_auth") == "certificate" else "secret",
+        "client_certificate": client_cert.info(opts) if row.kind == kinds.ENTRA else None,
         "tenant_id": row.tenant_id if row.kind == kinds.ENTRA else None,
         "issuer": opts.get("issuer") if row.kind == kinds.OIDC else None,
         "hosted_domains": list(opts.get("hosted_domains") or []),
@@ -324,13 +326,13 @@ def _fingerprint(pem: Any) -> str | None:
 
 
 def _snapshot(row: SsoProvider) -> dict[str, Any]:
-    hidden = ("discovery_checks", "metadata_xml", "sp_private_key_enc")
+    hidden = ("discovery_checks", "metadata_xml", "sp_private_key_enc", "client_key_enc")
     opts = {k: v for k, v in (row.options or {}).items() if k not in hidden}
     if (row.options or {}).get("metadata_xml"):
         opts["metadata_xml_set"] = True
     if (row.options or {}).get("sp_private_key_enc"):
         opts["sp_private_key_set"] = True  # never the key, not even encrypted
-    for key in ("metadata_signing_cert", "sp_certificate"):
+    for key in ("metadata_signing_cert", "sp_certificate", "client_certificate"):
         if opts.get(key):
             opts[key] = _fingerprint(opts[key])
     if "metadata" in opts:
@@ -565,6 +567,8 @@ async def update(db: AsyncSession, actor: User, row: SsoProvider, values: dict[s
             raise _bad(
                 getattr(exc, "code", "sso_tenant"), str(exc), getattr(exc, "tr", "Geçersiz dizin kimliği")
             ) from exc
+    if row.kind == kinds.ENTRA:
+        await _client_cert_update(db, row, opts, values)
     if row.kind == kinds.GOOGLE and "hosted_domains" in values:
         opts["hosted_domains"] = _domains(values["hosted_domains"], "hosted_domains")
         if not opts["hosted_domains"]:
@@ -736,6 +740,33 @@ async def _sp_key_update(db: AsyncSession, row: SsoProvider, opts: dict[str, Any
     opts["sp_private_key_enc"] = encrypt_secret(key_pem)
     opts["sp_certificate"] = cert_pem
     return True
+
+
+async def _client_cert_update(db: AsyncSession, row: SsoProvider, opts: dict[str, Any], values: dict[str, Any]) -> None:
+    """Make, use or remove the certificate the Entra client signs in with (client_cert.py)."""
+    if values.get("client_auth") is not None:
+        if values["client_auth"] == "certificate" and not opts.get("client_key_enc"):
+            raise _bad(
+                "client_cert_required",
+                "make a certificate and upload it in Entra first",
+                "Önce bir sertifika oluşturup Entra'ya yükleyin",
+            )
+        opts["client_auth"] = values["client_auth"]
+    if not (values.get("client_key_generate") or values.get("client_key_remove")):
+        return
+    if row.enabled and opts.get("client_auth") == "certificate":
+        raise _bad(
+            "client_cert_in_use",
+            "sign-ins use this certificate: switch back to the client secret or turn the provider off first",
+            "Girişler bu sertifikayı kullanıyor: önce gizli anahtara dönün ya da sağlayıcıyı kapatın",
+            409,
+        )
+    if values.get("client_key_remove"):
+        for key in ("client_key_enc", "client_certificate", "client_auth"):
+            opts.pop(key, None)
+        return
+    base, _src = await public_base(db)
+    client_cert.generate(opts, (base or "").split("://")[-1].split("/")[0] or "smartsched")
 
 
 async def _check_enable(db: AsyncSession, row: SsoProvider) -> None:

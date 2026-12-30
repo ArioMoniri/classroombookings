@@ -115,7 +115,13 @@ TOKEN_VERSION_CLAIM = "tv"
 SESSIONS_EPOCH_CLAIM = "se"
 
 
-def user_token(user: Any) -> str:
+def sso_session_minutes() -> int:
+    """How long a session that began at the identity provider lasts (``SSO_SESSION_MINUTES``; 0 = the usual time)."""
+    settings = get_settings()
+    return min(settings.sso_session_minutes or settings.jwt_expire_minutes, settings.jwt_expire_minutes)
+
+
+def user_token(user: Any, expires_minutes: int | None = None) -> str:
     """Access token for a signed-in user: ``uid``, the coarse ``role`` code and the current token version."""
     import secrets
 
@@ -131,6 +137,7 @@ def user_token(user: Any) -> str:
             # ("Diğer cihazlardan çıkış yap") is refused, so issued-but-unused tokens end too
             SESSIONS_EPOCH_CLAIM: int(getattr(user, "sessions_epoch", 0) or 0),
         },
+        expires_minutes,
     )
 
 
