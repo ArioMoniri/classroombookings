@@ -16,13 +16,16 @@ import { PageHeader } from "@/components/common/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { pageActionsCapsule, SectionTitle } from "@/components/admin/kit";
 import { MyRequests as RoomRequests } from "@/components/approvals/my-requests";
+import { addDays, mondayOf } from "@/components/bookings/date-format";
 import { useBookingFormat } from "@/components/bookings/use-booking-format";
+import { useBookingContext } from "@/lib/api/crbs";
 import { useMyRequests as useMyRoomRequests } from "@/lib/api/wave1";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
+import { todayIso } from "@/components/timetable/model/dates";
 import { useTermContext } from "@/components/timetable/use-calendar-data";
 import { HttpError } from "@/lib/api/client";
 import { useChanges, useHistory, useMatchings, useModerationMe, useMyMatchings, usePeople, usePreferences, type HistoryOut, type Matching, type MeOut, type PersonRow, type Preference } from "@/lib/api/moderation";
@@ -531,6 +534,18 @@ export function myTermChoices(me: Pick<MeOut, "current_term" | "default_term_id"
   return { options, defaultId };
 }
 
+/**
+ * #196: the date of the class Derslerim opens on: its next meeting from this week on, else (the term is over) its first
+ * one. Weeks count from the Monday of the term's first week, as on the server; a class without weeks meets in all.
+ */
+export function classDate(place: { day: number; weeks: readonly number[] }, term: { start: string; end: string }, today: string): string | null {
+  const first = addDays(mondayOf(term.start), place.day - 1);
+  const dates: string[] = [];
+  for (let week = 1, d = first; d <= term.end; week++, d = addDays(d, 7)) if (d >= term.start && (!place.weeks.length || place.weeks.includes(week))) dates.push(d);
+  const monday = mondayOf(today);
+  return dates.find((d) => d >= monday) ?? dates[0] ?? null;
+}
+
 /** "Güz 2026-27 · 1 bekliyor": the term's name (never its code, R1-A-12) and its pending wishes */
 const termChoiceLabel = (o: MyTermChoice, pendingText: (n: number) => string) => [o.name || o.code, o.pending ? pendingText(o.pending) : null].filter(Boolean).join(" · ");
 
@@ -608,6 +623,14 @@ export function MyRequests() {
         )}
       </div>
     ) : null;
+  // the dates of a term: the booking context names them for everybody (GET /terms needs planning.view)
+  const bookable = useBookingContext().data?.sessions;
+  const termSpan = (id: number): { start: string; end: string } | null => {
+    const s = bookable?.find((x) => x.id === id);
+    if (s) return { start: s.start, end: s.end };
+    const cur = me.data?.current_term;
+    return cur?.id === id && cur.start_date && cur.end_date ? { start: cur.start_date, end: cur.end_date } : null;
+  };
   const own = dept ? null : (me.data?.instructor_id ?? ownInstructorId(items));
   // #127: a placed class opens on the timetable: a planner's calendar on the teacher's own week, or Derslerim for an
   // academician (/timetable needs planning.view). An unplaced class is on neither, so it offers nothing to open.
@@ -615,7 +638,12 @@ export function MyRequests() {
     if (!m.assigned) return null;
     // a secretary has neither the board nor classes of their own to open
     if (dept) return null;
-    if (!can("planning.view")) return "/my-classes";
+    if (!can("planning.view")) {
+      // #196: without a date Derslerim opens on today's week, which holds nothing of another term
+      const span = termSpan(m.term_id);
+      const date = span ? classDate(m.assigned, span, todayIso()) : null;
+      return date ? `/my-classes?date=${date}` : "/my-classes";
+    }
     const p = new URLSearchParams({ lens: "week", day: String(m.assigned.day) });
     if (own) p.set("subject", `instructor:${own}`);
     if (q.data?.run_id) p.set("run", String(q.data.run_id));
