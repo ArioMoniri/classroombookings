@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { clearHelperFileSession } from "@/components/helper/file-session";
 import { setSigningOut } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
+import { noteSessionEnd } from "@/lib/session-end";
+import { clearUnsent } from "@/lib/unsent-text";
 
 /** "Çıkış yap" (user menu and the phone's menu): one path, so both end on the same page with the same notice. */
 export function useSignOut(): () => Promise<void> {
@@ -21,6 +23,8 @@ export function useSignOut(): () => Promise<void> {
       setSigningOut(false); // offline: still signed in
       throw e;
     }
+    clearUnsent(); // #303: nothing this person typed stays for the next one
+    noteSessionEnd(null);
     qc.clear();
     router.push("/login?reason=signed_out"); // "Çıkış yaptınız." (sign-in.md §6.2)
     router.refresh();

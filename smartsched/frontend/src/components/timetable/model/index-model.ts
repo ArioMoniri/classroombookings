@@ -104,6 +104,11 @@ export function roomSeats(model: Pick<CalendarModel, "roomById">, ids: readonly 
   return { capacity, exam };
 }
 
+/** The students in the room: every programme of a joint lecture sits in the same seats (BME 102: 150 + 25). */
+export function seated(a: { size: number; joint_size?: number }): number {
+  return a.joint_size || a.size;
+}
+
 export function isConflictReason(r: string): boolean {
   return r.startsWith("room overlap") || r.startsWith("block") || r.startsWith("seats");
 }

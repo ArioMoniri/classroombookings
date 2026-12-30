@@ -71,6 +71,8 @@ export const IndexAssignment = z.object({
   needs_pc: z.boolean().default(false),
   /** the other groups of the same joint lecture (same rooms and time): they move along by default */
   joint: z.array(z.number()).optional(),
+  /** the students of all these groups together (0: not a joint lecture) */
+  joint_size: z.number().optional(),
 });
 export type IndexAssignment = z.infer<typeof IndexAssignment>;
 

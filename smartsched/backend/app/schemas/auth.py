@@ -55,6 +55,8 @@ class UserOut(ORMModel):
     force_password_reset: bool = False
     auth_source: str = "local"
     permissions: list[str] = Field(default_factory=list)
+    #: ``GET /auth/me``: seconds until this session ends, so the page can warn before it does (#303)
+    session_ends_in: int | None = None
 
 
 class ChangePasswordIn(BaseModel):

@@ -114,7 +114,7 @@ export function CalendarSyncAdmin() {
   };
 
   return (
-    <Card data-testid="calendar-sync-admin">
+    <Card id="calendar-sync" className="scroll-mt-4" data-testid="calendar-sync-admin">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2">

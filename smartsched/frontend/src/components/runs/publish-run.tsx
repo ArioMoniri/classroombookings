@@ -65,7 +65,7 @@ export function scopeReductionOf(e: unknown): { weeksLost: number[]; activeId: n
   const next = rec(inner.new);
   // video lane (fix-h-2026-10-18): the dialog words the weeks itself in the UI's language; `message` stays a fallback
   const newWeeks = Array.isArray(next?.weeks) ? next.weeks.map(Number).filter(Number.isFinite) : [];
-  return { weeksLost: lost, activeId: typeof active?.run_id === "number" ? active.run_id : null, runId: typeof next?.run_id === "number" ? next.run_id : null, newWeeks, message: String(inner.message_tr ?? inner.message ?? "") };
+  return { weeksLost: lost, activeId: typeof active?.run_id === "number" ? active.run_id : null, runId: typeof next?.run_id === "number" ? next.run_id : null, newWeeks, message: String((pageIsTurkish() ? inner.message_tr : inner.message_en) ?? inner.message ?? "") };
 }
 
 /** 409 `forced_breaks`: the hard rules the run breaks through forced moves with a reason (round-1 R1-S-01). */
@@ -75,7 +75,7 @@ export function forcedBreaksOf(e: unknown): { breaks: { rule: string; message: s
   const list = Array.isArray(b.breaks) ? b.breaks.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : [];
   return {
     breaks: list.map((x) => ({ rule: String(x.rule ?? ""), message: String(x.message ?? ""), reason: typeof x.reason === "string" ? x.reason : null })),
-    message: String(b.message_tr ?? b.message ?? ""),
+    message: String((pageIsTurkish() ? b.message_tr : b.message_en) ?? b.message ?? ""),
   };
 }
 

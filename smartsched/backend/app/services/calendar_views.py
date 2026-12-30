@@ -338,6 +338,11 @@ class RunContext:
             return int(self.exams[a.exam_request_id].enrolment or 0)
         return 0
 
+    def seated_size(self, a: Assignment) -> int:
+        """The students in ``a``'s rooms: its own group plus the other groups of its joint lecture, each once."""
+        sizes = {m.id: m.size for o in self.joint_partners(a) if (m := self.meeting_of(o)) is not None}
+        return self.size_of(a) + sum(sizes.values())
+
     def label_of(self, a: Assignment) -> str:
         if a.label and not a.meeting_request_id:
             return a.label
@@ -523,6 +528,7 @@ def _compact(ctx: RunContext, rows: list[Assignment], reasons: dict[int, list[st
                 tags=[str(t) for t in a.tags or []],
                 needs_pc=bool(m and m.needs_pc),
                 joint=sorted(o.id for o in ctx.joint_partners(a)),
+                joint_size=ctx.seated_size(a) if ctx.joint_partners(a) else 0,
             )
         )
     return out
@@ -1453,7 +1459,7 @@ def _checks(ctx: RunContext, a: Assignment) -> list[dict[str, Any]]:
     rids = ints(a.room_ids)
     codes = [ctx.code(r) for r in rids]
     cap = sum(ctx.cap(r) for r in rids)
-    size = ctx.size_of(a)
+    size = ctx.seated_size(a)  # every programme of a joint lecture sits in the same seats
     out: list[dict[str, Any]] = []
 
     def add(key: str, state: str, tr: str, en: str) -> None:
@@ -1516,7 +1522,7 @@ def _checks(ctx: RunContext, a: Assignment) -> list[dict[str, Any]]:
             "Same room every week" if same else f"{len(rooms_used)} different rooms across weeks",
         )
     cand = Candidate(
-        moving={a.id},
+        moving={a.id, *(o.id for o in ctx.joint_partners(a))},  # the other groups of its joint lecture sit with it
         day=a.day,
         sp=a.start_period,
         ep=a.end_period,
@@ -2227,8 +2233,16 @@ async def _exam_rows(
 
 
 async def class_detail(
-    session: AsyncSession, term: Term, class_id: int, *, kind: str, run: ScheduleRun | None
+    session: AsyncSession,
+    term: Term,
+    class_id: int,
+    *,
+    kind: str,
+    run: ScheduleRun | None,
+    assignment_id: int | None = None,
 ) -> ClassDetailOut:
+    """``assignment_id``: the placement the checks are about (a class has one row per week on an imported board, and
+    one of them may have been moved); default the class's first one."""
     data = await classes(session, term, kind=kind, run=run)
     row = next((r for r in data.items if r.id == class_id), None)
     if row is None:
@@ -2245,7 +2259,10 @@ async def class_detail(
     checks: list[dict[str, Any]] = []
     if run is not None and row.placement and row.placement.matched == "request":
         ctx = await load_run_context(session, run, with_bookings=False)
-        a = next((x for x in ctx.rows if x.id == row.placement.assignment_ids[0]), None)
+        own = {
+            x.id: x for x in ctx.rows if (x.exam_request_id if kind == "exams" else x.meeting_request_id) == class_id
+        }
+        a = own.get(assignment_id or 0) or own.get(row.placement.assignment_ids[0])
         if a is not None:
             checks = _checks(ctx, a)
     history: list[RunPlacement] = []

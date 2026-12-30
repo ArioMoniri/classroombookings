@@ -681,6 +681,8 @@ CLASS_HORIZON_DAYS = 200  # kept for callers of the A-14 constant (app.services.
 
 
 async def feed_options(session: AsyncSession, access: Access) -> dict[str, Any]:
+    from app.services import calendar_classes as cc
+
     rooms = await booking_svc.visible_rooms(session, access)
     group_ids = {r.room_group_id for r in rooms if r.room_group_id is not None}
     groups = (
@@ -689,7 +691,10 @@ async def feed_options(session: AsyncSession, access: Access) -> dict[str, Any]:
         else []
     )
     groups.sort(key=lambda g: (g.pos or 0, tr_sort_key(g.name), g.id))
-    deps = list((await session.execute(select(Program))).scalars())
+    # #300: only departments whose feed this person may open (the rule every poll checks)
+    everything, own = await cc.department_rule(session, access)
+    q = select(Program) if everything else select(Program).where(Program.id.in_(own))
+    deps = list((await session.execute(q)).scalars()) if everything or own else []
     deps.sort(key=lambda d: (tr_sort_key(d.name), d.id))
     return {
         "rooms": [

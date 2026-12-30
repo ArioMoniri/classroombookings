@@ -27,6 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/provider";
 import { BareButton } from "@/components/shell/bare-button";
 
@@ -77,8 +78,8 @@ export function IconPicker({ value, onChange, id }: { value: string | null | und
           key={name}
           role="radio"
           aria-checked={value === name}
-          aria-label={name}
-          title={name}
+          aria-label={t(`crbs.icons.name.${name}` as MessageKey)}
+          title={t(`crbs.icons.name.${name}` as MessageKey)}
           onClick={() => onChange(name)}
           className={cn("flex size-(--control-h-md) items-center justify-center rounded-md", value === name ? "bg-tint-soft text-tint-text" : "bg-fill-2 text-label-2 hover:bg-fill-1")}
         >

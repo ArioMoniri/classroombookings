@@ -11,6 +11,7 @@ from sqlalchemy import delete, func, select
 
 from app.api.deps import DB, UsersAdmin, require_permission
 from app.api.v1.users import guard_privileged
+from app.core.error_texts import refusal
 from app.core.security import revoke_tokens
 from app.models import Permission, Program, Role, RoomAcl, User, UserConstraint
 from app.schemas import messages
@@ -22,6 +23,7 @@ from app.services.bookings_perms import (
     forget_access,
     grouped_permissions,
     missing_permissions,
+    permission_list,
     role_permission_names,
 )
 from app.services.bookings_users import ImportDefaults, import_users_csv, issue_reset_token
@@ -36,7 +38,12 @@ async def _no_escalation(db: DB, me: User, names: Iterable[str], what: str = "gr
     """403 unless ``me`` holds every permission in ``names`` (no-escalation rule, user decision 2026-10-08)."""
     missing = await missing_permissions(db, me, names)
     if missing:
-        raise HTTPException(403, f"to {what} you need permissions you do not hold: {', '.join(missing)}")
+        names = permission_list(missing, 3)  # #285: in words, not by their codes
+        raise refusal(
+            403,
+            f"to {what} you need permissions you do not hold: {names['en']}",
+            f"Bunun için sizde olmayan izinler gerekiyor: {names['tr']}",
+        )
 
 
 async def _perms_by_name(db: DB, names: list[str]) -> list[Permission]:

@@ -173,6 +173,12 @@ export const FindResponse = z.object({
   largest: z.array(LargestRoom).default([]),
   /** W3E-15: room ids of `results` the caller books most often (at most 3, most used first); an older backend sends none */
   usual: z.array(z.number()).default([]),
+  /** #276: every searched date is closed: the next day one can book on */
+  next_open: z.string().nullish(),
+  /** #277: the booking rule behind an answer without a free room */
+  blocked: Bilingual.and(z.object({ rule: z.string(), rooms: z.number() })).nullish(),
+  /** a room is taken that the person could book once it is free; false: waiting is of no use (older servers send none) */
+  waitable: z.boolean().nullish(),
   timing_ms: z.number().nullish(),
 });
 export type FindResponse = z.infer<typeof FindResponse>;
@@ -363,6 +369,8 @@ export const Rule = z.object({
   entity_type: z.enum(["room", "room_group", "tag"]).catch("room"),
   entity_id: z.number().nullish(),
   tag: z.string().nullish(),
+  /** a room-type rule: how many rooms have the type (0 = it never applies, #284) */
+  matching_rooms: z.number().nullish(),
   term_id: z.number().nullish(),
   steps: z.array(z.object({ approvers: z.object({ type: z.string(), ids: z.array(z.number()).optional() }).passthrough(), min_approvals: z.number().default(1) }).passthrough()),
   hold_minutes: z.number(),
@@ -474,6 +482,8 @@ export const wave1 = {
     remove: (id: number, confirm = false) => send("DELETE", `/room-admin/features/${id}`, undefined, z.object({ deleted: z.number(), impact: Impact.nullish() }), { confirm: confirm || undefined }),
     impact: (id: number) => get(`/room-admin/features/${id}/impact`, Impact),
     adoptTags: () => send("POST", "/room-admin/features/adopt-tags", undefined, z.array(Feature)),
+    /** the names `template()` would add now */
+    templateNames: () => get("/room-admin/features/template", z.array(z.string())),
     template: () => send("POST", "/room-admin/features/template", undefined, z.array(Feature)),
     bulk: (file: File, dryRun: boolean, skipErrors: boolean) => {
       const fd = new FormData();

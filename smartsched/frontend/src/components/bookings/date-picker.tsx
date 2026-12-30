@@ -16,6 +16,7 @@ import { monthsBetween } from "@/components/admin/date-painter";
 import { EntityIcon } from "@/components/admin/icons";
 import { addDays, formatPattern, type DateFormatter } from "./date-format";
 import { BareButton } from "@/components/shell/bare-button";
+import { closedLabel } from "./closed-day";
 
 interface Props {
   value: string;
@@ -122,7 +123,7 @@ export function DatePicker({ value, onChange, dates, weeks, termStart, termEnd, 
                 const inTerm = day >= termStart && day <= termEnd && enabled?.(day) !== false;
                 const week = d?.timetable_week_id != null ? weekById.get(d.timetable_week_id) : undefined;
                 const selected = day === value;
-                const desc = [fmt.long(day), week ? t("crbs.picker.week", { name: week.name }) : null, d?.holiday ? t("crbs.picker.holiday", { name: d.holiday }) : null, d && !d.open && !d.holiday ? t("crbs.picker.closed") : null]
+                const desc = [fmt.long(day), week ? t("crbs.picker.week", { name: week.name }) : null, d?.holiday ? t("crbs.picker.holiday", { name: d.holiday }) : null, d && !d.open && !d.holiday ? (closedLabel(d, locale) ?? t("crbs.picker.closed")) : null]
                   .filter(Boolean)
                   .join(", ");
                 return (

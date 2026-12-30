@@ -49,9 +49,9 @@ import { CancelManyDialog } from "./cancel-many-dialog";
 import { DepartmentBar, useDepartmentLens } from "./department-lens";
 import { FreeSlotsList, matchesElsewhere, type GroupMatch } from "./free-slots-list";
 import { focusAfter } from "./focus-after";
-import { ClosedDayNextButton, ClosedDayNotice, holidayOf, isClosedDay } from "./closed-day";
+import { ClosedDayNextButton, ClosedDayNotice, closedDayInfo, closedLabel, hasEntries, holidayOf, isClosedDay } from "./closed-day";
 import { addDays } from "./date-format";
-import { freeSlotsByRoom } from "./reserve-model";
+import { blockedHours, freeSlotsByRoom } from "./reserve-model";
 import { EntityIcon } from "@/components/admin/icons";
 import { useBookingFormat, useProfileLanguage } from "./use-booking-format";
 import { useIsCompact, useIsPhone } from "./use-is-phone";
@@ -64,6 +64,8 @@ import { SlotDisplaySheet } from "@/components/settings/slot-display";
 type Display = "day" | "room";
 type Lens = "grid" | "free";
 type Scope = "day" | "week";
+/** closed for everybody and all the time: no day of the shown week that a reader would miss */
+const NOT_A_DAY = new Set(["closed_day", "date_range"]);
 
 /**
  * ENH R3 #62: the toolbar for the person. Phones and tablets: one compact row and the filters sheet. Desktop bookers
@@ -89,7 +91,7 @@ export function filtersApplyHistory(openedSearch: string, currentSearch: string)
 }
 
 export function BookingsView() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   usePrintInLight();
   useProfileLanguage();
   const router = useRouter();
@@ -270,12 +272,22 @@ export function BookingsView() {
   const cancelIds = [...selected].map((k) => slotByKey.get(k)).filter((x) => x?.status === "booked" && x.booking?.can_cancel).map((x) => x!.booking!.id);
 
   // Free slots lens: the day grid, or the open days of its week (same group) for "Week"
+  const weekMonday = g && g.display === "day" && lens === "free" && scope === "week" ? addDays(g.date, -((new Date(`${g.date}T12:00:00`).getDay() + 6) % 7)) : null;
   const weekDates = useMemo(() => {
-    if (!g || g.display !== "day" || lens !== "free" || scope !== "week") return [];
-    const monday = addDays(g.date, -(((new Date(`${g.date}T12:00:00`).getDay() + 6) % 7)));
+    if (!weekMonday) return [];
     const open = new Map((dates.data?.dates ?? []).map((d) => [d.date, d]));
-    return Array.from({ length: 7 }, (_, i) => addDays(monday, i)).filter((d) => open.get(d)?.open && !open.get(d)?.holiday);
-  }, [dates.data?.dates, g, lens, scope]);
+    return Array.from({ length: 7 }, (_, i) => addDays(weekMonday, i)).filter((d) => open.get(d)?.open && !open.get(d)?.holiday);
+  }, [dates.data?.dates, weekMonday]);
+  // #280: the week's closed days (a holiday, a blackout) stay in the list with their reason; a weekday the schedule has
+  // no periods on is no day of this week
+  const closedWeekDays = useMemo(() => {
+    if (!weekMonday) return [];
+    return (dates.data?.dates ?? [])
+      .filter((d) => d.date >= weekMonday && d.date <= addDays(weekMonday, 6) && (!d.open || !!d.holiday))
+      .filter((d) => !!d.holiday || (!!d.closed && !NOT_A_DAY.has(d.closed.reason)))
+      .filter((d) => revealHidden || !(slotDisplay.hide_weekend && d.weekday > 5))
+      .map((d) => ({ date: d.date, reason: d.holiday ? t("crbs.slot.reason.holiday", { name: d.holiday }) : (closedLabel(d, locale) ?? "") }));
+  }, [dates.data?.dates, weekMonday, revealHidden, slotDisplay.hide_weekend, t, locale]);
   const weekGrids = useQueries({
     queries: weekDates.map((d) => {
       const q: GridQuery = { display: "day", date: d, term_id: g?.term.id, room_group_id: g?.room_group_id ?? undefined };
@@ -301,6 +313,14 @@ export function BookingsView() {
     // weekKey stands for the week grids (a new array every render)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [scope, g, weekKey, now, firstRooms, slotDisplay, revealHidden],
+  );
+
+  // #277: the hours a booking rule keeps out of the list, by rule (the week says each rule once)
+  const freeRules = useMemo(
+    () => blockedHours(scope === "week" && g?.display === "day" ? weekData.filter((x): x is Grid => !!x) : g ? [g] : [], locale),
+    // weekKey stands for the week grids (a new array every render)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scope, g, weekKey, locale],
   );
 
   // T-R1-19 (R1-A-32): the page hydrates after the shell, whose queries (me, the booking context) may already have
@@ -376,7 +396,10 @@ export function BookingsView() {
   // lists the other days); the next bookable day is the grid's `nav.next`: it skips holidays and weekdays without
   // periods, which `DateInfo.open` does not know (a Friday holiday led to the closed Saturday); null = none left in the term
   const closedDay = !!g && isClosedDay(g) && !(lens === "free" && scope === "week");
-  const nextDay = closedDay ? (g.nav.next ?? null) : null;
+  // #276: `next_open` also skips the days a rule closes (the second day of a blackout)
+  const nextDay = closedDay ? ((g.nav.next_open === undefined ? g.nav.next : g.nav.next_open) ?? null) : null;
+  // classes and bookings of a day a rule closed for new ones stay readable under the notice (not on a holiday, #89)
+  const closedWithEntries = closedDay && lens === "grid" && !dayInfo?.holiday && hasEntries(g);
   const goNextDay = (d: string) => {
     goDate(d);
     focusAfter(["#free-title", '[data-testid="booking-grid"] button[data-tone="available"]'], 50, 5000);
@@ -753,8 +776,11 @@ export function BookingsView() {
       <HiddenPeriodsChip count={hiddenCount} revealed={revealHidden} onToggle={toggleHidden} />
       <div aria-busy={grid.isFetching} data-stale={stale ? "true" : undefined} className="relative transition-opacity duration-(--dur-fast) data-[stale=true]:opacity-60" data-testid="booking-grid-wrap">
         {g && closedDay ? (
-          <ClosedDayNotice next={compact ? null : nextDay} holiday={holidayOf(g)} long={fmt.long} onGo={goNextDay} />
-        ) : g && lens === "free" ? (
+          <div className={closedWithEntries ? "mb-3" : undefined}>
+            <ClosedDayNotice next={compact ? null : nextDay} holiday={holidayOf(g)} reason={closedLabel(closedDayInfo(g), locale)} long={fmt.long} onGo={goNextDay} />
+          </div>
+        ) : null}
+        {g && closedDay && !closedWithEntries ? null : g && lens === "free" ? (
           <FreeSlotsList
             rooms={freeRooms}
             loading={grid.isFetching || weekGrids.some((x) => x.isLoading)}
@@ -767,6 +793,8 @@ export function BookingsView() {
             requestFor={requestFor}
             slotDisplay={slotDisplay}
             restricted={restrictedRooms(g)}
+            closedDays={closedWeekDays}
+            rules={freeRules}
             filter={display === "day" ? roomQuery : ""}
             groupRooms={g.rooms}
             elsewhere={otherGroups}

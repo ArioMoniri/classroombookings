@@ -141,8 +141,8 @@ export type ClassKind = "meetings" | "exams";
 export const classesApi = {
   list: (termId: number, kind: ClassKind, runId: number | null, compareRunId?: number | null) =>
     request(`/terms/${termId}/classes`, { query: { kind, run_id: runId, compare_run_id: compareRunId }, schema: ClassesOut }),
-  detail: (termId: number, id: number, kind: ClassKind, runId: number | null) =>
-    request(`/terms/${termId}/classes/${id}`, { query: { kind, run_id: runId }, schema: ClassDetail, silent: true }),
+  detail: (termId: number, id: number, kind: ClassKind, runId: number | null, assignmentId: number | null = null) =>
+    request(`/terms/${termId}/classes/${id}`, { query: { kind, run_id: runId, assignment_id: assignmentId }, schema: ClassDetail, silent: true }),
   exportUrl: (termId: number, format: "planning-list" | "csv", kind: ClassKind, runId: number | null) =>
     buildUrl(`/terms/${termId}/classes/export`, { format, kind, run_id: runId }),
   importFileUrl: (jobId: number) => buildUrl(`/imports/${jobId}/file`),
@@ -158,11 +158,26 @@ export function useClasses(termId: number | null, kind: ClassKind, runId: number
   });
 }
 
-export function useClassDetail(termId: number | null, id: number | null, kind: ClassKind, runId: number | null) {
+/** The placement whose checks are asked for: its row and where that row sits now. */
+export interface PlacementRef {
+  id: number;
+  day: number;
+  sp: number;
+  ep: number;
+  rooms: readonly number[];
+}
+
+/**
+ * `placement` is part of the key: a move (or its undo) asks again at once. Until the answer is there the class's own
+ * facts stay on screen (`isPlaceholderData`), and the reader must not show the old place's checks (FL-R13-ADM-003).
+ */
+export function useClassDetail(termId: number | null, id: number | null, kind: ClassKind, runId: number | null, placement: PlacementRef | null = null) {
+  const at = placement ? `${placement.id}:${placement.day}:${placement.sp}-${placement.ep}:${placement.rooms.join("+")}` : null;
   return useQuery({
-    queryKey: ["class-detail", termId, id, kind, runId],
-    queryFn: () => classesApi.detail(termId ?? 0, id ?? 0, kind, runId),
+    queryKey: ["class-detail", termId, id, kind, runId, at],
+    queryFn: () => classesApi.detail(termId ?? 0, id ?? 0, kind, runId, placement?.id ?? null),
     enabled: termId !== null && id !== null,
     staleTime: 30_000,
+    placeholderData: (previous, query) => (query?.queryKey[2] === id && query?.queryKey[4] === runId ? previous : undefined),
   });
 }

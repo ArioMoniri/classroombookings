@@ -116,8 +116,8 @@ export interface RuleLookups {
 }
 
 /** What a rule covers, in words the admin uses: "A 202", "Tıp Fakültesi (group)", "TIP rooms". */
-export function ruleTarget(r: Pick<Rule | RuleSnapshot, "entity_type" | "entity_id" | "tag">, l: Pick<RuleLookups, "room" | "group">): { kind: "room" | "room_group" | "tag"; label: string } {
-  if (r.entity_type === "tag") return { kind: "tag", label: r.tag ?? "" };
+export function ruleTarget(r: Pick<Rule | RuleSnapshot, "entity_type" | "entity_id" | "tag">, l: Pick<RuleLookups, "room" | "group"> & { typeName?: (tag: string) => string }): { kind: "room" | "room_group" | "tag"; label: string } {
+  if (r.entity_type === "tag") return { kind: "tag", label: r.tag ? (l.typeName?.(r.tag) ?? r.tag) : "" };
   if (r.entity_type === "room_group") return { kind: "room_group", label: (r.entity_id != null && l.group(r.entity_id)) || `#${r.entity_id ?? "?"}` };
   return { kind: "room", label: (r.entity_id != null && l.room(r.entity_id)) || `#${r.entity_id ?? "?"}` };
 }
