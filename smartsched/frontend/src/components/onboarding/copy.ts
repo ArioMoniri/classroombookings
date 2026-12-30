@@ -11,7 +11,7 @@ const tr = {
   steps: ["Dosyalar", "İnceleme", "Fark", "Kaydet"],
   stepsLabel: "Aşamalar",
   dropTitle: "Dosyaları bırakın veya seçin",
-  dropHint: "Derslik listesi, ders/talep listesi, mevcut programlar, sınav listeleri, takvim, personel listesi, kural notları: .xlsx, .csv, .ods, .json, .xml, .ics, .docx, .pdf, .txt, .eml, görseller.",
+  dropHint: "Derslik listesi, ders/talep listesi, mevcut programlar, sınav listeleri, takvim, personel listesi, kural notları: .xlsx, .xls, .csv, .ods, .html, .json, .xml, .ics, .docx, .pdf, .txt, .eml, görseller.",
   choose: "Dosya seç",
   colName: "Ad",
   colType: "Tür",
@@ -114,6 +114,17 @@ const tr = {
   next: "Sonraki",
   restore: "Geri al",
   diffRefresh: "Farkı yenile",
+  // holidays of an uploaded academic calendar (app/council/holidays.py)
+  holidayTerm: "Eklenecek dönem",
+  calendarTitle: "Akademik takvim",
+  calAdded: (n: string, terms: string, done: boolean) => `${n} tatil ${done ? "eklendi" : "eklenecek"} (${terms})`,
+  calAlready: (n: string) => `${n} tatil zaten var, ikinci kez eklenmez`,
+  calUndecided: (n: string, done: boolean) => `${n} tatil için karar verilmedi, ${done ? "eklenmedi" : "eklenmeyecek"}`,
+  calRejected: (n: string) => `${n} tatili eklememeyi seçtiniz`,
+  calNotAdded: (names: string, reason: string) => `Eklenemeyen: ${names}. ${reason}`,
+  calReason: { reversed: "Bitiş tarihi başlangıçtan önce.", outside: "Tarihler hiçbir dönemin içinde değil.", partly: "Bir bölümü dönemin dışında.", several_terms: "Hangi döneme ekleneceği seçilmedi.", permission: "Tatil ekleme izniniz yok." } as Record<string, string>,
+  calExams: (n: string) => `Takvimdeki ${n} sınav haftası satırı yalnız okundu: sınav eklenmez, sınav tarihi değişmez`,
+  calOther: (n: string) => `Takvimdeki öteki ${n} satır yalnız okundu, bir şey eklenmez`,
 }
 type Copy = { [K in keyof typeof tr]: (typeof tr)[K] extends (...a: infer A) => string ? (...a: A) => string : (typeof tr)[K] }
 
@@ -121,7 +132,7 @@ const en: Copy = {
   steps: ["Files", "Review", "Diff", "Save"],
   stepsLabel: "Steps",
   dropTitle: "Drop files or choose them",
-  dropHint: "Room lists, class/request lists, existing timetables, exam lists, calendars, staff lists, rule notes: .xlsx, .csv, .ods, .json, .xml, .ics, .docx, .pdf, .txt, .eml, images.",
+  dropHint: "Room lists, class/request lists, existing timetables, exam lists, calendars, staff lists, rule notes: .xlsx, .xls, .csv, .ods, .html, .json, .xml, .ics, .docx, .pdf, .txt, .eml, images.",
   choose: "Choose files",
   colName: "Name",
   colType: "Type",
@@ -218,6 +229,16 @@ const en: Copy = {
   next: "Next",
   restore: "Undo",
   diffRefresh: "Refresh the diff",
+  holidayTerm: "Term to add it to",
+  calendarTitle: "Academic calendar",
+  calAdded: (n: string, terms: string, done: boolean) => `${n} ${n === "1" ? "holiday" : "holidays"} ${done ? "added" : "to add"} (${terms})`,
+  calAlready: (n: string) => `${n} already there, not added twice`,
+  calUndecided: (n: string, done: boolean) => `${n} without a decision, ${done ? "not added" : "will not be added"}`,
+  calRejected: (n: string) => `${n} you chose not to add`,
+  calNotAdded: (names: string, reason: string) => `Cannot be added: ${names}. ${reason}`,
+  calReason: { reversed: "The end is before the start.", outside: "The dates are not inside any term.", partly: "Part of it is outside the term.", several_terms: "No term was chosen for it.", permission: "You may not add holidays." },
+  calExams: (n: string) => `Exam weeks in the calendar (rows: ${n}) were only read: no exam is added and no exam date changes`,
+  calOther: (n: string) => `Other calendar rows (${n}) were only read, nothing is added`,
 }
 
 export function useOnboardingCopy(): Copy {
@@ -225,7 +246,7 @@ export function useOnboardingCopy(): Copy {
   return locale === "tr" ? tr : en;
 }
 
-const STRUCTURED = /\.(xlsx|xlsm|xls|csv|tsv|ods|json|xml|ics)$/i;
+const STRUCTURED = /\.(xlsx|xlsm|xls|csv|tsv|ods|html?|json|xml|ics)$/i;
 /** Predicted route from the extension (the server's intake agent confirms it): structured → Doğrudan, else YZ. */
 export function predictedRoute(name: string): "direct" | "ai" {
   return STRUCTURED.test(name) ? "direct" : "ai";

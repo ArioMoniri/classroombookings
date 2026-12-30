@@ -15,6 +15,7 @@ Item kinds (``blocking`` items must be decided before commit):
 | ``ai_rows`` | rows read by the AI model (:mod:`app.council.airows`) | yes | per row via ``/rows/decisions`` |
 | ``person_merge`` | person matcher: a renamed known instructor | yes | accept (merge, default), reject (new) |
 | ``class_match`` | a class typed by hand that may be one of the file's | no | accept (the same), reject (another) |
+| ``holiday`` | a holiday row of a calendar (:mod:`app.council.holidays`) | no | accept (add it), reject, edit {term} |
 
 Decisions are stored as ``review`` artifacts (append-only; the latest decision per item wins) and each post is
 one ``council.review`` audit event. A mapping or classification edit re-runs extract -> reconcile -> planner ->
@@ -31,7 +32,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import safe_files
-from app.council import critic, planner, reconcile, storage
+from app.council import critic, holidays, planner, reconcile, storage
 from app.council.lexicon import FIELDS
 from app.council.structure import KIND_LABELS, KINDS, SheetAnalysis
 from app.models import CouncilJob, User
@@ -52,6 +53,7 @@ ITEM_KINDS = (
     "ai_rows",
     "person_merge",
     "class_match",
+    "holiday",
 )
 ACTIONS = {"accept", "reject", "edit"}
 
@@ -212,6 +214,9 @@ async def build_items(session: AsyncSession, job: CouncilJob) -> list[dict[str, 
         add(item_id, "person_merge", title, legacy_id=extra.pop("legacy_id", None), **extra)
     for item_id, title, extra in await class_match_items(session, job):
         add(item_id, "class_match", title, **extra)
+    for p in await holidays.proposals(session, job, decided, effective_plan(job.plan or {}, decided)):
+        item_id, title, extra = holidays.review_item(p)
+        add(item_id, "holiday", title, **extra)
     # rows read by the AI model: one blocking item per file until a person decided each row (P19-A2)
     from app.council import airows
 
@@ -650,9 +655,15 @@ async def apply_decisions(
                 if value.get("weight") is not None and not 1 <= int(value["weight"]) <= 10:
                     errors.append(f"{d['id']}: weight must be 1..10")
                     continue
+            if item["kind"] == "holiday" and value is None:
+                errors.append(f"{d['id']}: edit needs value.term")
+                continue
             if item["kind"] in ("merge", "person_merge", "class_match", "issue", "rule_text", "file", "ai_rows"):
                 errors.append(f"{d['id']}: {item['kind']} items can only be accepted or rejected")
                 continue
+        if item["kind"] == "holiday" and (why := holidays.refuse(item, d["action"], value)):
+            errors.append(f"{d['id']}: {why}")
+            continue
         stored[d["id"]] = {"action": d["action"], "value": value, "by": user_id, "at": utcnow().isoformat()}
     if stored:
         await storage.add_artifact(session, job.id, "review", {"decisions": stored})
@@ -670,7 +681,8 @@ async def apply_decisions(
                         "action": d["action"],
                         **(
                             {"value": d["value"]}
-                            if d["value"] and known[i]["kind"] in ("mapping", "classification", "rule", "plan")
+                            if d["value"]
+                            and known[i]["kind"] in ("mapping", "classification", "rule", "plan", "holiday")
                             else {}
                         ),
                     }

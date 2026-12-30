@@ -19,14 +19,16 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { request } from "@/lib/api/client";
-import { councilApi, type BaselineTarget, type CommitDryRun, type CommitIn, type CommitOut, type CouncilJob } from "@/lib/api/council";
+import { councilApi, type BaselineTarget, type CalendarResult, type CommitDryRun, type CommitIn, type CommitOut, type CouncilJob } from "@/lib/api/council";
 import { problemText } from "@/lib/api/error-text";
 import { useI18n } from "@/lib/i18n/provider";
 import { BaselinePreview, BaselineResult, BaselineTargetPicker, hasScheduleMap, targetReady } from "./baseline-summary";
 import { useOnboardingCopy } from "./copy";
 import { PlanTermFields } from "./review-panel";
 
-export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: CouncilJob; blocking: number; busy: boolean; result: CommitOut | null; onCommit: (body: CommitIn) => void }) {
+/** `decided`: the review's decisions as one string (a diff shown for other decisions is taken away). `termHint`: the term
+ * to offer when the files name none (the one an academic calendar's holidays belong to). */
+export function CommitPanel({ job, blocking, busy, result, onCommit, decided = "", termHint = null }: { job: CouncilJob; blocking: number; busy: boolean; result: CommitOut | null; onCommit: (body: CommitIn) => void; decided?: string; termHint?: string | null }) {
   const { t, n, locale } = useI18n();
   const c = useOnboardingCopy();
   const groups = job.plan?.groups ?? [];
@@ -36,7 +38,7 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
   // ("2026-BAHAR", an empty term made for them): it is offered first, with its own length, and the commit writes
   // into it instead of creating a second Bahar term. Typed fields win.
   const terms = useQuery({ queryKey: ["onboarding-terms"], queryFn: () => request("/terms", { schema: TermsBrief, silent: true }), staleTime: 60_000 });
-  const matched = g ? matchTerm(terms.data ?? [], g.code, g.year ?? job.year_hint ?? null) : null;
+  const matched = g ? matchTerm(terms.data ?? [], g.code, g.year ?? job.year_hint ?? null) : termHint ? matchTerm(terms.data ?? [], termHint, null) : null;
   const [termEdit, setTermEdit] = useState<TermFields | null>(null);
   const term: TermFields = termEdit ?? (matched ? { code: matched.code, name: matched.name, weekCount: matched.week_count } : { code: g?.code ?? "", name: g?.name ?? "", weekCount: g?.week_count ?? 14 });
   const setTerm = (v: TermFields) => setTermEdit(v);
@@ -50,6 +52,12 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
   const [diffBusy, setDiffBusy] = useState(false);
   const [diffError, setDiffError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [diffFor, setDiffFor] = useState(decided);
+  if (decided !== diffFor) {
+    // adjusted during render: a decision made after the diff changes what would be written
+    setDiffFor(decided);
+    setDiff(null);
+  }
   const names = new Map(job.files.map((f) => [f.index, f.filename]));
   const globalFiles = job.plan?.global_files ?? [];
 
@@ -113,6 +121,20 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
     const general = Object.entries(r.general).filter(([k]) => k in c.entity);
     if (general.length) return general.map(([k, v]) => ({ entity: k, text: `${label(k)}: ${n(v)}` }));
     return [{ entity: null, text: t("onboarding.fastOnly") }];
+  };
+  const calendarLines = (cal: CalendarResult | null | undefined, done: boolean): string[] => {
+    if (!cal) return [];
+    const k = (key: string) => cal.counts[key] ?? 0;
+    const reasons = [...new Set(cal.not_added.map((h) => h.reason ?? ""))];
+    return [
+      k("added") ? c.calAdded(n(k("added")), [...new Set(cal.added.map((h) => h.term ?? ""))].join(", "), done) : null,
+      k("already") ? c.calAlready(n(k("already"))) : null,
+      k("undecided") ? c.calUndecided(n(k("undecided")), done) : null,
+      k("rejected") ? c.calRejected(n(k("rejected"))) : null,
+      ...reasons.map((r) => c.calNotAdded(cal.not_added.filter((h) => (h.reason ?? "") === r).map((h) => h.name).join(", "), c.calReason[r] ?? "")),
+      k("exam_rows") ? c.calExams(n(k("exam_rows"))) : null,
+      k("other_rows") ? c.calOther(n(k("other_rows"))) : null,
+    ].filter((x): x is string => !!x);
   };
   const resultNotes = (r: CommitOut): string[] =>
     [
@@ -212,6 +234,7 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
                 </tbody>
               </table>
             </div>
+            <CalendarLines title={c.calendarTitle} lines={calendarLines(diff.result.calendar, false)} />
             {diff.conflicts_total ? (
               <details>
                 <summary className="cursor-pointer type-callout font-medium text-status-warning-fg">{c.conflictRows(diff.conflicts_total)}</summary>
@@ -246,10 +269,11 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
             {resultNotes(result).map((line) => (
               <p key={line} className="type-footnote text-label-2">{line}</p>
             ))}
+            <CalendarLines title={c.calendarTitle} lines={calendarLines(result.calendar, true)} />
             <p className="type-footnote text-label-2" data-testid="onboarding-result-rules">{t("onboarding.rulesCreated", { count: result.constraints_total ?? result.constraints_created.length })}</p>
             {/* FLT R4 #97: what a screen reader hears, one sentence with separators */}
             <p className="sr-only" role="status" data-testid="onboarding-result-status">
-              {commitSummary([t("onboarding.committed", { code: result.term_code }), ...resultLines(result).map((l) => l.text), ...resultNotes(result), t("onboarding.rulesCreated", { count: result.constraints_total ?? result.constraints_created.length })])}
+              {commitSummary([t("onboarding.committed", { code: result.term_code }), ...resultLines(result).map((l) => l.text), ...resultNotes(result), ...calendarLines(result.calendar, true), t("onboarding.rulesCreated", { count: result.constraints_total ?? result.constraints_created.length })])}
             </p>
           </section>
         ) : null}
@@ -297,6 +321,21 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
         {result?.baseline_run ? <BaselineResult baseline={result.baseline_run} /> : null}
       </CardContent>
     </Card>
+  );
+}
+
+/** What came of the academic calendar, in plain sentences (the diff and the result). */
+function CalendarLines({ title, lines }: { title: string; lines: string[] }) {
+  if (!lines.length) return null;
+  return (
+    <div className="type-footnote text-label-2" data-testid="onboarding-calendar">
+      <p className="font-semibold">{title}</p>
+      <ul className="grid gap-0.5">
+        {lines.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -34,6 +34,7 @@ from app.ai.catalog import _check, strict_object
 from app.ai.client import AIClient, text_of, tool_uses
 from app.council import lexicon
 from app.council import text as tx
+from app.council.extract import calendar_kind, says_half_day
 from app.council.render import Grid, Rendered, Unit
 from app.council.structure import KINDS, ColumnMap, SheetAnalysis
 
@@ -514,7 +515,8 @@ async def extract_free_text(
                         "label": present(raw["label"]) or None,
                         "start_date": d.isoformat(),
                         "end_date": d.isoformat(),
-                        "kind": "OTHER",
+                        "kind": calendar_kind(present(raw["label"]) or ""),
+                        "flags": ["half_day"] if says_half_day(f"{raw['label']} {raw['date']}") else [],
                         "warnings": ["read by the AI model from free text"],
                         "confidence": 0.6,
                         "source": src,

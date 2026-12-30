@@ -9,7 +9,7 @@ import { BusyButton, BusyGlyph } from "@/components/ui/busy-label";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { isReviewKind, REVIEW_KINDS, type DecisionIn, type ReviewItem, type ReviewKind, type ReviewOut } from "@/lib/api/council";
+import { HolidayItem, isReviewKind, REVIEW_KINDS, type DecisionIn, type ReviewItem, type ReviewKind, type ReviewOut } from "@/lib/api/council";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { VIRTUAL_MIN, VirtualRuleList } from "@/components/studio/virtual-rule-list";
@@ -30,6 +30,7 @@ const KIND_LABEL: Record<Exclude<ReviewKind, "ai_rows">, MessageKey> = {
   merge: "onboarding.kinds.merge",
   person_merge: "onboarding.kinds.person_merge",
   class_match: "onboarding.kinds.class_match",
+  holiday: "onboarding.kinds.holiday",
   issue: "onboarding.kinds.issue",
   rule: "onboarding.kinds.rule",
   rule_text: "onboarding.kinds.rule_text",
@@ -48,10 +49,12 @@ const idOf = (it: ReviewItem) => it.id;
 
 function decisionLabel(item: ReviewItem, c: ReturnType<typeof useOnboardingCopy>): string | null {
   if (!item.decision) return null;
+  // a holiday's "edit" is an accept with the term chosen
+  if (item.kind === "holiday" && item.decision.action === "edit") return `${c.decision.accept} · ${String(item.decision.value?.term ?? "")}`;
   return c.decision[item.decision.action] ?? item.decision.action;
 }
 
-/** The answer labels a person_merge or class_match question brings along: merge (accept) / keep as new (reject). */
+/** The answer labels a person_merge, class_match or holiday question brings along: merge (accept) / keep as new (reject). */
 function ownChoice(item: ReviewItem, code: "merge" | "keep_new", locale: string): string | null {
   if (!Array.isArray(item.choices)) return null;
   const c = (item.choices as { code?: string; label_tr?: string; label_en?: string }[]).find((x) => x.code === code);
@@ -62,6 +65,10 @@ function ItemRow({ item, onDecide, busy }: { item: ReviewItem; onDecide: (d: Dec
   const { t, locale } = useI18n();
   const [field, setField] = useState<string>(String((item.current?.field as string | null | undefined) ?? ""));
   const [kind, setKind] = useState<string>(String((item.current?.kind as string | undefined) ?? ""));
+  // a holiday of the calendar: the term it goes to (asked when two have its days) and what to look at first
+  const holiday = item.kind === "holiday" ? HolidayItem.safeParse(item).data : undefined;
+  const [term, setTerm] = useState<string>(String(item.decision?.value?.term ?? holiday?.terms[0]?.code ?? ""));
+  const pickTerm = (holiday?.terms.length ?? 0) > 1;
   const editable = item.kind === "mapping" || item.kind === "classification";
   const rejectable = item.kind !== "plan";
   // rows read by the AI model are decided row by row in the rows panel, never as one item (POST /rows/decisions)
@@ -81,6 +88,9 @@ function ItemRow({ item, onDecide, busy }: { item: ReviewItem; onDecide: (d: Dec
             {item.blocking ? ` · ${t("onboarding.blockingItem")}` : null}
           </p>
           {item.samples?.length ? <p className="truncate type-footnote text-label-2">{t("onboarding.samples")}: {item.samples.join(" · ")}</p> : null}
+          {holiday?.notes.map((x) => (
+            <p key={x.code} className="type-footnote text-label-1" data-note={x.code}>{locale === "tr" ? x.tr : x.en}</p>
+          ))}
           {memory ? (
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 type-footnote text-label-2" data-testid="review-remembered">
               <History aria-hidden className="size-3.5 stroke-[1.75]" />
@@ -96,7 +106,7 @@ function ItemRow({ item, onDecide, busy }: { item: ReviewItem; onDecide: (d: Dec
         </div>
         {perRow ? (
           <p className="type-footnote text-label-2">{c.rowsBelow}</p>
-        ) : (
+        ) : holiday && holiday.state !== "new" ? null : (
         <div className="flex flex-wrap items-center gap-2">
           {done ? <Badge variant="secondary">{done}</Badge> : null}
           {item.kind === "mapping" ? (
@@ -117,6 +127,15 @@ function ItemRow({ item, onDecide, busy }: { item: ReviewItem; onDecide: (d: Dec
               ))}
             </NativeSelect>
           ) : null}
+          {pickTerm ? (
+            <NativeSelect aria-label={c.holidayTerm} className="w-40" value={term} onChange={(e) => setTerm(e.target.value)}>
+              {holiday?.terms.map((x) => (
+                <option key={x.code} value={x.code}>
+                  {x.code}
+                </option>
+              ))}
+            </NativeSelect>
+          ) : null}
           <Button
             size="sm"
             variant="outline"
@@ -124,6 +143,7 @@ function ItemRow({ item, onDecide, busy }: { item: ReviewItem; onDecide: (d: Dec
             busy={busy}
             data-action="accept"
             onClick={() => {
+              if (pickTerm) return onDecide({ id: item.id, action: "edit", value: { term } });
               const changed = item.kind === "mapping" ? field !== String(item.current?.field ?? "") : item.kind === "classification" ? kind !== item.current?.kind : false;
               if (editable && changed) onDecide({ id: item.id, action: "edit", value: item.kind === "mapping" ? { field } : { kind } });
               else onDecide({ id: item.id, action: "accept" });

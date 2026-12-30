@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { BusyGlyph } from "@/components/ui/busy-label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { ACTIVE_JOB, councilApi, type CommitIn, type CommitOut, type DecisionIn } from "@/lib/api/council";
+import { ACTIVE_JOB, councilApi, HolidayItem, type CommitIn, type CommitOut, type DecisionIn, type ReviewItem } from "@/lib/api/council";
 import { problemText } from "@/lib/api/error-text";
 import { aiRefusalText } from "@/components/studio/write-it";
 import { pairLang } from "@/lib/i18n";
@@ -32,6 +32,16 @@ export function refusalLines(text: string): string {
     .map((l) => l.trim())
     .filter(Boolean)
     .join("\n");
+}
+
+/** The term most of the calendar's holidays belong to (a calendar on its own names no term to write into). */
+export function holidayTerm(items: ReviewItem[]): string | null {
+  const count = new Map<string, number>();
+  for (const it of items) {
+    if (it.kind !== "holiday") continue;
+    for (const x of HolidayItem.safeParse(it).data?.terms ?? []) count.set(x.code, (count.get(x.code) ?? 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
 /**
@@ -231,7 +241,15 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
               }}
             />
           ) : null}
-          <CommitPanel job={job.data} blocking={review.data.blocking} busy={busy} result={result} onCommit={(b) => void commit(b)} />
+          <CommitPanel
+            job={job.data}
+            blocking={review.data.blocking}
+            busy={busy}
+            result={result}
+            onCommit={(b) => void commit(b)}
+            decided={JSON.stringify(review.data.items.flatMap((it) => (it.decision ? [[it.id, it.decision.action, it.decision.value ?? null]] : [])))}
+            termHint={holidayTerm(review.data.items)}
+          />
         </>
       ) : null}
     </div>

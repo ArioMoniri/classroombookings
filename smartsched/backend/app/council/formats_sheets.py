@@ -47,7 +47,12 @@ def _fill_merges(rows: list[list[str]], merges: list[tuple[int, int, int, int]],
 
 
 def _finish_grid(
-    out: Rendered, name: str, rows: list[list[str]], merges: list[tuple[int, int, int, int]], origin: dict[str, Any]
+    out: Rendered,
+    name: str,
+    rows: list[list[str]],
+    merges: list[tuple[int, int, int, int]],
+    origin: dict[str, Any],
+    kind: str = "sheet",
 ) -> None:
     width = max((len(r) for r in rows), default=0)
     _fill_merges(rows, merges, width)
@@ -55,7 +60,7 @@ def _finish_grid(
     numbers = list(range(1, len(rows) + 1))
     rows, numbers = _trim(rows, numbers)
     if rows:
-        out.grids.append(Grid(name, "sheet", rows, merges, origin, numbers))
+        out.grids.append(Grid(name, kind, rows, merges, origin, numbers))
 
 
 # --------------------------------------------------------------------------- xls

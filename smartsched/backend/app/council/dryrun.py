@@ -21,7 +21,9 @@ same counts (``result.changes``), so a dry-run and the commit that follows can b
 
 ``result`` keeps the commit's term, files and counts, and ``baseline_run`` (app/council/baseline.py): the run the
 schedule maps would go to (``run_id``; ``null`` with ``run_created`` when a new baseline run would be made), its
-create / update / unchanged / linked counts, or ``skipped`` with ``baseline.mode = skip``.
+create / update / unchanged / linked counts, or ``skipped`` with ``baseline.mode = skip``; and ``calendar``: the
+holidays the commit would add, those already there, those it would leave out and why, and the rows it only counts
+(:mod:`app.council.holidays`).
 """
 
 from __future__ import annotations
@@ -262,6 +264,7 @@ async def dry_run(session_factory: Any, job_id: int, **kwargs: Any) -> dict[str,
         "notes",
         "constraints_created",
         "baseline_run",
+        "calendar",
     )
     out = {k: result.get(k) for k in keep}
     base = out.get("baseline_run")

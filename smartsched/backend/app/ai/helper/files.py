@@ -75,7 +75,7 @@ _LABEL = b"smartsched/helper/file/v1"
 _MAGIC = b"SSHF1"
 _EVIDENCE_LABELS = 6
 #: formats the importers read through ``workbook_for`` (``detect_kind`` runs on these only)
-_IMPORTER_TABULAR = frozenset({"xlsx", "xls", "ods", "csv"})
+_IMPORTER_TABULAR = frozenset({"xlsx", "xls", "ods", "csv", "html"})
 #: formats a text document comes in (rules memos): a rules text outranks the tables inside it
 _DOCUMENTS = frozenset({"docx", "txt", "eml", "pdf"})
 #: the import screen reads Excel only (``glass.import.onlyXlsx``); the room master also reads CSV / text
@@ -365,6 +365,7 @@ FORMAT_NAMES: dict[str, tuple[str, str]] = {
     "csv": ("CSV", "CSV"),
     "json": ("JSON", "JSON"),
     "xml": ("XML", "XML"),
+    "html": ("web sayfası", "web page"),
     "ics": ("takvim (ICS)", "calendar (ICS)"),
     "docx": ("Word", "Word"),
     "pdf": ("PDF", "PDF"),
@@ -539,7 +540,7 @@ def read_signals(name: str, data: bytes) -> Signals:
         rendered, titles = _render_xlsx_head(name, data)
     else:
         rendered = formats.render(data, name)
-        titles = [g.name for g in rendered.grids] if fmt in ("xls", "ods") else []
+        titles = [g.name for g in rendered.grids] if fmt in ("xls", "ods", "html") else []
     if fmt == "csv" and not rendered.grids and len(rendered.units) == 1:
         # a header-only CSV (a downloaded template): the council reads one line as text; it is the header row
         line = rendered.units[0].text
