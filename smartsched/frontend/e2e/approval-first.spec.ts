@@ -217,7 +217,7 @@ test("approval-first 2. a two-period submission opens from the approver link and
   await drawer.getByTestId("approval-group-reject").click();
   const dialog = page.getByTestId("reject-dialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("radio")).toHaveCount(4);
+  await expect(dialog.getByRole("radio")).toHaveCount(5);
   // negative first: nothing chosen, nothing written
   await expect(dialog.getByTestId("reject-confirm")).toHaveAttribute("aria-disabled", "true");
   // aria-disabled: a forced press is refused in the UI, with the message next to each missing field
