@@ -70,7 +70,7 @@ describe("BookingGrid × slot display", () => {
   it("compact density: 32 px rows with a fine pointer, never below 44 px on touch", () => {
     renderWith({ density: "compact" });
     expect(cell(1)!.style.getPropertyValue("--cell-h")).toBe("32px");
-    expect(cell(1)!.className).toContain("pointer-coarse:h-[max(44px,var(--cell-h))]");
+    expect(cell(1)!.className).toContain("pointer-coarse:min-h-[max(44px,var(--cell-h))]");
     expect(document.querySelector("tbody")!.dataset.density).toBe("compact");
   });
 
