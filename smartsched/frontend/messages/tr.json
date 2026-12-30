@@ -100,6 +100,8 @@
     "filterSeverity": "Öneme göre filtrele", "error": "Hata", "warning": "Uyarı", "info": "Bilgi"
   },
   "importFlows": {
+    "jobGone": "Bu içe aktarma bulunamadı. Dosyayı yeniden seçin.",
+    "jobUndone": "{name} içe aktarması geri alındı. Yeniden aktarmak için dosyayı seçin.",
     "wrongFile": "Bu dosya seçtiğiniz tür değil, {kind} gibi görünüyor.",
     "importAs": "{kind} olarak aktar",
     "locked": "Şu anda başka bir aktarım bu dönemin verisini yazıyor. Bittiğinde yeniden deneyin.",
@@ -7841,6 +7843,7 @@
     "sectionLead": "{n} rezervasyonun günü sonradan kapatıldı. Kendiliğinden iptal edilmez; taşımak ya da iptal etmek için rezervasyonu açın.",
     "termEnded": "Dönem {date} tarihinde bitti ({term}).",
     "termNotStarted": "Dönem {date} tarihinde başlıyor ({term}).",
+    "termUnpublished": "{term} ders programı henüz yayımlanmadı. Dönemin başlangıcı: {date}.",
     "dayOff": "Ders yok"
   }
 }

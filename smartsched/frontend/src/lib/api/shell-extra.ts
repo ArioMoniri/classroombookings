@@ -235,6 +235,8 @@ export function uploadImportWithProgress(
   opts: {
     dsn?: string;
     onProgress?: (p: UploadProgress) => void;
+    /** the server took the file and works on it: its job, before the counts are there */
+    onJob?: (job: ImportJob) => void;
     signal?: AbortSignal;
     dryRun?: boolean;
     onConflict?: "keep" | "take";
@@ -287,7 +289,10 @@ export function uploadImportWithProgress(
     };
     opts.signal?.addEventListener("abort", () => xhr.abort());
     xhr.send(fd);
-  }).then((job) => waitForImport(job, opts.signal));
+  }).then((job) => {
+    opts.onJob?.(job);
+    return waitForImport(job, opts.signal);
+  });
 }
 
 /**

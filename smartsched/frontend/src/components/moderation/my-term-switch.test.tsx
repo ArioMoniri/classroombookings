@@ -5,7 +5,7 @@
  * classes and keeps the switcher as the way out (no "Tercih ekle" that is not on the page).
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
@@ -19,7 +19,20 @@ vi.mock("@tanstack/react-virtual", () => ({
     measureElement: () => undefined,
   }),
 }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), usePathname: () => "/moderation/me", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+// like Next: useSearchParams follows native history and Back
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  const subscribe = (l: () => void) => {
+    const { pushState } = window.history;
+    window.history.pushState = (...a) => (pushState.apply(window.history, a), l());
+    window.addEventListener("popstate", l);
+    return () => {
+      window.history.pushState = pushState;
+      window.removeEventListener("popstate", l);
+    };
+  };
+  return { useSearchParams: () => new URLSearchParams(useSyncExternalStore(subscribe, () => window.location.search)), usePathname: () => "/moderation/me", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) };
+});
 
 const bahar = { id: 4, code: "2027-BAHAR", name: "Bahar 2027" };
 const guz = { id: 2, code: "2026-GUZ", name: "Güz 2026-27" };
@@ -82,7 +95,10 @@ const mount = async (withTerms: boolean) => {
   return { spy, calls };
 };
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  window.history.replaceState(null, "", "/moderation/me");
+});
 
 describe("#63 Taleplerim opens on the term with the person's classes", () => {
   it("with me.terms = [Bahar (no classes), Güz (classes)] the console renders Güz first and offers the switcher", async () => {
@@ -113,6 +129,17 @@ describe("#63 Taleplerim opens on the term with the person's classes", () => {
     expect(screen.queryByTestId("wish-open")).toBeNull();
     expect(screen.getByTestId("mine-term")).toBeInTheDocument();
     await waitFor(() => expect(calls.map((c) => c.term)).toEqual([2, 4]));
+  });
+
+  it("R18 ACA-002: the chosen term is in the address, and Back shows the one before it", async () => {
+    await mount(true);
+    await screen.findByTestId("mine-table");
+    await userEvent.click(screen.getByTestId("mine-term-4"));
+    expect(window.location.search).toBe("?term=4");
+    await screen.findByTestId("mine-empty-term");
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.getByTestId("mine-term-2")).toHaveAttribute("aria-checked", "true"));
+    expect(await screen.findByTestId("mine-table")).toHaveTextContent("PSY 277");
   });
 
   it("without the backend fields the default comes from the person's own history and today's classes", async () => {

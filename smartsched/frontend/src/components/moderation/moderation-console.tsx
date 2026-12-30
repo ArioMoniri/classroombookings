@@ -584,10 +584,15 @@ export function MyRequests() {
   const history = useHistory(needFallback ? (me.data?.instructor_id ?? null) : null);
   const week = useMyClassesWeek(null, Boolean(linked && me.data && me.data.default_term_id == null));
   const { options: termOptions, defaultId } = myTermChoices(me.data, history.data, week.data?.term_id);
-  // #266: a class found in the search opens the page on its term
+  // #266: a class found in the search opens the page on its term; the switch below writes it too
   const askedTerm = Number(useSearchParams().get("term")) || null;
-  const [pickedTerm, setPickedTerm] = useState<number | null>(askedTerm);
-  const chosenId = pickedTerm !== null && termOptions.some((o) => o.id === pickedTerm) ? pickedTerm : defaultId;
+  const chosenId = askedTerm !== null && termOptions.some((o) => o.id === askedTerm) ? askedTerm : defaultId;
+  // R18 ACA-002: the choice is a step in the history, so Back shows the term before it (Next follows native history)
+  const setPickedTerm = (id: number) => {
+    const p = new URLSearchParams(window.location.search);
+    p.set("term", String(id));
+    window.history.pushState(null, "", `${window.location.pathname}?${p.toString()}`);
+  };
   const term = termOptions.find((o) => o.id === chosenId) ?? (me.data?.current_term ? { id: me.data.current_term.id, code: me.data.current_term.code, name: me.data.current_term.name, hasClasses: false, pending: 0 } : null);
   // never wait for the fallback reads: the table follows the best term known now and re-points if history names a better one
   const termId = linked ? (term?.id ?? null) : null;
@@ -688,7 +693,7 @@ export function MyRequests() {
   // the page's shape stands there and everything takes its place at once
   // the wishes at the end of the page are asked for now, not once the placeholder is gone
   useMyPreferences(termId, termId !== null && me.data?.can_add_preference === true);
-  const firstLoad = me.isLoading || roomRequests.isLoading || (pickedTerm === null && termId !== null && q.isLoading);
+  const firstLoad = me.isLoading || roomRequests.isLoading || (askedTerm === null && termId !== null && q.isLoading);
   // P19-T2 "Tercih ekle": from the header (any of my classes) or from a class's row (that class preselected)
   const canWish = Boolean(me.data?.can_add_preference) && items.length > 0;
   const [wishFor, setWishFor] = useState<number[] | null>(null);

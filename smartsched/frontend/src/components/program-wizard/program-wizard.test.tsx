@@ -32,6 +32,18 @@ function mount(ui: React.ReactNode) {
   return { go: (x: React.ReactNode) => view.rerender(wrap(x)) };
 }
 
+describe("R18 ADM-007 İleri on a phone", () => {
+  it("the page is at least as tall as the screen and the footer takes the rest, so a short step keeps it at the bottom", async () => {
+    vi.spyOn(draftsApi, "get").mockImplementation(async () => draft());
+    mount(<ProgramWizard draftId={7} />);
+    const bar = (await screen.findByTestId("wizard-next")).parentElement!;
+    expect(bar.className).toMatch(/max-lg:sticky.*max-lg:mt-auto/);
+    expect(bar.parentElement).toBe(screen.getByTestId("wizard-step"));
+    expect(screen.getByTestId("wizard-step").parentElement).toHaveClass("max-lg:flex-1");
+    expect(screen.getByTestId("program-wizard").className).toContain("max-lg:min-h-[calc(100dvh-");
+  });
+});
+
 describe("opening a programme draft (#141)", () => {
   beforeEach(() => {
     nav.push.mockReset();

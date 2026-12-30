@@ -24,6 +24,7 @@ from app.services import bookings as booking_svc
 from app.services import calendar_classes as cc
 from app.services import closed_days
 from app.services.bookings_calendar import TermInfo, term_info
+from app.services.term_weeks import EXAM_TERM_KINDS
 
 router = APIRouter(prefix="/me", tags=["my-classes"])
 
@@ -83,21 +84,28 @@ async def my_classes_week(
 async def _term_frame(db: Any, monday: date) -> dict[str, Any]:
     """What the terms with a published timetable say about the week of ``monday``: its closed days, the span of weeks
     worth paging through (one week past either end says that the term is over or has not begun) and, for a week no
-    published term covers, which term ended last or starts next."""
+    published term covers, which term ended last or starts next. A term that exists without a published timetable
+    names itself (R18 ACA-005), and one after the published terms can be paged to."""
     week = timedelta(days=7)
     q = select(ScheduleRun.term_id).where(ScheduleRun.is_active.is_(True), ScheduleRun.kind != "EXAM").distinct()
+    published = set((await db.execute(q)).scalars())
     infos: list[TermInfo] = []
-    for tid in (await db.execute(q)).scalars():
-        term = await db.get(Term, tid)
-        info = await term_info(db, term) if term is not None else None
+    waiting: list[TermInfo] = []
+    for term in (await db.execute(select(Term).order_by(Term.id))).scalars().all():
+        if term.id not in published and (term.kind or "").upper() in EXAM_TERM_KINDS:
+            continue
+        info = await term_info(db, term)
         if info is not None:
-            infos.append(info)
+            (infos if term.id in published else waiting).append(info)
     if not infos:
         return {}
     first, last = min(i.start for i in infos), max(i.end for i in infos)
+    ahead = max((i.end for i in waiting), default=last)
     out: dict[str, Any] = {
         "min_week": (first - timedelta(days=first.weekday()) - week).isoformat(),
-        "max_week": (last - timedelta(days=last.weekday()) + week).isoformat(),
+        "max_week": max(
+            last - timedelta(days=last.weekday()) + week, ahead - timedelta(days=ahead.weekday())
+        ).isoformat(),
     }
     sunday = monday + timedelta(days=6)
     here = [i for i in infos if i.start <= sunday and i.end >= monday]
@@ -108,8 +116,11 @@ async def _term_frame(db: Any, monday: date) -> dict[str, Any]:
                 days.setdefault(d, "" if closed_days.is_generic(name) else name)
     out["holidays"] = [{"date": d.isoformat(), "name": name} for d, name in sorted(days.items())]
     if not here:
+        blank = next((i for i in waiting if i.start <= sunday and i.end >= monday), None)
         ended = max((i for i in infos if i.end < monday), key=lambda i: i.end, default=None)
-        if ended is not None:
+        if blank is not None:
+            out["outside"] = {"state": "unpublished", "term": blank.term.name, "date": blank.start.isoformat()}
+        elif ended is not None:
             out["outside"] = {"state": "ended", "term": ended.term.name, "date": ended.end.isoformat()}
         else:
             nxt = min(infos, key=lambda i: i.start)

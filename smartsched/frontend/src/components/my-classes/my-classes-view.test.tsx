@@ -284,6 +284,14 @@ describe("Derslerim · holidays and the ends of the term", () => {
     spy.mockRestore();
   });
 
+  it("R18 ACA-005: a week of a term that has no timetable yet says so, and Next is open", async () => {
+    params.date = "2027-02-08";
+    const spy = await mount({ ...week([], "2027-02-08"), min_week: "2026-09-14", max_week: "2027-05-31", outside: { state: "unpublished", term: "Bahar 2027", date: "2027-02-08" } });
+    expect(await screen.findByTestId("my-classes-empty")).toHaveTextContent("Bahar 2027 ders programı henüz yayımlanmadı. Dönemin başlangıcı: 8 Şubat 2027.");
+    expect(screen.getByTestId("my-classes-next")).not.toHaveAttribute("aria-disabled", "true");
+    spy.mockRestore();
+  });
+
   it("ACA-002: past the end it says that the term is over, and Next stops there", async () => {
     params.date = "2027-06-07";
     replace.mockClear();
