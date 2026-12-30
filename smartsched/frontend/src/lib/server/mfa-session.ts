@@ -10,9 +10,20 @@ import { AUTH_COOKIE, COOKIE_MAX_AGE, backendBaseUrl } from "./config";
 
 type Json = Record<string, unknown>;
 
-export async function me(token: string): Promise<unknown> {
+/** The person's own browser and address. The backend records a session at the token's first use and labels its device
+ *  from that request; without these the row says "node", this server's own client. Believed no more than on any other
+ *  proxied call (security_http.client_address). */
+const CLIENT_HEADERS = ["user-agent", "x-forwarded-for", "x-real-ip"] as const;
+
+/** The account behind a fresh token: the token's first use, so it goes out as the browser of `from`. */
+export async function me(token: string, from: Headers): Promise<unknown> {
+  const headers: Record<string, string> = { authorization: `Bearer ${token}`, accept: "application/json" };
+  for (const name of CLIENT_HEADERS) {
+    const v = from.get(name);
+    if (v) headers[name] = v;
+  }
   try {
-    const r = await fetch(`${backendBaseUrl()}/api/v1/auth/me`, { headers: { authorization: `Bearer ${token}`, accept: "application/json" }, cache: "no-store" });
+    const r = await fetch(`${backendBaseUrl()}/api/v1/auth/me`, { headers, cache: "no-store" });
     return r.ok ? await r.json() : null;
   } catch {
     return null;
@@ -32,13 +43,13 @@ export function clearCookies(res: NextResponse, secure: boolean, ...names: strin
 }
 
 /** A TokenOut-shaped answer → the page's answer + cookies (session, second step or enrolment). */
-export async function settle(answer: TokenAnswer, ctx: { masked: string | null; next: string | null; secure: boolean }, extra: Json = {}): Promise<NextResponse> {
+export async function settle(answer: TokenAnswer, ctx: { masked: string | null; next: string | null; secure: boolean; from: Headers }, extra: Json = {}): Promise<NextResponse> {
   const out = classifyToken(answer);
   const { secure } = ctx;
   if (out.kind === "session") {
     const res = NextResponse.json({
       status: "signed_in",
-      user: await me(out.token),
+      user: await me(out.token, ctx.from),
       password_change_required: out.mustChangePassword,
       setup_due: out.setupDue || undefined,
       grace_until: out.graceUntil,
