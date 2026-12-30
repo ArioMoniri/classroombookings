@@ -1,12 +1,12 @@
 "use client";
 
-import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlertTriangle, MoreHorizontal, Search, SlidersHorizontal, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { NativeSelect } from "@/components/common/native-select";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -31,6 +31,7 @@ import { BulkEdit } from "./bulk-edit";
 import { isPlacementPin } from "./studio-reducer";
 import { EMPTY_FILTERS, QUICK_FILTERS, activeFilterCount, filterClasses, filterOptions, quickCounts, type ClassFilters, type QuickFilter } from "./class-filters";
 import { ConfirmDialog } from "./confirm-dialog";
+import { focusSoon } from "./focus-after";
 import { plainRuleText } from "./rule-helpers";
 import { useStudio } from "./studio-context";
 import { useClassEdit } from "./use-class-edit";
@@ -68,6 +69,15 @@ const NO_NEEDS: RoomNeed[] = [];
  *  editors write course meetings, whose ids are other rows. */
 const COURSE_ONLY = new Set(["year", "dayTime", "weeks", "students", "mode", "rooms", "changed"]);
 const EXAM_ONLY = new Set(["examDate", "examTime", "examStudents", "roomsNeeded", "venue"]);
+
+/**
+ * A column's header or cell as elements. Called as a plain function, not through `flexRender`: that renders the function
+ * as a component, and the columns below are new functions whenever a row, a pin or the selection changes, so every cell
+ * was unmounted and mounted again and the focused control with it (#74).
+ */
+function drawn<P extends object>(def: string | ((props: P) => ReactNode) | undefined, props: P): ReactNode {
+  return typeof def === "function" ? def(props) : def;
+}
 
 /** "⋯" of one class: the actions that have no cell of their own. */
 function RowMenu({ row, onMakeRule, onRevert }: { row: ClassRow; onMakeRule: () => void; onRevert: () => void }) {
@@ -314,7 +324,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
       {
         id: "pin",
         header: () => t("studio.classes.col.pin"),
-        cell: ({ row }) => <PinCell row={row.original} pin={placedByEvent.get(row.original.id)} unlocked={unlockedIds.has(row.original.id)} roomCode={sentence.roomCode} rooms={rooms} onPin={pin} onUnpin={() => unpin(row.original.id)} open={pinOpen === row.original.id ? true : undefined} onOpenChange={(o) => setPinOpen(o ? row.original.id : null)} />,
+        cell: ({ row }) => <PinCell row={row.original} pin={placedByEvent.get(row.original.id)} unlocked={unlockedIds.has(row.original.id)} roomCode={sentence.roomCode} rooms={rooms} onPin={pin} onUnpin={() => unpin(row.original.id)} open={pinOpen === row.original.id} onOpenChange={(o) => setPinOpen(o ? row.original.id : null)} />,
         size: 110,
       },
       {
@@ -608,7 +618,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
                 <tr key={hg.id}>
                   {hg.headers.map((h, i) => (
                     <th key={h.id} scope="col" className={cn("border-b bg-background px-2 py-2 text-left text-xs font-medium whitespace-nowrap text-label-2", i < 3 && "xl:sticky xl:z-[3]", i === 0 && "xl:left-0", i === 1 && "xl:left-9", i === 2 && "xl:left-[100px]")}>
-                      {flexRender(h.column.columnDef.header, h.getContext())}
+                      {drawn(h.column.columnDef.header, h.getContext())}
                     </th>
                   ))}
                 </tr>
@@ -642,7 +652,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
                   >
                     {row.getVisibleCells().map((cell, i) => (
                       <td key={cell.id} className={cn("h-11 border-b px-2 py-1 align-middle", i < 3 && "xl:sticky xl:z-[1] xl:bg-background", i === 0 && "xl:left-0", i === 1 && "xl:left-9", i === 2 && "xl:left-[100px]")}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {drawn(cell.column.columnDef.cell, cell.getContext())}
                       </td>
                     ))}
                   </tr>
@@ -714,7 +724,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
       <Sheet open={changesOpen} onOpenChange={setChangesOpen}>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl" data-testid="changes-sheet">
           <SheetHeader>
-            <SheetTitle>{t("studio.classes.reviewChanges")}</SheetTitle>
+            <SheetTitle id="changes-title" tabIndex={-1} className="rounded-sm outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">{t("studio.classes.reviewChanges")}</SheetTitle>
             <SheetDescription>{t("studio.classes.changesHelp")}</SheetDescription>
           </SheetHeader>
           <div className="px-4 pb-4">
@@ -739,7 +749,22 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
                       <td className="py-1.5 text-xs text-label-2 line-through">{fmt(c.imported)}</td>
                       <td className="py-1.5 text-xs">{fmt(c.current)}</td>
                       <td className="py-1.5 text-right">
-                        <Button size="xs" variant="outline" onClick={() => void edits.revert(r, [c.field])}>
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          onClick={(e) => {
+                            // the line leaves once the server has put the value back: the next line's button takes the focus, else the title
+                            const line = e.currentTarget.closest("tr");
+                            const next = (line?.nextElementSibling ?? line?.previousElementSibling)?.querySelector("button") ?? null;
+                            // the sheet takes the focus itself when the button goes: that is no place the user chose
+                            const sheet = e.currentTarget.closest('[data-testid="changes-sheet"]');
+                            void edits.revert(r, [c.field]).then(() => {
+                              const now = document.activeElement;
+                              if (now === sheet || now === document.body || line?.contains(now)) focusSoon(next, "changes-title", sheet);
+                            });
+                          }}
+                          data-testid="change-revert"
+                        >
                           {t("studio.classes.revert")}
                         </Button>
                       </td>
@@ -749,7 +774,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
               </tbody>
             </table>
             {changedRows.length ? (
-              <Button className="mt-3" variant="destructive" size="sm" onClick={() => setConfirmRevertAll(true)}>
+              <Button id="changes-revert-all" className="mt-3" variant="destructive" size="sm" onClick={() => setConfirmRevertAll(true)}>
                 {t("studio.classes.revertAll")}
               </Button>
             ) : (
@@ -758,7 +783,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
           </div>
         </SheetContent>
       </Sheet>
-      <ConfirmDialog open={confirmRevertAll} onOpenChange={setConfirmRevertAll} title={t("studio.classes.revertAll")} description={t("studio.classes.revertAllConfirm", { n: changedRows.length })} confirmLabel={t("studio.classes.revertAll")} destructive onConfirm={() => void edits.revertAll(changedRows)} />
+      <ConfirmDialog open={confirmRevertAll} onOpenChange={setConfirmRevertAll} title={t("studio.classes.revertAll")} description={t("studio.classes.revertAllConfirm", { n: changedRows.length })} confirmLabel={t("studio.classes.revertAll")} destructive onConfirm={() => void edits.revertAll(changedRows).then(() => focusSoon(null, "changes-title", document.querySelector('[data-testid="changes-sheet"]')))} />
     </div>
   );
 }
