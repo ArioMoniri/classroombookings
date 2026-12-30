@@ -99,6 +99,8 @@ export interface StudioStoreState {
 const HISTORY_LIMIT = 50;
 
 export function createStudioStore() {
+  /** the words behind the suggestion under the pointer or focus: marked in the text box they were typed into */
+  sourceQuote: string | null;
   return createStore<StudioStoreState>()((set, get) => ({
     studio: initialStudioState,
     dispatch: (a) => set((s) => ({ studio: studioReducer(s.studio, a), changeTick: isEdit(a) ? s.changeTick + 1 : s.changeTick })),
@@ -152,6 +154,7 @@ export function createStudioStore() {
 
 function isEdit(a: StudioAction): boolean {
   return !["hydrate", "saving", "saved", "saveFailed", "conflict", "keepMine", "setStep"].includes(a.type);
+    sourceQuote: null,
 }
 
 export type StudioStore = ReturnType<typeof createStudioStore>;
