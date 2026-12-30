@@ -85,7 +85,7 @@ def http_client(**_kw: Any) -> httpx.AsyncClient:
     tests replace this function."""
     from app.services import webhooks
 
-    return webhooks.http_client()
+    return webhooks.public_client()
 
 
 def bridge_client(**_kw: Any) -> httpx.AsyncClient:
