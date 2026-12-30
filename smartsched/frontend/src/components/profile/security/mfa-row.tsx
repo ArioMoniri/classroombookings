@@ -9,6 +9,7 @@
 import { ChevronDown, ShieldCheck, ShieldOff } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { focusAfter } from "@/components/bookings/focus-after";
 import { OtpInput } from "@/components/auth/otp-input";
 import { BusyButton } from "@/components/ui/busy-label";
 import { Button } from "@/components/ui/button";
@@ -123,6 +124,8 @@ export function MfaRow({ status, org, onChanged }: { status: MfaStatus; org?: st
       setOff(false);
       setOffCode("");
       toast.success(t("auth.setup.offDone"));
+      // "Yönet", which opened this, goes when nothing is left to manage: "Aç" is in its place (#304)
+      focusAfter(['[data-testid="mfa-turn-on"]', '[data-testid="mfa-manage"]']);
       onChanged();
     } catch (err) {
       if (err instanceof ReauthCancelled) return;

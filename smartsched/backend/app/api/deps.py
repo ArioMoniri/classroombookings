@@ -55,6 +55,7 @@ async def get_current_user(
     from app.services import sessions as user_sessions  # AU-15: a revoked session answers 401 at once
 
     await user_sessions.check(request, payload, user)
+    request.state.token_payload = payload  # when this session ends (GET /auth/me), what a password change continues
     if (
         user.force_password_reset
         and user.auth_source != "ldap"

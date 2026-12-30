@@ -96,6 +96,69 @@ def test_the_scan_sees_a_new_english_refusal():
     assert error_texts.turkish("the cat is asleep") is None
 
 
+#: an English sentence may name a Turkish term ("Evening (İÖ) programmes stay in the listed buildings")
+ENGLISH = re.compile(r"\b(the|is|are|not|and|of|to|in|with|must|cannot|requires)\b", re.I)
+
+
+def _turkish(node: ast.AST | None) -> list[str]:
+    return [t for t in _texts(node) if TURKISH.search(t) and not ENGLISH.search(t)]
+
+
+def _one_language(tree: ast.AST) -> list[tuple[int, str]]:
+    """Sentences an English page would show in Turkish (#301): a Turkish text without its English one, or Turkish in the
+    English one's place."""
+    out: list[tuple[int, str]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            keys = _keys(node)
+            spread = any(k is None for k in node.keys)  # ``{**refusal, ...}`` may carry the rest
+            english = {"message_en", "en"} & set(keys)
+            if "message_tr" in keys and not (english or "message" in keys or spread):
+                out.append((node.lineno, "message_tr without message_en"))
+            for k in english:
+                out += [(node.lineno, t) for t in _turkish(keys[k])]
+            if "message" in keys and not (english or spread):
+                out += [(node.lineno, t) for t in _turkish(keys["message"])]
+        elif isinstance(node, ast.Call) and getattr(node.func, "id", "") == "HTTPException":
+            detail = (
+                node.args[1]
+                if len(node.args) > 1
+                else next((k.value for k in node.keywords if k.arg == "detail"), None)
+            )
+            out += [(node.lineno, t) for t in _turkish(detail)]
+    return out
+
+
+#: where ``message_tr`` is added to a refusal that already says it in English
+ADDS_TURKISH = {"core/error_texts.py", "main.py"}
+
+
+def test_no_answer_has_a_turkish_sentence_only():
+    found = [
+        f"{path.relative_to(APP)}:{line} {text}"
+        for path in sorted(APP.rglob("*.py"))
+        for line, text in _one_language(ast.parse(path.read_text(encoding="utf-8")))
+        if str(path.relative_to(APP)) not in ADDS_TURKISH
+    ]
+    assert not found, "\n".join(found)
+
+
+def test_the_scan_sees_a_turkish_sentence_only():
+    bad = """
+raise HTTPException(409, "Bu tarih hiçbir dönemin içinde değil")
+raise HTTPException(409, {"code": "x", "message_tr": "Kapalı"})
+a = {"kind": "capacity", "message": f"{n} öğrenci sığmaz"}
+b = {"message_en": "Tatil günü", "message_tr": "Tatil günü"}
+"""
+    good = """
+raise HTTPException(409, "no term covers this day")
+c = {"message": "closed", "message_tr": "Kapalı"}
+d = {"message": "Tatil günü", "message_tr": "Tatil günü", "message_en": "Holiday"}
+"""
+    assert len(_one_language(ast.parse(bad))) == 4
+    assert not _one_language(ast.parse(good))
+
+
 def test_templates_fill_their_values_and_are_turkish():
     assert error_texts.turkish("a role named Danışman already exists") == "Danışman adlı bir rol zaten var."
     assert error_texts.turkish("file too large (max 20 MiB)") == "Dosya çok büyük (en çok 20 MB)."

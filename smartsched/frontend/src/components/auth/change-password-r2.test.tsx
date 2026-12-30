@@ -16,9 +16,54 @@ const changePassword = vi.fn(async () => ({ ok: true, signedOut: false }));
 vi.mock("@/lib/api/shell-extra", async (importOriginal) => ({ ...(await importOriginal<object>()), changePassword: (...a: unknown[]) => changePassword(...(a as [])) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+const signOut = vi.fn(async () => undefined);
+vi.mock("@/components/shell/use-sign-out", () => ({ useSignOut: () => signOut }));
+
 import { ChangePasswordForm } from "./change-password-form";
 import { mustChangePassword } from "@/components/shell/app-shell";
 import { I18nProvider } from "@/lib/i18n/provider";
+
+const show = (locale: "tr" | "en" = "tr") =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <I18nProvider initialLocale={locale}>
+        <ChangePasswordForm />
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+
+it("#307: the page has a way out in both languages", async () => {
+  const user = userEvent.setup();
+  const v = show();
+  await user.click(screen.getByRole("button", { name: "Çıkış yap" }));
+  expect(signOut).toHaveBeenCalledTimes(1);
+  v.unmount();
+  show("en");
+  expect(screen.getByTestId("change-password-sign-out")).toHaveTextContent("Log out");
+});
+
+it("#307: offline it says so and stays", async () => {
+  signOut.mockRejectedValueOnce(new TypeError("offline"));
+  show();
+  await userEvent.setup().click(screen.getByTestId("change-password-sign-out"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Sunucuya ulaşılamıyor");
+});
+
+it("#298: without a session for this device the sign-in page says that the password has changed", async () => {
+  changePassword.mockResolvedValueOnce({ ok: true, signedOut: true });
+  router.replace.mockReset();
+  const real = window.location;
+  const assign = vi.fn();
+  Object.defineProperty(window, "location", { configurable: true, value: { ...real, assign } });
+  const user = userEvent.setup();
+  show();
+  await user.type(document.getElementById("new")!, "Flow-2026!pw");
+  await user.type(document.getElementById("again")!, "Flow-2026!pw");
+  await user.click(screen.getByRole("button", { name: /Kaydet/ }));
+  await waitFor(() => expect(assign).toHaveBeenCalledWith("/login?next=%2Fmy-bookings&reason=password"));
+  expect(router.replace).not.toHaveBeenCalled();
+  Object.defineProperty(window, "location", { configurable: true, value: real });
+});
 
 describe("T-R2-03: forced password change leaves the page", () => {
   it("marks the cached /me as settled (force_password_reset false) before router.replace(next)", async () => {
