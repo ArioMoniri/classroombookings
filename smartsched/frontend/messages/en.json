@@ -4989,7 +4989,7 @@
       "allows": {
         "sms": "Switching it on lets you link your phone number and get notifications by SMS or WhatsApp.",
         "photo": "Switching it on lets your profile photo be stored with your account.",
-        "calendar_sync": "Switching it on lets you share your bookings (title, room, date and time) with the calendar you choose, by a private link or through Google / Microsoft.",
+        "calendar_sync": "Switching it on lets you share your bookings (the booking's note, room, department, date and time) with the calendar you choose, by a private link or through Google / Microsoft.",
         "voice": "Switching it on lets you write with the microphone: your voice is sent to the voice service your administrators chose to be transcribed; no recording is kept."
       },
       "smsTitle": "Withdraw the SMS / WhatsApp consent?",

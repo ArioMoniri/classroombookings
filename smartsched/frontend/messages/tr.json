@@ -4988,7 +4988,7 @@
       "allows": {
         "sms": "Açtığınızda telefon numaranızı bağlayabilir, bildirimleri SMS ya da WhatsApp ile alabilirsiniz.",
         "photo": "Açtığınızda profil fotoğrafınız hesabınızda saklanabilir.",
-        "calendar_sync": "Açtığınızda rezervasyonlarınızı (başlık, derslik, tarih ve saat) özel bir bağlantıyla ya da Google / Microsoft üzerinden seçtiğiniz takvimle paylaşabilirsiniz.",
+        "calendar_sync": "Açtığınızda rezervasyonlarınızı (rezervasyonun notu, derslik, bölüm, tarih ve saat) özel bir bağlantıyla ya da Google / Microsoft üzerinden seçtiğiniz takvimle paylaşabilirsiniz.",
         "voice": "Açtığınızda mikrofonla yazabilirsiniz: sesiniz yazıya dökülmek için yöneticilerin seçtiği ses hizmetine gönderilir, ses kaydı saklanmaz."
       },
       "smsTitle": "SMS / WhatsApp rızası geri alınsın mı?",
