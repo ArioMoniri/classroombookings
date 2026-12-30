@@ -118,6 +118,10 @@ export const ShortfallCell = z.object({
   supply: z.number().default(0),
   load_pct: num.optional(),
   shortfall: z.number().default(0),
+  /** the class size from which the rooms run short, with the requests and rooms of that size and up */
+  threshold_seats: num.optional(),
+  demand_at_threshold: num.optional(),
+  supply_at_threshold: num.optional(),
   p_shortfall: num.optional(),
   competing: z.array(z.string()).catch([]).default([]),
 });

@@ -41,7 +41,7 @@ describe("ForecastView", () => {
         ],
       }),
     );
-    vi.spyOn(adaptiveApi, "shortfall").mockResolvedValue({ method: "requests", confidence: "high", no_fit: 0, cells: [{ day: 3, period: 4, group: "PC", demand: 6, supply: 4, shortfall: 2, competing: [] }] });
+    vi.spyOn(adaptiveApi, "shortfall").mockResolvedValue({ method: "requests", confidence: "high", no_fit: 0, cells: [{ day: 3, period: 4, group: "PC", demand: 42, supply: 56, shortfall: 2, threshold_seats: 60, demand_at_threshold: 6, supply_at_threshold: 4, competing: [] }] });
     wrap(<ForecastView />);
     const cells = await screen.findAllByTestId("forecast-cell");
     expect(cells[0]).toHaveTextContent("A Blok");
@@ -50,7 +50,7 @@ describe("ForecastView", () => {
     expect(within(cells[1]!).queryByTestId("range-text")).toBeNull();
     expect(within(cells[1]!).queryByTestId("low-confidence")).toBeNull();
     expect(screen.getByTestId("confidence-note")).toHaveTextContent("Düşük güven: aralık");
-    expect(await screen.findByTestId("shortfall-list")).toHaveTextContent("Çarşamba 4. ders · PC: 6 talep, 4 uygun derslik (2 eksik)");
+    expect(await screen.findByTestId("shortfall-list")).toHaveTextContent("Çarşamba 4. ders · PC: 60 kişi ve üstü 6 talep, 4 uygun derslik (2 eksik)");
   });
 
   it("an empty install reads the needs sentence", async () => {
@@ -105,7 +105,7 @@ describe("PeaksView", () => {
     const c = { day: 3, period: 4, group: "A", value: 92, lo80: 85, hi80: 97, n_weeks: 12, rooms: 20, peak: true, label: { tr: "Çarşamba 4. ders", en: "Wednesday period 4" } };
     vi.spyOn(adaptiveApi, "peaks").mockResolvedValue(peaks({ cells: [c], peaks: [c], period_profile: [{ period: 4, value: 80 }, { period: 5, value: 60 }, { period: 6, value: 40 }] }));
     wrap(<PeaksView />);
-    expect(await screen.findByTestId("peaks-summary")).toHaveTextContent("En yoğun saat Çarşamba 4. ders (A, dersliklerin %92'si dolu)");
+    expect(await screen.findByTestId("peaks-summary")).toHaveTextContent("En yoğun saat Çarşamba 4. ders (A, doluluk %92)");
     const row = screen.getByTestId("peak-row");
     expect(row).toHaveTextContent("%80 aralık %85–%97");
     expect(within(row).queryByTestId("low-confidence")).toBeNull();
