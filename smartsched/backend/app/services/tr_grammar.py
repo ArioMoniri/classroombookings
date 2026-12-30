@@ -7,6 +7,8 @@ in letters follow their last vowel (``LAB`` -> 'a); a final vowel takes the buff
 
 from __future__ import annotations
 
+import re
+
 _UNITS = {
     "1": "bir",
     "2": "iki",
@@ -115,3 +117,32 @@ def pct(value: float, lang: str = "tr", digits: int | None = None) -> str:
 
 
 __all__ = ["dative", "pct", "week_list"]
+
+
+#: "dersler" -> "sınavlar": every ending the run's sentences use, with the vowels of "sınav"
+_EXAM_TR = {
+    "": "",
+    "i": "ı",
+    "e": "a",
+    "in": "ın",
+    "inde": "ında",
+    "ler": "lar",
+    "leri": "ları",
+    "lere": "lara",
+    "lerin": "ların",
+}
+#: "ders" as a class: never a period ("ders saati", "3.-4. ders"), a timetable ("ders programı") or a room ("derslik")
+_CLASS_TR = re.compile(r"(?<!\d\. )\b([Dd])ers(lerin|leri|lere|ler|inde|in|i|e|)\b(?! (?:saat|program))")
+_CLASS_EN = re.compile(r"\b(?:([Aa]) )?([Cc])lass(es)?\b")
+
+
+def exam_words(text: dict[str, str]) -> dict[str, str]:
+    """A sentence about classes for a run of exams: "604/609 ders yerleşti" -> "604/609 sınav yerleşti" (FL-R14)."""
+    return {
+        **text,
+        "tr": _CLASS_TR.sub(lambda m: ("S" if m[1] == "D" else "s") + "ınav" + _EXAM_TR[m[2]], text["tr"]),
+        "en": _CLASS_EN.sub(
+            lambda m: (f"{m[1]}n " if m[1] else "") + ("E" if m[2] == "C" else "e") + "xam" + ("s" if m[3] else ""),
+            text["en"],
+        ),
+    }

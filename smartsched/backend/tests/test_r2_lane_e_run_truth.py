@@ -56,6 +56,7 @@ class _Run:
     """The fields ``run_truth.build`` reads (no DB)."""
 
     def __init__(self, stats: dict[str, Any]) -> None:
+        self.kind = "COURSE"
         self.status = "FEASIBLE_PARTIAL"
         self.stats = stats
         self.hard_score = 100

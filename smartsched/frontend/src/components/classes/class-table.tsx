@@ -24,6 +24,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { dayName, formatDate, periodRangeLabel, usePeriodGridVersion } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { aggregate, groupKey, type Density } from "./classes-model";
+import { noteIn } from "./notes-reading";
 import { BareButton } from "@/components/shell/bare-button";
 
 export const ROW_H: Record<Density, number> = { compact: 32, standard: 44, comfortable: 56 };
@@ -560,7 +561,7 @@ function ClassTableImpl(p: ClassTableProps) {
       case "source":
         return <span className="truncate type-footnote text-label-2 tabular-nums">{r.provenance.file_name ? `${r.provenance.file_name.replace(/\.xlsx?$/i, "").slice(-14)} · ` : ""}{r.provenance.row ? `${lang === "tr" ? "satır" : "row"} ${r.provenance.row}` : "—"}</span>;
       case "notes":
-        return r.req.notes ? <span className="truncate type-footnote text-label-2" title={r.req.notes}>{r.req.notes}</span> : dash;
+        return r.req.notes ? <span className="truncate type-footnote text-label-2" title={noteIn(r.req.notes, lang)}>{noteIn(r.req.notes, lang)}</span> : dash;
       default:
         return null;
     }

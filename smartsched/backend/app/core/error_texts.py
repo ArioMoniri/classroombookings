@@ -318,6 +318,7 @@ TR: dict[str, str] = {
     "the class needs a PC room and {} is not one": "Ders bilgisayarlı derslik istiyor; {0} bilgisayarlı değil.",
     "unsupported action {}": "Bu düzeltme desteklenmiyor.",
     "unsupported fix type {}": "Bu düzeltme desteklenmiyor.",
+    "The university sets the day and hour of an exam; only its room can be changed here.": "Sınavın gününü ve saatini üniversite belirler; buradan yalnız dersliği değiştirilebilir.",
     "{} is a medicine (TIP) room and the class did not ask for one": "{0} bir tıp dersliği; bu ders tıp dersliği istemiyor.",
     "{} seat{} {} {}students but the class has {}; choose a room set with at least {} seats": "Derslik {4} öğrenciye yetmiyor; en az {5} koltuklu derslik seçin.",
     "fix could not be applied: {}": "Düzeltme uygulanamadı.",
