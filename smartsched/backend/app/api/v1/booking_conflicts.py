@@ -5,6 +5,7 @@
 * ``GET  /bookings/conflicts/mine`` -- the caller's displaced bookings with a suggested room;
 * ``POST /bookings/conflicts/mine/accept`` -- ``{conflict_id, room_id}``: move it there (or ask for that room);
 
+* ``GET  /bookings/conflicts/closed-days`` -- the coming bookings that fall on a holiday or in a closed week;
 * ``GET  /bookings/conflicts/summary`` -- open conflicts per published run (the banner);
 * ``GET  /bookings/conflicts/{run_id}/plan`` -- conflicts grouped by series with ranked options;
 * ``POST /bookings/conflicts/{run_id}/apply`` -- ``{items: [{conflict_id, action, option_id?, scope, reason?}],
@@ -23,6 +24,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import DB, CurrentAccess, Planner
 from app.importers import normalize as n
 from app.services import booking_conflicts as svc
+from app.services import closed_days
 from app.services.bookings import BookingError
 
 router = APIRouter(prefix="/bookings/conflicts", tags=["bookings"])
@@ -48,6 +50,13 @@ def _err(exc: svc.ConflictError) -> HTTPException:
 @router.get("/summary")
 async def conflicts_summary(db: DB, _: Planner) -> dict[str, Any]:
     return await svc.summary(db)
+
+
+@router.get("/closed-days")
+async def conflicts_closed_days(db: DB, _: Planner, access: CurrentAccess) -> dict[str, Any]:
+    """ADM-001: the coming bookings on a holiday or in a closed week, read live (no published run needed). They stand
+    until somebody moves or cancels them."""
+    return await closed_days.closed_bookings(db, access)
 
 
 class AcceptIn(BaseModel):

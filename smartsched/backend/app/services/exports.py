@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import csv
 import io
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -22,7 +23,7 @@ from app.importers.normalize import PERIODS
 from app.importers.weekly_grid import LEGEND_SHEET, UNPLACED_SHEET
 from app.models import Assignment, Room, ScheduleRun, Term, Week
 from app.services.bookings_i18n import MONTHS
-from app.services.calendar import date_for, day_label, period_times
+from app.services.calendar import date_for, day_label, period_times, week_index_for_date
 from app.services.grid import assignment_labels, build_grid, grid_source
 
 
@@ -109,7 +110,7 @@ async def export_crbs(session: AsyncSession, run: ScheduleRun) -> str:
     one row per class meeting date (holidays skipped), the room's CRBS name, the term's booking period (or
     ``P7-P9`` for a span, timed from its first and last period), the session and timetable week. Weekly classes
     are ``Recurring`` with the assignment id as the recurring id. No person data: user columns stay empty."""
-    from app.models import BookingPeriod, BookingSchedule, Holiday, RoomGroup, TermDate, TimetableWeek, Week
+    from app.models import BookingPeriod, BookingSchedule, RoomGroup, TermDate, TimetableWeek, Week
     from app.services.bookings_calendar import term_info
     from app.services.bookings_export import CSV_COLUMNS, WEEKDAYS_EN
 
@@ -126,12 +127,7 @@ async def export_crbs(session: AsyncSession, run: ScheduleRun) -> str:
     exact = {(p.start_period, p.end_period): p for p in periods}
     starts = {p.start_period: p for p in periods}
     ends = {p.end_period: p for p in periods}
-    holidays: set[Any] = set()
-    for h in (await session.execute(select(Holiday).where(Holiday.term_id == term.id))).scalars():
-        d = h.date_start
-        while d <= (h.date_end or h.date_start):
-            holidays.add(d)
-            d += timedelta(days=1)
+    off = await _holiday_filter(session, run, term, weeks_rows)
     tw_of = {
         td.date: td.timetable_week_id
         for td in (await session.execute(select(TermDate).where(TermDate.term_id == term.id))).scalars()
@@ -169,7 +165,7 @@ async def export_crbs(session: AsyncSession, run: ScheduleRun) -> str:
                 t0, t1 = f"{first.time_start:%H:%M}", f"{last.time_end:%H:%M}"
         recurring = len(dates) > 1
         for d in sorted(dates):
-            if d in holidays:
+            if off(a.id, d):
                 continue
             for rid in [int(r) for r in a.room_ids or []]:
                 room = rooms.get(rid)
@@ -217,6 +213,24 @@ async def export_crbs(session: AsyncSession, run: ScheduleRun) -> str:
     return buf.getvalue()
 
 
+async def _holiday_filter(
+    session: AsyncSession, run: ScheduleRun, term: Term, weeks_rows: list[Week]
+) -> Callable[[int, date], bool]:
+    """``(assignment id, date) -> the class does not meet``: a holiday, unless an administrator put it there on
+    purpose. Exams stay."""
+    from app.services import closed_days
+
+    if run.kind == "EXAM":
+        return lambda _aid, _d: False
+    closed = await closed_days.closed_dates(session, term, weeks_rows)
+    forced = closed_days.forced_slots(run) if closed else set()
+
+    def off(aid: int, d: date) -> bool:
+        return d in closed and (aid, week_index_for_date(term, d, weeks_rows), d.isoweekday()) not in forced
+
+    return off
+
+
 def _ics_escape(s: str) -> str:
     return ics_text(s)  # RFC 5545 escaping, no CR/LF (review M8)
 
@@ -232,13 +246,15 @@ async def export_ics(session: AsyncSession, run: ScheduleRun) -> str:
     term = await session.get(Term, run.term_id)
     assert term is not None
     rows = await _rows(session, run)
+    weeks_rows = list((await session.execute(select(Week).where(Week.term_id == term.id))).scalars())
+    off = await _holiday_filter(session, run, term, weeks_rows)
     stamp = (run.finished_at or run.created_at or datetime.now(UTC).replace(tzinfo=None)).replace(microsecond=0)
     events: list[IcsEvent] = []
     for r in rows:
         weeks = r["_weeks"] or [1]
         for wk in weeks:
             d = date_for(term, wk, r["day"])
-            if d is None:
+            if d is None or off(int(r["assignment_id"]), d):
                 continue
             sp, ep = PERIODS[r["start_period"] - 1].start, PERIODS[r["end_period"] - 1].end
             start = datetime.combine(d, sp)

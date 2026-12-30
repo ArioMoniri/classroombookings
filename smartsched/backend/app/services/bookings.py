@@ -40,8 +40,8 @@ from app.models import (
 from app.models.base import utcnow
 from app.models.booking import BOOKED, CANCELLED, PENDING
 from app.models.catalog import Room
-from app.services import audit, booking_policies, settings_service
-from app.services.bookable import Bookable, Closed
+from app.services import audit, booking_policies, closed_days, settings_service
+from app.services.bookable import Bookable, Closed, calendar_label
 from app.services.bookings_calendar import (
     CalendarError,
     DateInfo,
@@ -52,6 +52,7 @@ from app.services.bookings_calendar import (
     default_term,
     period_for,
     recurring_dates,
+    recurring_gaps,
     resolve_term,
     term_info,
     usable_terms,
@@ -59,7 +60,7 @@ from app.services.bookings_calendar import (
 from app.services.bookings_collation import tr_sort_key
 from app.services.bookings_perms import Access, effective_limits
 from app.services.bookings_settings import get_value
-from app.services.calendar import date_for
+from app.services.calendar import date_for, week_index_for_date
 from app.services.events import publish_event
 from app.services.grid import assignment_weeks
 
@@ -145,6 +146,7 @@ class Held:
     series_id: int | None = None
     pending: bool = False  # a PENDING approval request (P1), not a booking yet
     codes: tuple[str, ...] = ()  # the course codes of a class, apart from ``label`` (which may name the section too)
+    closed: str | None = None  # the holiday a class does not meet on (only with ``with_closed``)
 
     def overlaps(self, start: int, end: int) -> bool:
         return self.start <= end and start <= self.end
@@ -167,10 +169,20 @@ Occ = dict[tuple[int, date], list[Held]]
 
 
 async def timetable_occupancy(
-    session: AsyncSession, room_ids: set[int] | None, d_from: date, d_to: date, *, day_by_day: bool = False
+    session: AsyncSession,
+    room_ids: set[int] | None,
+    d_from: date,
+    d_to: date,
+    *,
+    day_by_day: bool = False,
+    with_closed: bool = False,
 ) -> Occ:
     """Active-run assignments and blocks holding rooms between ``d_from`` and ``d_to``. ``day_by_day``: exactly what
-    one call per date gives (a term's rows only on dates of that term), for callers that ask about many dates."""
+    one call per date gives (a term's rows only on dates of that term), for callers that ask about many dates.
+
+    This is where a published class becomes dates, so this is where a holiday takes it off (ACA-001): no class meets
+    on a closed date of its term (:mod:`app.services.closed_days`), unless an administrator put it there on purpose.
+    Exams stay. ``with_closed`` keeps those classes, marked ``closed``, for a caller that numbers the meetings."""
     out: Occ = defaultdict(list)
     infos: list[TermInfo] = []
     for term in (await session.execute(select(Term))).scalars():
@@ -208,6 +220,9 @@ async def timetable_occupancy(
                 a.meeting_request_id for a in assignments if not a.label and not a.course_codes and a.meeting_request_id
             }
             named = await _request_labels(session, need) if need else {}
+            off = await closed_days.closed_dates(session, term, info.weeks) if assignments else {}
+            courses = {r.id for r in runs if r.kind != "EXAM"}
+            forced = set().union(*(closed_days.forced_slots(r) for r in runs)) if off else set()
             for a in assignments:
                 rooms = [int(r) for r in (a.room_ids or [])]
                 own = tuple(str(c) for c in a.course_codes or [])
@@ -227,6 +242,11 @@ async def timetable_occupancy(
                             dates.append(d)
                             d += timedelta(days=7)
                 for d in dates:
+                    closed = off.get(d) if a.run_id in courses else None
+                    if closed is not None and (a.id, week_index_for_date(term, d, info.weeks), a.day) in forced:
+                        closed = None
+                    if closed is not None and not with_closed:
+                        continue
                     for rid in rooms:
                         add(
                             Held(
@@ -239,6 +259,7 @@ async def timetable_occupancy(
                                 a.id,
                                 run_id=a.run_id,
                                 codes=codes,
+                                closed=closed,
                             )
                         )
         bq = select(Block).where(
@@ -356,8 +377,6 @@ UNPUBLISHED_EN = (
 def _run_covers(run: ScheduleRun, info: TermInfo, d_from: date, d_to: date) -> bool:
     """Does the active ``run`` hold the timetable of some date in ``d_from..d_to``? A TERM run does; a WEEK / MONTH
     run only for its weeks."""
-    from app.services.calendar import week_index_for_date
-
     if (run.horizon or "TERM") == "TERM":
         return True
     hp = run.horizon_params or {}
@@ -823,7 +842,10 @@ async def _open_date(session: AsyncSession, info: TermInfo, d: date) -> DateInfo
     if not di.open:
         reason = di.reason or "date_range"
         en, tr = {
-            "holiday": (f"{d:%d.%m.%Y} is a holiday ({di.holiday})", f"{d:%d.%m.%Y} tatil ({di.holiday})"),
+            "holiday": (
+                f"{d:%d.%m.%Y} is {closed_days.named(di.holiday, en=True)}",
+                f"{d:%d.%m.%Y} {closed_days.named(di.holiday)}",
+            ),
             "no_week": (f"{d:%d.%m.%Y} has no timetable week", f"{d:%d.%m.%Y} için ders haftası yok"),
             "date_range": (f"{d:%d.%m.%Y} is outside the term", f"{d:%d.%m.%Y} dönem dışında"),
         }[reason]
@@ -1092,6 +1114,7 @@ class RecurPlan:
     max_instances: int | None = None
     #: P1: the series needs approval (a PENDING request) when set
     need: Any = None
+    skipped: list[DateInfo] = field(default_factory=list)
 
 
 def _actions_for(access: Access, holders: list[Held], existing: Booking | None, room: Room) -> list[str]:
@@ -1136,6 +1159,7 @@ async def plan_recurring(session: AsyncSession, access: Access, body: RecurIn) -
         raise BookingError(422, "recurring_dates", f"end {end:%d.%m.%Y} is before start {start:%d.%m.%Y}")
     chosen = [d for d in dates if start <= d.date <= end]
     plan = RecurPlan(info, room, period, anchor, need=need)
+    plan.skipped = [x for x in await recurring_gaps(session, info, body.date) if start <= x.date <= end]
     if chosen:
         d0, d1 = chosen[0].date, chosen[-1].date
         bocc = await booking_occupancy(session, {room.id}, d0, d1)
@@ -1202,6 +1226,17 @@ def plan_out(plan: RecurPlan) -> dict[str, Any]:
         "weekday": plan.anchor.weekday,
         "timetable_week_id": plan.anchor.timetable_week_id,
         "instances": plan.instances,
+        # ADM-005: the dates of the series nothing can be booked on (a holiday, a closed week), with the reason
+        "skipped": [
+            {
+                "date": x.date.isoformat(),
+                "term_week": x.term_week,
+                "reason": x.reason,
+                "name": x.holiday,
+                "label": calendar_label(x.date, x.reason, x.holiday),
+            }
+            for x in plan.skipped
+        ],
         "bookable_count": plan.bookable,
         "max_instances": plan.max_instances,
         "exceeds_by": exceeds,

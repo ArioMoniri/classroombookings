@@ -37,6 +37,7 @@ from app.services import bookings_calendar as cal
 from app.services import bookings_export as export
 from app.services import (
     bookings_notify,  # noqa: F401  (registers the notification event handlers)
+    closed_days,
     room_faculty,
 )
 from app.services import rooms_features as features
@@ -691,9 +692,10 @@ async def mine(
     to: date | None = None,
     status: Literal["BOOKED", "CANCELLED", "ALL"] = "BOOKED",
 ) -> list[dict[str, Any]]:
-    return await svc.list_bookings(
+    rows = await svc.list_bookings(
         db, access, user_id=access.user_id, d_from=from_, d_to=to, status=None if status == "ALL" else status
     )
+    return await closed_days.mark(db, rows)
 
 
 @router.get("/dashboard")

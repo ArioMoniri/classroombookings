@@ -32,6 +32,7 @@ from app.models.catalog import Room
 from app.services.booking_policies import DAY_EN, DAY_TR, PolicyIndex, Violation, exam_exempt, exempt
 from app.services.bookings_calendar import DateInfo, TermInfo, applied_schedule, date_infos
 from app.services.bookings_perms import Access
+from app.services.closed_days import is_generic
 
 #: which rule names a closed day when several refuse it: the one about the day before the one about the hours
 RULE_FIRST = ("blackout", "exam_period", "min_notice", "max_advance", "quiet_hours")
@@ -58,7 +59,7 @@ class Closed:
 def calendar_label(d: date, reason: str | None, holiday: str | None = None) -> dict[str, str]:
     """Why a date is closed as far as the calendar goes, in Turkish and English ("Pazar rezervasyona kapalı")."""
     if reason == "holiday":
-        tail = f": {holiday}" if holiday else ""
+        tail = "" if is_generic(holiday) else f": {holiday}"
         return {"tr": f"Tatil{tail}", "en": f"Holiday{tail}"}
     if reason == "date_range":
         return {"tr": "Dönem dışında", "en": "Outside the term"}

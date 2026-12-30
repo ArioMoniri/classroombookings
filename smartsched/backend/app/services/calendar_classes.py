@@ -267,7 +267,7 @@ async def term_occurrences(
     session: AsyncSession, term: Term, run: ScheduleRun, *, d_from: date | None = None, d_to: date | None = None
 ) -> list[ClassOccurrence]:
     """Every published class meeting of ``term`` (``run`` = its active COURSE run), dates from the shared
-    occupancy engine (``bookings.timetable_occupancy``: weeks, dated rows), one occurrence per row and
+    occupancy engine (``bookings.timetable_occupancy``: weeks, dated rows, holidays), one occurrence per row and
     date; the rows of a joint lecture are one.
     ``d_from`` / ``d_to``: read only these dates (:func:`live_occurrences`)."""
     from app.services import bookings as booking_svc
@@ -280,7 +280,9 @@ async def term_occurrences(
     first, last = max(info.start, d_from or info.start), min(info.end, d_to or info.end)
     if last < first:
         return []
-    occ = await booking_svc.timetable_occupancy(session, None, first, last)
+    # a class on a holiday is numbered with the others of its week and then left out: its own UID ends (CANCELLED in
+    # the subscribed calendars), the UID of the week's other meeting stays what it was
+    occ = await booking_svc.timetable_occupancy(session, None, first, last, with_closed=True)
     grouped: dict[tuple[int, date], dict[str, Any]] = {}
     for helds in occ.values():
         for h in helds:
@@ -288,6 +290,7 @@ async def term_occurrences(
                 continue
             g = grouped.setdefault((h.ref_id, h.date), {"rooms": set(), "start": h.start, "end": h.end})
             g["rooms"].add(h.room_id)
+            g["closed"] = h.closed is not None
     if not grouped:
         return []
     assigns = {
@@ -393,6 +396,7 @@ async def term_occurrences(
                 "week": week if week is not None else d.isoformat(),
                 "sort": (d, g["start"], aid),
                 "a": a,
+                "closed": g["closed"],
                 "date": d,
                 "start": start,
                 "end": end,
@@ -406,7 +410,8 @@ async def term_occurrences(
         slot = (item["key"], item["week"])
         item["idx"] = ordinal[slot]
         ordinal[slot] += 1
-        lectures[_lecture(item)].append(item)
+        if not item["closed"]:
+            lectures[_lecture(item)].append(item)
     out: list[ClassOccurrence] = []
     for item in map(_join, lectures.values()):
         fp = _fingerprint(

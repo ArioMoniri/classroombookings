@@ -54,6 +54,18 @@ class IndexWeek(BaseModel):
     no_sheet: bool = False
 
 
+class IndexHoliday(BaseModel):
+    """ADM-002: a closed day of the term (a ``holidays`` row or a day of a HOLIDAY week) where placements are drawn."""
+
+    date: str
+    week: int
+    day: int
+    #: empty when nobody named the closed week
+    name: str = ""
+    #: the classes an administrator put there on purpose (they do meet)
+    kept: list[int] = []
+
+
 class IndexAssignment(BaseModel):
     """Compact assignment row (one per DB row; ``weeks`` = weeks it occupies its room(s))."""
 
@@ -151,6 +163,7 @@ class CalendarIndexOut(BaseModel):
     run: IndexRun
     rooms: list[IndexRoom]
     weeks: list[IndexWeek]
+    holidays: list[IndexHoliday] = []
     periods: list[dict[str, Any]]
     faculties: list[IndexFaculty]
     assignments: list[IndexAssignment]
@@ -169,6 +182,8 @@ class HeatCell(BaseModel):
     day: int
     date: str | None
     in_term: bool = True
+    #: the day is closed: its name, empty for a closed week without one
+    holiday: str | None = None
     occupied: int = 0
     blocked: int = 0
     capacity: int = 0
