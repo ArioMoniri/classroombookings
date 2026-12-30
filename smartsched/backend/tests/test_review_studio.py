@@ -142,7 +142,9 @@ async def test_m5_fix_stays_in_the_draft_and_write_through_needs_confirm(bahar):
         url, json={"item_id": item["id"], "option": "rooms"}, headers={**h, "If-Match": f'"{version + 7}"'}
     )
     assert r.status_code == 409, r.text
-    r = await c.post(url, json={"item_id": item["id"], "option": "rooms", "write_through": True, "version": version}, headers=h)
+    r = await c.post(
+        url, json={"item_id": item["id"], "option": "rooms", "write_through": True, "version": version}, headers=h
+    )
     assert r.status_code == 428 and "confirm" in r.text
     # another planner's draft is not affected by a draft-only fix
     r = await c.post(url, json={"item_id": item["id"], "option": "rooms", "version": version}, headers=h)
