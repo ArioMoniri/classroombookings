@@ -71,7 +71,7 @@ export function ApprovalRulesAdmin() {
                 <TableHead className="hidden md:table-cell">{t("wave1.rules.approvers")}</TableHead>
                 <TableHead className="hidden lg:table-cell">{t("wave1.rules.conditions")}</TableHead>
                 <TableHead>{t("wave1.rules.state")}</TableHead>
-                <TableHead className="w-24 pr-4">
+                <TableHead pin="end" className="w-24 pr-4">
                   <span className="sr-only">{t("crbs.common.actions")}</span>
                 </TableHead>
               </TableRow>
@@ -109,7 +109,7 @@ export function ApprovalRulesAdmin() {
                     </TableCell>
                     <TableCell className="hidden text-label-2 lg:table-cell">{conditions(r, t).join(" · ") || "—"}</TableCell>
                     <TableCell>{r.active ? <Badge tone="feasible">{t("wave1.rules.active")}</Badge> : <Badge variant="outline">{t("wave1.rules.inactive")}</Badge>}</TableCell>
-                    <TableCell className="pr-4 text-right whitespace-nowrap">
+                    <TableCell pin="end" className="pr-4 text-right whitespace-nowrap">
                       <Button variant="ghost" size="icon-sm" aria-label={t("crbs.rooms.editNamed", { name: label })} onClick={() => setEditing(r)}>
                         <Pencil />
                       </Button>

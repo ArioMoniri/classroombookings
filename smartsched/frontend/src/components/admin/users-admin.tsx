@@ -411,7 +411,7 @@ export function UsersAdmin() {
                 {usersAdmin && idStatus.data ? <TableHead className="hidden sm:table-cell">{t("sso.users.statusColumn")}</TableHead> : null}
                 <TableHead className="hidden xl:table-cell">{t("crbs.users.department")}</TableHead>
                 <TableHead className="hidden lg:table-cell">{t("crbs.users.lastLogin")}</TableHead>
-                <TableHead className="w-10 pr-4">
+                <TableHead pin="end" className="w-10 pr-4">
                   <span className="sr-only">{t("crbs.common.actions")}</span>
                 </TableHead>
               </TableRow>
@@ -478,7 +478,7 @@ export function UsersAdmin() {
                   ) : null}
                   <TableCell className="hidden text-label-2 xl:table-cell">{u.department_name ?? "—"}</TableCell>
                   <TableCell className="hidden text-label-2 tabular-nums lg:table-cell">{dt(u.last_login_at)}</TableCell>
-                  <TableCell className="pr-4 text-right">
+                  <TableCell pin="end" className="pr-4 text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="pointer-coarse:size-(--control-h-md)" aria-label={t("crbs.users.actionsFor", { name: u.username ?? u.email ?? "" })} />}>
                         <MoreHorizontal />
