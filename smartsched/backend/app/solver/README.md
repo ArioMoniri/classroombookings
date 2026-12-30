@@ -159,6 +159,10 @@ choose among the rest, with the weights the bridge sets for these runs only:
 * `exam_spread` (10): per cohort and day one unit for each exam above the first and one more above the second.
 * `seat_peak` (2): one unit per started 25 students by which the busiest day exceeds what no plan can beat.
 
+`invigilator_peak` (10) belongs to every exam run of a term with an invigilator plan: one unit per period and per
+invigilator needed beyond the people in that plan's pool, counted with its staffing rule.  A term without a plan has no
+such rule; a shortage is reported and never keeps an exam out.
+
 `settle` fixes the chosen dates for everything that reads or edits the finished run.
 
 **Large periods (`datesearch.py`).**  From 20 000 (time, room) options one model does not get past its warm start: on
