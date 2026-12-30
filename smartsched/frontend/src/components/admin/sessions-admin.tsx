@@ -26,6 +26,7 @@ import {
   type TimetableWeek,
 } from "@/lib/api/crbs";
 import { useI18n } from "@/lib/i18n/provider";
+import { holidayLine } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 import { formatPattern, addDays } from "@/components/bookings/date-format";
 import { useBookingFormat } from "@/components/bookings/use-booking-format";
@@ -329,7 +330,7 @@ export function DatePainter({ session }: { session: Session }) {
                         <BareButton
                           data-paint-day={d}
                           data-anchor={anchor === d ? "true" : undefined}
-                          aria-label={[d, w ? w.name : t("crbs.painter.noWeek"), di?.holiday ? t("crbs.picker.holiday", { name: di.holiday }) : null, changed ? t("crbs.painter.changed") : null].filter(Boolean).join(", ")}
+                          aria-label={[d, w ? w.name : t("crbs.painter.noWeek"), di?.holiday ? holidayLine(di.holiday, t) : null, changed ? t("crbs.painter.changed") : null].filter(Boolean).join(", ")}
                           {...(touch
                             ? { onClick: () => tap(d, wk.monday) }
                             : {

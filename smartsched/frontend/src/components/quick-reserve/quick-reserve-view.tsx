@@ -47,6 +47,7 @@ import { pickLang, useFacets, wave1, type FindRow, type WaitIn } from "@/lib/api
 import { bookingCapabilities } from "@/lib/permissions";
 import { useI18n } from "@/lib/i18n/provider";
 import { useHydrated } from "@/lib/use-hydrated";
+import { holidayLine } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 import { NoBookingTerm } from "@/components/bookings/no-booking-term";
 import { ChipRadioGroup } from "./chip-radio-group";
@@ -398,13 +399,13 @@ export function QuickReserveView() {
         heard.room && room && roomId == null ? room.name : null,
       ].filter((x): x is string => !!x);
   const notes: { text: string; href?: string }[] = [];
-  if (heardInfo?.holiday) notes.push({ text: `${longDay(heardInfo.date)} · ${t("quickReserve.day.holiday", { name: heardInfo.holiday })}` });
+  if (heardInfo?.holiday) notes.push({ text: `${longDay(heardInfo.date)} · ${holidayLine(heardInfo.holiday, t)}` });
   else if (heardInfo && !heardInfo.open) notes.push({ text: `${longDay(heardInfo.date)} · ${closedLabel(heardInfo, locale) ?? t("quickReserve.day.closed")}` });
   else if (wanted?.problem === "length") notes.push({ text: t("quickReserve.text.length", { max: lengthText(lengths.at(-1) ?? sd.min_length) }), href: `/find-room?date=${day ?? ""}${people ? `&headcount=${people}` : ""}` });
   else if (wanted?.problem && options.length) notes.push({ text: t(`quickReserve.text.${wanted.problem}`) });
   if (heard?.room && roomId == null && !room && query && find.data && !stale) notes.push({ text: t("quickReserve.text.room", { room: heard.room }) });
   // #276 / #277: why a day or an hour cannot be chosen, in sight (a phone has no hover, and the chip's name is not shown)
-  const closedChips = chips.filter((c) => c.closed && (c.holiday || c.why)).map((c) => `${formatPattern(c.date, "EEE d MMM", locale)} · ${c.holiday ? t("quickReserve.day.holiday", { name: c.holiday }) : closedLabel({ closed: c.why }, locale)}`);
+  const closedChips = chips.filter((c) => c.closed && (c.holiday || c.why)).map((c) => `${formatPattern(c.date, "EEE d MMM", locale)} · ${c.holiday ? holidayLine(c.holiday, t) : closedLabel({ closed: c.why }, locale)}`);
   const closedHours = g ? blockedHours([g], locale).filter((x) => x.everywhere) : [];
   const questions = (heard?.asks ?? [])
     .filter((a) => (a.day && dayHeld) || (a.time && timeHeld))
@@ -485,7 +486,7 @@ export function QuickReserveView() {
               }}
               items={chips.map((c) => {
                 const word = c.kind === "today" ? t("quickReserve.day.today") : c.kind === "tomorrow" ? t("quickReserve.day.tomorrow") : formatPattern(c.date, "EEE d", locale);
-                const reason = c.holiday ? t("quickReserve.day.holiday", { name: c.holiday }) : c.closed ? (closedLabel({ closed: c.why }, locale) ?? t("quickReserve.day.closed")) : null;
+                const reason = c.holiday ? holidayLine(c.holiday, t) : c.closed ? (closedLabel({ closed: c.why }, locale) ?? t("quickReserve.day.closed")) : null;
                 return { value: c.date, label: word, sub: c.kind === "day" && c.date.slice(0, 7) === today?.slice(0, 7) ? undefined : formatPattern(c.date, "d MMM", locale), name: reason ? t("quickReserve.day.closedName", { day: `${word} ${formatPattern(c.date, "d MMMM", locale)}`, reason }) : `${word}, ${formatPattern(c.date, "d MMMM EEEE", locale)}`, disabled: c.closed, testId: `qr-day-${c.date}` };
               })}
             />

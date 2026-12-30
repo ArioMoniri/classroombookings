@@ -5,7 +5,7 @@
  * `system.export_bookings`, the CSV export. Wave 1 (P1): my approval requests with their timeline come first
  * (`?request=<id>` from the in-app notification opens one).
  */
-import { CalendarSync, Download, Repeat, Search, Trash2 } from "lucide-react";
+import { CalendarOff, CalendarSync, Download, Repeat, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -294,7 +294,7 @@ function BookingList({
   showUser?: boolean;
   approverNote?: (bookingId: number) => string | null;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // T-R2-13 (A-12): the periods of one submission on one day are one row ("C 303 · P7–P8 (13:30–15:00)")
   const groups = useMemo(() => groupBookings(rows), [rows]);
   return (
@@ -348,6 +348,13 @@ function BookingList({
               {b.status !== "CANCELLED" && note ? (
                 <span className="block type-footnote text-label-2" data-testid={`mine-approver-note-${b.id}`}>
                   {t("crbs.mine.approverNote", { note })}
+                </span>
+              ) : null}
+              {/* ADM-001: the day was closed after the booking was made; it stands until somebody cancels it */}
+              {b.status !== "CANCELLED" && b.closed ? (
+                <span className="flex items-start gap-1 type-footnote font-medium text-status-warning-fg" data-testid={`mine-closed-${b.id}`}>
+                  <CalendarOff className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                  <span>{t("closedDays.mine", { why: locale === "tr" ? b.closed.tr : b.closed.en })}</span>
                 </span>
               ) : null}
               {/* FLT R2 #39: a booking an admin made in your name says so (the same quiet slot as the approver note) */}

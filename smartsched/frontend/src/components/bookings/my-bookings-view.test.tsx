@@ -30,7 +30,7 @@ const rows = [
   booking(1, { on_behalf: true, created_by_id: 1, created_by_name: "S. A." }),
   booking(2, { date: "2027-02-05", created_by_id: 1 }), // older server shape: no on_behalf flag, creator differs
   booking(3, { date: "2027-02-06", created_by_id: 2, created_by_name: "P. T." }), // own booking
-  booking(4, { date: "2027-02-07" }), // no creator fields at all
+  booking(4, { date: "2027-02-07", closed: { reason: "holiday", tr: "Tatil: Kış arası", en: "Holiday: Kış arası" } }), // no creator fields at all; its day was closed later
 ];
 vi.mock("@/lib/api/crbs", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/crbs")>()),
@@ -67,6 +67,9 @@ describe("FLT R2 #39: a booking made in your name", () => {
     expect(screen.queryByTestId("mine-on-behalf-3")).toBeNull();
     expect(screen.queryByTestId("mine-on-behalf-4")).toBeNull();
     expect(screen.getAllByText(/adınıza rezerve etti/)).toHaveLength(1);
+    // ADM-001: a booking on a day that was closed later says so
+    expect(screen.getByTestId("mine-closed-4")).toHaveTextContent("Kapalı güne denk geliyor (Tatil: Kış arası)");
+    expect(screen.queryByTestId("mine-closed-1")).toBeNull();
   });
 });
 

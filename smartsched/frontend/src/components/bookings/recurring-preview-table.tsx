@@ -29,6 +29,7 @@ const STATUS: Record<string, { key: MessageKey; icon: typeof Check }> = {
   timetable: { key: "crbs.recur.status.timetable", icon: GraduationCap },
   block: { key: "crbs.recur.status.block", icon: GraduationCap },
   holiday: { key: "crbs.recur.status.holiday", icon: CalendarOff },
+  closed: { key: "crbs.picker.closed", icon: CalendarOff },
   // P8: a booking policy refuses this date (the rule's own words follow)
   policy: { key: "policies.recurStatus", icon: ShieldAlert },
 };
@@ -66,7 +67,7 @@ export function RecurringPreviewTable({ summary, dispatch, fmt }: { summary: Pre
                 </p>
                 <p className="flex items-center gap-1 type-footnote text-label-2">
                   <Icon className="size-3 shrink-0" aria-hidden />
-                  <span>{t(st.key)}</span>
+                  <span>{row.why ? (locale === "tr" ? row.why.tr : row.why.en) : t(st.key)}</span>
                   {row.heldLabel ? <span className="truncate">· {row.heldLabel}</span> : null}
                   {row.instance?.policy ? <span className="min-w-0">· {violationText(row.instance.policy, locale)}</span> : null}
                   {row.cut ? <span className="font-medium text-status-warning-fg">· {t("crbs.recur.cut")}</span> : null}

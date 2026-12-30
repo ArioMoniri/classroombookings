@@ -38,7 +38,7 @@ import { violationText } from "@/lib/api/booking-policies";
 import { bookingErrorMessage } from "./booking-errors";
 import type { DateFormatter } from "./date-format";
 import { isSelectable, slotKey, timetableMissing } from "./grid-model";
-import { holidaysOnWeekday, initialPreview, instancesPayload, previewReducer, summarise } from "./recurring-preview";
+import { holidaysOnWeekday, initialPreview, instancesPayload, previewReducer, skippedDays, summarise } from "./recurring-preview";
 import { RecurringPreviewTable } from "./recurring-preview-table";
 import { freeRun, roomDay, toggleRange } from "./reserve-model";
 import { useIsPhone } from "./use-is-phone";
@@ -196,7 +196,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
       onSuccess: (plan) => {
         const a = plan.instances[0]?.date ?? first.date;
         const b = plan.instances[plan.instances.length - 1]?.date ?? grid.term.end;
-        dispatch({ type: "load", plan, holidays: holidaysOnWeekday(termDates.data?.dates ?? [], plan.weekday, a, b) });
+        dispatch({ type: "load", plan, holidays: skippedDays(plan) ?? holidaysOnWeekday(termDates.data?.dates ?? [], plan.weekday, a, b) });
       },
       onError: explain,
     });

@@ -38,6 +38,7 @@ import { errorText, pickLang, useFacets, useMyRequests, useRecentSearches, w1Key
 import { intlLocale, type MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { useReduce } from "@/lib/motion";
+import { holidayName } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 import { altWhyQuery, asRequestable, buildQuery, calendarRefusal, clockDefaults, emptyForm, regridForm, firstFreeDate, formFromRecent, isFeatureMiss, largestRooms, ownRequestFor, buildingLabel, periodOptions, recentParts, roomHref, SHOWN, slotsFor, spanRefusal, whyQuery, wholeSpan, type FindForm, type FormError, type TimeMode, type WhenMode } from "./find-room-model";
 import { BareButton } from "@/components/shell/bare-button";
@@ -631,7 +632,7 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
         >
           {result.closed_dates
             .slice(0, 6)
-            .map((c) => `${fmt.short(c.date)}${c.label ? ` (${pickLang(c.label, locale)})` : c.holiday ? ` (${c.holiday})` : ""}`)
+            .map((c) => `${fmt.short(c.date)}${c.label ? ` (${pickLang(c.label, locale)})` : c.holiday ? ` (${holidayName(c.holiday, t)})` : ""}`)
             .join(", ")}
           {result.next_open ? (
             // under the reason: beside it the button left the text a 70 px column on a phone

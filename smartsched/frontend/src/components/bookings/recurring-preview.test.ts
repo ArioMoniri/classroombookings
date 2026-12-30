@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RecurPlan } from "@/lib/api/crbs";
-import { holidaysOnWeekday, initialPreview, instancesPayload, previewReducer, summarise, type PreviewState } from "./recurring-preview";
+import { holidaysOnWeekday, initialPreview, instancesPayload, previewReducer, skippedDays, summarise, type PreviewState } from "./recurring-preview";
 
 /* A 102 Thursday P3 in Bahar 2026: PSI 216 (timetable) in lecture weeks, one own booking, and 23 Nisan */
 const plan = (max: number | null = null): RecurPlan => ({
@@ -106,4 +106,23 @@ describe("recurring preview reducer", () => {
     expect(holidaysOnWeekday(dates, 4, "2026-02-19", "2026-06-25")).toEqual(holidays);
     expect(holidaysOnWeekday(dates, 4, "2026-04-24", "2026-06-25")).toEqual([]);
   });
+});
+
+it("ADM-005: lists the dates the server left out, each with its reason", () => {
+  const label = { tr: "Ders haftası yok", en: "No timetable week" };
+  const days = skippedDays({
+    ...plan(),
+    skipped: [
+      { date: "2026-04-23", term_week: 12, reason: "holiday", name: "Tatil", label: { tr: "Tatil", en: "Holiday" } },
+      { date: "2026-05-21", term_week: null, reason: "no_week", name: null, label },
+    ],
+  });
+  const s = previewReducer(initialPreview, { type: "load", plan: plan(), holidays: days! });
+  const rows = summarise(s).rows.filter((r) => !r.instance);
+  // a holiday week nobody named has no name to show; the status word says it in the reader's language
+  expect(rows).toMatchObject([
+    { date: "2026-04-23", termWeek: 12, status: "holiday", heldLabel: null },
+    { date: "2026-05-21", status: "closed", why: label },
+  ]);
+  expect(skippedDays(plan())).toBeNull(); // an older server
 });

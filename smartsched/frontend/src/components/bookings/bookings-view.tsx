@@ -49,6 +49,7 @@ import { CancelManyDialog } from "./cancel-many-dialog";
 import { DepartmentBar, useDepartmentLens } from "./department-lens";
 import { FreeSlotsList, matchesElsewhere, type GroupMatch } from "./free-slots-list";
 import { focusAfter } from "./focus-after";
+import { holidayLine, holidayName } from "@/lib/holiday";
 import { ClosedDayNextButton, ClosedDayNotice, closedDayInfo, closedLabel, hasEntries, holidayOf, isClosedDay } from "./closed-day";
 import { addDays } from "./date-format";
 import { blockedHours, freeSlotsByRoom } from "./reserve-model";
@@ -286,7 +287,7 @@ export function BookingsView() {
       .filter((d) => d.date >= weekMonday && d.date <= addDays(weekMonday, 6) && (!d.open || !!d.holiday))
       .filter((d) => !!d.holiday || (!!d.closed && !NOT_A_DAY.has(d.closed.reason)))
       .filter((d) => revealHidden || !(slotDisplay.hide_weekend && d.weekday > 5))
-      .map((d) => ({ date: d.date, reason: d.holiday ? t("crbs.slot.reason.holiday", { name: d.holiday }) : (closedLabel(d, locale) ?? "") }));
+      .map((d) => ({ date: d.date, reason: d.holiday ? holidayLine(d.holiday, t) : (closedLabel(d, locale) ?? "") }));
   }, [dates.data?.dates, weekMonday, revealHidden, slotDisplay.hide_weekend, t, locale]);
   const weekGrids = useQueries({
     queries: weekDates.map((d) => {
@@ -567,7 +568,7 @@ export function BookingsView() {
           {week.name}
         </span>
       ) : null}
-      {dayInfo?.holiday ? <span className="font-medium text-label-1">· {dayInfo.holiday}</span> : null}
+      {dayInfo?.holiday ? <span className="font-medium text-label-1">· {holidayName(dayInfo.holiday, t)}</span> : null}
       {max != null ? (
         <span data-testid="limits" aria-live="polite">
           · {t("crbs.limits.pill", { remaining: remaining ?? 0, max })}
@@ -739,7 +740,7 @@ export function BookingsView() {
       </Sheet>
 
       {/* FLT R3 #59: said once per page load; the book sheet adds only what changes for the person */}
-      {timetableMissing(g) ? (
+      {timetableMissing(g) && !closedDay ? (
         <Alert tone="warning" testId="grid-no-timetable" once>
           {t("wave1.grid.noTimetable")}
         </Alert>
@@ -824,7 +825,8 @@ export function BookingsView() {
         ) : null}
       </div>
 
-      {lens === "grid" && !grid.isError ? <Legend approvalFirst={approvalFirst} /> : null}
+      {/* ADM-006: a closed day has nothing to click; its legend stays only for a grid that still shows entries */}
+      {lens === "grid" && !grid.isError && (!closedDay || closedWithEntries) ? <Legend approvalFirst={approvalFirst} hint={!closedDay} /> : null}
 
       {/* below lg it stands above the tab bar, in the place of the page actions */}
       {multi && (compact || selected.size > 0) ? (
@@ -943,7 +945,9 @@ function SlotInfoSheet({ info, today, onOpenChange, onAlternatives }: { info: { 
         ? violationText(s.policy, locale)
         : isPastDay(s, today)
           ? t("crbs.slot.reason.pastDay") // R1 #17: a past day, not a period that "started"
-          : t(reasonKey(s.reason), { name: s.label ?? "" });
+          : s.reason === "holiday"
+            ? holidayLine(s.label, t)
+            : t(reasonKey(s.reason), { name: s.label ?? "" });
   // R1 #17: no "free rooms at this time" for a slot that is over
   const past = s?.reason === "past";
   // motion audit T9: "other rooms" opens its sheet when this one has left
@@ -1005,13 +1009,13 @@ const LEGEND: { tone: SlotTone; key: Parameters<ReturnType<typeof useI18n>["t"]>
   { tone: "unavailable", key: "crbs.legend.unavailable" },
 ];
 
-function Legend({ approvalFirst = false }: { approvalFirst?: boolean }) {
+function Legend({ approvalFirst = false, hint = true }: { approvalFirst?: boolean; hint?: boolean }) {
   const { t } = useI18n();
   return (
     <div className="flex flex-col gap-2">
     {/* mobile-a fix 15: the drag / Shift-click hint is for a mouse; a touch tablet gets the touch hint at any width */}
-    <p className="hidden type-footnote text-label-3 sm:pointer-fine:block print:hidden">{t(approvalFirst ? "reserve.grid.hintRequest" : "reserve.grid.hint")}</p>
-    <p className="type-footnote text-label-3 sm:pointer-fine:hidden print:hidden">{t("reserve.grid.longPress")}</p>
+    {hint ? <p className="hidden type-footnote text-label-3 sm:pointer-fine:block print:hidden">{t(approvalFirst ? "reserve.grid.hintRequest" : "reserve.grid.hint")}</p> : null}
+    {hint ? <p className="type-footnote text-label-3 sm:pointer-fine:hidden print:hidden">{t("reserve.grid.longPress")}</p> : null}
     <ul className="flex flex-wrap gap-x-4 gap-y-2 type-footnote text-label-2" aria-label={t("crbs.legend.label")}>
       {LEGEND.map(({ tone, key }) => {
         const Icon = TONE_ICON[tone];

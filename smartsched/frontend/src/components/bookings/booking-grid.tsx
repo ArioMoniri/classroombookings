@@ -15,6 +15,7 @@ import { Ban, CalendarClock, CalendarOff, CalendarX, Check, GraduationCap, Histo
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import type { Grid, GridSlot } from "@/lib/api/crbs";
 import { BareButton } from "@/components/shell/bare-button";
+import { holidayName } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 import { useI18n, useT } from "@/lib/i18n/provider";
 import { bookVerbKey, violationText } from "@/lib/api/booking-policies";
@@ -190,7 +191,7 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
         const l = slotLabel(item.period, slotDisplay, labelFormat);
         return { title: l.primary, sub: l.secondary, a11y: l.a11y };
       }
-      if (item.kind === "date" && item.date) return { title: fmt.weekday(item.date.date), sub: item.date.holiday ?? null };
+      if (item.kind === "date" && item.date) return { title: fmt.weekday(item.date.date), sub: item.date.holiday ? holidayName(item.date.holiday, t) : null };
       return { title: "", sub: null };
     },
     [fmt, t, slotDisplay, labelFormat],
@@ -201,7 +202,7 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
     (slot: GridSlot | undefined): string | null => {
       if (!slot) return t("crbs.slot.reason.unavailable");
       if (slot.status === "booked" && slot.booking) {
-        const text = slotText(slot, { booked: t("crbs.slot.booked"), mine: t("crbs.slot.mine"), class: t("reserve.cell.class"), pending: t("wave1.grid.pending") });
+        const text = slotText(slot, { booked: t("crbs.slot.booked"), mine: t("crbs.slot.mine"), class: t("reserve.cell.class"), pending: t("wave1.grid.pending"), holiday: t("crbs.legend.holiday") });
         const b = slot.booking;
         return [text.primary, b.status === "PENDING" ? text.secondary : null, b.notes, b.department_name && b.department_name !== text.secondary ? b.department_name : null].filter(Boolean).join(" · ") || null;
       }
@@ -239,7 +240,7 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
         // R1 #18: the dimmed started period says why it is dim and that the viewer may still record it
         if (slot.past) state += `, ${t("reserve.cell.startedAdmin")}`;
       } else if (slot.status === "booked") {
-        const text = slotText(slot, { booked: t("crbs.slot.booked"), mine: t("crbs.slot.mine"), class: t("reserve.cell.class"), pending: t("wave1.grid.pending") });
+        const text = slotText(slot, { booked: t("crbs.slot.booked"), mine: t("crbs.slot.mine"), class: t("reserve.cell.class"), pending: t("wave1.grid.pending"), holiday: t("crbs.legend.holiday") });
         const b = slot.booking;
         state =
           b?.status === "PENDING"

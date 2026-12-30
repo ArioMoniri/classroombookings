@@ -109,6 +109,8 @@ export const BookingOut = z.object({
   cancel_reason: z.string().nullish(),
   cancelled_at: z.string().nullish(),
   created_at: z.string().nullish(),
+  /** ADM-001: the day was closed after the booking was made (`/bookings/mine` only) */
+  closed: z.object({ reason: z.string(), tr: z.string(), en: z.string() }).nullish(),
 });
 export type BookingOut = z.infer<typeof BookingOut>;
 
@@ -324,6 +326,8 @@ export const RecurPlan = z.object({
   bookable_count: z.number(),
   max_instances: z.number().nullish(),
   exceeds_by: z.number().default(0),
+  /** ADM-005: dates of the series nothing can be booked on (a holiday, a holiday week, a week without a timetable) */
+  skipped: z.array(z.object({ date: z.string(), term_week: z.number().nullish(), reason: z.string().nullish(), name: z.string().nullish(), label: z.object({ tr: z.string(), en: z.string() }).nullish() })).optional(),
 });
 export type RecurPlan = z.infer<typeof RecurPlan>;
 
@@ -675,6 +679,27 @@ export type Department = z.infer<typeof Department>;
 
 export const Holiday = z.object({ id: z.number(), term_id: z.number(), name: z.string(), date_start: z.string(), date_end: z.string() });
 export type Holiday = z.infer<typeof Holiday>;
+
+/** ADM-001: bookings and open requests a closed day covers; `count` may be more than the list */
+export const CoveredBookings = z.object({
+  count: z.number(),
+  bookings: z.array(
+    z.object({
+      id: z.number(),
+      date: z.string(),
+      time_start: z.string().nullish(),
+      time_end: z.string().nullish(),
+      room_id: z.number(),
+      room: z.string(),
+      user_name: z.string().nullish(),
+      series_id: z.number().nullish(),
+      requested: z.boolean().default(false),
+    }),
+  ),
+});
+export type CoveredBookings = z.infer<typeof CoveredBookings>;
+export const ClosedDayBookings = z.object({ count: z.number(), days: z.array(z.object({ date: z.string(), term_id: z.number(), name: z.string(), bookings: CoveredBookings.shape.bookings })) });
+export type ClosedDayBookings = z.infer<typeof ClosedDayBookings>;
 
 /* ------------------------------------------------------------------------------------- room admin */
 
@@ -1107,6 +1132,9 @@ export const crbs = {
   },
   holidays: {
     list: (termId?: number) => json("/holidays", z.array(Holiday), { term_id: termId }),
+    impact: (termId: number, start: string, end: string) => json("/holidays/impact", CoveredBookings, { term_id: termId, date_start: start, date_end: end }),
+    /** every coming booking on a closed day (`planning.edit`) */
+    bookings: () => json("/bookings/conflicts/closed-days", ClosedDayBookings),
     create: (body: Omit<Holiday, "id">) => send("POST", "/holidays", body, Holiday),
     update: (id: number, body: Partial<Omit<Holiday, "id" | "term_id">>) => send("PUT", `/holidays/${id}`, body, Holiday),
     remove: (id: number) => send("DELETE", `/holidays/${id}`),
@@ -1352,6 +1380,7 @@ export const useUserSearch = (q: Parameters<typeof crbs.users.search>[0], enable
 export const useUserConstraints = (id: number | null) =>
   useQuery({ queryKey: crbsKeys.constraints(id ?? 0), queryFn: () => crbs.users.constraints(id ?? 0), enabled: id !== null, retry: false });
 export const useDepartments = (enabled = true) => useQuery({ queryKey: crbsKeys.departments, queryFn: () => crbs.departments.list(), enabled, staleTime: 5 * 60_000, retry: false });
+export const useClosedDayBookings = (enabled = true) => useQuery({ queryKey: ["crbs", "conflicts", "closed-days"], queryFn: () => crbs.holidays.bookings(), enabled, retry: false });
 export const useHolidays = (termId?: number, enabled = true) => useQuery({ queryKey: crbsKeys.holidays(termId), queryFn: () => crbs.holidays.list(termId), enabled, retry: false });
 export const useRoomGroups = (enabled = true) => useQuery({ queryKey: crbsKeys.groups, queryFn: crbs.roomAdmin.groups, enabled, retry: false });
 export const useAdminRooms = (enabled = true) => useQuery({ queryKey: crbsKeys.adminRooms, queryFn: () => crbs.roomAdmin.rooms(), enabled, retry: false });
