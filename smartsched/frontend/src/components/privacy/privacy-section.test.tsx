@@ -65,6 +65,17 @@ describe("PrivacySection", () => {
     state.privacy = { notice: null, needs_ack: false, consents, requests: [], due_days: 30 };
   });
 
+  it("every consent says what it allows and what withdrawing does, before and after it is given (#223)", async () => {
+    state.privacy = { notice: null, needs_ack: false, consents: ["sms", "photo", "calendar_sync", "voice"].map((p) => ({ purpose: p, label_tr: p, label_en: p, granted: p === "sms", granted_at: null, withdrawn_at: null })), requests: [], due_days: 30 };
+    renderIt("tr");
+    for (const p of ["sms", "photo", "calendar_sync", "voice"]) {
+      const row = await screen.findByTestId(`consent-${p}`);
+      expect(row).toHaveTextContent("Açtığınızda");
+      expect(row).toHaveTextContent("Geri aldığınızda");
+    }
+    expect(screen.getByTestId("consent-voice")).toHaveTextContent("ses kaydı saklanmaz");
+  });
+
   it("says plainly that no notice is published (no placeholder text)", async () => {
     renderIt("tr");
     expect(await screen.findByTestId("privacy-no-notice")).toHaveTextContent("Kurumunuz henüz bir aydınlatma metni yayımlamadı");
