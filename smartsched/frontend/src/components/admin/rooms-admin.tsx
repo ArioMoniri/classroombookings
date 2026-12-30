@@ -283,11 +283,6 @@ function GroupForm({ group, rooms, onClose }: { group: RoomGroup | null; rooms: 
         ))}
       </ul>
       {error ? <Alert tone="error">{error}</Alert> : null}
-      {newBlock ? (
-        <Alert tone="warning" testId="room-new-block">
-          {newBlock}
-        </Alert>
-      ) : null}
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onClose}>
           {t("crbs.common.cancel")}
@@ -452,6 +447,11 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
         <Switch checked={f.is_bookable} onCheckedChange={(v) => set("is_bookable", v)} aria-label={t("crbs.rooms.bookable")} />
       </label>
       {error ? <Alert tone="error">{error}</Alert> : null}
+      {newBlock ? (
+        <Alert tone="warning" testId="room-new-block">
+          {newBlock}
+        </Alert>
+      ) : null}
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onClose}>
           {t("crbs.common.cancel")}
