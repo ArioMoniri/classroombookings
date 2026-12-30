@@ -69,7 +69,7 @@ export function WebhooksAdmin() {
       },
     );
   return (
-    <Card data-testid="webhooks-admin">
+    <Card id="webhooks" className="scroll-mt-4" data-testid="webhooks-admin">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2">

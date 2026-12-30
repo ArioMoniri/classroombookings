@@ -804,6 +804,10 @@
 .studio-pulse { animation: studio-pulse 1.2s var(--ease-in-out) infinite; }
 .studio-flash { outline: 2px solid var(--status-infeasible-border); outline-offset: 2px; transition: outline-color var(--dur-fast) var(--ease-out); }
 
+/* #237: the settings card a link opened, marked for a moment (components/settings/settings-landing.tsx) */
+:where(section)[data-landed] { border-radius: var(--radius-xl); }
+[data-landed] { outline: 2px solid var(--focus) !important; outline-offset: 3px; }
+
 /* ---------- P0 focus (docs/review/2026-10-15-uiux-visual-review.md §2, row 1) ----------
    Tailwind 4: the outline "none" / `outline-hidden` utilities set --tw-outline-style:none and `focus-visible:outline-2`
    reads outline-style:var(--tw-outline-style), so the pair drew nothing. This rule is deliberately
