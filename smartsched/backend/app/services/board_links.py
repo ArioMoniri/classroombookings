@@ -16,6 +16,7 @@ from sqlalchemy.orm import selectinload
 from app.importers.normalize import course_key
 from app.models import Assignment, MeetingRequest, Room, ScheduleRun, Section, User
 from app.services.assignment_links import relink_assignments
+from app.services.board_requests import cell_id
 from app.services.events import Item
 from app.services.planning_audit import record_assignments
 
@@ -44,9 +45,11 @@ async def _cells(session: AsyncSession, run: ScheduleRun, ids: Iterable[int]) ->
     board = await _board_run(session, run) if run.kind == "COURSE" else None
     if board is None:
         raise BoardLinkError(404, "this term has no published weekly board")
-    q = select(Assignment).where(
-        Assignment.run_id == board.id, Assignment.id.in_(sorted(set(ids))), Assignment.archived.is_(False)
-    )
+    live = select(Assignment).where(Assignment.run_id == board.id, Assignment.archived.is_(False))
+    asked = list((await session.execute(live.where(Assignment.id.in_(sorted(set(ids)))))).scalars())
+    # the row of another programme of a joint lecture stands for its cell, which is what the board shows once
+    own = {cell_id(a) for a in asked}
+    q = live.where(Assignment.id.in_(sorted(own)))
     cells = list((await session.execute(q.order_by(Assignment.day, Assignment.start_period, Assignment.id))).scalars())
     if not cells:
         raise BoardLinkError(404, "board cells not found")
@@ -129,8 +132,8 @@ async def link(
             links[a.id] = request_id
     board.params = {**(board.params or {}), PARAM: {str(k): v for k, v in sorted(links.items())}}
     await session.flush()
-    if request_id is None:
-        await relink_assignments(session, run.term_id, run_ids=[board.id])
+    # ``None``: the automatic match; always: the rows of the joint lecture's other programmes follow their cell
+    await relink_assignments(session, run.term_id, run_ids=[board.id])
     items: list[Item] = [
         (a.id, {"meeting_request_id": before[a.id]}, {"meeting_request_id": a.meeting_request_id})
         for a in cells
