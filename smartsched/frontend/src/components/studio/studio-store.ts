@@ -9,7 +9,7 @@ import { createStore } from "zustand/vanilla";
 import type { RowsAround } from "./source-rows";
 import type { ProposedConstraint } from "@/lib/api/schemas";
 import type { ClassRow, MeetingPatch, Precheck, ProposedSectionEdit, Unparsed } from "@/lib/api/studio-schemas";
-import type { Op } from "./studio-history";
+import type { ExamPatch, Op } from "./studio-history";
 import { initialStudioState, studioReducer, type StudioAction, type StudioState } from "./studio-reducer";
 
 export interface HistoryEntry {
@@ -57,6 +57,9 @@ export interface ActiveRun {
   startedAt: number;
 }
 
+/** what a pre-check fix changed on classes, or on exams */
+export type FixChange = { rows: ClassRow[]; patch: MeetingPatch; exam?: undefined } | { rows: ClassRow[]; exam: ExamPatch };
+
 export interface StudioStoreState {
   studio: StudioState;
   dispatch: (a: StudioAction) => void;
@@ -69,7 +72,7 @@ export interface StudioStoreState {
   /** rule id → the id it got when an undo or redo made it again */
   ruleIds: Record<number, number>;
   /** a class change a fix made in this draft, offered for the term's data (./fix-for-everyone.tsx) */
-  fixOffer: { rows: ClassRow[]; patch: MeetingPatch; label: string } | null;
+  fixOffer: (FixChange & { label: string }) | null;
   precheck: Precheck | null;
   /** when `precheck` arrived (ms); a summary fetched later may say that its data is out of date */
   precheckAt: number;
@@ -96,14 +99,14 @@ export interface StudioStoreState {
   removePending: (key: string) => void;
   /** the Write-it box text (kept across steps; "Rephrase as text…" moves an unreadable row here) */
   nlText: string;
+  /** the words behind the suggestion under the pointer or focus: marked in the text box they were typed into */
+  sourceQuote: string | null;
   setNlText: (v: string) => void;
 }
 
 const HISTORY_LIMIT = 50;
 
 export function createStudioStore() {
-  /** the words behind the suggestion under the pointer or focus: marked in the text box they were typed into */
-  sourceQuote: string | null;
   return createStore<StudioStoreState>()((set, get) => ({
     studio: initialStudioState,
     dispatch: (a) => set((s) => ({ studio: studioReducer(s.studio, a), changeTick: isEdit(a) ? s.changeTick + 1 : s.changeTick })),
@@ -151,13 +154,13 @@ export function createStudioStore() {
     setPendingId: (key, id) => set((s) => ({ pendingRules: s.pendingRules.map((x) => (x.key === key ? { ...x, id } : x)) })),
     removePending: (key) => set((s) => ({ pendingRules: s.pendingRules.filter((x) => x.key !== key) })),
     nlText: "",
+    sourceQuote: null,
     setNlText: (v) => set({ nlText: v }),
   }));
 }
 
 function isEdit(a: StudioAction): boolean {
   return !["hydrate", "saving", "saved", "saveFailed", "conflict", "keepMine", "setStep"].includes(a.type);
-    sourceQuote: null,
 }
 
 export type StudioStore = ReturnType<typeof createStudioStore>;

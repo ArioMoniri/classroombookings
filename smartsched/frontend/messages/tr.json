@@ -892,6 +892,7 @@
       "scopeDraft": "Yalnızca bu taslağa uygulandı; dönemin verisi değişmedi.",
       "everyone": "Herkes için de yaz",
       "everyoneAsk": "{n, plural, other {# dersin}} dönem verisi değişir; bütün taslaklar bunu görür.",
+      "everyoneAskExam": "{n, plural, other {# sınav talebinin}} dönem verisi değişir; bütün taslaklar bunu görür.",
       "everyoneDo": "Dönemin verisine yaz",
       "scopeTerm": "Dönemin verisine kaydedildi (bütün taslaklar görür).",
       "fixStale": "Taslak bu arada değişti, liste yeniden kontrol edildi. Hâlâ gerekiyorsa düzeltmeyi yeniden seçin.",
