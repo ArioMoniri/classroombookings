@@ -30,7 +30,7 @@ from app.schemas.runs import (
     RunCreated,
     RunOut,
 )
-from app.services import audit, exam_time, run_truth
+from app.services import audit, exam_seats, exam_time, run_truth
 from app.services import settings_service as ss
 from app.services.calendar import day_label
 from app.services.conflicts import check_room_conflicts
@@ -733,7 +733,14 @@ async def move_assignment(run_id: int, aid: int, body: MoveIn, db: DB, user: Pla
         reasons = (await enrich_assignments(db, run, [preview]))[a.id].conflict_reasons
         seat = [r for r in reasons if r.startswith("seats:") or r.startswith("capacity:")]
         conflicts = [c for c in conflicts if c.get("kind") != "assignment"]
-        conflicts += [{"kind": "seats", "message": r} for r in seat]
+        held = (await db.execute(select(Room).where(Room.id.in_(room_ids)))).scalars().all()
+        names = {r.code: r.display_name for r in held}
+        for reason in seat:
+            said = exam_seats.reason_sentence(reason, lambda code: names.get(code, code))
+            said = said or {"tr": "Sınav kapasitesi aşılıyor", "en": "Exam seats exceeded"}
+            conflicts.append(
+                {"kind": "seats", "message": said["tr"], "message_tr": said["tr"], "message_en": said["en"]}
+            )
     else:
         conflicts += await _capacity_conflict(db, run, a, room_ids)
     if day != a.day or not set(weeks) <= {int(w) for w in (a.weeks or ([a.week] if a.week else []))}:

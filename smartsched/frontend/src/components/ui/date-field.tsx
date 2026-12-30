@@ -194,11 +194,17 @@ export function DateField({
       : refused === "range"
         ? copy[min && max ? "between" : min ? "from" : "until"].replace("{min}", formatDateField(min ?? "", locale)).replace("{max}", formatDateField(max ?? "", locale))
         : null
+  // the caller's function is read through a ref: one written inline is new in every render, and telling it "taken" and
+  // "refused" again each time made the page draw without end (the audit log)
+  const tell = React.useRef(onRefused)
+  React.useEffect(() => {
+    tell.current = onRefused
+  })
   React.useEffect(() => {
     inputRef.current?.setCustomValidity(why ?? "")
-    onRefused?.(why)
-  }, [onRefused, why])
-  React.useEffect(() => () => onRefused?.(null), [onRefused])
+    tell.current?.(why)
+  }, [why])
+  React.useEffect(() => () => tell.current?.(null), [])
 
   const openPicker = (next: boolean) => {
     setOpen(next)

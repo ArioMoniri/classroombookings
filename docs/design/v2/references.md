@@ -126,7 +126,7 @@ one row per file.
 | Vendor | Component | Why it would help SmartSched | Where it would replace our code | Price (2026-10-08) |
 |---|---|---|---|---|
 | kobra.systems | **Magnetic Dropzone** | A better drop affordance for the import wizard (the file "snaps" toward the target) | `beui/file-upload` in `/import` | Individual **$199** one-time (Teams $599, 2–25 seats) |
-| kobra.systems | **Grouped Table** / **CRM Table** | Grouped headers, sticky group rows and inline editing for the requests inbox and the rooms list | `common/data-table.tsx` | (same licence) |
+| kobra.systems | **Grouped Table** / **CRM Table** | Grouped headers, sticky group rows and inline editing for the requests inbox and the rooms list | `ui/data-table/data-table.tsx` | (same licence) |
 | kobra.systems | **Calendar** | Reference for month and range picking in the term and exam scope | studio scope step | (same licence) |
 | reverseui.com | **Timeline Progress** | Solver run progress as a timeline (phases: presolve → search → polish) | `/runs/[id]` header | Essential **$39** one-time (1 dev) · Team $175 (20 devs) |
 | reverseui.com | **Logs Explorer** | Solver and import logs with filters and level chips | run report "Logs" tab | (same licence) |
