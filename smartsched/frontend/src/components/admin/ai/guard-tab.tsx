@@ -22,6 +22,7 @@ import { MicButton } from "@/components/voice";
 import { GUARD_SWITCHES, TEXT_FEATURES, useAiGuardrails, useAiRefusals, useGuardCheck, useRedTeam, useSaveGuardrails } from "@/lib/api/ai-admin";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { serverDate } from "@/lib/server-time";
 import { StatusWord, useAiLabels } from "./ai-kit";
 import { errorMessage } from "./ai-model";
 import { VoiceCard } from "./voice-card";
@@ -210,7 +211,7 @@ function Refusals() {
       <ul className="flex flex-col divide-y divide-hairline">
         {rows.map((r) => (
           <li key={r.id} className="flex flex-col gap-0.5 py-2.5 sm:flex-row sm:items-baseline sm:gap-4" data-testid={`ai-refusal-${r.id}`}>
-            <span className="type-footnote text-label-2 sm:w-36 tabular-nums">{r.at ? fmt.format(new Date(`${r.at}Z`)) : ""}</span>
+            <span className="type-footnote text-label-2 sm:w-36 tabular-nums">{r.at ? fmt.format(serverDate(r.at)) : ""}</span>
             <span className="type-callout font-medium text-label-1 sm:w-48">{r.user_label ?? t("aiAdmin.users.system")}</span>
             <span className="type-callout text-label-1 sm:flex-1">{labels.reason(r.reason_code)}</span>
             <span className="type-footnote text-label-2">

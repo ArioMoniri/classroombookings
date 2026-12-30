@@ -8,6 +8,7 @@
  * `test-key`, `test-key-typed`, `api-key-masked`, `model-needs-key`, `ai-policy-confirm`.
  */
 import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { pageActionsCapsule } from "@/components/admin/kit";
@@ -17,6 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { coarseHitArea } from "@/components/ui/hit-area";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { refreshAi } from "@/lib/api/ai-admin";
 import { HttpError } from "@/lib/api/client";
 import { useSettings, useUpdateSettings } from "@/lib/api/hooks";
 import { aiFailureKind, testAiKey, usePermissions } from "@/lib/api/shell-extra";
@@ -52,15 +54,20 @@ export function AiCard() {
   const { t } = useI18n();
   const settings = useSettings();
   const update = useUpdateSettings();
+  const qc = useQueryClient();
   const keyRef = useRef<HTMLInputElement>(null);
   const [replacing, setReplacing] = useState(false);
   const [show, setShow] = useState(false);
-  const [test, setTest] = useState<KeyTest>({ state: "untested" });
+  const [localTest, setTest] = useState<KeyTest>({ state: "untested" });
   const [modelState, setModel] = useState<string | null>(null);
   const s = settings.data;
   const model = modelState ?? s?.anthropic_model ?? "";
   const masked = s?.anthropic_api_key_masked ?? null;
   const typing = !masked || replacing;
+  // #253: a reload keeps the result of the last test of the stored key; what happens on this page comes first
+  const stored = s?.anthropic_api_key_test ?? null;
+  const test: KeyTest =
+    localTest.state !== "untested" || typing || !stored ? localTest : stored.ok ? { state: "ok", model: null, which: "stored" } : { state: "failed", kind: aiFailureKind(stored.detail), which: "stored" };
   const runTest = async (which: "typed" | "stored") => {
     const typed = keyRef.current?.value.trim() ?? "";
     if (which === "typed" && !typed) return;
@@ -71,6 +78,7 @@ export function AiCard() {
     } catch (e) {
       setTest({ state: "failed", kind: e instanceof HttpError && e.status === 0 ? "network" : "other", which });
     }
+    refreshAi(qc);
   };
   const saveKey = async () => {
     const value = keyRef.current?.value.trim() ?? "";
@@ -80,6 +88,7 @@ export function AiCard() {
     setReplacing(false);
     // a saved key is not a working key: keep a typed-key test result, otherwise ask for a test
     setTest((prev) => (prev.state === "ok" || prev.state === "failed" ? { ...prev, which: "stored" } : { state: "untested" }));
+    refreshAi(qc); // the provider cards show the same key (#252)
     toast.success(t("settings.saved"));
   };
   const saveModelChoice = async () => {
@@ -101,7 +110,7 @@ export function AiCard() {
         <CardContent className="space-y-3">
           {!typing ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span aria-label={t("settings.apiKeyMasked", { tail: masked?.slice(-4) ?? "" })} className="rounded-lg bg-fill-3 px-3 py-1.5 font-mono text-[13px] shadow-[inset_0_0_0_1px_var(--hairline)]" data-testid="api-key-masked">sk-ant-•••••••{masked?.slice(-4)}</span>
+              <span aria-label={t("settings.apiKeyMasked", { tail: masked?.slice(-4) ?? "" })} className="rounded-lg bg-fill-3 px-3 py-1.5 font-mono text-[13px] shadow-[inset_0_0_0_1px_var(--hairline)]" data-testid="api-key-masked">{masked}</span>
               <Button size="sm" variant="outline" className="pointer-coarse:h-11" onClick={() => void runTest("stored")} disabled={test.state === "testing"} data-testid="test-key">
                 {t("settings.test")}
               </Button>

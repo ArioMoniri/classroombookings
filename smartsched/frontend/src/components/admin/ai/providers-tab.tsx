@@ -9,7 +9,7 @@
 import { AudioLines, PlugZap, RefreshCw, Save } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { Alert, Field, Loading } from "@/components/admin/kit";
+import { Alert, ConfirmDialog, Field, Loading } from "@/components/admin/kit";
 import { TransferFields, transferBody, transferDraft, useTransferMissing } from "@/components/admin/transfer-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -71,6 +71,7 @@ function ProviderCard({ provider: p, mechanisms, canEdit }: { provider: Provider
   const [config, setConfig] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(p.config).filter(([k]) => k !== "enabled").map(([k, v]) => [k, String(v ?? "")])));
   const [transfer, setTransfer] = useState(() => transferDraft(p.transfer));
   const [error, setError] = useState<string | null>(null);
+  const [clearing, setClearing] = useState<string | null>(null);
   const missingText = useTransferMissing(); // in the closed line only for a provider in use: the others would all say the same
   const status = providerStatus(p);
   const statusTone = status === "ok" ? "ok" : status === "error" ? "error" : status;
@@ -188,7 +189,7 @@ function ProviderCard({ provider: p, mechanisms, canEdit }: { provider: Provider
                     data-testid={`ai-key-${p.id}-${name}`}
                   />
                   {state?.set ? (
-                    <Button variant="ghost" onClick={() => save.mutate({ p: p.id, body: { clear: [name] } }, { onError: fail })} data-testid={`ai-key-clear-${p.id}-${name}`}>
+                    <Button variant="ghost" onClick={() => setClearing(name)} data-testid={`ai-key-clear-${p.id}-${name}`}>
                       {t("aiAdmin.provider.keyClear")}
                     </Button>
                   ) : null}
@@ -204,6 +205,29 @@ function ProviderCard({ provider: p, mechanisms, canEdit }: { provider: Provider
         </div>
       ) : null}
       {canEdit ? <p className="type-footnote text-label-3">{t("aiAdmin.provider.keyHint")}</p> : null}
+      <ConfirmDialog
+        open={clearing !== null}
+        onOpenChange={(open) => !open && setClearing(null)}
+        title={t("aiAdmin.provider.keyClearTitle", { provider: providerLabel(p, locale) })}
+        description={t("aiAdmin.provider.keyClearBody", { provider: providerLabel(p, locale), masked: (clearing && p.keys[clearing]?.masked) || "" })}
+        confirmLabel={t("aiAdmin.provider.keyClear")}
+        destructive
+        busy={save.isPending}
+        onConfirm={() =>
+          clearing &&
+          save.mutate(
+            { p: p.id, body: { clear: [clearing] } },
+            {
+              onSuccess: () => {
+                setError(null);
+                toast.success(t("aiAdmin.provider.keyCleared"));
+              },
+              onError: fail,
+              onSettled: () => setClearing(null),
+            },
+          )
+        }
+      />
 
       <details className="rounded-lg bg-fill-3 px-3 py-2" data-testid={`ai-transfer-${p.id}`}>
         <summary className="cursor-pointer py-1 type-callout font-medium text-label-1 pointer-coarse:min-h-11 pointer-coarse:py-3">

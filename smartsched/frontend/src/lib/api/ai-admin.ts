@@ -20,7 +20,7 @@
  * Every signed-in user: `GET /ai/me/usage` (own usage, limits, banner `state`) and `GET /ai/me/destination?feature=`
  * → `{feature, primary, fallback}` (provider and recorded region of the AI notice; both null = no AI configured).
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { request } from "./client";
 
@@ -152,7 +152,7 @@ export const UsageRow = z.object({
   label: z.string().nullish(),
   email: z.string().nullish(),
   role: z.string().nullish(),
-  limits: z.object({ daily: z.number(), monthly: z.number() }).nullish(),
+  limits: z.object({ daily: z.number(), monthly: z.number(), blocked: z.boolean().optional() }).nullish(),
   features: z.record(z.string(), z.number()).optional(),
   /** seconds of audio transcribed (VO-02 `audio_ms` / 1000), reported as minutes */
   audio_minutes: z.number().optional(),
@@ -196,7 +196,9 @@ const UnitCap = z.object({ monthly_tokens: z.number().catch(0).default(0), month
 const FacultyCap = UnitCap.extend({ managers: z.array(z.number()).catch([]).default([]), show_people: z.boolean().catch(false).default(false) });
 export type UnitCap = z.infer<typeof UnitCap>;
 export type FacultyCap = z.infer<typeof FacultyCap>;
-const LimitPair = z.object({ daily: z.number().optional(), monthly: z.number().optional(), audio_daily: z.number().optional(), audio_monthly: z.number().optional() });
+/** a role's or a person's own limits: a missing key follows the default, `null` = no limit, 0 = blocked (#255) */
+const LimitPair = z.object({ daily: z.number().nullable().optional(), monthly: z.number().nullable().optional(), audio_daily: z.number().nullable().optional(), audio_monthly: z.number().nullable().optional() });
+export type LimitPair = z.infer<typeof LimitPair>;
 export const Limits = z.object({
   org_monthly_tokens: z.number(),
   org_monthly_cost_usd: z.number(),
@@ -223,7 +225,10 @@ export const Limits = z.object({
   org: OrgState,
 });
 export type Limits = z.infer<typeof Limits>;
-export type LimitsIn = Partial<Omit<Limits, "org" | "topups" | "warnings">>;
+export type LimitsIn = Partial<Omit<Limits, "org" | "topups" | "warnings">> & {
+  /** 2 = the sender knows that a 0 of a role or a person blocks; without it the API refuses such a 0 */
+  limits_version?: number;
+};
 
 export const Guardrails = z.object({
   scope_check: z.boolean(),
@@ -268,6 +273,8 @@ export const MyUsage = z.object({
   state: z.string(),
   soft_pct: z.number(),
   org_state: z.string(),
+  /** an administrator entered 0 for the person or the role: no AI request is allowed, nothing resets */
+  blocked: z.boolean().default(false),
   by_feature: z.array(UsageRow).default([]),
   /** voice (VO-02): seconds of audio today / this month and the person's limits in seconds (0 = none) */
   day_audio_s: z.number().optional(),
@@ -364,14 +371,18 @@ export const useMyAiUsage = (enabled = true) => useQuery({ queryKey: aiKeys.me, 
 /** under `aiKeys.all`: saving a provider or a route refreshes the notice too */
 export const useAiDestination = (feature: string) => useQuery({ queryKey: aiKeys.destination(feature), queryFn: () => aiAdminApi.destination(feature), staleTime: 5 * 60_000, retry: false });
 
+/** The organisation's key lives in the settings (Overview) and on a provider card: a write on one tab refreshes both. */
+export function refreshAi(qc: QueryClient): void {
+  void qc.invalidateQueries({ queryKey: aiKeys.all });
+  void qc.invalidateQueries({ queryKey: ["settings"] }); // hooks.ts qk.settings
+}
+
 /** Refetch everything of this screen after a write. Not awaited on purpose: the editors are keyed by the server
  * data and remount on the refetch, and a mutation's per-call `onSuccess` (the toast) is skipped once its component
  * has unmounted, so the call's own callbacks must run first. */
 function useInvalidate() {
   const qc = useQueryClient();
-  return () => {
-    void qc.invalidateQueries({ queryKey: aiKeys.all });
-  };
+  return () => refreshAi(qc);
 }
 
 export function useFixReadiness() {

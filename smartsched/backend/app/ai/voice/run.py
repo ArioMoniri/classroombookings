@@ -157,7 +157,9 @@ async def status(session: AsyncSession, user: User, perms: frozenset[str]) -> di
     if reason is None and not consent:
         reason = "consent_required"
     if reason is None and (
-        (own["daily_s"] and day_s >= own["daily_s"]) or (own["monthly_s"] and month_s >= own["monthly_s"])
+        own["blocked"]
+        or (own["daily_s"] and day_s >= own["daily_s"])
+        or (own["monthly_s"] and month_s >= own["monthly_s"])
     ):
         reason = "limit_reached"
     att = setup.primary
@@ -167,6 +169,8 @@ async def status(session: AsyncSession, user: User, perms: frozenset[str]) -> di
         "available": reason is None,
         "reason": reason,
         "hide_mic": reason in CONFIG_REASONS,
+        #: an administrator entered 0 minutes for the person or the role (``reason`` is ``limit_reached``)
+        "blocked": own["blocked"],
         "consent": consent,
         "consent_purpose": PURPOSE,
         "targets": targets,
@@ -313,6 +317,8 @@ async def transcribe(
             )
             if exc.code == "ai_budget_exceeded":
                 raise VoiceError("ai_budget_exceeded", scope=exc.scope) from None
+            if exc.scope == "user_blocked":
+                raise VoiceError("ai_voice_blocked", scope=exc.scope) from None
             raise VoiceError(
                 "ai_voice_limit_reached",
                 scope=exc.scope,

@@ -34,9 +34,17 @@ export function OverviewTab({ go }: { go: (tab: string) => void }) {
   const org = summary.data.org;
   const blocked = summary.data.by_feature.reduce((a, r) => a + r.refused, 0);
   const connected = (providers.data?.providers ?? []).filter((p) => p.has_credentials && p.config.enabled !== false);
+  // a server that needs no key always "has credentials", also when none runs: it counts once its models are synced or a test passed
+  const ready = connected.some((p) => !p.keyless || p.models.length > 0 || p.last_test?.ok === true);
   const fmt = new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-GB");
   return (
     <div className="flex flex-col gap-4" data-testid="ai-overview">
+      {/* #260: what a panel without a key can do. True for the code: the helper's index mode, council/fastpath and guardrails */}
+      {providers.data && !ready ? (
+        <p className="type-callout text-label-1" data-testid="ai-works-without-key">
+          {t("aiAdmin.empty.worksWithout")}
+        </p>
+      ) : null}
       <ReadinessCard go={go} />
       <AiSettingsCards />
       {org.state === "hard" || org.state === "soft" ? (

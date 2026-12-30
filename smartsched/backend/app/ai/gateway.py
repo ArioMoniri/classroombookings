@@ -37,7 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.context import FEATURES, VOICE_FEATURES
 from app.ai.providers import PROVIDERS, has_credentials
-from app.core.security import decrypt_secret, encrypt_secret, mask_secret
+from app.core.security import decrypt_secret, encrypt_secret, key_fingerprint, mask_secret
 from app.models import Setting
 from app.services import settings_service as ss
 from app.services import transfer_register
@@ -79,15 +79,19 @@ DEFAULT_GUARDRAILS: dict[str, Any] = {
     "rate_limit": True,
 }
 
+#: the meaning of a 0 in ``roles`` / ``users`` of ``ai.limits``: 1 = no limit, 2 = blocked (:func:`stored_limits`)
+LIMITS_VERSION = 2
+
 DEFAULT_LIMITS: dict[str, Any] = {
     #: 0 = no budget / no limit
     "org_monthly_tokens": 0,
     "org_monthly_cost_usd": 0.0,
     "user_daily_tokens": 0,
     "user_monthly_tokens": 0,
-    #: role code -> {"daily": n, "monthly": n}
+    #: role code -> {"daily": n, "monthly": n}. In ``roles`` and ``users`` a missing key follows the default (a person:
+    #: the role first), ``null`` = no limit whatever the default says, **0 = blocked** (#255, ``limits_version`` 2)
     "roles": {},
-    #: user id (string) -> {"daily": n, "monthly": n}
+    #: user id (string) -> {"daily": n, "monthly": n}, read like ``roles``
     "users": {},
     "soft_pct": 80,
     #: user ids that get the alerts; empty = every active administrator (role ADMIN)
@@ -97,7 +101,8 @@ DEFAULT_LIMITS: dict[str, Any] = {
     #: audited one-off additions to this month's org budget: [{"month", "tokens", "cost_usd", "by", "at", "reason"}]
     "topups": [],
     #: voice input (VO-02), in seconds of audio: 10 min a day and 100 min a month per person by default; a role or a
-    #: person can be raised with ``audio_daily`` / ``audio_monthly`` in ``roles`` / ``users``; 0 = no limit
+    #: person can be raised with ``audio_daily`` / ``audio_monthly`` in ``roles`` / ``users`` (there 0 = blocked);
+    #: here 0 = no limit
     "user_daily_audio_s": 600,
     "user_monthly_audio_s": 6000,
     "org_monthly_audio_s": 0,
@@ -518,9 +523,50 @@ def validate_route(
 # ---------------------------------------------------------------------------------------------- limits / guards
 
 
-async def get_limits(session: AsyncSession) -> dict[str, Any]:
+async def stored_limits(session: AsyncSession) -> dict[str, Any]:
+    """The stored ``ai.limits`` in the current meaning (:data:`LIMITS_VERSION`), without the defaults.
+
+    Before version 2 a 0 in ``roles`` / ``users`` meant "no limit". Such a value is read as ``null`` (no limit), so
+    nobody who worked yesterday is blocked today; the next save writes the converted form with its version. That is
+    the whole migration: no database revision is needed."""
     data = await get_json(session, LIMITS_KEY, {})
-    return {**json.loads(json.dumps(DEFAULT_LIMITS)), **data}
+    if int(data.get("limits_version") or 1) < LIMITS_VERSION:
+        for level in ("roles", "users"):
+            for entry in (data.get(level) or {}).values():
+                if isinstance(entry, dict):
+                    entry.update({k: None for k, v in entry.items() if v == 0})
+    return {**data, "limits_version": LIMITS_VERSION}
+
+
+async def get_limits(session: AsyncSession) -> dict[str, Any]:
+    return {**json.loads(json.dumps(DEFAULT_LIMITS)), **await stored_limits(session)}
+
+
+async def last_test(session: AsyncSession, provider: str, secrets: dict[str, str] | None = None) -> dict[str, Any]:
+    """The last test of the provider's **current** key: ``{}`` when the key changed since (#253). The Anthropic key
+    is also tested on the Overview (``POST /settings/test-ai``, ``ss.key_status``): the newer of the two counts."""
+    if secrets is None:
+        secrets = await provider_secrets(session, provider)
+    data = dict(await get_json(session, f"ai.provider.{provider}.test", {}))
+    tested = data.pop("fp", None)
+    if tested is not None and tested != _secrets_fp(secrets):
+        data = {}
+    if provider == "anthropic" and secrets.get("api_key"):
+        st = await ss.key_status(session, secrets["api_key"])
+        seen = {"ok": st["status"] == "ok", "detail": st["detail"] or ""}
+        if st["checked_at"] and str(st["checked_at"]) > str(data.get("at") or ""):
+            if any(data.get(k) != v for k, v in seen.items()):
+                data = {"at": st["checked_at"], **seen, "kind": "text"}
+    return data
+
+
+async def store_test(session: AsyncSession, provider: str, result: dict[str, Any], secrets: dict[str, str]) -> None:
+    """Remember a test with the fingerprint of the key it used (never the key, and never in an answer)."""
+    await put_json(session, f"ai.provider.{provider}.test", {**result, "fp": _secrets_fp(secrets)})
+
+
+def _secrets_fp(secrets: dict[str, str]) -> str:
+    return key_fingerprint("\n".join(f"{k}={secrets[k]}" for k in sorted(secrets)))
 
 
 async def get_voice(session: AsyncSession) -> dict[str, Any]:
@@ -558,6 +604,7 @@ __all__ = [
     "GUARD_KEY",
     "KVKK_MECHANISMS",
     "LIMITS_KEY",
+    "LIMITS_VERSION",
     "IMPERSONAL_FEATURES",
     "ROUTES_KEY",
     "VOICE_KEY",
@@ -583,6 +630,9 @@ __all__ = [
     "resolve_route",
     "route_warnings",
     "set_provider_secret",
+    "last_test",
+    "store_test",
+    "stored_limits",
     "store_synced_models",
     "synced_models",
     "transfer_ok",
