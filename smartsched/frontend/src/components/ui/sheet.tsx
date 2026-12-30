@@ -38,6 +38,7 @@ import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { shouldDismissSheet, useSheetGesture } from "@/components/ui/glisse/sheet-gesture"
 import { KeyboardClearance, isTextField } from "@/components/ui/keyboard-clearance"
+import { useFooterLift } from "@/components/ui/footer-lift"
 import { useFocusTrap } from "@/components/ui/focus-trap"
 import { useSheetErrors } from "@/components/ui/sheet-errors"
 import { XIcon } from "lucide-react"
@@ -211,9 +212,12 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
+function SheetFooter({ className, ...props }: Omit<React.ComponentProps<"div">, "ref">) {
+  const ref = React.useRef<HTMLDivElement>(null)
+  useFooterLift(ref)
   return (
     <div
+      ref={ref}
       data-slot="sheet-footer"
       className={cn("mt-auto flex flex-col gap-2 p-4 hairline-t", className)}
       {...props}

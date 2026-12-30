@@ -12,6 +12,7 @@ import { cancelToastText } from "./cancel-toast";
 import { cancelReasonText } from "./cancel-reason";
 import { Button } from "@/components/ui/button";
 import { BusyLabel } from "@/components/ui/busy-label";
+import { NoteBack } from "@/components/common/note-back";
 import { useShake } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -33,6 +34,7 @@ import {
 } from "@/lib/api/crbs";
 import { useQuery } from "@tanstack/react-query";
 import type { MessageKey } from "@/lib/i18n";
+import { dropKept, useKept } from "@/lib/unsent-text";
 import { useI18n } from "@/lib/i18n/provider";
 import { Alert, ConfirmDialog, Field, Loading, SelectField } from "@/components/admin/kit";
 import { STATUS_KEY } from "@/components/approvals/request-parts";
@@ -43,7 +45,7 @@ import { useIsPhone } from "./use-is-phone";
 import { RefusedDay } from "./refused-day";
 import { cellSelector, focusAfter } from "./focus-after";
 import { bookedOnBehalfBy } from "./my-bookings-model";
-import { DateField } from "@/components/ui/date-field";
+import { DateField, stopAtRefusedDate } from "@/components/ui/date-field";
 
 /** The slot a cancel freed: where the focus goes when the sheet has closed. */
 type FreedSlot = { date: string; period_id: number; room_id: number };
@@ -333,7 +335,10 @@ function EditForm({ booking: b, fmt, onDone }: { booking: BookingDetail; fmt: Da
   const [date, setDate] = useState(b.date);
   const [periodId, setPeriodId] = useState(String(b.period_id));
   const [roomId, setRoomId] = useState(String(b.room_id));
-  const [notes, setNotes] = useState(b.notes ?? "");
+  const keep = `edit|${b.id}`;
+  const kept = useKept(keep);
+  const [typedNotes, setNotes] = useState<string | null>(null);
+  const notes = typedNotes ?? kept ?? b.notes ?? "";
   const [dept, setDept] = useState(b.department_id ? String(b.department_id) : "none");
   const [user, setUser] = useState(b.user_id ? String(b.user_id) : "none");
   const [error, setError] = useState<string | null>(null);
@@ -359,6 +364,7 @@ function EditForm({ booking: b, fmt, onDone }: { booking: BookingDetail; fmt: Da
   const save = useCrbsMutation(() => crbs.bookings.update(b.id, scope, body()), BOOKING_KEYS);
 
   const submit = () => {
+    if (stopAtRefusedDate()) return;
     setError(null);
     const changes = body();
     if (!Object.keys(changes).length) {
@@ -368,6 +374,7 @@ function EditForm({ booking: b, fmt, onDone }: { booking: BookingDetail; fmt: Da
     save.mutate(undefined, {
       onSuccess: (rows) => {
         toast.success(t("crbs.detail.saved", { n: rows.length }));
+        dropKept(keep);
         onDone();
         // back in view mode: the sheet's own Edit button, not <body>
         focusAfter(['[data-testid="booking-edit"]', '[data-testid="booking-cancel"]'], 60);
@@ -414,7 +421,8 @@ function EditForm({ booking: b, fmt, onDone }: { booking: BookingDetail; fmt: Da
       ) : null}
       {f.edit_notes ? (
         <Field label={t("crbs.book.notes")} htmlFor="edit-notes">
-          <Textarea id="edit-notes" maxLength={255} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <Textarea id="edit-notes" data-keep={keep} data-keep-place={`${b.room_name} · ${fmt.short(b.date)}`} maxLength={255} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <NoteBack shown={kept !== null && notes === kept} />
         </Field>
       ) : null}
       {f.department ? (

@@ -13,7 +13,7 @@ import { onUnauthorized } from "@/lib/api/client";
 import { useMeFull } from "@/lib/api/shell-extra";
 import { useI18n } from "@/lib/i18n/provider";
 import { sessionEndsAt, subscribeSessionEnd } from "@/lib/session-end";
-import { keepUnsent, putBack, setUnsent, unsentOf, watchTyping, type KeptField } from "@/lib/unsent-text";
+import { keepUnsent, putBack, setPerson, setUnsent, unsentOf, useListed, watchTyping, type KeptField } from "@/lib/unsent-text";
 
 const MIN = 60_000;
 export const WARN_MS = 5 * MIN;
@@ -73,8 +73,12 @@ export function SessionEnd() {
   const id = me.data?.id;
   useEffect(() => {
     owner = id === undefined ? "" : String(id);
+    setPerson(owner);
     // signing out and in again keeps this module: the next person must not write under this one's name
-    return () => void (owner = "");
+    return () => {
+      owner = "";
+      setPerson("");
+    };
   }, [id]);
 
   useEffect(() => {
@@ -159,7 +163,7 @@ export function UnsentText() {
     const kept = unsentOf(user);
     if (!kept) return;
     const here = `${window.location.pathname}${window.location.search}` === kept.path;
-    let open = here ? kept.fields.filter((f) => !f.offer) : [];
+    let open = here ? kept.fields.filter((f) => !f.offer && !f.keep) : [];
     const rest = kept.fields.filter((f) => !open.includes(f));
     const seen = new Set<string>();
     let back = 0;
@@ -190,7 +194,8 @@ export function UnsentText() {
     return () => window.clearTimeout(timer);
   }, [user]);
 
-  if (!offers.length) return null;
+  const listed = useListed(offers);
+  if (!listed.length) return null;
   const close = () => {
     setUnsent(user, []);
     setOffers([]);
@@ -210,10 +215,10 @@ export function UnsentText() {
         <h2 id="unsent-title" className="type-headline text-label-1">
           {t("auth.session.keptTitle")}
         </h2>
-        <p className="type-callout text-label-2">{t("auth.session.keptText")}</p>
+        <p className="type-callout text-label-2">{t("auth.session.keptText")}{listed.some((f) => f.keep) ? ` ${t("auth.session.keptReopen")}` : ""}</p>
       </div>
       <ul className="flex flex-col gap-3">
-        {offers.map((f) => (
+        {listed.map((f) => (
           <li key={f.key} className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0 flex-1 basis-48">
               {f.label ? <p className="type-footnote text-label-2">{f.label}</p> : null}

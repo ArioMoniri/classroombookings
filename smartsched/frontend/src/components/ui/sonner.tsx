@@ -6,6 +6,7 @@
 // T-R1-06 / T-R1-07 (R1-S-33, R1-M-16): on phones the toasts stack above the tab bar (--shell-bottom-h, globals.css)
 // instead of covering it, the close button is named in the user's language ("Bildirimi kapat"), and a toast lasts
 // 4 s by default (a welcome toast passes 3 s itself).
+// R15 NAI-005: and above the footer of an open sheet or phone dialog (ui/footer-lift), whose buttons they covered.
 // The blur is the thick material's token, so reduced transparency and more contrast turn it off (#200).
 // Glisse sprint (2026-12): only the front toast blurs what is behind it (glisse/transitions.css).
 // T-R2-05 (R2-A-13, R2-M-13): on coarse pointers the close button is a real 44 × 44 box at the toast's end (sonner's own
@@ -18,11 +19,11 @@ import { useT } from "@/lib/i18n/provider"
 import "@/components/ui/glisse/transitions.css"
 
 /** Sonner's phone breakpoint is 600 px: below it the stack sits above the tab bar. */
-export const TOASTER_MOBILE_OFFSET = { bottom: "calc(var(--shell-bottom-h, 0px) + 0.5rem)", left: "1rem", right: "1rem" }
+export const TOASTER_MOBILE_OFFSET = { bottom: "calc(max(var(--shell-bottom-h, 0px), var(--modal-footer-h, 0px)) + 0.5rem)", left: "1rem", right: "1rem" }
 
 /** From 600 px up. The tab bar stays up to 1024 px (tablets), so the stack keeps clear of it there as well (#219); on a
  *  desktop the variable is 0 and Sonner's normal 24 px inset is left. */
-export const TOASTER_OFFSET = { bottom: "max(1.5rem, calc(var(--shell-bottom-h, 0px) + 0.5rem))", right: "max(1.5rem, env(safe-area-inset-right))" }
+export const TOASTER_OFFSET = { bottom: "max(1.5rem, calc(max(var(--shell-bottom-h, 0px), var(--modal-footer-h, 0px)) + 0.5rem))", right: "max(1.5rem, env(safe-area-inset-right))" }
 
 /** Toast part classes (sonner `toastOptions.classNames`); exported for the touch contract test. A toast with two buttons
  *  puts them on a row of their own: beside them its text had a few characters per line. */

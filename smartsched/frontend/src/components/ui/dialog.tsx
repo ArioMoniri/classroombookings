@@ -24,6 +24,7 @@ import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { KeyboardClearance } from "@/components/ui/keyboard-clearance"
+import { useFooterLift } from "@/components/ui/footer-lift"
 import { useFocusTrap } from "@/components/ui/focus-trap"
 import { XIcon } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
@@ -153,11 +154,14 @@ function DialogFooter({
   showCloseButton = false,
   children,
   ...props
-}: React.ComponentProps<"div"> & {
+}: Omit<React.ComponentProps<"div">, "ref"> & {
   showCloseButton?: boolean
 }) {
+  const ref = React.useRef<HTMLDivElement>(null)
+  useFooterLift(ref)
   return (
     <div
+      ref={ref}
       data-slot="dialog-footer"
       className={cn(
         "-mx-5 -mb-5 flex flex-col-reverse gap-2 rounded-b-[inherit] bg-fill-3 px-5 py-4 hairline-t sm:flex-row sm:justify-end",

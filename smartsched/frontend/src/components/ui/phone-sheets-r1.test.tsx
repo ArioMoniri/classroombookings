@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ResponsiveDialog } from "@/components/moderation/responsive-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { footerLift } from "@/components/ui/footer-lift";
 import { KbdHint, modKeyLabel } from "@/components/ui/kbd-hint";
 import { KeyboardClearance, overlapWith } from "@/components/ui/keyboard-clearance";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SHEET_REVEAL_MS } from "@/components/ui/sheet";
@@ -183,6 +184,36 @@ describe("Toaster (T-R1-06 / T-R1-07)", () => {
     expect(TOASTER_OFFSET.bottom).toContain("var(--shell-bottom-h");
     expect(TOASTER_OFFSET.bottom).toMatch(/^max\(1\.5rem,/); // the desktop inset is unchanged: the variable is 0 there
     expect(fs.readFileSync(path.join(import.meta.dirname, "sonner.tsx"), "utf8")).toContain("offset={TOASTER_OFFSET}");
+  });
+});
+
+describe("R15 NAI-005: toasts keep clear of the buttons of an open sheet", () => {
+  it("a footer at the bottom edge gives its room, one in the middle of the screen gives none", () => {
+    expect(footerLift({ top: 740, bottom: 844 }, 844)).toBe(104);
+    expect(footerLift({ top: 836, bottom: 884 }, 900)).toBe(64);
+    expect(footerLift({ top: 500, bottom: 560 }, 900)).toBe(0);
+    expect(footerLift({ top: 0, bottom: 0 }, 844)).toBe(0);
+  });
+  it("the stack starts above it while the sheet is open", () => {
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return (this.dataset.slot === "sheet-footer" ? { top: window.innerHeight - 90, bottom: window.innerHeight } : { top: 0, bottom: 0 }) as DOMRect;
+    });
+    const { unmount } = tr(
+      <Sheet open>
+        <SheetContent side="bottom">
+          <SheetTitle>Rezervasyon</SheetTitle>
+          <SheetFooter>
+            <button type="button">Talep et</button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>,
+    );
+    const lift = () => document.documentElement.style.getPropertyValue("--modal-footer-h");
+    expect(lift()).toBe("90px");
+    for (const o of [TOASTER_MOBILE_OFFSET, TOASTER_OFFSET]) expect(o.bottom).toContain("var(--modal-footer-h");
+    unmount();
+    expect(lift()).toBe("");
+    rect.mockRestore();
   });
 });
 

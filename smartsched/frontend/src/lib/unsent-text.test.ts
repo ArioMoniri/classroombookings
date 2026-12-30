@@ -1,6 +1,6 @@
 // #303: the text typed before a session ended. What is kept, for whom, and when it goes back into its field.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { clearUnsent, KEEP_MS, keepUnsent, putBack, unsentOf, watchTyping } from "./unsent-text";
+import { clearUnsent, dropKept, KEEP_MS, keepUnsent, keptFor, putBack, setPerson, unsentOf, watchTyping } from "./unsent-text";
 
 let stop: () => void;
 beforeEach(() => {
@@ -112,5 +112,44 @@ describe("putting it back", () => {
     at("why").value = "";
     expect(putBack(f)).toBe(false);
     expect(at("why").value).toBe("");
+  });
+});
+
+describe("a field that names its record (R15 NAI-002)", () => {
+  beforeEach(() => {
+    at("why").dataset.keep = "book|2027-03-04|5|7";
+    at("why").dataset.keepPlace = "A 107 · 04.03.2027 · P5";
+    setPerson("7");
+  });
+  afterEach(() => setPerson(""));
+
+  it("is kept for that record until it was saved, with the place in its label", () => {
+    type("why", "Seminer");
+    keepUnsent("7", "/bookings?date=2027-03-04");
+    expect(unsentOf("7")!.fields).toMatchObject([{ label: "Gerekçe · A 107 · 04.03.2027 · P5", value: "Seminer", keep: "book|2027-03-04|5|7" }]);
+    expect(keptFor("book|2027-03-04|5|7")).toBe("Seminer");
+    expect(keptFor("book|2027-03-04|6|7")).toBeNull();
+    dropKept("book|2027-03-04|5|7");
+    expect(keptFor("book|2027-03-04|5|7")).toBeNull();
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("is still the record's after a second session end, and never another person's", () => {
+    type("why", "Seminer");
+    keepUnsent("7", "/bookings");
+    type("pf-ext", "1234");
+    keepUnsent("7", "/profile");
+    expect(keptFor("book|2027-03-04|5|7")).toBe("Seminer");
+    setPerson("8");
+    expect(keptFor("book|2027-03-04|5|7")).toBeNull();
+    setPerson("");
+    expect(keptFor("book|2027-03-04|5|7")).toBeNull();
+  });
+
+  it("is gone after signing out", () => {
+    type("why", "Seminer");
+    keepUnsent("7", "/bookings");
+    clearUnsent();
+    expect(keptFor("book|2027-03-04|5|7")).toBeNull();
   });
 });
