@@ -219,7 +219,7 @@ def _who(u: User | None) -> str:
 
 
 async def _describe(session: AsyncSession, b: Booking, fmt: bookings_i18n.Formatter) -> str:
-    """``A 101, Salı 17 Şubat 2026 P1 08:30-09:10`` with the organisation's date and time patterns and its way of
+    """``A 101, Salı 17 Şubat 2026 1. ders 08:30-09:10`` with the organisation's date and time patterns and its way of
     naming a slot (:mod:`app.services.slot_labels`)."""
     room = await session.get(Room, b.room_id)
     period = await session.get(BookingPeriod, b.period_id)
@@ -347,9 +347,60 @@ async def _on_created(session: AsyncSession, payload: dict[str, Any], *, to_owne
             )
 
 
+#: #318, the bell only (no template of its own: nothing is mailed)
+_MADE_BY_YOU = {
+    "tr": (
+        "Yaptığınız rezervasyon iptal edildi: {what}",
+        "{who}, kendisi için yaptığınız rezervasyonu iptal etti: {what}.",
+    ),
+    "en": ("A booking you made was cancelled: {what}", "{who} cancelled the booking you made for them: {what}."),
+}
+
+
+async def _tell_creators(session: AsyncSession, payload: dict[str, Any], actor: User | None) -> None:
+    """#318: the person a booking was made for cancels it: whoever made it reads that in the bell (room, day, period,
+    reason). No rule asks for a mail here, so no mail and no linked channel."""
+    from app.services import approvals
+    from app.services import notify_dispatch as nd
+
+    if actor is None:
+        return
+    made: dict[tuple[int, int], list[Booking]] = {}
+    for bid in payload.get("booking_ids", []):
+        b = await session.get(Booking, bid)
+        if b is not None and b.user_id == actor.id and b.created_by and b.created_by != actor.id:
+            made.setdefault((b.created_by, b.room_id), []).append(b)
+    for (uid, room_id), rows in made.items():
+        creator, room = await session.get(User, uid), await session.get(Room, room_id)
+        if creator is None or not creator.is_active or room is None:
+            continue
+        lang = "tr" if await _language(session, creator) == "tr" else "en"
+        what, facts = await approvals.summary(session, room, rows, lang)
+        title, body = (x.format(who=_who(actor), what=what) for x in _MADE_BY_YOU[lang])
+        reason = await bookings_i18n.cancel_reason(session, lang, payload.get("reason"))
+        if reason:
+            body += f"\n{'Gerekçe' if lang == 'tr' else 'Reason'}: {approvals.sentence(reason)}"
+        first = min(rows, key=lambda b: (b.date, b.start_period, b.id))
+        await nd.dispatch(
+            session,
+            creator,
+            nd.Notice(
+                event="booking.cancelled",
+                key=f"booking:{first.id}:cancelled_by_user:{first.cancelled_at}",
+                title=title,
+                body=body,
+                link=f"/bookings?booking={first.id}",
+                booking_id=first.id,
+                data={**facts, "actor": {"id": actor.id, "name": _who(actor)}, "reason": payload.get("reason")},
+                channels=frozenset({"in_app"}),
+            ),
+        )
+
+
 async def _on_cancelled(session: AsyncSession, payload: dict[str, Any]) -> None:
     actor_id = payload.get("actor_id")
     actor = await session.get(User, actor_id) if actor_id else None
+    await _tell_creators(session, payload, actor)
     by_user: dict[int, list[Booking]] = {}
     for bid in payload.get("booking_ids", []):
         b = await session.get(Booking, bid)

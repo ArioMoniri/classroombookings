@@ -2421,7 +2421,7 @@
     "board": {"day": "Day", "strip": "Week strip", "mode": "Board mode"},
     "nav": {"today": "Today", "prev": "Previous", "next": "Next", "weekTitle": "Week {n} · {type}", "weekShort": "W{n}", "pickWeek": "Go to week", "toggleSidebar": "Show or hide the sidebar"},
     "weekType": {"lecture": "Lecture", "final": "Final", "makeup": "Make-up", "holiday": "Holiday"},
-    "subject": {"placeholder": "Pick a room, instructor or programme", "all": "All", "search": "Room, instructor or programme…", "room": "Room", "instructor": "Instructor", "cohort": "Programme & year", "section": "Section", "cohortLabel": "{program} · year {year}", "roomHeader": "{room} · {cap} seats", "instructorHeader": "{name} · {n} classes", "cohortHeader": "{name} · {n} classes", "label": "Subject"},
+    "subject": {"placeholder": "Pick a room, instructor or programme", "all": "All", "search": "Room, instructor or programme…", "room": "Room", "instructor": "Instructor", "cohort": "Programme & year", "section": "Section", "cohortLabel": "{program} · year {year}", "roomHeader": "{room} · {cap} seats", "instructorHeader": "{name} · {n} classes", "cohortHeader": "{name} · {n} classes", "label": "Subject", "none": "“{query}” was not found. Search by room, instructor or programme; for a course code use the general search."},
     "skipToGrid": "Skip to the grid", "sidebar": {"label": "Calendar filters", "close": "Close the filters", "unplacedExtra": "+{n} requests never reached the solver (left out or without a time)", "run": "Run", "active": "Active", "buildings": "Buildings", "faculties": "Faculties", "tags": "Room tags", "status": "Status", "capacity": "Capacity ≥", "unplaced": "Unplaced ({n})", "compare": "Compare", "compareNone": "No comparison", "ghosts": "Show ghost layer", "legend": "Legend", "reset": "Reset", "search": "Course, instructor or room…", "rooms": "{n} rooms", "isolateHint": "⌥-click shows only this faculty", "unplacedHint": "Drag onto the board to place", "miniMonth": "Month", "heatDot": "{p}% full · {c} conflicts"},
     "state": {"placed": "Placed", "conflict": "Conflict", "warning": "Warning", "locked": "Locked", "partial": "Partial", "unplaced": "Unplaced", "preoccupied": "Pre-occupied", "booking": "Booking", "selected": "selected", "ghost": "In run #{run}", "onlyHere": "only in this run", "evening": "Evening", "saving": "saving"},
     "issues": {"conflictsWeek": "{n} conflicts this week", "warningsWeek": "{n} warnings this week", "conflicts": "{n} conflicts", "warnings": "{n} warnings", "unplaced": "{n} unplaced"},
@@ -3566,7 +3566,8 @@
       "capacity": "Not enough seats",
       "policy": "Against the booking policy",
       "other": "Other",
-      "slot_taken": "The slot was given to another request"
+      "slot_taken": "The slot was given to another request",
+      "room_closed": "Room closed"
     },
     "reasonLine": "Reason: {reason}",
     "decidedBy": "Decided by {name}",
@@ -3604,6 +3605,43 @@
     },
     "mine": {
       "withdrawing": "Withdrawing…"
+    },
+    "rooms": {
+      "search": "Search rooms",
+      "more": "Show {n} more rooms",
+      "none": "No free room matches “{query}”.",
+      "count": "{n, plural, one {# free room} other {# free rooms}}",
+      "small": "smaller than asked for",
+      "notForRequester": "The requester cannot ask for this room",
+      "scope": "For which periods",
+      "scopeAll": "All {n} periods",
+      "scopeOne": "Only {period}",
+      "leadAll": "Rooms that are free for all {n} periods. Approve them all here in one decision, or decline and suggest one."
+    },
+    "suggested": {
+      "ask": "Request this room",
+      "askNamed": "Request {room}",
+      "sent": "Your request for {room} was sent.",
+      "booked": "{room} was booked for you.",
+      "waiting": "Your request is waiting",
+      "have": "Booked",
+      "free": "Free now:"
+    },
+    "competing": {
+      "asked": "asked {when}",
+      "open": "Open",
+      "openNamed": "Open the request of {name}"
+    },
+    "system": {
+      "notAmong": "Not among the approved dates",
+      "takenBefore": "Taken before it was approved",
+      "started": "Started before it was approved",
+      "notApproved": "Not approved before the start",
+      "withdrawn": "Withdrawn by the requester",
+      "rejected": "Declined by the approver",
+      "closedDay": "Closed day",
+      "closedHoliday": "Closed day: {name}",
+      "outsideTerm": "Outside the dates of the term ({span})"
     }
   },
   "notifications": {

@@ -12,7 +12,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import type { DateFormatter } from "@/components/bookings/date-format";
-import { groupSpan, reasonLine, requestReason, requestSlots, statusTone, timeline, type Tone } from "./approvals-model";
+import { groupSpan, periodCodes, reasonLine, requestReason, requestSlots, statusTone, timeline, type Tone } from "./approvals-model";
 
 const REASON_KEY: Record<string, MessageKey> = {
   room_unavailable: "approvals.reasons.room_unavailable",
@@ -20,6 +20,7 @@ const REASON_KEY: Record<string, MessageKey> = {
   policy: "approvals.reasons.policy",
   other: "approvals.reasons.other",
   slot_taken: "approvals.reasons.slot_taken",
+  room_closed: "approvals.reasons.room_closed",
 };
 
 /** The label of a reason code in the user's language; null for an unknown code. */
@@ -134,7 +135,7 @@ export function RequestTimeline({ req, fmt }: { req: ApprovalRequest; fmt: DateF
           title = t(e.decision === "approve" ? "wave1.approvals.tl.approvedBy" : "wave1.approvals.tl.rejectedBy", { name: e.by ?? "—" });
           if (req.steps > 1) title += ` · ${t("wave1.approvals.stepN", { n: e.step, of: req.steps })}`;
           const alt = e.alternative;
-          const altText = alt && typeof alt.room_name === "string" ? t("wave1.approvals.tl.alternative", { room: alt.room_name, date: typeof alt.date === "string" ? fmt.short(alt.date) : "", periods: `P${String(alt.start_period ?? "")}–P${String(alt.end_period ?? "")}` }) : null;
+          const altText = alt && typeof alt.room_name === "string" ? t("wave1.approvals.tl.alternative", { room: alt.room_name, date: typeof alt.date === "string" ? fmt.short(alt.date) : "", periods: typeof alt.start_period === "number" ? periodCodes(alt.start_period, typeof alt.end_period === "number" ? alt.end_period : alt.start_period) : "" }) : null;
           // a rejection reads with its reason ("Derslik uygun değil: …"); an approval with the approver's note
           const said = e.decision === "reject" ? (e.reasonCode || e.note ? reasonLine(e.reasonCode, e.note, label) : null) : e.note;
           body = [said, altText].filter(Boolean).join(" · ") || null;

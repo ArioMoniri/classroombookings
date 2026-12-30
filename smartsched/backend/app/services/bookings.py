@@ -40,7 +40,7 @@ from app.models import (
 from app.models.base import utcnow
 from app.models.booking import BOOKED, CANCELLED, PENDING
 from app.models.catalog import Room
-from app.services import audit, booking_policies, settings_service
+from app.services import audit, booking_policies, settings_service, slot_labels
 from app.services.bookable import Bookable, Closed
 from app.services.bookings_calendar import (
     CalendarError,
@@ -919,9 +919,10 @@ async def _insert(session: AsyncSession, b: Booking) -> Booking:
 
 async def _conflict_error(held: Held, room: Room, d: date) -> BookingError:
     what = {"booking": "an existing booking", "timetable": "the published timetable", "block": "a reserved block"}
+    when = slot_labels.span(held.start, held.end, "en").lower()
     return _conflict(
         "conflict",
-        f"{room.display_name} on {d:%d.%m.%Y} P{held.start}-P{held.end} is held by {what[held.kind]}"
+        f"{room.display_name} on {d:%d.%m.%Y}, {when}, is held by {what[held.kind]}"
         + (f" ({held.label})" if held.kind != "booking" and held.label else ""),
         conflict=held.as_dict(),
         **SLOT_HELD.get(held.kind, SLOT_TAKEN),
@@ -946,14 +947,18 @@ async def _refuse_duplicate_request(
     if b is None:
         return
     req = await approvals.request_for_booking(session, b)
+    names = await slot_labels.load(session)
+    slot_tr, slot_en = (
+        names.name(period, lang) or f"{period.time_start:%H:%M}-{period.time_end:%H:%M}" for lang in ("tr", "en")
+    )
     raise _conflict(
         "duplicate_request",
-        f"you already asked for {room.display_name} on {d:%d.%m.%Y} {period.name}; the request is waiting for approval",
+        f"you already asked for {room.display_name} on {d:%d.%m.%Y} {slot_en}; the request is waiting for approval",
         booking_id=b.id,
         request_id=req.id if req is not None else None,
-        message_en=f"you already asked for {room.display_name} on {d:%d.%m.%Y} {period.name}; "
+        message_en=f"you already asked for {room.display_name} on {d:%d.%m.%Y} {slot_en}; "
         "the request is waiting for approval",
-        message_tr=f"{room.display_name} için {d:%d.%m.%Y} {period.name} talebiniz zaten var ve onay bekliyor",
+        message_tr=f"{room.display_name} için {d:%d.%m.%Y} {slot_tr} talebiniz zaten var ve onay bekliyor",
     )
 
 

@@ -109,6 +109,10 @@ export function SubjectPicker({ model, subject, onSubject, condensed, size = "sm
             );
           })}
         </div>
+        {/* #323: a search without a match says so (it left an empty box) */}
+        <p role="status" className={cn("type-footnote text-label-2", !filtered.length && "px-2 py-2")} data-testid="subject-none">
+          {filtered.length ? null : t("calendar.subject.none", { query: q.trim() })}
+        </p>
       </PopoverContent>
     </Popover>
   );

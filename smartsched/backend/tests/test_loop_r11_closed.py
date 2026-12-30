@@ -264,11 +264,11 @@ async def test_a_decision_on_one_of_several_requests_names_the_ones_that_still_w
 
     await decide(ids[0], decision="approve")
     first = (await _told(uid))[0]
-    assert "hâlâ onay bekliyor" in first and "P4" in first and "P5" in first
+    assert "hâlâ onay bekliyor" in first and "4.-5. ders" in first
     await decide(ids[1], decision="reject", note="Derslik bakımda")
     second = (await _told(uid))[1]
     waiting = second.rsplit("\n", 1)[1]
-    assert "hâlâ onay bekliyor" in waiting and "P5" in waiting and "P4" not in waiting
+    assert "hâlâ onay bekliyor" in waiting and "5. ders" in waiting and "4." not in waiting
     await decide(ids[2], decision="approve")
     assert "onay bekliyor" not in (await _told(uid))[2]
 

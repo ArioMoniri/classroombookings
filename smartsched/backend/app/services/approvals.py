@@ -57,7 +57,7 @@ from app.models import (
 from app.models.base import utcnow
 from app.models.booking import BOOKED, EXPIRED, PENDING, REJECTED, WITHDRAWN
 from app.models.catalog import Room
-from app.services import audit
+from app.services import audit, slot_labels
 from app.services import bookings as bsvc
 from app.services import bookings_notify as mail
 from app.services import notify_dispatch as nd
@@ -75,6 +75,7 @@ MODE_ALL = "all"
 #: system when a competing request for the same slot was approved (not accepted from the API).
 REASON_CODES: dict[str, tuple[str, str]] = {
     "room_unavailable": ("Derslik uygun değil", "Room unavailable"),
+    "room_closed": ("Derslik kapalı", "Room closed"),
     "capacity": ("Kapasite yetersiz", "Not enough seats"),
     "policy": ("Rezervasyon kurallarına uygun değil", "Against the booking policy"),
     "other": ("Diğer", "Other"),
@@ -590,18 +591,19 @@ def _hm(t: Any) -> str:
 async def summary(
     session: AsyncSession, room: Room, rows: list[Booking], lang: str = "tr"
 ) -> tuple[str, dict[str, Any]]:
-    """``A 201, 18.02.2026 P3-P5 10:10-12:30`` (``lang`` = the reader's language, #113: EN reads ``18 Feb 2026``)
+    """``A 201, 18.02.2026 3.-5. ders 10:10-12:30`` (``lang`` = the reader's language, #113: ``18 Feb 2026``)
     and the structured facts (room, dates, periods) of ``rows``; :func:`_render` rebuilds the label per reader from
     the facts, so callers with several readers pass the facts, not the text."""
     rows = sorted(rows, key=lambda b: (b.date, b.start_period, b.id))
     dates = sorted({b.date for b in rows})
     seen: dict[tuple[int, int], dict[str, Any]] = {}
+    names = await slot_labels.load(session)
     for b in rows:
         if (b.start_period, b.end_period) in seen:
             continue
         p = await session.get(BookingPeriod, b.period_id)
         seen[(b.start_period, b.end_period)] = {
-            "name": p.name if p else f"P{b.start_period}",
+            "name": names.key(p) if p else f"P{b.start_period}",
             "start": _hm(p.time_start) if p else "",
             "end": _hm(p.time_end) if p else "",
             "start_period": b.start_period,
@@ -690,6 +692,11 @@ def reason_text(code: str | None, note: str | None, lang: str) -> str:
     if code in SYSTEM_REASONS or not note:
         return label or note or "-"
     return f"{label}: {note}" if label and code != "other" else note
+
+
+def sentence(text: str) -> str:
+    """``text`` with a full stop when it has no end mark, so that the next sentence can follow it (#316)."""
+    return text if not text or text[-1] in ".!?…" else f"{text}."
 
 
 def check_reason(code: str | None, text: str | None) -> tuple[str | None, str | None]:
@@ -985,8 +992,8 @@ async def notify_requester(
     lang = await mail._language(session, user)
     _what, base = await summary(session, room, rows, lang)
     alt_s = alt[0] if lang == "tr" else alt[1]
-    note = f" {'Not' if lang == 'tr' else 'Note'}: {text}" if text else ""
-    reason = reason_text(code, text, lang) if kind == "approval.rejected" else ""
+    note = f" {'Not' if lang == 'tr' else 'Note'}: {sentence(text)}" if text else ""
+    reason = sentence(reason_text(code, text, lang)) if kind == "approval.rejected" else ""
     first = min(rows, key=lambda b: (b.date, b.start_period))
     waiting = ""
     if kind in ("approval.approved", "approval.rejected"):
@@ -1117,8 +1124,35 @@ async def request_out(
                 {"id": u.id, "name": audit.user_label(u)}
                 for u in await step_approvers(session, room, req.rule_snapshot or {}, req.step)
             ]
-            out["competing"] = [c.id for c in await competing(session, req)]
+            # #315: who else asks, for what and since when -- for the approvers only; the requester's own answer
+            # carries nothing about another person
+            decides = access.can(DECIDE) and any(a["id"] == access.user_id for a in out["approvers"])
+            rivals = await competing(session, req) if decides else []
+            out["competing"] = [c.id for c in rivals]
+            out["competing_requests"] = [await _rival_out(session, c) for c in rivals]
     return out
+
+
+async def _rival_out(session: AsyncSession, req: ApprovalRequest) -> dict[str, Any]:
+    rows = await bookings_of(session, req)
+    periods = {b.period_id: await session.get(BookingPeriod, b.period_id) for b in rows}
+    return {
+        "id": req.id,
+        "group_id": _group_of(req, rows[0]) if rows else None,
+        "requester_name": audit.user_label(await session.get(User, req.requested_by)) if req.requested_by else None,
+        "requested_at": req.requested_at.isoformat() if req.requested_at else None,
+        "notes": rows[0].notes if rows else None,
+        "bookings": [
+            {
+                "date": b.date.isoformat(),
+                "start_period": b.start_period,
+                "end_period": b.end_period,
+                "time_start": _hm(p.time_start) if (p := periods[b.period_id]) else None,
+                "time_end": _hm(p.time_end) if p else None,
+            }
+            for b in rows
+        ],
+    }
 
 
 async def competing(session: AsyncSession, req: ApprovalRequest) -> list[ApprovalRequest]:
@@ -1181,11 +1215,12 @@ async def inbox(session: AsyncSession, access: Access, status: str = "open") -> 
         if req.status == PENDING:
             if access.user not in await step_approvers(session, room, req.rule_snapshot or {}, req.step):
                 continue
-        elif req.status in (WITHDRAWN, EXPIRED) and access.user in await step_approvers(
-            session, room, req.rule_snapshot or {}, req.step
-        ):
-            # M-34: closed without a decision (withdrawn by the requester, or expired) -- the approvers who were
-            # asked at that step still see what became of it, under "decided"
+        elif (
+            req.status in (WITHDRAWN, EXPIRED) or (req.status == REJECTED and req.reason_code in SYSTEM_REASONS)
+        ) and access.user in await step_approvers(session, room, req.rule_snapshot or {}, req.step):
+            # M-34: closed without a decision (withdrawn by the requester, expired, or #314: its slot was given to a
+            # competing request) -- the approvers who were asked at that step still see what became of it, under
+            # "decided"
             pass
         else:
             decided = (
@@ -1248,11 +1283,14 @@ async def decide_group(
     decision: str,
     note: str | None = None,
     reason_code: str | None = None,
+    alternative: Alternative | None = None,
 ) -> dict[str, Any]:
     """A-12: decide every open request of one submission whose current step the caller may decide, in period
     order; each is decided (and audited) like ``POST /approvals/{id}/decide``, a failure is reported per request.
     Per-period decisions stay possible through the single endpoint. A rejection needs a reason (stored on every
-    period's request and decision); the requester gets one notification for the submission."""
+    period's request and decision); the requester gets one notification for the submission.
+    ``alternative`` (#311): another room for every period -- suggested with a rejection, or booked by an approval,
+    which is refused as a whole when the room is not free for all of them."""
     if not access.can(DECIDE):
         raise _err(403, "not_an_approver", "you may not decide approval requests", "onay talebi karara bağlayamazsınız")
     if decision == "reject":
@@ -1264,14 +1302,31 @@ async def decide_group(
         .where(ApprovalRequest.status == PENDING, Booking.multi_booking_id == group_id)
         .order_by(Booking.date, Booking.start_period, ApprovalRequest.id)
     )
-    reqs = list((await session.execute(q)).scalars())
-    results: list[dict[str, Any]] = []
-    for req in reqs:
+    reqs = []
+    for req in (await session.execute(q)).scalars():
         room = await session.get(Room, req.room_id)
-        if room is None or access.user not in await step_approvers(session, room, req.rule_snapshot or {}, req.step):
-            continue
+        if room is not None and access.user in await step_approvers(session, room, req.rule_snapshot or {}, req.step):
+            reqs.append(req)
+    results: list[dict[str, Any]] = []
+    from app.services import approval_rooms
+
+    if alternative is not None:
+        await approval_rooms.check_group(session, reqs, alternative, approve=decision == "approve")
+    auto: list[dict[str, Any]] | None = None
+    if decision == "reject" and alternative is None and reqs:
+        # one suggestion for the submission: rooms that are free for all of its periods
+        room = await session.get(Room, reqs[0].room_id)
+        requester = await session.get(User, reqs[0].requested_by) if reqs[0].requested_by else None
+        rows = [b for r in reqs for b in await bookings_of(session, r)]
+        auto = await approval_rooms.suggest(session, requester, room, rows) if room is not None else []
+    for req in reqs:
+        alt = None
+        if alternative is not None and (b := await _first_booking(session, req)) is not None:
+            alt = Alternative(alternative.room_id, alternative.date, None, b.start_period, b.end_period)
         try:
-            out = await decide(session, access, req.id, decision, note, reason_code=reason_code, notify=False)
+            out = await decide(
+                session, access, req.id, decision, note, alt, reason_code=reason_code, notify=False, auto=auto
+            )
             results.append({"request_id": req.id, "ok": True, "status": out.get("status")})
         except (ApprovalError, bsvc.BookingError) as exc:
             await session.rollback()
@@ -1294,8 +1349,11 @@ async def _notify_group(session: AsyncSession, access: Access, group_id: int, id
             by_outcome.setdefault((r.requested_by, kind), []).append(r)
         elif r.status == PENDING:
             advanced.append(r)
+    from app.services import approval_rooms
+
     for (_uid, kind), reqs in by_outcome.items():
-        await notify_requester(session, reqs[0], kind, access.user, group=reqs, group_id=group_id)
+        alt = await approval_rooms.suggestion_text(session, reqs) if kind == "approval.rejected" else ("", "")
+        await notify_requester(session, reqs[0], kind, access.user, alt, group=reqs, group_id=group_id)
     # requests that moved on to their next step: one approval.requested per next-step approver for the submission
     for r in advanced:
         room = await session.get(Room, r.room_id)
@@ -1415,6 +1473,30 @@ async def withdraw(session: AsyncSession, access: Access, request_id: int) -> Ap
     return req
 
 
+async def _nothing_open(session: AsyncSession, reqs: list[ApprovalRequest]) -> ApprovalError:
+    """#313: a submission without an open request says what became of it, period by period when that differs."""
+    if len({r.status for r in reqs}) == 1:
+        status = reqs[0].status
+        return _err(
+            409,
+            "not_pending",
+            f"the request is already {STATUS_EN.get(status, status.lower())}",
+            f"Bu talep zaten {STATUS_TR.get(status, status.lower())}.",
+        )
+    tr, en = [], []
+    for r in reqs:
+        b = await _first_booking(session, r)
+        if b is not None:
+            tr.append(f"{slot_labels.span(b.start_period, b.end_period, 'tr')} {STATUS_TR.get(r.status, r.status)}")
+            en.append(f"{slot_labels.span(b.start_period, b.end_period, 'en')} {STATUS_EN.get(r.status, r.status)}")
+    return _err(
+        409,
+        "not_pending",
+        f"no open request is left in this submission: {', '.join(en)}",
+        f"Bu talepte bekleyen saat kalmadı: {', '.join(tr)}.",
+    )
+
+
 async def withdraw_group(session: AsyncSession, access: Access, group_id: int) -> dict[str, Any]:
     """#16: withdraw every open request of one submission (the periods of a multi-booking, A-12) in one
     transaction. Each request is closed and audited like :func:`withdraw`; the requester gets ONE record and the
@@ -1431,12 +1513,7 @@ async def withdraw_group(session: AsyncSession, access: Access, group_id: int) -
         raise _err(404, "not_found", "no request of yours in this submission", "Bu gönderimde size ait talep yok.")
     open_ = [r for r in reqs if r.status == PENDING]
     if not open_:
-        raise _err(
-            409,
-            "not_pending",
-            "no open request is left in this submission",
-            "Bu gönderimde açık talep kalmadı; geri çekilecek bir şey yok.",
-        )
+        raise await _nothing_open(session, reqs)
     room = await session.get(Room, open_[0].room_id)
     assert room is not None
     rows: list[Booking] = []
@@ -1499,13 +1576,14 @@ async def decide(
     *,
     reason_code: str | None = None,
     notify: bool = True,
+    auto: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """``approve`` (optionally in another room = ``alternative``), ``reject`` (optionally suggesting
     ``alternative``; needs a reason: ``reason_code`` and / or the free text ``note``, :func:`check_reason`).
     ``instances``: dates of a series. An approval books only these and refuses the others, at whichever step it is
     given; a rejection refuses only these and leaves the request open with the rest (W3E-17).
     Approval of the last step books the slot after re-checking it. ``notify=False``: the caller notifies the
-    requester (group decisions send one notice per submission)."""
+    requester (group decisions send one notice per submission) and passes the rooms suggested on its own (``auto``)."""
     await sweep(session)
     req, room = await _load(session, request_id)
     if req.status != PENDING:
@@ -1606,13 +1684,10 @@ async def decide(
     if decision == "reject":
         suggestion = alt_out
         requester = await session.get(User, req.requested_by) if req.requested_by else None
-        if suggestion is None and requester is not None:
-            from app.services.find_room import alternatives_for
+        from app.services import approval_rooms
 
-            racc = await load_access(session, requester)
-            alts = await alternatives_for(
-                session, racc, room, rows[0].date, rows[0].start_period, rows[0].end_period, rows[0].headcount
-            )
+        if suggestion is None:
+            alts = auto if auto is not None else await approval_rooms.suggest(session, requester, room, waiting)
             suggestion = {"alternatives": alts} if alts else None
         req.suggestion = suggestion
         why = note or reason_both(reason_code) or "rejected by the approver"
@@ -1627,16 +1702,9 @@ async def decide(
             actor=access.user,
             reason=why,
         )
-        # T-R1-15 (R1-A-09): one language per recipient, and the free rooms the service found say they are automatic
-        alt_txt: tuple[str, str] = ("", "")
-        if alt_out:
-            span = f"P{alt_out['start_period']}-P{alt_out['end_period']}"
-            where = f"{alt_out['room_name']} {alt_out['date']} {span}"
-            alt_txt = (f"\nOnaylayıcının önerisi: {where}.", f"\nThe approver suggests: {where}.")
-        elif suggestion:
-            names = ", ".join(a["name"] for a in suggestion["alternatives"])
-            alt_txt = (f"\nÖnerilen derslikler (otomatik): {names}.", f"\nSuggested rooms (automatic): {names}.")
         if notify:
+            # T-R1-15 (R1-A-09): one language per recipient, and rooms the service found say they are automatic
+            alt_txt = await approval_rooms.suggestion_text(session, [req])
             await notify_requester(session, req, "approval.rejected", access.user, alt_txt)
         await session.commit()
         return await request_out(session, access, req, detail=True)
@@ -1739,7 +1807,7 @@ async def decide(
             "approval.reject",
             "approval_request",
             other.id,
-            after={"status": REJECTED, "competing_with": req.id},
+            after={"status": REJECTED, "reason_code": other.reason_code, "competing_with": req.id},
             actor=access.user,
             reason=other.note,
         )

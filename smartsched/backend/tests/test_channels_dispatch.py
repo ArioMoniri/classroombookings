@@ -132,7 +132,7 @@ async def test_full_mode_carries_room_dates_periods_and_reason_but_no_person_nam
     receipt, (_url, _title, body) = [s for s in net.sent if "5550001" in s[0]]
     for leak in NAMES:
         assert leak not in receipt[2], (leak, receipt[2])
-    assert "reddedildi" in body and "A 102" in body and "19.02.2026" in body and "P1 08:30-09:10" in body
+    assert "reddedildi" in body and "A 102" in body and "19.02.2026" in body and "1. ders 08:30-09:10" in body
     assert "Gerekçe: Derslik uygun değil: " + REASON in body
     for leak in (*NAMES, "FZT 132", "telafi"):
         assert leak not in body, (leak, body)
@@ -147,7 +147,7 @@ async def test_full_mode_carries_room_dates_periods_and_reason_but_no_person_nam
     await env.client.post(f"{APPR}/{req['id']}/decide", json={"decision": "approve"}, headers=gozde)
     await drain()
     body = [s for s in net.sent if "5550001" in s[0]][-1][2]
-    assert "Your room request was approved: A 102, 26 Feb 2026 P1 08:30-09:10" in body and "Gözde" not in body
+    assert "Your room request was approved: A 102, 26 Feb 2026 Period 1 08:30-09:10" in body and "Gözde" not in body
     _ = (gid, r)
 
 

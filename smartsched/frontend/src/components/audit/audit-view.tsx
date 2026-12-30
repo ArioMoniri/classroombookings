@@ -24,7 +24,7 @@ import { usePermissions } from "@/lib/permissions";
 import { useI18n } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { ACTION_PREFIX_ENTITY, ACTION_PREFIXES, ACTION_SENTENCES, ARCHIVED_KINDS, archivedCounts, auditQuery, auditReason, auditSubject, auditTail, canUndo, dedupeOptions, diffRows, diffValueText, emptyAuditFilters, ENTITY_ALIASES, ENTITY_TYPES, fieldLabel, isProgramUndo, undoBlockers, undoReasons, type AuditFilterForm, isErasedAccount } from "./audit-model";
+import { ACTION_PREFIX_ENTITY, ACTION_PREFIXES, ACTION_SENTENCES, ARCHIVED_KINDS, archivedCounts, type AuditFilterForm, auditQuery, auditReason, auditSubject, auditTail, bookingTail, canUndo, codedValue, dedupeOptions, diffRows, diffValueText, emptyAuditFilters, ENTITY_ALIASES, ENTITY_TYPES, fieldLabel, isErasedAccount, isProgramUndo, undoBlockers, undoReasons } from "./audit-model";
 import { BareButton } from "@/components/shell/bare-button";
 import { focusAfter } from "@/components/bookings/focus-after";
 import { DateField } from "@/components/ui/date-field";
@@ -381,6 +381,8 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
   const rows = open ? diffRows(e) : [];
   const words = { yes: t("wave1.audit.yes"), no: t("wave1.audit.no") };
   const panel = `audit-${e.id}`;
+  const shown = (field: string, v: unknown) => codedValue(field, v, t) ?? diffValueText(field, v, e.refs, words);
+  const tail = helperTail(e, t) ?? bookingTail(e, fmt.short) ?? auditTail(e);
   return (
     <li
       className="not-last:edge-hairline-b focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)"
@@ -388,7 +390,7 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
       data-action={e.action}
       data-audit-id={e.id}
       tabIndex={-1}
-      aria-label={`${auditSentence(e.action, e.entity_type, t, e.after)} ${helperTail(e, t) ?? auditTail(e)}`.trim()}
+      aria-label={`${auditSentence(e.action, e.entity_type, t, e.after)} ${tail}`.trim()}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
         <BareButton
@@ -402,7 +404,7 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
             <span className="flex flex-wrap items-baseline gap-x-2">
               {/* UI/UX review §3: a domain sentence ("Derslik özelliği eklendi · #2"), the raw key in the details */}
               <span className="type-callout font-semibold text-label-1" data-testid={`audit-summary-${e.id}`}>{auditSentence(e.action, e.entity_type, t, e.after)}</span>
-              <span className="type-footnote text-label-2 tabular-nums">{helperTail(e, t) ?? auditTail(e)}</span>
+              <span className="type-footnote text-label-2 tabular-nums">{tail}</span>
               {e.undone ? <span className="type-caption font-medium text-label-3">{t("wave1.audit.undone")}</span> : null}
               {e.undo_of ? <span className="type-caption font-medium text-label-3">{t("wave1.audit.undoOf", { id: e.undo_of })}</span> : null}
             </span>
@@ -438,11 +440,11 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
                     <TableRow key={r.field} data-changed={r.changed || undefined}>
                       {/* BUG-02: the field's label ("Derslik"), and names for the ids this viewer may see (e.refs) */}
                       <TableCell className="pl-3 type-footnote text-label-2">{fieldLabel(r.field, t)}</TableCell>
-                      <TableCell className={cn("max-w-64 truncate type-footnote", r.changed ? "text-status-infeasible-fg line-through decoration-1" : "text-label-2")} title={diffValueText(r.field, r.before, e.refs, words)}>
-                        {diffValueText(r.field, r.before, e.refs, words)}
+                      <TableCell className={cn("max-w-64 truncate type-footnote", r.changed ? "text-status-infeasible-fg line-through decoration-1" : "text-label-2")} title={shown(r.field, r.before)}>
+                        {shown(r.field, r.before)}
                       </TableCell>
-                      <TableCell className={cn("max-w-64 truncate pr-3 type-footnote", r.changed ? "font-medium text-status-feasible-fg" : "text-label-2")} title={diffValueText(r.field, r.after, e.refs, words)}>
-                        {diffValueText(r.field, r.after, e.refs, words)}
+                      <TableCell className={cn("max-w-64 truncate pr-3 type-footnote", r.changed ? "font-medium text-status-feasible-fg" : "text-label-2")} title={shown(r.field, r.after)}>
+                        {shown(r.field, r.after)}
                       </TableCell>
                     </TableRow>
                   ))}
