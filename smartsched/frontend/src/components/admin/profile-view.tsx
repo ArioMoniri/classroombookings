@@ -8,6 +8,7 @@
  */
 import Link from "next/link";
 import { usePermissions } from "@/lib/api/shell-extra";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -140,6 +141,7 @@ function ProfileFormSkeleton({ phone }: { phone: boolean }) {
 
 function ProfileForm({ data, phone }: { data: Profile; phone: boolean }) {
   const { t, locale, setLocale } = useI18n();
+  const router = useRouter();
   const org = useOrgPublic();
   const qc = useQueryClient();
   // P18-LANG (TR + EN only): a stored legacy code (`de`, from a CRBS import) is shown as English and kept: the
@@ -170,6 +172,7 @@ function ProfileForm({ data, phone }: { data: Profile; phone: boolean }) {
               onSuccess: (p) => {
                 const shown = displayLocale(p.language);
                 if (shown) setLocale(shown);
+                if (shown && shown !== locale) router.refresh(); // the tab title is the server's (#306)
                 // round-1 R1-A-30: this closure's t() is the previous language's; a changed language is saved in its own
                 // (F-CH-1: its messages may still be loading; the toast waits for them)
                 if (shown && shown !== locale) void loadMessages(shown).then(() => toast.success(translate(shown, "crbs.common.saved")));
