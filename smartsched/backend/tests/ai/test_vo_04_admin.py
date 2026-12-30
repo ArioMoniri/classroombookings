@@ -164,7 +164,10 @@ async def test_limits_take_audio_seconds(client):
     assert (d["user_daily_audio_s"], d["user_monthly_audio_s"], d["org_monthly_audio_s"]) == (600, 6000, 0)
     r = await client.put(
         "/api/v1/ai/admin/limits",
-        json={"user_daily_audio_s": 900, "roles": {"ADMIN": {"daily": 0, "audio_daily": 3600, "audio_monthly": 0}}},
+        json={
+            "user_daily_audio_s": 900,
+            "roles": {"ADMIN": {"daily": None, "audio_daily": 3600, "audio_monthly": None}},
+        },
         headers=h,
     )
     assert r.status_code == 200, r.text

@@ -702,8 +702,8 @@ async def ai_cards(session: AsyncSession) -> list[dict[str, Any]]:
     for pid, spec in PROVIDERS.items():
         if await gw.provider_usable(session, pid):
             usable.append(spec.label_tr)
-            t = await gw.get_json(session, f"ai.provider.{pid}.test", {})
-            if isinstance(t, dict) and t.get("at"):
+            t = await gw.last_test(session, pid)
+            if t.get("at"):
                 tests.append(t)
     latest = max(tests, key=lambda t: str(t["at"])) if tests else None
     if not usable:

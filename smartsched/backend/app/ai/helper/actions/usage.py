@@ -14,13 +14,20 @@ STATE_TEXT = {
         "You reached your limit; search and shortcuts still work.",
         "bad",
     ),
+    "blocked": (
+        "Yöneticiniz hesabınız için yapay zekâyı kapattı; arama ve kısayollar çalışmaya devam eder.",
+        "Your administrator has switched off AI for your account; search and shortcuts still work.",
+        "bad",
+    ),
     "org_soft": ("Kurumun bu ayki payı azaldı.", "The institution's monthly budget is running low.", "warn"),
     "none": ("Sizin için bir sınır tanımlı değil.", "No limit is set for you.", "info"),
 }
 
 
-def _tokens(n: int | None, limit: int | None) -> tuple[str, str]:
+def _tokens(n: int | None, limit: int | None, blocked: bool = False) -> tuple[str, str]:
     used = f"{int(n or 0):,}".replace(",", ".")
+    if blocked:  # 0 of 0: neither "no limit" nor a share
+        return f"{used} belirteç", f"{int(n or 0):,} tokens"
     if not limit:
         return f"{used} belirteç (sınır yok)", f"{int(n or 0):,} tokens (no limit)"
     lim = f"{int(limit):,}".replace(",", ".")
@@ -45,7 +52,8 @@ async def my_ai_usage(ctx: Ctx, _args: NoArgs) -> s.CardBase:
     from app.services import ai_usage as meter
 
     st = await meter.user_state(ctx.session, ctx.access.user)
-    tr, en, status = STATE_TEXT.get(str(st.get("state")), STATE_TEXT["none"])
+    blocked = bool(st.get("blocked"))
+    tr, en, status = STATE_TEXT.get("blocked" if blocked else str(st.get("state")), STATE_TEXT["none"])
     return s.FactsCard(
         id=cards.new_id(),
         action="my_ai_usage",
@@ -53,11 +61,11 @@ async def my_ai_usage(ctx: Ctx, _args: NoArgs) -> s.CardBase:
         items=[
             s.Fact(
                 label=cards.txt("Bugün", "Today"),
-                value=cards.txt(*_tokens(st.get("day_tokens"), st.get("daily_limit"))),
+                value=cards.txt(*_tokens(st.get("day_tokens"), st.get("daily_limit"), blocked)),
             ),
             s.Fact(
                 label=cards.txt("Bu ay", "This month"),
-                value=cards.txt(*_tokens(st.get("month_tokens"), st.get("monthly_limit"))),
+                value=cards.txt(*_tokens(st.get("month_tokens"), st.get("monthly_limit"), blocked)),
             ),
             s.Fact(label=cards.txt("Durum", "Status"), value=cards.txt(tr, en), status=status),
         ],
