@@ -12,7 +12,7 @@
  */
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, MonitorOff } from "lucide-react";
 import { LocaleToggle } from "@/components/shell/locale-toggle";
 import { Button, IconButton } from "@/components/ui/button";
@@ -68,6 +68,9 @@ export function KioskFrame({ title, subtitle, back, today, date, onDate, updated
   const long = useLongDate();
   const shown = date ?? today;
   const win = today ? publicWindow(today) : null;
+  // a typed day outside the window (or no date at all): the page says which days it shows (#224)
+  const [refused, setRefused] = useState<string | null>(null);
+  const refusedId = useId();
   const go = (n: number) => {
     if (!shown || !win) return;
     const next = addDays(shown, n);
@@ -104,7 +107,7 @@ export function KioskFrame({ title, subtitle, back, today, date, onDate, updated
           <IconButton label={t("publicSchedule.prevDay")} variant="outline" onClick={() => go(-1)} disabled={addDays(shown, -1) < win.min} data-testid="kiosk-prev">
             <ChevronLeft aria-hidden />
           </IconButton>
-          <DateField value={shown} min={win.min} max={win.max} onChange={(v) => v && onDate(v === today ? null : v)} aria-label={t("publicSchedule.date")} className="w-44" data-testid="kiosk-date" />
+          <DateField value={shown} min={win.min} max={win.max} onChange={(v) => v && onDate(v === today ? null : v)} onRefused={setRefused} aria-describedby={refused ? refusedId : undefined} aria-label={t("publicSchedule.date")} className="w-44" data-testid="kiosk-date" />
           <IconButton label={t("publicSchedule.nextDay")} variant="outline" onClick={() => go(1)} disabled={addDays(shown, 1) > win.max} data-testid="kiosk-next">
             <ChevronRight aria-hidden />
           </IconButton>
@@ -116,6 +119,11 @@ export function KioskFrame({ title, subtitle, back, today, date, onDate, updated
           <p className="type-title-3 font-medium text-label-1 max-sm:basis-full sm:ml-2" data-testid="kiosk-long-date">
             {long(shown)}
           </p>
+          {refused ? (
+            <p role="status" id={refusedId} className="basis-full type-callout text-status-infeasible-fg" data-testid="kiosk-date-refused">
+              {refused}
+            </p>
+          ) : null}
         </nav>
       ) : dateNav ? (
         // phones: the long date is its own line under the arrows, so the placeholder holds both lines (it held one and the
