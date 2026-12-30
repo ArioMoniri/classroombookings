@@ -19,6 +19,20 @@ const eslintConfig = defineConfig([
       "no-restricted-imports": ["error", { paths: [{ name: "motion/react", importNames: ["useReducedMotion"], message: "Use useReduce() from @/lib/motion: it also honours Settings → Appearance → Reduce motion." }] }],
     },
   },
+  {
+    // HB18-F01: a server time without a zone is UTC; Date reads it as the browser's local time (3 h off in Türkiye)
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/lib/server-time.ts", "src/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...["NewExpression[callee.name='Date'][arguments.length=1]", "CallExpression[callee.object.name='Date'][callee.property.name='parse']"].map((call) => ({
+          selector: `${call} > MemberExpression.arguments[property.name=/(^at|_at|_until)$/]`,
+          message: "Read server times with serverDate() or parseServerTime() from @/lib/server-time.",
+        })),
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

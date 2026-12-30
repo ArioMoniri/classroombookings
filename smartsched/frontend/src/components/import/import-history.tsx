@@ -20,6 +20,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { ParseWarningsTable, TruncatedWarnings } from "./parse-warnings-table";
+import { serverDate } from "@/lib/server-time";
 
 const KIND_LABEL: Record<string, MessageKey> = {
   "planning-list": "import.planning",
@@ -66,7 +67,7 @@ export function ImportHistory({ jobs, onOpenPreview, limit = 8 }: { jobs: Import
             const preview = Boolean(j.summary.dry_run);
             const failed = j.status === "FAILED";
             const running = j.status === "QUEUED" || j.status === "RUNNING";
-            const date = new Date(j.created_at);
+            const date = serverDate(j.created_at);
             const isOpen = open === j.id;
             const tag = failed ? t("rf.history.failed") : j.summary.undone_at ? t("rf.history.undone") : running ? t("rf.history.running") : preview ? (j.summary.applied_job_id ? t("rf.history.previewApplied") : t("rf.history.preview")) : j.summary.preview_of ? t("rf.history.fromPreview") : null;
             return (

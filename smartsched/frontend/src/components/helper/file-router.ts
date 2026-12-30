@@ -25,6 +25,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { useUiStore } from "@/stores/ui";
 import { fileHandoffHref, landFocus, useFileHandoffStore, type HandoffParams } from "./file-handoff";
 import { useHelperStore, type FileEntry } from "./helper-store";
+import { parseServerTime } from "@/lib/server-time";
 
 const both = (key: MessageKey, vars?: Record<string, string | number>) => ({ tr: translate("tr", key, vars), en: translate("en", key, vars) });
 
@@ -244,7 +245,7 @@ export function useFileRouter() {
         return;
       }
       const f = browserFiles[0];
-      const expiresAt = Date.parse(stage.expires_at);
+      const expiresAt = parseServerTime(stage.expires_at);
       useFileHandoffStore.getState().set(
         {
           featureId: route.feature_id,

@@ -25,6 +25,7 @@ import { learningApi } from "@/lib/api/learning";
 import { useI18n } from "@/lib/i18n/provider";
 import { usePermissions } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
+import { serverDate } from "@/lib/server-time";
 
 export const memoryKey = ["council-memory"] as const;
 /** the sections of the view, in order (backend `GROUP_OF`) */
@@ -51,7 +52,7 @@ export function IntakeMemoryPanel({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [pending, setPending] = useState<Pending | null>(null);
   const lang = locale === "tr" ? "tr" : "en";
-  const date = (iso: string) => new Date(iso).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
+  const date = (iso: string) => serverDate(iso).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: memoryKey });

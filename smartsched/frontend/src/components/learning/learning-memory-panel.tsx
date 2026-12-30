@@ -30,6 +30,7 @@ import { resetStatus } from "./learning-model";
 import { ResetDialog, resetToastId } from "./reset-dialog";
 import { LearningHabits } from "./learning-habits";
 import { LearningVersions } from "./learning-versions";
+import { serverDate } from "@/lib/server-time";
 
 function PersonPicker({ value, onChange, id }: { value: Instructor | null; onChange: (i: Instructor | null) => void; id: string }) {
   const { t } = useI18n();
@@ -96,7 +97,7 @@ function ResetRowView({ r, terms, onUndone }: { r: ResetRow; terms: Map<number, 
             (r.subject_label ?? t("learning.memory.removedPerson"));
   return (
     <li ref={row} tabIndex={-1} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline py-2 type-footnote outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)" data-testid="reset-row" data-status={status}>
-      <span className="tabular-nums text-label-2">{new Date(r.created_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" })}</span>
+      <span className="tabular-nums text-label-2">{serverDate(r.created_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" })}</span>
       <span className="font-semibold">{r.kind === "ERASURE" ? t("learning.memory.erasure") : t(`learning.scope.${r.scope}`)}</span>
       <span>{subject}</span>
       {r.reason ? <span className="text-label-2">“{r.reason}”</span> : null}

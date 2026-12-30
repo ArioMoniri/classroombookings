@@ -25,6 +25,7 @@ import { springs, staggerDelay, tween, useReduce } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { splitSuggestions } from "./learning-model";
 import { SuggestionCard, type Receipt } from "./suggestion-card";
+import { serverDate } from "@/lib/server-time";
 
 const RECEIPT_MS = 8000;
 const ANIMATE_MAX = 40;
@@ -206,7 +207,7 @@ export function SuggestionList({ termId, personId, canAct, surface, max, compact
                 <span className="font-semibold">{t(`learning.state.${s.state}`)}</span>
                 <span className="min-w-0 flex-1">{s.claim[lang] || s.claim.tr}</span>
                 {s.state === "accepted" && s.scope === "persistent" ? <span className="text-label-2">{t("learning.state.persistent")}</span> : null}
-                {s.decided_at ? <span className="text-label-3">{new Date(s.decided_at).toLocaleDateString(lang === "tr" ? "tr-TR" : "en-GB")}</span> : null}
+                {s.decided_at ? <span className="text-label-3">{serverDate(s.decided_at).toLocaleDateString(lang === "tr" ? "tr-TR" : "en-GB")}</span> : null}
                 {canAct && (s.state === "accepted" || s.state === "dismissed" || s.state === "snoozed") ? (
                   <Button size="xs" variant="ghost" className="max-md:h-11" onClick={() => void undo(s)} data-testid="history-undo">{t("common.undo")}</Button>
                 ) : null}

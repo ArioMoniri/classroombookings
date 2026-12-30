@@ -5,6 +5,7 @@
 import { withSuffix } from "@/lib/i18n/turkish";
 import { googleSubscribeUrl, outlookSubscribeUrl, webcalUrl } from "@/components/bookings/reserve-model";
 import { PROVIDERS, REASONS, SCOPE_KINDS, type ExportOptions, type FieldKey, type Provider, type PushChannel, type Reason, type SampleEvent, type ScopeKind, type ScopeOption, type Subscription, type SubscriptionUrls } from "@/lib/api/calendar-export";
+import { serverDate } from "@/lib/server-time";
 
 export type Step = "what" | "how" | "approve" | "done";
 export const STEPS: readonly Step[] = ["what", "how", "approve", "done"];
@@ -173,8 +174,8 @@ export function sampleParts(sample: SampleEvent, locale: string, sectionWord: st
   }
   const code = sample.course_code ?? null;
   const what = code ? [code, sample.section ? `${sectionWord} ${sample.section}` : null].filter(Boolean).join(" · ") : (sample.summary ?? sample.title ?? "");
-  const start = new Date(sample.starts_at);
-  const end = new Date(sample.ends_at);
+  const start = serverDate(sample.starts_at);
+  const end = serverDate(sample.ends_at);
   const day = Number.isNaN(start.getTime()) ? "" : start.toLocaleDateString(intlTag(locale), { timeZone: TZ, weekday: "short" });
   const times = Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) ? "" : `${clock(start, locale)}–${clock(end, locale)}`;
   return { what, where: sample.location ?? null, when: [day, times].filter(Boolean).join(" ") };

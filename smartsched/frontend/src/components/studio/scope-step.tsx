@@ -16,10 +16,11 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useStudio } from "./studio-context";
 import type { Horizon } from "./studio-reducer";
 import { BareButton } from "@/components/shell/bare-button";
+import { serverDate } from "@/lib/server-time";
 
 function relDays(iso: string | null | undefined, locale: string): string {
   if (!iso) return "";
-  const days = Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  const days = Math.round((Date.now() - serverDate(iso).getTime()) / 86_400_000);
   return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-days, "day");
 }
 

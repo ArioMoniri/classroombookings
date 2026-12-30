@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { IdpMfaSwitch } from "./idp-mfa-switch";
 import { idp, idpKeys, useIdpMutation, useProviderMappings, useSetup, type CertInfo, type Check, type Provider, type ProviderIn, type Setup, type TestResult } from "./providers-api";
 import { cleanPasted, copyAllText, firstOpenStep, looksLikeGuid, missingFields, parseDomains, signupRoleEligible, stepState, WIZARD_STEPS, type WizardStep } from "./providers-model";
+import { serverDate } from "@/lib/server-time";
 
 export const POLL_MS = 1500;
 const POLL_LIMIT = 120; // 3 minutes
@@ -40,7 +41,7 @@ type T = ReturnType<typeof useI18n>["t"];
 
 function when(iso: string | null | undefined, locale: string): string {
   if (!iso) return "—";
-  const d = new Date(iso);
+  const d = serverDate(iso);
   return Number.isNaN(d.getTime())
     ? iso
     : d.toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", {

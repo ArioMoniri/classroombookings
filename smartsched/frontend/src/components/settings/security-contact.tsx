@@ -20,6 +20,7 @@ import { refusalBody } from "@/lib/api/error-text";
 import { useMeFull } from "@/lib/api/shell-extra";
 import { useI18n } from "@/lib/i18n/provider";
 import { useDirtyCapsule } from "./dirty-capsule";
+import { serverDate } from "@/lib/server-time";
 
 const Contact = z.object({
   contact_email: z.string().nullish(),
@@ -73,7 +74,7 @@ function SecurityContactForm() {
     },
   });
 
-  const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { timeZone: "Europe/Istanbul", dateStyle: "medium", timeStyle: "short" }) : "");
+  const when = (iso: string | null | undefined) => (iso ? serverDate(iso).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { timeZone: "Europe/Istanbul", dateStyle: "medium", timeStyle: "short" }) : "");
   const last = q.data?.last_change;
   const labels: Record<FieldName, { label: string; hint: string; type: string; inputMode?: "email" | "url" | "text" }> = {
     contact_email: { label: t("settings.securityContact.email"), hint: t("settings.securityContact.emailHint"), type: "email", inputMode: "email" },

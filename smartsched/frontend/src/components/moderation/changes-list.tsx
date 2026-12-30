@@ -21,9 +21,10 @@ import { springs, useReduce } from "@/lib/motion";
 import { changeLevel, changeSummary } from "./moderation-model";
 import { ResponsiveDialog } from "./responsive-dialog";
 import { usePhone } from "./use-media";
+import { serverDate } from "@/lib/server-time";
 
 function when(iso: string | null, lang: "tr" | "en"): string {
-  return iso ? new Date(iso).toLocaleString(lang === "tr" ? "tr-TR" : "en-GB", { dateStyle: "short", timeStyle: "short" }) : "";
+  return iso ? serverDate(iso).toLocaleString(lang === "tr" ? "tr-TR" : "en-GB", { dateStyle: "short", timeStyle: "short" }) : "";
 }
 
 /** one staged subject: its newest change (the net state for the next solve) and how many saves led to it */

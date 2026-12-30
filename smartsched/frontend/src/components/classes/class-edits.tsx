@@ -16,6 +16,7 @@ import { serverMessage } from "@/lib/api/error-text";
 import { qk } from "@/lib/api/hooks";
 import { useI18n } from "@/lib/i18n/provider";
 import { dayName } from "@/lib/time";
+import { serverDate } from "@/lib/server-time";
 
 const FIELDS = new Set(["enrolment", "requested_room_ids", "requested_building", "day", "start_period", "end_period", "weeks", "notes", "definitive_room_ids"]);
 
@@ -60,7 +61,7 @@ export function ClassEdits({ edits, runId, requestId, readOnly = false }: { edit
           <span className="min-w-0 flex-1">
             <span className="block break-words tabular-nums">{what(e)}</span>
             <span className="block type-caption text-label-3">
-              {[e.by, new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }).format(new Date(e.at))].filter(Boolean).join(" · ")}
+              {[e.by, new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }).format(serverDate(e.at))].filter(Boolean).join(" · ")}
             </span>
           </span>
           {!readOnly && (e.undo || e.undo_request) ? (

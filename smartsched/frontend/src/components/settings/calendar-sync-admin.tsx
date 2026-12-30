@@ -29,6 +29,7 @@ import { ExportScopeSettings } from "@/components/calendar-export/admin-settings
 import { useIntegrationSettings, useSaveIntegrationSettings, type CalendarSignoff } from "@/lib/api/approval-first";
 import { errorText, wave1Error } from "@/lib/api/wave1";
 import { useI18n } from "@/lib/i18n/provider";
+import { serverDate } from "@/lib/server-time";
 
 /** `calendar_sync_signoff.legal_basis` as `app/api/v1/calendar_sync.py` writes it. */
 export const CALENDAR_LEGAL_BASIS = "KVKK Art. 9 as amended by Law 7499 (cross-border transfer)";
@@ -36,7 +37,7 @@ export const CALENDAR_LEGAL_BASIS = "KVKK Art. 9 as amended by Law 7499 (cross-b
 export function SignoffRecord({ signoff }: { signoff: CalendarSignoff }) {
   const { t, locale } = useI18n();
   const basis = signoff.legal_basis === CALENDAR_LEGAL_BASIS ? t("notifications.admin.calendar.basis") : signoff.legal_basis;
-  const when = new Date(signoff.at);
+  const when = serverDate(signoff.at);
   const date = Number.isNaN(when.getTime()) ? signoff.at : when.toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "long", timeStyle: "short" });
   const who = signoff.by || t("notifications.admin.calendar.someone");
   return (

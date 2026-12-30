@@ -24,6 +24,7 @@ import { roleLabel } from "@/lib/i18n/roles";
 import { usePermissions } from "@/lib/permissions";
 import { idp, useIdpMutation, useProviderInvites, type BulkOut, type Provider, type ProviderInvite } from "./providers-api";
 import { cleanPasted } from "./providers-model";
+import { serverDate } from "@/lib/server-time";
 
 export function InvitesPanel({ providers }: { providers: Provider[] }) {
   const { t, locale } = useI18n();
@@ -237,7 +238,7 @@ export function InvitesPanel({ providers }: { providers: Provider[] }) {
                 <p className="type-footnote text-label-2">
                   {i.provider_label ?? i.provider} · {t(i.status === "invite_expired" ? "identity.invites.expired" : "identity.invites.open")} ·{" "}
                   {t("identity.invites.until", {
-                    when: new Date(i.expires_at).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-GB", { timeZone: "Europe/Istanbul" }),
+                    when: serverDate(i.expires_at).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-GB", { timeZone: "Europe/Istanbul" }),
                   })}
                 </p>
               </div>

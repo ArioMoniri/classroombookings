@@ -27,6 +27,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { idp, useIdpMutation, useKinds, useProviders, type KindCard, type Provider, type ProviderKind } from "./providers-api";
 import { changedLine, Monogram, ProviderWizard, StatusWord } from "./provider-wizard";
 import { InvitesPanel } from "./invites-panel";
+import { serverDate } from "@/lib/server-time";
 
 type View = { kind: "list" } | { kind: "gallery" } | { kind: "setup"; id: number };
 
@@ -100,7 +101,7 @@ export function checkFailureText(p: Pick<Provider, "discovery">, locale: string)
 
 function lastCheck(t: ReturnType<typeof useI18n>["t"], p: Provider, locale: string): string {
   if (!p.last_check_at) return t("identity.neverChecked");
-  const d = new Date(p.last_check_at);
+  const d = serverDate(p.last_check_at);
   const when = Number.isNaN(d.getTime())
     ? p.last_check_at
     : d.toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", {

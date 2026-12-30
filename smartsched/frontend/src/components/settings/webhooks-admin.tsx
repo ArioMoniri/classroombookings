@@ -27,6 +27,7 @@ import { errorText, wave1Error } from "@/lib/api/wave1";
 import { problemDetail, problemText } from "@/lib/api/error-text";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
+import { serverDate } from "@/lib/server-time";
 
 /** The server pauses an address after N failures in a row and writes that in English (L197). */
 function pausedReason(reason: string, t: ReturnType<typeof useI18n>["t"]): string {
@@ -235,7 +236,7 @@ function Deliveries({ id }: { id: number }) {
           <span className="font-mono text-label-1">{d.event_type}</span>
           <span className={cn("font-medium", d.status === "SENT" ? "text-status-feasible-fg" : d.status === "FAILED" ? "text-status-infeasible-fg" : "text-label-2")}>{d.status}</span>
           {d.response_status ? <span className="tabular-nums">HTTP {d.response_status}</span> : null}
-          {d.created_at ? <span className="tabular-nums">{new Date(d.created_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB")}</span> : null}
+          {d.created_at ? <span className="tabular-nums">{serverDate(d.created_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB")}</span> : null}
           {d.last_error ? <span className="w-full break-all text-status-infeasible-fg">{d.last_error}</span> : null}
         </li>
       ))}

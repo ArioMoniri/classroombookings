@@ -18,6 +18,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { pairText } from "./moderation-model";
 import { ResponsiveDialog } from "./responsive-dialog";
 import { groupWishes, isKnownError, isRejectCode, type WishGroup } from "./wish-model";
+import { serverDate } from "@/lib/server-time";
 
 export function WishStatusBadge({ status }: { status: PrefStatus }) {
   const { t } = useI18n();
@@ -34,7 +35,7 @@ export function useDateText() {
   const { locale } = useI18n();
   // timestamps ("2026-10-16T04:31:58+00:00"), shown in the browser's time zone: "16 Eki 07:31"
   return (iso: string | null | undefined) => {
-    const d = iso ? new Date(iso) : null;
+    const d = iso ? serverDate(iso) : null;
     return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d) : "";
   };
 }

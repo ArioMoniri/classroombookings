@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 import { parseTimestamp } from "@/components/bookings/date-format";
 import { DisplacedActions, displacedIds } from "@/components/conflicts/displaced";
 import { notificationHref, relativeTime, unreadLabel } from "./notification-model";
+import { serverDate } from "@/lib/server-time";
 
 const UNREAD_KEY = ["w1", "notifications", "unread"] as const;
 
@@ -153,7 +154,7 @@ export function NotificationBell({ className }: { className?: string }) {
                 <Link href={`/runs/${r.id}`} onClick={() => setOpen(false)} className={cn(ROW, "items-center gap-3")}>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-medium text-label-1">{t("glass.shell.runTitle", { id: r.id, term: r.term_code })}</span>
-                    <span className="block text-[12px] text-label-3">{new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short" }).format(new Date(r.created_at))}</span>
+                    <span className="block text-[12px] text-label-3">{new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short" }).format(serverDate(r.created_at))}</span>
                   </span>
                   <StatusBadge {...runStatusBadge(r, t)} />
                 </Link>

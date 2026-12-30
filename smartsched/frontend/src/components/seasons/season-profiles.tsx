@@ -27,6 +27,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { appliesText, groupProfiles, nextRowKey, profileKey, weightOverrides, type ProfileGroup } from "./season-model";
 import { SeasonPeriods } from "./season-periods";
 import { useWeightLabel } from "./weight-label";
+import { serverDate } from "@/lib/server-time";
 
 type Lang = "tr" | "en";
 type Confirm = { kind: "activate" | "revert" | "delete" | "retire"; profile: Profile; key: string };
@@ -229,7 +230,7 @@ function ProfileRow({ g, meta, lang, canActivate, onEdit, onConfirm }: { g: Prof
               {g.versions.map((v) => (
                 <li key={v.id ?? v.version} className="flex flex-wrap items-center gap-2">
                   <StatusBadge p={v} />
-                  <span className="text-label-2">{v.approved_at ? t("seasons.approvedAt", { date: new Date(v.approved_at).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-GB") }) : v.created_at ? t("seasons.createdAt", { date: new Date(v.created_at).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-GB") }) : ""}</span>
+                  <span className="text-label-2">{v.approved_at ? t("seasons.approvedAt", { date: serverDate(v.approved_at).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-GB") }) : v.created_at ? t("seasons.createdAt", { date: serverDate(v.created_at).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-GB") }) : ""}</span>
                 </li>
               ))}
             </ol>

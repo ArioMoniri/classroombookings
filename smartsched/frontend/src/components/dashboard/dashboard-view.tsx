@@ -25,9 +25,10 @@ import { dayName, formatDate, periodRangeLabel } from "@/lib/time";
 import { BuildingBars, PeriodArea } from "./dashboard-charts";
 import { latestPlan, shownWeek } from "./dashboard-model";
 import { UtilisationHeatmap } from "./utilisation-heatmap";
+import { serverDate } from "@/lib/server-time";
 
 function relative(iso: string, locale: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
+  const diff = Date.now() - serverDate(iso).getTime();
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   const mins = Math.round(diff / 60_000);
   if (Math.abs(mins) < 60) return rtf.format(-mins, "minute");

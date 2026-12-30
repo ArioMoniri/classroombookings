@@ -25,6 +25,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { StatusWord } from "./ai-kit";
 import { errorMessage, firstSpeechModel, providerLabel, providerStatus } from "./ai-model";
 import { providerFailureText } from "./provider-failure";
+import { serverDate } from "@/lib/server-time";
 
 const SECRET_LABEL: Record<string, MessageKey> = {
   api_key: "aiAdmin.provider.key",
@@ -234,7 +235,7 @@ function ProviderCard({ provider: p, mechanisms, canEdit }: { provider: Provider
 
       <div className="flex flex-col gap-1">
         <p className="type-footnote text-label-2" data-testid={`ai-sync-line-${p.id}`}>
-          {p.fetched_at ? t("aiAdmin.provider.lastSync", { time: new Date(p.fetched_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB"), n: p.models.length }) : t("aiAdmin.provider.neverSynced")}
+          {p.fetched_at ? t("aiAdmin.provider.lastSync", { time: serverDate(p.fetched_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB"), n: p.models.length }) : t("aiAdmin.provider.neverSynced")}
         </p>
         {p.sync_error ? <p className="type-footnote text-status-infeasible-fg">{t("aiAdmin.provider.syncError", { error: p.sync_error })}</p> : null}
         {p.last_test?.at ? (

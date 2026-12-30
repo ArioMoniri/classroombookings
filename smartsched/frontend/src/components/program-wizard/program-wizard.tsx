@@ -34,6 +34,7 @@ import { CommittedView, GenerateStep, StepGlyph, statusWord } from "./generate-s
 import { CohortsStep, ConstraintsStep, CoursesStep, InstructorsStep, ProgramStep, RoomsStep, SectionsStep } from "./steps";
 import { errorText, useWizard, type SaveState } from "./use-wizard";
 import { STEPS, newPayload, parseStep, stepState, type Payload, type Step } from "./wizard-model";
+import { serverDate } from "@/lib/server-time";
 
 function relTime(at: string, locale: string): string {
   const s = Math.round((Date.now() - new Date(at).getTime()) / 1000);
@@ -148,7 +149,7 @@ export function draftHref(d: DraftListItem): string {
 function DraftRow({ d, onDelete }: { d: DraftListItem; onDelete?: () => void }) {
   const { t, locale } = useI18n();
   const step = parseStep(d.step);
-  const when = d.updated_at ? new Date(d.updated_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" }) : null;
+  const when = d.updated_at ? serverDate(d.updated_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" }) : null;
   return (
     <li className="flex flex-wrap items-center gap-2 border-b border-hairline py-2 type-callout" data-testid="draft-row" data-draft-id={d.id}>
       <span className="min-w-0 flex-1">
