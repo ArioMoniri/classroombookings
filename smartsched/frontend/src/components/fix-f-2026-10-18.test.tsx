@@ -86,8 +86,11 @@ describe("AS20-F04 · Uygula moves the exam, the toast undoes it", () => {
     expect(btn).toHaveTextContent("Uygula");
     await act(async () => { fireEvent.click(btn); });
     expect(apply).not.toHaveBeenCalled();
-    await act(async () => { fireEvent.click(await screen.findByTestId("advisor-confirm-ok")); });
-    await waitFor(() => expect(apply).toHaveBeenCalledWith({ term_id: 4, request_ids: [272], date: "2026-06-01", start_period: 5 }));
+    // FL-R14-ADM-001: the university set the time; the change goes out forced, with the written reason
+    expect(await screen.findByTestId("advisor-confirm-ok")).toBeDisabled();
+    fireEvent.change(screen.getByTestId("advisor-reason"), { target: { value: "Dekanlık yazısı" } });
+    await act(async () => { fireEvent.click(screen.getByTestId("advisor-confirm-ok")); });
+    await waitFor(() => expect(apply).toHaveBeenCalledWith({ term_id: 4, request_ids: [272], date: "2026-06-01", start_period: 5, force: true, reason: "Dekanlık yazısı" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     const [msg, opts] = vi.mocked(toast.success).mock.calls.at(-1)! as [string, { action: { label: string; onClick: () => void } }];
     expect(msg).toBe("PRO2 1 Haziran 2026 Pazartesi gününe taşındı.");
@@ -122,7 +125,8 @@ describe("AS20-F04 · Uygula moves the exam, the toast undoes it", () => {
     const user = userEvent.setup();
     wrap(<ExamAdvisorView />);
     await user.click(await screen.findByTestId("advisor-apply"));
-    await user.click(await screen.findByTestId("advisor-confirm-ok"));
+    await user.type(await screen.findByTestId("advisor-reason"), "Dekanlık yazısı");
+    await user.click(screen.getByTestId("advisor-confirm-ok"));
     expect(await screen.findByTestId("advisor-refused")).toHaveTextContent("Kilitli bir sınav taşınamaz");
     await user.click(screen.getByTestId("advisor-confirm-ok"));
     await waitFor(() => expect(screen.queryByTestId("advisor-move")).toBeNull());
@@ -144,7 +148,7 @@ describe("AS20-F04 · Uygula moves the exam, the toast undoes it", () => {
   });
 
   it("/classes reads the term of the link (the advisor's Final term, not the sidebar's)", () => {
-    expect(src("components/classes/classes-page.tsx")).toContain('useTermContext(Number(params.get("term")) || null)');
+    expect(src("components/classes/classes-page.tsx")).toContain('useTermContext(linkedRun.data?.term_id ?? (Number(params.get("term")) || null))');
   });
 });
 

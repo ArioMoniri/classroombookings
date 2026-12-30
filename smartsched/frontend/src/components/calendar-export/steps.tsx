@@ -301,7 +301,12 @@ export function ApproveStep({
             <p className="type-callout text-label-2 tnum">{[sample.where, sample.when].filter(Boolean).join(" — ")}</p>
           </>
         ) : (
-          <p className="type-callout text-label-2">{t("calendarExport.approve.sampleNone")}</p>
+          // round 16: a one-off file gets nothing "once published", and it does hold the events already over
+          <p className="type-callout text-label-2">
+            {choice.past
+              ? t(channel.kind === "file" ? "calendarExport.approve.onlyPastFile" : "calendarExport.approve.onlyPast", { n: choice.past })
+              : t(channel.kind === "file" && choice.past === 0 ? "calendarExport.approve.fileEmpty" : "calendarExport.approve.sampleNone")}
+          </p>
         )}
       </figure>
       {channel.kind === "file" ? <p className="type-footnote text-status-warning-fg">{t("calendarExport.approve.fileNote")}</p> : null}

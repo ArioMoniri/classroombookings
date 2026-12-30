@@ -231,3 +231,41 @@ describe("Derslerim · calendar export switched off (#205)", () => {
     spy.mockRestore();
   });
 });
+
+// #337 (FL-R16-ACA-004, FL-R14-ACA-002): on a slow connection the press showed nothing, and three of them moved one week
+describe("Derslerim · changing the week on a slow connection", () => {
+  const classes = [{ uid: "a", date: "2026-12-22", start: "09:00", end: "09:50", codes: ["PSY 278"], section: null, title: null, rooms: ["A-204"], week: 12 }];
+
+  it("three quick presses go three weeks back; the header names that week and the old list is marked busy", async () => {
+    params.date = null;
+    const spy = await mount(week(classes));
+    const prev = await screen.findByTestId("my-classes-prev");
+    expect(screen.getByTestId("my-classes-days")).toHaveAttribute("aria-busy", "false");
+    spy.mockImplementation((p: string) => (p === "/me/classes/week" ? new Promise(() => undefined) : Promise.resolve({ items: [], counts: { unplaced: 0 } } as never)));
+    for (let i = 0; i < 3; i++) {
+      replace.mockImplementationOnce(() => undefined); // a slow router: the address has not moved yet
+      await userEvent.click(prev);
+    }
+    expect(replace).toHaveBeenLastCalledWith("/my-classes?date=2026-11-30");
+    expect(screen.getByTestId("my-classes-week")).toHaveTextContent("30 Kasım – 6 Aralık");
+    expect(screen.getByTestId("my-classes-week")).toHaveTextContent("Yükleniyor");
+    expect(screen.getByTestId("my-classes-days")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByTestId("my-classes-days")).toHaveAttribute("data-stale", "true");
+    params.date = "2026-12-14"; // the address follows step by step: a step on the way does not take the view back
+    spy.rerender();
+    expect(screen.getByTestId("my-classes-week")).toHaveTextContent("30 Kasım – 6 Aralık");
+    params.date = "2026-11-30";
+    spy.rerender();
+    await waitFor(() => expect(spy).toHaveBeenCalledWith("/me/classes/week", expect.objectContaining({ query: { date: "2026-11-30" } })));
+    expect(screen.getByTestId("my-classes-week")).toHaveTextContent("30 Kasım – 6 Aralık");
+    spy.mockRestore();
+  });
+
+  it("#335 (FL-R16-ACA-002): between 640 and 1023 px the buttons stand under the title", async () => {
+    params.date = null;
+    const spy = await mount(week(classes));
+    const header = (await screen.findByRole("heading", { level: 1 })).parentElement!.parentElement!;
+    expect(header).toHaveClass("sm:max-lg:flex-col", "sm:max-lg:items-start");
+    spy.mockRestore();
+  });
+});

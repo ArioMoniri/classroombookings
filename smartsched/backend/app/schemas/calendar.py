@@ -85,6 +85,8 @@ class IndexAssignment(BaseModel):
     reasons: list[str] = []
     tags: list[str] = []
     needs_pc: bool = False
+    #: an exam whose day and hour the run chose itself: only such an exam moves in time without a reason (exam_time.py)
+    open_time: bool = False
     #: assignment ids of the other groups of the same joint lecture (same rooms and time, one lesson)
     joint: list[int] = []
     #: the students of all these groups together, this one included (0: not a joint lecture)

@@ -74,7 +74,8 @@
       "miniMonth": "Månad"
     },
     "move": {
-      "day": "Dag"
+      "day": "Dag",
+      "onlyWeek": "Vecka"
     },
     "scrubber": "Vecka"
   },

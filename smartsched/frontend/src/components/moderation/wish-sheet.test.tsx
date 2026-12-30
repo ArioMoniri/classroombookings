@@ -8,7 +8,7 @@
  * __fixtures__/wish-preview-bahar.json.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "@/lib/api/client";
@@ -366,5 +366,22 @@ describe("joint classes (P19-T2)", () => {
     await screen.findAllByTestId("wish-room");
     expect(screen.queryByTestId("wish-joint")).toBeNull();
     expect(screen.queryByTestId("wish-room-fit")).toBeNull();
+  });
+});
+
+describe("#336 (FL-R16-ACA-003): a note that is too long", () => {
+  it("says so at the note, marks it invalid and moves the focus there; nothing is sent", async () => {
+    state.posted = [];
+    state.rooms = () => ({ items: [], total: 0 });
+    state.preview = previewOf;
+    renderSheet();
+    const note = await screen.findByTestId("wish-note");
+    fireEvent.change(note, { target: { value: "x".repeat(512) } });
+    await userEvent.click(screen.getByTestId("wish-submit"));
+    expect(await screen.findByTestId("wish-note-error")).toHaveTextContent("Not en çok 500 karakter olabilir.");
+    expect(note).toHaveAttribute("aria-invalid", "true");
+    expect(note.getAttribute("aria-describedby")).toContain(screen.getByTestId("wish-note-error").id);
+    await waitFor(() => expect(note).toHaveFocus());
+    expect(state.posted).toEqual([]);
   });
 });

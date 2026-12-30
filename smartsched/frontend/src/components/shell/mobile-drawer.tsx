@@ -11,7 +11,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui";
-import { LocaleToggle } from "./locale-toggle";
+import { AccountLocaleToggle } from "./account-locale-toggle";
 import type { NavGroup, NavHub, NavItem } from "./nav-config";
 import { currentHref, navTestId, useInstructorLinked, useNavBadges, useNavTree } from "./sidebar";
 import { tabsFor } from "./tab-bar";
@@ -215,7 +215,7 @@ export function MobileDrawer() {
           <DrawerWelcomeRows part="help" onNavigate={close} assistant={<AskHelperDrawerRow onNavigate={close} />} />
         </div>
         <div className="flex items-center justify-between gap-2 px-4 py-3 hairline-t">
-          <LocaleToggle />
+          <AccountLocaleToggle />
           <div className="flex items-center gap-1">
             <ThemeToggle className="pointer-coarse:size-[50px]" />
             <Button variant="ghost" size="sm" className="min-h-11 text-label-2 hover:text-label-1" onClick={() => void logout()} data-testid="drawer-logout">

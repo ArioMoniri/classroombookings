@@ -21,6 +21,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { StatusBadge } from "@/components/common/status-badge";
 import { runStatusBadge } from "@/components/runs/run-status";
+import { BusyGlyph } from "@/components/ui/busy-label";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -123,8 +124,9 @@ export function NotificationBell({ className }: { className?: string }) {
   const body = (
     <>
       {items.length === 0 ? (
-        <p className="flex items-center gap-2 px-2.5 py-3 type-callout text-label-2">
-          <Inbox className="size-4 text-label-3" aria-hidden />
+        <p className="flex items-center gap-2 px-2.5 py-3 type-callout text-label-2" aria-busy={list.isLoading || undefined} data-testid="notifications-none">
+          {/* FL-R14-NAI-001: the empty inbox's icon while loading read as an empty inbox */}
+          {list.isLoading ? <BusyGlyph className="size-4 text-label-3" /> : <Inbox className="size-4 text-label-3" aria-hidden />}
           {list.isLoading ? t("crbs.common.loading") : t("wave1.bell.empty")}
         </p>
       ) : (

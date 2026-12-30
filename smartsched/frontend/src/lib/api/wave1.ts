@@ -167,7 +167,7 @@ export const FindResponse = z.object({
   /** BUG-01: `reason` holiday | date_range | no_week | closed_day (a weekday the schedule does not offer); `label` says why */
   closed_dates: z.array(z.object({ date: z.string(), reason: z.string().nullish(), holiday: z.string().nullish(), label: Bilingual.nullish() })).default([]),
   preferred_building: z.string().nullish(),
-  summary: z.object({ rooms: z.number(), free: z.number(), dates: z.number(), open_dates: z.number(), text_tr: z.string(), text_en: z.string() }).nullish(),
+  summary: z.object({ rooms: z.number(), free: z.number(), dates: z.number(), open_dates: z.number(), text_tr: z.string(), text_en: z.string(), /** exam search: rooms left out for their exam seats */ left_out: z.object({ too_small: z.number(), no_exam_capacity: z.number() }).nullish() }).nullish(),
   results: z.array(FindRow).default([]),
   alternatives: z.array(FindAlternative).default([]),
   largest: z.array(LargestRoom).default([]),

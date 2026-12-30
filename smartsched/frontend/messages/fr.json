@@ -74,7 +74,8 @@
       "miniMonth": "Mois"
     },
     "move": {
-      "day": "Jour"
+      "day": "Jour",
+      "onlyWeek": "Semaine"
     },
     "scrubber": "Semaine"
   },

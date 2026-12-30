@@ -75,6 +75,7 @@ describe("LearningHabits", () => {
     const row = await screen.findByTestId("habit-row");
     expect(row).toHaveTextContent("Dr. A. Y.: bina C Blok");
     fireEvent.click(within(row).getByTestId("habit-edit"));
+    fireEvent.click(within(row).getByTestId("habit-do-disabled"));
     await act(async () => { fireEvent.click(within(row).getByTestId("habit-save")); });
     await waitFor(() => expect(put).toHaveBeenCalledWith(7, { state: "disabled", reason: undefined, value: undefined, weight: undefined }));
   });
