@@ -734,17 +734,14 @@ async def test_an_avoided_weekday_is_asked_and_only_touches_classes_with_a_free_
         free.flexible_day = True
         free_id = free.id
         await s.commit()
-    url = f"{API}/learning/suggestions"
-    items = (
-        await env.client.get(url, params={"term_id": env.bahar, "state": "all", "limit": 2000}, headers=env.admin)
-    ).json()
+    items = await _suggestions(env, env.bahar, state="all", person_id=person)
     card = next(x for x in items if x["id"] == pid)
     assert card["state"] == "open" and card["claim"]["tr"].endswith("için Cuma gününden kaçınılsın mı?")
     assert "hiç dersi olmadı" in card["explanation"]["tr"] and "no class on Friday" in card["explanation"]["en"]
     assert card["proposal"]["params"] == {"days": [1, 2, 3, 4], "event_ids": [free_id]}
     async with _session() as s:  # nothing is applied by itself
         assert (await s.execute(select(func.count()).where(ConstraintRow.kind == "day_preference"))).scalar_one() == 0
-    r = await env.client.post(f"{url}/{pid}/accept", json={}, headers=env.admin)
+    r = await env.client.post(f"{API}/learning/suggestions/{pid}/accept", json={}, headers=env.admin)
     assert r.status_code in (200, 201), r.text
     async with _session() as s:
         row = (await s.execute(select(ConstraintRow).where(ConstraintRow.kind == "day_preference"))).scalar_one()

@@ -448,8 +448,8 @@ _SPECS: list[KindSpec] = [
         {**_ROOM_IDS, "other_room_ids": _arr(_s("integer"), description="the second set of room ids")},
         [
             {
-                "nl": "B 202 ve B 203 olabilir, ya da B 205 ve B 206",
-                "params": {"room_ids": [31, 32], "other_room_ids": [33, 34], "kinds": ["exam"]},
+                "nl": "MBG 224 sınavı B 202 ve B 203'te olabilir, ya da B 205 ve B 206'da",
+                "params": {"event_ids": [224], "room_ids": [31, 32], "other_room_ids": [33, 34]},
                 "hardness": "soft",
             }
         ],
