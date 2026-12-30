@@ -52,7 +52,8 @@ export function makeChartFormat(locale: Locale): ChartFormat {
   const pct = new Intl.NumberFormat(tag, { style: "percent", maximumFractionDigits: 0 });
   // compact keeps Intl's default rounding (2 significant digits: 82 B, 1,2 Mn); its no-break space stays, so an
   // axis label never wraps
-  const compact = new Intl.NumberFormat(tag, { notation: "compact" });
+  // en-GB writes "1.2m" for a million: "1.2M" as the rest of the English interface has it
+  const compact = new Intl.NumberFormat(locale === "en" ? "en-US" : tag, { notation: "compact" });
   const compactLong = new Intl.NumberFormat(tag, { notation: "compact", compactDisplay: "long" });
   const day = new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", timeZone: tz });
   const dayLong = new Intl.DateTimeFormat(tag, { day: "numeric", month: "long", weekday: "long", timeZone: tz });

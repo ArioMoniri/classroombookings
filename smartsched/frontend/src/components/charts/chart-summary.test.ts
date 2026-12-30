@@ -31,7 +31,7 @@ describe("chart-summary", () => {
   it("en: the same facts", () => {
     const f = makeChartFormat("en");
     const text = chartSummary({ t: tFor("en"), f, points: days, period: "30d", unit: "tokens", kind: "day", peakLabel: f.day });
-    expect(text).toBe("In the last 30 days: 1.2 million tokens; busiest day Oct 13 (410 thousand).");
+    expect(text).toBe("In the last 30 days: 1.2 million tokens; busiest day 13 Oct (410 thousand).");
   });
 
   it("peak only (no period), with a custom value format, no stray spaces", () => {
