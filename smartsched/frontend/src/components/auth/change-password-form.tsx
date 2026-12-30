@@ -45,12 +45,19 @@ export function ChangePasswordForm() {
     setBusy(true);
     setError(null);
     try {
-      await changePassword({ current_password: current || null, new_password: next });
+      const { signedOut } = await changePassword({ current_password: current || null, new_password: next });
+      const target = params.get("next");
+      const to = target && target.startsWith("/") && !target.startsWith("//") ? target : "/dashboard";
+      if (signedOut) {
+        // the server kept no session for this device: say so and ask for the new password (#298)
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops every cached query of the dead session
+        window.location.assign(`/login?next=${encodeURIComponent(to)}&reason=password`);
+        return;
+      }
       queryClient.setQueryData<{ force_password_reset?: boolean } | undefined>(["me", "full"], (me) => (me ? { ...me, force_password_reset: false } : me));
       void queryClient.invalidateQueries({ queryKey: ["me"] });
       toast.success(t("glass.auth.changed"));
-      const target = params.get("next");
-      router.replace(target && target.startsWith("/") && !target.startsWith("//") ? target : "/dashboard");
+      router.replace(to);
       router.refresh();
     } catch (e) {
       if (mfaErrorCode(e) === "password_too_short") {

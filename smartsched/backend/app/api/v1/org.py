@@ -16,7 +16,7 @@ from app.api.deps import DB, CurrentAccess, CurrentUser, bearer, get_current_use
 from app.core.config import get_settings
 from app.core.identity import clean_email, fold_username
 from app.core.images import ImageError, sanitize_image
-from app.core.security import hash_password, revoke_tokens, verify_password
+from app.core.security import continued_token, hash_password, revoke_tokens, verify_password
 from app.importers import normalize as n
 from app.models import (
     BookingSchedule,
@@ -623,12 +623,17 @@ async def put_profile(body: ProfileIn, db: DB, user: CurrentUser) -> ProfileOut:
 
 
 @auth_router.post("/change-password")
-async def change_password(body: ChangePasswordIn, db: DB, user: CurrentUser) -> dict[str, Any]:
+async def change_password(body: ChangePasswordIn, request: Request, db: DB, user: CurrentUser) -> dict[str, Any]:
     """Own password (CRBS ``Profile::save`` / ``new_password``): the current password is required unless
-    a forced change is pending; the new password must differ from the current one. Every session of the user
-    ends (``signed_out``: the caller signs in again with the new password; parity B-AUTH-11)."""
+    a forced change is pending; the new password must differ from the current one. Every token of the user ends, this
+    one included (``signed_out``; parity B-AUTH-11), and the remembered devices with them. ``session`` continues this
+    device alone, until the moment its old token would have ended (#298): it has passed its second step already, and a
+    second sign-in from the page could not (the answer to the new password was a challenge)."""
+    proven = bool(user.password_hash and body.current_password) and verify_password(
+        body.current_password or "", user.password_hash or ""
+    )
     if not user.force_password_reset or user.password_hash is None:
-        if user.password_hash and not verify_password(body.current_password or "", user.password_hash):
+        if user.password_hash and not proven:
             raise HTTPException(403, "current password is wrong")
     if user.password_hash and verify_password(body.new_password, user.password_hash):
         raise HTTPException(422, "the new password must differ from the current one")
@@ -641,7 +646,12 @@ async def change_password(body: ChangePasswordIn, db: DB, user: CurrentUser) -> 
     revoke_tokens(user)  # B-AUTH-11: every session, this one included, signs in again with the new password
     await _mfa.on_password_changed(db, user)  # AU-B: remembered devices end with the old password
     await db.commit()
-    return {"ok": True, "signed_out": True}
+    token, left = continued_token(user, request.state.token_payload, proven=proven)
+    return {
+        "ok": True,
+        "signed_out": True,
+        "session": {"access_token": token, "token_type": "bearer", "expires_in": left},
+    }
 
 
 @auth_router.post("/password-reset/request", status_code=202)
