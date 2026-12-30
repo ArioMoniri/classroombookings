@@ -10,11 +10,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Program, User, UserDepartment
-from app.services.bookings_perms import DEPARTMENT_PLANNING, Access
+from app.services.bookings_perms import DEPARTMENT_PLANNING, Access, load_access
 
 
 async def extra_department_ids(session: AsyncSession, user_id: int) -> list[int]:
@@ -32,6 +32,23 @@ async def department_ids(session: AsyncSession, access: Access) -> frozenset[int
     return frozenset(own | set(await extra_department_ids(session, access.user.id)))
 
 
+async def secretaries(session: AsyncSession, department_id: int | None) -> list[User]:
+    """The active accounts that work for the department as its secretary (:func:`department_ids`), oldest first."""
+    if department_id is None:
+        return []
+    extra = select(UserDepartment.user_id).where(UserDepartment.program_id == department_id)
+    q = (
+        select(User)
+        .where(User.is_active.is_(True), or_(User.department_id == department_id, User.id.in_(extra)))
+        .order_by(User.id)
+    )
+    return [
+        u
+        for u in (await session.execute(q)).scalars().unique()
+        if department_id in await department_ids(session, await load_access(session, u))
+    ]
+
+
 async def set_extra_departments(session: AsyncSession, user: User, program_ids: Iterable[int]) -> None:
     """Replace the account's further departments. ``ValueError`` names an unknown one."""
     wanted = {int(i) for i in program_ids} - {user.department_id}
@@ -43,4 +60,4 @@ async def set_extra_departments(session: AsyncSession, user: User, program_ids: 
     await session.flush()
 
 
-__all__ = ["department_ids", "extra_department_ids", "set_extra_departments"]
+__all__ = ["department_ids", "extra_department_ids", "secretaries", "set_extra_departments"]

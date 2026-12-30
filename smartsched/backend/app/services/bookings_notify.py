@@ -48,7 +48,8 @@ _RENDER_CTX: weakref.WeakKeyDictionary[NotificationOutbox, dict[str, Any]] = wea
 async def _rendered(session: AsyncSession, row: NotificationOutbox) -> Any:
     """The themed HTML + plain text of ``row`` (wave 3b W3-MAIL): the stored subject and body themed by the renderer
     of the row's kind, in the reader's language. A rendering failure never stops the e-mail: it goes as plain text."""
-    from app.services import mail, mail_links
+    from app.emails.strings import shipped
+    from app.services import mail, mail_details, mail_links
     from app.services.calendar_feeds import public_base
 
     try:
@@ -59,6 +60,7 @@ async def _rendered(session: AsyncSession, row: NotificationOutbox) -> Any:
             return await mail.render_for(session, row.kind, locale, **ctx)
         name = mail.display_name(user)
         what = row.subject.split(": ", 1)[1] if ": " in row.subject else ""
+        labels = {**shipped(locale), **await mail.overrides(session, locale)}
         return await mail.render_for(
             session,
             row.kind,
@@ -68,6 +70,7 @@ async def _rendered(session: AsyncSession, row: NotificationOutbox) -> Any:
             link=row.link,
             name=name,
             what=what,
+            details=mail_details.rows(row.details, locale, labels),
             calendar_url=await mail_links.calendar_url(session, row, (await public_base(session))[0]),
         )
     except Exception:  # noqa: BLE001 - the plain-text e-mail still goes out
@@ -124,6 +127,7 @@ async def notify(
     link: str | None = None,
     locale: str | None = None,
     ctx: dict[str, Any] | None = None,
+    details: dict[str, Any] | None = None,
 ) -> NotificationOutbox:
     """Record an e-mail in the outbox. Without an address or SMTP it is ``UNSENT`` at once. ``deliver_now`` (password
     reset codes, the SMTP test: the caller needs the result) sends inside the request as before; everything else is
@@ -131,7 +135,8 @@ async def notify(
 
     Wave 3b W3-MAIL: the e-mail goes as ``multipart/alternative`` -- this plain-text ``body`` first, the themed HTML of
     ``kind`` (app.emails) second. ``link`` is the button's panel path, ``locale`` the reader's language (both stored);
-    ``ctx`` is the template context of a message sent at once (``deliver_now``; never stored)."""
+    ``ctx`` is the template context of a message sent at once (``deliver_now``; never stored); ``details`` are the facts
+    of the details card (:func:`app.services.mail_details.facts`; stored)."""
     row = NotificationOutbox(
         kind=kind,
         to_email=to_email,
@@ -141,6 +146,7 @@ async def notify(
         booking_id=booking_id,
         link=(link or None) and link[:500],
         locale=locale,
+        details=details,
     )
     session.add(row)
     await session.flush()

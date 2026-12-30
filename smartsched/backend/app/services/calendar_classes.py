@@ -192,7 +192,7 @@ async def course_runs(session: AsyncSession, term_ids: set[int] | None = None) -
     return list((await session.execute(q.order_by(ScheduleRun.term_id, ScheduleRun.id))).scalars())
 
 
-async def _period_clock(session: AsyncSession, term_id: int) -> Any:
+async def period_clock(session: AsyncSession, term_id: int) -> Any:
     """``(start_period, end_period) -> (time_start, time_end)`` from the term's booking periods, else the grid."""
     from app.services.bookings_calendar import term_info
     from app.services.calendar import period_times
@@ -291,7 +291,7 @@ async def term_occurrences(
             names.setdefault(k, cname)
     programs = dict((await session.execute(select(Program.id, Program.name))).all())
     room_names = dict((await session.execute(select(Room.id, Room.display_name))).all())
-    clock = await _period_clock(session, term.id)
+    clock = await period_clock(session, term.id)
 
     def class_values(aid: int, a: Assignment) -> dict[str, Any]:
         """What every date of one class shares: key, codes, section, title, departments, teachers."""

@@ -270,6 +270,8 @@ class EmailChannel(ChannelAdapter):
         return bool(user.email)
 
     async def send(self, session: AsyncSession, user: User, notice: Notice) -> Delivery:
+        from app.services import mail_details  # imports this module through the channel texts
+
         row = await mail.notify(
             session,
             kind=notice.event.replace(".", "_")[:32],
@@ -281,6 +283,7 @@ class EmailChannel(ChannelAdapter):
             # wave 3b W3-MAIL: the themed HTML's button and language (the plain text stays the bell's body)
             link=notice.link,
             locale=await mail._language(session, user),
+            details=mail_details.facts(notice.data),
         )
         if notice.not_before is not None and row.status == mail.QUEUED:
             row.next_attempt_at = notice.not_before

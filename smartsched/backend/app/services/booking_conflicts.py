@@ -196,17 +196,17 @@ async def detect(session: AsyncSession, run: ScheduleRun, actor: User | None = N
 async def _tell_owners(session: AsyncSession, run: ScheduleRun, found: list[tuple[BookingConflict, Booking]]) -> None:
     """One ``booking.displaced`` notice per owner of a clashing booking (requests are left to the resolver). It names
     the bookings only: the free rooms are looked up when the owner opens it, so an old notice never offers a room
-    that is taken by then."""
+    that is taken by then. A booking without an owner is told to its department's secretary (:func:`_readers`)."""
     from app.services.bookings_notify import _language
 
-    per: dict[int, list[tuple[BookingConflict, Booking]]] = defaultdict(list)
+    per: dict[tuple[int, bool], list[tuple[BookingConflict, Booking]]] = defaultdict(list)
     users: dict[int, User] = {}
+    known: _Secretaries = {}
     for c, b in found:
-        owner = await _owner(session, b) if b.status == BOOKED else None
-        if owner is not None:
-            users[owner.id] = owner
-            per[owner.id].append((c, b))
-    for uid, pairs in sorted(per.items()):
+        for reader, own in await _readers(session, b, known) if b.status == BOOKED else []:
+            users[reader.id] = reader
+            per[(reader.id, own)].append((c, b))
+    for (uid, own), pairs in sorted(per.items(), key=lambda x: x[0]):
         tr = (await _language(session, users[uid])) == "tr"
         pairs.sort(key=lambda x: (x[1].date, x[1].start_period, x[1].id))
         lines = []
@@ -224,17 +224,31 @@ async def _tell_owners(session: AsyncSession, run: ScheduleRun, found: list[tupl
             if tr
             else "If a free room is suggested, you can accept it with one tap in My bookings."
         )
+        title = (
+            f"Yayımlanan programla çakışan rezervasyonunuz var: {n_b}"
+            if tr
+            else f"Your bookings that clash with the published timetable: {n_b}"
+        )
+        if not own:
+            title = (
+                f"Bölümünüzün sahipsiz {n_b} rezervasyonu yayımlanan programla çakışıyor"
+                if tr
+                else f"Your department's bookings without an owner that clash with the published timetable: {n_b}"
+            )
+            ask = (
+                "Rezervasyonu yapanın hesabı artık etkin değil. Derslik değişikliğini planlama birimi yapar."
+                if tr
+                else "The account that made the booking is no longer active. The planning office changes the room."
+            )
         await nd.dispatch(
             session,
             users[uid],
             nd.Notice(
                 event=DISPLACED,
                 key=f"displaced:{run.id}:{uid}:{digest}",
-                title=f"Yayımlanan programla çakışan rezervasyonunuz var: {n_b}"
-                if tr
-                else f"Your bookings that clash with the published timetable: {n_b}",
+                title=title,
                 body="\n".join([*lines, ask]),
-                link="/my-bookings",
+                link="/my-bookings" if own else "/bookings",
                 booking_id=pairs[0][1].id,
                 data={"run_id": run.id, "conflict_ids": ids, "booking_ids": [b.id for _, b in pairs]},
             ),
@@ -359,6 +373,23 @@ async def _owner(session: AsyncSession, b: Booking) -> User | None:
             if u is not None and u.is_active:
                 return u
     return None
+
+
+_Secretaries = dict[int | None, list[User]]
+
+
+async def _readers(session: AsyncSession, b: Booking, known: _Secretaries) -> list[tuple[User, bool]]:
+    """Who hears about a change of ``b``: ``(its owner, True)``; without an active owner every secretary of its
+    department as ``(secretary, False)`` (``planning.department``); empty when there is none either. ``known``
+    keeps the secretaries read so far."""
+    from app.services import department_scope
+
+    owner = await _owner(session, b)
+    if owner is not None:
+        return [(owner, True)]
+    if b.department_id not in known:
+        known[b.department_id] = await department_scope.secretaries(session, b.department_id)
+    return [(u, False) for u in known[b.department_id]]
 
 
 async def _options(
@@ -947,7 +978,8 @@ async def _execute(
     moved_items: list[tuple[Any, dict[str, Any] | None, dict[str, Any] | None]] = []
     cancelled_items: list[tuple[Any, dict[str, Any] | None, dict[str, Any] | None]] = []
     resolved_items: list[tuple[Any, dict[str, Any] | None, dict[str, Any] | None]] = []
-    per_owner: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    per_owner: dict[tuple[int, bool], list[dict[str, Any]]] = defaultdict(list)
+    secretaries: _Secretaries = {}
     unnotified = 0
     rooms: dict[int, Room] = {}
 
@@ -1034,11 +1066,11 @@ async def _execute(
         c.resolution, c.resolved_at, c.resolved_by = res, now, access.user_id
         resolved_items.append((c.id, before_c, {"status": c.status, **res}))
         for ch in changes:
-            owner = await _owner(session, ch["booking"])
-            if owner is None:
+            readers = await _readers(session, ch["booking"], secretaries)
+            if not readers:
                 unnotified += 1
-                continue
-            per_owner[owner.id].append({**ch, "conflict_id": c.id})
+            for reader, own in readers:
+                per_owner[(reader.id, own)].append({**ch, "conflict_id": c.id})
     try:
         await session.flush()
     except IntegrityError as exc:
@@ -1099,11 +1131,11 @@ async def _execute(
         term_id=run.term_id,
     )
     notified = 0
-    for uid, changes in sorted(per_owner.items()) if digest else []:
+    for (uid, own), changes in sorted(per_owner.items(), key=lambda x: x[0]) if digest else []:
         user = await session.get(User, uid)
         if user is None:
             continue
-        if await _digest(session, user, run, changes):
+        if await _digest(session, user, run, changes, own=own):
             notified += 1
     return {
         "run_id": run.id,
@@ -1116,13 +1148,22 @@ async def _execute(
     }
 
 
-async def _digest(session: AsyncSession, user: User, run: ScheduleRun, changes: list[dict[str, Any]]) -> bool:
-    """One notice for the owner, whatever the number of changed bookings (one series = 14 lines, one message)."""
+async def _digest(
+    session: AsyncSession, user: User, run: ScheduleRun, changes: list[dict[str, Any]], *, own: bool = True
+) -> bool:
+    """One notice for the owner, whatever the number of changed bookings (one series = 14 lines, one message).
+    ``own=False``: the reader is the department's secretary, the bookings have no owner."""
     from app.services.bookings_notify import _language
 
     lang = "tr" if (await _language(session, user)) == "tr" else "en"
     n_ch = len(changes)
-    if lang == "tr":
+    if not own:
+        title = (
+            f"Bölümünüzün sahipsiz rezervasyonları yeni programa göre güncellendi: {n_ch} değişiklik"
+            if lang == "tr"
+            else f"Your department's bookings without an owner were updated to fit the new timetable: {n_ch} change(s)"
+        )
+    elif lang == "tr":
         title = f"Rezervasyonlarınız yeni programa göre güncellendi: {n_ch} değişiklik"
     else:
         title = f"Your bookings were updated to fit the new timetable: {n_ch} change(s)"
@@ -1149,7 +1190,7 @@ async def _digest(session: AsyncSession, user: User, run: ScheduleRun, changes: 
             key=key,
             title=title,
             body="\n".join(lines),
-            link="/my-bookings",
+            link="/my-bookings" if own else "/bookings",
             data={
                 "run_id": run.id,
                 "changes": [

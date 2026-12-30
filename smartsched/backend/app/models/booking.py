@@ -447,6 +447,9 @@ class NotificationOutbox(Base):
     #: HTML is rendered when the message is sent (app.emails, app.services.mail); the body stays the plain text
     link: Mapped[str | None] = mapped_column(String(500), nullable=True)
     locale: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    #: alembic 0061: the facts of the details card (room, dates, periods, request number; never a name or a note),
+    #: worded in the reader's language when the message is sent (app.services.mail_details)
+    details: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     #: UNSENT (no SMTP / no address) | PENDING (queued, also between retries) | RUNNING | SENT | FAILED
     status: Mapped[str] = mapped_column(String(10), default="UNSENT", index=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)

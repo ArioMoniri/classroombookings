@@ -82,6 +82,9 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     metrics_token: str | None = None  # bearer token for scraping /metrics without a user session
     jwt_expire_minutes: int = 60 * 12
+    #: a session started at the identity provider (SSO) ends after this many minutes: an account closed there keeps an
+    #: open SmartSched session until it expires (no SCIM yet). 0 = like every other session; never longer than those
+    sso_session_minutes: int = Field(default=0, ge=0)
 
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     #: proxy hops whose X-Forwarded-For is believed (docs/SECURITY.md F3 / F8): loopback and the Docker bridge

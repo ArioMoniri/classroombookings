@@ -297,6 +297,24 @@
         },
         {
           "refId": "C",
+          "expr": "max(smartsched_container_memory_bytes{kind=\"used\"})",
+          "legendFormat": "backend kapsayıcısı / backend container",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "smartsched-prometheus"
+          }
+        },
+        {
+          "refId": "D",
+          "expr": "max(smartsched_container_memory_bytes{kind=\"limit\"})",
+          "legendFormat": "backend kapsayıcı sınırı / container limit",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "smartsched-prometheus"
+          }
+        },
+        {
+          "refId": "E",
           "expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes",
           "legendFormat": "sunucu kullanılan / host used",
           "datasource": {

@@ -43,6 +43,8 @@ export const ChannelConfig = z.object({
   missing: z.array(z.string()).default([]),
   updated_at: z.string().nullish(),
   department_targets: z.number().optional(),
+  /** messages the provider accepted since the first of the month; absent on an older backend */
+  sent_this_month: z.number().optional(),
   risk_ack: z.object({ acknowledged: z.boolean().optional(), by: z.string().nullish(), at: z.string().nullish() }).passthrough().nullish(),
   risk_tr: z.string().optional(),
   risk_en: z.string().optional(),

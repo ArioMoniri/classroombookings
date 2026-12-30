@@ -8,8 +8,8 @@ row is ``FAILED``. Failures are recorded on the row (redacted) and never raised 
 At send time the channel is checked again: a row queued before the administrator switched the channel off or the
 KVKK sign-off was withdrawn is ``SKIPPED``, an address that was unlinked meanwhile took its rows with it.
 
-Until ``app/workers/integrations.py`` lists :func:`drain_due` / :func:`next_due` among its drainers (the hook diff in
-the hand-off), :func:`kick` runs this drain itself and re-arms its own timer for retries.
+``app/workers/integrations.py`` lists :func:`drain_due` / :func:`next_due` among its drainers (retries, start-up);
+:func:`kick` also runs this drain right after the commit.
 """
 
 from __future__ import annotations
@@ -81,7 +81,7 @@ async def queue(
 
 
 # --------------------------------------------------------------------------------------------------
-# scheduling (own drain until the integrations worker lists this module)
+# scheduling (the drain right after a commit)
 # --------------------------------------------------------------------------------------------------
 
 _timer: asyncio.TimerHandle | None = None
@@ -166,6 +166,25 @@ async def next_due() -> datetime | None:
     async with get_session_factory()() as s:
         q = select(func.min(ChannelDelivery.next_attempt_at)).where(ChannelDelivery.status == PENDING)
         return (await s.execute(q)).scalar_one_or_none()
+
+
+async def sent_this_month(session: AsyncSession, now: datetime | None = None) -> dict[str, int]:
+    """Messages the providers accepted since the first of the month (Europe/Istanbul), per channel an administrator
+    configures. Read from the rows that are still there: rows of a removed address or an erased person no longer
+    count, so the provider's own invoice stays the reference."""
+    from app.services.ai_usage import period_bounds
+
+    start, _end = period_bounds(now)["month"]
+    q = (
+        select(ChannelDelivery.kind, func.count(ChannelDelivery.id))
+        .where(ChannelDelivery.status == SENT, ChannelDelivery.sent_at >= start)
+        .group_by(ChannelDelivery.kind)
+    )
+    out = {str(kind): int(n) for kind, n in (await session.execute(q)).all()}
+    sender = await config.sender_for(session, "whatsapp")
+    if sender is not None and sender.kind != "whatsapp":  # the Web bridge sends the WhatsApp messages
+        out[sender.kind] = out.pop("whatsapp", 0)
+    return out
 
 
 def _final(row: ChannelDelivery, error: str) -> None:

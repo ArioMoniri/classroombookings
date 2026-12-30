@@ -50,8 +50,10 @@ class OidcClient:
     #: Google Workspace: the pinned ``hd`` values
     hosted_domains: tuple[str, ...] = ()
     algorithms: tuple[str, ...] = ("RS256",)
-    #: ``client_secret_post`` | ``client_secret_basic``
+    #: ``client_secret_post`` | ``client_secret_basic`` | ``private_key_jwt`` (Entra certificate, client_cert.py)
     auth_method: str = "client_secret_post"
+    client_key: str = field(default="", repr=False)
+    client_certificate: str = field(default="", repr=False)
     groups_claim: str = "groups"
     roles_claim: str = "roles"
     #: accept ``email`` without ``email_verified`` (ADFS sends none); off by default

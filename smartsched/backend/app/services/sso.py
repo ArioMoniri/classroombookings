@@ -57,7 +57,7 @@ import re
 import secrets
 import time
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode
@@ -87,6 +87,7 @@ from app.services.bookings_perms import (
 from app.services.bookings_settings import get_group
 from app.services.calendar_connectors import STATE_TTL, pkce_pair
 from app.services.calendar_feeds import public_base
+from app.services.identity import client_cert
 from app.services.identity import kinds as idp_kinds
 from app.services.identity import saml as idp_saml
 from app.services.identity.oidc import OidcClient
@@ -464,10 +465,16 @@ async def client_config(db: AsyncSession, row: SsoProvider | None = None) -> Oid
             row, client_id=client, client_secret=secret, redirect=redirect_uri(base, row.name), opts=row.options or {}
         )
     tenant, client, secret, _ = _credentials(row)
-    if not (tenant and client and secret and base):
+    pair = client_cert.in_use(row.options) if row is not None else None
+    if not (tenant and client and (secret or pair) and base):
         return None
     slug = row.name if row is not None else PROVIDER
-    return entra_client(tenant, client, secret, redirect_uri(base, slug), slug)
+    cfg = entra_client(tenant, client, secret or "", redirect_uri(base, slug), slug)
+    if pair is None:
+        return cfg
+    return replace(
+        cfg, client_secret="", auth_method=client_cert.METHOD, client_key=pair[0], client_certificate=pair[1]
+    )
 
 
 async def saml_config(db: AsyncSession, row: SsoProvider) -> idp_saml.SamlConfig | None:
@@ -561,7 +568,7 @@ async def config_out(db: AsyncSession) -> dict[str, Any]:
     base, source = await public_base(db)
     return {
         "enabled": bool(row and row.enabled),
-        "configured": bool(tenant and client and secret and base),
+        "configured": bool(tenant and client and (secret or (row and client_cert.in_use(row.options))) and base),
         "tenant_id": tenant,
         "client_id": client,
         "client_secret_set": bool(secret),
@@ -677,7 +684,7 @@ async def update_config(db: AsyncSession, actor: User, values: dict[str, Any]) -
             setattr(row, key, values[key])
     if row.enabled:
         tenant, client, sec, _ = _credentials(row)
-        if not (tenant and client and sec):
+        if not (tenant and client and (sec or client_cert.in_use(row.options))):
             raise SsoAdminError(
                 422,
                 "incomplete",
@@ -1107,10 +1114,11 @@ def verified_identifiers(claims: dict[str, Any]) -> list[str]:
 
 
 def _oauth(cfg: OidcClient) -> AsyncOAuth2Client:
+    signed = cfg.auth_method == client_cert.METHOD  # the assertion travels in the body (_exchange_and_validate)
     return AsyncOAuth2Client(
         client_id=cfg.client_id,
-        client_secret=cfg.client_secret,
-        token_endpoint_auth_method=cfg.auth_method,
+        client_secret=None if signed else cfg.client_secret,
+        token_endpoint_auth_method="none" if signed else cfg.auth_method,
         scope=cfg.scopes,
         redirect_uri=cfg.redirect_uri,
         code_challenge_method="S256",
@@ -1366,9 +1374,20 @@ async def _note_saml_response(db: AsyncSession, slug: str, detail: str | None) -
 
 async def _exchange_and_validate(cfg: OidcClient, code: str, verifier: str, nonce_hash: str | None) -> dict[str, Any]:
     try:
+        proof: dict[str, str] = {}
+        if cfg.auth_method == client_cert.METHOD:
+            proof = {
+                "client_assertion_type": client_cert.ASSERTION_TYPE,
+                "client_assertion": client_cert.assertion(
+                    client_id=cfg.client_id,
+                    token_endpoint=cfg.token_endpoint,
+                    key_pem=cfg.client_key,
+                    cert_pem=cfg.client_certificate,
+                ),
+            }
         async with _oauth(cfg) as client:
             token = await client.fetch_token(
-                cfg.token_endpoint, grant_type="authorization_code", code=code, code_verifier=verifier
+                cfg.token_endpoint, grant_type="authorization_code", code=code, code_verifier=verifier, **proof
             )
     except http.HTTPError as exc:
         raise SsoError("unavailable", f"token endpoint {type(exc).__name__}") from exc

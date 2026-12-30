@@ -126,7 +126,9 @@ officer whether booking notices need İYS registration or count as informational
 ## 5. Microsoft Teams and Slack (department channels)
 
 Phase 1 posts **new requests awaiting approval** to a department's channel (approvers opt in under Profile >
-Notification preferences). A decision about one person never goes to a shared channel. Personal DMs are phase 2
+Notification preferences). The channel is the one of the **room's department**, whichever department the approver
+belongs to: the department of the person responsible for the room, else the departments of the faculty that owns the
+room. A room without either posts to the approver's department; a department without a channel gets no post. A decision about one person never goes to a shared channel. Personal DMs are phase 2
 (a Teams bot app installed by policy; Slack: "Sign in with Slack" plus a bot token).
 
 | Service | Request | Where |
@@ -141,5 +143,7 @@ allowlist and the webhook SSRF guard when saved and before every post.
 
 1. `GET /api/v1/channels/admin`: each channel's `missing` list must be empty and `enabled` true.
 2. A test user links the channel on Profile and presses "Test gönder" (`POST /api/v1/me/channels/{id}/test`).
-3. `GET /api/v1/channels/admin/deliveries` shows `SENT`, or the redacted error and the next retry (1 min, 5 min,
+3. The channel's card shows how many messages the provider accepted this month (rows of removed addresses and erased
+   accounts are not counted, so the provider's invoice stays the reference).
+4. `GET /api/v1/channels/admin/deliveries` shows `SENT`, or the redacted error and the next retry (1 min, 5 min,
    30 min, 2 h, 6 h, then `FAILED`).

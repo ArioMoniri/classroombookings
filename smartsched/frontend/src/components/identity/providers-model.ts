@@ -14,6 +14,7 @@ export interface ProviderLike {
   enabled: boolean;
   client_id?: string | null;
   client_secret_set: boolean;
+  client_auth?: "secret" | "certificate";
   issuer?: string | null;
   tenant_id?: string | null;
   hosted_domains?: string[];
@@ -33,7 +34,7 @@ export function missingFields(p: ProviderLike): string[] {
   if (p.kind === "oidc" && !p.issuer) out.push("issuer");
   if (p.kind === "entra" && !p.tenant_id) out.push("tenant_id");
   if (!p.client_id) out.push("client_id");
-  if (!p.client_secret_set) out.push("client_secret");
+  if (!p.client_secret_set && p.client_auth !== "certificate") out.push("client_secret");
   if (p.kind === "google_workspace" && !(p.hosted_domains ?? []).length) out.push("hosted_domains");
   return out;
 }

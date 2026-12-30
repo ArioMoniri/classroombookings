@@ -32,8 +32,7 @@ from fastapi import APIRouter, Form, HTTPException, Query, Request, Response, st
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.api.deps import DB, Admin, CurrentUser, UsersAdmin
-from app.core.config import get_settings
-from app.core.security import user_token
+from app.core.security import sso_session_minutes, user_token
 from app.schemas.sso import (
     AuthorizeOut,
     BindIn,
@@ -111,9 +110,10 @@ async def exchange(body: ExchangeIn, db: DB) -> SsoTokenOut:
     notice = await mfa.pop_idp_notice(db, got.user)
     if notice:
         await db.commit()
+    minutes = sso_session_minutes()
     return SsoTokenOut(
-        access_token=user_token(got.user),
-        expires_in=get_settings().jwt_expire_minutes * 60,
+        access_token=user_token(got.user, minutes),
+        expires_in=minutes * 60,
         next=got.next,
         welcome=got.welcome,
         inviter_name=got.inviter_name,
