@@ -328,7 +328,7 @@ async def preview_create_booking(ctx: Ctx, a: CreateBookingArgs) -> Preview | s.
         try:
             info = await resolve_term(session, d, None, view_all=access.can("system.view_all_sessions"))
         except CalendarError as exc:
-            raise bsvc.BookingError(409, "calendar", str(exc)) from exc
+            raise bsvc.BookingError(409, "calendar", str(exc), **exc.texts) from exc
         need = await asvc.need_for(session, access, room, "book_single", info.term.id)
         try:
             await bsvc._open_date(session, info, d)  # noqa: SLF001 - the create path's own check
@@ -338,7 +338,7 @@ async def preview_create_booking(ctx: Ctx, a: CreateBookingArgs) -> Preview | s.
             period_id = a.period_id or await _period_at(session, info, room, d, a.start)
             period = await period_for(session, info, room, period_id, d)
         except CalendarError as exc:
-            raise bsvc.BookingError(409, "calendar", str(exc)) from exc
+            raise bsvc.BookingError(409, "calendar", str(exc), **exc.texts) from exc
         if need is not None:
             await asvc.check_lead_time(session, need, info.term.id, d)
         user_id = access.user_id  # never on behalf of someone else from the helper

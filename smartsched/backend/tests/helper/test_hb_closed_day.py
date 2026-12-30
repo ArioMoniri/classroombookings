@@ -29,3 +29,14 @@ async def test_helper_booking_on_a_closed_day_is_refused_as_closed_day(env) -> N
         assert d["message_tr"] == "22.02.2026 Pazar rezervasyona kapalı bir gün"
         assert d["message_en"] == "22.02.2026 is a Sunday, closed for bookings"
         assert d["card"]["type"] in ("refusal", "error")
+
+
+async def test_a_day_outside_every_term_is_refused_in_the_reader_s_language(env):  # noqa: F811
+    """HX-05: the calendar's own Turkish words reach the card ("no term covers …" stood in a Turkish sheet)."""
+    p = (await personas(env))["teacher"]
+    for action, args in (("room_day_schedule", {}), ("create_booking", {"start": "09:00"})):
+        r = await card(env, p, action, room="A101", date="2026-12-31", **args)
+        assert r.status_code == 409, r.text
+        said = r.json()["detail"]["card"]["message"]
+        assert said["tr"].startswith("31.12.2026") and "dönemin" in said["tr"], (action, said)
+        assert "31.12.2026" in said["en"] and "term" in said["en"], (action, said)
