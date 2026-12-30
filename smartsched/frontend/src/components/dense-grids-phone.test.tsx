@@ -135,7 +135,7 @@ describe("/admin/sessions calendar (phones)", () => {
     media.phone = false;
     media.coarse = true;
     const view = wrap(<DatePainter session={session} />);
-    const cell = () => screen.getByRole("button", { name: /^2026-02-16/ });
+    const cell = () => screen.getByRole("button", { name: /^2026-02-16,/ });
     expect(cell()).not.toHaveClass("touch-none");
     expect(screen.getAllByRole("button", { name: /haftasını boya/ }).length).toBeGreaterThan(0);
     expect(screen.getByTestId("painter-howto")).toHaveTextContent("dokunun");
