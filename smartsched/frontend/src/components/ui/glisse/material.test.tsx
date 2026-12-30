@@ -9,6 +9,7 @@ import { appearanceHeadScript } from "@/components/shell/appearance-init";
 import { useAppearancePreferences } from "@/components/ui/appearance-preferences";
 import { Card, CardFooter } from "@/components/ui/card";
 import { SidebarGlass } from "@/components/ui/sidebar-glass";
+import { TOAST_CLASSNAMES } from "@/components/ui/sonner";
 import { bezel, createBend, depthOf, pullAt } from "./refraction";
 import { refractionAllowed, useRefractionAllowed } from "./refraction-switch";
 import { useGlassRefraction } from "./use-glass-refraction";
@@ -162,5 +163,14 @@ describe("the bend", () => {
       await new Promise((r) => setTimeout(r, 260));
       expect(screen.getByTestId("g")).not.toHaveAttribute("data-bent");
     });
+  });
+});
+
+describe("#200 toasts", () => {
+  it("blur through the thick material's token, which reduced transparency sets to none", () => {
+    expect(TOAST_CLASSNAMES.toast).toContain("[backdrop-filter:var(--mat-thick-filter)]");
+    expect(TOAST_CLASSNAMES.toast).not.toMatch(/backdrop-(blur|saturate)/);
+    const reduced = [css.slice(css.indexOf(':root[data-transparency="reduced"]')), css.slice(css.indexOf("@media (prefers-reduced-transparency: reduce)"))];
+    for (const block of reduced) expect(block.slice(0, block.indexOf("--scene-mesh"))).toContain("--mat-thick-filter: none");
   });
 });
