@@ -74,7 +74,8 @@
       "miniMonth": "Měsíc"
     },
     "move": {
-      "day": "Den"
+      "day": "Den",
+      "onlyWeek": "Týden"
     },
     "scrubber": "Týden"
   },

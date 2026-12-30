@@ -206,7 +206,8 @@ async def test_image_without_key_is_explained_and_sse_streams(client):
     job = await _run(client, h, SCAN_PNG)
     f = job["files"][0]
     assert f["route"] == "vision" and "AI model" in f["message"]
-    assert "needs the AI model" in f["steps"][0]["message"]
+    # #342: the file's own message says what is missing, the step adds only why
+    assert "AI is off" in f["steps"][0]["message"] and "needs the AI model" not in f["steps"][0]["message"]
     review = (await client.get(f"/api/v1/council/jobs/{job['id']}/review", headers=h)).json()
     assert any(it["kind"] == "file" for it in review["items"])
     async with client.stream("GET", f"/api/v1/council/jobs/{job['id']}/events", headers=h) as resp:

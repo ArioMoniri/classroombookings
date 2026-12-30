@@ -39,6 +39,9 @@ STYLED_GAP = 50
 
 IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "gif": "image/gif"}
 
+#: a PDF of pictures; the intake drops this line when the file's own message says the same
+NO_TEXT_LAYER = "the PDF has no text layer (scanned?); it can only be read by the AI model"
+
 
 class RenderError(ValueError):
     """Unsupported or unreadable file (reported on the file, never fatal for the job)."""
@@ -376,7 +379,7 @@ def _pdf(data: bytes, out: Rendered) -> None:
     if pages and not out.grids and not out.units:
         out.needs_vision = True
         out.media_type = "application/pdf"
-        out.warnings.append("the PDF has no text layer (scanned?); it can only be read by the AI model")
+        out.warnings.append(NO_TEXT_LAYER)
 
 
 def render_file(data: bytes, filename: str) -> Rendered:

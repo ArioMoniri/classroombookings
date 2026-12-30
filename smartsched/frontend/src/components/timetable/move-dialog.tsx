@@ -86,10 +86,10 @@ export function ScopeRadio({ model, ev, value, onChange, day }: { model: Calenda
         null,
       )}
       {value.scope !== "all" ? (
-        // "Başlangıç haftası": the week the "only" / "from" scope starts at, whatever week is on screen (round-1 R1-M-31);
+        // "Hafta" for one week, "Başlangıç haftası" for "from … on": the week the scope means, whatever week is on screen (round-1 R1-M-31);
         // a design-system select: 16 px text and 44 px on phones (MOBILE.md M-02 / M-03)
         <label className="mt-1 flex flex-col gap-1 type-footnote text-label-2">
-          {t("calendar.move.fromWeek")}
+          {t(value.scope === "week" ? "calendar.move.onlyWeek" : "calendar.move.fromWeek")}
           <NativeSelect size="sm" className="pointer-coarse:[--control-h-sm:var(--control-h-md)]" selectClassName="type-footnote text-label-1" value={value.week} onChange={(e) => onChange({ ...value, week: Number(e.target.value) })} data-testid="move-from-week">
             {weeks.map((w) => (
               <option key={w} value={w}>

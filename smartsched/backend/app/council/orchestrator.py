@@ -35,7 +35,7 @@ from app.core.config import get_settings
 from app.core.db import get_session_factory
 from app.council import critic, fastpath, llm, planner, reconcile, rules, storage, term_match
 from app.council.extract import extract, rule_texts
-from app.council.render import Rendered, RenderError, render_file
+from app.council.render import NO_TEXT_LAYER, Rendered, RenderError, render_file
 from app.council.review import build_items
 from app.council.structure import SheetAnalysis, analyze
 from app.models import CouncilJob, CouncilStep
@@ -273,12 +273,13 @@ async def process_file(ctx: Ctx, entry: dict[str, Any]) -> None:
                 except AIError as exc:
                     st.say(f"vision transcription failed: {exc}")
             else:
-                st.say(f"this file has no machine-readable text (image or scan); reading it needs the AI model ({why})")
+                st.say(why)  # the file's own message says that there is no text to read; the step adds only why
         if rendered is not None:
             st.detail = rendered.summary()
             await _artifact(ctx, "rendered", rendered.summary(), file_index=i, step_id=st.step_id)
             for w in rendered.warnings:
-                st.say(w)
+                if not (rendered.needs_vision and w == NO_TEXT_LAYER):
+                    st.say(w)
     if rendered is None:
         await _update_file(ctx.job_id, i, status="FAILED", route="error", message="could not be read")
         return

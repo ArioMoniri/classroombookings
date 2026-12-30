@@ -74,7 +74,8 @@
       "miniMonth": "maand"
     },
     "move": {
-      "day": "dag"
+      "day": "dag",
+      "onlyWeek": "week"
     },
     "scrubber": "week"
   },

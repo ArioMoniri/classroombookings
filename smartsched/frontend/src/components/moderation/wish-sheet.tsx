@@ -152,6 +152,9 @@ function WishFormBody({ classes, initial, department, onClose }: { classes: read
   // the send waits for a preview that would refuse it (the preview's own words say why, above)
   const blocked = localBlock ?? (previewRefusal ? t("moderation.wish.blockedPreview") : null);
 
+  // the note's own error stands under the note (round 16: it was one screen away, behind the footer)
+  const noteLong = tried && issues.includes("noteLong");
+  const listed = issues.filter((i) => i !== "noteLong");
   const issueText = (i: FormIssue) => t(`moderation.wish.issue.${i}` as MessageKey, { n: i === "tooManyRooms" ? MAX_ROOMS : NOTE_MAX });
 
   const send = async () => {
@@ -426,7 +429,8 @@ function WishFormBody({ classes, initial, department, onClose }: { classes: read
       {/* 4 · note */}
       <div className="flex flex-col gap-1">
         <label htmlFor={`${ids}-note`} className="type-headline">{t("moderation.wish.note")}</label>
-        <Textarea id={`${ids}-note`} rows={2} value={form.note} maxLength={NOTE_MAX + 50} onChange={(e) => set({ note: e.target.value })} placeholder={t("moderation.wish.notePh")} aria-describedby={`${ids}-note-count`} data-testid="wish-note" />
+        <Textarea id={`${ids}-note`} rows={2} value={form.note} maxLength={NOTE_MAX + 50} onChange={(e) => set({ note: e.target.value })} placeholder={t("moderation.wish.notePh")} aria-invalid={noteLong || undefined} aria-describedby={noteLong ? `${ids}-note-error ${ids}-note-count` : `${ids}-note-count`} data-testid="wish-note" />
+        {noteLong ? <p id={`${ids}-note-error`} role="alert" className="type-footnote text-status-infeasible-fg" data-testid="wish-note-error">{issueText("noteLong")}</p> : null}
         <span id={`${ids}-note-count`} className={cn("self-end type-caption", form.note.trim().length > NOTE_MAX ? "text-status-infeasible-fg" : "text-label-3")}>{t("moderation.wish.noteCount", { n: n(form.note.trim().length), max: n(NOTE_MAX) })}</span>
       </div>
 
@@ -467,10 +471,10 @@ function WishFormBody({ classes, initial, department, onClose }: { classes: read
         )}
       </section>
 
-      {tried && issues.length ? (
+      {tried && listed.length ? (
         <Alert tone="error" data-testid="wish-issues">
           <ul className="flex flex-col">
-            {issues.map((i) => <li key={i}>{issueText(i)}</li>)}
+            {listed.map((i) => <li key={i}>{issueText(i)}</li>)}
           </ul>
         </Alert>
       ) : null}
