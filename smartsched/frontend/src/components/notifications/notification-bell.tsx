@@ -139,7 +139,7 @@ export function NotificationBell({ className }: { className?: string }) {
                   <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read_at ? "bg-transparent" : "bg-(--accent)")} />
                   <span className="min-w-0 flex-1">
                     <span className={cn("block type-callout text-label-1", !n.read_at && "font-semibold")}>{n.title}</span>
-                    {n.body ? <span className="line-clamp-2 block type-footnote text-label-2">{n.body}</span> : null}
+                    {n.body ? <span className="line-clamp-4 type-footnote whitespace-pre-line text-label-2">{n.body}</span> : null}
                     <span className="block type-caption text-label-3">
                       {when ? relativeTime(when, now, tag) : null}
                       {!n.read_at ? <span className="sr-only">, {t("wave1.bell.unreadOne")}</span> : null}

@@ -2420,7 +2420,7 @@
     "board": {"day": "Gün", "strip": "Hafta şeridi", "mode": "Pano biçimi"},
     "nav": {"today": "Bugün", "prev": "Önceki", "next": "Sonraki", "weekTitle": "Hafta {n} · {type}", "weekShort": "H{n}", "pickWeek": "Haftaya git", "toggleSidebar": "Kenar çubuğunu göster/gizle"},
     "weekType": {"lecture": "Ders", "final": "Final", "makeup": "Bütünleme", "holiday": "Tatil"},
-    "subject": {"placeholder": "Bir derslik, hoca veya program seçin", "all": "Tümü", "search": "Derslik, hoca veya program…", "room": "Derslik", "instructor": "Öğretim elemanı", "cohort": "Program ve sınıf", "section": "Şube", "cohortLabel": "{program} · {year}. sınıf", "roomHeader": "{room} · {cap} koltuk", "instructorHeader": "{name} · {n} ders", "cohortHeader": "{name} · {n} ders", "label": "Konu"},
+    "subject": {"placeholder": "Bir derslik, hoca veya program seçin", "all": "Tümü", "search": "Derslik, hoca veya program…", "room": "Derslik", "instructor": "Öğretim elemanı", "cohort": "Program ve sınıf", "section": "Şube", "cohortLabel": "{program} · {year}. sınıf", "roomHeader": "{room} · {cap} koltuk", "instructorHeader": "{name} · {n} ders", "cohortHeader": "{name} · {n} ders", "label": "Konu", "none": "“{query}” bulunamadı. Derslik, öğretim elemanı ya da program adıyla arayın; ders kodu için genel aramayı kullanın."},
     "skipToGrid": "Izgaraya geç", "sidebar": {"label": "Takvim filtreleri", "close": "Filtreleri kapat", "unplacedExtra": "+{n} talep çözücüye hiç girmedi (plan dışı ya da saati yok)", "run": "Çalıştırma", "active": "Aktif", "buildings": "Binalar", "faculties": "Fakülteler", "tags": "Etiketler", "status": "Durum", "capacity": "Kapasite ≥", "unplaced": "Yerleşmeyenler ({n})", "compare": "Karşılaştır", "compareNone": "Karşılaştırma yok", "ghosts": "Hayalet katmanı göster", "legend": "Lejant", "reset": "Sıfırla", "search": "Ders, hoca veya derslik ara…", "rooms": "{n} derslik", "isolateHint": "⌥-tık: yalnızca bu fakülte", "unplacedHint": "Yerleştirmek için panoya sürükleyin", "miniMonth": "Ay", "heatDot": "%{p} dolu · {c} çakışma"},
     "state": {"placed": "Yerleşti", "conflict": "Çakışma", "warning": "Uyarı", "locked": "Kilitli", "partial": "Kısmi", "unplaced": "Yerleşmedi", "preoccupied": "Önceden dolu", "booking": "Rezervasyon", "selected": "seçili", "ghost": "#{run} numaralı çalıştırmada", "onlyHere": "yalnız bu çalıştırmada", "evening": "Akşam", "saving": "kaydediliyor"},
     "issues": {"conflictsWeek": "Bu hafta {n} çakışma", "warningsWeek": "Bu hafta {n} uyarı", "conflicts": "{n} çakışma", "warnings": "{n} uyarı", "unplaced": "{n} yerleşmedi"},
@@ -3566,7 +3566,8 @@
       "capacity": "Kapasite yetersiz",
       "policy": "Rezervasyon kurallarına uygun değil",
       "other": "Diğer",
-      "slot_taken": "Aynı saat başka bir talebe verildi"
+      "slot_taken": "Aynı saat başka bir talebe verildi",
+      "room_closed": "Derslik kapalı"
     },
     "reasonLine": "Gerekçe: {reason}",
     "decidedBy": "Karar veren: {name}",
@@ -3604,6 +3605,43 @@
     },
     "mine": {
       "withdrawing": "Geri çekiliyor…"
+    },
+    "rooms": {
+      "search": "Derslik ara",
+      "more": "{n} derslik daha göster",
+      "none": "“{query}” ile eşleşen boş derslik yok.",
+      "count": "{n} boş derslik",
+      "small": "talepten küçük",
+      "notForRequester": "Talep eden bu dersliği isteyemez",
+      "scope": "Hangi saatler için",
+      "scopeAll": "{n} saatin hepsi",
+      "scopeOne": "Yalnız {period}",
+      "leadAll": "{n} saatin hepsinde boş olan derslikler. Tek kararla hepsini burada onaylayın ya da reddedip birini önerin."
+    },
+    "suggested": {
+      "ask": "Bu dersliği iste",
+      "askNamed": "{room} dersliğini iste",
+      "sent": "{room} için talebiniz gönderildi.",
+      "booked": "{room} sizin için rezerve edildi.",
+      "waiting": "Talebiniz bekliyor",
+      "have": "Rezerve edildi",
+      "free": "Şu an boş:"
+    },
+    "competing": {
+      "asked": "{when} istedi",
+      "open": "Aç",
+      "openNamed": "{name} talebini aç"
+    },
+    "system": {
+      "notAmong": "Onaylanan tarihler arasında değil",
+      "takenBefore": "Onaydan önce doldu",
+      "started": "Onaylanmadan başladı",
+      "notApproved": "Başlangıçtan önce onaylanmadı",
+      "withdrawn": "Talep eden geri çekti",
+      "rejected": "Onaylayıcı reddetti",
+      "closedDay": "Kapalı gün",
+      "closedHoliday": "Kapalı gün: {name}",
+      "outsideTerm": "Dönem tarihlerinin dışında ({span})"
     }
   },
   "notifications": {

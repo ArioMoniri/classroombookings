@@ -2266,7 +2266,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
   - A real production bug: an import job's heartbeat ignored a cancel that arrived inside a beat and could block shutdown. Fixed in `app/workers/queue.py`, with a regression test.
   - `SMARTSCHED_TEST_ORDER=reverse|shuffle:<seed>` re-runs the suite in another order.
 - [x] The stabilisation gate must run on one fixed commit: the shared tree changes during a 30-minute suite. (checked in code 2026-12-25: `smartsched/deploy/pod-ci/README.md:41`)
-- [ ] Optional: the backend gate could use `-o tmp_path_retention_policy=failed` to save pod disk. The language-file check stays in the backend gate (`test_crbs_languages`), since the frontend gate image has no backend Python.
+- [x] The tests keep only the files of failed tests (`tmp_path_retention_policy` in `backend/pyproject.toml`, 30 Dec: three shards at once filled the pod disk in run #280). The language-file check stays in the backend gate (`test_crbs_languages`), since the frontend gate image has no backend Python.
 
 ### Planning analytics UI finished (2026-10-16)
 

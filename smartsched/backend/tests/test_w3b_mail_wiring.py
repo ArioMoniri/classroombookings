@@ -99,7 +99,7 @@ async def test_approval_paths_keep_recipients_and_text(env, monkeypatch):  # noq
     assert row.status == "SENT" and row.link and row.link.startswith("/approvals?request=") and row.locale == "tr"
     (msg,) = _sent_to("gozde.ayrancigil@uni.edu.tr")
     (receipt,) = _sent_to("ayse.yilmaz@uni.edu.tr")  # RF-11: her own receipt, never the approver's notice
-    assert receipt["Subject"].startswith("Talebiniz alındı: A 102, 19.02.2026 P1")
+    assert receipt["Subject"].startswith("Talebiniz alındı: A 102, 19.02.2026 1. ders")
     plain, html = _parts(msg)
     assert plain.startswith(bell.body.strip()) and "Talebi incele: https://plan.uni.edu.tr/approvals?request=" in plain
     assert '<html lang="tr"' in html and "Onay bekliyor" in html and "/decide" not in html

@@ -58,7 +58,7 @@
 
 ### Yöneticiler
 - Giriş, e-posta, takvim ve kanal bağlantıları tek sayfada, adım adım kurulur.
-- Rezervasyon kuralları role ve sınav haftalarına göre değişebilir.
+- Rezervasyon kuralları kişinin rolüne ve sınav haftalarına göre değişebilir.
 - Hoş geldiniz rehberinin metinlerini kurumunuza göre düzenleyin.
 
 ## [0.4.1] 2026-10-15

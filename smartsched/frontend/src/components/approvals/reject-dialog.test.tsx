@@ -16,12 +16,12 @@ function renderDialog(props: Partial<Parameters<typeof RejectDialog>[0]> = {}, l
 }
 
 describe("RejectDialog", () => {
-  it("offers exactly the four reason codes in Turkish", async () => {
+  it("offers exactly the five reason codes in Turkish", async () => {
     renderDialog();
     const dialog = await screen.findByTestId("reject-dialog");
     const codes = within(dialog).getByTestId("reject-codes");
-    expect(within(codes).getAllByRole("radio")).toHaveLength(4);
-    for (const l of ["Derslik uygun değil", "Kapasite yetersiz", "Rezervasyon kurallarına uygun değil", "Diğer"]) expect(within(codes).getByLabelText(l)).toBeInTheDocument();
+    expect(within(codes).getAllByRole("radio")).toHaveLength(5);
+    for (const l of ["Derslik uygun değil", "Derslik kapalı", "Kapasite yetersiz", "Rezervasyon kurallarına uygun değil", "Diğer"]) expect(within(codes).getByLabelText(l)).toBeInTheDocument();
     expect(within(dialog).getByText("C 303 talebini reddet")).toBeInTheDocument();
   });
 
