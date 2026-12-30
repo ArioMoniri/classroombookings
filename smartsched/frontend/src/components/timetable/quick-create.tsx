@@ -2,7 +2,7 @@
 /**
  * Quick-create popover after a drag across empty slots (calendar.md §9.4):
  * - Rezervasyon: a CRBS-style booking through `/api/v1/bookings` (one booking per booking period inside the
- *   range; "every week" uses the recurring endpoint). Disabled with a reason when the room has no booking
+ *   range, sent as one selection; "every week" uses the recurring endpoint). Disabled with a reason when the room has no booking
  *   periods configured.
  * - Ders talebi: pick a class (unplaced first). A class already placed in this run is moved here
  *   (bulk-move); an unplaced one is pinned to this room and time for the next run (room_pin + fixed_time),
@@ -11,11 +11,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { bookingErrorMessage } from "@/components/bookings/booking-errors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { calendarApi, calKeys } from "@/lib/api/calendar";
 import { HttpError } from "@/lib/api/client";
+import { crbs, crbsError } from "@/lib/api/crbs";
 import { api } from "@/lib/api/endpoints";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -117,15 +119,24 @@ export function QuickCreate({ model, req, week, onClose, onMoveHere }: { model: 
     if (!date || !inRange.length) return;
     setBusy(true);
     try {
-      for (const p of inRange) {
-        if (repeat === "term") await calendarApi.createRecurring({ room_id: req.room, date, period_id: p.id, notes: note || undefined, term_id: model.index.run.term_id });
-        else await calendarApi.createBooking({ room_id: req.room, date, period_id: p.id, notes: note || undefined, term_id: model.index.run.term_id });
-      }
+      const termId = model.index.run.term_id;
+      const [p] = inRange as [(typeof inRange)[number]];
+      if (inRange.length > 1) {
+        // one submission for the whole span: the server checks its length as one booking, and it is all or nothing
+        const sel = await crbs.bookings.select(inRange.map((x) => ({ date, period_id: x.id, room_id: req.room })), termId);
+        try {
+          await crbs.bookings.multiCreate(sel.id, repeat === "term" ? "recurring" : "single", sel.slots.map((s) => ({ mbs_id: s.mbs_id, notes: note || null })));
+        } catch (e) {
+          void crbs.bookings.dropSelection(sel.id).catch(() => undefined);
+          throw e;
+        }
+      } else if (repeat === "term") await calendarApi.createRecurring({ room_id: req.room, date, period_id: p.id, notes: note || undefined, term_id: termId });
+      else await calendarApi.createBooking({ room_id: req.room, date, period_id: p.id, notes: note || undefined, term_id: termId });
       toast.success(t("calendar.create.booked", { room: room?.name ?? "", when }));
       void qc.invalidateQueries({ queryKey: calKeys.index(model.index.run.id) });
       onClose();
     } catch (e) {
-      toast.error(t("calendar.create.bookFailed", { reason: e instanceof HttpError ? e.message : String(e) }));
+      toast.error(t("calendar.create.bookFailed", { reason: bookingErrorMessage(crbsError(e), t, { locale }) }));
     } finally {
       setBusy(false);
     }

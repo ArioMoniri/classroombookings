@@ -116,6 +116,7 @@ describe("eventGroup", () => {
     expect(eventGroup("timetable.published")).toBe("timetable");
     expect(eventGroup("approval.requested")).toBe("approvals");
     expect(eventGroup("booking.cancelled")).toBe("bookings");
+    expect(eventGroup("waitlist.offer")).toBe("bookings");
     expect(eventGroup("something.else")).toBe("other");
   });
 

@@ -37,6 +37,7 @@ const place = (over: Partial<Place> = {}): Place => ({ day: 2, start_period: 4, 
 
 /** PHAR 114 §2 (Bahar R1156): asked A 306 + C 602 on Tuesday P4–P5, not placed (real row, moderation spec §0) */
 const phar114 = (over: Partial<Matching> = {}): Matching => ({
+  joint: null,
   request_id: 1156,
   section_id: 77,
   term_id: 1,

@@ -52,7 +52,7 @@ function answer(u: URL, init?: RequestInit): [number, unknown] {
   if (path.endsWith("/buildings")) return [200, [{ id: 1, code: "A", name: "A Blok" }, { id: 2, code: "B", name: "B Blok" }]];
   if (path.endsWith("/rooms/find")) {
     finds.push(JSON.parse(String(init?.body)));
-    return [200, { term_id: 2, slots: [], closed_dates: [], results: [row(1, "A 101", 40), row(2, "A 204", 60), row(3, "B 105", 80)], alternatives: [], usual }];
+    return [200, { term_id: 2, slots: [], closed_dates: [], results: fullPeriods.length ? [] : [row(1, "A 101", 40), row(2, "A 204", 60), row(3, "B 105", 80)], alternatives: [], usual }];
   }
   return [200, []];
 }
@@ -172,14 +172,27 @@ describe("W3E-16 the line on /reserve", () => {
     expect(await screen.findByTestId("qr-text-note")).toHaveTextContent("29 Ekim Perşembe · Tatil: Cumhuriyet Bayramı");
   });
 
-  it("an hour that is full or outside the day is not replaced by another one", async () => {
+  it("an hour that is full or outside the day is not replaced by another one; the full one can be waited for", async () => {
     fullPeriods = [6];
     const user = mount();
     await say(user, "yarın 14:00");
     expect(await screen.findByTestId("qr-text-note")).toHaveTextContent("O saatte rezerve edilebilecek derslik yok");
-    expect(checked("qr-slots")).toEqual([]);
+    expect(checked("qr-slots")).toEqual(["qr-slot-p106"]);
+    await user.click(await screen.findByTestId("wait-join"));
+    expect(posts).toContain("/bookings/waits");
     await say(user, "yarın 21:30");
     await waitFor(() => expect(screen.getByTestId("qr-text-note")).toHaveTextContent("Bu günde o saatte ders saati yok"));
+  });
+
+  it("a full hour can be tapped: no room to reserve, the way to wait for one", async () => {
+    fullPeriods = [6];
+    const user = mount();
+    await say(user, "yarın");
+    const chip = await screen.findByTestId("qr-slot-p106");
+    expect(chip).toHaveAccessibleName(/, dolu$/);
+    await user.click(chip);
+    expect(within(await screen.findByTestId("qr-empty")).getByRole("button", { name: "Boşalırsa haber ver" })).toBeInTheDocument();
+    expect(posts).not.toContain("/bookings");
   });
 
   it("a longer time than the administrator offers here is said, with the way to it", async () => {

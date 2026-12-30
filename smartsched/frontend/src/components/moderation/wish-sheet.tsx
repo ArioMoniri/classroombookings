@@ -32,7 +32,7 @@ import { PERIODS, dayName } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { pairText, requestedText } from "./moderation-model";
 import { usePhone } from "./use-media";
-import { MAX_ROOMS, NOTE_MAX, buildingCode, classLabel, classOrder, buildingOf, buildingsOf, emptyWish, fixedClasses, formIssues, groupRooms, isKnownError, listedRoom, previewBody, roomCode, wishBody, wishSentence, type FormIssue, type WishForm } from "./wish-model";
+import { MAX_ROOMS, NOTE_MAX, buildingCode, classLabel, classOrder, buildingOf, buildingsOf, emptyWish, fitsJoint, fixedClasses, formIssues, groupRooms, isKnownError, jointClasses, listedRoom, previewBody, roomCode, wishBody, wishSentence, type FormIssue, type WishForm } from "./wish-model";
 
 /** 44 px rows and controls on touch (MOBILE.md M-02) */
 const ROW = "flex min-h-11 items-start gap-3 rounded-md px-2 py-2 md:min-h-9 md:py-1.5 hover:bg-fill-3";
@@ -114,6 +114,7 @@ function WishFormBody({ classes, initial, department, onClose }: { classes: read
     setForm((f) => ({ ...f, ...patch }));
   };
   const selected = classes.filter((m) => form.requestIds.includes(m.request_id));
+  const joint = jointClasses(selected);
   const labels = classOrder(selected.map((m) => classLabel(m.label)));
   const fixed = fixedClasses(classes, form.requestIds);
   const allFixed = selected.length > 0 && fixed.length === selected.length;
@@ -277,6 +278,11 @@ function WishFormBody({ classes, initial, department, onClose }: { classes: read
               ))}
             </div>
           ) : null}
+          {joint.map((j) => (
+            <p key={j.label} className="type-footnote text-label-2" data-testid="wish-joint">
+              {t(j.complete ? "moderation.wish.joint" : "moderation.wish.jointAtLeast", { label: j.label, n: n(j.students) })}
+            </p>
+          ))}
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-label-3" aria-hidden />
             <Input id={`${ids}-room-q`} type="search" value={roomQ} onChange={(e) => setRoomQ(e.target.value)} onKeyDown={(e) => {
@@ -311,6 +317,7 @@ function WishFormBody({ classes, initial, department, onClose }: { classes: read
                         const id = `${ids}-r${r.id}`;
                         const on = form.roomIds.includes(r.id);
                         const full = !on && roomCount >= MAX_ROOMS;
+                        const fits = fitsJoint(r.capacity, joint);
                         return (
                           <li key={r.id}>
                             <label htmlFor={id} className={cn(ROW, "items-center", full && "opacity-60")} data-testid="wish-room" data-code={r.code}>
@@ -319,7 +326,16 @@ function WishFormBody({ classes, initial, department, onClose }: { classes: read
                                 {r.name || r.code}
                                 {r.tags.length ? <span className="ml-1.5 type-caption text-label-3">{r.tags.join(" · ")}</span> : null}
                               </span>
-                              {r.capacity ? <span className="shrink-0 type-footnote text-label-2 tnum">{t("moderation.wish.seats", { n: n(r.capacity) })}</span> : null}
+                              {r.capacity ? (
+                                <span className="shrink-0 text-right type-footnote text-label-2 tnum">
+                                  {t("moderation.wish.seats", { n: n(r.capacity) })}
+                                  {fits === null ? null : (
+                                    <span className={cn("block", fits ? "text-status-feasible-fg" : "text-status-warning-fg")} data-testid="wish-room-fit" data-fits={fits}>
+                                      {t(fits ? "moderation.wish.jointFits" : "moderation.wish.jointTooSmall")}
+                                    </span>
+                                  )}
+                                </span>
+                              ) : null}
                             </label>
                           </li>
                         );

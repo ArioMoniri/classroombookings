@@ -99,7 +99,7 @@ of those rows stay owner-scoped.
 **Fail-closed.** If a session runs as `smartsched_rls` without the settings, it sees no rows in the per-person
 tables (`test_no_context_means_no_rows`).
 
-**Policies** (alembic `0035_rls_policies`, `0051_rls_links`). Each one mirrors an existing API right. None adds a right.
+**Policies** (alembic `0035_rls_policies`, `0051_rls_links`, `0057_booking_waits`). Each one mirrors an existing API right. None adds a right.
 
 | Table | Who passes | API rule mirrored |
 |---|---|---|
@@ -108,7 +108,7 @@ tables (`test_no_context_means_no_rows`).
 | `dsr_requests` | owner; `setup.users` | `/me/data-requests`; the admin DSR queue |
 | `calendar_feed_tokens` | owner; `setup.users` | own tokens; DSR erase. The token feeds run as system and look rows up by hash |
 | `calendar_connections`, `user_channels` | owner; `setup.users`; `setup.settings` | own calendars and linked addresses on the profile; the integrations pages count, re-queue and remove them; DSR export and erase |
-| `channel_link_codes`, `notice_acks`, `multi_bookings` | owner; `setup.users` | own link codes, own dismissed notices, own room selection; DSR export and erase |
+| `channel_link_codes`, `notice_acks`, `multi_bookings`, `booking_waits` | owner; `setup.users` | own link codes, own dismissed notices, own room selection, own waits for a full slot; DSR export and erase. The waiting-list sweep runs as system |
 | `multi_booking_slots` | whoever sees the selection it belongs to | same |
 | `ai_usage` | owner; `planning.admin`, `setup.settings` | per-user usage; the admin usage screens (W3-AI) |
 | `constraints` (rows with `source = 'TEACHER'` only) | author (`created_by`); `planning.view/edit/admin`; `setup.users` | Q11: academicians see only their own wishes; coordinators moderate. Every other rule source is unaffected. |

@@ -6906,8 +6906,8 @@
       "ledger": "Roadmap lane: natural-language booking",
       "resumed": false,
       "status": "finished",
-      "finished_at": "2026-12-26 08:49",
-      "left_off": "RM-BOOK: both items are done in PR #170, https://github.com/ArioMoniri/classroombookings/pull/170 (branch claude/rm-booking, from integration/wave-b; no migration). Not seen in a browser yet. **ROADMAP 2539, booking line on /reserve: done** (b74b8135) - One input fills day, hour, length, people, building and features, and selects a named room if it is free. Below it the page shows what it understo…"
+      "finished_at": "2026-12-30 03:13",
+      "left_off": "RM-BOOK batch 2 is pushed as PR #175: https://github.com/ArioMoniri/classroombookings/pull/175 (`claude/rm-booking-2`, head 0155eaaf, label `stream/design`, GitHub says mergeable). All five items are done, one commit each. **The 174 paths** were my half-finished merge of the older base, with no stray files. I aborted it and merged 8ef0b605. The base has since gained 183cf31f (one test and agent do…"
     },
     {
       "id": "a4e84cb3a8b881333",

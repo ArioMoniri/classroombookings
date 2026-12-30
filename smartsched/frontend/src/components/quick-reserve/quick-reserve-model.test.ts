@@ -215,7 +215,7 @@ describe("W3E-16: a spoken time on the day's own slots", () => {
     expect(at({ start: "07:00" })).toEqual([null, null, "outside"]);
     expect(at({ start: "23:00" })).toEqual([null, null, "outside"]);
     expect(at({ period: 9 })).toEqual([null, null, "outside"]);
-    expect(at({ start: "09:30" }, {}, [free(1), taken(2), taken(2, 2), free(3), free(4)])).toEqual([null, null, "full"]);
+    expect(at({ start: "09:30" }, {}, [free(1), taken(2), taken(2, 2), free(3), free(4)])).toEqual(["p2", null, "full"]); // kept: one can wait for it
     expect(at({ start: "09:30", end: "12:20" }, { quick_span: 2 })).toEqual(["p2", null, "length"]);
     expect(at({ start: "11:30", periods: 2 })).toEqual(["p4", null, "length"]); // nothing follows P4
     const now = { date: D, time: "10:00" };

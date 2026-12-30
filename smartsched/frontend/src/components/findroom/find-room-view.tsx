@@ -27,13 +27,14 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
 import { Alert, Field, Loading, PageTitle, SelectField } from "@/components/admin/kit";
 import { useHydrated } from "@/lib/use-hydrated";
+import { WaitButton } from "@/components/bookings/wait-button";
 import { BookSheet, type BookTarget } from "@/components/bookings/book-sheet";
 import { focusAfter } from "@/components/bookings/focus-after";
 import { useBookingFormat, useProfileLanguage } from "@/components/bookings/use-booking-format";
 import { crbs, crbsKeys, useBookingContext, useBookingDates, useBookingGrid, type GridQuery } from "@/lib/api/crbs";
 import { useSlotDisplay } from "@/components/bookings/use-slot-display";
 import { scheduleDay } from "@/components/quick-reserve/quick-reserve-model";
-import { errorText, pickLang, useFacets, useMyRequests, useRecentSearches, w1Keys, wave1, wave1Error, type Feature, type FindAlternative, type FindResponse, type FindRow } from "@/lib/api/wave1";
+import { errorText, pickLang, useFacets, useMyRequests, useRecentSearches, w1Keys, wave1, wave1Error, type Feature, type FindAlternative, type FindQuery, type FindResponse, type FindRow, type WaitIn } from "@/lib/api/wave1";
 import { intlLocale, type MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -166,7 +167,7 @@ export function FindRoomView() {
     lastQuery.current = built;
     try {
       const res = await wave1.find.search(built.query);
-      startApply(() => setFound({ res, headcount: Number(next.headcount) || 0, text: next.text.trim() }));
+      startApply(() => setFound({ res, asked: built.query, headcount: Number(next.headcount) || 0, text: next.text.trim() }));
       void qc.invalidateQueries({ queryKey: w1Keys.recent });
       if (scroll && window.matchMedia("(max-width: 1023px)").matches) resultsRef.current?.scrollIntoView({ block: "start" });
       // T-R1-12 (R1-A-15): the result summary takes the focus (its role=status announces the count); a quiet
@@ -558,6 +559,8 @@ export function FindRoomView() {
 
 /** One answer and the search it belongs to: the rows keep the searched head count while the form changes. */
 interface Found {
+  /** the search that was sent (W3E-23: what one waits for) */
+  asked: FindQuery;
   res: FindResponse;
   headcount: number;
   text: string;
@@ -572,7 +575,7 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
   const { t, locale } = useI18n();
   const fmt = useBookingFormat();
   const [othersOpen, setOthersOpen] = useState(false);
-  const { res: result, headcount, text } = found;
+  const { res: result, asked, headcount, text } = found;
   const results = result.results;
   const free = results.filter((r) => SHOWN.has(r.status));
   const others = results.filter((r) => !SHOWN.has(r.status));
@@ -590,6 +593,9 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
   const nearAlts = alts.filter((a) => !isFeatureMiss(a));
   const featureMiss = alts.filter(isFeatureMiss);
   const multi = result.slots.length > 1;
+  // W3E-23: one full slot can be waited for: one date and fixed times, not an exam or a word search
+  const one = result.slots.length === 1 ? result.slots[0]! : null;
+  const slotIn: WaitIn | null = one && result.duration_periods === one.end_period - one.start_period + 1 && asked.purpose !== "exam" && !asked.text ? { ...one, term_id: resultTerm } : null;
   return (
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-2" role="status" aria-live="polite">
@@ -627,6 +633,7 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
       ) : (
         <div className="flex w-full flex-col items-start gap-2" data-testid="fr-none">
           <p className="type-callout text-label-2">{text ? t("wave1.find.noneText", { text: text }) : t("wave1.find.noneFree")}</p>
+          {slotIn ? <WaitButton slot={{ ...slotIn, headcount: asked.headcount, features: asked.features, buildings: asked.buildings }} /> : null}
           {largest.length ? (
             <>
               <p className="type-callout text-label-1">{t("wave1.find.splitHint", { n: headcount })}</p>
@@ -695,7 +702,7 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
           <Card variant="plain" className="mt-2 gap-0 overflow-hidden py-0">
             <ul>
               {(othersOpen ? others : []).map((r, i) => (
-                <ResultRow key={r.room_id} row={r} rank={free.length + i + 1} multi={multi} headcount={headcount} opening={false} why={whyQuery(r, result.slots, resultTerm)} href={linkFor(r.room_id, roomDate)} />
+                <ResultRow key={r.room_id} row={r} rank={free.length + i + 1} multi={multi} headcount={headcount} opening={false} why={whyQuery(r, result.slots, resultTerm)} href={linkFor(r.room_id, roomDate)} wait={slotIn && r.status === "busy" ? { ...slotIn, room_id: r.room_id } : null} />
               ))}
             </ul>
           </Card>
@@ -818,7 +825,7 @@ function RoomLink({ href, name, code }: { href: string; name: string; code: stri
   );
 }
 
-function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, href = null, ownRequest = null }: { row: FindRow; rank: number; multi: boolean; headcount: number; opening: boolean; onReserve?: () => void; why?: EffectiveQuery; href?: string | null; ownRequest?: number | null }) {
+function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, href = null, ownRequest = null, wait = null }: { row: FindRow; rank: number; multi: boolean; headcount: number; opening: boolean; onReserve?: () => void; why?: EffectiveQuery; href?: string | null; ownRequest?: number | null; /** W3E-23: the full slot one can wait for in this room */ wait?: WaitIn | null }) {
   const { t, locale } = useI18n();
   const fmt = useBookingFormat();
   const reason = pickLang(r.reason, locale);
@@ -870,6 +877,8 @@ function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, hr
           {opening ? <Loader2 className="animate-spin" aria-hidden /> : request ? <Stamp aria-hidden /> : <CalendarClock aria-hidden />}
           {t(request ? "wave1.find.request" : "wave1.find.reserve")}
         </Button>
+      ) : wait ? (
+        <WaitButton slot={wait} roomName={r.name} />
       ) : null}
     </li>
   );

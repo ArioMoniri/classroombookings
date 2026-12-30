@@ -273,3 +273,29 @@ export function departmentAsk(p: Pick<TeacherPref, "kind" | "department">): stri
 export const REJECT_CODES = ["room_unavailable", "conflicts_department", "capacity", "planning_policy", "other"] as const;
 export type RejectCode = (typeof REJECT_CODES)[number];
 export const isRejectCode = (v: string | null | undefined): v is RejectCode => !!v && (REJECT_CODES as readonly string[]).includes(v);
+
+export interface JointClass {
+  label: string;
+  students: number;
+  /** false: a group has no student number, so `students` is a lower bound */
+  complete: boolean;
+}
+
+/** The joint classes among the picked ones, each once, the largest first (ROADMAP P19-T2: does the room fit them all?). */
+export function jointClasses(selected: readonly Pick<Matching, "joint" | "label">[]): JointClass[] {
+  const out = new Map<string, JointClass>();
+  for (const m of selected) {
+    if (!m.joint?.students) continue;
+    const label = (m.joint.labels.length ? m.joint.labels : [m.label]).join(" + ");
+    out.set(`${label}|${m.joint.students}`, { label, students: m.joint.students, complete: m.joint.complete });
+  }
+  return [...out.values()].sort((a, b) => b.students - a.students);
+}
+
+/** Whether a room seats every group of the largest joint class; null when that cannot be said. */
+export function fitsJoint(capacity: number | null, joint: readonly JointClass[]): boolean | null {
+  const [big] = joint;
+  if (!big || !capacity) return null;
+  if (capacity < big.students) return false;
+  return joint.every((j) => j.complete) ? true : null;
+}

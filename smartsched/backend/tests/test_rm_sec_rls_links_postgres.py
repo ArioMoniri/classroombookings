@@ -1,7 +1,7 @@
 """Row-level security on the link tables (alembic 0051_rls_links; docs/SECURITY.md §4, ROADMAP "R4, R5").
 
 ``calendar_connections`` (OAuth tokens), ``user_channels`` / ``channel_link_codes`` (phone numbers, chat ids),
-``notice_acks`` and ``multi_bookings`` + slots: a signed-in user's SQL, run as the non-owner role ``smartsched_rls``,
+``notice_acks``, ``multi_bookings`` + slots and ``booking_waits`` (0057): a signed-in user's SQL, run as the non-owner role ``smartsched_rls``,
 reaches the own rows only; the administrators of the API rights and the background jobs still work, and so do the
 steps that serve somebody else inside the actor's request (calendar push enqueue, channel fan-out).
 """
@@ -24,6 +24,7 @@ from app.core import rls  # noqa: E402
 from app.models import (  # noqa: E402
     BookingPeriod,
     BookingSchedule,
+    BookingWait,
     Building,
     CalendarConnection,
     CalendarSyncJob,
@@ -38,15 +39,23 @@ from app.models import (  # noqa: E402
     User,
     UserChannel,
 )
-from app.services import calendar_connectors  # noqa: E402
+from app.services import booking_waits, calendar_connectors  # noqa: E402
 from app.services.channels import adapters  # noqa: E402
+from app.services.events import DomainEvent  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
 from tests.pg_support import pg_server, pg_url  # noqa: E402, F401
 from tests.test_w3_sec_rls_postgres import _as, _seed_people  # noqa: E402
 
 NOW = datetime(2026, 12, 1, 9, 0)
-OWNED = ("calendar_connections", "user_channels", "channel_link_codes", "notice_acks", "multi_bookings")
+OWNED = (
+    "calendar_connections",
+    "user_channels",
+    "channel_link_codes",
+    "notice_acks",
+    "multi_bookings",
+    "booking_waits",  # 0057: the waiting list of full slots
+)
 
 
 @pytest.fixture
@@ -93,6 +102,7 @@ async def _seed_links() -> dict[str, int]:
             mb = MultiBooking(user_id=uid, term_id=term.id)
             mb.slots.append(MultiBookingSlot(date=date(2026, 12, 7), period_id=period.id, room_id=room.id))
             s.add(mb)
+            s.add(BookingWait(user_id=uid, term_id=term.id, date=date(2026, 12, 7), start_period=1, end_period=2))
         await s.commit()
         ids.update(term=term.id, period=period.id, room=room.id, notice=notice.id)
     return ids
@@ -173,6 +183,7 @@ async def test_settings_admin_without_user_rights_is_not_let_into_acks_and_selec
             ("channel_link_codes", 1),
             ("notice_acks", 1),
             ("multi_bookings", 1),
+            ("booking_waits", 1),
         ):
             assert (await s.execute(text(f"select count(*) from {table}"))).scalar_one() == n, table
 
@@ -198,6 +209,23 @@ async def test_an_actor_still_enqueues_the_calendar_push_of_somebody_else(pg, mo
             )
         )
         assert owner.scalars().all() == [ids["b"]]
+
+
+async def test_a_change_by_one_person_starts_the_sweep_for_another(pg):  # type: ignore[no-untyped-def]
+    """W3E-23: only B waits; A, who cannot see that row, changes a booking. The sweep itself runs as system."""
+    ids = await _seed_links()
+    s = await _as(ids["a"])
+    try:
+        await s.execute(text("delete from booking_waits"))
+        assert (await s.execute(text("select count(*) from booking_waits"))).scalar_one() == 0
+        await booking_waits.on_domain_event(s, DomainEvent("booking.cancel", "booking", 1))
+        assert s.sync_session.info.get(booking_waits.JOB_KEY) is True
+        await s.rollback()
+        assert booking_waits.JOB_KEY not in s.sync_session.info
+    finally:
+        await s.close()
+    async with dbmod.get_session_factory()() as worker:
+        assert (await booking_waits.sweep(worker))["ended"] == 2  # both slots are past; A's delete was rolled back
 
 
 async def test_an_actor_notifies_the_linked_address_of_somebody_else(pg, monkeypatch):  # type: ignore[no-untyped-def]

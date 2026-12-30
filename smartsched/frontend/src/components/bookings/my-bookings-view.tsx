@@ -39,6 +39,7 @@ import { addDays } from "./date-format";
 import { BookingDetailSheet } from "./booking-detail-sheet";
 import { useDeepLinkedBooking } from "./deep-link";
 import { CalendarSyncPanel } from "./calendar-sync";
+import { MyWaits } from "./my-waits";
 import { CancelManyDialog } from "./cancel-many-dialog";
 import { RoomInfoSheet } from "./room-info-sheet";
 import { useBookingFormat, useProfileLanguage } from "./use-booking-format";
@@ -149,6 +150,9 @@ export function MyBookingsView() {
       <MyStats />
 
       <DisplacedBookings />
+
+      {/* W3E-23: full slots I wait for; a running offer is taken here */}
+      <MyWaits fmt={fmt} today={today} />
 
       <MyRequests fmt={fmt} />
 

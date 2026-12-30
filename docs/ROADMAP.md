@@ -521,7 +521,7 @@ Docs-refresh hand-off (2026-10-15):
   - meeting_requests duration + bridge support for start_period=None (time-flexible requests)
   - programs unique (faculty_id, canonical_name)
   - instructors.user_id
-- [ ] P19-C5: drop the duplicate audit row on programme create (flush hook department.create + explicit program.create); keep one.
+- [x] P19-C5: drop the duplicate audit row on programme create (flush hook department.create + explicit program.create); keep one. (done 2026-12-30, PR #175)
 - [x] P19-C6: a "copy from an earlier programme" endpoint on the catalog_admin services.
 - Test infra note: concurrent agents collide on /tmp/pytest-of-root. Use `--basetemp=$(mktemp -d)` while several agents run tests.
 
@@ -2172,7 +2172,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
 - [ ] Owner question: a time wish is refused when the department form fixes the class's day and time, which is nearly every Bahar row. Should such a wish be stored anyway as a note for the coordinator?
 
 - [ ] **Owner question (P19-T2):** a time wish is refused (`fixed_by_department`) when the department form fixes the day and time, which is nearly every Bahar row. Should such a wish be stored anyway as a non-acting note for the coordinator?
-- [ ] P19-T2: show a capacity hint for the joint size when a wish is submitted. Carrying accepted wishes into later terms is optional and waits for the owner.
+- [x] P19-T2: show a capacity hint for the joint size when a wish is submitted. Carrying accepted wishes into later terms is optional and waits for the owner. (done 2026-12-30, PR #175; carrying wishes into later terms waits for the owner)
 - The follow-ups UI agent is running: Tercih ekle, coordinator review, the program-wizard issue codes and the Users server-side filter. The audit-undo UI and the import warnings note went to the design-migration sweep.
 
 ### Planning analytics backend finished (2026-10-16); analytics UI launched
@@ -2543,7 +2543,7 @@ Ledger `wave3-res-2026-10-17`. Source, evidence and scoring (value × fit × 4 �
 - [x] W3E-20 · 4.8 · bookings · Managed rebooking: displaced bookings get ranked alternatives with one-tap accept (done 2026-12-26, PR #165)
 - [ ] W3E-21 · 4.0 · solver · Student-level conflicts (sectioning-lite) for electives and exams from registrations
 - [ ] W3E-22 · 4.0 · exams · Exam seating plans: student-to-seat assignment, room striping, printable lists
-- [ ] W3E-23 · 4.0 · bookings · Waitlist with an automatic offer on cancel or release
+- [x] W3E-23 · 4.0 · bookings · Waitlist with an automatic offer on cancel or release (done 2026-12-30, PR #175)
 - [ ] W3E-24 · 4.0 · W3-OPS · Optional GlitchTip profile (all-in-one ≤ 512 MiB) for a Sentry-style UI; self-hosted Sentry ruled out (16 GB + 16 GB swap)
 - [ ] W3E-25 · 3.0 · solver · Research spike: room-wise decomposition + incremental repair for term-wide models; offline agentic model reformulation behind the planner gate
 - [ ] W3E-26 · 2.4 · integrations · Teams / Outlook bot or add-in for booking and check-in
@@ -2637,7 +2637,7 @@ R-AI-01…10 (docs/research/2026-10-17-state-of-the-art.md §2.2) folded in wher
 - [x] find-room start/end options and the public kiosk read the slot display (findroom/*, public-schedule, api/v1/public_schedule.py: asks) (checked in code 2026-12-25: `smartsched/frontend/src/components/findroom/find-room-view.tsx:135`)
 - [x] PUT /settings validates booking.slot_display.* values with a 422 (SD-13; settings.py is not this lane's; the read side sanitises meanwhile) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/settings.py:51`)
 - [ ] Per-user override of density / default view (slot-display.md `user_override`, SD-09) and server-side labels in e-mail / ICS
-- [ ] min_length is offered by the simple surfaces only; the booking API does not enforce it
+- [x] min_length is offered by the simple surfaces only; the booking API does not enforce it (done 2026-12-30, PR #175)
 
 
 ### Wave 3b — W3-HUB (2026-10-17)
