@@ -144,10 +144,10 @@ export function FeaturesTab() {
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center">
-                  <Button variant="ghost" size="icon-sm" className="size-11" aria-label={t("crbs.rooms.editNamed", { name: f.name })} onClick={() => setEditing(f)}>
+                  <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("crbs.rooms.editNamed", { name: f.name })} onClick={() => setEditing(f)}>
                     <Pencil />
                   </Button>
-                  <Button variant="ghost" size="icon-sm" className="size-11" aria-label={t("crbs.rooms.deleteNamed", { name: f.name })} onClick={() => setDeleting(f)}>
+                  <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("crbs.rooms.deleteNamed", { name: f.name })} onClick={() => setDeleting(f)}>
                     <Trash2 />
                   </Button>
                 </span>

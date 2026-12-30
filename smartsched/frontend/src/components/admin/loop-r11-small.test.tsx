@@ -43,7 +43,7 @@ describe("features on a phone (#289, M-07)", () => {
     wrap(<FeaturesTab />);
     expect(document.querySelector("table")).toBeNull();
     expect(screen.getByTestId("feature-card-2")).toHaveTextContent("BilgisayarSayı (adet) · PC");
-    expect(screen.getByRole("button", { name: "Projeksiyon düzenle" })).toHaveClass("size-11");
+    expect(screen.getByRole("button", { name: "Projeksiyon düzenle" })).toHaveClass("pointer-coarse:size-11");
   });
   it("show one room's values at a time, each with its name, and take a change", () => {
     phone.value = true;
