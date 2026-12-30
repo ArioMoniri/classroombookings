@@ -7,7 +7,7 @@ import { qk } from "@/lib/api/hooks";
 import { useRunDataIssues } from "@/lib/api/shell-extra";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
-import { readNotes, unparsedFromIssues } from "./notes-reading";
+import { noteIn, readNotes, unparsedFromIssues } from "./notes-reading";
 
 /** The importer's reasons (English, `preference_rules._unparsed`) → planner text. */
 const REASONS: Record<string, MessageKey> = {
@@ -21,7 +21,7 @@ const REASONS: Record<string, MessageKey> = {
  * The coordinator sees "JASP on the lectern PC" even when no rule could carry it.
  */
 export function NotesSection({ requestId, notes, termId, runId }: { requestId: number; notes: string | null | undefined; termId: number | null; runId: number | null }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const has = Boolean(notes?.trim());
   const q = termId !== null ? { term_id: termId } : undefined;
   const rules = useQuery({ queryKey: qk.constraints(q), queryFn: () => api.constraints.list(q), enabled: has && termId !== null, staleTime: 30_000 });
@@ -34,7 +34,7 @@ export function NotesSection({ requestId, notes, termId, runId }: { requestId: n
     <section aria-labelledby={`notes-${requestId}`} className="flex flex-col gap-1.5 py-3 hairline-t" data-testid="inspector-notes">
       <h3 id={`notes-${requestId}`} className="type-caption font-semibold text-label-3">{t("classes.insp.notes")}</h3>
       <blockquote className="rounded-lg bg-fill-3 px-2.5 py-1.5 type-footnote leading-[18px] whitespace-pre-line text-label-1" lang="tr">
-        {reading.notes}
+        {noteIn(reading.notes, locale)}
       </blockquote>
       {!settled ? null : reading.unread ? (
         <p className="flex flex-wrap items-center gap-1.5 type-footnote text-label-2">
