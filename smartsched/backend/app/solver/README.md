@@ -598,14 +598,29 @@ placements, the pool, teaching, bookings, unavailability).
 * **Hard**: `Σ x + short = required` per post; `AddAtMostOne` over every maximal clique of conflicting posts per
   person (interval sweep; `min_rest` extends the ends); daily and total caps; locks fixed. A lock that breaks a rule is
   `locked_conflict` (not applied, plan INFEASIBLE).
-* **Two phases**: (1) minimise the shortfall, skipped when the greedy plan already staffs every post; (2) shortfall
-  fixed, minimise `max_load·10 + spread·2 + same_day·3 − own_exam·5 + stability·4` (weights overridable). One
-  worker, fixed seed, deterministic budget; above 20 000 Booleans no LP and a light presolve (the Final model has
-  ≈ 170 000; with the LP CP-SAT returned UNKNOWN on its complete hint). The plan is validated before it is returned;
-  if CP-SAT finds nothing the validated greedy plan is used (`stats.engine`).
+* **Three phases**: (1) minimise the shortfall, skipped when the start plan already staffs every post; (2) the fair
+  share, without a wish: minimise the periods above it, of the person furthest above first and then added up, skipped
+  when the start plan has nobody above; (3) shortfall and overload fixed as hard rules, minimise `max_load·10 +
+  spread·2 + same_day·3 − own_exam·5 + stability·4` (weights overridable). So a wish decides only among plans that are
+  equally fair: no weight buys load above the share (#192; the own-exam bonus used to give one person 23 periods for a
+  share of 10). The fair share of a person is an equal part of the demand scaled by `load_factor`, at least the longest
+  single duty (`fair_shares`, shown as `fair_share_periods`).
+* **Start plan** (`greedy`): people who stay within the share first, among them the exam's own instructor and the
+  previous duty, then the least load; then two repairs, `cover` (one exchange for a short post) and `balance` (hand a
+  duty over, directly or by one exchange, until nobody above the share has one that somebody else can take within
+  theirs). It is the plan when CP-SAT finds nothing better, so the share holds however early the search ends.
+* **Size**: above `LARGE_MODEL` (20 000) pairs the model keeps the start plan, the own instructors, the previous plan
+  and a fixed draw of the least loaded others per post; such a plan is never called OPTIMAL. (The Final with every
+  instructor has 440 000 pairs; CP-SAT did not even load its start plan in the time limit.)
+* **Time**: `time_limit_s` is wall time (#193). CP-SAT gets `time_limit_s / SECONDS_PER_DET` deterministic seconds, one
+  worker, fixed seed, so the same input gives the same plan on any load; the wall clock stops it at
+  `max(1.5 × limit, limit + 10)` only as a safety net (`stats.wall_stops` counts those calls: only then may a repeat
+  differ). The Final with 20 s: 6 to 15 s on a loaded 4-core host (110 to 167 s before). The plan is validated before
+  it is returned; if CP-SAT finds nothing the validated start plan is used (`stats.engine`).
 * **Diagnosis** per under-staffed post: `no_candidates` (fewer eligible than required, with the reasons),
   `slot_shortage` (a set of posts at one period whose candidate union is smaller than their demand — Hall's
-  condition — shrunk by deletion to a minimal set), `cap_shortage`, `overlap_shortage`.
+  condition — shrunk by deletion to a minimal set), `cap_shortage`, `overlap_shortage`. `load_imbalance`: somebody is
+  above the fair share, with the reason (locked duties, nobody else may, everybody else is full); a warning from 50 %.
 * **Scores**: hard = share of required seats + locks that hold (100 only when everything holds); soft = 100 ×
   fair-share lower bound / busiest (factor-scaled) load.
 * Tests: `tests/solver/test_invigilation.py` (every rule feasible / infeasible / weight, determinism, a
