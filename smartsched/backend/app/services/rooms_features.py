@@ -436,17 +436,19 @@ async def set_values(
             422, "invalid_values", "; ".join(errors), "; ".join(errors_tr), errors=errors, errors_tr=errors_tr
         )
     before_tags = list(room.tags or [])
-    for f, st in plan:
-        row = rows.get(f.id)
-        if row is None:
-            row = RoomCustomFieldValue(room_id=room.id, field_id=f.id)
-            session.add(row)
-            rows[f.id] = row
-        row.value, row.value_num, row.value_json = st.value, st.value_num, st.value_json
-        if norm_type(f.type) == "BOOLEAN" and f.solver_tag:
-            _set_tag(room, f.solver_tag, st.value == "1")
-    await session.flush()
-    await mirror(session, room, fields)
+    await session.flush()  # other changes of the room keep their own row
+    with audit.recorded_by_service(room):  # the tags are in the room.features row below
+        for f, st in plan:
+            row = rows.get(f.id)
+            if row is None:
+                row = RoomCustomFieldValue(room_id=room.id, field_id=f.id)
+                session.add(row)
+                rows[f.id] = row
+            row.value, row.value_num, row.value_json = st.value, st.value_num, st.value_json
+            if norm_type(f.type) == "BOOLEAN" and f.solver_tag:
+                _set_tag(room, f.solver_tag, st.value == "1")
+        await mirror(session, room, fields)
+        await session.flush()
     after_vals = {f.id: decode(f, rows.get(f.id), room) for f in fields}
     changed = [fid for fid in after_vals if after_vals[fid] != before_vals.get(fid)]
     if before_tags != list(room.tags or []):
@@ -575,8 +577,9 @@ async def create_field(session: AsyncSession, spec: FieldSpec, actor: User | Non
         category=spec.category,
     )
     f.options = [RoomCustomFieldOption(value=v, pos=i) for i, v in enumerate(spec.options)]
-    session.add(f)
-    await session.flush()
+    with audit.recorded_by_service(f, *f.options):
+        session.add(f)
+        await session.flush()
     await audit.record(session, "room_feature.create", "room_feature", f.id, after=field_out(f), actor=actor)
     return f
 
@@ -644,8 +647,9 @@ async def update_field(
         spec.category,
     )
     f.solver_tag = spec.solver_tag
-    f.options = new_opts
-    await session.flush()
+    with audit.recorded_by_service(f, *f.options, *new_opts):
+        f.options = new_opts
+        await session.flush()
     for fv in (
         await session.execute(select(RoomCustomFieldValue).where(RoomCustomFieldValue.field_id == f.id))
     ).scalars():
@@ -711,8 +715,9 @@ async def delete_field(
                 r.tags = [t for t in r.tags or [] if not _is_option_tag(str(t), [tag])]
                 room_ids.add(r.id)
     name = f.name
-    await session.delete(f)
-    await session.flush()
+    with audit.recorded_by_service(f, *f.options):
+        await session.delete(f)
+        await session.flush()
     for rid in room_ids:
         rr = await session.get(Room, rid)
         if rr is not None and name in (rr.custom_fields or {}):

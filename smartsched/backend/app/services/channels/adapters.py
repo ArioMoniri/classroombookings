@@ -18,7 +18,7 @@ from app.models.channels import UserChannel
 from app.services import notify_dispatch as nd
 from app.services.channels import config, links, outbox, targets, text
 
-OFF = "channel not switched on by an administrator (configuration + KVKK sign-off)"
+OFF = "channel not switched on by an administrator (configuration + KVKK sign-off + transfer register entry)"
 
 
 async def _base(session: AsyncSession) -> str:

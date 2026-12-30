@@ -15,6 +15,8 @@ id                    what                                                    fi
 ``key``               a provider with credentials (the panel-saved key)       link: Providers tab (the key is typed
                                                                               there; never through this endpoint)
 ``provider``          the provider the features resolve to is switched on     action ``enable_provider``
+``transfer``          the provider's entry in the KVKK transfer register is   link: Providers tab (a KVKK decision;
+                      complete (a local server needs none)                    never filled in here)
 ``routes``            every text feature resolves to a usable provider, the   action ``route_helper`` (writes the
                       ``helper`` to an explicit or default route              helper route; :mod:`app.ai.activation`)
 ``helper_enabled``    ``ai.helper.enabled``                                   action ``helper_enable``
@@ -32,6 +34,7 @@ Nothing here reads or returns a key value; the provider rows carry only ``has_cr
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -164,6 +167,29 @@ async def readiness(session: AsyncSession, *, turn_available: bool = True) -> di
                 provider=primary,
             )  # fmt: skip
         )
+
+    # 2b. the transfer register: without a complete entry no personal data leaves (W3E-04)
+    if primary in PROVIDERS:
+        cfg = await gw.provider_config(session, primary)
+        local = primary == "openai_compatible" and await asyncio.to_thread(gw.is_local_url, cfg.get("base_url"))
+        lacks = gw.transfer_missing(primary, cfg, await gw.transfer_record(session, primary), local=local)
+        if lacks:
+            gates.append(
+                _gate(
+                    "transfer",
+                    "fail",
+                    f"{primary_label} için KVKK aktarım kaydı eksik; kişisel veri içerebilecek istekler gönderilmez.",
+                    f"The KVKK transfer record of {primary_label_en} is incomplete; requests that may carry personal "
+                    "data are not sent.",
+                    who="kvkk",
+                    fix=_link("/admin/ai?tab=providers"),
+                    provider=primary,
+                    missing=lacks,
+                )
+            )
+        else:
+            gates.append(_gate("transfer", "ok", "KVKK aktarım kaydı tamam.", "The KVKK transfer record is complete.",
+                               who="kvkk", provider=primary))  # fmt: skip
 
     # 3. routes: every text feature to a usable provider, the helper routed
     features: dict[str, Any] = {}

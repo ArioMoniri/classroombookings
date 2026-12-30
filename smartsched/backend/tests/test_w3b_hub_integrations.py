@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 
 from tests.api_fixtures import login
 from tests.crbs_support import make_user
+from tests.transfer_support import ENTRY
 
 URL = "/api/v1/integrations/status"
 N8N = "https://n8n.uni.edu.tr/webhook/9c1f-rezervasyon"
@@ -182,6 +183,7 @@ async def test_builtin_readers_on_real_settings_shared_by_admins(client, no_cont
             "secrets": {"bot_token": BOT},
             "options": {"bot_username": "uni_planlama_bot"},
             "kvkk_signoff": {"signed": True, "legal_basis": "KVKK md. 5/2-c", "officer": "Veri sorumlusu"},
+            "transfer": ENTRY,
         },
         headers=admin,
     )

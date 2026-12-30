@@ -27,6 +27,8 @@ from app.models import (
     Week,
 )
 
+from tests.transfer_support import allow_transfer
+
 _ids = itertools.count(1)
 
 
@@ -291,10 +293,12 @@ async def seed(session) -> Seed:
     return await seed_small(session)
 
 
-async def store_key(session, key: str = "sk-ant-test-key-0000") -> None:
+async def store_key(session, key: str = "sk-ant-test-key-0000", *, transfer: bool = True) -> None:
     from app.services import settings_service as ss
 
     await ss.set_value(session, "anthropic_api_key", key)
+    if transfer:
+        await allow_transfer(session)
 
 
 def empty_selector(**kw: Any) -> dict[str, Any]:

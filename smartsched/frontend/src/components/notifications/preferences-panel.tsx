@@ -15,6 +15,7 @@
  * - Events only an approver receives (`approval.requested`, approvals.decide) or only a room's designated owner
  *   receives (`room_owner.*`) are hidden from accounts that cannot receive them (T-R1-05): a teacher's panel has
  *   no "Onayımı bekleyen yeni derslik talepleri" row.
+ * - "Özet": one row with one choice (kapalı, her gün, haftada bir).
  * - "Sessiz saatler": one switch and two times; saved like the switches.
  * - Each switch saves at once (a partial PUT) and confirms with a toast; a failure puts the switch back and says so.
  *
@@ -26,12 +27,13 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
 import { BELOW_MD, useMediaQuery } from "@/components/ui/use-media-query";
 import { usePermissions } from "@/lib/api/shell-extra";
-import { useNotificationPrefs, useSaveNotificationPrefs, type ChannelPref, type EventPref, type NotificationPrefsIn, type QuietHours } from "@/lib/api/approval-first";
+import { useNotificationPrefs, useSaveNotificationPrefs, type ChannelPref, type Digest, type EventPref, type NotificationPrefsIn, type QuietHours } from "@/lib/api/approval-first";
 import { errorText, wave1Error } from "@/lib/api/wave1";
 import { pairLang, type MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
@@ -175,6 +177,8 @@ export function NotificationPreferencesPanel({ className }: { className?: string
               <Unreachable channels={unreachable} label={label} />
             </section>
 
+            {data.digest ? <DigestRow digest={data.digest} /> : null}
+
             {data.quiet ? <QuietHoursSection key={`${data.quiet.start}-${data.quiet.end}`} quiet={data.quiet} /> : null}
 
             {reachable.length ? (
@@ -277,6 +281,47 @@ export function NotificationPreferencesPanel({ className }: { className?: string
         ) : null}
       </CardContent>
     </Card>
+  );
+}
+
+const DIGESTS: { value: Digest; key: MessageKey }[] = [
+  { value: "off", key: "notifications.prefs.digestOff" },
+  { value: "daily", key: "notifications.prefs.digestDaily" },
+  { value: "weekly", key: "notifications.prefs.digestWeekly" },
+];
+
+/** "Özet": one summary of the day or the week, in the app and by e-mail; off unless the person asks for it. */
+function DigestRow({ digest }: { digest: Digest }) {
+  const { t, locale } = useI18n();
+  const save = useSaveNotificationPrefs();
+  return (
+    <section className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-fill-3 px-3 py-2" data-testid="prefs-digest">
+      <label htmlFor="pref-digest" className="min-w-40 flex-1 cursor-pointer">
+        <span className="block type-callout font-medium text-label-1">{t("notifications.prefs.digest")}</span>
+        <span className="block type-footnote text-label-2">{t("notifications.prefs.digestHint")}</span>
+      </label>
+      <NativeSelect
+        id="pref-digest"
+        className="w-auto"
+        value={(save.isPending ? save.variables?.digest : null) ?? digest}
+        onChange={(e) =>
+          save.mutate(
+            { digest: e.target.value as Digest },
+            {
+              onSuccess: () => toast.success(t("notifications.prefs.saved")),
+              onError: (err) => toast.error(errorText(wave1Error(err), locale) || t("notifications.prefs.failed")),
+            },
+          )
+        }
+        data-testid="pref-digest"
+      >
+        {DIGESTS.map((d) => (
+          <option key={d.value} value={d.value}>
+            {t(d.key)}
+          </option>
+        ))}
+      </NativeSelect>
+    </section>
   );
 }
 

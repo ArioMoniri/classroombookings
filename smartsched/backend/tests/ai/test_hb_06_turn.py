@@ -31,6 +31,7 @@ from sqlalchemy import select
 
 from tests.ai.conftest import text, tool
 from tests.api_fixtures import login
+from tests.transfer_support import allow_transfer
 
 MODEL = "claude-opus-5-5"
 
@@ -59,6 +60,7 @@ async def _person(session, *, role: str = "TEACHER", consent: bool = True) -> Us
 
 async def _route_helper(session) -> None:
     await ss.set_value(session, "anthropic_api_key", "sk-ant-test-0000")
+    await allow_transfer(session)
     await gw.put_json(session, gw.ROUTES_KEY, {"features": {"helper": {"provider": "anthropic", "model": MODEL}}})
     await session.commit()
 
@@ -87,7 +89,7 @@ async def _turn(session, user: User, question: str, lang: str = "tr"):
 def test_helper_is_a_gateway_feature():
     assert "helper" in FEATURES and FEATURE_LABELS["helper"] == ("Yardımcı", "Helper")
     assert gw.DEFAULT_CAPS["helper"] == {"max_tokens": 4000, "max_tool_rounds": 4, "timeout_s": 60}
-    assert "helper" in gw.PERSONAL_FEATURES
+    assert gw.carries_personal_data("helper")
     assert g.MAX_INPUT_CHARS["helper"] == 1000
 
 
@@ -97,6 +99,7 @@ def test_helper_is_a_gateway_feature():
 async def test_index_mode_makes_no_model_call(session, fake_sdk):
     user = await _person(session)
     await ss.set_value(session, "anthropic_api_key", "sk-ant-test-0000")  # a key, but no helper route
+    await allow_transfer(session)
     await session.commit()
     result, events = await _turn(session, user, "şifremi nasıl değiştiririm?")
     assert result.mode == "index" and result.model_calls == 0 and fake_sdk.calls == []

@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `06c73d3` (committed 2026-12-30 05:20 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `03a0af7` (committed 2026-12-30 05:52 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -186,7 +186,7 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 
 <!-- AUTO:agents check=no -->
 
-678 agents in [`docs/agents/registry.json`](agents/registry.json): running 11 · finished 649 · stopped 11 · superseded 7.
+680 agents in [`docs/agents/registry.json`](agents/registry.json): running 11 · finished 651 · stopped 11 · superseded 7.
 
 | Running ledger | Agent type | Started (UTC) |
 |---|---|---|
@@ -267,17 +267,17 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 
 <!-- AUTO:roadmap -->
 
-[`docs/ROADMAP.md`](ROADMAP.md): **710 ticked · 180 open** checkboxes in 105 sections (70 with open items).
+[`docs/ROADMAP.md`](ROADMAP.md): **720 ticked · 170 open** checkboxes in 105 sections (68 with open items).
 
 <details><summary>Per section</summary>
 
 | Section | Ticked | Open |
 |---|---:|---:|
-| Backlog / nice-to-have (reviewers add here) | 16 | 7 |
+| Backlog / nice-to-have (reviewers add here) | 17 | 6 |
 | Backend Phase 1 backlog (backend-engineer, 2026-10-07) | 7 | 3 |
 | Phase 8 Generator Studio backlog (from docs/design/generator-studio.md, 2026-10-08) | 10 | 2 |
 | Phase 5 deploy/devops backlog (devops-engineer, 2026-10-08) | 8 | 3 |
-| Phase 3 AI layer backlog (ai-engineer, 2026-10-08) | 9 | 2 |
+| Phase 3 AI layer backlog (ai-engineer, 2026-10-08) | 10 | 1 |
 | Phase 6 integration backlog (integration-engineer, 2026-10-08) | 9 | 0 |
 | UI polish backlog (screenshot pass, 2026-10-08) | 5 | 0 |
 | Phase 9 real-data feasibility backlog (solver-engineer, 2026-10-08) | 13 | 1 |
@@ -289,7 +289,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Reservation panel follow-ups (2026-10-08) | 2 | 1 |
 | Test-stack follow-ups (2026-10-08) | 2 | 1 |
 | Calendar sync follow-ups (2026-10-08) | 2 | 3 |
-| Phase 17 — Booking enhancements wave 1 (from docs/product/booking-enhancements.md) | 5 | 1 |
+| Phase 17 — Booking enhancements wave 1 (from docs/product/booking-enhancements.md) | 6 | 0 |
 | Phase 18 — CRBS superset gate (user requirement 2026-10-08: "all functionalities… | 3 | 2 |
 | Shell follow-ups (from the CRBS screens hand-off, 2026-10-08) | 4 | 0 |
 | Calendar follow-ups (from the calendar/classes/rooms hand-off, 2026-10-08) | 4 | 1 |
@@ -305,12 +305,12 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal… | 3 | 6 |
 | Universal merge landed (2026-10-15, d714c5b; both branches at 102eda5) | 2 | 0 |
 | Persona test: admin/coordinator (docs/testing/2026-10-15-persona-admin.md on snapshot… | 24 | 1 |
-| AI backlog finished (2026-10-15) | 1 | 2 |
+| AI backlog finished (2026-10-15) | 2 | 1 |
 | README media (user request 2026-10-15: "include Recordly GIFs and real screenshots in… | 5 | 2 |
 | Owner feedback 2026-10-15 21:00: design quality, README, branches, memory | 5 | 1 |
-| Hand-offs 2026-10-15 ~21:30 | 5 | 7 |
+| Hand-offs 2026-10-15 ~21:30 | 8 | 4 |
 | Security-fix agent finished (71d9f1b + checkpoints) | 3 | 2 |
-| Moderation backend finished (M1–M3, 0024_moderation_indexes; ledger 00eebaf) | 3 | 2 |
+| Moderation backend finished (M1–M3, 0024_moderation_indexes; ledger 00eebaf) | 4 | 1 |
 | Backend agent finished (parity PASS 179 / GAP 13 / FAIL 0; full suite green on re-run… | 5 | 2 |
 | Intake agent finished (I1–I5, council gaps, intake memory, commit lock, A2–A4; head… | 1 | 3 |
 | Approval-first bookings + user channels + credential-free login (owner request… | 13 | 0 |
@@ -353,8 +353,8 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Remaining feature UIs finished (2026-10-16) | 0 | 2 |
 | Batch 4 finished (2026-10-16) | 5 | 2 |
 | Flow loop round 1: academician and admin reports in (2026-10-16) | 2 | 2 |
-| Round 1 integrity fixes (2026-10-16) | 11 | 1 |
-| Wave 3 enhancements (ranked, research 2026-10-17) | 15 | 11 |
+| Round 1 integrity fixes (2026-10-16) | 12 | 0 |
+| Wave 3 enhancements (ranked, research 2026-10-17) | 16 | 10 |
 | Wave 3 — W3-SEC (2026-10-17) | 11 | 0 |
 | Wave 3b (owner request 2026-10-17 ~20:15 UTC): identity, e-mail and integration setup | 4 | 0 |
 | Wave 3 — W3-OPS (2026-10-17) | 7 | 1 |

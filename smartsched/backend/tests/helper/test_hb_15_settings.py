@@ -32,6 +32,7 @@ from sqlalchemy import func, select
 from tests.ai.conftest import fake_sdk, text  # noqa: F401
 from tests.api_fixtures import client, login  # noqa: F401
 from tests.crbs_support import make_user
+from tests.transfer_support import allow_transfer
 
 A = "/api/v1/ai/admin/helper"
 H = "/api/v1/helper"
@@ -189,6 +190,7 @@ async def _person(session) -> User:
     await session.commit()
     await kvkk.grant(session, u, "ai_personal")
     await ss.set_value(session, "anthropic_api_key", "sk-ant-test-0000")
+    await allow_transfer(session)
     await gw.put_json(session, gw.ROUTES_KEY, {"features": {"helper": {"provider": "anthropic", "model": MODEL}}})
     await session.commit()
     return u

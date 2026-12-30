@@ -6720,8 +6720,8 @@
       "ledger": "Roadmap lane: solver and AI chat",
       "resumed": false,
       "status": "finished",
-      "finished_at": "2026-12-30 02:37",
-      "left_off": "RM-SOLVE follow-up: PR #173 is ready, head 8e43fbc2, base 8ef0b605 merged in, mergeable: https://github.com/ArioMoniri/classroombookings/pull/173 The tests needed no further fix. No migration. Worktree removed, branch kept. **1. Exam dates within the limit: done.** Same instance (612 open exams, 60 s limit, one worker): - Wall time: 402 s and 452 s before; 66.5 s and 59.1 s after on the busy host,…"
+      "finished_at": "2026-12-30 05:52",
+      "left_off": "RM-SOLVE-3 is finished: all eight items are done and none were skipped. The pull request is https://github.com/ArioMoniri/classroombookings/pull/178 (`claude/rm-solver-3`, head `ac5d0082`, label `stream/perf`). It has your current base merged in, GitHub shows it as mergeable, and there is no migration. No CI checks have run on the head commit. The worktree is removed and the branch is kept. **Cloc…"
     },
     {
       "id": "aa32820992981181c",
@@ -7204,6 +7204,22 @@
       "status": "finished",
       "finished_at": "2026-12-30 05:33",
       "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (design/UI lane, \"Lane RM-UI\" of SmartSched), launched by a coordinator agent. System role: senior React/Next.js engineer (TypeScript strict, Tailwind 4, motion, TanStack Query, dnd-kit, responsive 360px→4K, dark mode, TR/EN i18n, accessible). **Finished batches:** PR #165 (claude/rm-ui), PR #177 (claude/rm-ui-2, head f5bda6d3): handed bac…"
+    },
+    {
+      "id": "a61dc4b3ba7e45628",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 05:47",
+      "left_off": "<summary> 1. Primary Request and Intent: **Overall goal (unchanged):** SmartSched (FastAPI, Next.js, CP-SAT, Claude API) as a superset of classroombookings: AI scheduler 100/100 on hard rules or explained infeasibility, Liquid Glass UI, import from the current system, one-click AWS pod deploy ($100 budget, alerts to umutk@getvivax.com, closed when unused, CI on the pod), no demo/test/placeholder d…"
+    },
+    {
+      "id": "ad331d6a27c60befc",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 05:53",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent: solver lane of SmartSched (operations-research engineer, CP-SAT). My caller is the coordinator agent; the final report goes ONLY through `SubagentHandback({message: ...})` as the very last step (it ends the run; plain end text is not delivered). Three lanes are finished and merged (PR #164, #173, #178). **Current lane is RM-SOLVE-4**, coo…"
     }
   ]
 }
