@@ -860,6 +860,8 @@ export interface SetupIn {
 export const OrgSettings = z.object({
   name: z.string().nullish(),
   website: z.string().nullish(),
+  /** the institution's own privacy notice page; empty = the notice published in Admin › KVKK */
+  kvkk_notice_url: z.string().nullish(),
   logo_url: z.string().nullish(),
   displaytype: z.enum(["day", "room"]).default("day"),
   d_columns: z.enum(["periods", "rooms", "days"]).default("periods"),

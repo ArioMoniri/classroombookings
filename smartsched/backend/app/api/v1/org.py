@@ -44,7 +44,7 @@ from app.schemas.crbs import (
     TranslationOut,
 )
 from app.services import bookings_events as events
-from app.services import bookings_i18n, bookings_ldap, bookings_setup, settings_service, sso
+from app.services import bookings_i18n, bookings_ldap, bookings_setup, kvkk, settings_service, sso
 from app.services import mfa as _mfa
 from app.services.bookings_notify import _language, notify
 from app.services.bookings_perms import (
@@ -69,6 +69,8 @@ SettingsAdmin = Annotated[User, Depends(require_permission("setup.settings"))]
 AuthAdmin = Annotated[User, Depends(require_permission("setup.authentication"))]
 
 CHANGELOG = Path(__file__).resolve().parents[3] / "CHANGELOG.md"
+#: the web page that shows the published privacy notice without a session (``GET /public/privacy-notice``)
+NOTICE_PAGE = "/privacy-notice"
 SHOW_NAME_PERMS = ("book_single.view_other_users", "book_recur.view_other_users")
 
 
@@ -84,6 +86,9 @@ async def public_info(db: DB) -> dict[str, Any]:
         "name": org["name"],
         "website": org["website"],
         "logo_url": org["logo_url"],
+        # the privacy notice, readable before signing in (#220): the institution's page, else ours, else no link
+        "kvkk_notice_url": org["kvkk_notice_url"]
+        or (NOTICE_PAGE if await kvkk.current_notice(db, None) is not None else None),
         "login_message": org["login_message_text"] if org["login_message_enabled"] else None,
         "maintenance_mode": org["maintenance_mode"],
         "maintenance_message": org["maintenance_mode_message"] if org["maintenance_mode"] else None,
@@ -244,7 +249,7 @@ async def put_org_settings(body: OrgSettingsIn, db: DB, _: SettingsAdmin) -> dic
     shown_default = bookings_i18n.display_language(default_lang)
     if shown_default not in bookings_i18n.effective_languages(langs):
         raise HTTPException(422, f"default language {default_lang!r} is not among the enabled languages {langs}")
-    for k in ("name", "website", "login_message_text", "maintenance_mode_message"):
+    for k in ("name", "website", "kvkk_notice_url", "login_message_text", "maintenance_mode_message"):
         if k in data and data[k] is not None:
             data[k] = n.clean_text(data[k]) or ""
     if data:
