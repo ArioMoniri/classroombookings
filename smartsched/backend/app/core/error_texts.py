@@ -28,6 +28,7 @@ TR: dict[str, str] = {
     "{} not found": f"Aradığınız kayıt {_NOT_FOUND}",
     "{} {} not found": f"Aradığınız kayıt {_NOT_FOUND}",
     "ACL entry not found": "Yetki kaydı bulunamadı.",
+    "AI intake is switched off by the administrator": "Dosya metinlerinin yapay zekâ ile okunması yönetici tarafından kapatıldı.",
     "assignment not found": "Bu yerleşim artık programda yok.",
     "assignment {} not found in run {}": "Bu yerleşim artık programda yok.",
     "audit event not found": "Geçmiş kaydı bulunamadı.",
