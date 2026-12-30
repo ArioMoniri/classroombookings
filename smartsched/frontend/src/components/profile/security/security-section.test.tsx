@@ -15,6 +15,8 @@ import { groupKey } from "./totp-setup";
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
 vi.mock("sonner", () => ({ toast: toasts }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn(), push: vi.fn() }) }));
+const registered = vi.hoisted(() => ({ credential: { id: "x" }, aaguid: null }));
+vi.mock("@/components/auth/passkey", async (orig) => ({ ...(await orig<object>()), createPasskey: async () => registered }));
 vi.mock("qrcode", () => ({ default: { toDataURL: async () => "data:image/png;base64,AAAA" } }));
 
 const realMatchMedia = window.matchMedia;
@@ -276,6 +278,99 @@ describe("helpers", () => {
     expect(codesFileName(null, "en")).toBe("smartsched-recovery-codes-smartsched.txt");
     const txt = codesFileText(CODES.slice(0, 2), { header: "SmartSched kurtarma kodları", org: "Örnek", accountLabel: "Hesap", account: "fatih", dateLabel: "Tarih", date: "18 Ekim 2026", note: "Her kod bir kez kullanılır." });
     expect(txt.split("\n")).toEqual(["SmartSched kurtarma kodları — Örnek", "Hesap: fatih", "Tarih: 18 Ekim 2026", "", ` 1. ${CODES[0]}`, ` 2. ${CODES[1]}`, "", "Her kod bir kez kullanılır.", ""]);
+  });
+});
+
+describe("#299: the first passkey", () => {
+  const PK = { id: 5, name: "Chrome · Linux", created_at: "2026-10-17T08:00:00", last_used_at: null, transports: [], backed_up: true, aaguid: null };
+  const add = async (codes: string[] | undefined) => {
+    let made = false;
+    routes["GET /api/v1/auth/mfa"] = () => res(200, { ...STATUS, passkeys: made ? [PK] : [] });
+    routes["POST /api/v1/auth/passkeys/register/options"] = () => res(200, { challenge_token: "c", options: {} });
+    routes["POST /api/v1/auth/passkeys/register/verify"] = () => {
+      made = true;
+      return res(200, { passkey: PK, recovery_codes: codes });
+    };
+    wrap();
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("passkey-add"));
+    return user;
+  };
+
+  it("the recovery codes have the focus while they are open; the new row asks for its name afterwards", async () => {
+    const user = await add(CODES);
+    const dialog = await screen.findByTestId("passkey-codes-dialog");
+    await screen.findByTestId("passkey-row");
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+    // longer than every pending focus timer
+    await new Promise((r) => setTimeout(r, 700));
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    expect(screen.queryByTestId("passkey-rename-input")).toBeNull();
+    await user.click(within(dialog).getByTestId("codes-saved"));
+    await user.click(within(dialog).getByTestId("codes-finish"));
+    await waitFor(() => expect(screen.queryByTestId("passkey-codes-dialog")).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("passkey-rename-input")).toHaveFocus(), { timeout: 3000 });
+  });
+
+  it("a further passkey, without codes, asks for its name at once", async () => {
+    await add(undefined);
+    await waitFor(() => expect(screen.getByTestId("passkey-rename-input")).toHaveFocus());
+  });
+});
+
+describe("#304: the focus after something has ended", () => {
+  const S = (id: number, day: number) => ({ ...SESSIONS[0]!, id, last_seen_at: `2026-10-${day}T09:00:00` });
+  const open = async (others: object[]) => {
+    let left: object[] = [SESSIONS[1]!, ...others];
+    routes["GET /api/v1/auth/sessions"] = () => res(200, left);
+    for (const id of [21, 22]) {
+      routes[`DELETE /api/v1/auth/sessions/${id}`] = () => {
+        left = left.filter((x) => (x as { id: number }).id !== id);
+        return res(204);
+      };
+    }
+    routes["POST /api/v1/auth/sessions/revoke-others"] = () => {
+      left = [SESSIONS[1]!];
+      return res(200, { revoked: others.length });
+    };
+    wrap();
+    await screen.findAllByTestId("session-end");
+    return userEvent.setup();
+  };
+
+  it("ending one session: the next one's button, after the last one the list", async () => {
+    const user = await open([S(21, 17), S(22, 16)]);
+    await user.click(screen.getAllByTestId("session-end")[0]!);
+    await waitFor(() => expect(screen.getAllByTestId("session-end")).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId("session-end")).toHaveFocus(), { timeout: 3000 });
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByTestId("session-end")).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("session-list")).toHaveFocus(), { timeout: 3000 });
+  });
+
+  it("ending all others: the list, never <body>", async () => {
+    const user = await open([S(21, 17)]);
+    await user.click(screen.getByTestId("sessions-end-others"));
+    await user.click(await screen.findByTestId("sessions-end-others-confirm"));
+    await waitFor(() => expect(screen.queryByTestId("sessions-end-others")).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("session-list")).toHaveFocus(), { timeout: 3000 });
+  });
+
+  it("turning two-step verification off: the button that turns it on", async () => {
+    let on = true;
+    routes["GET /api/v1/auth/mfa"] = () => res(200, on ? { ...STATUS, totp: { enabled: true, enabled_at: "2026-10-01T09:00:00" }, recovery_codes: { remaining: 8, total: 10 } } : STATUS);
+    routes["POST /api/v1/auth/mfa/disable"] = () => {
+      on = false;
+      return res(200, { disabled: true, passkeys_remaining: 0 });
+    };
+    wrap();
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("mfa-manage"));
+    await user.click(await screen.findByTestId("mfa-turn-off"));
+    const box = await screen.findByTestId("mfa-off-code");
+    await user.type(box.matches("input") ? box : box.querySelector("input")!, "123456");
+    await user.click(screen.getByTestId("mfa-off-confirm"));
+    await waitFor(() => expect(screen.getByTestId("mfa-turn-on")).toHaveFocus(), { timeout: 3000 });
   });
 });
 
