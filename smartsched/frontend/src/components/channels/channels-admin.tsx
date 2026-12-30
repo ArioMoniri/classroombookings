@@ -132,14 +132,16 @@ function ChannelCard({ c, mechanisms, webhookUrl, open, onToggle }: { c: Channel
                 />
               </FieldRow>
             )}
-            {/* sibling keys must differ: a shared key made React keep a stale copy of the form after a save (duplicate ids) */}
-            <CredentialsForm key={`credentials-${c.updated_at ?? "new"}`} c={c} onSave={save} pending={put.isPending} />
+            {/* sibling keys must differ: a shared key made React keep a stale copy of the form after a save (duplicate ids).
+                Each form starts over when its own stored part changed, not on every save of the channel: signing off threw
+                away what was already typed in the transfer entry below. */}
+            <CredentialsForm key={`credentials-${JSON.stringify([c.options, c.secrets])}`} c={c} onSave={save} pending={put.isPending} />
             {c.kind === "webpush" ? <VapidPanel c={c} /> : null}
             {c.kind === "telegram" ? <TelegramPanel c={c} webhookUrl={webhookUrl} /> : null}
             {c.kind === "whatsapp_web" ? <BridgePanel c={c} onAck={(v) => save({ risk_ack: v })} /> : null}
             {c.kind === "teams" || c.kind === "slack" ? <DepartmentTargets kind={c.kind} /> : null}
-            <SignoffPanel key={`signoff-${c.updated_at ?? "new"}`} c={c} onSave={save} pending={put.isPending} />
-            {c.transfer ? <TransferPanel key={`transfer-${c.updated_at ?? "new"}`} c={c} mechanisms={mechanisms} onSave={save} pending={put.isPending} /> : null}
+            <SignoffPanel key={`signoff-${JSON.stringify(c.kvkk_signoff ?? null)}`} c={c} onSave={save} pending={put.isPending} />
+            {c.transfer ? <TransferPanel key={`transfer-${JSON.stringify(c.transfer)}`} c={c} mechanisms={mechanisms} onSave={save} pending={put.isPending} /> : null}
           </div>
         ) : null}
       </CardContent>
