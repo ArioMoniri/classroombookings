@@ -5,6 +5,7 @@
  */
 export function focusWhenSettled(get: () => HTMLElement | null): void {
   const go = () => {
+    if (typeof document === "undefined") return; // the page (or a test's page) is gone before the last timer
     const el = get();
     const a = document.activeElement;
     if (el && document.contains(el) && (a === null || a === document.body || a === el || !document.contains(a))) el.focus();
