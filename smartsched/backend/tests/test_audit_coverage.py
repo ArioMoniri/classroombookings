@@ -216,6 +216,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "POST /api/v1/departments": (T, "Program"),
     "PUT /api/v1/departments/{dep_id}": (T, "Program"),
     "DELETE /api/v1/departments/{dep_id}": (T, "Program"),
+    "POST /api/v1/departments/{dep_id}/merge": (E, "app.services.department_merge"),
     "POST /api/v1/holidays": (T, "Holiday"),
     "PUT /api/v1/holidays/{holiday_id}": (T, "Holiday"),
     "DELETE /api/v1/holidays/{holiday_id}": (T, "Holiday"),
