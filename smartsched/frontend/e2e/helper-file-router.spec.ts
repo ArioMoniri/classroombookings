@@ -1,14 +1,13 @@
 /**
  * HB-23c helper file router (docs/design/v3/helper-file-router.md §11.1, §11.2 "E2E TO RUN"). Real backend only
- * (E2E_REAL=1, HB-23b's /helper/files/** on). NOT run by the builder lane (resource rule 2026-10-18): the e2e lane
- * runs it on one stack with the masked fixtures ($REC_WORKDIR/fixtures, src/test/fixtures-dir.ts).
+ * (E2E_REAL=1, HB-23b's /helper/files/** on).
  *
  * Cases:
  *  1. admin 1440: ⌘J → drop the Bahar board (Güz active) → card + mismatch → primary → /import file row → Önizle →
  *     preview with term_check; no second upload (no multipart `file` on /imports/*).
  *  2. the same at 390 touch: 📎 → setInputFiles → card → primary → sheet closes → file row; M-01/M-02/M-03 checks.
  *  3. planner: the transposed grid → the setup wizard's row 1 with the chip.
- *  4. academician 390: planning list → "Derslerim'i aç"; .ics → /profile?calendar=1 (needs E2E_TEACHER_EMAIL).
+ *  4. academician 390: planning list → "Derslerim'i aç"; .ics → /profile?calendar=1.
  *  5. page-level drop on /dashboard 1440 → edge target → the sheet opens with the card.
  *  6. several files → one card → /onboarding with all rows (decision 16: no classify request).
  * 6b. /import step 0 (§11.2 E2E 6): the planning list → the kind preselected, the file row, focus on Önizle.
@@ -19,6 +18,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN_EMAIL, ADMIN_PASSWORD, FIXTURES, REAL, SKIP_REASON, login, pinTerm } from "./helpers";
+import { adminApi, makeAcademician, unlink } from "./wg-helpers";
 
 test.skip(!REAL, SKIP_REASON);
 
@@ -26,8 +26,6 @@ const BOARD = path.join(FIXTURES, "bahar_derslikler_takvimi_2026.xlsx");
 const PLANNING = path.join(FIXTURES, "bahar_derslik_planlama_listesi_v5.xlsx");
 const TRANSPOSED = path.join(FIXTURES, "universal", "bahar_week1_transposed.xlsx");
 const ICS = path.join(FIXTURES, "helper_files", "seminar.ics");
-const TEACHER = process.env.E2E_TEACHER_EMAIL;
-const TEACHER_PASSWORD = process.env.E2E_TEACHER_PASSWORD ?? ADMIN_PASSWORD;
 
 /** every request URL of the page, to prove no upload token is ever in an address (or a referrer) */
 function watchUrls(page: Page): string[] {
@@ -60,7 +58,7 @@ async function chooseTerm(page: Page, name: RegExp) {
   // the active term is the term switcher's; Güz makes the Bahar file a mismatch
   const terms = await page.evaluate(async () => (await (await fetch("/api/v1/terms")).json()) as { id: number; name: string }[]);
   const guz = terms.find((t) => name.test(t.name));
-  test.skip(!guz, "no Güz term on this stack");
+  expect(guz, `a Güz term among ${terms.map((t) => t.name).join(", ")}`).toBeTruthy();
   await pinTerm(page, guz!.id);
   await page.reload();
 }
@@ -83,7 +81,7 @@ test.describe("helper file router: desktop 1440", () => {
     const urls = watchUrls(page);
     await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
     await page.goto("/dashboard");
-    await chooseTerm(page, /Güz/i);
+    await chooseTerm(page, /g[uü]z/i); // the seed names its term by the code, "2026-GUZ"
     await openHelper(page);
     const classify = page.waitForResponse((r) => r.url().includes("/helper/files/classify"));
     await dropFiles(page, '[data-testid="helper-log"]', [BOARD]);
@@ -92,7 +90,7 @@ test.describe("helper file router: desktop 1440", () => {
     await expect(card).toBeVisible({ timeout: 1500 + 5000 });
     await expect(card).toContainText("haftalık derslik takvimi");
     await expect(card.getByTestId("helper-file-certainty")).toHaveText("Eminim");
-    await expect(card.getByTestId("helper-file-term")).toContainText("Bahar 2026");
+    await expect(card.getByTestId("helper-file-term")).toContainText(/Bahar 2026|2026-BAHAR/);
     await expect(card.getByTestId("helper-file-warning-term_mismatch")).toBeVisible();
     // one primary, the focus on the card title (the reader hears the kind first)
     await expect(card.getByTestId("helper-file-primary")).toHaveCount(1);
@@ -261,8 +259,9 @@ test.describe("helper file router: phone 390 touch", () => {
   });
 
   test("4. academician: planning list → Derslerim'i aç; .ics → /profile?calendar=1", async ({ page }) => {
-    test.skip(!TEACHER, "needs E2E_TEACHER_EMAIL (an academician account)");
-    await login(page, TEACHER!, TEACHER_PASSWORD);
+    const api = await adminApi();
+    const hoca = await makeAcademician(api, "dosya.hoca");
+    await login(page, hoca.username, hoca.password);
     await page.goto("/reserve");
     await openHelper(page);
     await page.getByTestId("helper-file-input").first().setInputFiles(PLANNING);
@@ -282,5 +281,7 @@ test.describe("helper file router: phone 390 touch", () => {
       await ics.getByTestId("helper-file-primary").tap();
       await page.waitForURL(/\/profile\?calendar=1/);
     }
+    await unlink(api, hoca);
+    await api.ctx.dispose();
   });
 });
