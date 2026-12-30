@@ -114,7 +114,9 @@ Weighted sum of penalty terms. `weight = base_weight(name) × Constraint.weight`
 (`Constraint.params["learned"]`) `learned_room_preference` 5 / `learned_building_preference` 2 (policy Q7:
 learned < explicit), `stability_room` 20,
 `stability_time` 30, `exam_gap` 10, `max_exams_per_day` 10, `day_window` 5,
-`evening_programs_in_buildings` 5, `peak_smoothing`, `exam_spread` and `seat_peak` 0 = off (see below), and 20–50 for the *softened*
+`evening_programs_in_buildings` 5, `room_sets` 10 per room outside the better set, `day_preference` 5
+(`learned_day_preference` 2), `split_rooms_near` 5 per pair of buildings that are not neighbours (the rooms of a split
+exam; planners name neighbouring buildings with `buildings` rules), `peak_smoothing`, `exam_spread` and `seat_peak` 0 = off (see below), and 20–50 for the *softened*
 structural rules). The reported
 `objective_breakdown` and both scores are computed by `scoring.evaluate` on the extracted
 assignments, never read back from CP-SAT, so `solve()` and `validate()` agree by construction
@@ -122,6 +124,8 @@ assignments, never read back from CP-SAT, so `solve()` and `validate()` agree by
 
 `hard_score` = 100 when there is no hard violation, else `100 × (1 − violated events / events)`;
 `soft_score` = `100 × (1 − penalty / worst-case penalty)` where each term reports its own bound.
+`stats.soft_terms` keeps every term's penalty and worst case at weight 1 (without `stability`), so `scoring.rescore`
+gives the exact soft score under any other weights: run diffs compare both runs with the base run's weights.
 
 ### Peak smoothing (`constraints/peak_smoothing.py`, AS-08)
 
@@ -165,9 +169,9 @@ change rooms, then also days, then give way if the policy ranks them lower), the
 sits several, then each day's rooms.  A step counts only when `evaluate` finds no broken hard rule in the whole
 timetable and more exams are placed or the penalty drops.
 
-**One budget.**  Calendar models (`SolverInput.calendar`, set by `to_calendar`) count four seconds per deterministic
-second (`build.CALENDAR_SECOND`) and switch the LP relaxation off; the search also charges its Python work with fixed
-factors.  So `time_limit_s` is about the wall time (60 s: 59 and 67 s on a loaded 4-core host) and one worker still
+**One budget.**  One worker charges each deterministic second of CP-SAT as wall seconds (`build.second`): ten on class
+timetables, and without the LP relaxation five on exams split over shared rooms and four on calendar models
+(`SolverInput.calendar`, set by `to_calendar`).  The date search also charges its Python work with fixed factors.  So `time_limit_s` is about the wall time (60 s: 59 and 67 s on a loaded 4-core host) and one worker still
 gives the same timetable every time.  `stats.wall_stops` counts deterministic calls that the wall-clock net ended
 instead of their budget: only then may a repeat differ.
 
@@ -218,6 +222,11 @@ finishes (was `TIMEOUT`); lock mode unchanged (603/608, `OPTIMAL`).
 `capacity`, `fixed_time`, `room_tags`, `room_pin`, `room_forbid` are hard by default and may be
 softened explicitly (`Constraint("capacity", {}, hard=False)` → seats short are penalised). Locked
 assignments always win (also over the request's fixed day/time — a lock is the planner's decision).
+
+`room_reserved_for` (`room_ids` + a selector of who may use them) keeps every other class out; hard by default, and a
+lock into a reserved room is reported, not kept silently.  Without a selector the rule is ignored: it would close the
+rooms to everyone.  `room_sets` (`room_ids` or `other_room_ids`) and `day_preference` (`days`; only classes whose day
+the solver chooses) are always soft.
 
 **Waived rules are always reported (P19-00c).** A built-in hard rule run as soft (for every event or a
 targeted set) is named on every result: `stats.waived_rules` (e.g. `["capacity"]`),
@@ -272,6 +281,10 @@ a rule silently: each produces a structured warning per case.
   partial (`stats.partial_reason="timeout"`: the rest is not proven impossible).  The relaxation budget is
   half the time limit (no fixed cap). In relax mode a lock binds only if the event is placed,
   so overlapping locks unplace one event instead of making the relaxation infeasible.
+* **Rooms in two stages** (`domains.near_domains`) — the relaxation first runs for up to 40 % of its budget with only
+  the 12 rooms nearest to each class's size, its preferred rooms and the warm start's rooms, then on the full model
+  from the result.  The small model finds fuller timetables sooner; only the full one may prove a class impossible.
+  Skipped when it would drop less than a quarter of the room options.  `stats.relax_near_placed`.
 
 Also: an event locked to *k* rooms may use *k* rooms (`normalize_input`; the Bahar list locks large
 lectures to `A 101 / A 106 / …` while the request is a single-room event).
@@ -330,7 +343,9 @@ a room change only in the affected weeks:
 Segments get new negative ids, labels `"MAT 112 §1 [w9]"`, inherit every key/tag/group, are named by the
 constraints that named the event (`event_ids`, `groups`), get `previous` re-keyed by weeks, and form one
 soft `same_room_across_weeks` group (marked `week_segments`), so one room for all weeks is still
-preferred.  Every split is reported (`week_split` warning: `reason` = `blocked` / `locked_clash` /
+preferred.  A `room_pin` / `room_forbid` rule with `weeks` holds in those weeks only: a fixed-time class that also
+meets in other weeks is split the same way (`week_rule`); a locked class is never moved by such a rule (the clash is
+reported) and a flexible-time class keeps one room, so the rule then holds in all its weeks.  Every split is reported (`week_split` warning: `reason` = `blocked` / `locked_clash` / `week_rule` /
 `no_common_room` / `no_room_all_weeks` / `previous_room_changes`, `kept_weeks`, `moved_weeks`,
 `uncovered_weeks`).  `split_by_rows(split, rows_by_event)` splits an unlocked fixed-time event along the week
 partition of its *previous* placement (a residual round of the base run changed its room in some weeks): the

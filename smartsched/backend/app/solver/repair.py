@@ -24,9 +24,9 @@ from typing import Any
 
 from app.solver.cpsat import solve
 from app.solver.domains import TimeOption, normalize_input, weeks_intersect
-from app.solver.evaluate import Violation, index_assignments
+from app.solver.evaluate import Evaluation, Violation, index_assignments
 from app.solver.model import Assignment, Event, SolverInput, SolverResult
-from app.solver.scoring import evaluate
+from app.solver.scoring import evaluate, soft_terms
 from app.solver.weeksplit import WeekSplit, split_blocked_weeks, split_by_rows, to_original
 
 #: largest chain of moved events :func:`minimal_change` puts back together (a swap cycle is 2; the Güz room
@@ -363,9 +363,7 @@ def minimal_change(view: SegmentView, result: SolverResult, scope: Iterable[int]
     if not reverted:
         return []
     final = [after[k] for k in sorted(after)]
-    hard, soft, breakdown = score(
-        replace(sinp, events=tuple(e for e in sinp.events if e.id in after), best_effort=False), final
-    )
+    ev = evaluate(replace(sinp, events=tuple(e for e in sinp.events if e.id in after), best_effort=False), final)
     restored = {eid for eid in reverted if eid not in {a.event_id for a in result.assignments}}
     if restored:
         # classes put back in their published cell are placed again: their "cannot be placed" lines go
@@ -384,8 +382,8 @@ def minimal_change(view: SegmentView, result: SolverResult, scope: Iterable[int]
             result.stats["unplaced_ids"] = [i for i in result.stats["unplaced_ids"] if i not in restored]
         result.stats["restored_to_published"] = sorted(view.roots(restored))
     result.assignments = final
-    result.hard_score, result.soft_score = hard, soft
-    result.objective_breakdown = breakdown
+    result.hard_score = ev.hard_score()
+    _set_soft(result, ev)
     return sorted(view.roots(reverted))
 
 
@@ -555,8 +553,7 @@ def keep_published(
     view = segment_view(inp, final, unlocked_forbidden_tags=unlocked_forbidden_tags)
     placed = {a.event_id for a in view.current}
     sub = replace(view.inp, events=tuple(e for e in view.inp.events if e.id in placed), best_effort=False)
-    _hard, soft, breakdown = score(sub, view.current)
-    result.soft_score, result.objective_breakdown = soft, breakdown
+    _set_soft(result, evaluate(sub, view.current))
     diags = [
         d
         for d in result.diagnoses
@@ -692,6 +689,12 @@ def moved_diff(before: Iterable[Assignment], after: Iterable[Assignment]) -> lis
 def validate(inp: SolverInput, assignments: Iterable[Assignment]) -> list[Violation]:
     """Every hard violation (``hard=True``) and soft penalty (``hard=False``) of the assignments."""
     return evaluate(inp, list(assignments)).violations
+
+
+def _set_soft(result: SolverResult, ev: Evaluation) -> None:
+    result.soft_score = ev.soft_score()
+    result.objective_breakdown = dict(sorted(ev.penalties.items()))
+    result.stats["soft_terms"] = soft_terms(ev)
 
 
 def score(inp: SolverInput, assignments: Iterable[Assignment]) -> tuple[int, int, dict[str, int]]:

@@ -60,8 +60,18 @@ async def test_course_code_resolves_to_meeting_ids(session, seed):
     assert p.params["room_ids"] == [seed.rooms["A206"]]
     assert p.params["weeks"] == list(range(3, 15))
     assert any(e.type == "date" and e.resolved_id == 3 for e in p.entities)
-    # the solver applies room_pin to every week of the event: a week-limited pin is never silently "ok"
-    assert p.status == "needs_review" and any("week-limited" in i for i in p.issues)
+    # the solver holds a room pin / ban in its weeks only (roadmap: week-scoped room rules), so nothing to review
+    assert p.status == "ok", p.issues
+    # a kind the solver applies to every week of a class still needs a look
+    window = resolve_proposal(
+        ctx,
+        proposal(
+            "day_window",
+            selector=empty_selector(course_codes=["PHAR 240"]),
+            params=empty_params(latest=11, from_date="2026-02-23"),
+        ),
+    )
+    assert window.status == "needs_review" and any("week-limited" in i for i in window.issues)
     whole = resolve_proposal(
         ctx,
         proposal(
@@ -129,3 +139,43 @@ async def test_section_edit_resolution(session, seed):
     assert e.changes.enrolment == 85 and e.changes.preferred_room_ids == [seed.rooms["A206"]]
     bad = resolve_section_edit(ctx, "exclude", section_edit("exclude", section_ids=[99999]))
     assert bad.status == "needs_review" and not bad.section_ids
+
+
+async def test_reserved_rooms_room_sets_and_weekdays_resolve(session, seed):
+    ctx = await load_term_context(session, seed.term_id)
+    a204, a206 = seed.rooms["A204"], seed.rooms["A206"]
+    psy = empty_selector(program_name="Psikoloji")
+    p = resolve_proposal(
+        ctx, proposal("room_reserved_for", selector=psy, params=empty_params(room_codes=["A 204", "A 206"]))
+    )
+    assert p.status == "ok", p.issues
+    assert p.params["room_ids"] == [a204, a206] and p.params.keys() & {"program", "programs", "cohorts"}
+    # "only for ..." without a "whom" would close the rooms to everyone: never ready to approve
+    nobody = resolve_proposal(ctx, proposal("room_reserved_for", params=empty_params(room_codes=["A 204"])))
+    assert nobody.status != "ok" and any("needs the classes it is about" in i for i in nobody.issues)
+
+    sets = {"room_codes": ["A 204"], "other_room_codes": ["A206"]}
+    p = resolve_proposal(ctx, proposal("room_sets", "soft", selector=psy, params=empty_params(**sets)))
+    assert p.status == "ok" and (p.params["room_ids"], p.params["other_room_ids"]) == ([a204], [a206])
+    for wrong in ([], ["Z 999"]):
+        bad = resolve_proposal(
+            ctx, proposal("room_sets", "soft", selector=psy, params=empty_params(**{**sets, "other_room_codes": wrong}))
+        )
+        assert bad.status != "ok" and any("other_room" in i for i in bad.issues)
+
+    p = resolve_proposal(ctx, proposal("day_preference", "soft", params=empty_params(days=[1, 2, 3, 4])))
+    assert p.status == "ok" and p.params == {"days": [1, 2, 3, 4]}
+    assert resolve_proposal(ctx, proposal("day_preference", "soft")).status != "ok"
+    p = resolve_proposal(ctx, proposal("split_rooms_near", "soft", params=empty_params(buildings=["A", "B"])))
+    assert p.status == "ok" and p.params == {"buildings": ["A", "B"]}
+
+
+async def test_a_preset_carries_both_room_sets_by_name(session, seed):
+    from app.services.studio_rules import from_portable, to_portable
+
+    params = {"room_ids": [seed.rooms["A204"]], "other_room_ids": [seed.rooms["A206"]], "kinds": ["exam"]}
+    named = await to_portable(session, params)
+    assert (named["room_codes"], named["other_room_codes"]) == (["A204"], ["A206"]) and "other_room_ids" not in named
+    assert await from_portable(session, seed.term_id, named) == (params, [])
+    _params, problems = await from_portable(session, seed.term_id, {**named, "other_room_codes": ["Z999"]})
+    assert problems == ["room Z999 not found"]

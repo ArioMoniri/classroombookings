@@ -2367,6 +2367,7 @@ RULE_TR = {
     "room_tags": "derslik özelliği",
     "room_pin": "derslik sabitleme",
     "room_forbid": "derslik yasağı",
+    "room_reserved_for": "ayrılmış derslik",
     "fixed_time": "sabit saat",
 }
 

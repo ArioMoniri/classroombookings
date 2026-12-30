@@ -13,7 +13,7 @@ the diagnoser can explain "why not room A 204?" without re-running the solver.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 
 from app.solver.model import Block, Event, Room, SolverInput
@@ -187,6 +187,38 @@ class Domains:
         self.blocks_by_room[block.room_id].append(block)
         for dom in self.by_event.values():
             _prune_block(dom, block, self.inp, token)
+
+
+#: rooms an open event keeps in the first stage of the relaxation, and the share of room options that stage must drop
+NEAR_ROOMS = 12
+NEAR_MIN_CUT = 0.25
+
+
+def near_domains(doms: Domains, hints: Mapping[int, Iterable[int]], k: int = NEAR_ROOMS) -> Domains | None:
+    """The same domains with, for every event that is not locked, the ``k`` rooms nearest to its size (half its size
+    when it may be split), its preferred rooms and the rooms of ``hints``.  ``None`` when that drops too few options to
+    pay for a second model.  A smaller model of the same rules: any timetable of it is one of the full model."""
+    by_event: dict[int, EventDomain] = {}
+    before = after = 0
+    for eid, dom in doms.by_event.items():
+        e = dom.event
+        before += len(dom.rooms)
+        if e.locked is None and len(dom.rooms) > k:
+            want = e.size / min(max(1, e.max_rooms), 2)
+
+            def distance(r: int, e: Event = e, want: float = want) -> tuple[float, int]:
+                return abs(effective_capacity(doms.rooms_by_id[r], e) - want), r
+
+            near = sorted(dom.rooms, key=distance)
+            keep = {*near[:k], *e.preferred_room_ids, *hints.get(eid, ())}
+            if e.preferred_building:
+                keep |= set([r for r in near if doms.rooms_by_id[r].building == e.preferred_building][:k])
+            rooms = [r for r in dom.rooms if r in keep]
+            pairs = {p for p in dom.excluded_pairs if p[1] in keep}
+            dom = replace(dom, rooms=rooms, excluded_pairs=pairs)
+        after += len(dom.rooms)
+        by_event[eid] = dom
+    return replace(doms, by_event=by_event) if before - after > before * NEAR_MIN_CUT else None
 
 
 def _time_options(

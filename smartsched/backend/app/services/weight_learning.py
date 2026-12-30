@@ -62,6 +62,11 @@ TERM_NAMES: dict[str, tuple[str, str]] = {
     "room_pin": ("derslik sabitleme", "the pinned room"),
     "room_forbid": ("yasak derslik", "the forbidden room"),
     "room_closed": ("kapalı derslik", "the closed room"),
+    "room_reserved_for": ("ayrılmış derslik", "the reserved room"),
+    "room_sets": ("derslik grubu", "the room set"),
+    "day_preference": ("gün tercihi", "the preferred weekday"),
+    "split_rooms_near": ("bölünen sınavın salonları", "the rooms of a split exam"),
+    "learned_day_preference": ("öğrenilmiş gün tercihi", "the learned weekday preference"),
 }
 
 

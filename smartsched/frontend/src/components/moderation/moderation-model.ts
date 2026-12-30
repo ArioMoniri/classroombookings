@@ -113,7 +113,7 @@ export function sessionTags(rows: readonly Pick<Matching, "request_id" | "label"
 }
 
 /** T-R1-20: the solver rule kinds the Tercihler tab names in words (messages `moderation.kind.*`, app/ai/catalog.py) */
-export const RULE_KINDS = ["capacity", "no_room_overlap", "no_cohort_overlap", "no_instructor_overlap", "fixed_time", "room_tags", "room_pin", "room_forbid", "building_preference", "room_preference", "same_room_across_weeks", "same_room_group", "min_capacity_waste", "exam_gap", "max_exams_per_day", "stability", "room_closed", "day_window", "evening_programs_in_buildings"] as const;
+export const RULE_KINDS = ["capacity", "no_room_overlap", "no_cohort_overlap", "no_instructor_overlap", "fixed_time", "room_tags", "room_pin", "room_forbid", "building_preference", "room_preference", "same_room_across_weeks", "same_room_group", "min_capacity_waste", "exam_gap", "max_exams_per_day", "stability", "room_closed", "day_window", "evening_programs_in_buildings", "room_reserved_for", "room_sets", "day_preference", "split_rooms_near"] as const;
 export type RuleKind = (typeof RULE_KINDS)[number];
 export const isRuleKind = (k: string): k is RuleKind => (RULE_KINDS as readonly string[]).includes(k);
 

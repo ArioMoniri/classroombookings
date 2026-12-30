@@ -49,6 +49,9 @@ async def test_soft_wish_resolve_never_drops_a_class_without_a_hard_cause(real):
         c, h, tid, {"base_run_id": base, "changed_request_ids": [phar], "mode": "repair", "time_limit_s": 30}
     )
     assert d["scores"]["hard"]["after"] == 100, d["diagnosis"]
+    # both soft scores on the base run's weights, without the cost of leaving the base (that term is the draft's own)
+    soft = d["scores"]["soft"]
+    assert soft["rescored"] is True and abs(soft["after"] - soft["before"]) <= 3, soft
     placed_now = [x["to"] for x in d["moved"]] + [x["to"] for x in d["newly_placed"]]
     for loss in (u for u in d["unplaceable"] if u["was_placed"]):
         # either its published cell itself breaks a hard rule now, or the change took that cell

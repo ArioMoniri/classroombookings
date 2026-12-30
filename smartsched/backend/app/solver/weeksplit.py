@@ -17,6 +17,12 @@ week, a room change only in the affected weeks.
   are partitioned by a greedy maximum cover (the room free in most weeks takes them, then the next), so
   the room changes only where it must.  The largest segment keeps the event id.
 
+* **Week-limited room rule** (``room_pin`` / ``room_forbid`` with ``weeks``) that covers only some of a
+  fixed-time event's weeks: the weeks inside and outside the rule become segments, so the rule holds in its
+  weeks and leaves the others free.  The stored request is never split.  A locked event keeps the planner's
+  room (a clash with the rule is reported); a flexible-time event keeps one room, so the rule holds for all
+  its weeks.
+
 Segments get new (negative) ids, labels ``"<label> [w9]"`` and inherit every key, tag and group of the
 event; explicit constraints naming the event (``event_ids`` / ``groups``) name its segments too, and
 ``previous`` assignments are re-keyed by weeks.  All segments of one event form a soft
@@ -38,7 +44,7 @@ from typing import Any
 
 from app.solver import policy
 from app.solver.constraints import effective_constraints
-from app.solver.constraints._common import int_list, week_runs
+from app.solver.constraints._common import int_list, is_targeted, rule_weeks, select_events, week_runs
 from app.solver.constraints.room_closed import _blocks as room_closed_blocks
 from app.solver.domains import _room_options, effective_capacity, normalize_input, shares_room
 from app.solver.model import Assignment, Block, Constraint, Diagnosis, Event, SolverInput, SolverResult
@@ -49,6 +55,7 @@ REASON_LOCK_CLASH = "locked_clash"  # another planner lock holds the room in tho
 REASON_NO_COMMON_ROOM = "no_common_room"  # no eligible room is free in every week
 REASON_ROOM_CHANGES = "room_availability_changes"  # the free rooms differ between weeks (blocks, locks)
 REASON_RESIDUAL = "no_room_all_weeks"  # unplaced by the solve: no room free in all weeks given the rest
+REASON_WEEK_RULE = "week_rule"  # a week-limited room rule covers only some of its weeks
 REASON_PREVIOUS_ROWS = "previous_room_changes"  # the previous timetable already changes its room between weeks
 
 #: an unlocked event is split by week "profile" (the set of unavailable eligible rooms) up to this many
@@ -106,10 +113,38 @@ def _fixed_slot(e: Event, fixed_soft: bool) -> _Slot | None:
     return _Slot(e.fixed_day, e.fixed_start, e.fixed_start + max(1, e.duration) - 1)
 
 
-class _Occupancy:
-    """Static room occupation per week: blocks + the rooms of locked (non-sharing) events."""
+@dataclass(frozen=True)
+class _WeekRule:
+    """A ``room_pin`` / ``room_forbid`` rule limited to some weeks."""
 
-    def __init__(self, inp: SolverInput, blocks: list[Block]) -> None:
+    weeks: frozenset[int]
+    rooms: frozenset[int]
+    pin: bool
+    hard: bool
+
+    def bars(self, room: int) -> bool:
+        return self.hard and (room in self.rooms) != self.pin
+
+
+def _week_rules(inp: SolverInput, constraints: Iterable[Constraint]) -> dict[int, list[_WeekRule]]:
+    out: dict[int, list[_WeekRule]] = defaultdict(list)
+    for c in constraints:
+        weeks = rule_weeks(c.params)
+        rooms = frozenset(int_list(c.params, "room_ids"))
+        if c.kind not in ("room_pin", "room_forbid") or not weeks or not rooms or not is_targeted(c):
+            continue
+        rule = _WeekRule(weeks, rooms, c.kind == "room_pin", c.hard)
+        for e in select_events(inp, c.params):
+            out[e.id].append(rule)
+    return out
+
+
+class _Occupancy:
+    """Static room occupation per week: blocks, the rooms of locked (non-sharing) events and, per event,
+    the rooms a week-limited rule bars."""
+
+    def __init__(self, inp: SolverInput, blocks: list[Block], constraints: Iterable[Constraint] = ()) -> None:
+        self.rules = _week_rules(inp, constraints)
         self.weeks = tuple(inp.weeks)
         self.blocks: dict[int, list[Block]] = defaultdict(list)
         for b in blocks:
@@ -138,8 +173,20 @@ class _Occupancy:
                     out[wk].add(eid)
         return out
 
-    def free(self, room: int, slot: _Slot, weeks: frozenset[int], skip: int) -> set[int]:
+    def rule_groups(self, event_id: int, weeks: Iterable[int]) -> list[set[int]]:
+        """``weeks`` partitioned by which week-limited rules of the event cover them (one group = no split)."""
+        by_rules: dict[tuple[bool, ...], set[int]] = defaultdict(set)
+        for w in sorted(weeks):
+            by_rules[tuple(w in r.weeks for r in self.rules.get(event_id, ()))].add(w)
+        return list(by_rules.values())
+
+    def free(self, room: int, slot: _Slot, weeks: frozenset[int], skip: int, *, rules: bool = True) -> set[int]:
+        """Weeks ``room`` is free for event ``skip``; ``rules=False`` ignores its week-limited rules (a planner's
+        lock never moves because of a rule: the clash is reported instead)."""
         busy = self.blocked_weeks(room, slot, weeks) | set(self.held_weeks(room, slot, weeks, skip))
+        for rule in self.rules.get(skip, ()) if rules else ():
+            if rule.bars(room):
+                busy |= rule.weeks
         return set(weeks) - busy
 
 
@@ -181,7 +228,7 @@ def split_blocked_weeks(
     for c in constraints:
         if c.kind == "room_closed" and c.hard:
             blocks.extend(room_closed_blocks(inp, c))
-    occ = _Occupancy(inp, blocks)
+    occ = _Occupancy(inp, blocks, constraints)
     rooms_by_id = {r.id: r for r in inp.rooms}
     room_order = [r.id for r in inp.rooms]
     forbid = dict(unlocked_forbidden_tags or {})
@@ -222,6 +269,7 @@ def split_blocked_weeks(
         groups = list(profile.values())
         if not profile_split or len(groups) > MAX_PROFILE_SEGMENTS:
             groups, _left = _cover(frozenset(weeks - uncovered), free, order)
+        groups = [part for g in groups for part in occ.rule_groups(proto.id, g)]
         if uncovered:
             groups.append(set(uncovered))  # no room at all in these weeks: kept together, reported unplaced
         groups.sort(key=lambda g: (-len(g), min(g)))
@@ -328,18 +376,22 @@ def split_blocked_weeks(
         main = replace(e, weeks=frozenset(groups[0]))
         segs = [replace(e, id=new_id(), weeks=frozenset(g), label=seg_label(e.label, g)) for g in groups[1:]]
         replaced[e.id] = [main, *segs]
-        reason = REASON_ROOM_CHANGES if common else REASON_NO_COMMON_ROOM
+        ruled = len(occ.rule_groups(e.id, e.weeks)) > 1
+        reason = REASON_WEEK_RULE if ruled else REASON_ROOM_CHANGES if common else REASON_NO_COMMON_ROOM
         diags.append(
             Diagnosis(
                 [e.id],
                 ["same_room_across_weeks"],
                 f"{e.label}: "
                 + (
-                    "the free rooms differ between weeks"
+                    "a room rule applies in some of its weeks only"
+                    if ruled
+                    else "the free rooms differ between weeks"
                     if common
                     else f"no eligible room is free at day {slot.day} P{slot.start}-P{slot.end} in every week"
                 )
-                + " (blocks / locked rooms), so it is scheduled in week segments "
+                + ("" if ruled else " (blocks / locked rooms)")
+                + ", so it is scheduled in week segments "
                 + "; ".join(f"w{weeks_text(g)}" for g in groups)
                 + " at the same time, preferably in one room"
                 + (f"; no room at all in week(s) {weeks_text(uncovered)}" if uncovered else ""),
@@ -503,7 +555,7 @@ def residual_split(split: WeekSplit, assignments: Iterable[Assignment]) -> tuple
     for c in constraints:
         if c.kind == "room_closed" and c.hard:
             blocks.extend(room_closed_blocks(inp, c))
-    occ = _Occupancy(inp, blocks)
+    occ = _Occupancy(inp, blocks, constraints)
     ev_by_id = {e.id: e for e in inp.events}
     for a in placed.values():
         e = ev_by_id.get(a.event_id)
@@ -531,7 +583,7 @@ def residual_split(split: WeekSplit, assignments: Iterable[Assignment]) -> tuple
             continue
         kept = set(e.weeks)
         for r in lrooms:
-            kept &= occ.free(r, slot, e.weeks, e.id)
+            kept &= occ.free(r, slot, e.weeks, e.id, rules=False)
         moved_weeks = set(e.weeks) - kept
         if not kept or not moved_weeks:
             continue  # never free (the static checker explains it) or free all term (unplaced for another reason)
@@ -757,7 +809,7 @@ def to_original(split: WeekSplit, result: SolverResult) -> SolverResult:
         if root is None:
             continue
         if (
-            d.params.get("reason") in (REASON_ROOM_CHANGES, REASON_PREVIOUS_ROWS)
+            d.params.get("reason") in (REASON_ROOM_CHANGES, REASON_WEEK_RULE, REASON_PREVIOUS_ROWS)
             and rows_per_root.get(root, 0) <= 1
             and root in full
         ):
@@ -904,6 +956,7 @@ __all__ = [
     "REASON_PREVIOUS_ROWS",
     "REASON_RESIDUAL",
     "REASON_ROOM_CHANGES",
+    "REASON_WEEK_RULE",
     "fully_placed",
     "merge_back",
     "residual_split",
