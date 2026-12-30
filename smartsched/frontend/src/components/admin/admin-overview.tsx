@@ -200,7 +200,7 @@ export function AdminOverview() {
     );
   }
   return (
-    <div className="flex max-w-[960px] flex-col gap-8 xl:max-w-none">
+    <div className="flex max-w-[960px] flex-col gap-8">
       <PageTitle title={t("crbs.admin.title")} subtitle={t("crbs.admin.lead")} className="mb-0" />
       <div className="max-w-[960px]">
         <SetupSearch value={query} onChange={setQuery} count={matchCount} />

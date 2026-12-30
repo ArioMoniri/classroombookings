@@ -263,9 +263,9 @@
   --pad-toolbar: 6px;
   --page-gutter: clamp(16px, 2.2vw, 32px);
   /* Fluid titles, 390 → 1440 px viewport; data sizes are fixed (§6 of liquid-glass.md). */
-  --text-large-title: clamp(1.75rem, 1.611rem + 0.571vw, 2.125rem);
+  --text-large-title: min(clamp(1.75rem, 1.611rem + 0.571vw, 2.125rem), 9.8vw); /* 200 % text on a phone: "Rezervasyonlarım" still fits its line (title-1 too) */
   --text-large-title-lh: 1.18;
-  --text-title-1: clamp(1.375rem, 1.236rem + 0.571vw, 1.75rem);
+  --text-title-1: min(clamp(1.375rem, 1.236rem + 0.571vw, 1.75rem), 9.8vw);
   --text-title-1-lh: 1.21;
   --text-title-2: clamp(1.125rem, 1.032rem + 0.381vw, 1.375rem);
   --text-title-2-lh: 1.27;

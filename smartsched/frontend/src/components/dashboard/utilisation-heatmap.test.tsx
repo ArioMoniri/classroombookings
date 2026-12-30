@@ -29,7 +29,7 @@ describe("utilisation heat map cells (FLT R4 #102)", () => {
         <UtilisationHeatmap data={data} week={3} />
       </I18nProvider>,
     );
-    const cell = screen.getByRole("link", { name: "A · Pazartesi · 30%" });
+    const cell = screen.getByRole("link", { name: "A · Pazartesi · %30" });
     expect(cell).toHaveAttribute("href", "/timetable?day=1&building=A");
     expect(cell.className).toContain("h-8");
     expect(cell.className).toContain("w-10");
