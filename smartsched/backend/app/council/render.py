@@ -112,6 +112,8 @@ class Rendered:
     language: str = "und"
     language_confidence: float = 0.0
     warnings: list[str] = field(default_factory=list)
+    #: marks of cells below the headers the format's reader does not keep: "fills", "comments" (.xls / .ods)
+    lost: set[str] = field(default_factory=set)
 
     def summary(self) -> dict[str, Any]:
         return {

@@ -176,6 +176,20 @@ _r(
     "Yapay zekâ anahtarı tanımlı değil; yalnız kural tabanlı okuma",
 )
 _r(
+    r"a CSV board has no fill colours or cell comments; if yours uses them, upload the \.xlsx file",
+    "CSV çizelgesinde hücre rengi ve açıklama bulunmaz; sizinkinde varsa .xlsx dosyasını yükleyin",
+)
+_MARKS_TR = {
+    "fill colours and cell comments": "hücre renkleri ve açıklamaları",
+    "fill colours": "hücre renkleri",
+    "cell comments": "hücre açıklamaları",
+}
+_r(
+    r"the (?P<m>fill colours and cell comments|fill colours|cell comments) of this board were not read; upload it as "
+    r"\.xlsx to keep them",
+    lambda m: f"Bu çizelgenin {_MARKS_TR[m['m']]} okunmadı; korumak için .xlsx olarak yükleyin",
+)
+_r(
     r"sheet '(?P<s>.*)' is hidden in the workbook; it was read anyway",
     "'{s}' sayfası çalışma kitabında gizli; yine de okundu",
 )
