@@ -615,7 +615,7 @@ placements, the pool, teaching, bookings, unavailability).
 * **Time**: `time_limit_s` is wall time (#193). CP-SAT gets `time_limit_s / SECONDS_PER_DET` deterministic seconds, one
   worker, fixed seed, so the same input gives the same plan on any load; the wall clock stops it at
   `max(1.5 × limit, limit + 10)` only as a safety net (`stats.wall_stops` counts those calls: only then may a repeat
-  differ). The Final with 20 s: 6 to 15 s on a loaded 4-core host (110 to 167 s before). The plan is validated before
+  differ). The Final with 20 s: 6 to 21 s on a loaded 4-core host (131 to 167 s before). The plan is validated before
   it is returned; if CP-SAT finds nothing the validated start plan is used (`stats.engine`).
 * **Diagnosis** per under-staffed post: `no_candidates` (fewer eligible than required, with the reasons),
   `slot_shortage` (a set of posts at one period whose candidate union is smaller than their demand — Hall's
