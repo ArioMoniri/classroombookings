@@ -30,6 +30,8 @@ async def _exam_run(
     """One exam (a Monday, P3-P4) placed in ``rooms`` on a finished exam run."""
     async with dbmod.get_session_factory()() as s:
         by_code = {r.code: r for r in (await s.execute(select(Room))).scalars()}
+        for r in by_code.values():  # the weekly grid gives no exam capacity
+            r.exam_capacity = r.exam_capacity or 40
         ex = ExamRequest(
             term_id=term_id,
             course_code="DYZ292",
@@ -148,16 +150,15 @@ async def test_the_fix_button_never_retimes_an_exam(env):  # noqa: F811
 
 
 async def _exam_row(env, x: dict[str, int]) -> dict[str, Any]:  # noqa: F811
-    r = await env.client.get(
-        "/api/v1/classes", params={"term": env.term_id, "kind": "exams", "run": x["run"]}, headers=env.planner
-    )
+    q = {"kind": "exams", "run_id": x["run"]}
+    r = await env.client.get(f"/api/v1/terms/{env.term_id}/classes", params=q, headers=env.planner)
     assert r.status_code == 200, r.text
     return next(i for i in r.json()["items"] if i["id"] == x["ex"])
 
 
 async def _exam_checks(env, x: dict[str, int]) -> dict[str, dict[str, Any]]:  # noqa: F811
-    q = {"term": env.term_id, "kind": "exams", "run": x["run"]}
-    r = await env.client.get(f"/api/v1/classes/{x['ex']}", params=q, headers=env.planner)
+    q = {"kind": "exams", "run_id": x["run"]}
+    r = await env.client.get(f"/api/v1/terms/{env.term_id}/classes/{x['ex']}", params=q, headers=env.planner)
     assert r.status_code == 200, r.text
     return {c["key"]: c for c in r.json()["checks"]}
 
@@ -200,9 +201,10 @@ async def test_the_inspector_reads_the_rooms_an_exam_asks_for(env):  # noqa: F81
     assert checks["requested_room"]["state"] == "fail" and "A 101" in checks["requested_room"]["text"]["tr"]
     assert checks["definitive_room"]["state"] == "ok" and "A 204" in checks["definitive_room"]["text"]["tr"]
     assert "building" in checks
-    y = await _exam_run(env.term_id, ["A204"], requested_venue_text="Konferans salonu")
-    text = (await _exam_checks(env, y))["requested_room"]["text"]["tr"]
-    assert "Konferans salonu" in text and "istenmedi" not in text
+    for venue, state in (("Konferans salonu", "na"), ("Lab (A-204)", "ok"), ("A 206 veya C 403-404", "fail")):
+        y = await _exam_run(env.term_id, ["A204"], requested_venue_text=venue)
+        check = (await _exam_checks(env, y))["requested_room"]
+        assert check["state"] == state and venue in check["text"]["tr"] and "istenmedi" not in check["text"]["tr"]
 
 
 # ------------------------------------------------------------------------------------------------ ADM-006
@@ -264,7 +266,8 @@ async def test_an_exam_search_counts_the_rooms_it_leaves_out(env):  # noqa: F811
         for i, r in enumerate(rooms):
             r.exam_capacity = 0 if i % 3 == 0 else 20 if i % 3 == 1 else 80
         await s.commit()
-    body = {"date": "2026-02-18", "start": 3, "end": 4, "headcount": 60, "purpose": "exam", "limit": 200}
+    body = {"date": "2026-02-18", "start": 3, "end": 4, "headcount": 60, "purpose": "exam"}
+    body |= {"limit": 200, "include_busy": False}
     r = await env.client.post("/api/v1/rooms/find", json=body, headers=env.planner)
     assert r.status_code == 200, r.text
     shown = {x["status"] for x in r.json()["results"]}

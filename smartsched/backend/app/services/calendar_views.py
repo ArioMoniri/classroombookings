@@ -35,7 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.export_safety import safe_writer, workbook_bytes
-from app.importers.normalize import PERIODS
+from app.importers.normalize import PERIODS, parse_room_codes
 from app.importers.warning_text import classify
 from app.models import (
     Assignment,
@@ -1488,13 +1488,19 @@ def _checks(ctx: RunContext, a: Assignment) -> list[dict[str, Any]]:
             f"Requested room ({names}) {'honoured' if ok else 'not honoured'}",
         )
     elif ex is not None and (ex.requested_venue_text or "").strip() and not building:
+        # the list's own words: "A 206 veya C 403-404" names rooms the importer left as text, "Derslik" names none
         text = (ex.requested_venue_text or "").strip()
-        add(
-            "requested_room",
-            "na",
-            f"İstenen yer “{text}” kayıtlı bir derslikle eşleşmedi",
-            f"The requested place “{text}” matches no registered room",
-        )
+        named = set(parse_room_codes(re.sub(r"\b([A-Za-z])-(?=\d)", r"\1 ", text)))
+        ok = bool(named & {ctx.rooms[r].code for r in rids if r in ctx.rooms})
+        if named:
+            add(
+                "requested_room",
+                "ok" if ok else "fail",
+                f"İstenen yer “{text}”: {'verildi' if ok else 'verilemedi'}",
+                f"Requested place “{text}”: {'honoured' if ok else 'not honoured'}",
+            )
+        else:
+            add("requested_room", "na", f"İstenen yer: “{text}”", f"Requested place: “{text}”")
     else:
         add("requested_room", "na", "Belirli bir derslik istenmedi", "No specific room requested")
     if decided:
