@@ -12,7 +12,10 @@
 import { ArrowLeft, Check as CheckIcon, ChevronDown, Circle, KeyRound, Lock, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { CopyField } from "@/components/admin/integrations/copy-field";
+import { focusAfter } from "@/components/bookings/focus-after";
+import { PublicUrlField } from "@/components/settings/public-url-field";
 import { ConfirmDialog, Field, FieldRow, Loading, SelectField } from "@/components/admin/kit";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -159,7 +162,7 @@ function Wizard({ setup, onBack, headingRef, keep }: { setup: Setup; onBack: () 
         </ol>
       </nav>
       {step === "preset" ? <PresetStep p={p} onNext={() => setStep("console")} /> : null}
-      {step === "console" ? <ConsoleStep setup={setup} onNext={() => setStep("values")} /> : null}
+      {step === "console" ? <ConsoleStep setup={setup} onNext={() => setStep("values")} onStay={() => setStep("console")} /> : null}
       {step === "values" ? <ValuesStep p={p} setup={setup} onNext={() => setStep("test")} /> : null}
       {step === "test" ? <TestStep p={p} result={test} onResult={setTest} onGoto={(s) => setStep(s)} onNext={() => setStep("enable")} /> : null}
       {step === "enable" ? <EnableStep p={p} tested={tested} onDone={onBack} /> : null}
@@ -281,15 +284,23 @@ function PresetStep({ p, onNext }: { p: Provider; onNext: () => void }) {
 
 /* ---------------------------------------------------------------------------------------- step 2 */
 
-function ConsoleStep({ setup, onNext }: { setup: Setup; onNext: () => void }) {
+function ConsoleStep({ setup, onNext, onStay }: { setup: Setup; onNext: () => void; /** keep this step open: with the address saved, the first open step would be a later one */ onStay: () => void }) {
   const { t, locale } = useI18n();
   const steps = locale === "en" ? setup.steps.en : setup.steps.tr;
+  const qc = useQueryClient();
+  // #240: the address is set here, not on another page: the values appear as soon as the setup is read again
+  const saved = () => {
+    onStay();
+    toast.success(t("identity.console.publicUrlSaved"));
+    void qc.invalidateQueries({ queryKey: idpKeys.all }).then(() => focusAfter(['[data-testid="idp-console-values"] button'], 0));
+  };
   if (!setup.public_url) {
     return (
       <StepFrame title={t("identity.step.console")}>
-        <Alert tone="error" data-testid="idp-no-public-url">
+        <Alert tone="warning" data-testid="idp-no-public-url">
           {t("identity.console.noPublicUrl")}
         </Alert>
+        <PublicUrlField onSaved={saved} />
       </StepFrame>
     );
   }
@@ -588,7 +599,14 @@ function ClientCert({ p }: { p: Provider }) {
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  const make = () => save({ client_key_generate: true }, t("identity.clientCert.made"));
+  const [removing, setRemoving] = useState(false);
+  // #241: the pressed button is gone after the save: the next step's button takes the focus, not <body>
+  const make = () => save({ client_key_generate: true }, t("identity.clientCert.made"), () => focusAfter(['[data-testid="idp-client-cert-download"]'], 0));
+  const remove = () =>
+    save({ client_key_remove: true }, t("identity.clientCert.removed"), () => {
+      setRemoving(false);
+      focusAfter(['[data-testid="idp-client-cert-make"]', '[data-testid="idp-client-cert-toggle"]']);
+    });
   return (
     <div className="flex flex-col gap-3" data-testid="idp-client-cert">
       <Button type="button" variant="ghost" className="-ml-2 min-h-11 self-start" aria-expanded={open} aria-controls="idp-client-cert-body" onClick={() => setOpen((o) => !o)} data-testid="idp-client-cert-toggle">
@@ -619,7 +637,7 @@ function ClientCert({ p }: { p: Provider }) {
                     <Button variant="ghost" className="min-h-11" disabled={pending} onClick={make} data-testid="idp-client-cert-renew">
                       {t("identity.clientCert.renew")}
                     </Button>
-                    <Button variant="ghost" className="min-h-11" disabled={pending} onClick={() => save({ client_key_remove: true }, t("identity.clientCert.removed"))} data-testid="idp-client-cert-remove">
+                    <Button variant="ghost" className="min-h-11" disabled={pending} onClick={() => setRemoving(true)} data-testid="idp-client-cert-remove">
                       {t("identity.clientCert.remove")}
                     </Button>
                   </>
@@ -633,6 +651,16 @@ function ClientCert({ p }: { p: Provider }) {
             </BusyButton>
           )}
           <ErrorLine error={error} conflict={conflict} />
+          <ConfirmDialog
+            open={removing}
+            onOpenChange={setRemoving}
+            title={t("identity.clientCert.removeTitle")}
+            description={t("identity.clientCert.removeBody")}
+            confirmLabel={t("identity.clientCert.remove")}
+            destructive
+            busy={pending}
+            onConfirm={remove}
+          />
         </div>
       ) : null}
     </div>
