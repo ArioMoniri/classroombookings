@@ -124,6 +124,8 @@ export interface PlanBrief {
   params: PlanParams & Record<string, unknown>;
   error: string | null;
   created_at: string | null;
+  /** when the job began: the elapsed time counts from here, not from the queue (#193); absent on an older backend */
+  started_at?: string | null;
   finished_at: string | null;
   counts: PlanCounts;
   headline: Pair | null;
