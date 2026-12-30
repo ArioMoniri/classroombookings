@@ -119,13 +119,13 @@ KINDS: dict[str, KindInfo] = {
         ("Sınav listesi", "Exam list"),
         ("sınav listesi", "an exam list"),
         (
-            "Sınav listesi, her dersin sınav tarihini, saatini ve salon talebini gösteren tablodur. İçe aktarınca önce "
-            "bir önizleme görürsünüz; hiçbir şey 'Uygula' demeden değişmez.",
+            "Sınav listesi, her dersin sınav tarihini, saatini ve derslik talebini gösteren tablodur. İçe aktarınca "
+            "önce bir önizleme görürsünüz; hiçbir şey 'Uygula' demeden değişmez.",
             "An exam list is the table with each course's exam date, time and room request. Importing shows a preview "
             "first; nothing changes until you press Apply.",
         ),
         (
-            "Sınav tarihleri ve salon talepleri sınav dönemine eklenir",
+            "Sınav tarihleri ve derslik talepleri sınav dönemine eklenir",
             "Adds exam dates and room requests to the exam period",
         ),
     ),
@@ -166,7 +166,7 @@ KINDS: dict[str, KindInfo] = {
         ("classroombookings yedeği", "classroombookings backup"),
         ("classroombookings yedeği", "a classroombookings backup"),
         (
-            "Bu, classroombookings veritabanının bir dökümüdür. İçe aktarınca salonlar, ders saatleri, haftalar ve "
+            "Bu, classroombookings veritabanının bir dökümüdür. İçe aktarınca derslikler, ders saatleri, haftalar ve "
             "rezervasyonlar SmartSched'e taşınır.",
             "This is a dump of a classroombookings database. Importing moves its rooms, periods, weeks and bookings "
             "into SmartSched.",

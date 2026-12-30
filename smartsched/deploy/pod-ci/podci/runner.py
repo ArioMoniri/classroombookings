@@ -61,14 +61,16 @@ def _kill_group(proc: subprocess.Popen[bytes], grace: float = 30) -> None:
 APP_PROJECT = "smartsched"  # docker-compose.yml `name:` (COMPOSE_PROJECT_NAME default): the live app stack
 CI_LABEL = "smartsched-ci.run"
 CI_NAME_PREFIX = "smartsched-ci-"  # backend-lib.sh names its PostgreSQL containers smartsched-ci-pg-<run>-<gate>
+CI_NAMES = (CI_NAME_PREFIX, "podci-")  # every container name the gates give (e2e-real.sh: podci-<run>-e2e<i>-*)
 
 
-def ci_containers(filters: list[str], run: Callable[..., Any] = subprocess.run) -> list[str]:
+def ci_containers(filters: list[str], run: Callable[..., Any] = subprocess.run,
+                  wanted: Callable[[str], bool] = lambda name: True) -> list[str]:
     """Ids of pod CI containers matching any of the `docker ps` filters, NEVER a container of a compose project
     (the app stack) or one named smartsched-* (smartsched-ci-* is pod CI's own): a container inherits its image's
     labels, and the app's smartsched-backend/-frontend images can carry the images gate's `smartsched-ci.run` label
     (gracious run #150, 2026-10-20: a new worker's leftover cleanup removed the live backend and frontend right after
-    the deploy)."""
+    the deploy). `wanted` narrows the answer by the container's name."""
     ids: list[str] = []
     for flt in filters:
         try:
@@ -92,6 +94,8 @@ def ci_containers(filters: list[str], run: Callable[..., Any] = subprocess.run) 
         name = name.lstrip("/")
         if project.strip() or (name.startswith(f"{APP_PROJECT}-") and not name.startswith(CI_NAME_PREFIX)):
             continue  # the app stack (compose) is never a CI container
+        if not wanted(name):
+            continue
         if any(cid.startswith(i) or i.startswith(cid) for i in ids):
             keep.append(cid)
     return keep
@@ -122,6 +126,25 @@ def remove_run_containers(run_tag: str, run: Callable[..., Any] = subprocess.run
 def remove_all_ci_containers(run: Callable[..., Any] = subprocess.run) -> None:
     """Every pod CI container and network left by a dead worker; never the app stack (ci_containers)."""
     _remove(ci_containers([f"label={CI_LABEL}", "name=podci-"], run=run), f"label={CI_LABEL}", run)
+
+
+def remove_stale_containers(run_tag: str, run: Callable[..., Any] = subprocess.run) -> list[str]:
+    """The containers an earlier run left (a crash or a kill between two runs of one worker), removed at the start of
+    every run: only those NAMED by the gates (CI_NAMES), never this run's (`podci-<RUN_TAG>-*`,
+    `smartsched-ci-pg-<RUN_TAG>-*`) and never the app stack (ci_containers). Returns the removed ids."""
+    if not run_tag:
+        return []
+
+    def stale(name: str) -> bool:
+        return name.startswith(CI_NAMES) and f"-{run_tag}-" not in f"{name}-"
+
+    ids = ci_containers([f"name={n}" for n in CI_NAMES], run=run, wanted=stale)
+    if ids:
+        try:
+            run(["docker", "rm", "-f", *ids], capture_output=True, timeout=120)
+        except (OSError, subprocess.SubprocessError):
+            return []
+    return ids
 
 
 def run_logged(argv: list[str], log_path: Path, env: dict[str, str], cwd: Path | None, timeout: int,
@@ -384,6 +407,8 @@ class Worker:
 
     def run_one(self, run: Run) -> str:
         cfg = self.cfg
+        if stale := remove_stale_containers(f"{run.id}-{run.short}", run=self.run_cmd):
+            self.log(f"run #{run.id}: removed {len(stale)} container(s) left by an earlier run")
         disk.prune_artifacts(cfg)
         disk.ensure(cfg, self.store, lambda argv: self.run_cmd(argv, capture_output=True, timeout=900).returncode,
                     usage=self.disk_usage, log=self.log)

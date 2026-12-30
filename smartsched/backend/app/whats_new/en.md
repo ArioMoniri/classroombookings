@@ -5,6 +5,25 @@ heading per release. Each `###` heading names who the lines are for: Everyone, T
 Administrators; the last two are sent only to people with those permissions. Plain words, short lines, only what a
 person can see or do. `tr.md` has the same releases and headings in Turkish; a test compares them.
 
+## [0.8.0] 2026-12-30
+
+### Everyone
+- When a booking request is declined with another classroom suggested, one button asks for that classroom.
+- Public holidays are marked in every timetable, and nothing can be booked on them.
+- A button pressed twice counts once: one booking, one request.
+
+### Teachers
+- Classes that fall on a holiday leave My classes and your connected calendar.
+
+### Planning office
+- Upload the academic calendar and its holidays are offered one by one. Only those you accept are added.
+- The day or hour of an exam can be changed only by an administrator, with a written reason. Another classroom needs neither.
+- An imported exam timetable shows the classroom of each exam, and why an exam has none.
+
+### Administrators
+- Two departments that are the same can be merged. Courses, people and bookings move to the one you keep.
+- Before a holiday is saved, you see the bookings and requests on those days.
+
 ## [0.7.0] 2026-12-30
 
 ### Everyone

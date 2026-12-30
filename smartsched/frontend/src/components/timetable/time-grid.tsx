@@ -43,6 +43,7 @@ import type { CalBlock, CalBooking, CalEvent, CalendarModel, WeekMask } from "./
 import { meetingMask, roomCap } from "./model/index-model";
 import { nearestValidStart, snapGhost } from "./model/magnet";
 import { BareButton } from "@/components/shell/bare-button";
+import { OnGrid } from "./on-grid";
 
 export interface GridColumn {
   key: string;
@@ -845,7 +846,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
       }}
       data-testid="time-grid"
     >
-      <p id="cal-grid-help" className="sr-only">{t("calendar.lassoHint")}</p>
+      <span id="cal-grid-help" hidden>{t("calendar.lassoHint")}</span>
       <div className="relative" style={{ width: contentW, height: contentH }}>
         {/* sticky header (room or day headers): thick material, Apple "hard" edge */}
         <div className="cal-sticky sticky top-0 z-20 hairline-b" style={{ width: contentW, height: headerH }} role="row" aria-rowindex={1}>
@@ -939,9 +940,11 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
           if (col < c0 || col > c1) return null;
           const r = rectFor(col, b.sp, b.ep);
           return (
-            <div key={b.key} className="cal-block" style={{ left: r.left, top: r.top, width: r.width, height: r.height, outline: culprits.has(b.key) ? "2px solid var(--status-infeasible-solid)" : undefined }} aria-label={t("calendar.insp.blockLabel", { label: b.b.label })} role="note">
-              {b.b.label.toLocaleUpperCase(locale)}
-            </div>
+            <OnGrid key={b.key} row col={col + 2} sp={b.sp + 1} ep={b.ep + 1}>
+              <div className="cal-block" style={{ left: r.left, top: r.top, width: r.width, height: r.height, outline: culprits.has(b.key) ? "2px solid var(--status-infeasible-solid)" : undefined }} aria-label={t("calendar.insp.blockLabel", { label: b.b.label })} role="note">
+                {b.b.label.toLocaleUpperCase(locale)}
+              </div>
+            </OnGrid>
           );
         })}
         {props.bookings.map((bk) => {
@@ -949,10 +952,12 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
           if (col < c0 || col > c1) return null;
           const r = rectFor(col, bk.sp, bk.ep);
           return (
-            <div key={bk.key} className="cal-chip cal-booking" style={{ left: r.left, top: r.top, width: r.width, height: r.height, pointerEvents: "none" }} aria-label={`${t("calendar.state.booking")}: ${bk.bk.title}`} role="note">
-              <span className="cal-code truncate">{t("calendar.state.booking")}</span>
-              <span className="cal-line2 truncate">{bk.bk.title}{bk.bk.owner ? ` · ${bk.bk.owner}` : ""}</span>
-            </div>
+            <OnGrid key={bk.key} row col={col + 2} sp={bk.sp + 1} ep={bk.ep + 1}>
+              <div className="cal-chip cal-booking" style={{ left: r.left, top: r.top, width: r.width, height: r.height, pointerEvents: "none" }} aria-label={`${t("calendar.state.booking")}: ${bk.bk.title}`} role="note">
+                <span className="cal-code truncate">{t("calendar.state.booking")}</span>
+                <span className="cal-line2 truncate">{bk.bk.title}{bk.bk.owner ? ` · ${bk.bk.owner}` : ""}</span>
+              </div>
+            </OnGrid>
           );
         })}
 
@@ -976,26 +981,28 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
           const r = rectFor(ln.col, ev.sp, ev.ep, ln.lane, ln.lanes);
           const pendingHere = props.pending?.some((p) => p.ev.a.id === ev.a.id);
           return (
-            <ShakeWrap key={ev.key} active={shaking === ev.a.id || props.shakeAid === ev.a.id} reduce={reduce} left={r.left} top={r.top}>
-              <EventChip
-                ev={ev}
-                rect={{ left: 0, top: 0, width: r.width, height: r.height }}
-                lines={lines(ev.sp, ev.ep)}
-                line2={props.line2(ev)}
-                ariaLabel={props.ariaFor(ev)}
-                selected={selection.has(ev.a.id)}
-                culprit={culprits.has(ev.key)}
-                originDrag={(drag?.aids.includes(ev.a.id) ?? false) || (kbMove?.ev.a.id === ev.a.id) || pendingHere}
-                editable={!readOnly}
-                exam={model.exam}
-                past={columns[ln.col]?.closed && !model.exam && (meetingMask(model, ev) & mask) === 0}
-                compareMoved={props.movedAids?.has(ev.a.id)}
-                tabIndex={-1}
-                onPointerDown={onChipPointerDown}
-                resizable={!readOnly && selection.has(ev.a.id) && selection.size === 1 && !model.exam}
-                onResizeStart={onResizeStart}
-              />
-            </ShakeWrap>
+            <OnGrid key={ev.key} row col={ln.col + 2} sp={ev.sp + 1} ep={ev.ep + 1}>
+              <ShakeWrap active={shaking === ev.a.id || props.shakeAid === ev.a.id} reduce={reduce} left={r.left} top={r.top}>
+                <EventChip
+                  ev={ev}
+                  rect={{ left: 0, top: 0, width: r.width, height: r.height }}
+                  lines={lines(ev.sp, ev.ep)}
+                  line2={props.line2(ev)}
+                  ariaLabel={props.ariaFor(ev)}
+                  selected={selection.has(ev.a.id)}
+                  culprit={culprits.has(ev.key)}
+                  originDrag={(drag?.aids.includes(ev.a.id) ?? false) || (kbMove?.ev.a.id === ev.a.id) || pendingHere}
+                  editable={!readOnly}
+                  exam={model.exam}
+                  past={columns[ln.col]?.closed && !model.exam && (meetingMask(model, ev) & mask) === 0}
+                  compareMoved={props.movedAids?.has(ev.a.id)}
+                  tabIndex={-1}
+                  onPointerDown={onChipPointerDown}
+                  resizable={!readOnly && selection.has(ev.a.id) && selection.size === 1 && !model.exam}
+                  onResizeStart={onResizeStart}
+                />
+              </ShakeWrap>
+            </OnGrid>
           );
         })}
 
@@ -1010,39 +1017,41 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
               { left: full.left + full.width - Math.min(full.width - 8, 88) - 2, top: full.top + Math.max(2, full.height - 22), width: Math.min(full.width - 8, 88), height: 20, zIndex: 4 }
             : { left: lane.left, top: lane.top, width: lane.width, height: lane.height, zIndex: 2 };
           return (
-            <Popover key={st.key}>
-              <PopoverTrigger
-                render={
-                  <BareButton
-                    className={cn("cal-chip items-center justify-center", st.corner && "!flex-row !p-0 !px-1.5 shadow-elev-1")}
-                    data-conflict="true"
-                    data-testid="conflict-stack"
-                    style={{ ...chipVars(8), ...style }}
-                    aria-label={t("calendar.issues.conflicts", { n: st.aids.length + 1 })}
-                    onPointerDown={(e) => e.stopPropagation()}
-                  />
-                }
-              >
-                <span className="cal-code truncate">{label}</span>
-              </PopoverTrigger>
-              <PopoverContent align="start" className="w-64 gap-1 p-1.5">
-                <p className="px-1.5 pt-1 type-caption text-label-2">{t("calendar.issues.conflicts", { n: st.aids.length + 1 })}</p>
-                <ul className="grid">
-                  {st.items.map((it) => (
-                    <li key={it.aid}>
-                      <BareButton className="flex h-8 w-full items-center rounded-md px-1.5 text-left type-callout hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany([it.aid], false)}>
-                        {it.code}
+            <OnGrid key={st.key} row col={st.col + 2} sp={st.sp + 1} ep={st.ep + 1}>
+              <Popover>
+                <PopoverTrigger
+                  render={
+                    <BareButton
+                      className={cn("cal-chip items-center justify-center", st.corner && "!flex-row !p-0 !px-1.5 shadow-elev-1")}
+                      data-conflict="true"
+                      data-testid="conflict-stack"
+                      style={{ ...chipVars(8), ...style }}
+                      aria-label={t("calendar.issues.conflicts", { n: st.aids.length + 1 })}
+                      onPointerDown={(e) => e.stopPropagation()}
+                    />
+                  }
+                >
+                  <span className="cal-code truncate">{label}</span>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-64 gap-1 p-1.5">
+                  <p className="px-1.5 pt-1 type-caption text-label-2">{t("calendar.issues.conflicts", { n: st.aids.length + 1 })}</p>
+                  <ul className="grid">
+                    {st.items.map((it) => (
+                      <li key={it.aid}>
+                        <BareButton className="flex h-8 w-full items-center rounded-md px-1.5 text-left type-callout hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany([it.aid], false)}>
+                          {it.code}
+                        </BareButton>
+                      </li>
+                    ))}
+                    <li>
+                      <BareButton className="flex h-8 w-full items-center rounded-md px-1.5 text-left type-footnote font-medium text-tint-text hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany(st.aids, false)}>
+                        {locale === "tr" ? "Hepsini seç" : "Select all"}
                       </BareButton>
                     </li>
-                  ))}
-                  <li>
-                    <BareButton className="flex h-8 w-full items-center rounded-md px-1.5 text-left type-footnote font-medium text-tint-text hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany(st.aids, false)}>
-                      {locale === "tr" ? "Hepsini seç" : "Select all"}
-                    </BareButton>
-                  </li>
-                </ul>
-              </PopoverContent>
-            </Popover>
+                  </ul>
+                </PopoverContent>
+              </Popover>
+            </OnGrid>
           );
         })}
 
@@ -1126,7 +1135,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
           </motion.div>
         ) : null}
 
-        {props.emptyHint}
+        {props.emptyHint ? <OnGrid row>{props.emptyHint}</OnGrid> : null}
       </div>
     </div>
   );

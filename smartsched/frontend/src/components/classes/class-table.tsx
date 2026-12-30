@@ -582,7 +582,11 @@ function ClassTableImpl(p: ClassTableProps) {
       data-testid="classes-table"
     >
       {header}
-      {flat.length === 0 ? p.emptySlot : null}
+      {flat.length === 0 && p.emptySlot ? (
+        <div role="row">
+          <div role="gridcell" aria-colspan={cols.length}>{p.emptySlot}</div>
+        </div>
+      ) : null}
       <div style={{ height: v.getTotalSize(), width: totalW, position: "relative" }}>
         {v.getVirtualItems().map((vi) => {
           const f = flat[vi.index];
@@ -605,27 +609,29 @@ function ClassTableImpl(p: ClassTableProps) {
                 style={{ ...style, width: totalW, paddingLeft: 8 + f.depth * 16 }}
                 data-testid="classes-group"
               >
-                <BareButton
-                  aria-label={open ? t("classes.group.collapse", { name: typeof f.label === "string" ? f.label : f.field }) : t("classes.group.expand", { name: typeof f.label === "string" ? f.label : f.field })}
-                  onClick={(e) => {
-                    const next = new Set(p.collapsed);
-                    if (e.altKey) {
-                      const same = flat.filter((x) => x.type === "group" && x.depth === f.depth).map((x) => x.id);
-                      if (open) same.forEach((id) => next.add(id));
-                      else same.forEach((id) => next.delete(id));
-                    } else if (open) next.add(f.id);
-                    else next.delete(f.id);
-                    p.onCollapsed(next);
-                  }}
-                  className="rounded p-0.5 text-label-2 hover:text-label-1"
-                >
-                  <ChevronRight className={cn("size-3.5 transition-transform duration-(--dur-fast)", open && "rotate-90")} />
-                </BareButton>
-                <span className={cn("sticky left-10 flex min-w-0 items-center gap-2 truncate", f.depth === 0 ? "type-callout font-semibold" : "type-footnote font-semibold text-label-1")}>{f.label}</span>
-                <span className="sticky right-3 ml-auto shrink-0 type-footnote text-label-2 tabular-nums">
-                  {t("classes.group.aggregate", { n: agg.n, s: agg.students.toLocaleString(locale), p: agg.placedPct, i: agg.issues })}
-                </span>
-                <BareButton className="sr-only focus:not-sr-only focus:type-footnote" onClick={() => p.onSelection(new Set([...p.selection, ...f.leaves.map((x) => x.id)]))}>{t("classes.group.select")}</BareButton>
+                <div role="gridcell" aria-colspan={cols.length} className="contents">
+                  <BareButton
+                    aria-label={open ? t("classes.group.collapse", { name: typeof f.label === "string" ? f.label : f.field }) : t("classes.group.expand", { name: typeof f.label === "string" ? f.label : f.field })}
+                    onClick={(e) => {
+                      const next = new Set(p.collapsed);
+                      if (e.altKey) {
+                        const same = flat.filter((x) => x.type === "group" && x.depth === f.depth).map((x) => x.id);
+                        if (open) same.forEach((id) => next.add(id));
+                        else same.forEach((id) => next.delete(id));
+                      } else if (open) next.add(f.id);
+                      else next.delete(f.id);
+                      p.onCollapsed(next);
+                    }}
+                    className="rounded p-0.5 text-label-2 hover:text-label-1"
+                  >
+                    <ChevronRight className={cn("size-3.5 transition-transform duration-(--dur-fast)", open && "rotate-90")} />
+                  </BareButton>
+                  <span className={cn("sticky left-10 flex min-w-0 items-center gap-2 truncate", f.depth === 0 ? "type-callout font-semibold" : "type-footnote font-semibold text-label-1")}>{f.label}</span>
+                  <span className="sticky right-3 ml-auto shrink-0 type-footnote text-label-2 tabular-nums">
+                    {t("classes.group.aggregate", { n: agg.n, s: agg.students.toLocaleString(locale), p: agg.placedPct, i: agg.issues })}
+                  </span>
+                  <BareButton className="sr-only focus:not-sr-only focus:type-footnote" onClick={() => p.onSelection(new Set([...p.selection, ...f.leaves.map((x) => x.id)]))}>{t("classes.group.select")}</BareButton>
+                </div>
               </div>
             );
           }
