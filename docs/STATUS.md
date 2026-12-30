@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `84e84a0` (committed 2026-12-30 02:22 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `3c3aa77` (committed 2026-12-30 02:37 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -186,7 +186,7 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 
 <!-- AUTO:agents check=no -->
 
-656 agents in [`docs/agents/registry.json`](agents/registry.json): running 13 · finished 625 · stopped 11 · superseded 7.
+659 agents in [`docs/agents/registry.json`](agents/registry.json): running 13 · finished 628 · stopped 11 · superseded 7.
 
 | Running ledger | Agent type | Started (UTC) |
 |---|---|---|
@@ -269,7 +269,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 
 <!-- AUTO:roadmap -->
 
-[`docs/ROADMAP.md`](ROADMAP.md): **692 ticked · 198 open** checkboxes in 105 sections (72 with open items).
+[`docs/ROADMAP.md`](ROADMAP.md): **693 ticked · 197 open** checkboxes in 105 sections (72 with open items).
 
 <details><summary>Per section</summary>
 
@@ -356,7 +356,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Batch 4 finished (2026-10-16) | 5 | 2 |
 | Flow loop round 1: academician and admin reports in (2026-10-16) | 2 | 2 |
 | Round 1 integrity fixes (2026-10-16) | 10 | 2 |
-| Wave 3 enhancements (ranked, research 2026-10-17) | 13 | 13 |
+| Wave 3 enhancements (ranked, research 2026-10-17) | 14 | 12 |
 | Wave 3 — W3-SEC (2026-10-17) | 11 | 0 |
 | Wave 3b (owner request 2026-10-17 ~20:15 UTC): identity, e-mail and integration setup | 4 | 0 |
 | Wave 3 — W3-OPS (2026-10-17) | 7 | 1 |

@@ -6718,8 +6718,8 @@
       "ledger": "Roadmap lane: solver and AI chat",
       "resumed": false,
       "status": "finished",
-      "finished_at": "2026-12-26 08:35",
-      "left_off": "RM-SOLVE: PR #164 is open, head b8dba1aa is pushed, label stream/perf: https://github.com/ArioMoniri/classroombookings/pull/164 It merges without conflicts into the current base (892fdcb6; merge-tree check only, base not merged in, no tests on the merged result). No migration, no CRBS language files. Worktree removed, branch kept. **Finished ROADMAP lines: 88, 761, 74, 159, 763, 2859. Partly finis…"
+      "finished_at": "2026-12-30 02:37",
+      "left_off": "RM-SOLVE follow-up: PR #173 is ready, head 8e43fbc2, base 8ef0b605 merged in, mergeable: https://github.com/ArioMoniri/classroombookings/pull/173 The tests needed no further fix. No migration. Worktree removed, branch kept. **1. Exam dates within the limit: done.** Same instance (612 open exams, 60 s limit, one worker): - Wall time: 402 s and 452 s before; 66.5 s and 59.1 s after on the busy host,…"
     },
     {
       "id": "aa32820992981181c",
@@ -7040,6 +7040,14 @@
       "status": "finished",
       "finished_at": "2026-12-30 02:25",
       "left_off": "<summary> ## 1. Primary Request and Intent I am a sub-agent (lane **E2E-LOCAL**, slug `e2e-green`), launched by a coordinator session (\"main\"). Job: make the pod's Playwright gates **e2e-real-1/2/3 green** (this lane blocks the deploy). For each failure decide: product regression (fix the product, with a unit test), stale expectation after an intended change (update the spec, naming the PR), or en…"
+    },
+    {
+      "id": "a8b8783699c1a4868",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 02:30",
+      "left_off": "Upload files myself"
     }
   ]
 }
