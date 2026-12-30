@@ -571,7 +571,7 @@ New Phase 19 tickets proposed by the persona (report §5):
 ### Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal 2026-10-08, merged 2026-10-15; overlaps Phase 19 intake)
 
 - [ ] Optional parser adapters behind `council.render.render_file`: Docling (MIT) for complex PDF layouts and TableFormer tables, or a commercial layout API (Azure/Google/LlamaParse); off by default (heavy models / data leaves the server)
-- [ ] `.xls` / `.ods` / `.pptx` / `.html` readers (today refused with a "save as" hint)
+- [ ] `.html` tables (30 Dec: `.xls` and `.ods` are read, `app/council/formats_sheets.py`; presentations and OpenDocument text stay refused on purpose, with a "save as" hint)
 - [ ] Day-level calendar (holidays inside a week): calendar records are reported, only full-week holidays could map to `weeks.kind`
 - [x] Course entries of a *general-path* timetable board are reported as observed, not imported: link them to meeting requests as an imported snapshot run (the fast path's `import_weekly_grid` already does this for the university board) (checked in code 2026-12-25: `smartsched/backend/app/council/commit.py:662`)
 - [x] Accepted reconciler merges are applied to general-path files only; the fast-path importers keep their own normalisation (done 2026-12-30, PR #182)
@@ -733,7 +733,7 @@ Frontend follow-ups:
   - term lock in the imports; D16 at the endpoint; MAN: guard
   - M-13, KVKK counts-only, M-20 detected_kind; the D9 lexicon unified with the council
   Comparison: 0 regressions, hard 100 on all 4; Final matches 274 → 399.
-  - [x] Owner decision: exams are never moved. Exams cover any overlapped period; the half rule applies to classes only (sent to the importer). (checked in code 2026-12-25: `smartsched/backend/app/importers/normalize.py:490`)
+  - [x] Owner decision: the planner never moves exams by itself; by hand, another day or hour needs an administrator and a reason (30 Dec), and changing only the room stays free. Exams cover any overlapped period; the half rule applies to classes only (sent to the importer). (checked in code 2026-12-25: `smartsched/backend/app/importers/normalize.py:490`)
   - [x] Soft "one of these room sets" solver kind. (done 2026-12-30, PR #178: `room_sets`)
   - [x] A "Yazılım" room feature for JASP/JAMOVI. **Done** (30 Dec: "Yazılım" with JASP, JAMOVI and SPSS exists and the importer reads it).
   - [x] An "import as …" button on wrong-file errors. (checked in code 2026-12-25: `smartsched/frontend/src/components/import/import-wizard.tsx:404`)
@@ -2039,7 +2039,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
 ### Importer and comparison follow-ups finished (2026-10-16)
 
 - Done:
-  - Exams are never moved. They occupy every period their written time overlaps (`normalize.exam_periods`), and partial cover is reported as info.
+  - The planner never moves exams by itself. By hand, another day or hour needs an administrator and a reason (30 Dec); changing only the room stays free. They occupy every period their written time overlaps (`normalize.exam_periods`), and partial cover is reported as info.
   - Half-period snapping for hand-made meetings (`patterns.start_snap`), with a warning that keeps the written time.
   - The class-year merge: rows that are identical except for the year become one section. On Bahar, meetings go from 1 524 to 1 511, and one hidden cohort clash becomes visible (MBG 023 vs MBG 408).
   - The D1 guard in studio copy and presets.
@@ -2531,7 +2531,7 @@ Ledger `wave3-res-2026-10-17`. Source, evidence and scoring (value × fit × 4 �
   part done (hash-pinned SDKs: every backend dependency incl. anthropic, boto3, httpx is installed with --require-hashes in the image and pod CI (F13 above); no in-process gateway library was already true (SECURITY.md supply chain); sweep2-2026-10-18). open: SBOM in pod CI, key rotation runbook
 - [x] W3E-06 · 12.0 · W3-OPS · Built-in error tracking (`error_events`: fingerprint, release, request-id link, client-error endpoint, status workflow) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/ops.py:575`)
 - [x] W3E-07 · 12.0 · W3-OPS · Native "Operasyon" admin page (health, 5xx, p95, solver queue, backups, AI spend, open errors) + "Grafana'da aç" (done 2026-12-26, PR #165)
-- [ ] W3E-08 · 10.0 · W3-AI · Admin provider registry (Anthropic / Bedrock / Vertex / OpenAI-compatible URL), per-purpose model + fallback, test button, audited
+- [x] W3E-08 · 10.0 · W3-AI · Admin provider registry (Anthropic / Bedrock / Vertex / OpenAI-compatible URL), per-purpose model + fallback, test button, audited (checked in code 2026-12-30: `app/ai/providers/__init__.py`, routes and fallbacks per feature in `app/ai/gateway.py:147`, test button and audit in `app/api/v1/ai_admin.py`)
 - [x] W3E-09 · 10.0 · W3-AI · Per-user / per-role / org token and cost budgets: soft 80 % alert, hard 429 block, reservation then reconcile, RPM and concurrency caps (checked in code 2026-12-25: `smartsched/backend/app/services/ai_usage.py:620`)
 - [x] W3E-10 · 10.0 · W3-AI · Scope guard + spotlighting + TR/EN prompt-injection red-team suite in CI (OWASP LLM01/02/05/06/07/10) (checked in code 2026-12-25: `smartsched/backend/app/ai/guardrails.py:594`)
 - [x] W3E-11 · 10.0 · W3-OPS · Observability profile ≤ 768 MiB: Prometheus or VictoriaMetrics + Grafana + Loki or VictoriaLogs + Alloy (no Promtail, EOL 2026-03-02), internal-only, digest-pinned (checked in code 2026-12-25: `smartsched/deploy/docker-compose.yml:300`)

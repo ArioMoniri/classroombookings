@@ -675,7 +675,7 @@ Every primary action of this round runs with the 2.5 s API delay (§0.2); the ex
 |---|---|---|---|---|
 | R14-ADM-1 | exam capacity on rooms | `/admin/rooms`: sets exam capacity of **A 105** to 25 (seats 60), of **Z 999** to 20 | Saved (`room-exam-capacity`); room cards show both numbers | M-10 |
 | R14-ADM-2 | exam rooms policy | `/admin/booking-rules` exam section: exam weeks of 2026-FINAL, buffer 1 period, rooms A 105 + Z 999, slots | Saved; `exam-freed` shows what becomes free | M-04 |
-| R14-ADM-3 | exam run capacity | Studio scope **2026-FINAL** exam period: generate; read unplaced exams | Exams over exam capacity are unplaced with the reason "sınav kapasitesi"; **exams never move** afterwards (a move on an exam chip is refused) | M-07 |
+| R14-ADM-3 | exam run capacity | Studio scope **2026-FINAL** exam period: generate; read unplaced exams | Exams over exam capacity are unplaced with the reason "sınav kapasitesi"; the planner never moves an exam by itself; by hand another day or hour is refused unless an administrator forces it with a reason, and changing only its room works | M-07 |
 | R14-ADM-4 | A-08 hints | `/classes?kind=exams&q=PTL252` and `MBG224` inspector | Room hints parsed as requested rooms, not as definitive; `notes-unparsed` lists what was not understood | M-07 |
 | R14-ADM-5 | slow publish | Publish the exam run under delay; press "Yayınla" twice | One publish; busy label; second press ignored; `run-published-check` | M-05 |
 | R14-ADM-6 | BME 102 capacity | Inspector of BME 102 §1 in `B0`: 150 + 25 in A 204 | Inspector fit (`inspector-fit`) uses the **joint** total (175) against A 204's seats; or the report notes the sibling sum is missing (links to R13-ADM-3) | – |
