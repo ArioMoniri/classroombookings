@@ -1867,7 +1867,11 @@
       "role": "Rol: {role}",
       "fromRole": "rolden",
       "fromAcl": "derslik erişiminden",
-      "no": "yok"
+      "no": "yok",
+      "answer": {"yes": "Evet: {who}, {room} dersliğini doğrudan rezerve edebilir.", "approval": "Onay gerekir: {who}, {room} dersliği için talep gönderebilir; rezervasyon onaylanınca kesinleşir.", "no": "Hayır: {who}, {room} dersliğini rezerve edemez."},
+      "reason": {"role": "Rolü buna izin veriyor.", "acl": "Bu derslik için verilen erişim izin veriyor.", "rule": "“{rule}” onay kuralı geçerli.", "mode": "Bütün rezervasyonlar onaydan geçiyor.", "request": "Doğrudan rezervasyon izni yok, talep gönderme izni var.", "inactive": "Hesap etkin değil.", "view": "Bu dersliği görme izni yok.", "group": "Derslik bir gruba bağlı değil ve grupsuz derslikler gizli.", "not_bookable": "Derslik rezervasyona kapalı.", "faculty": "Derslik başka bir fakülteye ayrılmış.", "permission": "Rolünde de derslik erişiminde de rezervasyon izni yok.", "no_approver": "Onay gerekiyor ama onaylayacak kimse tanımlı değil."},
+      "noMatch": "“{q}” için etkin bir kişi bulunamadı.",
+      "details": "Bütün yetkiler"
     },
     "sessions": {
       "none": "Henüz dönem yok. Önce haftalık çizelgeyi içe aktarın ya da bir dönem oluşturun.",
@@ -3319,7 +3323,7 @@
       "freeNow": "Şu an boş: {rooms}",
       "noDiff": "Bu değişiklik için alan ayrıntısı yok.",
       "field": "Alan",
-      "f": {"id": "Kayıt no", "room_id": "Derslik", "new_room_id": "Yeni derslik", "user_id": "Kişi", "owner_user_id": "Derslik sorumlusu", "created_by": "Oluşturan", "cancelled_by": "İptal eden", "decided_by": "Karar veren", "approver_id": "Onaylayıcı", "department_id": "Bölüm", "period_id": "Ders saati", "term_id": "Dönem", "series_id": "Tekrarlayan rezervasyon", "room_group_id": "Derslik grubu", "building_id": "Bina", "schedule_id": "Ders saati düzeni", "default_schedule_id": "Varsayılan ders saati düzeni", "role_id": "Rol", "date": "Tarih", "start_period": "İlk ders saati", "end_period": "Son ders saati", "status": "Durum", "notes": "Not", "headcount": "Kişi sayısı", "cancel_reason": "İptal nedeni", "name": "Ad", "code": "Kod", "display_name": "Görünen ad", "description": "Açıklama", "capacity": "Kapasite", "exam_capacity": "Sınav kapasitesi", "is_bookable": "Rezerve edilebilir", "bookable": "Rezerve edilebilir", "location": "Konum", "tags": "Özellikler", "pos": "Sıra", "email": "E-posta", "username": "Kullanıcı adı", "firstname": "Ad", "lastname": "Soyad", "full_name": "Ad soyad", "enabled": "Etkin", "permissions": "Yetkiler", "days": "Günler", "time_start": "Başlangıç saati", "time_end": "Bitiş saati", "date_start": "Başlangıç tarihi", "date_end": "Bitiş tarihi", "start_date": "Başlangıç tarihi", "end_date": "Bitiş tarihi", "key": "Ayar", "value": "Değer", "is_selectable": "Rezervasyona açık"},
+      "f": {"id": "Kayıt no", "room_id": "Derslik", "new_room_id": "Yeni derslik", "user_id": "Kişi", "owner_user_id": "Derslik sorumlusu", "created_by": "Oluşturan", "cancelled_by": "İptal eden", "decided_by": "Karar veren", "approver_id": "Onaylayıcı", "department_id": "Bölüm", "period_id": "Ders saati", "term_id": "Dönem", "series_id": "Tekrarlayan rezervasyon", "room_group_id": "Derslik grubu", "building_id": "Bina", "schedule_id": "Ders saati düzeni", "default_schedule_id": "Varsayılan ders saati düzeni", "role_id": "Rol", "date": "Tarih", "start_period": "İlk ders saati", "end_period": "Son ders saati", "status": "Durum", "notes": "Not", "headcount": "Kişi sayısı", "cancel_reason": "İptal nedeni", "name": "Ad", "code": "Kod", "display_name": "Görünen ad", "description": "Açıklama", "capacity": "Kapasite", "exam_capacity": "Sınav kapasitesi", "is_bookable": "Rezerve edilebilir", "bookable": "Rezerve edilebilir", "location": "Konum", "tags": "Özellikler", "pos": "Sıra", "email": "E-posta", "username": "Kullanıcı adı", "firstname": "Ad", "lastname": "Soyad", "full_name": "Ad soyad", "enabled": "Etkin", "permissions": "Yetkiler", "days": "Günler", "time_start": "Başlangıç saati", "time_end": "Bitiş saati", "date_start": "Başlangıç tarihi", "date_end": "Bitiş tarihi", "start_date": "Başlangıç tarihi", "end_date": "Bitiş tarihi", "key": "Ayar", "value": "Değer", "is_selectable": "Rezervasyona açık", "account_disabled": "Hesap kapatıldı", "account_verified": "Doğrulanmış hesap", "action": "Yapılacak işlem", "active": "Etkin", "active_plan_id": "Geçerli gözetmenlik planı", "active_plan_ids": "Geçerli gözetmenlik planları", "active_run_id": "Yayımlanan çalıştırma", "actor_id": "İşlemi yapan", "ai_excluded": "Yapay zekâ isteklerinin dışında", "all": "Tümü", "allow_self_approve": "Kendi talebini onaylayabilir", "alternative": "Önerilen seçenek", "applied": "Uygulanan", "approvals": "Verilen onay sayısı", "approves_for": "Onayladığı dönem ve yerler", "archived": "Arşivlenen", "args": "Girilen değerler", "assignments": "Yerleşimler", "auth_method": "Giriş yöntemi", "auth_source": "Hesap kaynağı", "backed_up": "Yedeklenmiş", "base_run_id": "Temel çalıştırma", "booked": "Yapılan rezervasyonlar", "booking_id": "Rezervasyon no", "booking_ids": "Rezervasyonlar", "booking_periods_updated": "Güncellenen rezervasyon saatleri", "bot": "Bot adı", "broken": "Bozulan kurallar", "by": "Yapan", "calendar": "Takvim", "calendar_deleted": "Takvim silindi", "category": "Tür", "changed": "Değişenler", "changed_request_ids": "Değişen talepler", "channel": "Kanal", "checksum": "Doğrulama özeti", "claim": "Kimlik bilgisi alanı", "compare_to_run_id": "Karşılaştırılan çalıştırma", "competing_with": "Çakışan talep", "config": "Yapılandırma", "confirmed_bulk": "Toplu onaylanan", "conflicts": "Çakışmalar", "consent_id": "Rıza kaydı", "constraint_id": "Kural no", "constraint_ids": "Kurallar", "constraints": "Kurallar", "content_version": "İçerik sürümü", "count": "Sayı", "counts": "Kayıt sayıları", "course_id": "Ders", "created": "Eklenen", "created_at": "Oluşturulma zamanı", "day": "Gün", "decisions": "Kararlar", "deleted_constraint_id": "Silinen kural", "departments": "Bölümler", "details": "Ayrıntılar", "device": "Cihaz", "devices_revoked": "İptal edilen cihazlar", "diagnosis": "Tanı", "disabled": "Kapatıldı", "domain": "Alan adı", "draft_id": "Taslak", "draft_run_id": "Taslak çalıştırma", "email_at_login": "Girişteki e-posta", "emailed": "E-posta gönderildi", "enforced": "Zorunlu", "enrolment": "Öğrenci sayısı", "entity": "Kayıt", "entity_id": "Kayıt no", "entity_type": "Kayıt türü", "error": "Hata", "event": "Olay", "event_ids": "Olaylar", "exam_run_id": "Sınav çalıştırması", "expires_at": "Son geçerlilik", "expires_before_start_minutes": "Başlamadan kaç dakika önce süresi dolar", "export_scopes": "Aktarılan takvim içeriği", "ext": "Dahili telefon", "faculty_id": "Fakülte", "failed_count": "Hatalı deneme sayısı", "failures": "Tamamlanamayan adımlar", "feature_id": "Özellik", "features": "Özellikler", "feedback": "Geri bildirimler", "feedback_id": "Geri bildirim no", "fields": "Alanlar", "filename": "Dosya adı", "files": "Dosyalar", "filterable": "Filtrede kullanılabilir", "force_change": "Parola değişikliği istenir", "force_password_reset": "İlk girişte parola değiştirilir", "forced": "Çakışmaya rağmen uygulandı", "group_id": "Grup", "hard_score": "Katı kural puanı", "hardness": "Kural katılığı", "held_until": "Yer tutma sonu", "hint": "Tanımlayıcı ipucu", "hold_minutes": "Yer tutma süresi (dakika)", "host": "Sunucu", "icon": "Simge", "identity_check": "Kimlik doğrulaması", "ids": "Kayıtlar", "instructor_id": "Öğretim elemanı", "instructor_ids": "Öğretim elemanları", "intake_enabled": "Belge okuma açık", "invite_id": "Davet", "invocation_id": "Yardımcı işlemi no", "is_active": "Etkin", "is_secret": "Gizli değer", "item": "Madde", "joint_with": "Birlikte verilen ders", "keep_passkeys": "Geçiş anahtarları korundu", "keys_set": "Kayıtlı anahtarlar", "kind": "Tür", "label": "Etiket", "language": "Dil", "lead_time_workdays": "Önceden istenmeli (iş günü)", "legacy_crbs_id": "Eski sistem kayıt no", "legacy_crbs_room_id": "Eski sistem derslik no", "legacy_crbs_session_id": "Eski sistem dönem no", "legacy_crbs_user_id": "Eski sistem kullanıcı no", "legal_basis": "Hukuki dayanak", "legal_hold": "Yasal saklama", "legal_hold_reason": "Yasal saklama gerekçesi", "live_run_id": "Yayındaki çalıştırma", "locale": "Dil", "locked": "Kilitli", "logged_in": "Oturum açık", "mapped_role": "Eşlenen rol", "max_active_bookings": "En çok etkin rezervasyon", "message": "İleti", "messages": "İletiler", "method": "Yöntem", "mfa_lock_cleared": "Doğrulama kilidi kaldırıldı", "minutes": "Dakika", "missing": "Eksikler", "mode": "Yöntem", "model": "Model", "models": "Modeller", "nightly_refresh": "Gece güncellemesi", "not_booked": "Yapılamayan rezervasyonlar", "note": "Not", "observations": "Gözlemler", "ok": "Başarılı", "on_behalf_of": "Adına yapılan kişi", "option": "Seçenek", "options": "Seçenekler", "others": "Diğerleri", "override": "Elle verilen karar", "owned_calendar": "SmartSched takvimi", "params": "Ayrıntılı değerler", "parent_plan_id": "Önceki plan", "password_change": "Parola değişikliği", "password_hash": "Parola", "periods": "Ders saatleri", "periods_json": "Dönem ders saatleri", "plan_id": "Gözetmenlik planı", "policy": "Politika", "preview_of": "Önizlenen içe aktarma", "priority": "Öncelik", "program_audit_id": "Program denetim kaydı", "program_id": "Program", "provider": "Sağlayıcı", "public": "Herkese açık", "radius": "Arama genişliği", "re_solve": "Yeniden çözüldü", "reason": "Gerekçe", "reason_code": "Gerekçe türü", "refused": "Reddedilen", "refused_dates": "Reddedilen günler", "remaining": "Kalan", "removed": "Kaldırılan", "request": "Talep", "request_ids": "Talepler", "require_idp_mfa": "Sağlayıcıda ikinci adım istenir", "restored": "Geri getirilen", "restored_from": "Alındığı sürüm", "result": "Sonuç", "retain_days": "Saklama süresi (gün)", "review": "İnceleme", "revoke": "Erişim iptali", "role": "Rol", "room": "Derslik", "room_ids": "Derslikler", "rotated": "Yenilendi", "rows": "Satırlar", "rows_imported": "İçe aktarılan satır", "rule": "Kural", "rule_id": "Onay kuralı", "rules": "Kurallar", "run_id": "Çalıştırma", "scenario": "Senaryo", "scope": "Kapsam", "scope_id": "Kapsam no", "scope_kind": "Kapsam türü", "secret": "Gizli anahtar", "section_id": "Şube", "sections": "Bölümler", "self_service": "Kişinin kendisi istedi", "server_kind": "Sunucu türü", "session_id": "Oturum", "sessions_epoch": "Oturum yenileme sayacı", "sessions_revoked": "Kapatılan oturumlar", "setup": "Kurulum", "sha12": "Dosya özeti", "show_bookings": "Rezervasyonlar gösterilir", "signed": "Onaylandı", "size": "Boyut", "solver_tag": "Programlama etiketi", "source": "Kaynak", "state": "Durum", "step": "Onay adımı", "steps": "Onay adımları", "stored": "Saklanan", "subject": "Kişi", "submission": "Gönderim", "suggestion": "Öneri", "tag": "Derslik özelliği", "term_code": "Dönem kodu", "theme": "Görünüm", "threads": "Konuşmalar", "to": "Yeni değer", "to_domain": "Alıcı alan adı", "transfer": "Yurt dışına aktarım", "trusted_devices": "Güvenilir cihazlar", "type": "Tür", "undo_of": "Geri alınan işlem", "undo_until": "Geri alma son günü", "unit": "Birim", "until": "Bitiş", "updated": "Güncellenen", "vapid_public_key": "Bildirim açık anahtarı", "verified_only": "Yalnızca doğrulanmış hesaplar", "version": "Sürüm", "via": "Yapıldığı yer", "vision_enabled": "Görüntü okuma açık", "warnings_count": "Uyarı sayısı", "webhook_set": "Bağlantı adresi kuruldu", "week_count": "Hafta sayısı", "weeks": "Haftalar", "weight": "Ağırlık", "wish": "Tercih", "write_through": "Kaynağa da yazıldı"},
       "before": "Önce",
       "after": "Sonra",
       "yes": "evet",
@@ -3358,7 +3362,9 @@
         "helper_action": "Yardımcı işlemi",
         "helper_thread": "Yardımcı sohbeti"
       },
-      "helper": {"why": {"bad_token": "geçersiz onay", "other_user": "başka bir hesabın onayı", "already_done": "zaten yapılmış", "expired": "süresi dolmuş", "not_allowed": "bu hesapta yok"}, "action": {"create_booking": "Rezervasyon", "cancel_my_booking": "Rezervasyon iptali", "withdraw_my_request": "Talep geri çekme", "decide_approval": "Talep kararı", "undo_last_helper_action": "Geri alma", "remember_note": "Not"}}
+      "helper": {"why": {"bad_token": "geçersiz onay", "other_user": "başka bir hesabın onayı", "already_done": "zaten yapılmış", "expired": "süresi dolmuş", "not_allowed": "bu hesapta yok"}, "action": {"create_booking": "Rezervasyon", "cancel_my_booking": "Rezervasyon iptali", "withdraw_my_request": "Talep geri çekme", "decide_approval": "Talep kararı", "undo_last_helper_action": "Geri alma", "remember_note": "Not"}},
+      "code": "İşlem kodu",
+      "erasedPerson": "Silinmiş kullanıcı"
     },
     "sync": {
       "resetDone": "Yeni bağlantılar oluşturuldu; eski abonelikler artık güncellenmez."
@@ -5147,8 +5153,32 @@
         "learning": "öğrenilen tercih silindi",
         "audit_pseudonymised": "denetim kaydı takma adla saklandı",
         "audit_account_rows": "hesap denetim kaydı temizlendi",
-        "audit_booking_rows": "rezervasyon denetim kaydı temizlendi"
-      }
+        "audit_booking_rows": "rezervasyon denetim kaydı temizlendi",
+        "known_devices": "tanınan cihaz kaydı silindi",
+        "channel_deliveries": "kanal gönderim kaydı silindi",
+        "channel_link_codes": "kanal bağlama kodu silindi",
+        "sso_invites": "davet silindi",
+        "sso_auth_states": "yarım kalan kurumsal giriş silindi",
+        "oauth_states": "yarım kalan takvim bağlantısı silindi",
+        "password_reset_tokens": "parola sıfırlama kodu silindi",
+        "multi_bookings": "derslik seçimi silindi",
+        "booking_waits": "bekleme kaydı silindi",
+        "settings": "kişisel ayar silindi",
+        "notice_acks": "aydınlatma metni onayı silindi",
+        "user_departments": "bölüm üyeliği silindi",
+        "approver_scopes": "onaycı yetkisi silindi",
+        "user_constraints": "kişiye özel rezervasyon sınırı silindi",
+        "room_acl": "derslik erişim kuralı silindi",
+        "welcome_progress": "karşılama rehberi kaydı silindi",
+        "helper": "yardımcı notu, konuşması ve işlem kaydı silindi",
+        "helper_file_stages": "yardımcıda bekleyen dosya silindi",
+        "sign_in_security": "giriş güvenliği kaydı silindi",
+        "profile_photo": "profil fotoğrafı silindi",
+        "learning_user": "hesaba bağlı öğrenme gözlemi silindi",
+        "other": "başka kayıt işlendi"
+      },
+      "typeWord": "Onaylamak için SİL (ya da ERASE) yazın",
+      "wrongWord": "Yazılan kelime eşleşmiyor."
     },
     "retention": {
       "lead": "Her kayıt türünün ne kadar saklandığı. Her kural kapalı başlar: süreyi KVKK sorumlunuzla belirleyip açana kadar hiçbir şey silinmez. Günlük iş açık kuralları uygular.",
@@ -5180,7 +5210,24 @@
       "runTitle": "Saklama kuralları şimdi uygulansın mı?",
       "runBody": "Açık ve yasal saklamada olmayan her kural için süresini aşan kayıtlar şimdi silinir ya da anonimleştirilir. Geri alınamaz.",
       "runConfirm": "Şimdi uygula",
-      "ran": "Saklama kuralları uygulandı"
+      "ran": "Saklama kuralları uygulandı",
+      "record": {"audit_events": "denetim kaydı", "inapp_notifications": "bildirim", "notification_deliveries": "bildirim teslim kaydı", "notification_outbox": "e-posta", "channel_deliveries": "kanal gönderim kaydı", "bookings": "rezervasyon", "booking_series": "rezervasyon serisi", "demand_events": "arama ve talep sayımı (kişi bilgisi yok)", "helper_notes": "yardımcı notu", "helper_threads": "yardımcı konuşması", "helper_events_anonymised": "yardımcı kullanım kaydı (kişi ve not silinir)", "other": "başka kayıt"},
+      "counting": "Kayıtlar sayılıyor…",
+      "countFailed": "Kayıtlar sayılamadı; hiçbir şey silinmedi.",
+      "recount": "Yeniden say",
+      "runLead": "Aşağıdaki kayıtlar şimdi silinir ya da anonimleştirilir. Geri alınamaz.",
+      "nothingTitle": "Silinecek kayıt yok",
+      "nothing": "Açık kuralların hiçbirinde süresini aşan kayıt yok. Hiçbir şey silinmedi.",
+      "ruleOlder": "{days} günden eski",
+      "stateOff": "Kural kapalı, dokunulmaz",
+      "stateHeld": "Yasal saklama, dokunulmaz",
+      "automatic": "Kendi süresi olan kayıtlar",
+      "automaticHint": "Kural gerektirmez; günlük iş bunları zaten siler.",
+      "runN": "{n, plural, one {# kaydı uygula} other {# kaydı uygula}}",
+      "ranN": "Saklama kuralları uygulandı: {n} kayıt",
+      "changed": "Kayıt sayısı bu arada değişti, hiçbir şey silinmedi. Yeni sayılara bakıp yeniden onaylayın.",
+      "willDelete": "silinir",
+      "willAnonymise": "anonimleştirilir"
     },
     "notice": {
       "lead": "Kurumunuzun aydınlatma metnini KVKK sorumlunuzla birlikte yazın; SmartSched hazır metin içermez. Yayımlanan bir sürüm değiştirilmez: her değişiklik yeni bir sürümdür ve her kullanıcı bir sonraki girişinde onu okur.",
@@ -5232,7 +5279,10 @@
       "days": "{n} gün, sonra {action}",
       "retentionOff": "Saklama kuralı kapalı",
       "held": "Yasal saklama",
-      "generated": "{date} tarihinde sayıldı"
+      "generated": "{date} tarihinde sayıldı",
+      "confirm": "KVKK sorumlusu onaylamalı",
+      "basisOpen": "Henüz belirlenmedi",
+      "confirmLead": "{n, plural, one {# satırın} other {# satırın}} hukuki dayanağı ve süresi henüz belirlenmedi: KVKK sorumlusu onaylamalı."
     }
   },
   "calendarPush": {
@@ -6245,7 +6295,8 @@
       "copiedAll": "Tüm değerler kopyalandı",
       "sendIt": "Bu adımları BT'ye gönder",
       "mailSubject": "SmartSched: {name} kurulum değerleri",
-      "downloadMetadata": "SP meta verisini indir (.xml)"
+      "downloadMetadata": "SP meta verisini indir (.xml)",
+      "publicUrlSaved": "Genel adres kaydedildi; sağlayıcıya verilecek adresler hazır"
     },
     "saml": {
       "advanced": "Gelişmiş",
@@ -6433,7 +6484,7 @@
       "errorInviteProvider": "Bu davet başka bir giriş yöntemi için. Davet e-postasındaki düğmeyi kullanın.",
       "localInviteTitle": "Davetinizi kabul edin"
     },
-    "clientCert": {"toggle": "Gizli anahtar yerine sertifika", "lead": "SmartSched bir sertifika oluşturur; özel anahtar sunucuda kalır. Sertifikayı indirip Entra'da uygulamanızın \"Certificates & secrets\" bölümüne yükleyin, sonra kullanmaya başlayın. O zamana kadar gizli anahtar geçerlidir.", "make": "Sertifika oluştur", "made": "Sertifika oluşturuldu. Şimdi indirip Entra'ya yükleyin.", "download": "Sertifikayı indir", "use": "Girişte bu sertifikayı kullan", "used": "Girişler artık sertifikayı kullanıyor", "unused": "Girişler yeniden gizli anahtarı kullanıyor", "renew": "Yenisini oluştur", "remove": "Kaldır", "removed": "Sertifika kaldırıldı", "locked": "Yenilemek ya da kaldırmak için önce gizli anahtara dönün."}
+    "clientCert": {"toggle": "Gizli anahtar yerine sertifika", "lead": "SmartSched bir sertifika oluşturur; özel anahtar sunucuda kalır. Sertifikayı indirip Entra'da uygulamanızın \"Certificates & secrets\" bölümüne yükleyin, sonra kullanmaya başlayın. O zamana kadar gizli anahtar geçerlidir.", "make": "Sertifika oluştur", "made": "Sertifika oluşturuldu. Şimdi indirip Entra'ya yükleyin.", "download": "Sertifikayı indir", "use": "Girişte bu sertifikayı kullan", "used": "Girişler artık sertifikayı kullanıyor", "unused": "Girişler yeniden gizli anahtarı kullanıyor", "renew": "Yenisini oluştur", "remove": "Kaldır", "removed": "Sertifika kaldırıldı", "locked": "Yenilemek ya da kaldırmak için önce gizli anahtara dönün.", "removeTitle": "Sertifika kaldırılsın mı?", "removeBody": "Özel anahtar sunucudan silinir ve geri getirilemez. Entra'ya yüklediğiniz sertifika artık kullanılamaz; yeniden kullanmak için yenisini oluşturup yüklemeniz gerekir."}
   },
   "email": {
     "panel": {"setup": "Kurulum", "templates": "Şablonlar", "outbox": "Giden kutusu", "tabs": "E-posta ayarları bölümleri"},

@@ -111,7 +111,10 @@
     },
     "audit": {
       "f": {
-        "days": "Dyddiau"
+        "days": "Dyddiau",
+        "day": "Dydd",
+        "minutes": "Munudau",
+        "weeks": "Wythnosau"
       }
     }
   },

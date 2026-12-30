@@ -43,9 +43,13 @@ from app.schemas.crbs import (
     TimetableWeekOut,
     TimetableWeekUpdate,
 )
+from app.services import approvals as approvals_svc
+from app.services import bookings as bsvc
+from app.services import room_faculty
 from app.services.bookings_calendar import current_term_ids, date_infos, fgcol, grid_span, parse_clock, term_info
 from app.services.bookings_notify import deliver
-from app.services.bookings_perms import BOOKING_SCOPE_GROUPS, load_access
+from app.services.bookings_perms import BOOKING_SCOPE_GROUPS, Access, load_access, role_label
+from app.services.terms import load_current_term
 
 router = APIRouter(prefix="/booking-admin", tags=["booking-admin"])
 SessionsAdmin = Annotated[User, Depends(require_permission("setup.sessions"))]
@@ -479,9 +483,41 @@ async def delete_week(wid: int, db: DB, _: WeeksAdmin) -> None:
 # --- access checker -----------------------------------------------------------------------------------
 
 
+async def _verdict(db: DB, user: User, acc: Access, room: Room) -> dict[str, Any]:
+    """Can this person book this room once, now? The same checks a booking makes, in its order (#239):
+    ``{answer: yes | approval | no, reason, rule}``. ``reason``: ``role`` / ``acl`` (yes); ``rule`` (its name in
+    ``rule``) / ``mode`` (every booking is approved) / ``request`` (may only ask) for approval; ``inactive``, ``view``,
+    ``group``, ``not_bookable``, ``faculty``, ``permission``, ``no_approver`` for no."""
+
+    def answer(a: str, reason: str, rule: str | None = None) -> dict[str, Any]:
+        return {"answer": a, "reason": reason, "rule": rule}
+
+    if not user.is_active:
+        return answer("no", "inactive")
+    if not acc.can_view_room(room):
+        return answer("no", "view")
+    if room.room_group_id is None and await bsvc.ungrouped_rooms_hidden(db):
+        return answer("no", "group")
+    if not room.is_bookable:
+        return answer("no", "not_bookable")
+    if await room_faculty.refusal(db, acc, room) is not None:
+        return answer("no", "faculty")
+    term = await load_current_term(db, await bsvc.today(db))
+    try:
+        need = await approvals_svc.need_for(db, acc, room, "book_single", term.id if term else None)
+    except bsvc.BookingError as exc:
+        return answer("no", "no_approver" if exc.code == "no_approver" else "permission")
+    if need is None:
+        return answer("yes", "acl" if "book_single.create" not in acc.perms else "role")
+    if need.rule is not None:
+        return answer("approval", "rule", need.rule.name)
+    return answer("approval", "mode" if need.snapshot.get("source") == "approval_mode" else "request")
+
+
 @router.get("/access-check")
 async def access_check(user_id: int, room_id: int, db: DB, _: CheckerUser) -> dict[str, Any]:
-    """``Access_checker::get_unified_permissions``: booking permissions of a user in a room, by source."""
+    """``Access_checker::get_unified_permissions``: booking permissions of a user in a room, by source, and the answer
+    in one line (``verdict``, :func:`_verdict`)."""
     user = await db.get(User, user_id)
     room = await db.get(Room, room_id)
     if user is None or room is None:
@@ -497,6 +533,8 @@ async def access_check(user_id: int, room_id: int, db: DB, _: CheckerUser) -> di
         "user_id": user.id,
         "room_id": room.id,
         "role": acc.role.name if acc.role else None,
+        "role_label": role_label(acc.role),
+        "verdict": await _verdict(db, user, acc, room),
         "from_role": sorted(x for x in acc.perms if x in names),
         "from_acl": sorted(from_acl),
         "effective": effective,

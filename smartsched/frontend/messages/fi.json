@@ -111,7 +111,10 @@
     },
     "audit": {
       "f": {
-        "days": "päivät"
+        "days": "päivät",
+        "day": "päivää",
+        "minutes": "minuutit",
+        "weeks": "viikot"
       }
     }
   },

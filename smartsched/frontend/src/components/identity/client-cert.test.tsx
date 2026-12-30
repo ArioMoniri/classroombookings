@@ -1,6 +1,6 @@
 /** Entra: "Gizli anahtar yerine sertifika" in the wizard's values step. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { missingFields } from "./providers-model";
@@ -53,6 +53,10 @@ function entra(over: Record<string, unknown> = {}) {
   };
 }
 
+const panel = { url: PANEL as string | null };
+const client = { client_id: "", client_secret: null, redirect_uri: "", configured: false };
+const calendarSettings = () => ({ calendar_sync_enabled: false, calendar_sync_signoff: null, webhooks_enabled: false, public_url: panel.url, public_url_source: panel.url ? "setting" : null, feed_past_days: 90, feed_cancelled_grace_days: 14, google: client, microsoft: { ...client, tenant: "organizations" } });
+
 function open(first: Record<string, unknown>) {
   let current = entra(first);
   const puts: Record<string, unknown>[] = [];
@@ -63,9 +67,15 @@ function open(first: Record<string, unknown>) {
       const sent = JSON.parse(String(init.body)) as Record<string, unknown>;
       puts.push(sent);
       if (sent.client_key_generate) current = entra({ ...current, client_certificate: CERT, version: "v2" });
+      if (sent.client_key_remove) current = entra({ ...current, client_certificate: null, version: "v4" });
+      if (url.includes("/calendar/admin/settings")) {
+        panel.url = String(sent.public_url);
+        return new Response(JSON.stringify(calendarSettings()), { status: 200, headers: { "content-type": "application/json" } });
+      }
       if (sent.client_auth) current = entra({ ...current, client_auth: sent.client_auth, version: "v3" });
       body = current;
-    } else if (url.includes("/setup")) body = { provider: current, public_url: PANEL, public_url_secure: true, issuer_hint: null, console: [], steps: { tr: [], en: [] } };
+    } else if (url.includes("/setup")) body = { provider: current, public_url: panel.url, public_url_secure: true, issuer_hint: null, console: panel.url ? [{ key: "redirect_uri", label_tr: "Yönlendirme adresi", label_en: "Redirect URI", value: `${panel.url}/api/v1/auth/sso/entra/callback` }] : [], steps: { tr: [], en: [] } };
+    else if (url.includes("/calendar/admin/settings")) body = calendarSettings();
     else return new Response("{}", { status: 404 });
     return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
   });
@@ -81,6 +91,7 @@ function open(first: Record<string, unknown>) {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  panel.url = PANEL;
 });
 
 describe("Entra client certificate", () => {
@@ -100,6 +111,36 @@ describe("Entra client certificate", () => {
     fireEvent.click(use);
     await waitFor(() => expect(screen.getByTestId("idp-client-cert-use")).toBeChecked());
     expect(puts[1]).toMatchObject({ client_auth: "certificate" });
+  });
+
+  it("#241: the focus stays in the card after making and after removing, and removing asks first", async () => {
+    const puts = open({});
+    fireEvent.click(await screen.findByTestId("idp-step-values"));
+    fireEvent.click(await screen.findByTestId("idp-client-cert-toggle"));
+    fireEvent.click(await screen.findByTestId("idp-client-cert-make"));
+    await waitFor(() => expect(screen.getByTestId("idp-client-cert-download")).toHaveFocus());
+    fireEvent.click(screen.getByTestId("idp-client-cert-remove"));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Sertifika kaldırılsın mı?");
+    expect(puts).toHaveLength(1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kaldır" }));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(puts[1]).toMatchObject({ client_key_remove: true });
+    await waitFor(() => expect(document.activeElement?.getAttribute("data-testid")).toMatch(/^idp-client-cert-(make|toggle)$/), { timeout: 3000 });
+  });
+
+  it("#240: step 2 without a public address asks for it there and goes on with the values", async () => {
+    panel.url = null;
+    const puts = open({});
+    fireEvent.click(await screen.findByTestId("idp-step-console"));
+    expect(await screen.findByTestId("idp-no-public-url")).toHaveTextContent("Önce panelin genel adresini ayarlayın");
+    const field = await screen.findByTestId("calendar-push-public-url");
+    fireEvent.change(field, { target: { value: PANEL } });
+    fireEvent.submit(field.closest("form")!);
+    expect(await screen.findByTestId("idp-console-next")).toBeInTheDocument();
+    expect(puts[0]).toEqual({ public_url: PANEL });
+    expect(screen.getByTestId("idp-console-values")).toHaveTextContent("Yönlendirme adresi");
+    expect(screen.getByTestId("idp-copy-redirect_uri-copy")).toHaveFocus();
   });
 
   it("a certificate that sign-ins use can be neither renewed nor removed", async () => {

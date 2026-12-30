@@ -111,7 +111,10 @@
     },
     "audit": {
       "f": {
-        "days": "Giorni"
+        "days": "Giorni",
+        "day": "Giorno",
+        "minutes": "Minuti",
+        "weeks": "Settimane"
       }
     }
   },
