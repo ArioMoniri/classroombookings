@@ -6,7 +6,7 @@ import { useAppearancePreferences } from "@/components/ui/appearance-preferences
 import { KeyboardClearance } from "@/components/ui/keyboard-clearance";
 import { AlertTriangle } from "lucide-react";
 import { useOrgPublic } from "@/lib/api/crbs";
-import { NoAccess } from "@/components/admin/kit";
+import { NoAccess } from "@/components/common/no-access";
 import { hasPermission, useMeFull } from "@/lib/api/shell-extra";
 import { useI18n } from "@/lib/i18n/provider";
 import { useHydrated } from "@/lib/use-hydrated";

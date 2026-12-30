@@ -203,3 +203,17 @@ describe("W3E-17: single dates of a series", () => {
     expect(state.decided[0]!.body).toMatchObject({ decision: "approve", instances: ["2027-02-04", "2027-02-11"] });
   });
 });
+
+describe("R17 NAI-004: a submission that was withdrawn", () => {
+  it("asks for no decision", async () => {
+    const plain = { ...request5 };
+    Object.assign(request5, { status: "WITHDRAWN", group_id: 9 });
+    state.rows = [request5, { ...request5, id: 6 }];
+    renderView();
+    const bar = await screen.findByTestId("approval-group-bar");
+    expect(bar).toHaveTextContent("Tek talep: 2 ders saati.");
+    expect(bar).not.toHaveTextContent("karara bağlayın");
+    delete (request5 as { group_id?: number }).group_id;
+    Object.assign(request5, plain);
+  });
+});

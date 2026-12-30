@@ -437,11 +437,11 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
                     <TableRow key={r.field} data-changed={r.changed || undefined}>
                       {/* BUG-02: the field's label ("Derslik"), and names for the ids this viewer may see (e.refs) */}
                       <TableCell className="pl-3 type-footnote text-label-2">{fieldLabel(r.field, t)}</TableCell>
-                      <TableCell className={cn("max-w-64 truncate type-footnote", r.changed ? "text-status-infeasible-fg line-through decoration-1" : "text-label-2")} title={diffValueText(r.field, r.before, e.refs, words)}>
-                        {diffValueText(r.field, r.before, e.refs, words)}
+                      <TableCell className={cn("max-w-64 truncate type-footnote", r.changed ? "text-status-infeasible-fg line-through decoration-1" : "text-label-2")} title={diffValueText(r.field, r.before, e.refs, words, fmt)}>
+                        {diffValueText(r.field, r.before, e.refs, words, fmt)}
                       </TableCell>
-                      <TableCell className={cn("max-w-64 truncate pr-3 type-footnote", r.changed ? "font-medium text-status-feasible-fg" : "text-label-2")} title={diffValueText(r.field, r.after, e.refs, words)}>
-                        {diffValueText(r.field, r.after, e.refs, words)}
+                      <TableCell className={cn("max-w-64 truncate pr-3 type-footnote", r.changed ? "font-medium text-status-feasible-fg" : "text-label-2")} title={diffValueText(r.field, r.after, e.refs, words, fmt)}>
+                        {diffValueText(r.field, r.after, e.refs, words, fmt)}
                       </TableCell>
                     </TableRow>
                   ))}

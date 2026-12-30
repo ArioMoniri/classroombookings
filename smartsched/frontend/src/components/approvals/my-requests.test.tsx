@@ -231,3 +231,19 @@ describe("#332 (FL-R16-NAI-001): a booking cancelled after its approval", () => 
     expect(row).toHaveTextContent("Onaylandı");
   });
 });
+
+describe("R17 NAI-002: the person's own note", () => {
+  it("is in the opened request while it waits, once for a submission of several periods", async () => {
+    const noted = (p: number) => ({ ...booking("2026-02-19", p), notes: "Projeksiyon gerekli" });
+    state.query = "";
+    state.rows = [req(1, "PENDING", { bookings: [noted(3)] }), req(2, "PENDING", { group_id: 4, bookings: [noted(5)] }), req(3, "PENDING", { group_id: 4, bookings: [noted(6)] })];
+    renderMine();
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("my-request-1"));
+    expect(await screen.findByTestId("my-request-note")).toHaveTextContent("Projeksiyon gerekli");
+    await user.click(screen.getByTestId("my-request-1"));
+    await waitFor(() => expect(screen.queryByTestId("my-request-note")).toBeNull());
+    await user.click(document.querySelector<HTMLElement>('[data-group-id="4"] [aria-expanded]')!);
+    expect(await screen.findAllByText("Projeksiyon gerekli")).toHaveLength(1);
+  });
+});

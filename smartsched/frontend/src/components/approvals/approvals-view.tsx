@@ -29,7 +29,8 @@ import { KbdHint } from "@/components/ui/kbd-hint";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { Alert, Loading, NoAccess, PageTitle } from "@/components/admin/kit";
+import { Alert, Loading, PageTitle } from "@/components/admin/kit";
+import { NoAccess } from "@/components/common/no-access";
 import { useBookingFormat, useProfileLanguage } from "@/components/bookings/use-booking-format";
 import { formatPattern } from "@/components/bookings/date-format";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
@@ -450,6 +451,8 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
   if (!r) return <Alert tone="error" className="m-5">{req.error ? errorText(wave1Error(req.error), locale) : t("crbs.errors.not_found")}</Alert>;
   const { dates, first } = requestSlots(r);
   const head = first?.headcount;
+  // R17 NAI-004: a submission that was withdrawn or decided has nothing left to decide
+  const groupLine = t(openSiblings.length ? "wave1.approvals.groupTitle" : "wave1.approvals.groupTitleClosed", { n: siblings.length });
   // the whole-submission actions: in the group bar on desktop, in the sticky footer on phones (T-R2-12, R2-S-05:
   // the primary "N saatin hepsini onayla" sat at y 318 inside the scrolling body, outside MOBILE.md M-05's bottom 40 %)
   const groupActions = (
@@ -477,8 +480,8 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
       </SheetHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-4">
         {siblings.length ? (
-          <section aria-label={t("wave1.approvals.groupTitle", { n: siblings.length })} className="flex flex-col gap-2 rounded-xl bg-fill-3 p-3" data-testid="approval-group-bar">
-            <p className="type-footnote text-label-2">{t("wave1.approvals.groupTitle", { n: siblings.length })}</p>
+          <section aria-label={groupLine} className="flex flex-col gap-2 rounded-xl bg-fill-3 p-3" data-testid="approval-group-bar">
+            <p className="type-footnote text-label-2">{groupLine}</p>
             <div className="flex flex-wrap gap-1.5">
               {siblings.map((s) => {
                 const sb = s.bookings[0];

@@ -1401,7 +1401,7 @@ async def withdraw(session: AsyncSession, access: Access, request_id: int) -> Ap
         raise _err(
             409,
             "not_pending",
-            f"the request is {STATUS_EN.get(req.status, req.status.lower())}",
+            f"The request is {STATUS_EN.get(req.status, req.status.lower())}; it cannot be withdrawn.",
             f"Bu talep {STATUS_TR.get(req.status, req.status.lower())}; geri çekilemez.",
         )
     rows = await bookings_of(session, req)
@@ -1434,7 +1434,7 @@ async def withdraw_group(session: AsyncSession, access: Access, group_id: int) -
         raise _err(
             409,
             "not_pending",
-            "no open request is left in this submission",
+            "No open request is left in this submission.",
             "Bu gönderimde açık talep kalmadı; geri çekilecek bir şey yok.",
         )
     room = await session.get(Room, open_[0].room_id)
@@ -1512,7 +1512,7 @@ async def decide(
         raise _err(
             409,
             "not_pending",
-            f"the request is already {STATUS_EN.get(req.status, req.status.lower())}",
+            f"The request is already {STATUS_EN.get(req.status, req.status.lower())}.",
             f"Bu talep zaten {STATUS_TR.get(req.status, req.status.lower())}.",
         )
     if not access.can(DECIDE):
