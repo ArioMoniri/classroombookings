@@ -33,6 +33,9 @@ export function tabbablesOf(root: HTMLElement): HTMLElement[] {
 /** Keydown handler of the trap; exported so a popup can compose it with its own `onKeyDown`. */
 export function trapTabKey(event: KeyboardEvent | React.KeyboardEvent, root: HTMLElement | null): void {
   if (event.key !== "Tab" || !root || event.defaultPrevented) return
+  // React hands on the keys of a popup opened from this one (a confirmation, a menu, a calendar) through its portal:
+  // they are that popup's own business (R19 ACA-001)
+  if (event.target instanceof Node && !root.contains(event.target)) return
   const items = tabbablesOf(root)
   if (items.length === 0) {
     event.preventDefault()
