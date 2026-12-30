@@ -135,7 +135,7 @@ export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve,
   );
 }
 
-function SlotButton({ slot, room, fmt, onReserve, request, sd }: { slot: GridSlot; room: FreeRoom; fmt: DateFormatter; onReserve: (target: BookTarget) => void; request: boolean; sd: SlotDisplay }) {
+export function SlotButton({ slot, room, fmt, onReserve, request, sd }: { slot: GridSlot; room: FreeRoom; fmt: DateFormatter; onReserve: (target: BookTarget) => void; request: boolean; sd: SlotDisplay }) {
   const { t } = useI18n();
   const p = room.grid.periods.find((x) => x.id === slot.period_id);
   const time = p ? `${fmt.time(p.time_start)}–${fmt.time(p.time_end)}` : "";
