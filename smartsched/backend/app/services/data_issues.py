@@ -42,6 +42,7 @@ from app.models import (
     SectionInstructor,
 )
 from app.services import exam_seats
+from app.services.board_exams import REASONS as EXAM_REASONS
 from app.services.board_links import is_manual, manual_links
 from app.services.board_publish import is_grid_import
 from app.services.board_requests import REASONS as BOARD_REASONS
@@ -542,8 +543,8 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
     )
     size = p.get("size")
     out: dict[str, str] | None = None
-    if code in BOARD_REASONS:
-        return {"tr": BOARD_REASONS[code][0], "en": BOARD_REASONS[code][1]}
+    if board := (BOARD_REASONS | EXAM_REASONS).get(str(code)):
+        return {"tr": board[0], "en": board[1]}
     if code == "partial":
         st = ctx.stats
         placed, total = st.get("placed"), st.get("events_total")
@@ -1098,7 +1099,7 @@ _FALLBACK_EN = {
 _ORDER = {
     "partial": 0,
     "unplaced": 1,
-    **dict.fromkeys(BOARD_REASONS, 1),
+    **dict.fromkeys(BOARD_REASONS | EXAM_REASONS, 1),
     "no_room": 1,
     "no_time": 1,
     "bad_time": 1,

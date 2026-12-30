@@ -24,6 +24,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Assignment, Room, ScheduleRun, Term, Week
+from app.services.assignment_links import merge_board_cells
+from app.services.board_requests import unique_cells
 from app.services.calendar import week_index_for_date
 from app.services.conflicts import active_run_for_term
 from app.services.exam_load import day_label
@@ -162,8 +164,8 @@ async def exam_overlaps(session: AsyncSession, run: ScheduleRun) -> list[dict[st
     weeks_rows = list((await session.execute(select(Week).where(Week.term_id == term.id))).scalars())
     horizon = _run_weeks(run, term)
     pairs = overlaps(
-        await _rows(session, run),
-        await _rows(session, exam_run),
+        unique_cells(await _rows(session, run)),
+        merge_board_cells(await _rows(session, exam_run)),  # one warning per exam, not per cell of an imported board
         lambda d: week_index_for_date(term, d, weeks_rows),
         horizon,
     )

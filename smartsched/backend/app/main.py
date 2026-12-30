@@ -136,7 +136,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with get_session_factory()() as session:
         from app.services.board_requests import complete_boards
 
-        await complete_boards(session)  # FL-R13-ADM-002: every programme of a joint lecture is on an imported board
+        await complete_boards(session)  # FL-R13-ADM-002, #329: imported boards show every class and exam of the list
     from app.workers import integrations
 
     await integrations.on_startup()  # calendar push / webhook outbox rows left by a previous process

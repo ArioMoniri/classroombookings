@@ -52,6 +52,13 @@ describe("ClassInspector", () => {
     expect(screen.getByTestId("inspector-room-seats")).toHaveTextContent("Capacity 156 · Exam capacity 74");
   });
 
+  // #329: an imported exam board has one row per room; the click is on one of them
+  it("an exam in several rooms shows all of its rooms and their seats", () => {
+    const cell = { ...a, size: 58, origin: "IMPORT" };
+    wrap(<ClassInspector {...base({ kind: "exams", assignment: cell, rooms: [4, 5], roomName: (id) => `A 10${id + 2}`, roomCap: (ids) => ids.length * 30 })} />);
+    expect(screen.getByTestId("inspector-room")).toHaveTextContent("A 106 + A 107 · 58 students · 60 seats (97%)");
+  });
+
   it("without room seats (the classes page) there is no capacity line", () => {
     wrap(<ClassInspector {...base()} />);
     expect(screen.queryByTestId("inspector-room-seats")).toBeNull();

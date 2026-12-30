@@ -196,22 +196,18 @@ async def enrich_assignments(
     if ex_ids:
         qe = select(ExamRequest).where(ExamRequest.id.in_(ex_ids)).options(selectinload(ExamRequest.program))
         exams = {e.id: e for e in (await session.execute(qe)).scalars()}
-    # merged exam cohorts (same merge_key) sit together: size = the whole cohort
+    # merged exam cohorts (same merge_key) sit together: size = every programme of the exam this run places (an
+    # imported board may show one of them only)
     cohort_size: dict[str, int] = defaultdict(int)
-    keys = {e.merge_key for e in exams.values() if e.merge_key}
-    if keys:
-        for mk, enrol in await session.execute(
-            select(ExamRequest.merge_key, ExamRequest.enrolment).where(
-                ExamRequest.term_id == run.term_id,
-                ExamRequest.merge_key.in_(keys),
-                ExamRequest.archived.is_(False),
-            )
-        ):
-            cohort_size[str(mk)] += int(enrol or 0)
+    for ex in exams.values():
+        if ex.merge_key and not ex.archived:
+            cohort_size[ex.merge_key] += int(ex.enrolment or 0)
 
     def cohort_of(a: Assignment) -> str:
         ex = exams.get(a.exam_request_id or 0)
-        return f"MK:{ex.merge_key}" if ex is not None and ex.merge_key else f"A:{a.id}"
+        if ex is None:
+            return f"A:{a.id}"
+        return f"MK:{ex.merge_key}" if ex.merge_key else f"E:{ex.id}"
 
     def size_of(a: Assignment) -> int:
         if a.meeting_request_id and a.meeting_request_id in by_request:
@@ -234,9 +230,23 @@ async def enrich_assignments(
         r = rooms_by_id.get(rid)
         return r.display_name if r is not None else str(rid)
 
+    #: the rows of every exam cohort per date: an imported board has one row per room, period and programme (#329)
+    of_cohort: dict[tuple[str, Any, int], list[Assignment]] = defaultdict(list)
+    for a in every if exam else []:
+        if a.exam_request_id in exams:
+            of_cohort[(cohort_of(a), a.date, a.day)].append(a)
+
+    def rooms_of(a: Assignment) -> list[int]:
+        """The rooms the students of ``a`` sit in: its own, and for an exam those of its other rows at this time."""
+        rids = [int(r) for r in a.room_ids or []]
+        for o in of_cohort.get((cohort_of(a), a.date, a.day), []) if exam else []:
+            if rids and _overlap(a.start_period, a.end_period, o.start_period, o.end_period):
+                rids += [int(r) for r in o.room_ids or [] if int(r) not in rids]
+        return rids
+
     def seat_share(a: Assignment, rid: int) -> float:
         """Seats ``a`` uses in room ``rid`` when it is split across several rooms (pro rata capacity)."""
-        rids = [int(r) for r in a.room_ids or []]
+        rids = rooms_of(a)
         total = sum(room_cap(r) for r in rids)
         if len(rids) <= 1 or total <= 0:
             return float(size_of(a))
@@ -266,7 +276,7 @@ async def enrich_assignments(
 
     def planner_lock(a: Assignment) -> bool:
         if a.exam_request_id:
-            return exam_seats.planner_room(exams.get(a.exam_request_id), a.room_ids)
+            return exam_seats.planner_room(exams.get(a.exam_request_id), rooms_of(a))
         mr = by_request.get(a.meeting_request_id or 0)
         if mr is None or mr.status != "LOCKED" or not mr.definitive_room_ids:
             return False
@@ -315,7 +325,8 @@ async def enrich_assignments(
             e.instructors = [ex.instructor_text] if ex.instructor_text else []
         elif a.course_codes:
             e.course_code = str(a.course_codes[0])
-        caps = [room_cap(r) for r in room_ids if r in rooms_by_id]
+        held = rooms_of(a)
+        caps = [room_cap(r) for r in held if r in rooms_by_id]
         e.capacity = sum(caps) if caps else None
         e.planner_lock = planner_lock(a)
         reasons: list[str] = []
@@ -330,7 +341,7 @@ async def enrich_assignments(
                 if o.meeting_request_id and head(o) == head(a) and clashes_time(a, o)
             }
             need = sum(size_of(o) for o in mates.values()) or e.size
-        known = bool(caps) and all(c > 0 for c in caps) and len(caps) == len(room_ids)
+        known = bool(caps) and all(c > 0 for c in caps) and len(caps) == len(held)
         if known and e.capacity is not None and need and need > e.capacity:
             # a room without a known capacity (outside the pool, 0 seats) is never "over capacity"
             reasons.append(f"capacity: {need} > {e.capacity}")

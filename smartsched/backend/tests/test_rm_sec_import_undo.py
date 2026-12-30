@@ -13,7 +13,7 @@ from app.services.import_undo import IGNORED
 from sqlalchemy import func, select
 
 from tests.api_fixtures import client, login  # noqa: F401
-from tests.conftest import EXAM_LIST, GUZ_GRID, GUZ_LIST
+from tests.conftest import EXAM_LIST, FINAL_GRID, GUZ_GRID, GUZ_LIST
 from tests.crbs_support import make_user
 from tests.test_rf06_reimport import API, FINAL, GUZ, _edited_exam_list, _exam, _exam_by_row, _upload
 
@@ -140,3 +140,23 @@ async def test_undo_needs_the_import_right_and_a_preview_has_none(client) -> Non
     async with dbmod.get_session_factory()() as s:
         assert (await s.execute(select(func.count()).select_from(ImportUndo))).scalar_one() == 1
         assert (await s.execute(select(func.count()).select_from(Program))).scalar_one() > 0
+
+
+async def test_undo_takes_the_exam_links_of_a_board_back(client) -> None:  # type: ignore[no-untyped-def]  # noqa: F811
+    """#329: the list links the cells of the board imported before it, and the board brings its own rows and links."""
+    h = await login(client)
+    await _upload(client, h, "weekly-grid", FINAL_GRID, term_code=FINAL, year=2026)
+    before = await _dump()
+    job = await _upload(client, h, "exam-list", EXAM_LIST, term_code=FINAL)
+    cells = [a for a in (await _dump())["assignments"] if a["exam_request_id"]]
+    assert [a for a in cells if a["source_key"].startswith("GRID+:")]
+    r = await client.post(f"{API}/imports/{job['id']}/undo", headers=h)
+    assert r.status_code == 200, r.text
+    assert await _dump() == before
+
+    await _upload(client, h, "exam-list", EXAM_LIST, term_code=FINAL)
+    linked = await _dump()
+    job = await _upload(client, h, "weekly-grid", FINAL_GRID, term_code=FINAL, year=2026)  # the same board once more
+    r = await client.post(f"{API}/imports/{job['id']}/undo", headers=h)
+    assert r.status_code == 200, r.text
+    assert await _dump() == linked

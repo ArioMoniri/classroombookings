@@ -48,7 +48,7 @@ import { dateOf, minutesNow, rangeTitle, todayIso, weekDayOf, weekTypeKey } from
 import { EMPTY_FILTERS, activeFilterCount, eventFilter, eventPasses, queryMatchesRoom, roomPasses, searchTarget, type CalendarFilters } from "./model/filters";
 import { BAND_H, MINUTE_PX_STEPS, ROOM_COL, ROOM_HEADER_H, STRIP_SLOT_STEPS, clampZoom, periodAtMinute, rowHeightFor, type Density } from "./model/geometry";
 import { computeHeat, weeklyMean, type HeatMetric } from "./model/heat";
-import { blocksOf, bookingsOf, closedDay, eventsOf, meetingMask, isConflictReason, roomCap, roomSeats, seated, subjectWeek, termLongBlocks, type CalEvent, type CalendarModel } from "./model/index-model";
+import { blocksOf, bookingsOf, closedDay, eventsOf, meetingMask, isConflictReason, roomCap, roomSeats, seated, subjectWeek, termLongBlocks, type CalEvent, type CalendarModel, roomsFor, seatsFor } from "./model/index-model";
 import { useUndoStore } from "./model/undo-store";
 import { useActiveTerm, useFollowRunTerm } from "@/components/shell/term-switcher";
 import { useUiStore } from "@/stores/ui";
@@ -632,7 +632,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   const chipLine2 = useCallback(
     (e: CalEvent) => {
       const room = model?.roomById.get(e.room);
-      const cap = model ? roomCap(model, room) : 0;
+      const cap = model ? seatsFor(model, e) : 0;
       if (vs.lens === "week" && vs.subject?.kind !== "room") return `${room?.name ?? ""} · ${seated(e.a)}/${cap}`;
       return e.a.size ? `${seated(e.a)}/${cap}${model?.exam ? ` ${lang === "tr" ? "sınav" : "exam"}` : ""}` : `—/${cap}`;
     },
@@ -641,7 +641,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   const ariaFor = useCallback(
     (e: CalEvent) => {
       const room = model?.roomById.get(e.room);
-      const parts = [e.a.label, e.a.prog && e.a.year ? `${e.a.prog} ${e.a.year}${lang === "tr" ? ". sınıf" : ""}` : e.a.prog, room?.name, `${dayName(e.day, locale)} ${spanText(e.sp, e.ep)}`, e.a.size ? `${seated(e.a)} ${lang === "tr" ? "öğrenci" : "students"}` : null, room ? `${roomCap(model as CalendarModel, room)} ${lang === "tr" ? "koltuk" : "seats"}` : null, e.a.locked ? t("calendar.state.locked").toLocaleLowerCase(locale) : null, model && !model.exam && closedDay(model, week, e.day) && !(meetingMask(model, e) & mask) ? t("closedDays.classOff", { name: holidayLine(closedDay(model, week, e.day)?.name, t) }) : null, e.conflict ? `${t("calendar.state.conflict").toLocaleLowerCase(locale)}: ${reasonText(e.a.reasons.find(isConflictReason) ?? "", lang, (id) => model?.eventByAid.get(id)?.[0]?.a.label)}` : null, selection.has(e.a.id) ? t("calendar.state.selected") : null];
+      const parts = [e.a.label, e.a.prog && e.a.year ? `${e.a.prog} ${e.a.year}${lang === "tr" ? ". sınıf" : ""}` : e.a.prog, room?.name, `${dayName(e.day, locale)} ${spanText(e.sp, e.ep)}`, e.a.size ? `${seated(e.a)} ${lang === "tr" ? "öğrenci" : "students"}` : null, room ? `${seatsFor(model as CalendarModel, e)} ${lang === "tr" ? "koltuk" : "seats"}` : null, e.a.locked ? t("calendar.state.locked").toLocaleLowerCase(locale) : null, model && !model.exam && closedDay(model, week, e.day) && !(meetingMask(model, e) & mask) ? t("closedDays.classOff", { name: holidayLine(closedDay(model, week, e.day)?.name, t) }) : null, e.conflict ? `${t("calendar.state.conflict").toLocaleLowerCase(locale)}: ${reasonText(e.a.reasons.find(isConflictReason) ?? "", lang, (id) => model?.eventByAid.get(id)?.[0]?.a.label)}` : null, selection.has(e.a.id) ? t("calendar.state.selected") : null];
       return parts.filter(Boolean).join(", ");
     },
     [model, lang, locale, t, selection, week, mask],
@@ -1131,6 +1131,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
               runId={runId}
               kind={model.exam ? "exams" : "meetings"}
               assignment={selected.a}
+              rooms={roomsFor(model, selected)}
               roomName={(id) => model.roomById.get(id)?.name ?? `#${id}`}
               roomCap={(ids) => ids.reduce((s, id) => s + roomCap(model, model.roomById.get(id)), 0)}
               roomSeats={(ids) => roomSeats(model, ids)}

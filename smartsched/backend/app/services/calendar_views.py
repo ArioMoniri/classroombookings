@@ -93,6 +93,7 @@ from app.schemas.calendar import (
     UndoToken,
 )
 from app.services import closed_days, exam_seats, exam_time
+from app.services.assignment_links import merge_board_cells
 from app.services.calendar import date_for, term_monday, week_index_for_date
 from app.services.grid import assignment_weeks, enrich_assignments
 from app.services.term_weeks import weeks_without_sheet
@@ -248,6 +249,7 @@ class RunContext:
     _by_day: dict[int, list[Assignment]] | None = None
     _blocks_by_room: dict[int, list[Block]] | None = None
     _joint: dict[tuple[Any, ...], list[Assignment]] | None = None
+    _by_exam: dict[int, list[Assignment]] | None = None
     _head_of: dict[int, int] | None = None
     _forced: set[tuple[int, int, int]] | None = None
 
@@ -309,6 +311,7 @@ class RunContext:
         self.rows = rows
         self._by_day = None
         self._joint = None
+        self._by_exam = None
 
     @property
     def exam(self) -> bool:
@@ -344,6 +347,27 @@ class RunContext:
         r = self.rooms.get(rid)
         return r.display_name if r is not None else f"#{rid}"
 
+    def exam_rows(self, a: Assignment) -> list[Assignment]:
+        """The rows of ``a``'s exam at the time of ``a``: an imported board has one per room and period."""
+        if a.exam_request_id is None:
+            return [a]
+        if self._by_exam is None:
+            idx: dict[int, list[Assignment]] = defaultdict(list)
+            for o in self.rows:
+                if o.exam_request_id is not None:
+                    idx[o.exam_request_id].append(o)
+            self._by_exam = idx
+        return [
+            o
+            for o in self._by_exam.get(a.exam_request_id, [])
+            if (o.date, o.day) == (a.date, a.day)
+            and overlap(a.start_period, a.end_period, o.start_period, o.end_period)
+        ]
+
+    def rooms_held(self, a: Assignment) -> list[int]:
+        """The rooms the students of ``a`` sit in: its own, and for an exam those of its other rows at this time."""
+        return list(dict.fromkeys([*ints(a.room_ids), *(r for o in self.exam_rows(a) for r in ints(o.room_ids))]))
+
     def size_of(self, a: Assignment) -> int:
         m = self.meeting_of(a)
         if m is not None:
@@ -358,8 +382,8 @@ class RunContext:
         return self.size_of(a) + sum(sizes.values())
 
     def label_of(self, a: Assignment) -> str:
-        if a.label and not a.meeting_request_id:
-            return a.label
+        if a.label and not (a.meeting_request_id or a.exam_request_id in self.exams):
+            return a.label  # a cell of no class or exam of the list: the board's own text
         m = self.meeting_of(a)
         if m is not None:
             return f"{m.code}{' §' + m.section if m.section else ''}"
@@ -510,7 +534,7 @@ def _compact(ctx: RunContext, rows: list[Assignment], reasons: dict[int, list[st
         m = ctx.meeting_of(a)
         e = ctx.exams.get(a.exam_request_id or 0)
         rids = ints(a.room_ids)
-        caps = [ctx.cap(r) for r in rids if r in ctx.rooms]
+        caps = [ctx.cap(r) for r in ctx.rooms_held(a) if r in ctx.rooms]
         code = m.code if m else (e.course_code if e else (str(a.course_codes[0]) if a.course_codes else None))
         out.append(
             IndexAssignment(
@@ -1015,7 +1039,8 @@ def check_candidate(
         )
     # overlaps with other assignments of the run
     mine = c.meeting
-    seat_load: dict[int, int] = defaultdict(int)
+    seat_load: dict[int, float] = defaultdict(float)
+    seated: set[tuple[int, int]] = set()  # (room, exam): one exam counts once, however many rows it has
     for a in ctx.day_rows(c.day):
         if a.id in c.moving or not overlap(c.sp, c.ep, a.start_period, a.end_period):
             continue
@@ -1028,8 +1053,14 @@ def check_candidate(
         label = ctx.label_of(a)
         if shared:
             if ctx.exam:
+                held = ctx.rooms_held(a)
+                seats = sum(ctx.cap(r) for r in held)
                 for r in shared:
-                    seat_load[r] += ctx.size_of(a)
+                    if (r, a.exam_request_id or -a.id) in seated:
+                        continue
+                    seated.add((r, a.exam_request_id or -a.id))
+                    # an exam in several rooms fills them by their seats (the grid's check, ``enrich_assignments``)
+                    seat_load[r] += ctx.size_of(a) * (ctx.cap(r) / seats if len(held) > 1 and seats else 1)
             else:
                 code = ctx.code(next(iter(shared)))
                 hard.append(
@@ -1088,16 +1119,17 @@ def check_candidate(
             )
     if ctx.exam:
         for r in c.rooms:
-            load = seat_load.get(r, 0)
-            if load and load + c.size > ctx.cap(r):
+            load = round(seat_load.get(r, 0))
+            own = round(c.size * ctx.cap(r) / cap) if len(c.rooms) > 1 and cap else c.size
+            if load and load + own > ctx.cap(r):
                 hard.append(
                     Issue(
                         code="seats",
                         severity="hard",
                         room_code=ctx.code(r),
                         text=_t(
-                            f"{ctx.code(r)} sınav kapasitesi aşılıyor: {load + c.size} > {ctx.cap(r)}",
-                            f"{ctx.code(r)} exam seats exceeded: {load + c.size} > {ctx.cap(r)}",
+                            f"{ctx.code(r)} sınav kapasitesi aşılıyor: {load + own} > {ctx.cap(r)}",
+                            f"{ctx.code(r)} exam seats exceeded: {load + own} > {ctx.cap(r)}",
                         ),
                     )
                 )
@@ -1589,7 +1621,8 @@ def _checks(ctx: RunContext, a: Assignment) -> list[dict[str, Any]]:
             "Same room every week" if same else f"{len(rooms_used)} different rooms across weeks",
         )
     cand = Candidate(
-        moving={a.id, *(o.id for o in ctx.joint_partners(a))},  # the other groups of its joint lecture sit with it
+        # the other groups of its joint lecture sit with it, and an exam's other rows are the exam itself
+        moving={a.id, *(o.id for o in ctx.joint_partners(a)), *(o.id for o in ctx.exam_rows(a))},
         day=a.day,
         sp=a.start_period,
         ep=a.end_period,
@@ -1879,6 +1912,9 @@ def facets(items: list[ClassRow]) -> dict[str, dict[str, int]]:
 
 
 def _placement_from(rows: list[Assignment], rooms: dict[int, Room], exam: bool, matched: str) -> ClassPlacement:
+    ids = [a.id for a in rows]
+    if exam:
+        rows = merge_board_cells(rows)  # the cells of an imported board: one exam in all of its rooms
     first = sorted(rows, key=lambda a: (len(a.weeks or []) * -1, a.id))[0]
     rids: list[int] = []
     for a in rows:
@@ -1890,7 +1926,7 @@ def _placement_from(rows: list[Assignment], rooms: dict[int, Room], exam: bool, 
         int((rooms[r].exam_capacity if exam else rooms[r].capacity) or 0) for r in ints(first.room_ids) if r in rooms
     ]
     return ClassPlacement(
-        assignment_ids=[a.id for a in rows],
+        assignment_ids=ids,
         day=first.day,
         date=_iso(first.date),
         start_period=first.start_period,
@@ -2228,7 +2264,9 @@ async def _exam_rows(
             matched = "board" if mine else matched
         placement = _placement_from(mine, rooms, True, matched) if mine else None
         issues = [
-            _reason_issue(r, rooms, planner=exam_seats.planner_room(ex, a.room_ids))
+            _reason_issue(
+                r, rooms, planner=exam_seats.planner_room(ex, placement.room_ids if placement else a.room_ids)
+            )
             for a in mine
             for r in reasons.get(a.id, [])
         ]
@@ -2248,6 +2286,8 @@ async def _exam_rows(
             status = "conflict"
         else:
             status = "placed"
+        # an exam on an imported board has several rows: each finding once
+        issues = list({i.model_dump_json(): i for i in issues}.values())
         definitive_codes = [rooms[r].display_name for r in ints(ex.definitive_room_ids) if r in rooms]
         changed: list[ClassChange] = []
         if placement and definitive_codes and set(definitive_codes) != set(placement.room_codes):
@@ -2339,6 +2379,9 @@ async def class_detail(
             x.id: x for x in ctx.rows if (x.exam_request_id if kind == "exams" else x.meeting_request_id) == class_id
         }
         a = own.get(assignment_id or 0) or own.get(row.placement.assignment_ids[0])
+        if a is not None and kind == "exams" and a.origin == "IMPORT":
+            # one exam in all of its rooms and periods, not the one cell of the board
+            a = next(x for x in merge_board_cells(own.values()) if x.origin == "IMPORT" and x.date == a.date)
         if a is not None:
             checks = _checks(ctx, a)
     history: list[RunPlacement] = []
@@ -2350,17 +2393,10 @@ async def class_detail(
     )
     rooms = {r.id: r for r in (await session.execute(select(Room))).scalars()}
     for r in runs:
-        a = (
-            (
-                await session.execute(
-                    select(Assignment)
-                    .where(Assignment.run_id == r.id, col == class_id, Assignment.archived.is_(False))
-                    .limit(1)
-                )
-            )
-            .scalars()
-            .first()
-        )
+        q = select(Assignment).where(Assignment.run_id == r.id, col == class_id, Assignment.archived.is_(False))
+        # an exam on an imported board has a row per room; a class has one per week, of which one is enough here
+        held = (await session.execute(q.order_by(Assignment.id).limit(None if kind == "exams" else 1))).scalars()
+        a = next(iter(merge_board_cells(held)), None)
         if a is None:
             continue
         history.append(

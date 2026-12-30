@@ -14,7 +14,7 @@ import {
   zoomDeltaFromWheel,
 } from "./geometry";
 import { computeHeat, heatStep } from "./heat";
-import { buildModel, eventsOf, maskOf, weeksOfMask } from "./index-model";
+import { buildModel, eventsOf, maskOf, roomsFor, seatsFor, weeksOfMask } from "./index-model";
 import { assignment, fixtureIndex } from "@/test/fixtures/calendar-index";
 import { nearestValidStart, pullFactor, snapGhost } from "./magnet";
 import { lensDirection, lensForKey, openingWeek, parseViewState, serializeViewState, weekInRun, weeksCovered } from "./view-state";
@@ -349,5 +349,20 @@ describe("period facts (derived from @/lib/time only)", async () => {
     expect(p.transitionPeriod()).toBe(12);
     expect([p.transition().start, p.transition().end]).toEqual(["17:30", "18:00"]);
     expect([p.lastDaytimePeriod(), p.firstEveningPeriod()]).toEqual([11, 13]);
+  });
+});
+
+describe("an imported exam board has one row per room (#329)", () => {
+  const cell = (id: number, room: number, cap: number) => assignment({ id, label: "FZT 264", day: 1, sp: 1, ep: 2, rooms: [room], size: 58, cap, ex: 7, origin: "IMPORT" });
+  it("counts the seats of all the exam's rooms, and the room's own seats for a class", () => {
+    const index = fixtureIndex([cell(50, 2, 104), cell(51, 1, 104)]);
+    const exam = buildModel({ ...index, run: { ...index.run, kind: "EXAM" } });
+    expect([50, 51].map((id) => seatsFor(exam, exam.eventByAid.get(id)![0]))).toEqual([104, 104]);
+    expect(seatsFor(exam, exam.eventByAid.get(2)![0])).toBe(30); // no sum sent: the exam seats of its room
+    expect(roomsFor(exam, exam.eventByAid.get(50)![0])).toEqual([2, 1]);
+    expect(roomsFor(exam, exam.eventByAid.get(2)![0])).toEqual([2]); // no exam of the list
+    const course = buildModel(index);
+    expect(roomsFor(course, course.eventByAid.get(50)![0])).toEqual([2]);
+    expect(seatsFor(course, course.eventByAid.get(50)![0])).toBe(58);
   });
 });

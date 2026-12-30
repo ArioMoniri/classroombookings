@@ -24,6 +24,7 @@ from app.importers.report import ImportReport
 from app.importers.settings import importer_settings
 from app.models import Assignment, Block, ScheduleRun, Week
 from app.services.assignment_links import relink_assignments
+from app.services.board_exams import relink_exams
 from app.services.board_requests import is_partner
 from app.services.planner_check import store_check
 from app.services.term_weeks import add_missing_weeks
@@ -582,8 +583,8 @@ async def import_weekly_grid(
         seen.add(key)
         if e.cell.kind == "COURSE":
             run = runs["EXAM" if parsed.sheets[e.sheet_index - 1].kind in {"EXAM", "MAKEUP"} else "COURSE"]
-            # the request link is not a file field: ``assignment_links.relink_assignments`` sets it below for new
-            # cells and keeps / re-resolves it on re-import (#26)
+            # the request link is not a file field: ``assignment_links.relink_assignments`` and
+            # ``board_exams.relink_exams`` set it below for new cells and keep / re-resolve it on re-import (#26, #329)
             fields: dict[str, Any] = dict(
                 run_id=run.id,
                 week=e.week_index,
@@ -653,6 +654,8 @@ async def import_weekly_grid(
         relink = await relink_assignments(session, term.id, run_ids=[runs["COURSE"].id])
         report.extra["relinked_assignments"] = relink.as_dict()
         linked = relink.already + relink.linked
+        exams = await relink_exams(session, term.id, run_ids=[runs["EXAM"].id])
+        report.extra["relinked_exams"] = exams.as_dict()
     # owner report 2026-11-02 item 5: every course code the board names is in the catalog (87 codes of the 2026
     # boards were in no planning list: EMED 14, ADB 501 ...); the name comes from a later planning list
     for code in sorted({c for e in parsed.entries if e.cell.kind == "COURSE" for c in e.cell.codes}):
@@ -660,7 +663,7 @@ async def import_weekly_grid(
     await cat.finalize_rooms(lecture_side=not exam_workbook)
     await session.flush()
     for run in runs.values():
-        if run.kind != "COURSE" or not linked:  # ``relink_assignments`` stored the check of a linked board
+        if not link_requests or (run.kind == "COURSE" and not linked):  # the linking passes stored the others
             await store_check(session, run)
     report.extra.update(
         missing_weeks=missing_weeks,

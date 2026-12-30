@@ -68,6 +68,7 @@ from app.schemas.ai import (
 )
 from app.schemas.runs import USABLE_STATUSES
 from app.services import exam_time
+from app.services.assignment_links import merge_board_cells
 from app.services.grid import assignment_labels
 from app.services.solver_bridge import persist_result
 from app.solver import model as sm
@@ -839,7 +840,8 @@ def _rows_of_event(rows: list[Assignment], pool: set[int], event: sm.Event) -> l
     """Placements of one event read from its stored rows (moved by hand, or a run without stored solver placements):
     the requests of a joint lecture / exam group are one placement, rooms outside the solver's pool are left out."""
     out: list[sm.Assignment] = []
-    for a in rows:
+    # the cells of an exam on an imported board (one per room and period) are one placement
+    for a in merge_board_cells(rows) if event.kind == "exam" else rows:
         weeks = frozenset(int(w) for w in (a.weeks or ([a.week] if a.week else []))) or event.weeks
         rooms = tuple(int(r) for r in a.room_ids or [] if int(r) in pool) if event.needs_room else ()
         new = sm.Assignment(event.id, a.day, a.start_period, a.end_period, rooms, weeks, a.date)
@@ -1173,7 +1175,9 @@ async def _apply_claimed(
                     end = op.end_period or (start + old.end - old.start)
                     if not (1 <= day <= 7 and 1 <= start <= end <= inp.periods_per_day):
                         reasons.append(f"invalid time: day {day} P{start}-P{end}")
-                    if exam_time.changes(parent, state.rows_by_id[aid], day, start, end):  # FL-R14-ADM-001
+                    # FL-R14-ADM-001; against the exam's own hours: a cell of an imported board is one period of it
+                    fixed = exam_time.is_set(parent, state.rows_by_id[aid].exam_request_id)
+                    if fixed and (day, start, end) != (old.day, old.start, old.end):
                         reasons.append(f"{exam_time.CODE}: {exam_time.ASSISTANT_EN}")
                     bad = [r for r in rooms if r not in room_ids_ok]
                     if bad:
@@ -1549,7 +1553,11 @@ async def _write_patch(
     from app.services.solver_bridge import solver_assignment_row
     from app.solver.repair import score
 
-    for a in state.rows:
+    # an edited exam of an imported board is one row from here on: its cells would repeat the new room
+    exams = [a for a in state.rows if a.exam_request_id is not None and event_of.get(a.id) in plan.moved]
+    whole = {a.id for a in exams}
+    kept = [*(a for a in state.rows if a.id not in whole), *merge_board_cells(exams)]
+    for a in sorted(kept, key=lambda a: a.id):
         eid = event_of.get(a.id)
         edited = plan.moved.get(eid) if eid is not None else None
         start, end, rooms = a.start_period, a.end_period, [int(r) for r in a.room_ids or []]

@@ -57,6 +57,8 @@ from app.models import (
 )
 from app.models.invigilation import POOL_KINDS
 from app.services import audit, events
+from app.services.assignment_links import merge_board_cells
+from app.services.board_exams import exam_span
 from app.services.calendar import week_index_for_date
 from app.services.calendar_views import clock
 from app.solver import invigilation as inv
@@ -543,7 +545,7 @@ def _slots(
     alias: Mapping[str, str],
 ) -> tuple[list[inv.ExamSlot], list[int]]:
     by_exam: dict[int, list[Assignment]] = defaultdict(list)
-    for a in rows:
+    for a in merge_board_cells(rows):  # an exam's cells on an imported board are one session in all of its rooms
         if a.exam_request_id is not None:
             by_exam[int(a.exam_request_id)].append(a)
     out: list[inv.ExamSlot] = []
@@ -557,13 +559,14 @@ def _slots(
             if d is None:
                 undated.append(eid)
                 continue
+            start, end = exam_span(a, er)
             out.append(
                 inv.ExamSlot(
                     exam_id=eid,
                     label=labels.get(eid, er.course_code),
                     date=d,
-                    start=a.start_period,
-                    end=a.end_period,
+                    start=start,
+                    end=end,
                     room_ids=tuple(_ints(a.room_ids)),
                     size=int(er.enrolment or 0),
                     invigilators=er.invigilators_requested,

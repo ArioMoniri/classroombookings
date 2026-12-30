@@ -51,6 +51,7 @@ from app.models import (
     Term,
     Week,
 )
+from app.services.assignment_links import merge_board_cells
 from app.services.board_publish import is_grid_import
 from app.services.calendar import date_for, week_index_for_date
 from app.services.calendar_views import DAY_EN, DAY_EN_SHORT, DAY_TR, DAY_TR_SHORT, clock
@@ -299,10 +300,13 @@ async def published_runs(session: AsyncSession, term_id: int) -> list[ScheduleRu
 
 
 async def sized_rows(session: AsyncSession, runs: Iterable[ScheduleRun]) -> list[tuple[ScheduleRun, Assignment, int]]:
-    """The placements of ``runs`` that have rooms and a known number of students, with that number."""
+    """The placements of ``runs`` that have rooms and a known number of students, with that number. The cells of an
+    exam on an imported board are one placement in all of its rooms: its students are counted once, not per room."""
     out: list[tuple[ScheduleRun, Assignment, int]] = []
     for run in runs:
         rows = [a for a in await _rows(session, run) if a.room_ids]
+        if run.kind == "EXAM":
+            rows = merge_board_cells(rows)
         mids = {a.meeting_request_id for a in rows if a.meeting_request_id}
         eids = {a.exam_request_id for a in rows if a.exam_request_id}
         meetings = (

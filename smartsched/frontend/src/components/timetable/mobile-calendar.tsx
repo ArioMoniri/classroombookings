@@ -20,7 +20,7 @@ import { EventMenu, eventIn, useEventMenu } from "./event-menu";
 import { MonthHeat, TermHeat } from "./heat-lenses";
 import { MoveDialog, scopedRoomName } from "./move-dialog";
 import { TimeGrid, type GridColumn } from "./time-grid";
-import { closedDay, eventsOf, blocksOf, roomCap, roomSeats, seated, type CalEvent, type CalendarModel } from "./model/index-model";
+import { closedDay, eventsOf, blocksOf, roomCap, roomSeats, seated, type CalEvent, type CalendarModel, roomsFor, seatsFor } from "./model/index-model";
 import { holidayLine } from "@/lib/holiday";
 import type { HeatMetric, HeatValue } from "./model/heat";
 import { rowHeightFor } from "./model/geometry";
@@ -179,7 +179,7 @@ export function MobileCalendar(p: MobileCalendarProps) {
               <AgendaLens model={p.model} events={dayEvents} days={[p.day]} dates={p.dates} todayIso={p.now.iso} nowMin={p.now.minutes} selection={p.selection} onSelect={p.onSelect} onOpen={(ev) => setOpen(ev)} compact emptyLabel={p.filterCount ? t("calendar.empty.filtered") : t("calendar.agenda.empty")} />
             ) : p.subject ? (
               <div className="absolute inset-0">
-                <TimeGrid model={p.model} mask={1 << (p.week - 1)} columns={columns} colW={Math.max(240, typeof window !== "undefined" ? window.innerWidth - 72 : 300)} rowH={rowHeightFor(3)} events={dayEvents} colOf={() => 0} blocks={room !== null ? blocksOf(p.model, p.week, p.day).filter((b) => b.room === room) : []} blockCol={() => 0} bookings={[]} bookingCol={() => 0} selection={p.selection} onSelect={p.onSelect} onSelectMany={() => undefined} onOpen={(ev) => setOpen(ev)} onMove={() => undefined} onCreate={() => undefined} onResize={() => undefined} onMenu={openMenu} onAnnounce={() => undefined} readOnly nowMin={p.dates[p.day - 1] === p.now.iso ? p.now.minutes : null} nowCols={p.dates[p.day - 1] === p.now.iso ? [0] : []} gridLabel={t("calendar.timelineLabel", { day: dayName(p.day, locale) })} headerH={48} line2={(e) => `${p.model.roomById.get(e.room)?.name ?? ""} · ${seated(e.a)}/${roomCap(p.model, p.model.roomById.get(e.room))}`} ariaFor={(e) => e.a.label} />
+                <TimeGrid model={p.model} mask={1 << (p.week - 1)} columns={columns} colW={Math.max(240, typeof window !== "undefined" ? window.innerWidth - 72 : 300)} rowH={rowHeightFor(3)} events={dayEvents} colOf={() => 0} blocks={room !== null ? blocksOf(p.model, p.week, p.day).filter((b) => b.room === room) : []} blockCol={() => 0} bookings={[]} bookingCol={() => 0} selection={p.selection} onSelect={p.onSelect} onSelectMany={() => undefined} onOpen={(ev) => setOpen(ev)} onMove={() => undefined} onCreate={() => undefined} onResize={() => undefined} onMenu={openMenu} onAnnounce={() => undefined} readOnly nowMin={p.dates[p.day - 1] === p.now.iso ? p.now.minutes : null} nowCols={p.dates[p.day - 1] === p.now.iso ? [0] : []} gridLabel={t("calendar.timelineLabel", { day: dayName(p.day, locale) })} headerH={48} line2={(e) => `${p.model.roomById.get(e.room)?.name ?? ""} · ${seated(e.a)}/${seatsFor(p.model, e)}`} ariaFor={(e) => e.a.label} />
               </div>
             ) : (
               <p className="px-4 type-callout text-label-2">{t("calendar.empty.pickSubject")}</p>
@@ -199,6 +199,7 @@ export function MobileCalendar(p: MobileCalendarProps) {
               runId={p.runId}
               kind={p.model.exam ? "exams" : "meetings"}
               assignment={open.a}
+              rooms={roomsFor(p.model, open)}
               roomName={(id) => p.model.roomById.get(id)?.name ?? `#${id}`}
               roomCap={(ids) => ids.reduce((s, id) => s + roomCap(p.model, p.model.roomById.get(id)), 0)}
               roomSeats={(ids) => roomSeats(p.model, ids)}

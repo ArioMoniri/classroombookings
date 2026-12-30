@@ -74,9 +74,9 @@ export const SECTION_ORDER: ReportSection[] = ["unplaced", "rules", "input", "in
 /** Codes that summarise the run (shown in the header, not as cards). */
 export const SUMMARY_CODES = new Set(["partial", "unplaced_summary"]);
 
-/** One reason with every class of the planning list that has no place on an imported weekly board because of it
- *  (backend board_requests.py REASONS): the text is general, the classes are in `event_labels`. */
-export const BOARD_UNPLACED = new Set(["board_no_cell", "board_other_time", "board_group_unclear", "board_weeks_missing"]);
+/** One reason with every class (exam) of the list that has no place on an imported weekly (exam) board because of it
+ *  (backend board_requests.py, board_exams.py REASONS): the text is general, the classes are in `event_labels`. */
+export const BOARD_UNPLACED = new Set(["board_no_cell", "board_other_time", "board_group_unclear", "board_weeks_missing", "board_exam_no_cell", "board_exam_other_date", "board_exam_other_time", "board_exam_group_unclear", "board_exam_no_time"]);
 
 export function sectionOf(d: Pick<Diagnosis, "code" | "message" | "severity">): ReportSection {
   const code = d.code ?? "";
