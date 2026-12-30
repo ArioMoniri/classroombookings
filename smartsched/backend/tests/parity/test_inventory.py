@@ -88,6 +88,24 @@ def test_a_failing_or_missing_test_fails_its_row():
     assert stale.status == pc.MISSING and "stale reference" in stale.api_note
 
 
+def test_a_proven_row_with_a_deliberate_difference_is_diff_not_pass(tmp_path):
+    pc = _checker()
+    api = ("tests/a.py::test_ok",)
+    rows = (
+        Row("DIFF-T-01", "T", "stricter than CRBS", "x", api, difference="safer, no switch"),
+        Row("DIFF-T-02", "T", "the same, but its test fails", "x", ("tests/a.py::test_bad",), difference="safer"),
+        Row("DIFF-T-03", "T", "the same, with a gap", "x", api, difference="safer", ui_gap="no Playwright step yet"),
+        Row("B-T-04", "T", "as in CRBS", "x", api),
+    )
+    results = {"tests/a.py::test_ok": {"outcome": "passed"}, "tests/a.py::test_bad": {"outcome": "failed"}}
+    res = pc.evaluate(rows, {}, set(results), {}, results, None)
+    assert [r.status for r in res] == [pc.DIFF, pc.FAIL, pc.GAP, pc.PASS]
+    meta = {"when": "2026-12-30 10:00 UTC", "commit": "abcdef1", "dirty": False, "playwright": False}
+    pc.write_report(tmp_path / "r.md", res, meta | {"tests_run": 2, "tests_passed": 1, "seconds": 1.0}, {})
+    text = (tmp_path / "r.md").read_text(encoding="utf-8")
+    assert "PASS 1 · DIFF 1 (" in text and "GAP 1 (" in text and "| **DIFF** | safer, no switch |" in text
+
+
 def test_playwright_json_report_drives_the_ui_column(tmp_path):
     pc = _checker()
     report = {
