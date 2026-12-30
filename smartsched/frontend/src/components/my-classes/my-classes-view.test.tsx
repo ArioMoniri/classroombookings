@@ -16,11 +16,12 @@ const replace = vi.fn((href: string) => {
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(params.date ? { date: params.date } : {}), usePathname: () => "/my-classes", useRouter: () => ({ push: vi.fn(), replace }) }));
 
 const week = (classes: unknown[], weekStart = "2026-12-21") => ({ week_start: weekStart, week_end: "2026-12-27", prev: "2026-12-14", next: "2026-12-28", today: "2026-12-23", linked: true, term_id: 2, classes });
-const mount = async (payload: unknown) => {
+const mount = async (payload: unknown, calendar?: unknown) => {
   const client = await import("@/lib/api/client");
   const spy = vi.spyOn(client, "request").mockImplementation(async (p: string) => {
     if (p === "/me/classes/week") return payload as never;
     if (p === "/moderation/me/matchings") return { items: [], counts: { unplaced: 0 } } as never;
+    if (p === "/calendar/export/options" && calendar) return calendar as never;
     throw new Error(p);
   });
   const { MyClassesView } = await import("./my-classes-view");
@@ -206,5 +207,27 @@ describe("Derslerim · today without a class, one-row phone header (#64)", () =>
     expect(screen.getByTestId("my-classes-reserve")).toHaveAttribute("href", "/reserve?date=2027-01-04");
     spy.mockRestore();
     vi.restoreAllMocks();
+  });
+});
+
+// #205: "Takvime ekle" opened a three-step sheet that stopped at step 1 when the organisation has export switched off
+describe("Derslerim · calendar export switched off (#205)", () => {
+  const classes = [{ uid: "a", date: "2026-12-23", start: "09:00", end: "09:50", codes: ["PSY 278"], section: null, title: null, rooms: ["A-204"], week: 12 }];
+
+  it("the reason is on the page in the button's place", async () => {
+    params.date = null;
+    const spy = await mount(week(classes), { enabled: false, scopes: [] });
+    expect(await screen.findByTestId("my-classes-ics-off")).toHaveTextContent("Takvim aktarımı kurumunuzda kapalı.");
+    expect(screen.queryByRole("button", { name: "Takvime ekle" })).toBeNull();
+    spy.mockRestore();
+  });
+
+  it("switched on: the button, no reason", async () => {
+    params.date = null;
+    const spy = await mount(week(classes), { enabled: true, scopes: [] });
+    expect(await screen.findByRole("button", { name: "Takvime ekle" })).toBeVisible();
+    await waitFor(() => expect(screen.getByTestId("my-classes-ics")).not.toHaveClass("invisible"));
+    expect(screen.queryByTestId("my-classes-ics-off")).toBeNull();
+    spy.mockRestore();
   });
 });

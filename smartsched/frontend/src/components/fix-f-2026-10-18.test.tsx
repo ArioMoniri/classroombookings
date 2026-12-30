@@ -2,7 +2,7 @@
  * FIX-F (2026-10-18): round-4 AS-20 / CH-12 findings (docs/testing/round4/2026-10-18-as20.md, -ch12.md).
  *
  * - AS20-F03 the find-room peak chip reads the campus peaks every signed-in person may read;
- * - AS20-F04 an advisor move is applied with one tap ("Uygula") and undone from the toast; /classes honours ?term=;
+ * - AS20-F04 an advisor move is applied with "Uygula" and a confirmation (#189) and undone from the toast; /classes honours ?term=;
  * - AS20-F05 the advisor leads with the peak day: at most 5 cards and 10 moves, the rest behind "Tümünü göster";
  * - AS20-F11 / F12 the revert toast tells "already current" from a real revert; the Turkish needs no suffix;
  * - AS20-F14 an install with no term reads the needs sentence with a link to /import, not "Önce bir dönem seçin.";
@@ -10,6 +10,7 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactNode } from "react";
@@ -21,6 +22,7 @@ import { ExamAdvisorView } from "@/components/exams/advisor-panel";
 import { PeakChip } from "@/components/findroom/peak-chip";
 import { LearningVersions } from "@/components/learning/learning-versions";
 import { adaptiveApi, type AdviceCard, type AdviceMove, type ExamForecast, type PeakCell, type Peaks } from "@/lib/api/adaptive";
+import { HttpError } from "@/lib/api/client";
 import { learningVersionsApi, type LearningVersion } from "@/lib/api/learning-versions";
 import { translate } from "@/lib/i18n";
 import { I18nProvider } from "@/lib/i18n/provider";
@@ -83,6 +85,8 @@ describe("AS20-F04 · Uygula moves the exam, the toast undoes it", () => {
     const btn = within(row).getByTestId("advisor-apply");
     expect(btn).toHaveTextContent("Uygula");
     await act(async () => { fireEvent.click(btn); });
+    expect(apply).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(await screen.findByTestId("advisor-confirm-ok")); });
     await waitFor(() => expect(apply).toHaveBeenCalledWith({ term_id: 4, request_ids: [272], date: "2026-06-01", start_period: 5 }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     const [msg, opts] = vi.mocked(toast.success).mock.calls.at(-1)! as [string, { action: { label: string; onClick: () => void } }];
@@ -90,6 +94,53 @@ describe("AS20-F04 · Uygula moves the exam, the toast undoes it", () => {
     expect(opts.action.label).toBe("Geri al");
     await act(async () => { opts.action.onClick(); });
     await waitFor(() => expect(apply).toHaveBeenLastCalledWith(undo));
+  });
+
+  it("#189: Uygula sends nothing; the dialog names the exam, its slot now and the new one, and Vazgeç gives the focus back", async () => {
+    vi.spyOn(adaptiveApi, "exams").mockResolvedValue(forecast);
+    vi.spyOn(adaptiveApi, "examAdvice").mockResolvedValue({ confidence: "high", cards: [card("peak_day", 1)], suggestions: [move(2)] });
+    const apply = vi.spyOn(adaptiveApi, "applyAdvice");
+    const user = userEvent.setup();
+    wrap(<ExamAdvisorView />);
+    const btn = await screen.findByTestId("advisor-apply");
+    await user.click(btn);
+    const dlg = await screen.findByRole("alertdialog");
+    expect(dlg).toHaveTextContent("PRO2 sınavı taşınsın mı?");
+    expect(within(dlg).getByTestId("advisor-confirm-from")).toHaveTextContent("2026-06-03, 3.–4. ders");
+    expect(within(dlg).getByTestId("advisor-confirm-to")).toHaveTextContent("2026-06-01, 5.–6. ders");
+    await user.click(within(dlg).getByRole("button", { name: "Vazgeç" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await waitFor(() => expect(btn).toHaveFocus());
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("#189: the move done, the focus goes to the section's heading; a refusal stays in the dialog", async () => {
+    vi.spyOn(adaptiveApi, "exams").mockResolvedValue(forecast);
+    vi.spyOn(adaptiveApi, "examAdvice").mockResolvedValueOnce({ confidence: "high", cards: [card("peak_day", 1)], suggestions: [move(2)] }).mockResolvedValue({ confidence: "high", cards: [card("peak_day", 1)], suggestions: [] });
+    const apply = vi.spyOn(adaptiveApi, "applyAdvice").mockRejectedValueOnce(new HttpError(409, "x", { detail: { code: "exam_locked", message_tr: "Kilitli bir sınav taşınamaz; önce kilidi açın.", message_en: "x" } }));
+    apply.mockResolvedValue({ applied: [272], undo: { term_id: 4, request_ids: [272], date: "2026-06-03", start_period: 3 }, message_tr: "Taşındı.", message_en: "x" });
+    const user = userEvent.setup();
+    wrap(<ExamAdvisorView />);
+    await user.click(await screen.findByTestId("advisor-apply"));
+    await user.click(await screen.findByTestId("advisor-confirm-ok"));
+    expect(await screen.findByTestId("advisor-refused")).toHaveTextContent("Kilitli bir sınav taşınamaz");
+    await user.click(screen.getByTestId("advisor-confirm-ok"));
+    await waitFor(() => expect(screen.queryByTestId("advisor-move")).toBeNull());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Öneriler" })).toHaveFocus());
+  });
+
+  it("#189: every exam locked: one sentence says why and how to unlock; some locked: how many", async () => {
+    vi.spyOn(adaptiveApi, "exams").mockResolvedValue(forecast);
+    const advice = vi.spyOn(adaptiveApi, "examAdvice").mockResolvedValue({ confidence: "high", cards: [card("peak_day", 1)], suggestions: [], movable: { exams: 9, locked: 9 } });
+    const { unmount } = wrap(<ExamAdvisorView />);
+    const line = await screen.findByTestId("advisor-locked");
+    expect(line).toHaveTextContent("hepsi kilitli olduğu için taşıma önerilmiyor");
+    expect(line).toHaveTextContent("“Talep durumu”");
+    expect(screen.getByTestId("advisor-locked-link")).toHaveAttribute("href", "/classes?view=all&kind=exams&term=4");
+    unmount();
+    advice.mockResolvedValue({ confidence: "high", cards: [card("peak_day", 1)], suggestions: [], movable: { exams: 9, locked: 4 } });
+    wrap(<ExamAdvisorView />);
+    expect(await screen.findByTestId("advisor-locked")).toHaveTextContent("9 sınavın 4 tanesi kilitli");
   });
 
   it("/classes reads the term of the link (the advisor's Final term, not the sidebar's)", () => {

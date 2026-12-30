@@ -6,6 +6,7 @@ returns suggestions; B6 applies them *in the test only*."""
 from __future__ import annotations
 
 import copy
+from dataclasses import replace
 from datetime import date
 
 from app.services import exam_advisor as ea
@@ -48,6 +49,19 @@ def test_cohort_with_three_exams_gets_a_card_and_a_move_that_removes_it() -> Non
     assert card["suggestion_ranks"] and card["suggestion_ranks"][0] == 1
     after = ea.apply_moves([*items, *filler], out["suggestions"])
     assert ea.summary(after, dates=[MON, TUE, WED, THU, FRI])["cohort_days_over"] == 0
+
+
+def test_locked_exams_are_never_offered_a_move() -> None:
+    """#189: every one of the 124 moves offered in round 7 was for a locked exam."""
+    items = [item(1, MON, 1, cohorts=(1,)), item(2, MON, 4, cohorts=(1,)), item(3, MON, 7, cohorts=(1,))]
+    filler = [item(10 + i, d, 10) for i, d in enumerate((TUE, WED, THU, FRI))]
+    days = [MON, TUE, WED, THU, FRI]
+    part = ea.advise([replace(items[0], locked=True), replace(items[1], locked=True), items[2], *filler], dates=days)
+    assert [m["exam_id"] for m in part["suggestions"]] == [3]
+    assert part["movable"] == {"exams": 7, "locked": 2}
+    every = ea.advise([replace(x, locked=True) for x in [*items, *filler]], dates=days)
+    assert every["suggestions"] == [] and every["movable"] == {"exams": 7, "locked": 7}
+    assert "cohort_day" in kinds(every)  # the finding is still shown
 
 
 def test_back_to_back_for_a_cohort_and_an_instructor_is_reported() -> None:

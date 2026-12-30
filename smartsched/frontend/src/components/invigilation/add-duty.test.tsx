@@ -138,6 +138,12 @@ describe("plan progress", () => {
     expect(time).toHaveAttribute("aria-valuemax", "3");
     expect(screen.getByTestId("invig-solve-time")).toHaveTextContent("2 / 3 sn");
   });
+  it("#193: no text shows more seconds than the limit", () => {
+    const { container } = wrap(<RunningPanel p={{ ...brief, status: "RUNNING", params: { time_limit_s: 20 }, progress: { phase: "solving", pct: 30 } }} elapsed={55} />);
+    expect(screen.getByTestId("invig-solve-time")).toHaveTextContent("20 / 20 sn");
+    expect(screen.getByTestId("invig-elapsed")).toHaveTextContent("Süre sınırı (20 sn) doldu; plan tamamlanıyor.");
+    expect(container.innerHTML).not.toContain("55");
+  });
   it("invents no number when the job has not reported one", () => {
     wrap(<RunningPanel p={{ ...brief, status: "QUEUED", progress: null }} elapsed={0} />, "en");
     expect(screen.getByTestId("invig-phase")).toHaveTextContent("Waiting in the queue");

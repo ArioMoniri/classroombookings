@@ -7236,6 +7236,30 @@
       "status": "finished",
       "finished_at": "2026-12-30 09:05",
       "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (lane **RM-NOTIFY**) of SmartSched (FastAPI + Next.js room booking and timetabling, repo `/home/user/classroombookings`). My caller is the coordinator. The final report goes only through `SubagentHandback({message})`, which ends the run, so it must be the last step; do not send the same report with SendMessage too. All lane work is finishe…"
+    },
+    {
+      "id": "a0c001474465ab104",
+      "description": "Roadmap leftovers: accounts, channels, mails",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-30 10:00",
+      "scope": "",
+      "goal": "You are a builder on SmartSched (FastAPI + Next.js) in /home/user/classroombookings. The owner asked to finish every remaining roadmap item. Your stream: the older open lines about accounts, channels and mails. Read first: /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md, BUILDER.md and round-7/LANE…",
+      "ledger": "Roadmap leftovers: accounts, channels, mails",
+      "resumed": false,
+      "status": "running"
+    },
+    {
+      "id": "a75ab50b061d67136",
+      "description": "Roadmap leftovers: old screen audits",
+      "subagent_type": "general-purpose",
+      "isolation": null,
+      "started_at": "2026-12-30 10:00",
+      "scope": "",
+      "goal": "You are a builder on SmartSched (FastAPI + Next.js) in /home/user/classroombookings. The owner asked to finish every remaining roadmap item. Your stream: old screen-audit lines that were never closed. Read first: /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md, BUILDER.md and round-7/LANE.md there …",
+      "ledger": "Roadmap leftovers: old screen audits",
+      "resumed": false,
+      "status": "running"
     }
   ]
 }

@@ -15,7 +15,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { diagCounts, groupDiagnoses, suggestionSummary } from "./invigilation-model";
 
-const KNOWN = new Set(["no_candidates", "slot_shortage", "cap_shortage", "overlap_shortage", "locked_conflict", "lock_stale", "teaching_unchecked", "exams_without_room", "exams_without_date", "pool_empty"]);
+const KNOWN = new Set(["no_candidates", "slot_shortage", "cap_shortage", "overlap_shortage", "locked_conflict", "lock_stale", "teaching_unchecked", "exams_without_room", "exams_without_date", "pool_empty", "load_imbalance"]);
 const STEP = 10;
 
 export function DiagnosisList({ items, onPost, postLabel }: { items: readonly Diagnosis[]; onPost: (postKey: string) => void; postLabel?: (postKey: string) => string }) {

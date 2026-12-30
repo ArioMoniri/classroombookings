@@ -79,7 +79,7 @@ export function toolbarMode(planner: boolean, compact: boolean): ToolbarMode {
 }
 
 /**
- * FLT R3 #61: every toolbar change is a `router.replace`, so a /bookings visit was one history entry and back after
+ * FLT R3 #61: every filter change is a `router.replace` (only another day pushes, #203), so a /bookings visit was one history entry and back after
  * "Göster" left for the previous page. Applying the sheet pushes one entry when the filters changed while it was open
  * (back returns to the unfiltered grid); an unchanged sheet pushes nothing.
  */
@@ -185,13 +185,13 @@ export function BookingsView() {
   const [multiOpen, setMultiOpen] = useState(false);
 
   const setParams = useCallback(
-    (patch: Record<string, string | number | null | undefined>) => {
+    (patch: Record<string, string | number | null | undefined>, history: "replace" | "push" = "replace") => {
       const next = new URLSearchParams(params.toString());
       for (const [k, v] of Object.entries(patch)) {
         if (v === null || v === undefined || v === "") next.delete(k);
         else next.set(k, String(v));
       }
-      router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+      router[history](`${pathname}?${next.toString()}`, { scroll: false });
     },
     [params, pathname, router],
   );
@@ -336,10 +336,14 @@ export function BookingsView() {
   const columns = ctx.data?.display.columns ?? "periods";
   const fitColumns = display === "day" ? (columns === "days" ? "periods" : columns) : columns === "rooms" ? "periods" : columns;
 
-  const goToday = () => setParams({ date: dates.data?.today ?? null });
+  // #203: another day (or week) is a place of its own: one history entry, so the browser's back returns to the previous
+  // one. The day on screen, or the one already on its way, adds none
+  const shownDate = pendingDate ?? (g ? (display === "day" ? g.date : (g.dates[0]?.date ?? g.date)) : null);
+  const goDate = (d: string | null | undefined) => setParams({ date: d }, d && d !== shownDate ? "push" : "replace");
+  const goToday = () => goDate(dates.data?.today);
   const datePickerProps = (gr: Grid) => ({
-    value: pendingDate ?? (display === "day" ? gr.date : (gr.dates[0]?.date ?? gr.date)),
-    onChange: (d: string) => setParams({ date: d }),
+    value: shownDate ?? gr.date,
+    onChange: goDate,
     dates: dates.data?.dates ?? [],
     weeks: dates.data?.weeks ?? [],
     termStart: gr.term.start,
@@ -373,16 +377,16 @@ export function BookingsView() {
   const closedDay = !!g && isClosedDay(g) && !(lens === "free" && scope === "week");
   const nextDay = closedDay ? (g.nav.next ?? null) : null;
   const goNextDay = (d: string) => {
-    setParams({ date: d });
+    goDate(d);
     focusAfter(["#free-title", '[data-testid="booking-grid"] button[data-tone="available"]'], 50, 5000);
   };
   const navPrev = (
-    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.prevDay") : t("crbs.toolbar.prevWeek")} disabled={!g?.nav.prev} onClick={() => setParams({ date: g?.nav.prev })} data-testid="nav-prev">
+    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.prevDay") : t("crbs.toolbar.prevWeek")} disabled={!g?.nav.prev} onClick={() => goDate(g?.nav.prev)} data-testid="nav-prev">
       <ChevronLeft />
     </ToolbarButton>
   );
   const navNext = (
-    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.nextDay") : t("crbs.toolbar.nextWeek")} disabled={!g?.nav.next} onClick={() => setParams({ date: g?.nav.next })} data-testid="nav-next">
+    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.nextDay") : t("crbs.toolbar.nextWeek")} disabled={!g?.nav.next} onClick={() => goDate(g?.nav.next)} data-testid="nav-next">
       <ChevronRight />
     </ToolbarButton>
   );

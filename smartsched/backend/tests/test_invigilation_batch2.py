@@ -99,7 +99,7 @@ async def test_candidates_on_the_real_final_plan_is_fast_and_matches_full_valida
     free = {x["person_key"] for x in cand["free"]}
     out = {x["person_key"]: x["reason"] for x in cand["unavailable"]}
     assert free and out and not (free & on_post) and not (set(out) & on_post)
-    assert len(free) + len(out) + len(on_post) == d["counts"]["people"]
+    assert len(free) + len(out) + len(on_post) == d["pool"]["size"]
     # every duty-side reason actually occurs on the busiest slot of the real plan
     assert "on_duty" in out.values(), sorted(set(out.values()))
     for x in cand["unavailable"]:

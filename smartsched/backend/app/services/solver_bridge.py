@@ -1461,6 +1461,11 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
         # event (a manual move collapses them into one row anyway); a member's locked (moved) row wins
         parent_rows.sort(key=lambda a: (not a.is_locked, -len(a.weeks or []), a.id))
         manual_lines: dict[int, str] = {}
+        rows_of: dict[int, list[Assignment]] = {}
+        for a in parent_rows:
+            if a.meeting_request_id is not None and not exam:
+                rows_of.setdefault(head_of.get(a.meeting_request_id, a.meeting_request_id), []).append(a)
+        board_weeks = frozenset(int(w) for a in parent_rows for w in a.weeks or [])
         for a in parent_rows:
             req_id = a.meeting_request_id if not exam else a.exam_request_id
             if req_id is None:
@@ -1470,18 +1475,12 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                 continue  # merged exam cohorts: one assignment per member, one event
             seen_prev.add(ev_id)
             a_rooms = tuple(int(r) for r in a.room_ids or [])
+            idx = events_by_id.get(ev_id)
             previous.append(
-                sm.Assignment(
-                    ev_id,
-                    a.day,
-                    a.start_period,
-                    a.end_period,
-                    a_rooms,
-                    frozenset(int(w) for w in (a.weeks or [])),
-                    a.date,
+                _previous_place(
+                    ev_id, a, rows_of.get(ev_id, []), board_weeks, events[idx].weeks if idx is not None else frozenset()
                 )
             )
-            idx = events_by_id.get(ev_id)
             pooled_rooms = tuple(r for r in a_rooms if r in room_ids)
             if a.is_locked and idx is not None and pooled_rooms:
                 # a locked assignment of the parent run (manual move, fix button, AI edit) is carried over
@@ -1956,6 +1955,42 @@ _FALLBACK_TEXT = {
     "term_median": "median of the term",
     "none": "no enrolment anywhere: size 0, capacity unchecked",
 }
+
+
+def _previous_place(
+    ev_id: int, first: Assignment, rows: list[Assignment], board_weeks: frozenset[int], event_weeks: frozenset[int]
+) -> sm.Assignment:
+    """Where the parent run holds a class, as one placement.  A solver run stores that in one row (``first``); an
+    imported board has one row per period and week, and its first row alone is one period of one week: a re-solve
+    then "put the class back" there (RAD 107: P2-P8 of 14 weeks became P2 of week 1).  So neighbouring periods in
+    the same room are one block, and of several blocks the one held in most weeks stands for the class.  A block held
+    in every week the board has goes on in the weeks after it (a board often lists only the first weeks)."""
+    rooms = tuple(int(r) for r in first.room_ids or [])
+    weeks = frozenset(int(w) for w in first.weeks or [])
+    alone = sm.Assignment(ev_id, first.day, first.start_period, first.end_period, rooms, weeks, first.date)
+    if first.is_locked or len(rows) < 2 or not weeks:
+        return alone
+    periods: dict[tuple[int, tuple[int, ...], int], set[int]] = {}  # (day, rooms, week) -> its periods
+    for a in rows:
+        for w in a.weeks or []:
+            at = (int(a.day), tuple(sorted(int(r) for r in a.room_ids or [])), int(w))
+            periods.setdefault(at, set()).update(range(a.start_period, a.end_period + 1))
+    blocks: dict[tuple[int, int, int, tuple[int, ...]], set[int]] = {}  # (day, start, end, rooms) -> its weeks
+    for (day, held, w), ps in periods.items():
+        starts = sorted(p for p in ps if p - 1 not in ps)
+        ends = sorted(p for p in ps if p + 1 not in ps)
+        for start, end in zip(starts, ends, strict=True):
+            blocks.setdefault((day, start, end, held), set()).add(w)
+    (day, start, end, held), found = min(
+        blocks.items(),
+        key=lambda b: (-len(b[1]), -(b[0][2] - b[0][1]), b[0]),  # most weeks, longest, first
+    )
+    asked = event_weeks & board_weeks
+    held_weeks = frozenset(found) | (event_weeks if asked and asked <= found else frozenset())
+    if held == tuple(sorted(rooms)):
+        held = rooms  # in the order they are stored: the first room is the main one
+    day_date = first.date if held_weeks == weeks and day == first.day else None  # a date belongs to one week
+    return sm.Assignment(ev_id, day, start, end, held, held_weeks, day_date)
 
 
 def _exclude_from_waste(constraints: list[sm.Constraint], event_ids: list[int]) -> list[sm.Constraint]:

@@ -550,7 +550,11 @@ def keep_published(
 
     events = {e.id: e for e in inp.events}
     scope_ids = {int(i) for i in scope}
-    base: dict[int, list[Assignment]] = _rows_by_event(inp, current)
+    # the published rows in the weeks the class has now: the board can show it in a week it no longer has
+    in_weeks = (
+        replace(a, weeks=a.weeks & w) if (w := events[a.event_id].weeks) else a for a in current if a.event_id in events
+    )
+    base: dict[int, list[Assignment]] = _rows_by_event(inp, (a for a in in_weeks if a.weeks))
     after: dict[int, list[Assignment]] = _rows_by_event(inp, result.assignments)
     cost_inp = replace(inp, previous=tuple(a for rows in base.values() for a in rows))
 
@@ -558,6 +562,19 @@ def keep_published(
 
     def pair_clash(x: int, mine: list[Assignment], y: int, theirs: list[Assignment]) -> bool:
         return any(_rows_clash(a, events[x], b, events[y]) for a in mine for b in theirs)
+
+    def whole(eid: int) -> bool:
+        """The published rows are the class as it is asked for now: every row as long as its lesson, and no week lost
+        that the solve placed.  Else putting it back would shorten it, which the count of hard violations misses."""
+        e = events[eid]
+        length = e.locked.end - e.locked.start + 1 if e.locked else e.duration
+        if any(a.end - a.start + 1 != length for a in base[eid]):
+            return False
+
+        def weeks(rows: list[Assignment]) -> frozenset[int]:
+            return frozenset().union(*(a.weeks or e.weeks for a in rows))
+
+        return eid not in after or weeks(after[eid]) & e.weeks <= weeks(base[eid])
 
     def clashing(rows: dict[int, list[Assignment]], eid: int, mine: list[Assignment]) -> list[int]:
         """The events in the way of ``eid`` at ``mine``; an unmoved published class that already shared the cell with it
@@ -589,7 +606,7 @@ def keep_published(
         for eid in sorted(base):
             if eid in scope_ids or eid not in after or _cells(after[eid]) == _cells(base[eid]):
                 continue
-            if clashing(after, eid, base[eid]):
+            if not whole(eid) or clashing(after, eid, base[eid]):
                 continue
             trial = {**after, eid: base[eid]}
             v = check.count_after(after, v_now, trial)
@@ -599,7 +616,7 @@ def keep_published(
                 changed = True
         # 2) a published class that was dropped: put back, evicting newcomers of no higher rank
         lost = sorted(
-            (x for x in base if x not in after and x not in scope_ids),
+            (x for x in base if x not in after and x not in scope_ids and whole(x)),
             key=lambda x: (*(-r for r in _rank(events[x])), x),
         )
         for eid in lost:
@@ -619,7 +636,7 @@ def keep_published(
                         else:
                             del trial[y]
                             out_now.append(y)
-                    elif _cells(trial[y]) != _cells(base[y]) and y not in back:
+                    elif _cells(trial[y]) != _cells(base[y]) and y not in back and whole(y):
                         trial[y] = base[y]
                         back.append(y)
                         queue.append(y)

@@ -143,6 +143,27 @@ async def test_as20_f04_apply_an_advisor_move_and_undo_it(env):  # noqa: F811
     assert r.status_code == 409 and r.json()["detail"]["code"] == "exam_locked"
 
 
+async def test_r7_189_the_advice_offers_no_move_for_a_locked_exam(env):  # noqa: F811
+    """One locked row locks its merge group: the advice route offers neither, and says how many are locked."""
+    d = date(2026, 6, 3)
+    ids = [await _exam(env.term_id, date=d, start_period=3, end_period=4, merge_key=f"M{k}") for k in range(6)]
+    mate = await _exam(env.term_id, date=d, start_period=3, end_period=4, merge_key="M0")
+    await _exam(env.term_id, date=date(2026, 6, 1), start_period=3, end_period=4, merge_key="X")
+    url = f"/api/v1/analytics/forecast/exams/advice?term_id={env.term_id}"
+    before = (await env.client.get(url, headers=env.planner)).json()
+    assert before["suggestions"] and before["movable"]["locked"] == 0
+    async with dbmod.get_session_factory()() as s:
+        for i in (mate, *ids[1:3]):
+            row = await s.get(ExamRequest, i)
+            assert row is not None
+            row.status = "LOCKED"
+        await s.commit()
+    out = (await env.client.get(url, headers=env.planner)).json()
+    offered = {r for m in out["suggestions"] for r in m["request_ids"]}
+    assert offered and not offered & {ids[0], mate, *ids[1:3]}
+    assert out["movable"]["locked"] == 3 and out["movable"]["exams"] == before["movable"]["exams"]
+
+
 # ------------------------------------------------------------------------------------------------ CH12-F01
 
 

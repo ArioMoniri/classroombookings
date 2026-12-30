@@ -184,7 +184,7 @@ sweep2-2026-10-18 (F13: `make lock`, installs with `--require-hashes`).
 hashes and, for the frontend, its licence. It needs no network and no installation, and the same locks give the same
 bytes, so the lists of two releases can be compared with `diff`. `--dev` adds the build and test tools (scope
 `excluded`). The container images are not in it; they are pinned in `smartsched/deploy/pins.py`
-(`tests/test_rm_sec_sbom.py`).
+(`tests/test_rm_sec_sbom.py`). The server's checks write it for every commit and print the checksums (`gates/audit-report.sh`).
 
 ## 7. Residual risks and follow-ups
 

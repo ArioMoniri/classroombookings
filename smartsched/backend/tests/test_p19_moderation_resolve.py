@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import importlib
 import threading
+from dataclasses import replace
 
+import pytest
 from app.models import ScheduleRun
 from app.services import moderation as m
 from app.solver import model as sm
@@ -183,6 +185,36 @@ def test_the_edited_scope_may_take_a_published_cell() -> None:
     out = rp.keep_published(inp, published, res, scope={1602, 2290})
     placed = {a.event_id for a in res.assignments}
     assert 2290 in placed and 2183 not in placed and out["restored"] == [2498]
+
+
+@pytest.mark.parametrize(
+    "published",
+    [
+        Assignment(1602, 1, 3, 3, (61,), frozenset(W)),  # one period of a three-period lesson
+        Assignment(1602, 1, 3, 5, (61,), frozenset(sorted(W)[:1])),  # one week of the term
+    ],
+)
+def test_a_class_is_never_put_back_shorter_or_with_fewer_weeks(published: Assignment) -> None:
+    """The published row is not the whole class (an old import, a changed request): the new place stays, and a class
+    the solve dropped is not brought back as a fragment."""
+    inp = _r3_input()
+    mine = Assignment(1602, 1, 3, 5, (20,), frozenset(W))
+    res = _result([mine])
+    assert rp.keep_published(inp, [published], res, scope=set()) == {"reverted": [], "restored": [], "evicted": []}
+    assert res.assignments == [mine]
+    dropped = _result([])
+    if published.end == 3:
+        assert rp.keep_published(inp, [published], dropped, scope=set())["restored"] == []
+
+
+def test_a_class_goes_back_only_in_the_weeks_it_has_now() -> None:
+    """The board shows PSY 277 in a week the class no longer has: it returns to its room without that week."""
+    inp = _r3_input()
+    late = frozenset(W) - {min(W)}
+    inp = replace(inp, events=tuple(replace(e, weeks=late) if e.id == 1602 else e for e in inp.events))
+    res = _result([Assignment(1602, 1, 3, 5, (20,), late)])
+    out = rp.keep_published(inp, [Assignment(1602, 1, 3, 5, (61,), frozenset(W))], res, scope=set())
+    assert out["reverted"] == [1602] and res.assignments == [Assignment(1602, 1, 3, 5, (61,), late)]
 
 
 def test_policy_names_published_kept_in_a_lock_clash_at_equal_priority() -> None:

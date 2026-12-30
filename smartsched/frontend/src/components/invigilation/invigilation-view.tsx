@@ -28,7 +28,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { usePermissions } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
-import { isBoardRun, knownPhase, linkedExamRuns, planStatusKey, planTone, progressView } from "./invigilation-model";
+import { isBoardRun, knownPhase, linkedExamRuns, planIsEmpty, planStatusKey, planTone, progressView } from "./invigilation-model";
 import { useUiStore } from "@/stores/ui";
 import { PlanDetailView } from "./plan-detail";
 import { PlanFormDialog } from "./plan-form";
@@ -37,11 +37,11 @@ import { PoolView } from "./pool-view";
 const STAFFABLE = new Set(["OPTIMAL", "FEASIBLE", "FEASIBLE_PARTIAL"]);
 const int = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : null);
 
-/** the default exam run: the one of the newest plan, else the active term's published exam run, else its newest
+/** the default exam run: the one of the newest plan (never a board: a plan on one staffs nothing, #194), else the active term's published exam run, else its newest
  *  solved one (an imported board, whose rows carry no exam link, only when nothing else exists; T-R1-42) */
 export function pickExamRun(runs: readonly ScheduleRun[], termId: number | undefined, newestPlanRun?: number | null): ScheduleRun | undefined {
   const exams = runs.filter((r) => r.kind === "EXAM" && STAFFABLE.has(r.status));
-  const planned = exams.find((r) => r.id === newestPlanRun);
+  const planned = exams.find((r) => r.id === newestPlanRun && !isBoardRun(r));
   if (planned) return planned;
   const inTerm = exams.filter((r) => r.term_id === termId);
   return inTerm.find((r) => r.is_active) ?? inTerm.find((r) => !isBoardRun(r)) ?? inTerm[0] ?? exams.find((r) => r.is_active) ?? exams.find((r) => !isBoardRun(r)) ?? exams[0];
@@ -61,12 +61,14 @@ export function InvigilationView() {
   const exams = useMemo(() => (runs.data ?? []).filter((r) => r.kind === "EXAM" && STAFFABLE.has(r.status)), [runs.data]);
   const allPlans = useAllPlans();
   const urlRun = int(params.get("run"));
-  const run = exams.find((r) => r.id === urlRun) ?? pickExamRun(runs.data ?? [], term?.id, allPlans.data?.[0]?.exam_run_id);
+  const run = exams.find((r) => r.id === urlRun) ?? pickExamRun(runs.data ?? [], term?.id, allPlans.data?.find((p) => !planIsEmpty(p))?.exam_run_id);
   const tab = params.get("tab") === "pool" ? "pool" : "plans";
   const plans = usePlans(run?.id ?? null);
   const urlPlan = int(params.get("plan"));
   const planId = urlPlan ?? plans.data?.find((p) => p.is_active)?.id ?? plans.data?.[0]?.id ?? null;
   const [form, setForm] = useState<"new" | "rerun" | null>(null);
+  // the plan just started or opened from inside the panel: its title takes the focus, since the pressed button is gone
+  const [arrived, setArrived] = useState<number | null>(null);
 
   const href = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
@@ -77,6 +79,10 @@ export function InvigilationView() {
     return `${pathname}?${next.toString()}`;
   };
   const go = (patch: Record<string, string | null>) => router.replace(href(patch), { scroll: false });
+  const openPlan = (id: number) => {
+    setArrived(id);
+    go({ plan: String(id), person: null });
+  };
   const panelLoading = runs.isLoading || (tab === "plans" && !!run && plans.isLoading);
 
   return (
@@ -168,12 +174,12 @@ export function InvigilationView() {
           </aside>
           <div className="min-w-0">
             {planId !== null && run ? (
-              <PlanDetailView key={planId} planId={planId} canEdit={canEdit} onOpenPlan={(id) => go({ plan: String(id), person: null })} onRerun={() => setForm("rerun")} />
+              <PlanDetailView key={planId} planId={planId} canEdit={canEdit} focusTitle={arrived === planId} onOpenPlan={openPlan} onRerun={() => setForm("rerun")} />
             ) : null}
           </div>
         </div>
       )}
-      {run ? <PlanFormDialog open={form !== null} mode={form ?? "new"} onOpenChange={(o) => !o && setForm(null)} examRunId={run.id} parent={planId !== null ? (plans.data?.find((p) => p.id === planId) ?? null) : null} onStarted={(id) => go({ plan: String(id), person: null })} /> : null}
+      {run ? <PlanFormDialog open={form !== null} mode={form ?? "new"} onOpenChange={(o) => !o && setForm(null)} examRunId={run.id} parent={planId !== null ? (plans.data?.find((p) => p.id === planId) ?? null) : null} noSeats={isBoardRun(run)} onStarted={openPlan} /> : null}
     </div>
   );
 }
@@ -259,7 +265,7 @@ function PlanItem({ p, active, href, lang }: { p: PlanBrief; active: boolean; hr
           {c.required !== null && c.filled !== null ? <span className="tnum">{t("invigilation.filledOf", { filled: n(c.filled), required: n(c.required) })}</span> : null}
           {p.parent_plan_id ? <span>{t("invigilation.childOf", { id: p.parent_plan_id })}</span> : null}
         </span>
-        {p.headline ? <span className="line-clamp-2 type-caption text-label-3">{pairOf(p.headline, lang)}</span> : null}
+        {p.headline && !planIsEmpty(p) ? <span className="line-clamp-2 type-caption text-label-3">{pairOf(p.headline, lang)}</span> : null}
       </Link>
     </li>
   );
