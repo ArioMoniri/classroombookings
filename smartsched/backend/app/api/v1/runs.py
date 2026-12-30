@@ -638,7 +638,8 @@ async def _assignment(db: AsyncSession, run_id: int, aid: int) -> Assignment:
 
 
 async def _conflict_messages(db: AsyncSession, conflicts: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Add a human-readable ``message`` (and the other assignment's label) to every conflict."""
+    """Add a human-readable ``message`` (and the other assignment's label) to every conflict. Sections taught together
+    are several rows with one name at one hour in one room: the planner reads (and the audit counts) them once."""
     ids = [int(c["id"]) for c in conflicts if c.get("kind") == "assignment"]
     labels: dict[int, str] = {}
     if ids:
@@ -648,7 +649,8 @@ async def _conflict_messages(db: AsyncSession, conflicts: list[dict[str, Any]]) 
     names: dict[int, str] = {}
     if room_ids:
         names = {r.id: r.display_name for r in (await db.execute(select(Room).where(Room.id.in_(room_ids)))).scalars()}
-    out = []
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
     for c in conflicts:
         when = f"{day_label(int(c.get('day') or 0))} P{c.get('start_period')}-P{c.get('end_period')}"
         rid = int(c["room_id"]) if c.get("room_id") else None
@@ -656,6 +658,9 @@ async def _conflict_messages(db: AsyncSession, conflicts: list[dict[str, Any]]) 
         if c.get("kind") == "assignment":
             label = labels.get(int(c["id"]), c.get("label") or f"#{c['id']}")
             msg = f"{room} is taken by {label} ({when})"
+            if msg in seen:
+                continue
+            seen.add(msg)
             named = {**c, "room": room, "label": label, "with_assignment_id": c["id"], "with_label": label}
             out.append({**named, "message": msg, "message_tr": f"{room} dolu: {label} ({when})", "message_en": msg})
         elif c.get("kind") == "block":
