@@ -6,6 +6,7 @@ import { Toaster } from "sonner";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { BulkPriority } from "./bulk-priority";
 
+Element.prototype.setPointerCapture ??= () => {}; // the toast captures the pointer; jsdom has no such method
 afterEach(() => vi.unstubAllGlobals());
 
 describe("bulk priority of the selected classes", () => {
