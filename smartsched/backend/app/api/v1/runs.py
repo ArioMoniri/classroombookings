@@ -1061,9 +1061,9 @@ async def run_summary(run_id: int, db: DB, _: Viewer) -> dict[str, Any]:
         store_truth = not isinstance(stored, dict) or stored.get("verdict") != truth["verdict"]
     # persona M-07: the summary counts the planner's data issues (an imported board said "Sorunlar 0" while the
     # data-issues report listed its too-small locked rooms)
-    from app.services.data_issues import build_data_issues
+    from app.services.data_issues import data_issues_report
 
-    issues = (await build_data_issues(db, run)).get("totals") or {}
+    issues = (await data_issues_report(db, run.id)).get("totals") or {}
     n_issues = int(issues.get("issues") or 0)
     if n_issues:
         headline = {

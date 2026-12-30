@@ -60,12 +60,32 @@ def fingerprint(*parts: Any) -> str:
     return hashlib.sha1(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()
 
 
+def source_ref(file: str | None, sheet: str | None, row: int | None) -> dict[str, Any]:
+    """``source_ref`` of an imported class or exam. A csv, tsv, txt or json file has no sheets, whatever it was read
+    through."""
+    name = (file or "").rsplit("/", 1)[-1] or None
+    if name and name.lower().endswith((".csv", ".tsv", ".txt", ".json")):
+        sheet = None
+    return {"file": name, "sheet": sheet, "row": row}
+
+
 def section_snapshot_fp(source_row: Any, source_key: str | None) -> str:
     return fingerprint(source_row, source_key)
 
 
 def meeting_snapshot_fp(section_source_row: Any, source_key: str | None, source_row_index: int | None) -> str:
     return fingerprint(section_source_row, source_key, source_row_index)
+
+
+def section_snapshot_values(sec: Any) -> dict[str, Any]:
+    """``imported_snapshots.values`` of a section as it stands."""
+    return {f: plain(getattr(sec, f)) for f in SECTION_FIELDS}
+
+
+def meeting_snapshot_values(mr: Any) -> dict[str, Any]:
+    """``imported_snapshots.values`` of a meeting request as it stands."""
+    values = {f: plain(getattr(mr, f)) for f in MEETING_FIELDS}
+    return {**values, **{shadow: plain(getattr(mr, k)) for k, shadow in TIME_SHADOW.items()}}
 
 
 def expand_coupled(fields: Iterable[str]) -> set[str]:

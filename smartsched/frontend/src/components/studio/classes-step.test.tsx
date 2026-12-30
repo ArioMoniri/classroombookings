@@ -57,6 +57,14 @@ describe("ClassesStep", () => {
     expect(screen.queryByTestId("bulk-change")).toBeNull();
   });
 
+  it("exams: a changed student or room count can go back to the exam list", () => {
+    state.kind = "EXAM";
+    state.rows = [row({ date: "2026-06-02", enrolment: 90, requested_room_count: 3, changed_fields: [{ field: "enrolment", imported: 60, current: 90 }, { field: "requested_room_count", imported: 2, current: 3 }] })];
+    mount();
+    expect(screen.getAllByTestId("revert-field")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /Rooms needed/ })).toBeInTheDocument();
+  });
+
   it("courses keep their editors, and the row menu makes a rule from that class", async () => {
     state.kind = "COURSE";
     state.rows = [row({ weeks: [1, 2], mode: "F2F" })];

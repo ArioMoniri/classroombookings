@@ -38,6 +38,7 @@ from app.services import room_needs
 from app.services import settings_service as ss
 from app.services import studio as st
 from app.services.diagnosis_fixes import parse_option
+from app.services.run_estimate import run_estimate
 from app.solver import model as sm
 
 #: an exam is offered a split across this many rooms at most by the one-click fix; a larger exam is a planner's decision
@@ -88,6 +89,28 @@ CATEGORY = {
 
 def _t(tr: str, en: str) -> dict[str, str]:
     return {"tr": tr, "en": en}
+
+
+#: the solver's own notes on why a room or a time dropped out (``diagnose.reason_category``), in the planner's words
+_WHY: dict[str, tuple[str, str]] = {
+    "locked": ("başka dersliğe kilitli", "locked to another room"),
+    "pin": ("bir kural başka derslik istiyor", "a rule asks for other rooms"),
+    "forbid": ("bir kural izin vermiyor", "a rule does not allow it"),
+    "reserved": ("bir kuralla başka derslere ayrılmış", "a rule keeps it for other classes"),
+    "tags": ("gereken özellik yok", "a needed feature is missing"),
+    "capacity": ("yeterli koltuk yok", "not enough seats"),
+    "blocked": ("o saatte kapalı", "closed at that time"),
+    "cohort": ("aynı sınıfın başka dersi var", "the year group has another class"),
+    "instructor": ("öğretim elemanının başka dersi var", "the instructor has another class"),
+}
+
+
+def _why(reasons: Any) -> tuple[str, str]:
+    from app.solver.diagnose import reason_category
+
+    other = ("kurallar izin vermiyor", "the rules do not allow it")
+    said = list(dict.fromkeys(_WHY.get(reason_category(str(r)), other) for r in reasons or [])) or [other]
+    return "; ".join(tr for tr, _ in said), "; ".join(en for _, en in said)
 
 
 def _when(day: int | None, start: int | None, end: int | None, lang: str) -> str:
@@ -289,10 +312,10 @@ def _from_diagnosis(ctx: _Ctx, d: sm.Diagnosis) -> dict[str, Any]:
         message = _t(f"{lab} seçilen haftalarda hiç yapılmıyor.", f"{lab} does not meet in the chosen weeks.")
     elif code == "no_time":
         group = "no_time"
-        why = "; ".join(str(k) for k in (prm.get("reasons") or {})) or "-"
+        why_tr, why_en = _why(prm.get("reasons"))
         message = _t(
-            f"{lab} için kurallara uyan bir saat kalmadı ({why}).",
-            f"{lab} has no time left that the rules allow ({why}).",
+            f"{lab} için kurallara uyan bir saat kalmadı ({why_tr}).",
+            f"{lab} has no time left that the rules allow ({why_en}).",
         )
         fixes = (_rule_relax_fixes(ctx, e, d.constraint_kinds) if e else []) + _exclude_fixes(ctx, ids)
     elif code == "no_room" and e is not None:
@@ -418,10 +441,10 @@ def _from_diagnosis(ctx: _Ctx, d: sm.Diagnosis) -> dict[str, Any]:
                     )
         else:
             group = "no_room"
-            why = "; ".join(str(k) for k in (prm.get("reasons") or {})) or "-"
+            why_tr, why_en = _why(prm.get("reasons"))
             message = _t(
-                f"{lab} için kurallardan sonra hiç derslik kalmadı ({why}).",
-                f"{lab} has no room left after the rules ({why}).",
+                f"{lab} için kurallardan sonra hiç derslik kalmadı ({why_tr}).",
+                f"{lab} has no room left after the rules ({why_en}).",
             )
             if "reserved" in (prm.get("excluded") or {}):
                 names = ", ".join(ctx.show(str(x.get("room"))) for x in prm.get("locked_rooms") or [])
@@ -523,10 +546,10 @@ def _from_diagnosis(ctx: _Ctx, d: sm.Diagnosis) -> dict[str, Any]:
         )
         rooms = ", ".join(ctx.names.get(int(x), f"#{x}") for x in prm.get("rooms") or []) or "?"
         if code == "locked_ineligible":
-            why = "; ".join(str(r) for r in prm.get("reasons") or [])
+            why_tr, why_en = _why(prm.get("reasons"))
             message = _t(
-                f"{lab} {rooms} dersliğine kilitli ama bu derslik kullanılamıyor ({why}).",
-                f"{lab} is locked to {rooms}, which can't be used ({why}).",
+                f"{lab} {rooms} dersliğine kilitli ama bu derslik kullanılamıyor ({why_tr}).",
+                f"{lab} is locked to {rooms}, which can't be used ({why_en}).",
             )
         elif code == "trusted_lock_capacity":
             message = _t(
@@ -812,7 +835,7 @@ async def run_precheck(session: AsyncSession, draft: StudioDraft) -> dict[str, A
     }
     params = dict(draft.params or {})
     limit = float(params.get("time_limit_s") or await ss.get_value(session, "solver_default_time_limit") or 60)
-    est = st.estimate_seconds(len(inp.events), len(inp.rooms), len(inp.weeks), limit)
+    est = await run_estimate(session, kind=draft.kind, horizon=draft.horizon, n_events=len(inp.events), limit_s=limit)
     n = counts["blocked_classes"]
     if readiness == "ready":
         summary = _t("Hazır: imkânsız bir şey bulunmadı.", "Ready: nothing impossible found.")
@@ -823,8 +846,8 @@ async def run_precheck(session: AsyncSession, draft: StudioDraft) -> dict[str, A
         )
     else:
         summary = _t(
-            f"{n} ders kesin kurallarınızla yerleştirilemiyor.",
-            f"{n} classes can't be placed under your Must-rules.",
+            f"{n} {'sınav' if ctx.exam else 'ders'} kesin kurallarınızla yerleştirilemiyor.",
+            f"{n} {'exams' if ctx.exam else 'classes'} can't be placed under your Must-rules.",
         )
     groups: dict[str, dict[str, Any]] = {}
     for it in items:

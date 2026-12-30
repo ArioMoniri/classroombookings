@@ -236,7 +236,8 @@ export type PrecheckItem = z.infer<typeof PrecheckItem>;
 export const Readiness = z.enum(["ready", "needs_look", "blocked"]);
 export type Readiness = z.infer<typeof Readiness>;
 
-export const Estimate = z.object({ low: z.number(), high: z.number(), words: Text2.optional() });
+/** from earlier finished runs like this one; null = too few of them */
+export const Estimate = z.object({ low: z.number().nullable(), high: z.number().nullable(), runs: z.number().optional(), words: Text2.optional() });
 export type Estimate = z.infer<typeof Estimate>;
 
 export const PrecheckGroup = z.object({
@@ -354,6 +355,14 @@ export type ProposedSectionEdit = z.infer<typeof ProposedSectionEdit>;
 export const Unparsed = z.object({ text: z.string().default(""), reason: z.string().default(""), source_ref: SourceRef.nullable().optional(), /** a proposal the AI source policy refused (untargeted, soft structural ...): the planner decides */ decision: z.boolean().optional() });
 export type Unparsed = z.infer<typeof Unparsed>;
 
+/** Rows of an uploaded table around what was read (`source_rows`): for the review only, never stored with a rule. */
+export const SourceRows = z.object({ sheet: z.string().nullable().default(null), header: z.array(z.string()).default([]), rows: z.array(z.object({ row: z.number(), cells: z.array(z.string()) })) });
+export type SourceRows = z.infer<typeof SourceRows>;
+
+/** `GET /terms/{id}/preferences/uploads/{upload_id}` while the upload's own request runs. */
+export const UploadStage = z.object({ stage: z.enum(["file", "rules"]), part: z.number().default(0), parts: z.number().default(0) });
+export type UploadStage = z.infer<typeof UploadStage>;
+
 /** `POST /terms/{id}/preferences/upload` (IngestOut) and NL elicit (ElicitOut), studio view. */
 export const Extraction = z.object({
   proposals: z.array(ProposedConstraint).default([]),
@@ -364,6 +373,7 @@ export const Extraction = z.object({
   file_kind: z.string().optional(),
   warnings: z.array(z.string()).default([]),
   detected_columns: z.record(z.string(), z.string()).default({}),
+  source_rows: z.array(SourceRows).default([]),
 });
 export type Extraction = z.infer<typeof Extraction>;
 
@@ -425,6 +435,7 @@ export const MappingProposals = z.object({
   section_edits: z.array(ProposedSectionEdit).default([]),
   unparsed: z.array(Unparsed).default([]),
   counts: z.record(z.string(), z.number()).default({}),
+  source_rows: z.array(SourceRows).default([]),
 });
 export type MappingProposals = z.infer<typeof MappingProposals>;
 

@@ -140,7 +140,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
       className={cn(
         "flex flex-col gap-1.5 pr-8",
         // phones: stays at the top of the scrolling body, on the solid material (T-R1-03)
-        "max-sm:sticky max-sm:top-0 max-sm:z-10 max-sm:-mx-(--dialog-pad) max-sm:-mt-(--dialog-pad) max-sm:bg-(--mat-thick-solid) max-sm:px-(--dialog-pad) max-sm:pt-(--dialog-pad) max-sm:pb-3",
+        "max-sm:sticky max-sm:top-0 max-sm:z-10 max-sm:-mx-(--dialog-pad) max-sm:-mt-(--dialog-pad) max-sm:bg-(--mat-thick-solid) max-sm:px-(--dialog-pad) max-sm:pr-14 max-sm:pt-(--dialog-pad) max-sm:pb-3",
         className
       )}
       {...props}

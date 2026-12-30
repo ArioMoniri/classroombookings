@@ -39,7 +39,7 @@ export function useHumanSummary(): string {
     summary.unlocked ? t("studio.summary.h.unlocked", { n: summary.unlocked }) : "",
     summary.classesOut ? t("studio.summary.h.out", { n: summary.classesOut }) : "",
     summary.stability && summary.lastGoodRunId ? t("studio.summary.h.stable", { id: summary.lastGoodRunId }) : "",
-    summary.estimate ? t("studio.summary.h.time", { words: est(summary.estimate) }) : "",
+    summary.estimate && summary.estimate.low !== null ? t("studio.summary.h.time", { words: est(summary.estimate) }) : "",
   ];
   return parts.filter(Boolean).join(" ");
 }

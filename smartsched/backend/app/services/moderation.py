@@ -30,6 +30,7 @@ on a draft child run, never on the published run.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
@@ -1257,7 +1258,8 @@ async def planner_edits(
             if cur != imported:
                 changes[k] = {"imported": imported, "current": cur}
         if changes:
-            out.append({"kind": "snapshot", "entity": entity, "at": snap.created_at.isoformat(), "changes": changes})
+            at = max(filter(None, (snap.created_at, getattr(obj, "updated_at", None))))  # the edit, not the import
+            out.append({"kind": "snapshot", "entity": entity, "at": at.isoformat(), "changes": changes})
     events = list(
         (
             await session.execute(
@@ -1513,6 +1515,48 @@ async def set_request_priority(
         )
     await session.commit()
     return {"request_id": mr.id, "priority": new, "previous": before, "effective": effective_priority(mr)}
+
+
+async def set_request_priorities(
+    session: AsyncSession, items: Mapping[int, Any], actor: User, note: str | None = None
+) -> dict[str, Any]:
+    """Several requests' overrides at once: all or none, one audit row per request that really changed.
+    ``previous`` holds what each changed request had, in the shape of ``items``."""
+    from app.services.events import publish_event
+
+    wanted = {rid: parse_priority(v) for rid, v in items.items()}
+    rows = (
+        await session.execute(
+            select(MeetingRequest)
+            .where(MeetingRequest.id.in_(wanted), MeetingRequest.archived.is_(False))
+            .options(selectinload(MeetingRequest.section))
+            .order_by(MeetingRequest.id)
+        )
+    ).scalars()
+    found = {mr.id: mr for mr in rows}
+    if len(found) != len(wanted):
+        raise ModerationError(404, "meeting request not found")
+    reason = (note or "").strip() or None
+    previous: list[dict[str, Any]] = []
+    for rid, mr in found.items():
+        new, before = wanted[rid], mr.priority
+        if new == before:
+            continue
+        mr.priority = new
+        previous.append({"request_id": rid, "priority": before})
+        await publish_event(
+            session,
+            "meeting_request.priority",
+            "meeting_request",
+            rid,
+            before={"priority": before},
+            after={"priority": new},
+            actor=actor,
+            reason=reason,
+            term_id=mr.section.term_id,
+        )
+    await session.commit()
+    return {"changed": len(previous), "previous": previous}
 
 
 SUBJECTS = {"person": ("instructor", "person.priority"), "program": ("program", "program.priority")}
@@ -2312,14 +2356,16 @@ async def run_resolve(session_factory: Any, run_id: int, progress: Any = None) -
         if mode == "repair":
             # the base timetable as week segments (T-R2-34): a class whose blocked week sits in another room is
             # two segments, each judged and locked on its own, not one class in a room it never had in every week
-            view = segment_view(
-                inp,
-                current,
-                unlocked_forbidden_tags=solver_bridge.unlocked_forbidden_tags(inp),  # the bridge's own TIP rule
-            )
-            changed_seg = view.expand(changed)
-            broken_seg = violating(view) - changed_seg
-            blockers = slot_blockers(view.inp, view.current, changed_seg)
+            def prepare() -> tuple[Any, set[int], set[int], dict[int, int]]:
+                view = segment_view(
+                    inp,
+                    current,
+                    unlocked_forbidden_tags=solver_bridge.unlocked_forbidden_tags(inp),  # the bridge's own TIP rule
+                )
+                seg = view.expand(changed)
+                return view, seg, violating(view) - seg, slot_blockers(view.inp, view.current, seg)
+
+            view, changed_seg, broken_seg, blockers = await asyncio.to_thread(prepare)
             free: dict[int, int | None] = dict.fromkeys(sorted(broken_seg))
             for seg, for_seed in sorted(blockers.items()):
                 if seg not in changed_seg:
@@ -2357,7 +2403,9 @@ async def run_resolve(session_factory: Any, run_id: int, progress: Any = None) -
         if current and result.assignments and result.status != "ERROR":
             # round-3 R3-M-01: a published class outside the edit is never given to an equal-priority newcomer and
             # goes back to its published cell when that cell is free, in both modes and whatever the search proved
-            kept = keep_published(
+            # Seconds of pure checking on a full term, so not on the event loop: every other request would wait
+            kept = await asyncio.to_thread(
+                keep_published,
                 inp,
                 current,
                 result,
@@ -2366,7 +2414,7 @@ async def run_resolve(session_factory: Any, run_id: int, progress: Any = None) -
             )
             if mode == "repair" and any(kept.values()):
                 rep = dict(result.stats.get("repair") or {})
-                moved = moved_diff(current, result.assignments)
+                moved = await asyncio.to_thread(moved_diff, current, result.assignments)
                 rep.update(
                     moved=moved,
                     moved_count=sum(1 for x in moved if x["to"] is not None and x["from"] is not None),

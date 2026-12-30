@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
+from app.core import access_log
 from app.core.config import app_version, assert_secure, get_settings
 from app.core.db import create_all, dispose_engine, get_engine, get_session_factory
 from app.services.seed import seed_admin
@@ -204,6 +205,7 @@ def _install_error_handlers(app: FastAPI) -> None:
 
 
 def create_app() -> FastAPI:
+    access_log.install()
     settings = get_settings()
     # Swagger UI / ReDoc / the OpenAPI schema only in dev and test (no-placeholder audit m6): production
     # does not advertise its route map. ``openapi_url=None`` also disables both UIs.

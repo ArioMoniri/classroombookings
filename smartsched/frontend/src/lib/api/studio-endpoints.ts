@@ -30,6 +30,7 @@ import {
   StudioMeta,
   StudioSummary,
   UnclearVenues,
+  UploadStage,
 } from "./studio-schemas";
 
 export class DraftConflictError extends Error {
@@ -123,9 +124,9 @@ export const studioApi = {
     request(`/terms/${termId}/studio/classes`, { query: { kind, limit: 2000, ...q }, schema: ClassPage }),
   bulkEdit: (body: { ids?: number[]; patch?: MeetingPatch; items?: { id: number; patch: MeetingPatch }[]; dry_run?: boolean }) =>
     request("/studio/meetings/bulk", { method: "PUT", body, schema: BulkEditResult, silent: true }),
-  revert: (id: number, fields?: string[]) => request(`/studio/meetings/${id}/revert`, { method: "POST", body: { fields: fields ?? null }, schema: ClassRow }),
-  revertMany: (ids: number[], fields?: string[]) =>
-    request("/studio/meetings/revert", { method: "POST", body: { ids, fields: fields ?? null }, schema: z.array(ClassRow) }),
+  revert: (kind: StudioKind, id: number, fields?: string[]) => request(`/studio/meetings/${id}/revert`, { method: "POST", body: { kind, fields: fields ?? null }, schema: ClassRow }),
+  revertMany: (kind: StudioKind, ids: number[], fields?: string[]) =>
+    request("/studio/meetings/revert", { method: "POST", body: { kind, ids, fields: fields ?? null }, schema: z.array(ClassRow) }),
   precheck: (termId: number, kind: StudioKind) => request(`/terms/${termId}/studio/precheck`, { method: "POST", query: kindQ(kind), body: {}, schema: Precheck, silent: true }),
   /** `version`: the draft version the fix was chosen on (428 without it, 409 when the draft changed meanwhile);
    * `writeThrough` + `confirm`: write a class / exam edit into the term's data instead of this draft. */
@@ -140,12 +141,15 @@ export const studioApi = {
   accept: (termId: number, proposals: ProposedConstraint[], sectionEdits: ProposedSectionEdit[] = []) =>
     request(`/terms/${termId}/studio/proposals/accept`, { method: "POST", body: { proposals, section_edits: sectionEdits }, schema: AcceptOut }),
   /** AI preference-file reader (`POST /terms/{id}/preferences/upload`); 409 = no AI key → column mapping. */
-  uploadPreferences: (termId: number, file: File, lang: "tr" | "en", onProgress?: (p: UploadProgress) => void, signal?: AbortSignal) => {
+  uploadPreferences: (termId: number, file: File, lang: "tr" | "en", onProgress?: (p: UploadProgress) => void, signal?: AbortSignal, uploadId?: string) => {
     const fd = new FormData();
     fd.append("file", file);
     fd.append("lang", lang);
+    if (uploadId) fd.append("upload_id", uploadId);
     return postWithProgress(`/terms/${termId}/preferences/upload`, fd, Extraction, onProgress, signal);
   },
+  /** What the server does with a running upload (`uploadId` above); 404 = finished, or another worker has it. */
+  uploadStage: (termId: number, uploadId: string) => request(`/terms/${termId}/preferences/uploads/${uploadId}`, { schema: UploadStage, silent: true }),
   /** Pasted e-mail text goes through the NL reader. */
   unclearVenues: (termId: number, kind: StudioKind) => request(`/terms/${termId}/venue-requests/unclear`, { query: { kind }, schema: UnclearVenues, silent: true }),
   readUnclearVenues: (termId: number, kind: StudioKind, lang: "tr" | "en") =>

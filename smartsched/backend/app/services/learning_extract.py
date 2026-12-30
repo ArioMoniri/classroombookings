@@ -540,7 +540,9 @@ async def _corrections(session: AsyncSession, ctx: _Ctx, rep: Report) -> list[Ob
             rep.skip("correction_over_capacity")
             gained = []
         lost = [x for x in before if x not in after]
-        ts = snap.created_at or r.ts
+        ts = (
+            max(snap.created_at, r.ts) if snap.created_at else r.ts
+        )  # the import writes the snapshot, the edit is later
         gained_vals = ctx.room_values(gained)
         # a building is "left" only when the new rooms are not in it
         kept_buildings = {v for a, v in ctx.room_values(after) if a == "building"}

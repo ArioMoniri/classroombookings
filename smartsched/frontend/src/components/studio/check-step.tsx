@@ -11,7 +11,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { tween, useReduce } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { estimateWords } from "./studio-reducer";
+import { estimateWords, type RunEstimate } from "./studio-reducer";
 import { useStudio } from "./studio-context";
 import { useApplyFix } from "./use-fixes";
 import { pairLang } from "@/lib/i18n";
@@ -36,9 +36,9 @@ const PAGE = 20;
 
 export function useEstimateText() {
   const { t } = useI18n();
-  return (est: { low: number; high: number } | null) =>
+  return (est: RunEstimate | null) =>
     est
-      ? estimateWords(est, (k, v) => t(k === "under" ? "studio.estimate.under" : k === "aboutOne" ? "studio.estimate.aboutOne" : k === "about" ? "studio.estimate.about" : "studio.estimate.atMost", v))
+      ? estimateWords(est, (k, v) => t(k === "none" ? "studio.estimate.none" : k === "under" ? "studio.estimate.under" : k === "aboutOne" ? "studio.estimate.aboutOne" : k === "about" ? "studio.estimate.about" : "studio.estimate.atMost", v))
       : "—";
 }
 

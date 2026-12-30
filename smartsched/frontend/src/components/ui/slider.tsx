@@ -15,8 +15,14 @@ function Slider({
   value,
   min = 0,
   max = 100,
+  thumbLabel,
+  thumbText,
   ...props
-}: SliderPrimitive.Root.Props) {
+}: SliderPrimitive.Root.Props & {
+  /** the name and the spoken value of each thumb: a range slider's two ends are not the same control */
+  thumbLabel?: (index: number) => string
+  thumbText?: (value: number, index: number) => string
+}) {
   const _values = Array.isArray(value)
     ? value
     : Array.isArray(defaultValue)
@@ -51,6 +57,9 @@ function Slider({
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"
             key={index}
+            index={index}
+            getAriaLabel={thumbLabel}
+            getAriaValueText={thumbText ? (_, v, i) => thumbText(v, i) : undefined}
             className="relative block size-4 shrink-0 rounded-full select-none after:absolute after:-inset-2 pointer-coarse:after:-inset-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) disabled:pointer-events-none disabled:opacity-45"
           >
             <span aria-hidden data-slot="slider-knob" data-lens="knob" className="pointer-events-none absolute inset-0 rounded-full" />

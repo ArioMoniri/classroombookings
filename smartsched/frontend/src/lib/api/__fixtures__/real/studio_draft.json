@@ -1,0 +1,28 @@
+{
+ "draft_id": 1,
+ "term_id": 1,
+ "user_id": 2,
+ "kind": "COURSE",
+ "version": 1,
+ "etag": "\"1\"",
+ "scope": {
+  "horizon": "TERM",
+  "horizon_params": {},
+  "weeks": [
+   1
+  ],
+  "holiday_weeks": []
+ },
+ "excluded_event_ids": [],
+ "pins": [],
+ "disabled_builtin_kinds": [],
+ "disabled_rule_ids": [],
+ "rule_overrides": {},
+ "rule_ids": [
+  1
+ ],
+ "preset_id": null,
+ "last_step": null,
+ "params": {},
+ "updated_at": "2026-12-30T07:00:10.285062"
+}

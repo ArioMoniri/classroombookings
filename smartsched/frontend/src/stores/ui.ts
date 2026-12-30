@@ -7,6 +7,8 @@ export type Density = "comfortable" | "compact";
 
 interface UiState {
   sidebarCollapsed: boolean;
+  /** the Studio below 1440 px: closed or open for this visit only, never stored; null = the stored choice applies */
+  sidebarVisit: "closed" | "open" | null;
   drawerOpen: boolean;
   paletteOpen: boolean;
   shortcutsOpen: boolean;
@@ -18,6 +20,7 @@ interface UiState {
   selectedAssignmentId: number | null;
   toggleSidebar: () => void;
   setSidebarCollapsed: (v: boolean) => void;
+  setSidebarVisit: (v: "closed" | "open" | null) => void;
   setDrawerOpen: (v: boolean) => void;
   setPaletteOpen: (v: boolean) => void;
   setShortcutsOpen: (v: boolean) => void;
@@ -32,6 +35,7 @@ export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
       sidebarCollapsed: false,
+      sidebarVisit: null,
       drawerOpen: false,
       paletteOpen: false,
       shortcutsOpen: false,
@@ -40,8 +44,9 @@ export const useUiStore = create<UiState>()(
       highlightAssignmentIds: [],
       changedAssignmentIds: [],
       selectedAssignmentId: null,
-      toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+      toggleSidebar: () => set((s) => (s.sidebarVisit ? { sidebarVisit: s.sidebarVisit === "open" ? "closed" : "open" } : { sidebarCollapsed: !s.sidebarCollapsed })),
       setSidebarCollapsed: (v) => set({ sidebarCollapsed: v }),
+      setSidebarVisit: (v) => set({ sidebarVisit: v }),
       setDrawerOpen: (v) => set({ drawerOpen: v }),
       setPaletteOpen: (v) => set({ paletteOpen: v }),
       setShortcutsOpen: (v) => set({ shortcutsOpen: v }),

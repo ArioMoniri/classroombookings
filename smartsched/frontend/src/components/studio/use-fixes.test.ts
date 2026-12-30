@@ -59,6 +59,8 @@ describe("pre-check fixes (Review follow-ups: version guard, applied.scope)", ()
     const fix = (type: string, payload: Record<string, unknown>) => ({ option: "x", label: { tr: "x", en: "x" }, action: { type, payload } }) as unknown as Fix;
     expect(classChange(fix("meeting_update", { request_ids: [1, 3], patch: { enrolment: 40, locked: false } }), rows)).toEqual({ rows: [rows[0], rows[2]], patch: { enrolment: 40 } });
     expect(classChange(fix("meeting_update", { request_ids: [1], patch: { locked: false } }), rows)).toBeNull();
+    expect(classChange(fix("exam_update", { request_ids: [2], patch: { requested_room_count: 3 } }), rows)).toEqual({ rows: [rows[1]], exam: { requested_room_count: 3 } });
+    expect(classChange(fix("exam_update", { request_ids: [2], patch: { status: "PARSED" } }), rows)).toBeNull();
     expect(classChange(fix("exclude", { request_ids: [1] }), rows)).toBeNull();
   });
 });

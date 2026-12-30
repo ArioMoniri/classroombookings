@@ -24,6 +24,7 @@ DEFAULTS = {
     "default_view_phone": "free_slots",
     "min_length": 1,
     "quick_span": 1,
+    "user_override": True,  # people may choose their own row height and opening view
 }
 
 
@@ -35,7 +36,7 @@ def test_w3_slot_specs_are_registered_key_value_settings():
     keys = {k for k in ss.SPECS if k.startswith("booking.slot_display.")}
     assert keys == {f"booking.slot_display.{k}" for k in DEFAULTS}
     assert not any(ss.SPECS[k].is_secret for k in keys)
-    for name in ("hide_short", "hide_weekend"):
+    for name in ("hide_short", "hide_weekend", "user_override"):
         assert ss.SPECS[f"booking.slot_display.{name}"].kind == "bool"
     for name in ("block_minutes", "first_period", "last_period", "min_length", "quick_span"):
         assert ss.SPECS[f"booking.slot_display.{name}"].kind == "int"
@@ -69,6 +70,7 @@ async def test_w3_slot_admin_writes_and_everyone_reads(env):  # noqa: F811
         "default_view_phone": "quick",
         "min_length": 2,
         "quick_span": 3,
+        "user_override": False,
     }
     r = await env.client.put("/api/v1/settings", json={"extra": _extra(**chosen)}, headers=env.admin)
     assert r.status_code == 200, r.text
@@ -166,3 +168,50 @@ async def test_w3_slot_put_refuses_values_a_surface_cannot_draw(env):  # noqa: F
     got = (await env.client.get("/api/v1/bookings/slot-display", headers=env.admin)).json()
     assert (got["unit"], got["block_minutes"], got["first_period"], got["last_period"]) == ("blocks", 15, 2, 9)
     assert got["hide_short"] is True and (got["min_length"], got["quick_span"]) == (2, 3)
+
+
+def test_messages_name_a_slot_as_the_screens_do():
+    from datetime import time
+
+    from app.models import BookingPeriod
+    from app.services.slot_labels import SlotNames
+
+    p3 = BookingPeriod(name="P3", start_period=3, end_period=3, time_start=time(10, 10), time_end=time(10, 50))
+    assert SlotNames().name(p3, "tr") == "P3"
+    assert SlotNames(ordinal=True).name(p3, "tr") == "3. ders" and SlotNames(ordinal=True).name(p3, "en") == "Period 3"
+    assert SlotNames(time_only=True, ordinal=True).name(p3, "tr") == ""
+    p3.name = " "
+    assert SlotNames().name(p3, "en") == "Period 3"  # a period without a name never reads as nothing
+    assert SlotNames().name(None, "tr") == ""
+
+
+async def test_e_mails_follow_the_slot_labels(env):  # noqa: F811
+    from datetime import date, time
+
+    from app.core.db import get_session_factory
+    from app.models import Booking, BookingPeriod, Room
+    from app.services import bookings_i18n, bookings_notify
+
+    async def line() -> str:
+        async with get_session_factory()() as s:
+
+            async def get(model, key):
+                if model is BookingPeriod:
+                    return BookingPeriod(name="P3", start_period=3, time_start=time(10, 10), time_end=time(10, 50))
+                return None if model is Room else await real(model, key)
+
+            real = s.get
+            s.get = get  # the row is made up; the settings and the date patterns are the stored ones
+            fmt = await bookings_i18n.formatter(s, "tr")
+            return await bookings_notify._describe(s, Booking(room_id=1, period_id=3, date=date(2026, 2, 17)), fmt)
+
+    async def choose(**values: object) -> None:
+        r = await env.client.put("/api/v1/settings", json={"extra": _extra(**values)}, headers=env.admin)
+        assert r.status_code == 200, r.text
+
+    assert " P3 10:10-10:50" in await line()
+    await choose(period_name="ordinal")
+    assert " 3. ders 10:10-10:50" in await line()
+    await choose(label="time")
+    text = await line()
+    assert text.endswith(" 10:10-10:50") and "ders" not in text and "  " not in text

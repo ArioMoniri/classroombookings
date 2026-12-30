@@ -15,6 +15,7 @@ import { ProposalCard } from "./review-tray";
 import { confidenceLevel, provenanceText, ruleTokens } from "./rule-helpers";
 import { plainSentence } from "./rule-sentence";
 import { useStudioData } from "./studio-data";
+import type { RowsAround } from "./source-rows";
 import type { TrayItem } from "./studio-store";
 import { BareButton } from "@/components/shell/bare-button";
 
@@ -264,11 +265,42 @@ export function UploadReview({
               <blockquote lang="tr" className="rounded-md border-l-4 border-primary bg-fill-2/60 p-3 whitespace-pre-wrap">
                 <mark className="bg-status-warning text-foreground">{quoteOf(source)}</mark>
               </blockquote>
+              {source.around ? <SourceTable around={source.around} label={t("studio.review.around")} /> : null}
               {source.type === "rule" ? <p>{proposed(source)}</p> : null}
             </div>
           ) : null}
         </SheetContent>
       </Sheet>
     </section>
+  );
+}
+
+/** The file's own header and the rows next to the one that was read; a wide sheet scrolls inside its frame. */
+function SourceTable({ around, label }: { around: RowsAround; label: string }) {
+  return (
+    <div className="overflow-x-auto overscroll-x-contain rounded-md border" tabIndex={0} role="region" aria-label={label} data-testid="source-rows">
+      <table className="w-max min-w-full text-xs">
+        {around.header.length ? (
+          <thead>
+            <tr className="bg-fill-2/60 text-left text-label-2">
+              <th scope="col" className="px-2 py-1.5 font-medium">#</th>
+              {around.header.map((h, i) => (
+                <th key={i} scope="col" className="max-w-48 truncate px-2 py-1.5 font-medium">{h}</th>
+              ))}
+            </tr>
+          </thead>
+        ) : null}
+        <tbody>
+          {around.rows.map((r) => (
+            <tr key={r.row} aria-current={r.hit || undefined} className={cn("border-t align-top", r.hit ? "bg-status-warning text-foreground" : "text-label-2")}>
+              <th scope="row" className="px-2 py-1.5 text-left font-normal tnum">{r.row}</th>
+              {r.cells.map((c, i) => (
+                <td key={i} className="max-w-48 px-2 py-1.5 break-words">{c}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

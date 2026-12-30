@@ -34,7 +34,7 @@ describe("venue requests no rule could be read from", () => {
   });
   it("with AI: the answer goes to the review, a refusal to the message line", async () => {
     vi.spyOn(api.studio, "unclearVenues").mockResolvedValue({ items: [item], ai: true });
-    const answer = { proposals: [], section_edits: [], unparsed: [], assistant_message: "", warnings: [], detected_columns: {} };
+    const answer = { proposals: [], section_edits: [], unparsed: [], assistant_message: "", warnings: [], detected_columns: {}, source_rows: [] };
     const read = vi.spyOn(api.studio, "readUnclearVenues").mockResolvedValueOnce(answer).mockRejectedValueOnce(new Error("x"));
     const p = mount();
     await userEvent.click(await screen.findByText("Listedeki 1 derslik isteği okunamadı"));

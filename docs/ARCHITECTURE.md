@@ -104,7 +104,7 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 
 <!-- AUTO:migrations -->
 
-54 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0056_ops_state`**. A new migration goes on top of it (`alembic heads` must print one line).
+55 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0060_request_source_ref`**. A new migration goes on top of it (`alembic heads` must print one line).
 
 | # | Revision | Revises | Summary (first line of the docstring) |
 |---:|---|---|---|
@@ -162,6 +162,7 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 | 52 | `0058_channel_transfer` | `0057_booking_waits` | Transfer register entry of a notification channel (W3E-04; app/services/transfer_register.py) |
 | 53 | `0055_login_failures` | `0058_channel_transfer` | Failed logins, counted for all workers (app/core/ratelimit.py) |
 | 54 | `0056_ops_state` | `0055_login_failures` | Durable provider cleanup (app/services/calendar_connectors.py) |
+| 55 | `0060_request_source_ref` | `0056_ops_state` | Where a class or exam was read: ``source_ref`` = {file, sheet, row} (L450) |
 
 <!-- /AUTO:migrations -->
 
@@ -243,7 +244,9 @@ Constraint kinds (v1): `capacity`, `no_room_overlap`, `no_cohort_overlap`, `no_i
 `max_exams_per_day(cohort, n)`, `stability`, `room_closed(room, day, periods, weeks)`,
 `day_window(program, allowed periods)`, `evening_programs_in_buildings(list)`, `room_reserved_for(selector, room_ids)`,
 `room_sets(room_ids, other_room_ids)`, `day_preference(days)` and `split_rooms_near(buildings)` (all three always soft; the last is on by default).  Opt-in soft kinds (weight 0 = off):
-`peak_smoothing`, and `exam_spread` / `seat_peak` for runs that choose exam dates (`schedule_exam_dates`).
+`peak_smoothing`, and `exam_spread` / `seat_peak` for runs that choose exam dates (`schedule_exam_dates`).  `invigilator_peak`
+(soft, 10) is added to an exam run only when the term has an invigilator plan: its pool is the number of people that may
+be needed at one time.
 
 ## API surface (`/api/v1`, JSON, JWT bearer)
 

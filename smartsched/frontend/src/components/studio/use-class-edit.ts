@@ -17,6 +17,7 @@ export const FIELD_GROUPS = {
   dayTime: ["day", "days", "start_period", "end_period", "duration_periods", "flexible_day"],
   weeks: ["weeks"],
   rooms: ["requested_room_ids", "requested_building", "requested_tags"],
+  roomsNeeded: ["requested_room_count"], // exams
 } as const;
 export type FieldGroup = keyof typeof FIELD_GROUPS;
 
@@ -118,16 +119,18 @@ export function useClassEdit() {
   const revert = useCallback(
     async (row: ClassRow, fields?: readonly string[]) => {
       const current = Object.fromEntries((fields ?? row.changed_fields.map((c) => c.field)).map((f) => [f, (row as unknown as Record<string, unknown>)[f]])) as MeetingPatch;
-      const fresh = await api.studio.revert(row.id, fields ? [...fields] : undefined);
+      const fresh = await api.studio.revert(row.kind, row.id, fields ? [...fields] : undefined);
       patchCache((rows) => rows.map((r) => (r.id === row.id ? fresh : r)));
-      record(t("studio.history.reverted"), [{ type: "classes", items: [{ id: row.id, patch: current }] }], null, { undo: () => send([{ id: row.id, patch: current }]), redo: () => api.studio.revert(row.id, fields ? [...fields] : undefined).then((r) => patchCache((rows) => rows.map((x) => (x.id === r.id ? r : x)))) });
+      // an exam is not edited in this list, so there is no edit to put back
+      if (row.kind === "EXAM") return store.getState().touch();
+      record(t("studio.history.reverted"), [{ type: "classes", items: [{ id: row.id, patch: current }] }], null, { undo: () => send([{ id: row.id, patch: current }]), redo: () => api.studio.revert(row.kind, row.id, fields ? [...fields] : undefined).then((r) => patchCache((rows) => rows.map((x) => (x.id === r.id ? r : x)))) });
     },
     [patchCache, send, record, t],
   );
 
   const revertAll = useCallback(
     async (rows: ClassRow[]) => {
-      const fresh = await api.studio.revertMany(rows.map((r) => r.id));
+      const fresh = await api.studio.revertMany(rows[0]?.kind ?? "COURSE", rows.map((r) => r.id));
       const byId = new Map(fresh.map((r) => [r.id, r]));
       patchCache((list) => list.map((r) => byId.get(r.id) ?? r));
       store.getState().touch();

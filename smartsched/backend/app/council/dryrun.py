@@ -52,7 +52,9 @@ IGNORED = frozenset(
     }
 )
 #: columns that change on every import without changing the content (a re-keyed row is not an update)
-META = frozenset({"source_key", "source_row_index", "parse_warnings", "source_row", "updated_at", "created_at"})
+META = frozenset(
+    {"source_key", "source_row_index", "parse_warnings", "source_row", "source_ref", "updated_at", "created_at"}
+)
 _KEYS = ("source_key", "code", "canonical_name", "label", "full_name", "name", "key")
 
 

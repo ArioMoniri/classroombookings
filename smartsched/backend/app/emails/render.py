@@ -347,6 +347,9 @@ def render(
         cta_url = None
     link_url = safe_url(k.link_path, base_url) if k.link_path and base_url else None
     link_label = one_line(shipped_part("link") or "") if link_url else ""
+    calendar_url = safe_url(ctx.get("calendar_url") or "", base_url)
+    if calendar_url and not link_url:  # §6: one second link at most
+        link_url, link_label = calendar_url, S["layout.add_to_calendar"]
     first = next((ln.strip() for ln in body.split("\n") if ln.strip()), "")
     preheader = one_line(ctx.get("preheader") or shipped_part("preheader") or first)
     if preheader == subject:

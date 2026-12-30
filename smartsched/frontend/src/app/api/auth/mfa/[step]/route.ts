@@ -17,6 +17,7 @@ import { decodePending, endsChallenge, MFA_COOKIE, PASSKEY_COOKIE, TRUSTED_COOKI
 import { safeNext } from "@/components/auth/signin-model";
 import { maskIdentifier } from "@/lib/api/auth-security";
 import { backendBaseUrl } from "@/lib/server/config";
+import { cookieSecure } from "@/lib/server/cookie-secure";
 import { clearCookies as clear, settle } from "@/lib/server/mfa-session";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,6 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ step: string }> };
 type Json = Record<string, unknown>;
 
-const secure = process.env.NODE_ENV === "production";
 const FORWARD = ["accept-language", "x-forwarded-for", "x-real-ip", "user-agent", "origin"];
 
 async function backend(req: NextRequest, path: string, body: unknown, extra: Record<string, string> = {}): Promise<Response> {
@@ -74,6 +74,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<NextResponse> {
 export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
   const { step } = await ctx.params;
   const jar = await cookies();
+  const secure = cookieSecure(req.headers);
   const body = await readBody(req);
   const pending = decodePending(jar.get(MFA_COOKIE)?.value);
   const next = safeNext(str(body.next, 255)) ?? pending?.n ?? null;
@@ -81,7 +82,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
   const needPending = (kind: "mfa" | "setup") => {
     if (pending?.k === kind) return null;
     const res = NextResponse.json({ detail: { code: "challenge_expired", message: "This verification step has expired. Sign in again.", message_en: "This verification step has expired. Sign in again.", message_tr: "Doğrulama adımının süresi doldu. Yeniden giriş yapın." } }, { status: 401 });
-    clear(res, MFA_COOKIE);
+    clear(res, secure, MFA_COOKIE);
     return res;
   };
 
@@ -93,7 +94,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
     const json = (await up.json().catch(() => null)) as Json | null;
     if (!up.ok) {
       const res = passthrough(up, json);
-      if (endsChallenge(up.status, code(json))) clear(res, MFA_COOKIE);
+      if (endsChallenge(up.status, code(json))) clear(res, secure, MFA_COOKIE);
       return res;
     }
     return { json: json ?? {}, extra: extraOk ? extraOk(json ?? {}) : {} };
@@ -108,13 +109,13 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
       const up = await backend(req, "/auth/login", payload, trusted ? { "x-trusted-device": trusted } : {});
       const json = (await up.json().catch(() => null)) as TokenAnswer | null;
       if (!up.ok) return passthrough(up, json);
-      return settle(json ?? {}, { masked: identifier ? maskIdentifier(identifier) : null, next });
+      return settle(json ?? {}, { masked: identifier ? maskIdentifier(identifier) : null, next, secure });
     }
     case "verify": {
       const method = body.method === "recovery" ? "recovery" : "totp";
       const r = await challengeCall("/auth/mfa/verify", { method, code: str(body.code, 64), trust_device: body.trust_device === true }, "mfa");
       if (r instanceof NextResponse) return r;
-      return settle(r.json as TokenAnswer, { masked: pending!.a, next });
+      return settle(r.json as TokenAnswer, { masked: pending!.a, next, secure });
     }
     case "passkey-options": {
       const r = await challengeCall("/auth/mfa/passkey/options", {}, "mfa");
@@ -123,7 +124,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
     case "passkey-verify": {
       const r = await challengeCall("/auth/mfa/passkey/verify", { credential: body.credential ?? {}, trust_device: body.trust_device === true }, "mfa");
       if (r instanceof NextResponse) return r;
-      return settle(r.json as TokenAnswer, { masked: pending!.a, next });
+      return settle(r.json as TokenAnswer, { masked: pending!.a, next, secure });
     }
     case "signin-passkey-options": {
       const up = await backend(req, "/auth/passkey/options", {});
@@ -141,10 +142,10 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
       const json = (await up.json().catch(() => null)) as TokenAnswer | null;
       if (!up.ok) {
         const res = passthrough(up, json);
-        clear(res, PASSKEY_COOKIE);
+        clear(res, secure, PASSKEY_COOKIE);
         return res;
       }
-      return settle(json ?? {}, { masked: null, next });
+      return settle(json ?? {}, { masked: null, next, secure });
     }
     case "setup-totp-start": {
       const r = await challengeCall("/auth/mfa/setup/totp/start", {}, "setup");
@@ -153,7 +154,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
     case "setup-totp-confirm": {
       const r = await challengeCall("/auth/mfa/setup/totp/confirm", { code: str(body.code, 64) }, "setup");
       if (r instanceof NextResponse) return r;
-      return settle(r.json as TokenAnswer, { masked: pending!.a, next }, { recovery_codes: r.json.recovery_codes });
+      return settle(r.json as TokenAnswer, { masked: pending!.a, next, secure }, { recovery_codes: r.json.recovery_codes });
     }
     case "setup-passkey-options": {
       const r = await challengeCall("/auth/mfa/setup/passkey/options", {}, "setup");
@@ -162,7 +163,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
     case "setup-passkey-verify": {
       const r = await challengeCall("/auth/mfa/setup/passkey/verify", { credential: body.credential ?? {}, name: typeof body.name === "string" ? body.name.slice(0, 64) : null }, "setup");
       if (r instanceof NextResponse) return r;
-      return settle(r.json as TokenAnswer, { masked: pending!.a, next }, { recovery_codes: r.json.recovery_codes, passkey: r.json.passkey });
+      return settle(r.json as TokenAnswer, { masked: pending!.a, next, secure }, { recovery_codes: r.json.recovery_codes, passkey: r.json.passkey });
     }
     case "reset-confirm":
     case "invite-password": {
@@ -175,11 +176,11 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
       const json = (await up.json().catch(() => null)) as (Json & { session?: TokenAnswer }) | null;
       if (!up.ok) return passthrough(up, json);
       if (!json?.session) return NextResponse.json({ status: "none", ok: true });
-      return settle(json.session, { masked: typeof body.identifier === "string" ? maskIdentifier(body.identifier) : null, next }, { ok: true });
+      return settle(json.session, { masked: typeof body.identifier === "string" ? maskIdentifier(body.identifier) : null, next, secure }, { ok: true });
     }
     case "cancel": {
       const res = NextResponse.json({ status: "none" });
-      clear(res, MFA_COOKIE, PASSKEY_COOKIE);
+      clear(res, secure, MFA_COOKIE, PASSKEY_COOKIE);
       return res;
     }
     default:

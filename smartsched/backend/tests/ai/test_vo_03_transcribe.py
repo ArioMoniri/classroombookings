@@ -14,7 +14,7 @@ import pytest
 from app.ai import pipeline
 from app.ai.providers.base import ProviderError
 from app.ai.voice.speech import Transcript
-from app.core.db import get_session_factory
+from app.core.db import get_engine, get_session_factory
 from app.models.ai_usage import AIUsage
 from app.services import ai_usage as meter
 from sqlalchemy import select
@@ -285,3 +285,20 @@ async def test_status_shows_the_users_minutes(client, monkeypatch):
     }
     assert "audio/webm" in st["mime_types"] and st["max_bytes"] == 5_000_000
     assert KEY not in json.dumps(st)
+
+
+async def test_no_database_connection_is_held_while_the_provider_listens(client, monkeypatch):
+    openai_stub()
+    h = await configure(client)
+    fake = install_fake(monkeypatch)
+    held: list[int] = []
+    answer = fake.transcribe
+
+    async def listening(*args, **kwargs):  # type: ignore[no-untyped-def]
+        held.append(get_engine().pool.checkedout())  # type: ignore[attr-defined]
+        return await answer(*args, **kwargs)
+
+    monkeypatch.setattr(fake, "transcribe", listening)
+    r = await transcribe(client, h, wav(2))
+    assert r.status_code == 200, r.text
+    assert held == [0]

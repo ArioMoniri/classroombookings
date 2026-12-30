@@ -77,6 +77,11 @@ from app.api.v1 import period_grid  # noqa: E402
 
 api_router.include_router(period_grid.router)
 
+# signed links of e-mails (stop these e-mails, one booking as .ics); no sign-in
+from app.api.v1 import mail_links  # noqa: E402
+
+api_router.include_router(mail_links.router)
+
 # planner-facing data-conflict report of a run (GET /runs/{id}/data-issues)
 from app.api.v1 import data_issues  # noqa: E402
 

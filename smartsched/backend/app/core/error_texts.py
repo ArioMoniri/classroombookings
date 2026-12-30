@@ -50,6 +50,7 @@ TR: dict[str, str] = {
     "exam request not found": "Sınav talebi bulunamadı.",
     "exam request {} not found": "Sınav talebi bulunamadı.",
     "exam request #{} not found": "Sınav talebi bulunamadı.",
+    "exam request(s) not found: {}": "Sınav talepleri bulunamadı: {0}",
     "feature not found": "Özellik bulunamadı.",
     "feed not found": "Takvim akışı bulunamadı.",
     "field not found": "Alan bulunamadı.",

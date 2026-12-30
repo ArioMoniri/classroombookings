@@ -687,6 +687,33 @@ async def _bookings(session: AsyncSession, dates: list[date], user_of: Mapping[i
     return busy
 
 
+async def known_staffing(session: AsyncSession, term_id: int) -> dict[str, Any] | None:
+    """The people and the staffing rule of the term's last invigilator plan, for the exam solver's
+    ``invigilator_peak``; ``None`` when no plan was made or nobody was in its pool (the number is then not known)."""
+    q = (
+        select(InvigilationPlan)
+        .where(InvigilationPlan.term_id == term_id, InvigilationPlan.status.in_(("OPTIMAL", "FEASIBLE", "INFEASIBLE")))
+        .order_by(InvigilationPlan.id.desc())
+        .limit(1)
+    )
+    plan = (await session.execute(q)).scalar_one_or_none()
+    size = int(((plan.stats or {}).get("pool") or {}).get("size") or 0) if plan is not None else 0
+    if plan is None or size < 1:
+        return None
+    p = {**DEFAULTS, **(plan.params or {})}
+    asked = await session.execute(
+        select(ExamRequest.id, ExamRequest.invigilators_requested).where(
+            ExamRequest.term_id == term_id, ExamRequest.archived.is_(False), ExamRequest.invigilators_requested > 0
+        )
+    )
+    return {
+        "limit": size,
+        "students_per_invigilator": int(p["students_per_invigilator"]),
+        "min_per_room": int(p["min_per_room"]),
+        "requested": sorted([int(i), int(k or 0)] for i, k in asked),
+    }
+
+
 async def build_input(
     session: AsyncSession,
     run: ScheduleRun,

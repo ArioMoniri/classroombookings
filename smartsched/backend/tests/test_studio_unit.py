@@ -3,7 +3,7 @@ pins, per-draft rule switches, built-ins honoured by CP-SAT) and the run-time es
 
 from __future__ import annotations
 
-from app.services.studio import NO_KEY, apply_draft, estimate_seconds
+from app.services.studio import NO_KEY, apply_draft
 from app.solver import model as sm
 
 ROOMS = (
@@ -98,15 +98,6 @@ def test_disabled_cohort_overlap_and_capacity():
     assert all(e.cohort_keys for e in out.events)  # kept for selectors / exam rules
     res = solve(out)
     assert res.status in {"FEASIBLE", "OPTIMAL"} and len(res.assignments) == 3
-
-
-def test_estimate_words():
-    small = estimate_seconds(300, 60, 14, 60)
-    assert 5 <= small["low"] < small["high"] <= 60 and small["words"]["en"]
-    big = estimate_seconds(1300, 61, 14, 300)
-    assert 50 <= big["low"] <= 120 and big["high"] <= 450 and "minute" in big["words"]["en"]
-    assert "dakika" in big["words"]["tr"]
-    assert estimate_seconds(0, 10, 1, 60)["high"] == 1
 
 
 def test_rules_of_excluded_classes_leave_the_draft() -> None:

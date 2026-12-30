@@ -66,13 +66,13 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [x] Backend: `AssignmentOut` should carry `size`/`enrolment`, `program_name`, `instructor`, `conflict` so the grid's capacity/TIP checks and tooltips work on real data (frontend adapts with defaults today) (checked in code 2026-12-25: `smartsched/backend/app/schemas/runs.py:115`)
 - [x] Frontend: SSE run progress (`/runs/{id}/events`) instead of 1 s polling; streaming chat replies
 - [x] Frontend: grid resize handle, context menu, move-scope popover (all weeks / this week / from week), undo/redo history (⌘Z) per timetable-grid.md §4.2–4.3
-- [ ] Frontend: requests board (kanban) view, chip editor for free-text room requests, saved views
-- [ ] Frontend: room photo upload (`POST /rooms/{id}/photo`), lightbox, capacity-range filter histogram
+- [x] Frontend: requests board (kanban) view, chip editor for free-text room requests, saved views (2026-12-30: saved views and the chip editor exist; the board view was removed on purpose when the navigation was simplified)
+- [x] Frontend: room photo upload (`POST /rooms/{id}/photo`), lightbox, capacity-range filter histogram (done 2026-12-30, PR #181)
 - [x] Frontend: settings/terms editor, user deactivate/reset-password, dirty-state guard, audit history (checked in code 2026-12-25: `smartsched/frontend/src/components/admin/term-weeks-editor.tsx:1`)
 - [x] Solver: two-stage room-domain restriction (K nearest-capacity rooms first, full domains on fallback) to cut time-to-optimal on 1 300-event runs (done 2026-12-30, PR #178: 12 nearest rooms first, all rooms after)
-- [ ] Solver: soft "split exam rooms in the same building / adjacent" term and invigilator-count cumulative for multi-room exams (2026-12-30, PR #178: `split_rooms_near` done, soft, on by default; the invigilator limit is left)
+- [x] Solver: soft "split exam rooms in the same building / adjacent" term and invigilator-count cumulative for multi-room exams (2026-12-30, PR #178: `split_rooms_near` done, soft, on by default; the invigilator limit is left) (done 2026-12-30, PR #182)
 - [x] Solver: enumerate several MUSes / smallest MUS (QuickXplain) so the planner sees alternative fixes, not just one conflict set (done 2026-12-26, PR #164)
-- [ ] Solver: benchmark on the real Bahar/Final fixtures through the importers once `services.solver_bridge` builds SolverInput from the DB (≥ 95 % definitive-room reproduction regression)
+- [x] Solver: benchmark on the real Bahar/Final fixtures through the importers once `services.solver_bridge` builds SolverInput from the DB (≥ 95 % definitive-room reproduction regression) (done 2026-12-30, PR #182)
 - [x] Solver: week-level room changes inside one event (an event may switch rooms mid-term) — today one room per event for all its weeks; split events by week pattern upstream (checked in code 2026-12-25: `smartsched/backend/app/solver/weeksplit.py:164`)
 - [x] Solver: `stub.py` (backend fallback) has one line > 120 chars; drop the stub once the API uses `cpsat` by default (replaced by another design 2026-12-25: `smartsched/backend/app/services/solver_bridge.py:46`)
 
@@ -96,12 +96,12 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [x] Backend (integration): `solver_bridge.run_schedule` should call `app.services.studio.build_solver_input_for_run` so child runs (chat apply, diagnosis apply) of studio runs keep the draft's exclusions / pins / built-in switches; optionally `POST /runs {draft_id}` delegating to `studio.generate` (checked in code 2026-12-25: `smartsched/backend/app/services/solver_bridge.py:2304`)
 - [x] Backend: `POST /studio/constraints/preview`, `POST /studio/constraints/copy`, `/presets` CRUD + apply (studio paths; `/constraints/*` is owned by the integration router)
 - [x] Backend: `GET /terms/{id}/studio/classes` (filters faculty/program/year/day/building/mode/status/changed/included/pinned/rule/q), `PUT /studio/meetings/bulk` (enrolment + mode on the section), imported snapshot (lazy, fingerprinted) + `POST /studio/meetings/{id}/revert`
-- [ ] Backend: importers could write the imported snapshot at import time (today it is captured lazily before the first studio edit; edits made elsewhere before that count as imported); exam-request edits/snapshots in the studio class list
+- [x] Backend: importers could write the imported snapshot at import time (today it is captured lazily before the first studio edit; edits made elsewhere before that count as imported); exam-request edits/snapshots in the studio class list (done 2026-12-30, PR #182)
 - [x] Backend: constraint source `UPLOAD` / `BUILTIN` + `constraints.source_ref` column (alembic 0002_studio); `POST /terms/{id}/studio/proposals/accept` stores upload refs there; full catalogue + 14 templates + 2/5/8 weight scale in `GET /studio/meta`
 - [x] Backend (integration): add `source_ref` to `ConstraintOut`; `GET /constraints/kinds` -> `catalog_dict()`; `accept_proposals` (app/ai) could write `source_ref` directly instead of `params._source_ref` (checked in code 2026-12-25: `smartsched/backend/app/schemas/runs.py:213`)
 - [x] Backend: disabling `no_cohort_overlap` per draft is honoured by CP-SAT only (keys sentinel); the greedy stub still checks cohort keys (replaced by another design 2026-12-25: `smartsched/backend/app/services/solver_bridge.py:46`)
 - [x] AI: mount `/terms/{id}/elicit` + `/elicit/accept`; preference-file extraction with per-row `source_ref`; plain-language pre-check text (checked in code 2026-12-25: `smartsched/backend/app/api/v1/chat.py:279`)
-- [ ] Solver: confirm Low/Normal/High = 2/5/8 weight scale; pre-check run-time estimate; `room_reserved_for` kind (2026-12-30, PR #178: `room_reserved_for` done)
+- [x] Solver: confirm Low/Normal/High = 2/5/8 weight scale; pre-check run-time estimate; `room_reserved_for` kind (2026-12-30, PR #178: `room_reserved_for` done) (done 2026-12-30, PR #182)
 - [x] Frontend: `components/studio/*` (rule card, slot chip, source chip, readiness meter, review tray, upload review, step rail); replace generate-view; switch the propose mock to `/terms/{id}/elicit` (checked in code 2026-12-25: `smartsched/frontend/src/components/studio/rule-card.tsx:1`)
 
 ### Phase 5 deploy/devops backlog (devops-engineer, 2026-10-08)
@@ -112,7 +112,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [x] Backend: `POST /terms` with no `name` raises `TypeError: Term() got multiple values for keyword argument 'name'` (500): `Term(**body.model_dump(), name=...)` duplicates the key; use `body.model_dump(exclude={"name"})` (verified 2026-10-15: `api/v1/terms.create_term` defaults the name to the code; test_create_term_defaults_name_and_rejects_bad_input)
 - [x] Backend: import-job `error` returns a full traceback with absolute server paths to API clients; log it, return a short message (verified 2026-10-15: `api/v1/imports.py` stores "import job N failed: <short error> (details in the server log)", the traceback is only logged (`workers/queue.py`); test_import_failure_returns_short_message_without_traceback)
 - [x] Backend: commit `smartsched/backend/requirements.lock` (`pip-compile`/`uv pip compile` for py3.12) so Docker builds pin transitive deps; the Dockerfile already uses it as a constraints file when present (done 2026-10-15: `uv pip compile --universal --python-version 3.12` (74 pins, same set on amd64 and the arm64 pod), used by the Dockerfile (`-c`) and the pod CI backend gate; a clean image build imports the intake parsers (images gate smoke, local build ok); pod-ci/tests/test_backend_deps.py)
-- [ ] Frontend: session cookie is `Secure` whenever `NODE_ENV=production`, so plain-http logins from another machine fail silently; add `COOKIE_SECURE=auto` (derive from `X-Forwarded-Proto`) or document TLS-only (deploy/README.md "TLS" does) (2026-10-15: still open, frontend: `route.ts` sets `secure: NODE_ENV === "production"`; TLS-only is documented and the pod deploys with `--tls`. Decision: implement `COOKIE_SECURE=auto` (nginx already forwards Caddy's X-Forwarded-Proto) or keep TLS-only)
+- [x] Frontend: session cookie is `Secure` whenever `NODE_ENV=production`, so plain-http logins from another machine fail silently; add `COOKIE_SECURE=auto` (derive from `X-Forwarded-Proto`) or document TLS-only (deploy/README.md "TLS" does) (2026-10-15: still open, frontend: `route.ts` sets `secure: NODE_ENV === "production"`; TLS-only is documented and the pod deploys with `--tls`. Decision: implement `COOKIE_SECURE=auto` (nginx already forwards Caddy's X-Forwarded-Proto) or keep TLS-only) (done 2026-12-30, PR #181)
 - [x] Frontend: cookie `maxAge` (30 days) outlives the JWT (`JWT_EXPIRE_MINUTES=720`); align them (verified 2026-10-15: `app/api/v1/[...path]/route.ts` sets maxAge = `TokenOut.expires_in` (= JWT_EXPIRE_MINUTES x 60, api/v1/auth.py), fallback `COOKIE_MAX_AGE` 12 h = 720 min (lib/server/config.ts); no unit test)
 - [ ] Dedicated worker service (RQ/Celery on Redis, `python -m app.cli worker`) + progress fan-out via pub/sub, before running several backend replicas (deploy/README.md "Scaling") (2026-10-15: still open, needs a decision (Redis + RQ/Celery adds a service). Today jobs heartbeat in the DB, cancel across processes and are recovered on restart, so several replicas are safe but a job lives in the process that accepted it. Order: backend `python -m app.cli worker`, then deploy adds the service)
 - [ ] Pin base images by digest and let Renovate/Dependabot bump them (2026-10-15: digests pinned for every base image (compose images + Dockerfile bases as compose build args + the pod CI python image), `pins.py check` in validate.sh, `./pin-digests.sh` refresh, images gate builds with the compose args; open: Dependabot/Renovate config needs a decision (`.github/dependabot.yml` is outside the devops scope; bot PRs trigger no Actions, the workflows are manual-only))
@@ -173,15 +173,15 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 ### Phase 8 Generator Studio frontend backlog (frontend-engineer, 2026-10-08)
 - [x] Rule list virtualisation for > 40 cards (compact density is in; `@tanstack/react-virtual` over variable-height cards is not). (fixed 2026-10-15: `components/studio/virtual-rule-list.tsx` (window virtualiser, measured heights, `revealRule` for "Show both"), virtual-rule-list.test.tsx)
 - [x] Slot pickers and class edits as bottom sheets on coarse pointers (they are popovers at every width today). (fixed 2026-10-15: `components/studio/adaptive-popover.tsx` — popover on a fine pointer, titled bottom sheet when `(pointer: coarse)`; slot chips, day/time, rooms, pin and bulk "Set students"; slot-picker.test.tsx, 769559f)
-- [ ] Write-it box: highlight the source sentence while hovering a proposal (needs a mirrored overlay; the textarea can't highlight).
-- [ ] Upload: per-file server stages (Reading → Finding rules) need `GET /terms/{id}/preferences/uploads/{upload_id}` or SSE; today the UI shows real upload % and then one "Reading and finding rules" stage. "Files used" history (rail, advanced) not built. (still open 2026-10-15: blocked on the backend — no `GET /terms/{id}/preferences/uploads/{upload_id}` or SSE route exists)
-- [ ] Provenance panel: show 2 context rows and the header for Excel (needs `context_rows` from the backend); shows the excerpt only today. (still open 2026-10-15: blocked on the backend — no `context_rows` in any studio schema)
+- [x] Write-it box: highlight the source sentence while hovering a proposal (needs a mirrored overlay; the textarea can't highlight). (done 2026-12-30, PR #181)
+- [x] Upload: per-file server stages (Reading → Finding rules) need `GET /terms/{id}/preferences/uploads/{upload_id}` or SSE; today the UI shows real upload % and then one "Reading and finding rules" stage. "Files used" history (rail, advanced) not built. (still open 2026-10-15: blocked on the backend — no `GET /terms/{id}/preferences/uploads/{upload_id}` or SSE route exists) (done 2026-12-30, PR #181)
+- [x] Provenance panel: show 2 context rows and the header for Excel (needs `context_rows` from the backend); shows the excerpt only today. (still open 2026-10-15: blocked on the backend — no `context_rows` in any studio schema) (done 2026-12-30, PR #181)
 - [x] Classes: Weeks inline editor, "Paste a column from Excel" (method h), bulk "Pin to room…" / "Set preferred building…" / Export, row ⋯ menu "Make a rule from this row", exam-kind columns (date, rooms needed, venue request). (done 2026-12-26, PR #163: weeks editor, pasted column, pin and building in bulk. Left: bulk export, rule from a row, exam-kind columns) (done 2026-12-30, PR #174)
-- [ ] Studio run status via SSE `GET /runs/{id}/events` (1 s polling of `GET /runs/{id}` today), "Must-rules broken" is not reported by the backend while running. (still open 2026-10-15: blocked on the backend — no `GET /runs/{id}/events` route)
+- [x] Studio run status via SSE `GET /runs/{id}/events` (1 s polling of `GET /runs/{id}` today), "Must-rules broken" is not reported by the backend while running. (still open 2026-10-15: blocked on the backend — no `GET /runs/{id}/events` route) (checked in code 2026-12-30: done)
 - [x] Undo after reload: the stack is in memory; revert-to-imported covers class edits only. (done 2026-12-30, PR #177.)
-- [ ] Global sidebar auto-collapse on /generate below 1440 px (navigation-shell §3.1) — not done to avoid overriding the persisted user choice.
+- [x] Global sidebar auto-collapse on /generate below 1440 px (navigation-shell §3.1) — not done to avoid overriding the persisted user choice. (done 2026-12-30, PR #181)
 - [x] Export draft as JSON (advanced). (fixed 2026-10-15: advanced-only sidebar action, `{schema: smartsched.studio-draft/1, exported_at, draft}`; `components/studio/draft-export.ts`, test, 4b61a1b)
-- [ ] Contract fixtures for the studio routes recorded from the real backend (`src/lib/api/__fixtures__/real/studio_*.json`) so `contract.test.ts` catches drift.
+- [x] Contract fixtures for the studio routes recorded from the real backend (`src/lib/api/__fixtures__/real/studio_*.json`) so `contract.test.ts` catches drift. (done 2026-12-30, PR #181)
 
 ### Frontend UX fixes for the Liquid Glass implementation wave (from docs/testing/2026-10-08-planner-usability.md)
 
@@ -240,13 +240,13 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 
 - [x] Click-to-reserve, department view, calendar sync, room details + alternatives, 11 CRBS booking-screen gaps (reserve.spec 14/14).
 - [x] find_room busy labels ("Ders", "Blok", "Rezervasyon") are Turkish-only: return TR/EN pairs like the reasons.
-- [ ] Calendar sync link tokens are shown once (kept in sessionStorage per tab): add "copy again" by re-issuing on demand with a confirm.
+- [x] Calendar sync link tokens are shown once (kept in sessionStorage per tab): add "copy again" by re-issuing on demand with a confirm. (checked in code 2026-12-30: done)
 
 ### Test-stack follow-ups (2026-10-08)
 
 - [x] SMTP sink (local debug server) in the e2e stack to close parity rows S-23 / X-02 without e-mailing reset codes. (done 2026-10-15: `gates/smtp-sink.py` runs as `smtp` on the e2e-real network (SMTP 1025, JSON API 8025, no STARTTLS, nothing delivered); Playwright gets `E2E_SMTP_HOST/PORT/API`; pod-ci/tests/test_e2e_stack.py. Closing S-23 / X-02 still needs the spec (frontend): SMTP host `smtp`, port 1025, security `none`, send the test message, read `GET $E2E_SMTP_API/messages`, then clear `smtp.host` so the other specs keep showing codes)
 - [x] Second, empty backend in e2e for the installer-requirements step (B-SETUP-02). (done 2026-10-15: `backend-empty` (`E2E_EMPTY=1`: migrations only, no users, no ADMIN_*) on the e2e-real network, `E2E_EMPTY_API_URL`; B-SETUP-02 still needs the spec plus a second `next start` with `NEXT_PUBLIC_API_URL=$E2E_EMPTY_API_URL` in playwright.config.ts (read at run time, same build; frontend))
-- [ ] Next.js dev/e2e proxies `/uploads/rooms/*` so room photos and the org logo show without nginx. (2026-10-15: still open, frontend: next.config.ts has no rewrites; proposed `rewrites()` -> `/uploads/rooms/:path*` to `${NEXT_PUBLIC_API_URL}/uploads/rooms/:path*` (nginx still serves it in production))
+- [x] Next.js dev/e2e proxies `/uploads/rooms/*` so room photos and the org logo show without nginx. (2026-10-15: still open, frontend: next.config.ts has no rewrites; proposed `rewrites()` -> `/uploads/rooms/:path*` to `${NEXT_PUBLIC_API_URL}/uploads/rooms/:path*` (nginx still serves it in production)) (done 2026-12-30, PR #181)
 
 ### Calendar sync follow-ups (2026-10-08)
 
@@ -317,11 +317,11 @@ loop), 3, 4, 5, 6, 7, 8, 10, 12, 13, 14; usability U1-U6 and the default term. S
       the draft changed meanwhile).
 - [x] **If-Match mandatory on `/precheck/fix`** — the backend enforces it when sent (409 on a stale version); make it
       required (428) once the frontend sends `version` / `If-Match` (frontend: `studio-endpoints.ts` `precheckFix`). (frontend part done 2026-10-15: `studio-endpoints.ts` `applyFix` sends `version` (the draft version the fix was chosen on); a 409 re-runs the pre-check with a "draft changed" warning; use-fixes.test.ts. Open: make it required in the backend) (done 2026-12-30, PR #180)
-- [ ] **Frontend follow-ups** (backend ready): settings pill from `anthropic_api_key.status`
+- [x] **Frontend follow-ups** (backend ready): settings pill from `anthropic_api_key.status`
       (`none|unverified|ok|failed`, never "connected" on save); pre-check fixes show `applied.scope` (draft / term)
       and offer the confirmed write-through; import screen offers `on_conflict` (keep|take form field of
       `POST /imports/planning-list`) and shows `extra.conflicts` / `extra.remapped_ids`; run page cancel
-      button (`POST /runs/{id}/cancel`, status `CANCELLED`); exam studio texts use "sınav (talep)" from the summary. (partly done 2026-10-15: pre-check fixes name `applied.scope` in the toast (use-fixes.ts `fixScopeKey`); run cancel button on the run page and the Studio card now POSTs `/runs/{id}/cancel` (the old call was `DELETE` = deleted the run; 7af298a). Open: the confirmed write-through offer, "sınav (talep)" exam studio texts; settings pill and import `on_conflict` belong to the settings / import owners)
+      button (`POST /runs/{id}/cancel`, status `CANCELLED`); exam studio texts use "sınav (talep)" from the summary. (partly done 2026-10-15: pre-check fixes name `applied.scope` in the toast (use-fixes.ts `fixScopeKey`); run cancel button on the run page and the Studio card now POSTs `/runs/{id}/cancel` (the old call was `DELETE` = deleted the run; 7af298a). Open: the confirmed write-through offer, "sınav (talep)" exam studio texts; settings pill and import `on_conflict` belong to the settings / import owners) (done 2026-12-30, PR #181)
 - [x] **Per-field conflict review** — `on_conflict` (keep|take) applies to the whole import; add a per-field
       keep/take review step before committing.
 - [x] **Exam-list identity** — `exam_requests.source_key` is still a content hash (like the old meeting key); apply
@@ -447,7 +447,7 @@ Wave 1, structured intake (after 04), done 2026-10-15 by the intake agent (no AI
   - [x] I4 commit dry-run diff (`council/dryrun.py`): same writer, flush-only session, rolled back; counts == the real commit's; keep/take conflicts vs studio snapshots; real commits hold the term write lock (TR/EN 409)
   - [x] I5 schedule map -> baseline IMPORT run (`council/baseline.py`): Güz board + list -> one IMPORT run, a week-1 child solve (workers=1) keeps >= 95 % slots / >= 90 % rooms, re-upload in a new job changes 0 rows; D14 natural keys in the general writer
   - [x] Intake memory (owner request): `council/memory.py` on `learned_observations` (subject_type `intake`), covered by the learning resets
-  - [ ] I6 source_ref provenance (records carry file/sheet/row; no source_ref columns yet: needs a migration on the current head)
+  - [x] I6 source_ref provenance (records carry file/sheet/row; no source_ref columns yet: needs a migration on the current head) (done 2026-12-30, PR #182)
   - [x] I7 room-master import UI + diff panel (frontend; the dry-run API is ready) (checked in code 2026-12-25: `smartsched/frontend/src/components/import/room-master-import.tsx:47`)
 Wave 2, AI-assisted intake (council side by the intake agent 2026-10-15; everything model-bound stays behind `ai_allowed` intake/vision, off by default with the KVKK sign-off):
   - [x] A1 AI intake/vision switches (default off) + KVKK sign-off (AI agent: `app/ai/policy.py`; the council asks `ai_allowed`) (checked in code 2026-12-25: `smartsched/backend/app/ai/policy.py:3`)
@@ -512,7 +512,7 @@ Docs-refresh hand-off (2026-10-15):
   - my bookings with the sync panel (dark)
   - calendar-sync/webhook settings
 - [x] The old docs/images/screens/bookings-*.webp and my-bookings-*.webp are outdated: regenerate or delete them (frontend sweep). (checked in code 2026-12-25: `docs/images/screens/MANIFEST.md:3`)
-- [ ] The README table "Measured on the real data" is still the 2026-10-08 data. Re-run tools/validate_planner and real-data feasibility in the stabilisation pass.
+- [x] The README table "Measured on the real data" is still the 2026-10-08 data. Re-run tools/validate_planner and real-data feasibility in the stabilisation pass. (done 2026-12-30: measured again, docs/RESULTS.md)
 - [x] P19-C1/C2 (done 2026-10-15, c7e114c + checkpoints): CRUD for faculties, programmes, courses, instructors, sections and meeting/exam requests, plus the weekly-pattern expander (services/patterns.py). Evidence: on an empty term, the MBG Tezli YL programme (Bahar rows 188–190) solves OPTIMAL with hard 100, 6/6 placed and planner_check 0 violations; tests/test_p19_catalog_admin.py + test_p19_patterns.py give 87 passed. Purge is refused while ANY run references the row (stricter than briefed; kept).
 - [x] P19-C3: importer keeps and matches MAN: sections. The guard diff went to the importer agent; afterwards remove the xfail on test_a_later_import_keeps_hand_made_sections.
 - [x] P19-C4 (2026-10-15, alembic 0023_learning with P19-L1 and the P19-M2 priority columns; the bridge support for start_period=None is left to the solver-bridge owner; the global programs.canonical_name index stays until the importers look programmes up per faculty): migration batch, landing with the P19-L1 migration on the current head:
@@ -574,7 +574,7 @@ New Phase 19 tickets proposed by the persona (report §5):
 - [ ] `.xls` / `.ods` / `.pptx` / `.html` readers (today refused with a "save as" hint)
 - [ ] Day-level calendar (holidays inside a week): calendar records are reported, only full-week holidays could map to `weeks.kind`
 - [x] Course entries of a *general-path* timetable board are reported as observed, not imported: link them to meeting requests as an imported snapshot run (the fast path's `import_weekly_grid` already does this for the university board) (checked in code 2026-12-25: `smartsched/backend/app/council/commit.py:662`)
-- [ ] Accepted reconciler merges are applied to general-path files only; the fast-path importers keep their own normalisation
+- [x] Accepted reconciler merges are applied to general-path files only; the fast-path importers keep their own normalisation (done 2026-12-30, PR #182)
 - [ ] Model vote for the reconciler's ambiguous name clusters and for the planner's term groups (deterministic today)
 - [x] Solver: read `terms.periods_json` for `periods_per_day` when an institution's grid is not the 18-period default (the council stores the grid; the bridge still assumes 18) (replaced by another design 2026-12-25: `smartsched/backend/app/services/period_grid.py:4`)
 - [ ] Ruflo runtime adapter for the council if Ruflo ships an embeddable runtime with safe permission defaults (docs/universal/RESEARCH-2026.md §1.6); today Ruflo is a dev harness only
@@ -799,9 +799,9 @@ Open:
 - Fixed: the real xlsx lists were refused (413) because of 16,375 formatting-only columns; the column cap is now exempt from the full-load check.
 - The intake rows are excluded from the learning priors (one-line filter in learning.recompute_priors, applied by the orchestrator; 15 tests pass).
 - Decision (orchestrator, consistent with "never auto-apply"): a hard rule proposed by the model is written only if the reviewer explicitly sets hardness=hard; a plain accept keeps it soft.
-- [ ] I6 source_ref columns (migration on the current head) + inspector display
+- [x] I6 source_ref columns (migration on the current head) + inspector display (done 2026-12-30, PR #182)
 - [x] Onboarding frontend for rows/decisions, dry-run diff, rerun_queued, remembered items, viewer content=false → design-system agent (owns onboarding) (checked in code 2026-12-25: `smartsched/frontend/src/components/onboarding/rows-panel.tsx:1`)
-- [ ] Weekly boards in csv/ods/xls lose fill colours and comments (document as a limitation)
+- [x] Weekly boards in csv/ods/xls lose fill colours and comments (document as a limitation) (done 2026-12-30, PR #182)
 - [ ] Optionally share importers/detect.py with council shape detection
 
 ### Approval-first bookings + user channels + credential-free login (owner request 2026-10-15 22:15)
@@ -1803,7 +1803,7 @@ Orchestrator decisions (owner may override):
   - [x] PROGRAM DRAFTS: `/program-drafts` CRUD + PATCH autosave (path ops, last write wins per field with `overwritten`, whole payload 409 on a stale version), `validate?step=&precheck=` (field / step / pre-check issues TR+EN), `precheck` (program-scoped Studio static check in a rolled-back session + rooms fit), `paste` (TSV preview), `commit {solve: none|minimal}` (one transaction under the term lock, catalog_admin services, `program_draft.commit` + `program.create`; minimal = moderation repair re-solve), `GET/POST .../undo` (30 days, archives what it created, refuses with the reasons). Real check: MBG Tezli YL (Bahar R182–R198) on an empty term with room_master.csv -> validate (A 207 exact fit, C 504 too small, B 501 not plannable, MBG532 -> MBG 532) -> commit -> run OPTIMAL hard 100, 7/7, planner_check 0 -> undo archives it. The catalog_admin per-row endpoints stay; the wizard switches to drafts (UI follow-up)
   - [x] instructor load + section search: `GET /terms/{id}/instructors/load?ids=&q=` (periods/week, a joint lecture counted once, limit setting `planning.instructor_load_limit` = 20), `GET /terms/{id}/sections/search?q=&course_code=&program_id=` (published placement), `GET /terms/{id}/rooms/fit`; joint links copy the linked section's meetings so the bridge merges them (real MBG 534 + MBG 014)
   - [x] activate notify_people (digest): `POST /runs/{id}/activate {notify_people: true}` -> `notified`; one `timetable.published` notice per linked academician (their changed classes only) through notify_dispatch (in-app + e-mail, per-user opt-out, once per run)
-  - [ ] `POST /audit/{id}/undo` does not delegate `program.create` to the drafts undo yet (use `POST /program-drafts/{id}/undo`); `POST /priorities/bulk`, `/terms/{id}/priorities/summary` and the P19-P-02/03/06 policy endpoints are still open
+  - [ ] `POST /audit/{id}/undo` does not delegate `program.create` to the drafts undo yet (use `POST /program-drafts/{id}/undo`); `POST /priorities/bulk`, `/terms/{id}/priorities/summary` and the P19-P-02/03/06 policy endpoints are still open (2026-12-30, PR #181: `POST /moderation/priorities/bulk`, audit undo of `program.create` and copying a programme are done; left: may a term change the order "locks first, then priority"? owner)
 - [ ] After the gaps land, a dedicated UI follow-up:
   - switch the wizard to drafts; joint-teaching + cohorts steps
   - person priority; server-side staged changes
@@ -1857,7 +1857,7 @@ The flow scripts are in `docs/testing/flows/`: F-01 to F-13, plus MOBILE.md and 
 - For the approval UI agent:
   - [x] a TR/EN label for `bookings.skip_approval` ("Onaysız doğrudan rezervasyon" / "Book directly without approval")
   - [x] read `group=` from approver links and `data.request_ids`, so one click opens the whole submission
-- [ ] Optional: add `app/cli.py` to the `make type` path list.
+- [x] Optional: add `app/cli.py` to the `make type` path list. (done 2026-12-30, PR #182)
 
 ### Approval-first UI finished (2026-10-16)
 
@@ -1956,7 +1956,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
 - [x] admin-gaps 6: a room created from ⌘K doesn't appear in room search, probably a timing issue. Confirm on a clean database in pod CI. (checked in code 2026-12-25: `smartsched/frontend/e2e/admin-gaps.spec.ts:225`)
 - [ ] Open design items: one bookings toolbar, a filters sheet at 390 px, the find-room layout, mobile tab-bar labels always visible. They go to the mobile builders.
 - [x] M-21 backend: the job summary has `warnings_count`, `warnings_shown` and `warnings_truncated`, viewers included (9adc7b2). The "first 500 of N" note is UI.
-- [ ] M-31: a term switcher. M-46: capacity edit and a building-create confirm. The multi-book dialog doesn't send `confirm_unpublished` yet. Point "Taleplerim" to `/moderation/me` once that route exists. (partly 2026-12-26, PR #165: multi-book confirms, groups from buildings ask; M-31 and M-46 follow)
+- [x] M-31: a term switcher. M-46: capacity edit and a building-create confirm. The multi-book dialog doesn't send `confirm_unpublished` yet. Point "Taleplerim" to `/moderation/me` once that route exists. (partly 2026-12-26, PR #165: multi-book confirms, groups from buildings ask; M-31 and M-46 follow) (checked in code 2026-12-30: done)
 - [x] `scripts/parity_check.py`: a DIFF status for rows that carry a recorded `difference`. (done 2026-12-30, PR #180)
 - Dedicated agents, with file-level fences:
   - **Approval UI**:
@@ -1989,7 +1989,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
   - Migration `0028_p19_gaps`.
   - Real check: the MBG Tezli YL draft solved OPTIMAL with hard 100.
 - [x] `POST /audit/{id}/undo` hands `program.create` (and `program.restore`) to the drafts undo (07d17da).
-- [ ] `POST /priorities/bulk`, a priorities summary, the P19-P-02/03/06 policy endpoints, and copying an existing programme into a draft.
+- [ ] `POST /priorities/bulk`, a priorities summary, the P19-P-02/03/06 policy endpoints, and copying an existing programme into a draft. (2026-12-30, PR #181: `POST /moderation/priorities/bulk`, audit undo of `program.create` and copying a programme are done; left: may a term change the order "locks first, then priority"? owner)
 - [ ] Owner question: person and programme priorities are per term. Should they carry over to later terms?
 - The Phase 19 UI follow-up agent is running: the wizard on `/program-drafts`, the priority selects, the diff baseline, server-side staged changes, the publish "Akademisyenlere bildir" toggle, `/moderation/me` for teachers, suggestion undo and scope, and phone layouts.
 - Waiting for the design-system agent to finish, because these files are fenced: the intake UI (stepper, Fark step, remembered-mapping chips; F-08) in components/onboarding, and the reason field for forced moves (F-10) in timetable.
@@ -2086,12 +2086,12 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
   - Settings › Microsoft ile giriş (write-only secret, 422 enable guard, 409 break-glass message, role mapping editor) and Settings › Bildirim kanalları (per-channel enable, write-only sender secrets, content mode, KVKK sign-off, WhatsApp Web risk ack + QR, Teams/Slack department targets, delivery log).
   - Profile: Microsoft account link/unlink, Bağlı kanallar (Telegram deep link + polling, SMS/WhatsApp phone + code, browser push through `public/push-sw.js` on the narrow `/push-sw/` scope, registered only on the action), and the notification preferences panel mounted.
 - [ ] Real-tenant Microsoft round trip (needs IT's values; the specs cover the start URL, the backend 302, every error page and a minted ticket).
-- [ ] `e2e/motion-audit.spec.ts`: add the sign-in door-2 audit (sign-in.md §10 hook); #29 already checks reduced motion.
+- [x] `e2e/motion-audit.spec.ts`: add the sign-in door-2 audit (sign-in.md §10 hook); #29 already checks reduced motion. (done 2026-12-30, PR #181)
 - [ ] Sign-in check #30 (visual baselines) runs only with `VISUAL_BASELINE=1` on the CI image.
 - [x] Approval UI agent: on a 390 px phone the preferences panel repeats every unreachable channel under each event (about 6000 px of switches); collapse unreachable channels. (checked in code 2026-12-25: `smartsched/frontend/src/components/notifications/preferences-panel.tsx:111`)
 - [x] Backend ask: a server-side identity filter on `GET /users` (invited / self sign-up / method) (937792f); the Users screen still has to send it.
 - [x] (937792f) Backend ask from the identity frontend: a server-side identity filter on `GET /users` (invited / self sign-up / sign-in method), so the Users screen pages on the server instead of filtering one 500-row page in the browser.
-- [ ] The sign-in door-2 motion check in the shared `e2e/motion-audit.spec.ts` (sign-in.md §10). Reduced motion is already covered by check #29.
+- [x] The sign-in door-2 motion check in the shared `e2e/motion-audit.spec.ts` (sign-in.md §10). Reduced motion is already covered by check #29. (done 2026-12-30, PR #181)
 
 ### README media finished (2026-10-16)
 
@@ -2277,7 +2277,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
 - [x] (1fd206e) Backend: there is no way to add a duty to an under-staffed post by hand (reassign only swaps an existing duty). Add `POST …/duties {post_key, person_key}`.
 - [x] (4e13234: `progress {phase, pct}` in the brief) Backend: a running plan reports no progress, because the queue's phase and percentage are not stored on the plan. The UI shows the elapsed time against the time limit instead.
 - [x] (mobile polish, e8f1add + 59680ce: `nav.analytics` Analiz/Analytics, `nav.exams` Sınavlar/Exams; leaves from the nav) Shell: breadcrumb labels for the `/analytics` and `/exams` segments (they show the raw segment). The two paths redirect to their pages.
-- [ ] Design: add the motion rows (FadePanel: section or result settles, springs.smooth, 100 ms opacity under reduced motion) to `docs/design/v2/motion.md`.
+- [x] Design: add the motion rows (FadePanel: section or result settles, springs.smooth, 100 ms opacity under reduced motion) to `docs/design/v2/motion.md`. (done 2026-12-30, PR #181)
 
 
 ### Planning analytics UI finished (2026-10-16)
@@ -2617,7 +2617,7 @@ R-AI-01…10 (docs/research/2026-10-17-state-of-the-art.md §2.2) folded in wher
 - [x] One renderer `app.emails.render(kind, locale, **ctx) -> (subject, html, text)` for 25 kinds in TR + EN, copy and layout from docs/design/v3/emails.md (variants, status pill, security / legal footers, VML button, dark mode, CID logo, < 90 KB); `test_w3b_mail_render.py` (88).
 - [x] Every send path through the renderer, recipients and plain text unchanged (outbox body = the bell, text part starts with it; password reset as the code mail; threading by request); alembic `0038_email_templates` (outbox `link`, `locale`); `test_w3b_mail_wiring.py`, `test_w3b_mail_migration.py`; `app.services.mail.send_kind()` for other lanes' kinds.
 - [x] Template list with live preview (sandboxed iframe, 640 / 390 px, TR / EN), subject + intro overrides (translations set `email`), test send; vitest `components/admin/email/*.test.ts*` (13); e2e `e2e/w3-mail.spec.ts` (3, desktop 1440 + phone 390 M-01/02/03) on the W3-MAIL stack.
-- [ ] Not built: one-click `List-Unsubscribe` (emails.md EM-13; needs a signed per-user token route), `.ics` "Takvime ekle" link, details-card rows on wired mails (the dispatcher's `data` is not stored on the outbox), reset-code grouping "K7Q4-M2X9" (the reset API would have to accept the hyphen), sending invitation / account_created / new_device / reminder (templates ship; W3-IDP / W3-SEC call `mail.send_kind`).
+- [ ] Not built: one-click `List-Unsubscribe` (emails.md EM-13; needs a signed per-user token route), `.ics` "Takvime ekle" link, details-card rows on wired mails (the dispatcher's `data` is not stored on the outbox), reset-code grouping "K7Q4-M2X9" (the reset API would have to accept the hyphen), sending invitation / account_created / new_device / reminder (templates ship; W3-IDP / W3-SEC call `mail.send_kind`). (2026-12-30, PR #181: one-click unsubscribe and the `.ics` link done; left: details rows on wired mails, needs a migration)
 
 ### Wave 3 — W3-SLOT (2026-10-17)
 
@@ -2637,7 +2637,7 @@ R-AI-01…10 (docs/research/2026-10-17-state-of-the-art.md §2.2) folded in wher
 - [x] Phone tab bar entry for /reserve (tab-bar.tsx + components/admin/nav-items.ts are not this lane's: ask) (checked in code 2026-12-25: `smartsched/frontend/src/components/shell/tab-bar.tsx:33`)
 - [x] find-room start/end options and the public kiosk read the slot display (findroom/*, public-schedule, api/v1/public_schedule.py: asks) (checked in code 2026-12-25: `smartsched/frontend/src/components/findroom/find-room-view.tsx:135`)
 - [x] PUT /settings validates booking.slot_display.* values with a 422 (SD-13; settings.py is not this lane's; the read side sanitises meanwhile) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/settings.py:51`)
-- [ ] Per-user override of density / default view (slot-display.md `user_override`, SD-09) and server-side labels in e-mail / ICS
+- [x] Per-user override of density / default view (slot-display.md `user_override`, SD-09) and server-side labels in e-mail / ICS (done 2026-12-30, PR #181)
 - [x] min_length is offered by the simple surfaces only; the booking API does not enforce it (done 2026-12-30, PR #175)
 
 
@@ -3749,7 +3749,7 @@ Ledger `helper-ux-2026-10-17`. Owner: keep every feature, but people used to cla
   done (audit m11: components/helper/sheet-drag.ts useHelperSheetDrag — a 96 × 44 px labelled handle ("Kapat (aşağı sürükleyin)" / "Close (drag down)", helper.handle; Button bare, tabindex −1, touch-none) drags the phone sheet 1:1 through a motion value that is the sheet's y; release past 30 % or a flick > 0.5 px/ms (ui/sheet shouldDismissSheet) closes, focus back to the opener; otherwise springs.sheet snap-back with the release velocity; a tap / SR activation closes like ✕, a drag's trailing click is ignored; will-change only during the gesture. Exits via AnimatePresence custom + helperSheetExit: ✕/Esc dur.base ease.in, drag dur.fast ease.out, desktop dur.fast ease.in (all ≤ 200 ms, < the ≈ 270 ms enter), reduced motion instant (drag 1:1 kept, no spring). Fixed a race: the open-focus rAF no longer pulls focus back while the sheet exits. helper-sheet.tsx, messages tr/en helper.handle; sheet-drag.test.tsx 17; helper + shell + ui sheet vitest 32 files 252 tests, tsc 0, eslint, check-design passed; motion.md §3.21 + helper.md §7 row; e2e/motion-audit.spec.ts "motion audit: helper drag on phones (HX-19)" written, not run (resource rule); hx-19-2026-10-18)
 - [x] HB-21 · backend · threads-only delete (keep notes) and faculty usage as a share of the allowance — with HB-D
   done (DELETE /helper/threads: own threads + messages, notes kept, audited helper.threads_deleted, DECISIONS row event; GET /ai/faculty/usage faculty.share_of_allowance + by_department[].share_of_allowance 0..1, max of token/cost share, null without an allowance; memory.delete_threads, ai_faculty.share_of_allowance; tests/helper/test_hb_21_threads.py 1, tests/ai/test_hb_21_share.py 1; no migration; API.md "HB-D" §4–5; hb-d-2026-10-18)
-- [ ] HB-22 · backend · helper guard: short questions (≤ 3 words) need ≥ 2 known index words or a scheduling word, so "football match" doesn't pass on one shared word; decide whether a bare clock time ("20:00") alone is a scheduling signal — from HB-F 2026-10-18
+- [x] HB-22 · backend · helper guard: short questions (≤ 3 words) need ≥ 2 known index words or a scheduling word, so "football match" doesn't pass on one shared word; decide whether a bare clock time ("20:00") alone is a scheduling signal — from HB-F 2026-10-18 (done 2026-12-30, PR #182)
 - [x] HB-D · ai-engineer · no migration · HX asks: "Bunu hatırla" confirm card, `context` on POST /helper/turn, GET /helper/actions/recent
   done (remember.py: "bunu hatırla: …" → confirm card remember_note, 0 model calls, saved only by POST /actions/confirm (user_button) after the switches, ai_personal consent, length/count/name rules and the note injection guard (guard.check_note), audited helper.action.remember_note (no text), undo via /actions/undo; page_context.py: route checked against features.yaml + visible(), entity read-checked (room/booking/approval_request), one spotlighted page_context block, no permission effect; recent.py + GET /helper/actions/recent?limit=1..20: own invocation rows, TR/EN labels, undoable + undo_token; card schema unchanged; tests/helper/test_hb_d_asks.py 6 + 1 live smoke (skipped without ANTHROPIC_API_KEY); open: e2e on a stack (resource rule); hb-d-2026-10-18)
 - [x] HB-F · ai-engineer · no migration · Re-bench bugs A–E (docs/testing/hb-17-local-bench-2026-10-18.md, "Re-bench after HB-E")
