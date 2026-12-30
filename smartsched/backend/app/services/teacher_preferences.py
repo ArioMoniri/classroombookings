@@ -36,12 +36,13 @@ from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.importers import normalize as n
 from app.models import (
+    AuditEvent,
     ConstraintRow,
     Instructor,
     MeetingRequest,
@@ -746,6 +747,8 @@ async def withdraw(session: AsyncSession, user: User, cid: int) -> None:
     """``DELETE /moderation/me/preferences/{id}``: the academician takes back a wish that is still pending (every
     row of the same submission goes)."""
     row = await session.get(ConstraintRow, cid)
+    if row is None and await _withdrawn_before(session, user, cid):
+        return  # the second press of a double press: nothing is left to do (FL-R17-ACA-002)
     if row is None or row.source != SOURCE or row.created_by != user.id:
         raise PreferenceError(404, "not_found", "preference not found", "Tercih bulunamadı")
     if status_of(row) != "pending":
@@ -758,19 +761,36 @@ async def withdraw(session: AsyncSession, user: User, cid: int) -> None:
     group = await _submission(session, row)
     before = [{"id": r.id, "kind": r.kind, "params": r.params} for r in group]
     term_id = row.term_id
-    for r in group:
-        await session.delete(r)
-    await session.flush()
+    submission = _ref(row).get("submission")
+    gone = await session.execute(
+        delete(ConstraintRow)
+        .where(ConstraintRow.id.in_([r.id for r in group]))
+        .execution_options(synchronize_session="fetch")
+    )
+    if not getattr(gone, "rowcount", 0):  # another request took the wish back between our read and this delete
+        await session.rollback()
+        return
     await publish_event(
         session,
         "preference.withdraw",
         "constraint",
         cid,
-        before={"rules": before, "submission": _ref(row).get("submission")},
+        before={"rules": before, "submission": submission},
         actor=user,
         term_id=term_id,
     )
     await session.commit()
+
+
+async def _withdrawn_before(session: AsyncSession, user: User, cid: int) -> bool:
+    """Whether this person has already taken this wish back (its audit row is the only trace of it)."""
+    q = select(AuditEvent.id).where(
+        AuditEvent.action == "preference.withdraw",
+        AuditEvent.entity_id == str(cid),
+        AuditEvent.entity_type == "constraint",
+        AuditEvent.actor_id == user.id,
+    )
+    return (await session.execute(q.limit(1))).first() is not None
 
 
 async def _submission(session: AsyncSession, row: ConstraintRow) -> list[ConstraintRow]:

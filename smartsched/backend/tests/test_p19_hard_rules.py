@@ -110,6 +110,7 @@ def test_guard_never_lets_ai_upload_or_learned_rules_waive():
         assert issues and source in issues[0]
     assert guard_rule("fixed_time", {}, "soft", source="ADMIN", may_waive=True, reason="Rektörlük") == []
     assert guard_rule("fixed_time", {}, "hard", source="AI", may_waive=False, reason=None) == []
-    assert guard_rule("room_preference", {}, "soft", source="AI", may_waive=False, reason=None) == []
+    room = {"room_ids": [1]}
+    assert guard_rule("room_preference", room, "soft", source="AI", may_waive=False, reason=None) == []
     assert is_waiver("room_pin", {"cohort": "PROG:Psikoloji:Y1"}, "soft") is False
     assert is_waiver("room_pin", {"_source_ref": {"row": 12}}, "soft") is True

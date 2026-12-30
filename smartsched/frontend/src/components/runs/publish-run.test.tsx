@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { HttpError } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
 import { ScheduleRun } from "@/lib/api/schemas";
 import { I18nProvider } from "@/lib/i18n/provider";
+import { PRESS_ONCE } from "@/components/ui/press-once";
 import { publishRefusals, PublishRunButton } from "./publish-run";
 
 const run = (over: Record<string, unknown> = {}) => ScheduleRun.parse({ id: 12, term_id: 1, term_code: "2026-BAHAR", kind: "COURSE", horizon: "WEEK", horizon_params: { weeks: [3, 4] }, status: "FEASIBLE_PARTIAL", params: {}, objective_value: null, soft_score: 80, hard_score: 100, stats: { placed: 660, events_total: 683 }, diagnosis: [], parent_run_id: null, prompt_text: null, created_at: "2026-10-15T10:00:00Z", finished_at: "2026-10-15T10:01:00Z", ...over });
@@ -62,6 +63,18 @@ describe("Publish a run (admin persona M-03)", () => {
     await userEvent.click(screen.getByTestId("publish-scope-ack"));
     await userEvent.click(screen.getByTestId("publish-confirm"));
     expect(spy).toHaveBeenLastCalledWith(12, { confirmScopeReduction: true, confirmForcedBreaks: false });
+  });
+
+  it("a double press on the confirm publishes once (FL-R17-ADM-002)", async () => {
+    const spy = vi.spyOn(api.runs, "activate").mockResolvedValue(run({ is_active: true }));
+    renderButton(run({ status: "FEASIBLE", stats: { placed: 683, events_total: 683 } }));
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+    await userEvent.click(await screen.findByTestId("publish-scope-ack"));
+    PRESS_ONCE.ms = 500;
+    onTestFinished(() => void (PRESS_ONCE.ms = 0));
+    await userEvent.dblClick(screen.getByTestId("publish-confirm"));
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it("409 scope_reduction names the weeks lost, asks for the tick and resends with confirm_scope_reduction", async () => {

@@ -7,7 +7,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { HttpError } from "@/lib/api/client";
 import { I18nProvider } from "@/lib/i18n/provider";
 
@@ -34,6 +35,7 @@ vi.mock("@/lib/api/client", async (orig) => ({
   },
 }));
 
+import { PRESS_ONCE } from "@/components/ui/press-once";
 import { MyWishes } from "./my-wishes";
 import { TeacherWishesReview } from "./teacher-wishes-review";
 
@@ -109,6 +111,22 @@ describe("Tercihlerim", () => {
     await user.click(screen.getByTestId("wish-withdraw-confirm"));
     await waitFor(() => expect(state.calls.filter((c) => c.method === "DELETE").map((c) => c.path)).toEqual(["/moderation/me/preferences/40", "/moderation/me/preferences/40"]));
   });
+});
+
+it("a double click on Geri çek withdraws once and says so once (FL-R17-ACA-002)", async () => {
+  state.calls = [];
+  state.withdraw = null;
+  state.items = [item(40)];
+  vi.mocked(toast.success).mockClear();
+  PRESS_ONCE.ms = 500;
+  onTestFinished(() => void (PRESS_ONCE.ms = 0));
+  const user = userEvent.setup();
+  wrap(<MyWishes termId={1} />);
+  await user.click(await screen.findByTestId("wish-withdraw"));
+  await user.dblClick(await screen.findByTestId("wish-withdraw-confirm"));
+  await waitFor(() => expect(toast.success).toHaveBeenCalled());
+  expect(state.calls.filter((c) => c.method === "DELETE")).toHaveLength(1);
+  expect(toast.success).toHaveBeenCalledTimes(1);
 });
 
 describe("focus after Geri çek (#195)", () => {

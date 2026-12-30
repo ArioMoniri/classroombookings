@@ -85,6 +85,34 @@ def is_waiver(kind: str, params: Mapping[str, Any] | None, hardness: str | None)
     return not is_targeted_params(params)
 
 
+#: rules about rooms: without a room in ``room_ids`` they forbid / prefer nothing
+ROOM_RULES: frozenset[str] = frozenset({"room_forbid", "room_preference"})
+
+
+def names_nothing(kind: str, params: Mapping[str, Any] | None) -> bool:
+    """A room rule without a room, or a time window without hours: it can never have an effect."""
+    clean = _clean_params(params)
+    if kind in ROOM_RULES:
+        return not _names_something(clean.get("room_ids"))
+    if kind == "day_window":
+        return not any(clean.get(k) for k in ("periods", "earliest", "latest"))
+    return False
+
+
+def empty_rule_issues(kind: str, params: Mapping[str, Any] | None) -> list[str]:
+    """FL-R17-ADM-003: a room or time-window rule with an empty selector (``{"match": ""}``: the solver reads it as
+    "every class") or without its rooms / hours. A rule for the whole term leaves the selector out."""
+    if kind not in ROOM_RULES and kind != "day_window":
+        return []
+    clean = _clean_params(params)
+    given = [k for k in SELECTOR_KEYS if k in clean]
+    if given and not any(_names_something(clean[k]) for k in given):
+        return ["the rule names no class: its selection is empty"]
+    if names_nothing(kind, params):
+        return ["the rule names no hours" if kind == "day_window" else "the rule names no room"]
+    return []
+
+
 def guard_rule(
     kind: str,
     params: Mapping[str, Any] | None,
@@ -98,7 +126,7 @@ def guard_rule(
 
     ``may_waive``: the actor holds ``planning.admin``. ``reason``: the written justification of a waiver."""
     if not is_waiver(kind, params, hardness):
-        return []
+        return empty_rule_issues(kind, params)
     what = (
         f"a soft '{kind}' rule without a target switches the structural hard rule off for every class "
         f"(name the classes with event_ids, cohort, program, match or instructor, or keep it hard)"
@@ -125,12 +153,15 @@ def without_waiver(source_ref: Mapping[str, Any] | None) -> dict[str, Any] | Non
 
 
 __all__ = [
+    "ROOM_RULES",
     "SELECTOR_KEYS",
     "STRUCTURAL_KINDS",
     "UNWAIVABLE_SOURCES",
+    "empty_rule_issues",
     "guard_rule",
     "is_targeted_params",
     "is_waiver",
+    "names_nothing",
     "waiver_ref",
     "without_waiver",
 ]

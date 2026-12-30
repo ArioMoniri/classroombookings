@@ -13,6 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, FileDown, FileUp, ListPlus, Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useFieldRefusals } from "@/components/admin/field-refusals";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BusyLabel } from "@/components/ui/busy-label";
@@ -279,6 +280,7 @@ function FeatureForm({ feature, onClose }: { feature: Feature | null; onClose: (
     solver_tag: f.solver_tag.trim() ? f.solver_tag.trim().toUpperCase() : null,
     category: (f.category || null) as FeatureIn["category"],
   });
+  const refused = useFieldRefusals({ name: "feat-name" });
   const save = async (confirm: boolean) => {
     setError(null);
     if (!f.name.trim()) return setError(t("wave1.features.needName"));
@@ -293,7 +295,7 @@ function FeatureForm({ feature, onClose }: { feature: Feature | null; onClose: (
     } catch (e) {
       const i = impactOf(e);
       if (i) setImpact(i);
-      else setError(errorText(wave1Error(e), locale));
+      else if (!refused.take(e)) setError(errorText(wave1Error(e), locale));
     } finally {
       setSaving(false);
     }
@@ -301,6 +303,7 @@ function FeatureForm({ feature, onClose }: { feature: Feature | null; onClose: (
   return (
     <form
       className="flex flex-col gap-3"
+      onInput={refused.clear}
       onSubmit={(e) => {
         e.preventDefault();
         void save(impact !== null);
@@ -311,8 +314,8 @@ function FeatureForm({ feature, onClose }: { feature: Feature | null; onClose: (
         <DialogDescription>{t("wave1.features.formHint")}</DialogDescription>
       </DialogHeader>
       <div className="flex max-h-[min(70dvh,620px)] flex-col gap-3 overflow-y-auto pr-1">
-        <Field label={t("crbs.common.name")} htmlFor="feat-name">
-          <Input id="feat-name" maxLength={64} required value={f.name} onChange={(e) => set("name", e.target.value)} data-testid="feature-name" />
+        <Field label={t("crbs.common.name")} htmlFor="feat-name" error={refused.at.name}>
+          <Input {...refused.input("name")} required value={f.name} onChange={(e) => set("name", e.target.value)} data-testid="feature-name" />
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t("crbs.fields.type")} htmlFor="feat-type">

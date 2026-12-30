@@ -18,7 +18,8 @@ from app.core.db import get_session_factory
 from app.importers.detect import WrongFileError
 from app.importers.report import ImportReport
 from app.models import ImportJob, User
-from app.schemas.messages import problem
+from app.schemas.messages import Refusal, problem
+from app.schemas.names import TERM_CODE, clean_name
 from app.schemas.runs import ImportJobOut
 from app.services import audit, import_jobs, import_undo, term_lock
 from app.workers.queue import JobState, get_queue, worker_id
@@ -349,8 +350,13 @@ async def _upload_job(
     dry_run: bool,
     full_load: bool = False,
 ) -> ImportJob:
-    if term_code is not None and not dry_run:
-        await _refuse_if_locked(term_code)
+    if term_code is not None:
+        try:
+            term_code = clean_name(term_code, TERM_CODE)  # an unknown code makes a term (FL-R17-ADM-001)
+        except Refusal as exc:
+            raise problem(422, exc.code, exc.tr, exc.en, field="term_code") from exc
+        if not dry_run:
+            await _refuse_if_locked(term_code)
     item = await _resolve(item)
     job = await _new_job(db, kind, item.filename, term_code, user, params=params, dry_run=dry_run, source=item.source)
     path = await _store(db, job, item, full_load=full_load)

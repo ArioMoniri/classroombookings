@@ -3,6 +3,7 @@
 import { Combine, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useFieldRefusals } from "@/components/admin/field-refusals";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -151,21 +152,23 @@ function DepartmentForm({ dep, onClose }: { dep: Department | null; onClose: () 
   const [description, setDescription] = useState(dep?.description ?? "");
   const [icon, setIcon] = useState<string | null>(dep?.icon ?? null);
   const [error, setError] = useState<string | null>(null);
+  const refused = useFieldRefusals({ name: "dep-name" });
   const body = { name: name.trim(), description: description.trim() || null, icon };
   const save = useCrbsMutation(() => (dep ? crbs.departments.update(dep.id, body) : crbs.departments.create(body)), [["crbs", "departments"]]);
   return (
     <form
       className="flex flex-col gap-3"
+      onInput={refused.clear}
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), onClose()), onError: (err) => setError(bookingErrorMessage(crbsError(err), t)) });
+        save.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), onClose()), onError: (err) => setError(refused.take(err) ? null : bookingErrorMessage(crbsError(err), t)) });
       }}
     >
       <DialogHeader>
         <DialogTitle>{dep ? dep.name : t("crbs.departments.new")}</DialogTitle>
       </DialogHeader>
-      <Field label={t("crbs.common.name")} htmlFor="dep-name">
-        <Input id="dep-name" required maxLength={255} value={name} onChange={(e) => setName(e.target.value)} />
+      <Field label={t("crbs.common.name")} htmlFor="dep-name" error={refused.at.name}>
+        <Input {...refused.input("name")} required maxLength={255} value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       <Field label={t("crbs.common.description")} htmlFor="dep-desc">
         <Input id="dep-desc" maxLength={255} value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -178,7 +181,7 @@ function DepartmentForm({ dep, onClose }: { dep: Department | null; onClose: () 
         <Button type="button" variant="ghost" onClick={onClose}>
           {t("crbs.common.cancel")}
         </Button>
-        <Button type="submit" disabled={!name.trim() || save.isPending}>
+        <Button type="submit" disabled={!name.trim()} busy={save.isPending}>
           {t("crbs.common.save")}
         </Button>
       </DialogFooter>

@@ -78,6 +78,7 @@ from app.models import (
     Week,
 )
 from app.models.base import utcnow
+from app.schemas.names import BUILDING_CODE, BUILDING_NAME, ROOM_CODE, ROOM_NAME, TERM_CODE, TERM_NAME, fit
 from app.services.events import publish_event
 from app.services.term_weeks import add_missing_weeks, weeks_without_sheet
 from app.services.week_snapshots import remember_imported_week
@@ -150,7 +151,7 @@ async def _term(session: AsyncSession, spec: dict[str, Any], *, match: bool = Fa
     """The term of a commit: the one of ``spec.code``; with ``match`` (the code is the planner's, not the caller's)
     else the one existing term the group matches (:mod:`app.council.term_match`: "2026-GUZ" for "2026-2027-GUZ");
     else a new term."""
-    code = str(spec.get("code") or "").strip()[:32]
+    code = fit(spec.get("code"), TERM_CODE)[0]
     if not code:
         raise CommitError("a term code is needed (term.code or a planner group)")
     term = (await session.execute(select(Term).where(Term.code == code))).scalar_one_or_none()
@@ -164,7 +165,7 @@ async def _term(session: AsyncSession, spec: dict[str, Any], *, match: bool = Fa
         start = spec.get("start_date")
         term = Term(
             code=code,
-            name=str(spec.get("name") or code)[:128],
+            name=fit(spec.get("name"), TERM_NAME)[0] or code,
             kind=str(spec.get("kind") or "REGULAR")[:16],
             week_count=int(spec.get("week_count") or 14),
             start_date=date.fromisoformat(start) if start else None,
@@ -272,20 +273,23 @@ class Writer:
         if k in self.rooms:
             return self.rooms[k]
         room = (await self.s.execute(select(Room).where(Room.code == k))).scalar_one_or_none()
+        if room is None and len(k) > ROOM_CODE.limit:  # a sentence in the code column is no room (FL-R17-ADM-001)
+            self.notes.append(f"room {k[:32]}…: the code is longer than {ROOM_CODE.limit} characters, not created")
+            return None
         if room is None:
             building_id = None
-            if rec.get("building"):
-                bcode = str(rec["building"]).strip().upper()[:16]
+            bcode = fit(str(rec.get("building") or "").upper(), BUILDING_CODE)[0]
+            if bcode:
                 b = (await self.s.execute(select(Building).where(Building.code == bcode))).scalar_one_or_none()
                 if b is None:
-                    b = Building(code=bcode, name=str(rec["building"])[:128])
+                    b = Building(code=bcode, name=fit(rec["building"], BUILDING_NAME)[0] or bcode)
                     self.s.add(b)
                     await self.s.flush()
                 building_id = b.id
             cap = int(rec.get("capacity") or 0)
             room = Room(
                 code=k,
-                display_name=str(rec.get("label") or rec.get("code") or k).splitlines()[0][:64],
+                display_name=fit(str(rec.get("label") or rec.get("code") or k).splitlines()[0], ROOM_NAME)[0] or k,
                 building_id=building_id,
                 floor=(str(rec["floor"])[:8] if rec.get("floor") else None),
                 capacity=cap,

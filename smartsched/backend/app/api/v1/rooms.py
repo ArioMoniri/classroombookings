@@ -130,6 +130,8 @@ async def update_room(room_id: int, body: RoomUpdate, db: DB, _: RoomsEditor) ->
         data["tags"] = keep_option_tags(room, data["tags"])
     edited = [k for k in MASTER_ATTRS if k in data and data[k] is not None and data[k] != getattr(room, k)]
     for k, v in data.items():
+        if k == "display_name" and not v:  # no name of its own: the code as people write it
+            v = n.display_room_code(room.code)
         setattr(room, k, v)
     mark_master(room, *edited)  # RF-06: the next workbook import keeps what the admin set
     await db.commit()

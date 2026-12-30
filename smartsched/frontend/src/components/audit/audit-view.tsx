@@ -69,6 +69,12 @@ export function AuditView() {
   // phones: the daily chart (CH-10) is folded; its toggle sits with the title actions, so the list still starts high
   const [dailyOpen, setDailyOpen] = useState(false);
 
+  // FL-R17-ADM-004: a typed date that is none ("31.02.2026") was left out and the full list came back without a word
+  const [badDates, setBadDates] = useState<{ from: string | null; to: string | null }>({ from: null, to: null });
+  const [round, setRound] = useState(0);
+  const refuseDate = (field: "from" | "to", why: string | null) => setBadDates((b) => (b[field] === why ? b : { ...b, [field]: why }));
+  const badDate = (field: "from" | "to") => (badDates[field] ? `${badDates[field]}. ${t("wave1.audit.dateFix")}` : null);
+
   // phones: the six filters live in a bottom sheet behind one "Filtreler · n" trigger (MOBILE.md M-04)
   const filterForm = (
     <form
@@ -76,6 +82,8 @@ export function AuditView() {
       aria-label={t("wave1.audit.filters")}
       onSubmit={(e) => {
         e.preventDefault();
+        const wrong = badDates.from ? "au-from" : badDates.to ? "au-to" : null;
+        if (wrong) return document.getElementById(wrong)?.focus();
         setApplied(draft);
         setFiltersOpen(false);
       }}
@@ -118,11 +126,11 @@ export function AuditView() {
           <Input id="au-actor" inputMode="numeric" placeholder="#" value={draft.actorId} onChange={(e) => set("actorId", e.target.value)} />
         )}
       </Field>
-      <Field label={t("wave1.find.from")} htmlFor="au-from">
-        <DateField id="au-from" value={draft.from} onChange={(v) => set("from", v)} />
+      <Field label={t("wave1.find.from")} htmlFor="au-from" error={badDate("from")}>
+        <DateField key={`from-${round}`} id="au-from" value={draft.from} onChange={(v) => set("from", v)} onRefused={(why) => refuseDate("from", why)} aria-describedby={badDates.from ? "au-from-error" : undefined} />
       </Field>
-      <Field label={t("wave1.find.to")} htmlFor="au-to">
-        <DateField id="au-to" value={draft.to} min={draft.from || undefined} onChange={(v) => set("to", v)} />
+      <Field label={t("wave1.find.to")} htmlFor="au-to" error={badDate("to")}>
+        <DateField key={`to-${round}`} id="au-to" value={draft.to} min={draft.from || undefined} onChange={(v) => set("to", v)} onRefused={(why) => refuseDate("to", why)} aria-describedby={badDates.to ? "au-to-error" : undefined} />
       </Field>
       <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-6">
         <Button type="submit" data-testid="audit-apply">
@@ -135,6 +143,8 @@ export function AuditView() {
           onClick={() => {
             setDraft(emptyAuditFilters);
             setApplied(emptyAuditFilters);
+            setBadDates({ from: null, to: null });
+            setRound((n) => n + 1); // a date that was not taken is still in its field: a fresh field is empty
             setFiltersOpen(false);
           }}
         >

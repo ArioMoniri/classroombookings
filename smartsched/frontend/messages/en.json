@@ -192,7 +192,9 @@
         "offline": "No connection to the server.",
         "unavailable": "The database could not be reached from the server.",
         "failed": "The upgrade failed. The server log has the details."
-      }
+      },
+      "dsnShow": "Show the connection string",
+      "dsnHide": "Hide the connection string"
     }
   },
   "requests": {
@@ -3420,7 +3422,8 @@
       },
       "helper": {"why": {"bad_token": "invalid confirmation", "other_user": "another account's confirmation", "already_done": "already done", "expired": "expired", "not_allowed": "not on this account"}, "action": {"create_booking": "Booking", "cancel_my_booking": "Booking cancellation", "withdraw_my_request": "Request withdrawal", "decide_approval": "Request decision", "undo_last_helper_action": "Undo", "remember_note": "Note"}},
       "code": "Action code",
-      "erasedPerson": "Erased user"
+      "erasedPerson": "Erased user",
+      "dateFix": "Correct the date or clear it; the filter is not applied with this one."
     },
     "sync": {
       "resetDone": "New links made; old subscriptions no longer update."

@@ -52,7 +52,7 @@ from app.models import (
 )
 from app.services import pin_guard, solver_bridge
 from app.services import studio as st
-from app.services.constraint_guard import guard_rule
+from app.services.constraint_guard import empty_rule_issues, guard_rule, names_nothing
 from app.solver import model as sm
 
 WEIGHT_SCALE = {"low": 2, "normal": 5, "high": 8}
@@ -430,6 +430,7 @@ def _selector_affected(
 async def preview(session: AsyncSession, draft: StudioDraft, body: Any) -> dict[str, Any]:
     din = await st.build_draft_input(session, draft)
     issues = catalog.validate_params(body.kind, dict(body.params), body.hardness)
+    issues += empty_rule_issues(body.kind, dict(body.params))
     events, targeted = (
         _selector_affected(din.inp, din.members, body.kind, dict(body.params))
         if body.kind in catalog.KINDS
@@ -473,6 +474,8 @@ async def rules_for_draft(session: AsyncSession, draft: StudioDraft) -> dict[str
         events, _targeted = (
             _selector_affected(din.inp, din.members, r.kind, dict(r.params or {})) if spec else ([], True)
         )
+        if names_nothing(r.kind, r.params):  # an older row without a room or hours: the card says "matches nothing"
+            events = []
         ov = overrides.get(str(r.id))
         rules.append(
             {

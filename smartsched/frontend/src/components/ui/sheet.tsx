@@ -35,6 +35,7 @@ import * as React from "react"
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
+import { usePressOnce } from "@/components/ui/press-once"
 import { Button } from "@/components/ui/button"
 import { shouldDismissSheet, useSheetGesture } from "@/components/ui/glisse/sheet-gesture"
 import { KeyboardClearance, isTextField } from "@/components/ui/keyboard-clearance"
@@ -212,8 +213,10 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
+  const pressOnce = usePressOnce()
   return (
     <div
+      onClickCapture={pressOnce}
       data-slot="sheet-footer"
       className={cn("mt-auto flex flex-col gap-2 p-4 hairline-t", className)}
       {...props}

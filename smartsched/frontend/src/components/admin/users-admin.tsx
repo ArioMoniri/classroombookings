@@ -420,7 +420,7 @@ export function UsersAdmin() {
             <TableHeader className={phone ? "sr-only" : undefined}>
               <TableRow>
                 <TableHead className="pl-4">{t("crbs.users.name")}</TableHead>
-                <TableHead className="hidden md:table-cell">{t("crbs.users.email")}</TableHead>
+                <TableHead className="hidden xl:table-cell">{t("crbs.users.email")}</TableHead>
                 <TableHead className="hidden sm:table-cell">{t("crbs.users.role")}</TableHead>
                 {usersAdmin && idStatus.data ? <TableHead className="hidden lg:table-cell">{t("sso.users.methodColumn")}</TableHead> : null}
                 {usersAdmin && idStatus.data ? <TableHead className="hidden sm:table-cell">{t("sso.users.statusColumn")}</TableHead> : null}
@@ -434,16 +434,17 @@ export function UsersAdmin() {
             <TableBody>
               {rows.map((u) => (
                 <TableRow key={u.id} data-username={u.username ?? u.email ?? ""}>
-                  <TableCell className="pl-4 whitespace-normal [overflow-wrap:anywhere]">
+                  <TableCell className="min-w-36 pl-4 whitespace-normal [overflow-wrap:anywhere]">
                     <span className="block font-medium text-label-1">
                       {u.displayname || u.full_name || u.username || u.email}
                       <IdentityTags s={statusOf(u)} />
                     </span>
                     <span className="block type-footnote text-label-3">
-                      {/* the e-mail has its own column from md up: show it here only on phones (UI/UX review: e-mail twice) */}
-                      {u.username ?? <span className="md:hidden">{u.email}</span>}
+                      {/* the e-mail has its own column from xl up; below that it is read here, never twice (UI/UX review) */}
+                      {u.username ?? <span className="xl:hidden">{u.email}</span>}
                       {u.auth_source === "ldap" ? " · LDAP" : ""}
                     </span>
+                    {u.username && u.email && u.email !== u.username ? <span className="hidden type-footnote text-label-3 md:block xl:hidden">{u.email}</span> : null}
                     {/* phones: the role column is hidden, so the role (and the privileged mark) reads under the name */}
                     <span className="block type-footnote text-label-2 sm:hidden" data-testid="user-role-inline">
                       {u.role_name ? roleLabel(t, { code: u.role, name: u.role_name }) : t("crbs.users.noRole")}
@@ -462,8 +463,10 @@ export function UsersAdmin() {
                       </span>
                     ) : null}
                   </TableCell>
-                  <TableCell className="hidden text-label-2 md:table-cell">{u.email ?? "—"}</TableCell>
-                  <TableCell className="hidden sm:table-cell">
+                  {/* FL-R17-ACA-003: the columns break their text, so the last one (the invitation's state) is not pushed under the
+                      pinned "…" at 768 and 1440 px */}
+                  <TableCell className="hidden min-w-40 whitespace-normal text-label-2 [overflow-wrap:anywhere] xl:table-cell">{u.email ?? "—"}</TableCell>
+                  <TableCell className="hidden whitespace-normal sm:table-cell">
                     <span className="text-label-1">{u.role_name ? roleLabel(t, { code: u.role, name: u.role_name }) : t("crbs.users.noRole")}</span>
                     {!u.is_active ? (
                       <Badge tone="preoccupied" variant="secondary" className="ml-2">
@@ -481,18 +484,18 @@ export function UsersAdmin() {
                     ) : null}
                   </TableCell>
                   {usersAdmin && idStatus.data ? (
-                    <TableCell className="hidden lg:table-cell">
+                    <TableCell className="hidden lg:table-cell whitespace-normal">
                       <MethodCell m={methodView(statusOf(u), u.auth_source)} />
                       <MfaMethodTag state={mfaListState(statusOf(u))} graceUntil={mfaGrace(u)} />
                     </TableCell>
                   ) : null}
                   {usersAdmin && idStatus.data ? (
-                    <TableCell className="hidden sm:table-cell">
+                    <TableCell className="hidden min-w-36 whitespace-normal sm:table-cell">
                       <IdentityStatusCell view={statusView(statusOf(u), u.is_active)} inviterName={nameOf(statusOf(u)?.invite?.invited_by)} />
                     </TableCell>
                   ) : null}
-                  <TableCell className="hidden text-label-2 xl:table-cell">{u.department_name ?? "—"}</TableCell>
-                  <TableCell className="hidden text-label-2 tabular-nums lg:table-cell">{dt(u.last_login_at)}</TableCell>
+                  <TableCell className="hidden whitespace-normal text-label-2 xl:table-cell">{u.department_name ?? "—"}</TableCell>
+                  <TableCell className="hidden whitespace-normal text-label-2 tabular-nums lg:table-cell">{dt(u.last_login_at)}</TableCell>
                   <TableCell pin="end" className="pr-4 text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="pointer-coarse:size-(--control-h-md)" aria-label={t("crbs.users.actionsFor", { name: u.username ?? u.email ?? "" })} />}>

@@ -55,6 +55,7 @@ from app.models import (
 from app.models.base import utcnow
 from app.models.booking import BOOKED, CANCELLED
 from app.models.catalog import Room
+from app.schemas.names import GROUP_NAME, ROOM_NAME, fit
 from app.services.bookings_perms import LIMIT_KEYS, ensure_permissions_and_roles, set_user_role
 
 # ---------------------------------------------------------------------------
@@ -469,7 +470,7 @@ class _Importer:
         by_name = {g.name: g for g in (await self.s.execute(select(RoomGroup))).scalars()}
         for row in self.src.rows("room_groups"):
             gid = int(row["room_group_id"])
-            name = (n.clean_text(row.get("name")) or f"Grup {gid}")[:32]
+            name = fit(row.get("name"), GROUP_NAME)[0] or f"Grup {gid}"
             g = await self._by_legacy(RoomGroup, gid) or by_name.get(name)
             created = g is None
             if g is None:
@@ -529,6 +530,11 @@ class _Importer:
             name = n.clean_text(row.get("name")) or f"ROOM {rid}"
             codes = n.parse_room_codes(name)
             code = codes[0] if codes else re.sub(r"[^A-Z0-9]+", "-", n.tr_upper(name)).strip("-")[:32]
+            code = code or f"ROOM-{rid}"
+            shown_name, changed = fit(name, ROOM_NAME)
+            if changed:
+                self.r.warn(f"room {code}: {changed} Stored as {shown_name!r}")
+            name = shown_name or code
             raw = values_by_room.get(rid, {})
             mirror: dict[str, Any] = {}
             capacity = None

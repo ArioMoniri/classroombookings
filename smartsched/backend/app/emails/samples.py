@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
-#: stands for the panel's own address while none is set (a reserved name, RFC 2606: it opens nobody's site)
+#: stands for the panel's own address in the samples (a reserved name, RFC 2606: it opens nobody's site); a preview or
+#: a test mail never shows it (:func:`sample_context` with ``base_url``)
 BASE = "https://smartsched.example"
 
 #: who appears in a sample, in the language of the mail
@@ -219,8 +220,9 @@ _BY_KIND: dict[str, dict[str, dict[str, Any] | Any]] = {
 
 
 def sample_context(kind: str, locale: str = "tr", base_url: str | None = None) -> dict[str, Any]:
-    """Preview data for ``kind`` in ``locale`` (tr / en). ``base_url`` is the address of this panel: the button of a
-    test mail opens it instead of the example address."""
+    """Preview data for ``kind`` in ``locale`` (tr / en). ``base_url`` is the address of this panel, the one the button
+    of a preview or test mail opens; ``""`` = none is set, so the mail has no button and says so, as a real mail does.
+    ``None`` (the renderer's own tests) keeps the example address."""
     lang = "tr" if locale == "tr" else "en"
     entry = _BY_KIND.get(kind, {})
     out: dict[str, Any] = dict(_COMMON)
@@ -233,5 +235,5 @@ def sample_context(kind: str, locale: str = "tr", base_url: str | None = None) -
     for key, value in out.items():
         if isinstance(value, str):
             value = people.get(value, value)
-            out[key] = base + value[len(BASE) :] if base and value.startswith(BASE) else value
+            out[key] = base + value[len(BASE) :] if base_url is not None and value.startswith(BASE) else value
     return out

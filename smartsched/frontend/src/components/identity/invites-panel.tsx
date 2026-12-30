@@ -247,7 +247,7 @@ export function InvitesPanel({ providers }: { providers: Provider[] }) {
                   size="sm"
                   variant="outline"
                   className="min-h-11 sm:min-h-9"
-                  disabled={resend.isPending}
+                  busy={resend.isPending}
                   onClick={() =>
                     resend.mutate(i.id, {
                       onSuccess: (r) => toast[r.sent ? "success" : "warning"](t(r.sent ? "identity.invites.resent" : "identity.invites.notSent")),
@@ -262,7 +262,7 @@ export function InvitesPanel({ providers }: { providers: Provider[] }) {
                 size="sm"
                 variant="outline"
                 className="min-h-11 sm:min-h-9"
-                disabled={renew.isPending}
+                busy={renew.isPending}
                 onClick={() =>
                   renew.mutate(i.id, {
                     onSuccess: (r) => setCreated(r),
@@ -276,7 +276,7 @@ export function InvitesPanel({ providers }: { providers: Provider[] }) {
                 size="sm"
                 variant="ghost"
                 className="min-h-11 sm:min-h-9"
-                disabled={revoke.isPending}
+                busy={revoke.isPending}
                 onClick={() =>
                   revoke.mutate(i.id, {
                     onSuccess: () => toast.success(t("identity.invites.revoked")),

@@ -27,6 +27,8 @@ TR: dict[str, str] = {
     "layout.footer.no_reply": "Bu ileti otomatik gönderildi; yanıtlanmaz.",
     "layout.footer.reply_to": "Bu ileti otomatik gönderildi; yanıtlar {reply_to} adresine gider.",
     "layout.button_fallback": "Düğme çalışmıyorsa bu adresi tarayıcınıza yapıştırın:",
+    "layout.no_address": "Bu e-postada bağlantı yok, çünkü panelin genel adresi ayarlanmamış. "
+    "Yönetici adresi Entegrasyonlar › Takvim bölümünde girebilir.",
     "layout.reason": "Gerekçe",
     "layout.suggestions": "Aynı saatte boş derslikler",
     "layout.code": "Sıfırlama kodu",
@@ -559,6 +561,8 @@ EN: dict[str, str] = {
     "layout.footer.no_reply": "This message was sent automatically; replies are not read.",
     "layout.footer.reply_to": "This message was sent automatically; replies go to {reply_to}.",
     "layout.button_fallback": "If the button does not work, paste this address into your browser:",
+    "layout.no_address": "This e-mail has no link because the public address of the panel is not set. "
+    "An administrator can enter it in Integrations › Calendar.",
     "layout.reason": "Reason",
     "layout.suggestions": "Rooms free at the same time",
     "layout.code": "Reset code",
