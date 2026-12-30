@@ -98,6 +98,7 @@ async def test_a_planning_list_import_keeps_the_imported_values(session, tmp_pat
     mr = (await s.execute(select(MeetingRequest).order_by(MeetingRequest.id))).scalars().first()
     sec = await s.get(Section, mr.section_id)
     mr.start_period, sec.enrolment = mr.start_period + 1, 35
+    sec_id = sec.id
     await s.commit()
     page = await _list(s, "COURSE")
     assert page["counts"]["changed"] == 1
@@ -108,7 +109,7 @@ async def test_a_planning_list_import_keeps_the_imported_values(session, tmp_pat
     assert rep.extra["conflicts_count"] == 0
     assert (await _list(s, "COURSE"))["counts"]["changed"] == 1
     assert len((await s.execute(select(ImportedSnapshot))).scalars().all()) == 4
-    assert (await s.get(Section, sec.id)).enrolment == 35
+    assert (await s.get(Section, sec_id, populate_existing=True)).enrolment == 35
 
 
 async def test_a_class_and_an_exam_know_the_file_sheet_and_row_they_came_from(session, tmp_path):

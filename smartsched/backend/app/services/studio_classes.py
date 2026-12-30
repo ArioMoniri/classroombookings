@@ -114,8 +114,8 @@ def meeting_fp(mr: Any) -> str:
 
 @dataclass
 class Snapshots:
-    meetings: dict[int, ImportedSnapshot]
-    sections: dict[int, ImportedSnapshot]
+    meetings: dict[int, Any]  # an ImportedSnapshot or its values and fingerprint (_snapshot_rows)
+    sections: dict[int, Any]
 
 
 async def load_snapshots(session: AsyncSession, meetings: Iterable[MeetingRequest]) -> Snapshots:
@@ -254,12 +254,19 @@ _MEETING_COLUMNS = tuple(
 _SECTION_COLUMNS = ("id", "program_id", "label", "class_year", "class_years", "enrolment", "mode", "source_key")
 
 
+async def _snapshot_rows(session: AsyncSession, entity: str, ids: Any) -> dict[int, Any]:
+    q = select(ImportedSnapshot.entity_id, ImportedSnapshot.values, ImportedSnapshot.fingerprint).where(
+        ImportedSnapshot.entity == entity, ImportedSnapshot.entity_id.in_(ids)
+    )
+    return {i: SimpleNamespace(values=values, fingerprint=fp) for i, values, fp in await session.execute(q)}
+
+
 async def _list_meetings(session: AsyncSession, term_id: int) -> tuple[list[Any], Snapshots]:
     """Every class of the term with the attributes a list row reads, and its valid snapshots.
 
     Plain column rows, not ORM objects: a term has 1,500 classes with 4,500 related objects, and building those took
     longer than everything else in the request. The imported source row (the largest column) is read only for the
-    few sections with a snapshot, whose fingerprint needs it. Read only: nothing here may be edited."""
+    few sections that differ from their snapshot, whose fingerprint needs it. Read only: nothing here may be edited."""
     here = select(Section.id).where(Section.term_id == term_id)
     courses = {
         r.id: r
@@ -307,29 +314,11 @@ async def _list_meetings(session: AsyncSession, term_id: int) -> tuple[list[Any]
     ]
     by_id = {m.id: m for m in meetings}
     of_term = select(MeetingRequest.id).where(MeetingRequest.section_id.in_(here))
-    ms = {
-        s.entity_id: s
-        for s in (
-            await session.execute(
-                select(ImportedSnapshot).where(
-                    ImportedSnapshot.entity == "meeting", ImportedSnapshot.entity_id.in_(of_term)
-                )
-            )
-        ).scalars()
-        if s.entity_id in by_id
-    }
-    ss = {
-        s.entity_id: s
-        for s in (
-            await session.execute(
-                select(ImportedSnapshot).where(
-                    ImportedSnapshot.entity == "section", ImportedSnapshot.entity_id.in_(here)
-                )
-            )
-        ).scalars()
-        if s.entity_id in sections
-    }
-    edited = {*ss, *(by_id[i].section_id for i in ms)}
+    ms, ss = await _snapshot_rows(session, "meeting", of_term), await _snapshot_rows(session, "section", here)
+    # every imported class has a snapshot; whether it is still the file's row matters only where something differs
+    edited = {m.section_id for m in meetings if changed_fields(m, Snapshots(ms, ss))}
+    ms = {k: v for k, v in ms.items() if k in by_id and by_id[k].section_id in edited}
+    ss = {k: v for k, v in ss.items() if k in edited}
     for part in batched(sorted(edited), 500):
         for i, row in await session.execute(select(Section.id, Section.source_row).where(Section.id.in_(part))):
             sections[i].source_row = row
