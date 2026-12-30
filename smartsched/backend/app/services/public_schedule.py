@@ -116,8 +116,11 @@ def _time(s: int, e: int) -> dict[str, str]:
     return {"start": f"{n.PERIODS[s - 1].start:%H:%M}", "end": f"{n.PERIODS[e - 1].end:%H:%M}"}
 
 
-def _class_label(label: str) -> dict[str, str]:
-    codes = [n.display_course_code(c) for c in n.extract_course_codes(label or "")]
+def _class_label(label: str, codes_of: tuple[str, ...] = ()) -> dict[str, str]:
+    """The course codes of a class. They come from the class itself (``codes_of``); its label is read only when it names
+    none (a cell of the imported board), because a section in a label ("HEM 421-80") looks like a second course."""
+    found = [c for raw in codes_of for c in n.extract_course_codes(raw)] or n.extract_course_codes(label or "")
+    codes = [n.display_course_code(c) for c in found]
     if codes:
         text = " / ".join(dict.fromkeys(codes))
         return {"tr": text, "en": text}
@@ -146,7 +149,7 @@ async def _items(session: AsyncSession, rooms: list[Room], d: date, show: str) -
         rows: list[dict[str, Any]] = []
         for h in tocc.get((r.id, d), []):
             kind = "class" if h.kind == "timetable" else "reserved"
-            label = _class_label(h.label) if kind == "class" else _block_label(h.label)
+            label = _class_label(h.label, h.codes) if kind == "class" else _block_label(h.label)
             rows.append(
                 {"kind": kind, "start_period": h.start, "end_period": h.end, **_time(h.start, h.end), "label": label}
             )

@@ -206,7 +206,7 @@ test("T-R1-04 the bell on a phone opens a full-width bottom sheet with 44 px row
   expect(Math.abs(pr.bottom - (await clientHeight(page)))).toBeLessThanOrEqual(2);
   const rows = await panel.locator("[data-testid^=notification-]:not([data-testid=notification-panel])").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
   for (const h of rows) expect(h).toBeGreaterThanOrEqual(43.99);
-  const badge = page.getByTestId("notification-count");
+  const badge = bell.getByTestId("notification-count"); // the bar of the wide layout holds a hidden second one
   if (await badge.count()) expect(await badge.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(11);
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();

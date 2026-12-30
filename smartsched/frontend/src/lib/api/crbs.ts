@@ -743,6 +743,16 @@ export const AccessCheck = z.object({
   from_acl: z.array(z.string()),
   effective: z.record(z.string(), z.record(z.string(), z.boolean())),
   room_bookable: z.boolean(),
+  /** the role in both languages (#239) */
+  role_label: z.object({ tr: z.string(), en: z.string() }).nullish(),
+  /** can this person book this room once, now: the checks a booking makes, in one answer */
+  verdict: z
+    .object({
+      answer: z.enum(["yes", "approval", "no"]),
+      reason: z.string(),
+      rule: z.string().nullish(),
+    })
+    .nullish(),
 });
 export type AccessCheck = z.infer<typeof AccessCheck>;
 
@@ -860,6 +870,8 @@ export interface SetupIn {
 export const OrgSettings = z.object({
   name: z.string().nullish(),
   website: z.string().nullish(),
+  /** the institution's own privacy notice page; empty = the notice published in Admin › KVKK */
+  kvkk_notice_url: z.string().nullish(),
   logo_url: z.string().nullish(),
   displaytype: z.enum(["day", "room"]).default("day"),
   d_columns: z.enum(["periods", "rooms", "days"]).default("periods"),

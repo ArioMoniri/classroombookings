@@ -22,7 +22,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { useIsCompact } from "@/components/bookings/use-is-phone";
 import { roleLabel } from "@/lib/i18n/roles";
 import { bookingErrorMessage } from "@/components/bookings/booking-errors";
-import { Alert, Field, pageActionsCapsule, PageTitle, SectionTitle, SelectField } from "./kit";
+import { Alert, Field, PageTitle, SectionTitle, SelectField } from "./kit";
 import { MyChannels } from "@/components/channels/my-channels";
 import { MicrosoftAccountSection, ProfileSsoNotice } from "@/components/identity/profile-microsoft";
 import { SecuritySection } from "@/components/profile/security/security-section";
@@ -63,7 +63,7 @@ export function ProfileView() {
   const { t } = useI18n();
   const q = useProfile();
   const me = useCrbsMe();
-  // mobile-a fix 15: below lg (phones and tablets, where the tab bar shows) the save sits in the sticky bar
+  // mobile-a fix 15: below lg (phones and tablets, where the tab bar shows) the save sits in the details section's sticky bar
   const compact = useIsCompact();
   return (
     <div className="flex max-w-2xl flex-col gap-8">
@@ -108,15 +108,6 @@ export function ProfileView() {
           {t("crbs.nav.myBookings")}
         </Link>
       </p>
-      {/* MOBILE M-05: on a phone the details form's save button stays in reach above the tab bar while the whole page
-          scrolls (the form itself is `#profile-form`); on wider screens it sits in the form */}
-      {compact && q.data ? (
-        <div data-slot="page-actions" className={pageActionsCapsule} data-testid="profile-save-bar">
-          <Button type="submit" form="profile-form" data-testid="profile-save">
-            {t("crbs.common.save")}
-          </Button>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -231,6 +222,17 @@ function ProfileForm({ data, phone }: { data: Profile; phone: boolean }) {
           )}
         </form>
       </Card>
+      {/* MOBILE M-05: below lg the save button stays in reach above the tab bar while this section is on screen, and leaves
+          with it (#225: fixed to the screen it lay over the privacy section and read as if it saved that) */}
+      {phone ? (
+        <div className="pointer-events-none sticky bottom-[calc(var(--shell-bottom-h)+0.75rem)] z-20 mt-3 flex justify-end" data-testid="profile-save-bar">
+          <div className="pointer-events-auto rounded-3xl glass-chrome p-1.5 shadow-elev-2 [--mat-chrome-filter:none] [--mat-chrome:var(--mat-chrome-solid)]">
+            <Button type="submit" form="profile-form" {...busyProps(save.isPending)} data-testid="profile-save">
+              <BusyLabel busy={save.isPending} label={t("busy.saving")}>{t("crbs.common.save")}</BusyLabel>
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

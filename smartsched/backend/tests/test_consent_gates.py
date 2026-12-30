@@ -208,7 +208,11 @@ async def _erase(env, who: dict) -> dict:  # type: ignore[type-arg]  # noqa: F81
         "/api/v1/me/data-requests", json={"kind": "erase", "note": "Kurumdan ayrıldım"}, headers=who
     )
     assert r.status_code == 201, r.text
-    r = await env.client.post(f"/api/v1/admin/dsr/{r.json()['id']}/complete", json={"note": "Tamam"}, headers=env.admin)
+    r = await env.client.post(
+        f"/api/v1/admin/dsr/{r.json()['id']}/complete",
+        json={"note": "Tamam", "confirm_word": "SİL"},
+        headers=env.admin,
+    )
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "DONE"
     await worker.wait_idle()

@@ -111,7 +111,10 @@
     },
     "audit": {
       "f": {
-        "days": "dagen"
+        "days": "dagen",
+        "day": "dag",
+        "minutes": "minuten",
+        "weeks": "weken"
       }
     }
   },

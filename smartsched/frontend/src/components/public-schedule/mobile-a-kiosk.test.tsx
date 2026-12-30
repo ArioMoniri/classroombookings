@@ -7,6 +7,7 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 
@@ -37,6 +38,24 @@ describe("mobile-a: kiosk frame", () => {
     wrap(<KioskFrame title="A Blok" today="2026-10-22" date={null} onDate={() => undefined}>x</KioskFrame>);
     expect(screen.getByTestId("kiosk-prev")).toBeInTheDocument();
     expect(screen.queryByTestId("kiosk-nav-placeholder")).toBeNull();
+  });
+
+  it("shows which days can be opened when a date outside the window is typed (#224)", async () => {
+    const onDate = vi.fn();
+    wrap(<KioskFrame title="A 105" today="2026-12-30" date={null} onDate={onDate}>x</KioskFrame>);
+    const field = screen.getByTestId("kiosk-date");
+    await userEvent.clear(field);
+    await userEvent.type(field, "01.01.2030{Enter}");
+    const why = screen.getByTestId("kiosk-date-refused");
+    expect(why).toHaveTextContent("23.12.2026 ile 29.04.2027 arasında bir gün seçin");
+    expect(why).not.toHaveClass("sr-only");
+    expect(screen.getAllByRole("status")).toEqual([why]); // said once
+    expect(field).toHaveAttribute("aria-describedby", why.id);
+    expect(onDate).not.toHaveBeenCalled();
+    await userEvent.clear(field);
+    await userEvent.type(field, "31.12.2026{Enter}");
+    expect(onDate).toHaveBeenCalledWith("2026-12-31");
+    expect(screen.queryByTestId("kiosk-date-refused")).toBeNull();
   });
 
   it("keeps the side notch insets on wide screens", () => {

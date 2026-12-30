@@ -30,6 +30,8 @@ ORG_SPECS: dict[str, Spec] = {
         Spec("name", default=""),
         Spec("website", default=""),
         Spec("logo_url", default=None),
+        # the institution's own KVKK notice page; empty = the notice published in Admin > KVKK (#220)
+        Spec("kvkk_notice_url", default=""),
         Spec("displaytype", default="day"),  # day | room
         Spec("d_columns", default="periods"),  # periods | rooms | days
         Spec("login_message_enabled", "bool", False),

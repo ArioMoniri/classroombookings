@@ -26,6 +26,7 @@ import { type FacultyCap, type Limits, type LimitsIn, type UnitCap, useSaveLimit
 import { catalogApi } from "@/lib/api/catalog-admin";
 import { refusalBody } from "@/lib/api/error-text";
 import { useFacultyUsage } from "@/lib/api/helper";
+import { usd } from "@/components/admin/ai/ai-model";
 import { useDirtyCapsule } from "@/components/settings/dirty-capsule";
 import { useI18n } from "@/lib/i18n/provider";
 
@@ -170,7 +171,6 @@ export function FacultyLimits({ data, canEdit }: { data: Limits; canEdit: boolea
   const [strict, setStrict] = useState(data.strict);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<{ faculty: string | null; text: string } | null>(null);
-  const [warning, setWarning] = useState<string | null>(null);
   const [overIn, setOverIn] = useState<Record<string, boolean>>({});
 
   // E2EB-F19: with unsaved changes "Fakülte paylarını kaydet" is the phone's page-actions capsule (M-05), not 1200 px
@@ -187,17 +187,24 @@ export function FacultyLimits({ data, canEdit }: { data: Limits; canEdit: boolea
   const overAny = Object.values(overIn).some(Boolean);
   const reportOver = useCallback((facultyId: number, v: boolean) => setOverIn((x) => (!!x[facultyId] === v ? x : { ...x, [facultyId]: v })), []);
 
+  // #257: the faculties' total against the organisation's budget, from the fields themselves: while typing, after the
+  // save and after a reload alike (the backend's own warning came only with the answer of a save)
+  const total = (pick: (d: FacultyDraft) => number | null) => faculties.reduce((a, f) => a + (pick(draft(String(f.id))) ?? 0), 0);
+  const [units, amount] = [total((d) => wholeOrZero(d.tokens)), total((d) => costOf(d.cost))];
+  const { budget_tokens: maxUnits, budget_cost_usd: maxAmount } = data.org;
+  const warning =
+    maxUnits && units > maxUnits
+      ? t("helper.facultyLimits.overOrg", { sum: n(units), max: n(maxUnits) })
+      : maxAmount && amount > maxAmount
+        ? t("helper.facultyLimits.overOrgCost", { sum: usd(amount, locale), max: usd(maxAmount, locale) })
+        : null;
+
   const submit = () => {
     setError(null);
-    setWarning(null);
     const body = facultyBody(faculties.map((f) => f.id), Object.fromEntries(faculties.map((f) => [String(f.id), draft(String(f.id))])), deps, data.departments, strict);
     if (!body) return setError({ faculty: null, text: t("helper.facultyLimits.invalid") });
     save.mutate(body, {
-      onSuccess: (out) => {
-        toast.success(t("helper.facultyLimits.saved"));
-        const w = out.warnings[0];
-        if (w) setWarning((locale === "en" ? w.message_en : w.message_tr) ?? null);
-      },
+      onSuccess: () => toast.success(t("helper.facultyLimits.saved")),
       onError: (e) => setError({ faculty: facultyOfField(e), text: serverText(e, locale, t("aiAdmin.error.save")) }),
     });
   };

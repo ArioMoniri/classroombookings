@@ -16,6 +16,7 @@ export const VOICE_ERRORS = [
   "empty",
   "consent_required",
   "ai_voice_limit_reached",
+  "ai_voice_blocked",
   "voice_off",
   "not_configured",
   "ai_transfer_basis_missing",
@@ -72,6 +73,7 @@ export function mediaError(e: unknown, doc?: Document): VoiceError {
 const SERVER_CODES: Record<string, VoiceErrorCode> = {
   voice_consent_required: "consent_required",
   ai_voice_limit_reached: "ai_voice_limit_reached",
+  ai_voice_blocked: "ai_voice_blocked",
   too_long: "too_long",
   too_large: "too_long",
   voice_not_configured: "not_configured",

@@ -45,6 +45,11 @@ MESSAGES: dict[str, tuple[int, str, str]] = {
         "Sesli giriş sınırınıza ulaştınız ({used_min}/{limit_min} dk). Yazarak devam edebilirsiniz.",
         "You have reached your voice input limit ({used_min}/{limit_min} min). You can keep typing.",
     ),
+    "ai_voice_blocked": (
+        429,
+        "Yöneticiniz hesabınız için sesli girişi kapattı. Yazarak devam edebilirsiniz.",
+        "Your administrator has switched off voice input for your account. You can keep typing.",
+    ),
     "ai_budget_exceeded": (
         429,
         "Bu ayın yapay zekâ bütçesi doldu.",
