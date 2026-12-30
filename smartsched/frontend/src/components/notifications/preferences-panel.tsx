@@ -17,13 +17,14 @@
  *   no "Onayımı bekleyen yeni derslik talepleri" row.
  * - "Özet": one row with one choice (kapalı, her gün, haftada bir).
  * - "Sessiz saatler": one switch and two times; saved like the switches.
+ * - On a phone both are one 44 px line with the current value; a tap opens the setting (the card stays short).
  * - Each switch saves at once (a partial PUT) and confirms with a toast; a failure puts the switch back and says so.
  *
  * Exported for the profile screen (the identity frontend mounts it): `<NotificationPreferencesPanel />`.
  */
 import { BellRing, ChevronDown } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -177,9 +178,20 @@ export function NotificationPreferencesPanel({ className }: { className?: string
               <Unreachable channels={unreachable} label={label} />
             </section>
 
-            {data.digest ? <DigestRow digest={data.digest} /> : null}
-
-            {data.quiet ? <QuietHoursSection key={`${data.quiet.start}-${data.quiet.end}`} quiet={data.quiet} /> : null}
+            {data.digest || data.quiet ? (
+              <div className={cn("flex flex-col", phone ? "gap-2" : "gap-5")}>
+                {data.digest ? (
+                  <PhoneLine phone={phone} title={t("notifications.prefs.digest")} value={t(DIGESTS.find((d) => d.value === data.digest)!.key)} testId="prefs-line-digest">
+                    <DigestRow digest={data.digest} titleHidden={phone} />
+                  </PhoneLine>
+                ) : null}
+                {data.quiet ? (
+                  <PhoneLine phone={phone} title={t("notifications.prefs.quiet")} value={data.quiet.enabled ? `${data.quiet.start}–${data.quiet.end}` : t("notifications.prefs.digestOff")} testId="prefs-line-quiet">
+                    <QuietHoursSection key={`${data.quiet.start}-${data.quiet.end}`} quiet={data.quiet} titleHidden={phone} />
+                  </PhoneLine>
+                ) : null}
+              </div>
+            ) : null}
 
             {reachable.length ? (
               <section aria-labelledby="prefs-events" className="flex flex-col gap-2">
@@ -284,6 +296,21 @@ export function NotificationPreferencesPanel({ className }: { className?: string
   );
 }
 
+/** Below md a setting that is rarely changed is one line with its current value; wider, it is simply there. */
+function PhoneLine({ phone, title, value, testId, children }: { phone: boolean; title: string; value: string; testId: string; children: ReactNode }) {
+  if (!phone) return children;
+  return (
+    <details className="group/line overflow-hidden rounded-xl bg-fill-3" data-testid={testId}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) [&::-webkit-details-marker]:hidden">
+        <ChevronDown className="size-4 shrink-0 -rotate-90 text-label-3 transition-transform duration-(--dur-fast) group-open/line:rotate-0" aria-hidden />
+        <span className="flex-1 type-callout font-medium text-label-1">{title}</span>
+        <span className="type-footnote text-label-2 tabular-nums">{value}</span>
+      </summary>
+      <div className="px-3 pb-3">{children}</div>
+    </details>
+  );
+}
+
 const DIGESTS: { value: Digest; key: MessageKey }[] = [
   { value: "off", key: "notifications.prefs.digestOff" },
   { value: "daily", key: "notifications.prefs.digestDaily" },
@@ -291,13 +318,13 @@ const DIGESTS: { value: Digest; key: MessageKey }[] = [
 ];
 
 /** "Özet": one summary of the day or the week, in the app and by e-mail; off unless the person asks for it. */
-function DigestRow({ digest }: { digest: Digest }) {
+function DigestRow({ digest, titleHidden }: { digest: Digest; /** the line above already names it */ titleHidden: boolean }) {
   const { t, locale } = useI18n();
   const save = useSaveNotificationPrefs();
   return (
-    <section className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-fill-3 px-3 py-2" data-testid="prefs-digest">
+    <section className={cn("flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2", !titleHidden && "rounded-xl bg-fill-3 px-3 py-2")} data-testid="prefs-digest">
       <label htmlFor="pref-digest" className="min-w-40 flex-1 cursor-pointer">
-        <span className="block type-callout font-medium text-label-1">{t("notifications.prefs.digest")}</span>
+        <span className={titleHidden ? "sr-only" : "block type-callout font-medium text-label-1"}>{t("notifications.prefs.digest")}</span>
         <span className="block type-footnote text-label-2">{t("notifications.prefs.digestHint")}</span>
       </label>
       <NativeSelect
@@ -326,7 +353,7 @@ function DigestRow({ digest }: { digest: Digest }) {
 }
 
 /** "Sessiz saatler": e-mail and linked addresses wait until the end; the app and urgent messages do not. */
-function QuietHoursSection({ quiet }: { quiet: QuietHours }) {
+function QuietHoursSection({ quiet, titleHidden }: { quiet: QuietHours; titleHidden: boolean }) {
   const { t, locale } = useI18n();
   const save = useSaveNotificationPrefs();
   const [times, setTimes] = useState({ start: quiet.start, end: quiet.end });
@@ -348,11 +375,11 @@ function QuietHoursSection({ quiet }: { quiet: QuietHours }) {
   };
   return (
     <section aria-labelledby="prefs-quiet" className="flex flex-col gap-1" data-testid="prefs-quiet">
-      <h3 id="prefs-quiet" className="type-headline text-label-1">
+      <h3 id="prefs-quiet" className={titleHidden ? "sr-only" : "type-headline text-label-1"}>
         {t("notifications.prefs.quiet")}
       </h3>
       <p className="type-footnote text-label-2">{t("notifications.prefs.quietHint")}</p>
-      <div className="mt-1 rounded-xl bg-fill-3 px-3 py-2">
+      <div className={titleHidden ? undefined : "mt-1 rounded-xl bg-fill-3 px-3 py-2"}>
         <div className="flex min-h-11 items-center justify-between gap-3">
           <label htmlFor="pref-quiet" className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center type-callout font-medium text-label-1">
             {t("notifications.prefs.quietOn")}
