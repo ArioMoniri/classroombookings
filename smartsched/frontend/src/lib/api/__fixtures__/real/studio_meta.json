@@ -1,0 +1,784 @@
+{
+ "weight_scale": {
+  "low": 2,
+  "normal": 5,
+  "high": 8,
+  "default": 5,
+  "labels": {
+   "low": {
+    "tr": "Düşük",
+    "en": "Low"
+   },
+   "normal": {
+    "tr": "Normal",
+    "en": "Normal"
+   },
+   "high": {
+    "tr": "Yüksek",
+    "en": "High"
+   }
+  },
+  "custom_range": [
+   1
+  ]
+ },
+ "templates": [
+  {
+   "id": "keep_in_building",
+   "topic": "buildings",
+   "kind": "building_preference",
+   "title": {
+    "tr": "Belirli blokta tut",
+    "en": "Keep in a building"
+   },
+   "sentence": {
+    "tr": "{applies_to} derslerini {building} blokta tut [{days}]",
+    "en": "Keep {applies_to} in building {building} [on {days}]"
+   },
+   "fields": [
+    {
+     "name": "applies_to",
+     "type": "applies_to",
+     "param": "selector",
+     "required": false
+    }
+   ],
+   "default_hardness": "soft",
+   "default_weight": 5,
+   "allowed_hardness": [
+    "hard"
+   ],
+   "params_schema": {
+    "type": "object",
+    "properties": {
+     "event_ids": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "meeting/exam request ids"
+     },
+     "program": {
+      "type": "string",
+      "description": "programme canonical name -> cohort keys PROG:<name>:*"
+     },
+     "programs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "cohort": {
+      "type": "string",
+      "description": "exact cohort key, e.g. PROG:Psikoloji:Y1"
+     },
+     "cohorts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "match": {
+      "type": "string",
+      "description": "case-insensitive substring of a label or cohort key"
+     },
+     "instructor": {
+      "type": "string",
+      "description": "instructor key INS:<id>"
+     },
+     "instructors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "kinds": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "course"
+       ]
+      }
+     },
+     "building": {
+      "type": "string"
+     },
+     "buildings": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "days": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "catalog_title": {
+    "tr": "Bina tercihi",
+    "en": "Building preference"
+   }
+  },
+  {
+   "id": "no_classes_after",
+   "topic": "times",
+   "kind": "day_window",
+   "title": {
+    "tr": "Belirli saatten sonra ders olmasın",
+    "en": "No classes after a time"
+   },
+   "sentence": {
+    "tr": "{applies_to} için {latest}'den sonra [veya {earliest}'den önce] ders olmasın",
+    "en": "No classes after {latest} [or before {earliest}] for {applies_to}"
+   },
+   "fields": [
+    {
+     "name": "applies_to",
+     "type": "applies_to",
+     "param": "selector",
+     "required": false
+    },
+    {
+     "name": "latest",
+     "type": "period",
+     "param": "latest",
+     "required": false,
+     "min": 1,
+     "max": 18
+    }
+   ],
+   "default_hardness": "hard",
+   "default_weight": 5,
+   "note": {
+    "tr": "Ders saatleri 40 dakikadır; 17:30, 12. dersin başlangıcıdır.",
+    "en": "Periods are 40 minutes. 17:30 is the start of P12."
+   },
+   "allowed_hardness": [
+    "hard"
+   ],
+   "params_schema": {
+    "type": "object",
+    "properties": {
+     "event_ids": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "meeting/exam request ids"
+     },
+     "program": {
+      "type": "string",
+      "description": "programme canonical name -> cohort keys PROG:<name>:*"
+     },
+     "programs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "cohort": {
+      "type": "string",
+      "description": "exact cohort key, e.g. PROG:Psikoloji:Y1"
+     },
+     "cohorts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "match": {
+      "type": "string",
+      "description": "case-insensitive substring of a label or cohort key"
+     },
+     "instructor": {
+      "type": "string",
+      "description": "instructor key INS:<id>"
+     },
+     "instructors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "kinds": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "course"
+       ]
+      }
+     },
+     "periods": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "earliest": {
+      "type": "integer"
+     },
+     "latest": {
+      "type": "integer"
+     },
+     "days": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "catalog_title": {
+    "tr": "Gün penceresi",
+    "en": "Day window"
+   }
+  },
+  {
+   "id": "room_only_for",
+   "topic": "rooms",
+   "kind": "room_tags",
+   "title": {
+    "tr": "Derslik sadece belirli program için",
+    "en": "Room only for a programme"
+   },
+   "sentence": {
+    "tr": "{tag} derslikleri sadece {applies_to} için",
+    "en": "{tag} rooms only for {applies_to}"
+   },
+   "fields": [
+    {
+     "name": "tag",
+     "type": "tag",
+     "param": "forbidden_tags",
+     "required": true
+    },
+    {
+     "name": "applies_to",
+     "type": "applies_to_others",
+     "param": "selector",
+     "required": false,
+     "note": "the rule is stored for everyone *else*"
+    }
+   ],
+   "default_hardness": "hard",
+   "default_weight": 5,
+   "note": {
+    "tr": "Dersliği bir etiketle (ör. TIP) işaretleyin; diğer programlar bu etiketi kullanamaz.",
+    "en": "Tag the rooms (e.g. TIP); every other programme is kept out of that tag."
+   },
+   "allowed_hardness": [
+    "hard"
+   ],
+   "params_schema": {
+    "type": "object",
+    "properties": {
+     "event_ids": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "meeting/exam request ids"
+     },
+     "program": {
+      "type": "string",
+      "description": "programme canonical name -> cohort keys PROG:<name>:*"
+     },
+     "programs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "cohort": {
+      "type": "string",
+      "description": "exact cohort key, e.g. PROG:Psikoloji:Y1"
+     },
+     "cohorts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "match": {
+      "type": "string",
+      "description": "case-insensitive substring of a label or cohort key"
+     },
+     "instructor": {
+      "type": "string",
+      "description": "instructor key INS:<id>"
+     },
+     "instructors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "kinds": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "course"
+       ]
+      }
+     },
+     "required_tags": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "forbidden_tags": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "catalog_title": {
+    "tr": "Derslik etiketleri",
+    "en": "Room tags"
+   }
+  },
+  {
+   "id": "never_use_room",
+   "topic": "rooms",
+   "kind": "room_forbid",
+   "title": {
+    "tr": "Dersliği kullanma",
+    "en": "Never use a room"
+   },
+   "sentence": {
+    "tr": "{rooms} dersliğini {applies_to} için kullanma",
+    "en": "Never use room {rooms} for {applies_to}"
+   },
+   "fields": [
+    {
+     "name": "rooms",
+     "type": "rooms",
+     "param": "room_ids",
+     "required": true
+    }
+   ],
+   "default_hardness": "hard",
+   "default_weight": 5,
+   "allowed_hardness": [
+    "hard"
+   ],
+   "params_schema": {
+    "type": "object",
+    "properties": {
+     "event_ids": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "meeting/exam request ids"
+     },
+     "program": {
+      "type": "string",
+      "description": "programme canonical name -> cohort keys PROG:<name>:*"
+     },
+     "programs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "cohort": {
+      "type": "string",
+      "description": "exact cohort key, e.g. PROG:Psikoloji:Y1"
+     },
+     "cohorts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "match": {
+      "type": "string",
+      "description": "case-insensitive substring of a label or cohort key"
+     },
+     "instructor": {
+      "type": "string",
+      "description": "instructor key INS:<id>"
+     },
+     "instructors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "kinds": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "course"
+       ]
+      }
+     },
+     "room_ids": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "room ids (resolved from codes)"
+     }
+    },
+    "additionalProperties": false
+   },
+   "catalog_title": {
+    "tr": "Derslik yasağı",
+    "en": "Room forbid"
+   }
+  }
+ ],
+ "builtins": [
+  {
+   "kind": "no_room_overlap",
+   "title": {
+    "tr": "Bir derslikte aynı anda tek ders",
+    "en": "One class per room at a time"
+   },
+   "disableable": false,
+   "admin_only": true
+  }
+ ],
+ "sources": {
+  "FILE": {
+   "tr": "Dosya",
+   "en": "File"
+  },
+  "ADMIN": {
+   "tr": "Yönetici",
+   "en": "Admin"
+  },
+  "AI": {
+   "tr": "YZ",
+   "en": "AI"
+  },
+  "UPLOAD": {
+   "tr": "Yükleme",
+   "en": "Upload"
+  },
+  "BUILTIN": {
+   "tr": "Sistem",
+   "en": "Built-in"
+  }
+ },
+ "hardness": {
+  "hard": {
+   "label": {
+    "tr": "Kesin",
+    "en": "Must"
+   },
+   "help": {
+    "tr": "SmartSched bunu asla bozmaz. Mümkün değilse durur ve nedenini söyler.",
+    "en": "SmartSched will never break this. If it can't be done, it stops and tells you why."
+   }
+  },
+  "soft": {
+   "label": {
+    "tr": "Mümkünse",
+    "en": "Try to"
+   },
+   "help": {
+    "tr": "SmartSched mümkün olduğunda uyar ve uyamadığı yerleri gösterir.",
+    "en": "SmartSched follows this whenever it can and shows you where it couldn't."
+   }
+  }
+ },
+ "periods": [
+  {
+   "index": 1,
+   "start": "08:30",
+   "end": "09:10",
+   "label": "08:30-09:10"
+  }
+ ],
+ "mapping_roles": {
+  "course": {
+   "tr": "Ders kodu",
+   "en": "Course code"
+  },
+  "section": {
+   "tr": "Şube",
+   "en": "Section"
+  },
+  "program": {
+   "tr": "Program / bölüm",
+   "en": "Programme / department"
+  },
+  "year": {
+   "tr": "Sınıf",
+   "en": "Class year"
+  },
+  "enrolment": {
+   "tr": "Öğrenci sayısı",
+   "en": "Students"
+  },
+  "day": {
+   "tr": "Gün",
+   "en": "Day"
+  },
+  "time": {
+   "tr": "Saat",
+   "en": "Time"
+  },
+  "room": {
+   "tr": "Derslik",
+   "en": "Room"
+  },
+  "building": {
+   "tr": "Blok",
+   "en": "Building"
+  },
+  "mode": {
+   "tr": "Eğitim şekli",
+   "en": "Mode"
+  },
+  "note": {
+   "tr": "Not / talep",
+   "en": "Note / request"
+  }
+ },
+ "catalog": [
+  {
+   "kind": "capacity",
+   "title": {
+    "tr": "Kapasite",
+    "en": "Capacity"
+   },
+   "description": {
+    "tr": "Derslik kapasitesi (sınavda sınav kapasitesi) öğrenci sayısını karşılamalı. Hedefli biçimde 'size' ile koltuk ihtiyacı değiştirilir.",
+    "en": "Room capacity (exam capacity for exams) must cover the enrolment. Targeted form overrides the seats needed with 'size'."
+   },
+   "params_schema": {
+    "type": "object",
+    "properties": {
+     "event_ids": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "meeting/exam request ids"
+     },
+     "program": {
+      "type": "string",
+      "description": "programme canonical name -> cohort keys PROG:<name>:*"
+     },
+     "programs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "cohort": {
+      "type": "string",
+      "description": "exact cohort key, e.g. PROG:Psikoloji:Y1"
+     },
+     "cohorts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "match": {
+      "type": "string",
+      "description": "case-insensitive substring of a label or cohort key"
+     },
+     "instructor": {
+      "type": "string",
+      "description": "instructor key INS:<id>"
+     },
+     "instructors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "kinds": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "course"
+       ]
+      }
+     },
+     "size": {
+      "type": "integer"
+     }
+    },
+    "additionalProperties": false
+   },
+   "examples": [
+    {
+     "nl": "Birleştirilmiş sınav için 120 koltuk yeter",
+     "params": {
+      "size": 120
+     },
+     "hardness": "hard"
+    }
+   ],
+   "allowed_hardness": [
+    "hard"
+   ],
+   "default_hardness": "hard",
+   "implicit": true,
+   "registered": true
+  },
+  {
+   "kind": "no_room_overlap",
+   "title": {
+    "tr": "Derslik çakışması yok",
+    "en": "No room overlap"
+   },
+   "description": {
+    "tr": "Aynı derslik, gün, saat ve haftada en fazla bir etkinlik. Her zaman zorunlu.",
+    "en": "At most one event per room, day, period and week. Always hard."
+   },
+   "params_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "examples": [],
+   "allowed_hardness": [
+    "hard"
+   ],
+   "default_hardness": "hard",
+   "implicit": true,
+   "registered": true
+  },
+  {
+   "kind": "no_cohort_overlap",
+   "title": {
+    "tr": "Sınıf çakışması yok",
+    "en": "No cohort overlap"
+   },
+   "description": {
+    "tr": "Aynı program+sınıf aynı anda iki derse giremez. Her zaman zorunlu.",
+    "en": "The same programme+year never has two events at once. Always hard."
+   },
+   "params_schema": {
+    "type": "object",
+    "properties": {
+     "keys": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "examples": [],
+   "allowed_hardness": [
+    "hard"
+   ],
+   "default_hardness": "hard",
+   "implicit": true,
+   "registered": true
+  },
+  {
+   "kind": "fixed_time",
+   "title": {
+    "tr": "Sabit gün/saat",
+    "en": "Fixed time"
+   },
+   "description": {
+    "tr": "Talep edilen gün ve saat korunur (varsayılan zorunlu). Hedefli: seçilen dersleri 'day' ve 'start' ile belirli saate sabitler/tercih ettirir.",
+    "en": "Honour requested day/time (hard by default). Targeted: pin or prefer 'day' + 'start' for the selected events."
+   },
+   "params_schema": {
+    "type": "object",
+    "properties": {
+     "event_ids": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "meeting/exam request ids"
+     },
+     "program": {
+      "type": "string",
+      "description": "programme canonical name -> cohort keys PROG:<name>:*"
+     },
+     "programs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "cohort": {
+      "type": "string",
+      "description": "exact cohort key, e.g. PROG:Psikoloji:Y1"
+     },
+     "cohorts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "match": {
+      "type": "string",
+      "description": "case-insensitive substring of a label or cohort key"
+     },
+     "instructor": {
+      "type": "string",
+      "description": "instructor key INS:<id>"
+     },
+     "instructors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "kinds": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "course"
+       ]
+      }
+     },
+     "day": {
+      "type": "integer"
+     },
+     "start": {
+      "type": "integer"
+     }
+    },
+    "additionalProperties": false
+   },
+   "examples": [
+    {
+     "nl": "MAT 112 pazartesi 4. derse",
+     "params": {
+      "day": 1,
+      "start": 4
+     },
+     "hardness": "hard"
+    }
+   ],
+   "allowed_hardness": [
+    "hard"
+   ],
+   "default_hardness": "hard",
+   "implicit": true,
+   "registered": true
+  }
+ ]
+}

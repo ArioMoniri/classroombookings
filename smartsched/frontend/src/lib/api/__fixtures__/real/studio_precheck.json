@@ -1,0 +1,333 @@
+{
+ "draft_id": 1,
+ "version": 1,
+ "readiness": "blocked",
+ "counts": {
+  "impossible": 29,
+  "clash": 2,
+  "no_match": 0,
+  "info": 266,
+  "errors": 29,
+  "warnings": 266,
+  "events": 719,
+  "rooms": 56,
+  "blocked_classes": 62
+ },
+ "groups": [
+  {
+   "group": "locked_ineligible",
+   "title": {
+    "tr": "Kilitli derslik uygun değil",
+    "en": "The locked room does not fit"
+   },
+   "severity": "error",
+   "count": 13
+  }
+ ],
+ "items": [
+  {
+   "id": "pc-fc5d5508fbeb",
+   "category": "impossible",
+   "severity": "error",
+   "group": "locked_ineligible",
+   "title": {
+    "tr": "Kilitli derslik uygun değil",
+    "en": "The locked room does not fit"
+   },
+   "message": {
+    "tr": "ODY 206 §1 C 603 dersliğine kilitli ama bu derslik kullanılamıyor (room blocked at every allowed time (block)).",
+    "en": "ODY 206 §1 is locked to C 603, which can't be used (room blocked at every allowed time (block))."
+   },
+   "detail": "locked assignment of ODY 206 §1 (#132) uses room(s) C603 which are not eligible: room blocked at every allowed time (block)",
+   "event_ids": [
+    132
+   ],
+   "classes": [
+    {
+     "event_id": 132,
+     "label": "ODY 206 §1",
+     "request_ids": [
+      132
+     ],
+     "size": 30,
+     "when": {
+      "tr": "Cuma 10:10-12:30",
+      "en": "Friday 10:10-12:30"
+     }
+    }
+   ],
+   "constraint_kinds": [
+    "fixed_time"
+   ],
+   "constraint_ids": [],
+   "fixes": [
+    {
+     "option": "rooms",
+     "label": {
+      "tr": "ODY 206 §1 için B 201, B 406, B 407 dersliklerini kullan (kilidi aç)",
+      "en": "Use B 201, B 406, B 407 for ODY 206 §1 (unlock it)"
+     },
+     "action": {
+      "type": "meeting_update",
+      "payload": {
+       "request_ids": [
+        132
+       ],
+       "patch": {
+        "requested_room_ids": [
+         21
+        ],
+        "locked": false
+       }
+      }
+     },
+     "admin_only": false
+    },
+    {
+     "option": "unlock",
+     "label": {
+      "tr": "ODY 206 §1 kilidini aç (SmartSched derslik seçsin)",
+      "en": "Unlock ODY 206 §1 (let SmartSched pick the room)"
+     },
+     "action": {
+      "type": "meeting_update",
+      "payload": {
+       "request_ids": [
+        132
+       ],
+       "patch": {
+        "locked": false
+       }
+      }
+     },
+     "admin_only": false
+    },
+    {
+     "option": "exclude",
+     "label": {
+      "tr": "ODY 206 §1 bu planın dışında kalsın",
+      "en": "Leave ODY 206 §1 out of this plan"
+     },
+     "action": {
+      "type": "exclude",
+      "payload": {
+       "request_ids": [
+        132
+       ]
+      }
+     },
+     "admin_only": false
+    }
+   ]
+  },
+  {
+   "id": "pc-7ef1f12d4549",
+   "category": "impossible",
+   "severity": "error",
+   "group": "locked_overlap",
+   "title": {
+    "tr": "İki kilitli ders aynı derslikte",
+    "en": "Two locked classes share a room"
+   },
+   "message": {
+    "tr": "MAT 112 §1 ve HEM 236 ikisi de A 204 dersliğine Perşembe 15:10-15:50 saatinde kilitli.",
+    "en": "MAT 112 §1 and HEM 236 are both locked in A 204 on Thursday 15:10-15:50."
+   },
+   "detail": "locked assignments overlap: MAT 112 §1 (#1) and HEM 236 (#1010) both hold A204 on day 4 P9; equal priority: a run keeps the one that lets more classes and weeks be placed (then the larger class) and reports the other",
+   "event_ids": [
+    1
+   ],
+   "classes": [
+    {
+     "event_id": 1,
+     "label": "MAT 112 §1",
+     "request_ids": [
+      1
+     ],
+     "size": 360,
+     "when": {
+      "tr": "Perşembe 13:30-15:50",
+      "en": "Thursday 13:30-15:50"
+     }
+    }
+   ],
+   "constraint_kinds": [
+    "no_room_overlap"
+   ],
+   "constraint_ids": [],
+   "fixes": [
+    {
+     "option": "unlock:1",
+     "label": {
+      "tr": "MAT 112 §1 kilidini aç (SmartSched derslik seçsin)",
+      "en": "Unlock MAT 112 §1 (let SmartSched pick the room)"
+     },
+     "action": {
+      "type": "meeting_update",
+      "payload": {
+       "request_ids": [
+        1
+       ],
+       "patch": {
+        "locked": false
+       }
+      }
+     },
+     "admin_only": false
+    },
+    {
+     "option": "exclude:1",
+     "label": {
+      "tr": "MAT 112 §1 bu planın dışında kalsın",
+      "en": "Leave MAT 112 §1 out of this plan"
+     },
+     "action": {
+      "type": "exclude",
+      "payload": {
+       "request_ids": [
+        1
+       ]
+      }
+     },
+     "admin_only": false
+    }
+   ]
+  },
+  {
+   "id": "pc-a8cc0dc7a37a",
+   "category": "impossible",
+   "severity": "error",
+   "group": "pigeonhole",
+   "title": {
+    "tr": "Aynı saatte yeterli derslik yok",
+    "en": "Not enough rooms at one time"
+   },
+   "message": {
+    "tr": "43 ders Salı 11:50-12:30 saatinde (1. hafta) derslik istiyor ama uygun yalnızca 42 derslik var.",
+    "en": "43 classes need a room on Tuesday 11:50-12:30 (week 1) but only 42 suitable rooms exist."
+   },
+   "detail": "43 fixed-time events need a room on day 2 P5 in week 1 but only 42 eligible room(s) exist: PSI 276 §1, NRS 204, PHAR 114 §1, MBG 532 §1 + MBG 012 §1, BME 562, HEM 114 + NRS 116",
+   "event_ids": [
+    182
+   ],
+   "classes": [
+    {
+     "event_id": 182,
+     "label": "MBG 532 §1 + MBG 012 §1",
+     "request_ids": [
+      182
+     ],
+     "size": 240,
+     "when": {
+      "tr": "Salı 11:00-13:20",
+      "en": "Tuesday 11:00-13:20"
+     }
+    }
+   ],
+   "constraint_kinds": [
+    "no_room_overlap"
+   ],
+   "constraint_ids": [],
+   "fixes": [
+    {
+     "option": "exclude:1391",
+     "label": {
+      "tr": "MCB 603 §Doktora bu planın dışında kalsın",
+      "en": "Leave MCB 603 §Doktora out of this plan"
+     },
+     "action": {
+      "type": "exclude",
+      "payload": {
+       "request_ids": [
+        1391
+       ]
+      }
+     },
+     "admin_only": false
+    }
+   ]
+  },
+  {
+   "id": "pc-c34603461323",
+   "category": "info",
+   "severity": "warning",
+   "group": "cohort_clash",
+   "title": {
+    "tr": "Aynı sınıfın dersleri çakışıyor",
+    "en": "Two classes of the same group clash"
+   },
+   "message": {
+    "tr": "BME 528 + BME 650 + BME 528 §1 ve BME 568 + CHEM 506 §1 aynı saatte (Cuma 13:30-16:40) ve ikisi de biyomedikal mühendisliği tezli yüksek lisans 1. sınıf dersi. Girdi çakışması: ikisi de saatini korur.",
+    "en": "BME 528 + BME 650 + BME 528 §1 and BME 568 + CHEM 506 §1 are fixed at the same time (Friday 13:30-16:40) for biyomedikal mühendisliği tezli yüksek lisans year 1. Input conflict: both keep their times."
+   },
+   "detail": "input conflict: BME 528 + BME 650 + BME 528 §1 (#194) (day 5 P7-P10) and BME 568 + CHEM 506 §1 (#473) (day 5 P7-P9) are both fixed at overlapping times (same cohort 'PROG:biyomedikal mühendisliği tezli yüksek lisans:Y1'); no room choice can resolve this — both keep their times",
+   "event_ids": [
+    194
+   ],
+   "classes": [
+    {
+     "event_id": 194,
+     "label": "BME 528 + BME 650 + BME 528 §1",
+     "request_ids": [
+      194
+     ],
+     "size": 60,
+     "when": {
+      "tr": "Cuma 13:30-16:40",
+      "en": "Friday 13:30-16:40"
+     }
+    }
+   ],
+   "constraint_kinds": [
+    "no_cohort_overlap"
+   ],
+   "constraint_ids": [],
+   "fixes": [
+    {
+     "option": "exclude:194",
+     "label": {
+      "tr": "BME 528 + BME 650 + BME 528 §1 bu planın dışında kalsın",
+      "en": "Leave BME 528 + BME 650 + BME 528 §1 out of this plan"
+     },
+     "action": {
+      "type": "exclude",
+      "payload": {
+       "request_ids": [
+        194
+       ]
+      }
+     },
+     "admin_only": false
+    },
+    {
+     "option": "builtin_off:no_cohort_overlap",
+     "label": {
+      "tr": "Bu planda sınıf çakışması kontrolünü kapat",
+      "en": "Turn off the programme-year clash check in this plan"
+     },
+     "action": {
+      "type": "builtin_off",
+      "payload": {
+       "kind": "no_cohort_overlap"
+      }
+     },
+     "admin_only": true
+    }
+   ]
+  }
+ ],
+ "estimate_s": {
+  "low": 28,
+  "high": 90,
+  "words": {
+   "tr": "yaklaşık 1 dakika (en fazla 2)",
+   "en": "about a minute (at most 2)"
+  }
+ },
+ "summary": {
+  "tr": "62 ders kesin kurallarınızla yerleştirilemiyor.",
+  "en": "62 classes can't be placed under your Must-rules."
+ },
+ "duration_s": 0.243,
+ "data_version": "c5abf1e69dc9aa11b6ccd36ca4a0686c"
+}
