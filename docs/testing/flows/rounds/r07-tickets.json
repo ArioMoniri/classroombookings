@@ -1,0 +1,517 @@
+{
+ "round": 7,
+ "sha": "f7d0e4e3",
+ "checked_head": "8e486dc8",
+ "tickets": [
+  {
+   "issue": 188,
+   "title": "FLT R7 · backend · The approval deadline is shown 3 hours later than it is",
+   "severity": "major",
+   "area": "backend",
+   "files": [
+    "smartsched/backend/app/services/approvals.py",
+    "smartsched/backend/app/services/bookings.py"
+   ],
+   "cases": [
+    "FL-R7-NAI-001",
+    "R07-USR-3"
+   ]
+  },
+  {
+   "issue": 189,
+   "title": "FLT R7 · exams · Exam advisor \"Uygula\" moves an exam without asking, and every move it offers is for a locked exam",
+   "severity": "major",
+   "area": "exams",
+   "files": [
+    "smartsched/backend/app/services/exam_advisor.py",
+    "smartsched/frontend/src/components/exams/advisor-panel.tsx"
+   ],
+   "cases": [
+    "FL-R7-ADM-001",
+    "R07-ADM-6"
+   ]
+  },
+  {
+   "issue": 190,
+   "title": "FLT R7 · studio-calendar · Run comparison says \"Saat değişti\" for classes whose day, time and room did not change",
+   "severity": "major",
+   "area": "studio-calendar",
+   "files": [
+    "smartsched/backend/app/services/scenario_compare.py",
+    "smartsched/frontend/src/components/compare/compare-view.tsx"
+   ],
+   "cases": [
+    "FL-R7-ADM-002",
+    "R07-ADM-4"
+   ]
+  },
+  {
+   "issue": 191,
+   "title": "FLT R7 · importer-intake · After the Güz board import the timetable knows only 2 of the 14 weeks",
+   "severity": "major",
+   "area": "importer-intake",
+   "files": [
+    "smartsched/backend/app/importers/weekly_grid.py",
+    "smartsched/backend/app/council/commit.py",
+    "smartsched/backend/app/services/calendar_views.py",
+    "smartsched/frontend/src/components/studio/studio-reducer.ts"
+   ],
+   "cases": [
+    "FL-R7-ADM-003"
+   ]
+  },
+  {
+   "issue": 192,
+   "title": "FLT R7 · solver · Invigilation gives one person 23 periods where the fair share is 10, and no diagnosis says why",
+   "severity": "major",
+   "area": "solver",
+   "files": [
+    "smartsched/backend/app/solver/invigilation.py",
+    "smartsched/backend/app/services/invigilation.py"
+   ],
+   "cases": [
+    "FL-R7-ADM-005",
+    "R07-ADM-1"
+   ]
+  },
+  {
+   "issue": 193,
+   "title": "FLT R7 · solver · An invigilation plan with a 20 s limit runs 110-170 s and the progress reads \"55 / 20 sn\"",
+   "severity": "minor",
+   "area": "solver",
+   "files": [
+    "smartsched/backend/app/solver/invigilation.py",
+    "smartsched/frontend/src/components/invigilation/plan-detail.tsx"
+   ],
+   "cases": [
+    "FL-R7-ADM-005"
+   ]
+  },
+  {
+   "issue": 194,
+   "title": "FLT R7 · exams · An invigilation plan with nothing to assign reports success and 537 people on duty",
+   "severity": "minor",
+   "area": "exams",
+   "files": [
+    "smartsched/frontend/src/components/invigilation/plan-detail.tsx",
+    "smartsched/frontend/src/components/invigilation/diagnosis-list.tsx",
+    "smartsched/frontend/src/components/invigilation/invigilation-view.tsx",
+    "smartsched/backend/app/services/invigilation.py"
+   ],
+   "cases": [
+    "FL-R7-ADM-006",
+    "R07-ADM-1"
+   ]
+  },
+  {
+   "issue": 195,
+   "title": "FLT R7 · p19-ui · Withdrawing a wish drops the keyboard focus to <body>",
+   "severity": "minor",
+   "area": "p19-ui",
+   "files": [
+    "smartsched/frontend/src/components/moderation/my-wishes.tsx"
+   ],
+   "cases": [
+    "FL-R7-ACA-002"
+   ]
+  },
+  {
+   "issue": 196,
+   "title": "FLT R7 · p19-ui · \"Aç\" on a class row of My requests lands on an empty week",
+   "severity": "minor",
+   "area": "p19-ui",
+   "files": [
+    "smartsched/frontend/src/components/moderation/moderation-console.tsx"
+   ],
+   "cases": [
+    "FL-R7-ACA-003",
+    "RT-127"
+   ]
+  },
+  {
+   "issue": 197,
+   "title": "FLT R7 · mobile · Find-room's \"Uymayan n derslik\" disclosure is 26 px high on touch",
+   "severity": "minor",
+   "area": "mobile",
+   "files": [
+    "smartsched/frontend/src/components/findroom/find-room-view.tsx"
+   ],
+   "cases": [
+    "FL-R7-ACA-004",
+    "R07-ACA-5"
+   ]
+  },
+  {
+   "issue": 198,
+   "title": "FLT R7 · shell-bookings · The room's term heat shows occupancy by colour only",
+   "severity": "minor",
+   "area": "shell-bookings",
+   "files": [
+    "smartsched/frontend/src/components/rooms/room-detail.tsx"
+   ],
+   "cases": [
+    "FL-R7-NAI-002",
+    "R07-USR-7"
+   ]
+  },
+  {
+   "issue": 199,
+   "title": "FLT R7 · shell-bookings · A date before the term sends the user to the term's last day",
+   "severity": "minor",
+   "area": "shell-bookings",
+   "files": [
+    "smartsched/frontend/src/components/quick-reserve/quick-reserve-view.tsx"
+   ],
+   "cases": [
+    "FL-R7-NAI-003",
+    "RT-152"
+   ]
+  },
+  {
+   "issue": 200,
+   "title": "FLT R7 · design-system · Toasts keep a backdrop blur under reduced transparency",
+   "severity": "minor",
+   "area": "design-system",
+   "files": [
+    "smartsched/frontend/src/components/ui/sonner.tsx"
+   ],
+   "cases": [
+    "FL-R7-NAI-004",
+    "R07-USR-6"
+   ]
+  },
+  {
+   "issue": 201,
+   "title": "FLT R7 · studio-calendar · The heatmap accepts a week the term does not have",
+   "severity": "minor",
+   "area": "studio-calendar",
+   "files": [
+    "smartsched/frontend/src/components/analytics/heat-model.ts",
+    "smartsched/frontend/src/components/analytics/heatmap-view.tsx"
+   ],
+   "cases": [
+    "FL-R7-ADM-009"
+   ]
+  },
+  {
+   "issue": 202,
+   "title": "FLT R7 · studio-calendar · Studio exam scope points to the old \"Ayarlar → Dönemler\" and offers \"Planı oluştur\" for 0 exams",
+   "severity": "minor",
+   "area": "studio-calendar",
+   "files": [
+    "smartsched/frontend/messages/tr.json",
+    "smartsched/frontend/messages/en.json",
+    "smartsched/frontend/src/components/studio/scope-step.tsx",
+    "smartsched/frontend/src/components/studio/studio-view.tsx"
+   ],
+   "cases": [
+    "FL-R7-ADM-010"
+   ]
+  },
+  {
+   "issue": 203,
+   "title": "ENH R7 · shell-bookings · The browser's back button returns to the previous day on Rezervasyonlar",
+   "severity": "minor",
+   "area": "shell-bookings",
+   "files": [
+    "smartsched/frontend/src/components/bookings/bookings-view.tsx"
+   ],
+   "cases": [
+    "UX-2 (naive)"
+   ]
+  },
+  {
+   "issue": 204,
+   "title": "ENH R7 · shell-bookings · A find-room result card says \"needs approval\" once, not three times",
+   "severity": "minor",
+   "area": "shell-bookings",
+   "files": [
+    "smartsched/frontend/src/components/findroom/find-room-view.tsx"
+   ],
+   "cases": [
+    "UX-1 (naive)"
+   ]
+  },
+  {
+   "issue": 205,
+   "title": "ENH R7 · shell-bookings · Derslerim says that calendar export is off before the sheet is opened",
+   "severity": "minor",
+   "area": "shell-bookings",
+   "files": [
+    "smartsched/frontend/src/components/my-classes/my-classes-view.tsx"
+   ],
+   "cases": [
+    "R07-ACA-3 friction"
+   ]
+  }
+ ],
+ "reopened": [
+  {
+   "issue": 115,
+   "title": "FLT R5 · p19-ui · Focus falls to <body> after the priority save, suggestion Undo/Reject/Snooze, the habit save and the duplicate-wish refusal",
+   "severity": "major (raised)",
+   "area": "p19-ui",
+   "files": [
+    "smartsched/frontend/src/components/moderation/person-profile.tsx",
+    "smartsched/frontend/src/components/learning/suggestion-list.tsx"
+   ],
+   "cases": [
+    "FL-R7-ACA-001",
+    "FL-R7-ADM-004",
+    "RT-115"
+   ]
+  },
+  {
+   "issue": 74,
+   "title": "FLT R3 · studio · Focus falls to <body> after the inline enrolment edit in the Dersler step",
+   "severity": "minor",
+   "area": "studio",
+   "files": [
+    "smartsched/frontend/src/components/studio/classes-step.tsx",
+    "smartsched/frontend/src/components/studio/class-cells.tsx"
+   ],
+   "cases": [
+    "FL-R7-ADM-007",
+    "RT-74"
+   ]
+  },
+  {
+   "issue": 145,
+   "title": "ENH R6 · shell-bookings · The room page gives a teacher a way to see the room's week",
+   "severity": "minor",
+   "area": "shell-bookings",
+   "files": [
+    "smartsched/frontend/src/components/rooms/room-detail.tsx"
+   ],
+   "cases": [
+    "FL-R7-NAI-005",
+    "RT-145"
+   ]
+  }
+ ],
+ "verified_closed": [
+  153,
+  152,
+  147,
+  146,
+  144,
+  141,
+  140,
+  139,
+  138,
+  127,
+  126,
+  125,
+  124,
+  123,
+  117,
+  116,
+  106,
+  103,
+  100,
+  98,
+  96,
+  95,
+  94,
+  93,
+  89,
+  76,
+  73,
+  72,
+  70,
+  43,
+  20
+ ],
+ "label_kept": {
+  "143": "inconclusive: only 2 weeks in the list (see #191)",
+  "97": "inconclusive: commit toast not exercised",
+  "142": "not run",
+  "25": "not run",
+  "71": "not run",
+  "128": "not re-checked"
+ },
+ "already_fixed_in_newer_code": [],
+ "not_filed": [
+  "F-CH-3 heatmap legend/axis at 11 px: at the M-03 floor",
+  "forecast phone CLS 0.116: single reading under load 10",
+  "FL-R7-ADM-008: ux, listed under enhancements (/classes export menu is a dropdown on phones)",
+  "FL-R7-ADM-010 other wording (ders for exam runs, lower-case programme names, +10 % in TR, AI notice): not verified",
+  "wording friction on the find-room count line"
+ ],
+ "enhancements": [
+  {
+   "rank": 1,
+   "score": 6,
+   "issue": 203,
+   "what": "back returns to the previous day"
+  },
+  {
+   "rank": 2,
+   "score": 4,
+   "issue": 204,
+   "what": "approval need said once per result card"
+  },
+  {
+   "rank": 3,
+   "score": 4,
+   "issue": 205,
+   "what": "calendar export off is visible before the sheet"
+  },
+  {
+   "rank": 4,
+   "score": 3,
+   "issue": null,
+   "what": "phone timetable offers .ics; export file names carry room code and date (FL-R7-ADM-008)"
+  },
+  {
+   "rank": 5,
+   "score": 3,
+   "issue": null,
+   "what": "a notification's title and body do not repeat each other"
+  },
+  {
+   "rank": 6,
+   "score": 2,
+   "issue": null,
+   "what": "invigilation preselects the exam run that seats exams (partly in #194)"
+  },
+  {
+   "rank": 7,
+   "score": 2,
+   "issue": null,
+   "what": "compare applies the swap at once"
+  },
+  {
+   "rank": 8,
+   "score": 1,
+   "issue": null,
+   "what": "/public offers a signed-in user a way back to the app"
+  }
+ ],
+ "builder_lanes": [
+  {
+   "lane": "exams",
+   "issues": [
+    189,
+    192,
+    193,
+    194
+   ],
+   "files": [
+    "smartsched/backend/app/services/exam_advisor.py",
+    "smartsched/backend/app/solver/invigilation.py",
+    "smartsched/backend/app/services/invigilation.py",
+    "smartsched/frontend/src/components/exams/advisor-panel.tsx",
+    "smartsched/frontend/src/components/invigilation/plan-detail.tsx",
+    "smartsched/frontend/src/components/invigilation/diagnosis-list.tsx",
+    "smartsched/frontend/src/components/invigilation/invigilation-view.tsx"
+   ],
+   "message_keys": [
+    "adaptive.exams.confirm.*",
+    "adaptive.exams.allLocked",
+    "invigilation.solveTimeValue",
+    "invigilation.elapsed",
+    "invigilation.diag.*"
+   ],
+   "tests": [
+    "pytest -q tests/test_as_12_exam_advisor.py tests/test_fix_f_2026_10_18.py tests/test_invigilation_api.py tests/test_invigilation_batch2.py tests/test_r1_invigilation_empty.py tests/test_invigilator_limit.py",
+    "vitest: components/fix-f-2026-10-18.test.tsx components/exams/advisor-panel.test.tsx components/invigilation/*.test.ts*"
+   ]
+  },
+  {
+   "lane": "weeks-compare",
+   "issues": [
+    190,
+    191,
+    201,
+    202
+   ],
+   "files": [
+    "smartsched/backend/app/services/scenario_compare.py",
+    "smartsched/backend/app/importers/weekly_grid.py",
+    "smartsched/backend/app/council/commit.py",
+    "smartsched/backend/app/services/calendar_views.py",
+    "smartsched/frontend/src/components/compare/compare-view.tsx",
+    "smartsched/frontend/src/components/studio/studio-reducer.ts",
+    "smartsched/frontend/src/components/studio/scope-step.tsx",
+    "smartsched/frontend/src/components/studio/studio-view.tsx",
+    "smartsched/frontend/src/components/analytics/heat-model.ts",
+    "smartsched/frontend/src/components/analytics/heatmap-view.tsx"
+   ],
+   "message_keys": [
+    "studio.scope.examNoWeeks",
+    "compare.* (weeks text)"
+   ],
+   "tests": [
+    "pytest -q tests/test_import_weekly_grid.py tests/test_compare_cross_check.py tests/test_r1_compare_scopes.py",
+    "vitest: components/compare/compare-view.test.tsx components/compare/compare-model.test.ts components/studio/studio-reducer.test.ts components/studio/scope-weeks.test.ts components/analytics/heat-model.test.ts"
+   ]
+  },
+  {
+   "lane": "focus",
+   "issues": [
+    115,
+    74,
+    195,
+    196
+   ],
+   "files": [
+    "smartsched/frontend/src/components/moderation/person-profile.tsx",
+    "smartsched/frontend/src/components/learning/suggestion-list.tsx",
+    "smartsched/frontend/src/components/moderation/my-wishes.tsx",
+    "smartsched/frontend/src/components/moderation/moderation-console.tsx",
+    "smartsched/frontend/src/components/studio/classes-step.tsx",
+    "smartsched/frontend/src/components/studio/class-cells.tsx"
+   ],
+   "message_keys": [],
+   "tests": [
+    "vitest: components/moderation/focus-after-actions.test.tsx components/moderation/teacher-wishes.test.tsx components/learning/suggestion-list*.test.tsx components/studio/classes-step.test.tsx components/studio/class-cells.test.tsx components/studio/focus-after.test.ts"
+   ]
+  },
+  {
+   "lane": "approvals-rooms",
+   "issues": [
+    188,
+    145,
+    198,
+    199,
+    200
+   ],
+   "files": [
+    "smartsched/backend/app/services/approvals.py",
+    "smartsched/backend/app/services/bookings.py",
+    "smartsched/frontend/src/components/rooms/room-detail.tsx",
+    "smartsched/frontend/src/components/quick-reserve/quick-reserve-view.tsx",
+    "smartsched/frontend/src/components/ui/sonner.tsx"
+   ],
+   "message_keys": [
+    "quickReserve.day.goTo"
+   ],
+   "tests": [
+    "pytest -q tests/test_wave1_approvals.py tests/test_approval_first_bookings.py tests/test_approval_first_followups.py tests/test_approvals_sweeper.py tests/test_series_dates_approval.py",
+    "vitest: components/rooms/room-detail.test.tsx components/quick-reserve/term-end.test.tsx"
+   ]
+  },
+  {
+   "lane": "booker-polish",
+   "issues": [
+    197,
+    203,
+    204,
+    205
+   ],
+   "files": [
+    "smartsched/frontend/src/components/findroom/find-room-view.tsx",
+    "smartsched/frontend/src/components/bookings/bookings-view.tsx",
+    "smartsched/frontend/src/components/my-classes/my-classes-view.tsx"
+   ],
+   "message_keys": [
+    "wave1.find.*",
+    "myClasses.*"
+   ],
+   "tests": [
+    "vitest: components/findroom/find-room-view.test.tsx components/my-classes/my-classes-view.test.tsx components/bookings/*.test.ts*"
+   ]
+  }
+ ]
+}
