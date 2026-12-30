@@ -489,7 +489,7 @@ async def b4_learning_holdout(session: Any, train_code: str = "2026-BAHAR", test
     test = terms[test_code]
     await session.execute(delete(LearnedObservation).where(LearnedObservation.term_id == test.id))
     await session.flush()
-    learning._forget()
+    await learning.forget_fresh(session)
     await learning.recompute_priors(session, test.id)
     rooms = {r.id: r for r in (await session.execute(select(Room))).scalars()}
     truth: dict[tuple[str, str], set[str]] = defaultdict(set)
