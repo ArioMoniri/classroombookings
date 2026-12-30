@@ -51,7 +51,7 @@ shared (profile language read `tr` right after), so this is put down to the shar
 ### FL-R19-ADM-001 (minor) Keyboard focus falls to the body in four places
 Repro, each seen twice unless said: (a) `/admin/rooms` > Derslikler > delete a room > "Sil" (deleting a feature keeps focus);
 (b) `/moderation` > Enter on a person row > `/moderation/people/225`; (c) `/generate` > Kapsam > change "Dönem" with the arrows
-or by typing; (d) `/import` > Enter on "Eski CRBS veritabanı".
+or by typing; (d) `/import` > Enter on "Eski CRBS veritabanı" (read once).
 Expected: focus on the next control, the new heading or the changed field (README 4.7). Actual: `document.activeElement` is `BODY`.
 Hint: rooms delete confirm; person profile mount; studio scope card remount; import step change.
 
