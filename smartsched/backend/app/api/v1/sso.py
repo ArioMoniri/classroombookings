@@ -476,8 +476,10 @@ async def accept_local_invite(token: str, body: LocalPasswordIn, db: DB) -> dict
     unknown / used / expired / non-local invite (one answer: no enumeration)."""
     from app.services import mfa as _mfa
 
-    try:  # AU-B owner default: a new account's password has at least 12 characters
+    invited = await idp_invites.invited_user(db, token[:256])
+    try:  # AU-B owner default: a new account's password has at least 12 characters; #293: and is no common one
         await _mfa.check_password_length(db, None, body.password)
+        _mfa.check_password_quality(body.password, *_mfa.about_person(invited))
     except _mfa.MfaError as exc:
         raise exc.http() from exc
     user = await idp_invites.accept_local(db, token[:256], body.password)

@@ -35,7 +35,7 @@ import { HelperMemorySection } from "@/components/helper/memory/memory-section";
 import { MyStats } from "@/components/profile/my-stats";
 import { MyLoad } from "@/components/profile/my-load";
 import { ChartPatternsToggle } from "@/components/charts/chart-patterns-toggle";
-import { mfaErrorCode, usePasswordMinLength } from "@/lib/api/auth-security";
+import { mfaErrorCode, mfaErrorText, usePasswordMinLength } from "@/lib/api/auth-security";
 import { refusalBody } from "@/lib/api/error-text";
 
 /** language names in themselves (Turkish, English); a legacy stored code (`de`) reads as English */
@@ -236,7 +236,7 @@ function ProfileForm({ data, phone }: { data: Profile; phone: boolean }) {
 }
 
 function PasswordForm({ forced }: { forced: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
@@ -281,6 +281,7 @@ function PasswordForm({ forced }: { forced: boolean }) {
                   setError(t("auth.setPassword.short", { n: typeof need === "number" ? need : min }));
                   return shake();
                 }
+                if (mfaErrorCode(err)?.startsWith("password_") && mfaErrorText(err, locale)) return (setError(mfaErrorText(err, locale)), shake()); // #293
                 const ce = crbsError(err);
                 setError(ce.status === 403 ? t("crbs.profile.wrongCurrent") : ce.status === 422 ? t("crbs.profile.samePassword") : bookingErrorMessage(ce, t));
                 shake();

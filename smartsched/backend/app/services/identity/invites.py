@@ -346,6 +346,13 @@ async def bulk(db: AsyncSession, actor: User, body: dict[str, Any]) -> dict[str,
 # --------------------------------------------------------------------------------------------------
 
 
+async def invited_user(db: AsyncSession, token: str) -> User | None:
+    """The account behind a link, for the password rule (a password cannot be the person's own name); ``None`` for an
+    unknown one: :func:`accept_local` answers that."""
+    inv = await sso._invite_by_token(db, token)  # noqa: SLF001
+    return await db.get(User, inv.user_id) if inv is not None else None
+
+
 async def accept_local(db: AsyncSession, token: str, password: str) -> User | None:
     """The invited person sets a password from ``/login?invite=<token>`` (local invites only). ``None``: unknown,
     used, expired, not a local invite or the account was disabled. Audited ``user.invite_accepted``."""

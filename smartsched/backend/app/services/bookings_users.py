@@ -20,6 +20,7 @@ from app.models import PasswordResetToken, Program, Role, User
 from app.models.base import utcnow
 from app.schemas.messages import Refusal, pick
 from app.services import bookings_events as events
+from app.services import password_policy
 from app.services.bookings_notify import notify
 from app.services.bookings_perms import (
     is_privileged_role,
@@ -246,6 +247,13 @@ async def import_users_csv(
         password = _val(row, columns.get("password")) or defaults.password
         if not password:
             result["status"] = "password_empty"
+            continue
+        weak = password_policy.problem(
+            password, (email, username, *(_val(row, columns.get(k)) for k in ("full_name", "firstname", "lastname")))
+        )
+        if weak is not None:  # #293: the same rule as for every other password
+            _texts(result, "error", *password_policy.MESSAGES[weak], language)
+            result["status"] = "invalid"
             continue
         if email:
             try:

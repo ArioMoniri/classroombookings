@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { HttpError } from "@/lib/api/client";
-import { mfaErrorCode, usePasswordMinLength } from "@/lib/api/auth-security";
+import { mfaErrorCode, mfaErrorText, usePasswordMinLength } from "@/lib/api/auth-security";
 import { refusalBody } from "@/lib/api/error-text";
 import { changePassword } from "@/lib/api/shell-extra";
 import { useI18n } from "@/lib/i18n/provider";
@@ -25,7 +25,7 @@ import { CREDENTIAL_FORM } from "./credential-form";
  * 2FA); a 422 `password_too_short` from the backend moves the rule to its `min_length`.
  */
 export function ChangePasswordForm() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const queryClient = useQueryClient();
   const params = useSearchParams();
@@ -57,7 +57,8 @@ export function ChangePasswordForm() {
         const need = refusalBody(e)?.min_length;
         if (typeof need === "number") setRefusedMin(need);
         setError(t("auth.setPassword.short", { n: typeof need === "number" ? need : min }));
-      } else setError(e instanceof HttpError && e.status === 400 ? t("glass.auth.changeRejected") : t("glass.auth.changeFailed"));
+      } else if (mfaErrorCode(e)?.startsWith("password_") && mfaErrorText(e, locale)) setError(mfaErrorText(e, locale)); // #293
+      else setError(e instanceof HttpError && e.status === 400 ? t("glass.auth.changeRejected") : t("glass.auth.changeFailed"));
     } finally {
       setBusy(false);
     }

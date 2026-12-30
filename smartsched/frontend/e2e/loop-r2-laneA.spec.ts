@@ -25,7 +25,7 @@ import { pinLanguage } from "./language";
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 const STAMP = Date.now().toString(36);
 const TEACHER = { id: process.env.REC_TEACHER_EMAIL ?? "ogretmen@smartsched.local", password: process.env.REC_TEACHER_PASSWORD ?? "Teacher-2026!" };
-const FORCED = { username: `la2.forced.${STAMP}`, email: `la2.forced.${STAMP}@uni.edu.tr`, password: "Forced-2026!", next: "Flow-2026!pw" };
+const FORCED = { username: `la2.forced.${STAMP}`, email: `la2.forced.${STAMP}@uni.edu.tr`, password: "Mavi-Kapi-2026!", next: "Flow-2026!pw" };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "tr-TR", timezoneId: "Europe/Istanbul" };
 const DESKTOP = { viewport: { width: 1440, height: 900 }, locale: "tr-TR", timezoneId: "Europe/Istanbul" };
 const TABLET = { viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "tr-TR", timezoneId: "Europe/Istanbul" };

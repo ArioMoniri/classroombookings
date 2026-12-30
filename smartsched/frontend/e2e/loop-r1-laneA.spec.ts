@@ -31,9 +31,9 @@ import { pinLanguage } from "./language";
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 const STAMP = Date.now().toString(36);
-const STAFF = { username: `la.personel.${STAMP}`, email: `la.personel.${STAMP}@uni.edu.tr`, password: "Personel-2026!" };
+const STAFF = { username: `la.personel.${STAMP}`, email: `la.personel.${STAMP}@uni.edu.tr`, password: "Yesil-Kapi-2026!" };
 const ACAD = { username: `la.akad.${STAMP}`, email: `la.akad.${STAMP}@uni.edu.tr`, password: "Akademisyen-2026!" };
-const LIMITED = { username: `la.limited.${STAMP}`, email: `la.limited.${STAMP}@uni.edu.tr`, password: "Limited-2026!" };
+const LIMITED = { username: `la.limited.${STAMP}`, email: `la.limited.${STAMP}@uni.edu.tr`, password: "Mavi-Kapi-2026!" };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "tr-TR", timezoneId: "Europe/Istanbul" };
 const EN_WORDS = /\b(Close|Loading|Save|Cancel|Search|Submit|Next|Previous|Error|Something went wrong|Delete|Edit|Back|Open|Retry|Command or Control)\b/;
 

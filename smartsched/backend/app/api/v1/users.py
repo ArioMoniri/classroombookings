@@ -13,16 +13,16 @@ from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import delete, func, select, update
 
 from app.api.deps import DB, UsersAdmin
+from app.core.error_texts import refusal
 from app.core.security import hash_password, revoke_tokens
 from app.importers import normalize as n
 from app.models import ConstraintRow, Program, Role, RoomAcl, ScheduleRun, User, UserConstraint
 from app.models.catalog import Room
 from app.schemas.messages import problem
 from app.schemas.users import PasswordIn, UserAdminOut, UserCreate, UserUpdate
-from app.services import approvals, department_scope
+from app.services import approvals, department_scope, mfa
 from app.services.bookings import BookingError
 from app.services.bookings_collation import tr_sort_key  # Turkish alphabetical order (CRBS sort_map names)
-from app.core.error_texts import refusal
 from app.services.bookings_perms import (
     GRANT_GUARD,
     is_privileged_role,
@@ -72,6 +72,15 @@ async def _departments(db: DB, u: User, program_ids: list[int] | None) -> None:
     except ValueError as exc:
         await db.rollback()
         raise HTTPException(422, str(exc)) from exc
+
+
+def _check_password(password: str, *about: str | None) -> None:
+    """The rule for every password (#293). An administrator's one may be shorter than a person's own (8, the schema):
+    it is meant to be changed at the first sign-in."""
+    try:
+        mfa.check_password_quality(password, *about)
+    except mfa.MfaError as exc:
+        raise exc.http() from exc
 
 
 async def _user(db: DB, user_id: int) -> User:
@@ -328,6 +337,8 @@ async def create_user(body: UserCreate, db: DB, me: UsersAdmin) -> UserAdminOut:
     await check_department(db, body.department_id)
     role = await resolve_role(db, body.role_id, body.role)
     await guard_privileged(db, me, role)
+    if body.password:
+        _check_password(body.password, body.email, body.username, body.displayname or body.full_name, body.lastname)
     u = User(
         email=body.email,
         username=body.username,
@@ -383,6 +394,7 @@ async def update_user(user_id: int, body: UserUpdate, db: DB, me: UsersAdmin) ->
     if new_role is not None:
         set_user_role(u, new_role)
     if password:
+        _check_password(password, *mfa.about_person(u))
         u.password_hash = hash_password(password)
     # B-AUTH-11: a new password, disabling the account or another role ends the user's sessions (re-enabling the
     # account does not revive tokens issued before it was disabled)
@@ -401,6 +413,7 @@ async def set_password(user_id: int, body: PasswordIn, db: DB, me: UsersAdmin) -
     """Set / reset a user's password (admin action; the old password is not needed)."""
     u = await _user(db, user_id)
     await guard_privileged(db, me, target=u)
+    _check_password(body.password, *mfa.about_person(u))
     u.password_hash = hash_password(body.password)
     revoke_tokens(u)  # B-AUTH-11
     await db.commit()
