@@ -167,9 +167,9 @@ change rooms, then also days, then give way if the policy ranks them lower), the
 sits several, then each day's rooms.  A step counts only when `evaluate` finds no broken hard rule in the whole
 timetable and more exams are placed or the penalty drops.
 
-**One budget.**  Calendar models (`SolverInput.calendar`, set by `to_calendar`) count four seconds per deterministic
-second (`build.CALENDAR_SECOND`) and switch the LP relaxation off; the search also charges its Python work with fixed
-factors.  So `time_limit_s` is about the wall time (60 s: 59 and 67 s on a loaded 4-core host) and one worker still
+**One budget.**  One worker counts four seconds per deterministic second (`build.SECOND`) and, like every calendar
+model (`SolverInput.calendar`, set by `to_calendar`), switches the LP relaxation off; the date search also charges its
+Python work with fixed factors.  So `time_limit_s` is about the wall time (60 s: 59 and 67 s on a loaded 4-core host) and one worker still
 gives the same timetable every time.  `stats.wall_stops` counts deterministic calls that the wall-clock net ended
 instead of their budget: only then may a repeat differ.
 
