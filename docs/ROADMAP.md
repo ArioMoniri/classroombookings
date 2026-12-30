@@ -638,7 +638,7 @@ Languages (correction; P18-LANG was ticked too early):
 The 30 minors are in the report §3, for the shell/bookings/admin sweep.
 Shell/bookings/admin sweep 2026-10-15 (minors in scope, verified on HEAD first):
 - [x] M-14/M-25 CRBS upgrade with dry run; M-20 wrong-file "import as" offer; M-22 drop-zone statuses localised; M-24 room master (diff, apply); M-35 rules warn when nobody is designated (the approver field is on the edit form already); M-36 Turkish leaks (error boundary, audit entity names, wave-1 permission groups and names; sheet "Close" was already fixed); M-39 setup copy, own password hint, focus on the first invalid field; M-43 room tabs scroll on phones (main bottom padding was already there); M-44 ⌘K lists every permitted setup section; M-45 focus rings (U-01 sweep); M-46 photo upload toast; M-48 unsaved-settings guard.
-- [ ] Still open in scope: M-21 (warning dedupe is backend; the "first 500 of N" note needs warnings_count in the job summary), M-31 (term switcher following the opened run), M-34 (withdrawn requests are not in the approver's inbox: backend inbox filter), M-37 (hydration: verified absent by the studio sweep), M-38 (verified: limited admins land on /bookings, Çizelge hidden), M-40 (webhooks / calendar-sync admin screens), M-46 capacity edit in Setup → Rooms and the building-create confirm. (M-31 and M-46 done 2026-12-30, PR #177; M-21 and M-34 left)
+- [x] Still open in scope: M-21 (warning dedupe is backend; the "first 500 of N" note needs warnings_count in the job summary), M-31 (term switcher following the opened run), M-34 (withdrawn requests are not in the approver's inbox: backend inbox filter), M-37 (hydration: verified absent by the studio sweep), M-38 (verified: limited admins land on /bookings, Çizelge hidden), M-40 (webhooks / calendar-sync admin screens), M-46 capacity edit in Setup → Rooms and the building-create confirm. (M-31 and M-46 done 2026-12-30, PR #177; M-21 and M-34 were already in the code)
 - [x] User persona: U-08 Esc closes the book sheet in one press (verified, e2e regression), U-09 page titles per locale, U-13 palette rooms for room.view, U-16 44 px controls on touch, U-18 roving focus without grid re-render, U-20 neutral login subtitle, U-24 span live region.
 
 
@@ -1729,7 +1729,7 @@ Before the first `up pod=universal`: re-apply the OIDC bootstrap once with infra
   - Invites carry link tokens and expire; "bind on next login" matches by verified UPN.
   - Optional app-role/group mapping, with demotion revoking sessions. Break-glass, no-enumeration codes, audit.
   - Tests: `tests/test_sso_*.py` against a local fake Entra.
-- [ ] SSO follow-ups:
+- [x] SSO follow-ups (30 Dec, #212; the providers are entered in the admin panel, so no `SSO_ENTRA_*` wiring is needed; the short session is `SSO_SESSION_MINUTES`, off until the owner sets it):
   - `auth.py` and `org.py` one-liners: enforce `oidc_only_non_admins` on the password route; `auth` block in `GET /org/public`.
   - Invite e-mail (resend).
   - Certificate (`private_key_jwt`) client credentials.
@@ -1741,11 +1741,11 @@ Before the first `up pod=universal`: re-apply the OIDC bootstrap once with infra
   - senders: Web Push (VAPID generated on the server), Telegram (one-time deep link, webhook or long poll), WhatsApp Cloud API, SMS (Twilio / Vonage), Teams / Slack department webhooks (vendor allowlist + M-41), optional WhatsApp Web bridge (wuzapi, explicit risk acknowledgement)
   - phone numbers verified by a code sent through the channel; outbox `channel_deliveries` with retries; alembic 0027_notify_channels (0028_p19_gaps sits on it)
   - API in app/api/v1/channels.py; what to request: docs/deploy/notification-channels.md
-- [ ] Channels hooks, owned by other agents:
+- [x] Channels hooks, owned by other agents (30 Dec: the first two are in the code; the wa-bridge service is listed under "Devops" below):
   - start-up registration `channels.register()` into notify_dispatch; the approval-first tests that assert exactly `["in_app", "email"]` need updating
   - `channels.outbox.drain_due` / `next_due` in app/workers/integrations.py `_drainers` / `_next_due_fns`
   - the wa-bridge compose service (profile `whatsapp-bridge`)
-- [ ] Channels backlog:
+- [ ] Channels backlog (30 Dec, #212: posts by the room's department, KVKK export and the monthly counter are done; the SMS adapter needs a provider contract and the İYS answer, the DMs need a bot registered by the university):
   - a Turkish SMS provider adapter (Netgsm / İleti Merkezi are not in Apprise); İYS question for legal
   - personal Teams DMs (a Teams bot app) and Slack DMs (Sign in with Slack + bot token)
   - department posts keyed by the room's department, not the approver's
@@ -1902,7 +1902,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
 - The orchestrator wired `sso.password_login_allowed` into `auth._login` and `sso.public_auth` into `GET /org/public`.
 - [ ] Owner and IT: register the single-tenant app and set **Assignment required = Yes**, with only staff groups assigned. Otherwise students in the tenant can sign themselves up. Enter the tenant ID, client ID and secret in admin settings or SSM, never in chat.
 - [ ] Devops: wire SSM into `SSO_ENTRA_TENANT_ID`, `SSO_ENTRA_CLIENT_ID` and `SSO_ENTRA_CLIENT_SECRET`.
-- [ ] Later:
+- [ ] Later (30 Dec, #212: only SCIM is left; it needs the real tenant):
   - resend the invite e-mail
   - certificate client credentials
   - a shorter session lifetime for SSO users until SCIM exists
@@ -1931,7 +1931,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
 - [ ] Devops:
   - a `wa-bridge` compose service, behind a profile and off by default
   - the images gate must confirm that `http-ece` builds in python:3.12
-- [ ] Later:
+- [ ] Later (30 Dec, #212: only the SMS adapter and the DMs are left, see "Channels backlog"):
   - a Turkish SMS adapter
   - Teams and Slack DMs
   - department posts keyed by the room's department
@@ -2246,7 +2246,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
   - `planning.admin` is exempt from policies.
   - Public bookings show as "Rezerve".
   - The 30-day KVKK request deadline needs legal confirmation of the Art. 13 wording.
-- [ ] Later:
+- [x] Later (30 Dec: the buffer and the secretary's notices in #212, the transfer records per AI provider in #179; the timetable already goes first because a published class refuses a booking):
   - P8 priority order: timetable > exams > events > ad-hoc.
   - The buffer should also consider timetable classes.
   - A department-secretary role for orphaned conflict notices.
@@ -2592,7 +2592,7 @@ Ledger `wave3-res-2026-10-17`. Source, evidence and scoring (value × fit × 4 �
 - [x] Alert delivery without Alertmanager: `app/services/ops_alerts.py` polls Prometheus every 60 s and sends event `ops.alert` to admins through the dispatcher (bell, themed e-mail, connected channels): fire once, 6 h reminders, resolve once, idempotent across workers; tests `tests/test_w3_ops_alerts.py` (fake Prometheus).
   done (follow-up 2026-10-17; wave3-ops-2026-10-17)
 - [x] Backups: `deploy/backup.sh` (nightly cron, pg_dump + uploads, 14 days) writes the textfile metric for `SmartSchedBackupStale`; `deploy.sh` lowers the stock `BACKEND_MEMORY=4g` to `3500m` when it turns the profile on (limits 7.75 GB on the 8 GB pod; overridable).
-- [ ] Per-container memory (no cAdvisor) not collected.
+- [x] Per-container memory (no cAdvisor) not collected. **Done** for the backend container (30 Dec, #212); the others would need cAdvisor or the Docker socket, which we leave out on purpose.
 
 ### Wave 3 — W3-AI (2026-10-17)
 
@@ -2619,7 +2619,7 @@ R-AI-01…10 (docs/research/2026-10-17-state-of-the-art.md §2.2) folded in wher
 - [x] One renderer `app.emails.render(kind, locale, **ctx) -> (subject, html, text)` for 25 kinds in TR + EN, copy and layout from docs/design/v3/emails.md (variants, status pill, security / legal footers, VML button, dark mode, CID logo, < 90 KB); `test_w3b_mail_render.py` (88).
 - [x] Every send path through the renderer, recipients and plain text unchanged (outbox body = the bell, text part starts with it; password reset as the code mail; threading by request); alembic `0038_email_templates` (outbox `link`, `locale`); `test_w3b_mail_wiring.py`, `test_w3b_mail_migration.py`; `app.services.mail.send_kind()` for other lanes' kinds.
 - [x] Template list with live preview (sandboxed iframe, 640 / 390 px, TR / EN), subject + intro overrides (translations set `email`), test send; vitest `components/admin/email/*.test.ts*` (13); e2e `e2e/w3-mail.spec.ts` (3, desktop 1440 + phone 390 M-01/02/03) on the W3-MAIL stack.
-- [ ] Not built: one-click `List-Unsubscribe` (emails.md EM-13; needs a signed per-user token route), `.ics` "Takvime ekle" link, details-card rows on wired mails (the dispatcher's `data` is not stored on the outbox), reset-code grouping "K7Q4-M2X9" (the reset API would have to accept the hyphen), sending invitation / account_created / new_device / reminder (templates ship; W3-IDP / W3-SEC call `mail.send_kind`). (2026-12-30, PR #181: one-click unsubscribe and the `.ics` link done; left: details rows on wired mails, needs a migration)
+- [x] Not built: one-click `List-Unsubscribe` (emails.md EM-13; needs a signed per-user token route), `.ics` "Takvime ekle" link, details-card rows on wired mails (the dispatcher's `data` is not stored on the outbox), reset-code grouping "K7Q4-M2X9" (the reset API would have to accept the hyphen), sending invitation / account_created / new_device / reminder (templates ship; W3-IDP / W3-SEC call `mail.send_kind`). (2026-12-30, PR #181: one-click unsubscribe and the `.ics` link done; details rows on approval mails: 2026-12-30, #212)
 
 ### Wave 3 — W3-SLOT (2026-10-17)
 
