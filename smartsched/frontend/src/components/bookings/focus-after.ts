@@ -31,7 +31,8 @@ export function focusAfter(selectors: (string | null | undefined)[], delay = 320
       const el = document.querySelector<HTMLElement>(sel);
       // #299: never out of a dialog that has opened meanwhile
       if (usable(el) && !behindModal(el)) {
-        el.focus({ preventScroll });
+        // R15 NAI-006: a landmark is only a place for the focus: going to it must not throw the list back to its top
+        el.focus({ preventScroll: preventScroll || FALLBACKS.includes(sel) });
         if (document.activeElement === el) return true;
       }
     }
@@ -64,4 +65,4 @@ export function focusAfter(selectors: (string | null | undefined)[], delay = 320
   }, delay);
 }
 
-export const cellSelector = (s: { date: string; period_id: number; room_id: number }) => `button[data-slot-key="${s.date}|${s.period_id}|${s.room_id}"]`;
+export const cellSelector = (s: { date: string; period_id: number; room_id: number }) => `[data-slot-key="${s.date}|${s.period_id}|${s.room_id}"]`;
