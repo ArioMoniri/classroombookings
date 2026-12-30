@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from app.api.v1 import org
 
 from tests.crbs_env import env  # noqa: F401
@@ -50,3 +51,18 @@ async def test_r10_whats_new_in_the_persons_language_without_lines_they_cannot_u
     # seen in one language is seen in the other
     assert (await env.client.post(f"{url}/seen", headers=teacher)).status_code == 200
     assert (await env.client.get(url, params={"language": "tr"}, headers=teacher)).json()["unread"] is False
+
+
+def test_r10_the_english_page_knows_every_built_in_feature_name() -> None:
+    """#273: ``product-names.ts`` holds the names of TAG_LABELS with the same English words as TAG_LABELS_EN."""
+    from pathlib import Path
+
+    from app.services.rooms_features import TAG_LABELS, TAG_LABELS_EN
+
+    path = Path(__file__).resolve().parents[2] / "frontend/src/lib/i18n/product-names.ts"
+    if not path.exists():
+        pytest.skip("no frontend checkout next to the backend")
+    source = path.read_text(encoding="utf-8")
+    for tag, (name, _category) in TAG_LABELS.items():
+        key = f'"{name}"' if " " in name else name
+        assert f'{key}: "{TAG_LABELS_EN[tag]}"' in source, name
