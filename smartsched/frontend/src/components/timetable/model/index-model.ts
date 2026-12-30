@@ -214,6 +214,14 @@ export function eventsOf(model: CalendarModel, week: number, day?: number, keep?
   return model.events.filter((e) => (e.mask & bit) !== 0 && (day === undefined || e.day === day) && (!keep || keep(e)));
 }
 
+/**
+ * What the header of a subject's week says: any class of the subject (its name, also in a week without one) and how many
+ * different classes run in `week`. Round 16: counted over every week it said "5 ders" above a week of four.
+ */
+export function subjectWeek(model: CalendarModel, week: number, keep: (e: CalEvent) => boolean): { any: CalEvent | undefined; n: number } {
+  return { any: model.events.find(keep), n: new Set(eventsOf(model, week, undefined, keep).map((e) => e.a.id)).size };
+}
+
 export function blocksOf(model: CalendarModel, week: number, day?: number): CalBlock[] {
   const bit = week >= 1 && week <= 31 ? 1 << (week - 1) : 0;
   return model.blocks.filter((b) => (b.mask & bit) !== 0 && (day === undefined || b.day === day));

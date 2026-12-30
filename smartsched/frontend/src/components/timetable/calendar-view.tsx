@@ -47,7 +47,7 @@ import { dateOf, minutesNow, rangeTitle, todayIso, weekDayOf, weekTypeKey } from
 import { EMPTY_FILTERS, activeFilterCount, eventFilter, eventPasses, queryMatchesRoom, roomPasses, searchTarget, type CalendarFilters } from "./model/filters";
 import { BAND_H, MINUTE_PX_STEPS, ROOM_COL, ROOM_HEADER_H, STRIP_SLOT_STEPS, clampZoom, periodAtMinute, rowHeightFor, type Density } from "./model/geometry";
 import { computeHeat, weeklyMean, type HeatMetric } from "./model/heat";
-import { blocksOf, bookingsOf, eventsOf, roomCap, roomSeats, termLongBlocks, type CalEvent, type CalendarModel } from "./model/index-model";
+import { blocksOf, bookingsOf, eventsOf, roomCap, roomSeats, subjectWeek, termLongBlocks, type CalEvent, type CalendarModel } from "./model/index-model";
 import { useUndoStore } from "./model/undo-store";
 import { useActiveTerm, useFollowRunTerm } from "@/components/shell/term-switcher";
 import { useUiStore } from "@/stores/ui";
@@ -709,19 +709,16 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       const r = model.roomById.get(Number(s.id));
       return r ? t("cizelge.roomHeader", { room: r.name, cap: r.capacity, exam: r.exam_capacity }) + (r.tags.length ? ` · ${r.tags.join(" ")}` : "") : null;
     }
-    const evs = model.events.filter(subjectKeep(s) ?? (() => false));
-    const ids = new Set(evs.map((e) => e.a.id));
+    const { any: e, n } = subjectWeek(model, week, subjectKeep(s) ?? (() => false));
     if (s.kind === "instructor") {
-      const e = evs[0];
       const i = e ? e.a.instr_ids.indexOf(Number(s.id)) : -1;
-      return e ? t("calendar.subject.instructorHeader", { name: e.a.instr[i] ?? "", n: ids.size }) : null;
+      return e ? t("calendar.subject.instructorHeader", { name: e.a.instr[i] ?? "", n }) : null;
     }
     if (s.kind === "cohort") {
-      const e = evs[0];
-      return e ? t("calendar.subject.cohortHeader", { name: t("calendar.subject.cohortLabel", { program: e.a.prog ?? "", year: e.a.year ?? "" }), n: ids.size }) : null;
+      return e ? t("calendar.subject.cohortHeader", { name: t("calendar.subject.cohortLabel", { program: e.a.prog ?? "", year: e.a.year ?? "" }), n }) : null;
     }
-    return evs[0]?.a.label ?? null;
-  }, [model, vs.subject, t]);
+    return e?.a.label ?? null;
+  }, [model, vs.subject, week, t]);
   // .ics of the subject (room / instructor / cohort) across the run's weeks, built from the loaded index
   const exportIcs = useCallback(() => {
     const keep = subjectKeep(vs.subject);
