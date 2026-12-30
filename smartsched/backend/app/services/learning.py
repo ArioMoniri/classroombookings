@@ -50,6 +50,7 @@ from app.importers import normalize as n
 from app.models import (
     ConstraintRow,
     Course,
+    ExamRequest,
     Instructor,
     LearnedObservation,
     LearnedPrior,
@@ -67,7 +68,7 @@ from app.models.base import utcnow
 from app.models.learning import SuggestionFeedback
 from app.services import constraint_guard
 from app.services.events import publish_event
-from app.services.learning_extract import BANDS, SIGNALS, band_range
+from app.services.learning_extract import BANDS, SIGNALS, band_range, exam_seats
 from app.services.seasons import season_of  # AS-02: one definition, re-exported here
 from app.services.tr_grammar import _spoken_tail
 
@@ -91,6 +92,9 @@ SAME_SEASON_ATTRS = frozenset({"room", "tag", "day", "period", "day_period"})
 #: every season; three to six lectures leave a day unused by chance, so it needs a real history
 AVOID_MIN_TERMS, AVOID_MIN_PER_TERM, AVOID_MIN_LECTURES, AVOID_MIN_DAYS = 2, 3, 7, 3
 WEEKDAYS = (1, 2, 3, 4, 5)
+#: exam terms learn from exam terms only, and class terms from class terms only: on Bahar and Final 2026 the lecture
+#: room was one of the exam's rooms in 72 of 448 exams (12 of the 125 whose lecture room would have fitted)
+EXAM_SEASONS = frozenset({"FINAL", "BUT", "EXAM"})
 LEVELS = ((0.8, "high", "Yüksek"), (0.6, "medium", "Orta"), (0.5, "low", "Düşük"))
 _DAYS_TR = {1: "Pazartesi", 2: "Salı", 3: "Çarşamba", 4: "Perşembe", 5: "Cuma", 6: "Cumartesi", 7: "Pazar"}
 _DAYS_EN = {1: "Monday", 2: "Tuesday", 3: "Wednesday", 4: "Thursday", 5: "Friday", 6: "Saturday", 7: "Sunday"}
@@ -245,7 +249,7 @@ def evidence_unit(term_id: int | None, src: str, sid: int, sign: int, detail: Ma
     """One piece of evidence: a request row, except that the rows of one lecture (FIZ 111 §1 listed once per
     programme: same course, day, periods and rooms in one term) are one lecture, not five repeats."""
     tag = "neg" if sign < 0 else "pos"
-    if src == "meeting_requests" and detail and detail.get("course"):
+    if src in ("meeting_requests", "exam_requests") and detail and detail.get("course"):
         periods = tuple(detail.get("periods") or ())
         rooms = tuple(sorted(str(r) for r in detail.get("rooms") or ()))
         return ("lecture", term_id, str(detail["course"]), detail.get("day"), periods, rooms, tag)
@@ -500,6 +504,7 @@ async def recompute_priors(
     if target is None:
         raise LearningError(404, "term not found")
     season = season_of(target)
+    exam_term = season in EXAM_SEASONS
     from app.services import learning_versions as lv
 
     habits = await lv.habit_overrides(session)  # RF-07: disabled / corrected habits are never suggested
@@ -536,6 +541,8 @@ async def recompute_priors(
         tid_k = int(t_id) if t_id is not None else -1
         known = tid_k in terms
         other = known and seasons[tid_k] != season
+        if (known and (seasons[tid_k] in EXAM_SEASONS) != exam_term) or (exam_term and not known):
+            continue
         if attr == "avoid_day":  # only a decision on such a card: a dismissal ends the habit, an accept adds no lecture
             if sign < 0:
                 declined.add((st, sk, val))
@@ -730,13 +737,45 @@ async def recompute_priors(
 
 @dataclass
 class _Targets:
-    """Meeting requests of the target term, per subject, with what they already ask for."""
+    """Meeting (or exam) requests of the target term, per subject, with what they already ask for."""
 
-    by_subject: dict[tuple[str, str], list[MeetingRequest]] = field(default_factory=lambda: defaultdict(list))
+    exam: bool = False
+    by_subject: dict[tuple[str, str], list[MeetingRequest | ExamRequest]] = field(
+        default_factory=lambda: defaultdict(list)
+    )
     enrolment: dict[int, int] = field(default_factory=dict)
 
 
+async def _exam_targets(session: AsyncSession, term_id: int) -> _Targets:
+    out = _Targets(exam=True)
+    courses = {str(code): int(cid) for cid, code in (await session.execute(select(Course.id, Course.code))).all()}
+    q = (
+        select(ExamRequest)
+        .where(
+            ExamRequest.term_id == term_id,
+            ExamRequest.archived.is_(False),
+            ExamRequest.no_exam.is_(False),
+            ExamRequest.needs_room.is_(True),
+        )
+        .order_by(ExamRequest.id)
+    )
+    rows = list((await session.execute(q)).scalars())
+    size: dict[tuple[Any, ...], int] = defaultdict(int)
+    for e in rows:
+        size[(e.course_code, e.date, e.start_period)] += int(e.enrolment or 0)
+    for e in rows:  # the rows of one exam sit together
+        out.enrolment[e.id] = size[(e.course_code, e.date, e.start_period)]
+        if e.course_code in courses:
+            out.by_subject[("course", str(courses[e.course_code]))].append(e)
+        if e.program_id is not None:
+            out.by_subject[("program", str(e.program_id))].append(e)
+    return out
+
+
 async def _targets(session: AsyncSession, term_id: int) -> _Targets:
+    term = await session.get(Term, term_id)
+    if term is not None and season_of(term) in EXAM_SEASONS:
+        return await _exam_targets(session, term_id)
     out = _Targets()
     q = (
         select(MeetingRequest, Section)
@@ -779,10 +818,12 @@ async def _targets(session: AsyncSession, term_id: int) -> _Targets:
     return out
 
 
-def _explicit(mr: MeetingRequest, attribute: str) -> bool:
+def _explicit(mr: MeetingRequest | ExamRequest, attribute: str) -> bool:
     """The class already says what it wants (an explicit request always wins over a learned habit)."""
     if attribute in ("room", "building", "tag"):
         return bool(mr.requested_room_ids or mr.definitive_room_ids or mr.requested_building)
+    if isinstance(mr, ExamRequest):
+        return True  # exam times are planned with exam windows, never from a habit
     if attribute == "period":
         return mr.start_period is not None and not mr.flexible_day
     if attribute in ("day", "avoid_day"):
@@ -983,7 +1024,7 @@ def _render(
         need = max((targets.enrolment.get(mr.id, 0) for mr in free), default=0)
         if room is None or not room.is_bookable:
             state, why = "hidden", "room_unavailable"
-        elif room.capacity and need > room.capacity:
+        elif (seats := exam_seats(room) if targets.exam else int(room.capacity or 0)) and need > seats:
             state, why = "hidden", "room_too_small"
     expl = p.explanation or {}
     subj = str(label["label"])
