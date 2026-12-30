@@ -2,7 +2,8 @@
  * Approval workflows (P1, docs/product/wave1-api.md §4): what a request says and how its timeline reads.
  * Pure functions (no React), unit-tested in approvals-model.test.ts.
  */
-import type { ApprovalRequest, Approver, Decision, RequestBooking, Rule, RuleSnapshot, Scope, Suggested } from "@/lib/api/wave1";
+import type { ApprovalRequest, Approver, Decision, FreeRoom, RequestBooking, Rival, Rule, RuleSnapshot, Scope, Suggested } from "@/lib/api/wave1";
+import { fold } from "@/components/timetable/model/filters";
 
 export type RequestStatus = "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "WITHDRAWN";
 export type Tone = "pending" | "ok" | "bad" | "muted";
@@ -16,12 +17,15 @@ export function statusTone(status: string): Tone {
 
 export const isOpen = (r: Pick<ApprovalRequest, "status">) => r.status === "PENDING";
 
+/** "P3" / "P3–P4": one form for a period and for a range (#316: never "P3–P3"). */
+export const periodCodes = (start: number, end: number): string => (end > start ? `P${start}–P${end}` : `P${start}`);
+
 /** The request's dates (sorted, unique) and the period span of its first booking. */
 export function requestSlots(r: Pick<ApprovalRequest, "bookings">): { dates: string[]; first: RequestBooking | null; periods: string } {
   const rows = [...r.bookings].sort((a, b) => (a.date === b.date ? a.start_period - b.start_period : a.date < b.date ? -1 : 1));
   const dates = [...new Set(rows.map((b) => b.date))];
   const first = rows[0] ?? null;
-  const periods = first ? (first.period_name ?? (first.start_period === first.end_period ? `P${first.start_period}` : `P${first.start_period}–P${first.end_period}`)) : "";
+  const periods = first ? (first.period_name ?? periodCodes(first.start_period, first.end_period)) : "";
   return { dates, first, periods };
 }
 
@@ -36,7 +40,7 @@ export function groupSpan(reqs: readonly Pick<ApprovalRequest, "bookings">[]): {
   const day = all.filter((b) => b.date === date).sort((a, b) => a.start_period - b.start_period);
   const lo = day[0]!;
   const hi = day.reduce((m, b) => (b.end_period > m.end_period ? b : m), lo);
-  const periods = lo.start_period === hi.end_period ? `P${lo.start_period}` : `P${lo.start_period}–P${hi.end_period}`;
+  const periods = periodCodes(lo.start_period, hi.end_period);
   return { date, start: lo.start_period, end: hi.end_period, timeStart: lo.time_start ?? null, timeEnd: hi.time_end ?? null, periods };
 }
 
@@ -84,9 +88,90 @@ export function timeline(r: ApprovalRequest): TimelineEntry[] {
   return out;
 }
 
-/** The suggestions a rejected request carries (the approver's one, or the service's free rooms). */
-export function suggestionRooms(s: Suggested[]): { roomId: number; name: string; date: string | null; start: number | null; end: number | null; reason: Suggested["reason"] }[] {
-  return s.map((x) => ({ roomId: x.room_id, name: x.room_name ?? x.name ?? x.code ?? `#${x.room_id}`, date: x.date ?? null, start: x.start_period ?? null, end: x.end_period ?? null, reason: x.reason ?? null }));
+export interface RoomSuggestion {
+  /** a rejected request the room was suggested for (the backend finds the submission's others) */
+  requestId: number;
+  roomId: number;
+  name: string;
+  date: string | null;
+  start: number | null;
+  end: number | null;
+  reason: Suggested["reason"];
+  /** the approver's own suggestion, not a room the service found */
+  byApprover: boolean;
+  /** the days it was suggested for (`date` is the first request's) */
+  days: string[];
+}
+
+/**
+ * #312: the rooms suggested with a rejected request or submission, each once, with the day and the whole span it was
+ * suggested for (the periods of a submission carry the same room, one each).
+ */
+export function submissionSuggestions(reqs: readonly Pick<ApprovalRequest, "id" | "status" | "suggestion" | "bookings">[]): RoomSuggestion[] {
+  const out = new Map<number, RoomSuggestion>();
+  for (const r of reqs) {
+    if (r.status !== "REJECTED" || !r.suggestion) continue;
+    const byApprover = !("alternatives" in r.suggestion);
+    const own = requestSlots(r).first;
+    for (const x of "alternatives" in r.suggestion ? r.suggestion.alternatives : [r.suggestion]) {
+      // a room the service found is meant for the request's own periods
+      const start = (byApprover ? x.start_period : null) ?? own?.start_period ?? null;
+      const end = (byApprover ? x.end_period : null) ?? own?.end_period ?? start;
+      const seen = out.get(x.room_id);
+      if (!seen) {
+        out.set(x.room_id, { requestId: r.id, roomId: x.room_id, name: x.room_name ?? x.name ?? x.code ?? `#${x.room_id}`, date: x.date ?? own?.date ?? null, start, end, reason: x.reason ?? null, byApprover, days: [x.date ?? own?.date ?? ""].filter(Boolean) });
+        continue;
+      }
+      const day = x.date ?? own?.date;
+      if (day && !seen.days.includes(day)) seen.days.push(day);
+      if (start !== null && (seen.start === null || start < seen.start)) seen.start = start;
+      if (end !== null && (seen.end === null || end > seen.end)) seen.end = end;
+      seen.byApprover ||= byApprover;
+    }
+  }
+  return [...out.values()];
+}
+
+/** The state of the person's own request for a suggested room at that time, when there is an open or approved one. */
+export function alreadyAsked(mine: readonly Pick<ApprovalRequest, "status" | "bookings">[], s: Pick<RoomSuggestion, "roomId" | "date" | "start" | "end">): "PENDING" | "APPROVED" | null {
+  for (const r of mine) {
+    if (r.status !== "PENDING" && r.status !== "APPROVED") continue;
+    const hit = r.bookings.some((b) => b.room_id === s.roomId && b.date === s.date && (b.status === "PENDING" || b.status === "BOOKED") && b.start_period <= (s.end ?? 0) && (s.start ?? 0) <= b.end_period);
+    if (hit) return r.status;
+  }
+  return null;
+}
+
+/** #311: a room by its code, name or building, without regard to case, accents or the space in "A 206". */
+export function roomMatches(x: Pick<FreeRoom, "code" | "name" | "building">, query: string): boolean {
+  const want = fold(query).replace(/\s+/g, "");
+  return !want || [x.code, x.name, x.building ?? ""].some((v) => fold(v).replace(/\s+/g, "").includes(want));
+}
+
+export interface RivalRow {
+  id: number;
+  name: string | null;
+  notes: string | null;
+  askedAt: string | null;
+  span: ReturnType<typeof groupSpan>;
+  dates: number;
+}
+
+/** #315: the competing requests as rows, the periods of one submission together. */
+export function rivalRows(rivals: readonly Rival[] | undefined): RivalRow[] {
+  const groups = new Map<string, Rival[]>();
+  for (const r of rivals ?? []) {
+    const key = r.group_id ? `g${r.group_id}` : `r${r.id}`;
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  return [...groups.values()].map((rs) => ({
+    id: rs[0]!.id,
+    name: rs[0]!.requester_name ?? null,
+    notes: rs[0]!.notes ?? null,
+    askedAt: rs[0]!.requested_at ?? null,
+    span: groupSpan(rs as unknown as Pick<ApprovalRequest, "bookings">[]),
+    dates: new Set(rs.flatMap((r) => r.bookings.map((b) => b.date))).size,
+  }));
 }
 
 /* --------------------------------------------------------------------------------------- rules */

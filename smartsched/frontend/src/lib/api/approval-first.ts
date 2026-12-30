@@ -20,7 +20,7 @@ const s = { silent: true } as const;
 /* ------------------------------------------------------------------------------------ reason codes */
 
 /** The rejection reasons an approver may pick, in the order the dialog lists them. */
-export const REASON_CODES = ["room_unavailable", "capacity", "policy", "other"] as const;
+export const REASON_CODES = ["room_unavailable", "room_closed", "capacity", "policy", "other"] as const;
 export type ReasonCode = (typeof REASON_CODES)[number];
 /** set by the system (a competing request won the slot); shown, never offered */
 export const SYSTEM_REASON_CODES = ["slot_taken"] as const;

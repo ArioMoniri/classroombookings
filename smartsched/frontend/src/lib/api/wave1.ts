@@ -290,6 +290,31 @@ export const RuleSnapshot = z
   .passthrough();
 export type RuleSnapshot = z.infer<typeof RuleSnapshot>;
 
+/** #315: another open request for the same slot, as its approver may read it (never sent to the requester). */
+export const Rival = z.object({
+  id: z.number(),
+  group_id: z.number().nullish(),
+  requester_name: z.string().nullish(),
+  requested_at: z.string().nullish(),
+  notes: z.string().nullish(),
+  bookings: z.array(z.object({ date: z.string(), start_period: z.number(), end_period: z.number(), time_start: z.string().nullish(), time_end: z.string().nullish() })).default([]),
+});
+export type Rival = z.infer<typeof Rival>;
+
+/** #311: a room that is free for every open period of the submission. */
+export const FreeRoom = z.object({
+  room_id: z.number(),
+  code: z.string(),
+  name: z.string(),
+  building: z.string().nullish(),
+  capacity: z.number().default(0),
+  /** big enough for the request */
+  fits: z.boolean().default(true),
+  /** the requester may ask for it, so it can be suggested */
+  requestable: z.boolean().default(true),
+});
+export type FreeRoom = z.infer<typeof FreeRoom>;
+
 export const ApprovalRequest = z.object({
   id: z.number(),
   status: z.string(),
@@ -320,6 +345,7 @@ export const ApprovalRequest = z.object({
   decisions: z.array(Decision).default([]),
   approvers: z.array(z.object({ id: z.number(), name: z.string().nullish() })).default([]),
   competing: z.array(z.number()).default([]),
+  competing_requests: z.array(Rival).default([]),
 });
 export type ApprovalRequest = z.infer<typeof ApprovalRequest>;
 
@@ -503,7 +529,11 @@ export const wave1 = {
     /** #16: withdraw every open request of one submission at once (one notice each to the requester and the approvers) */
     withdrawGroup: (groupId: number) => send("POST", `/approvals/groups/${groupId}/withdraw`, undefined, z.record(z.string(), z.unknown())),
     /** A-12: approve or reject every open request of one submission (per-period decisions stay possible) */
-    decideGroup: (groupId: number, body: { decision: "approve" | "reject"; note?: string | null; reason?: string | null; reason_code?: string | null }) => send("POST", `/approvals/groups/${groupId}/decide`, body, z.record(z.string(), z.unknown())),
+    decideGroup: (groupId: number, body: Omit<DecideIn, "instances">) => send("POST", `/approvals/groups/${groupId}/decide`, body, z.record(z.string(), z.unknown())),
+    /** #311: every room that is free for all open periods of the submission (`whole: false`: of this request alone) */
+    rooms: (id: number, whole = true) => get(`/approvals/${id}/rooms`, z.object({ rooms: z.array(FreeRoom) }), { whole }),
+    /** #312: ask for a room suggested with a rejection, with the day and periods of the first request */
+    requestSuggestion: (id: number, roomId: number) => send("POST", `/approvals/${id}/request-suggestion`, { room_id: roomId }, z.object({ status: z.string(), request_ids: z.array(z.number()).default([]) })),
     approvers: () => get("/approvals/approvers", z.array(Approver)),
     setApprover: (userId: number, scopes: Scope[]) => send("PUT", `/approvals/approvers/${userId}`, { scopes }, Approver),
     rules: () => get("/approval-rules", z.array(Rule)),
@@ -538,6 +568,7 @@ export const w1Keys = {
   inbox: (status: string) => ["w1", "approvals", "inbox", status] as const,
   mine: ["w1", "approvals", "mine"] as const,
   request: (id: number) => ["w1", "approvals", "request", id] as const,
+  rooms: (id: number, whole: boolean) => ["w1", "approvals", "rooms", id, whole] as const,
   check: (roomId: number, termId?: number) => ["w1", "approvals", "check", roomId, termId ?? null] as const,
   rules: ["w1", "approval-rules"] as const,
   approvers: ["w1", "approvers"] as const,
