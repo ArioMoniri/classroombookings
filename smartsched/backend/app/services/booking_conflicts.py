@@ -40,6 +40,7 @@ from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.importers.normalize import PERIODS
 from app.models import Booking, BookingSlot, Building, ScheduleRun, Term, User
 from app.models.base import utcnow
 from app.models.booking import BOOKED, CANCELLED, PENDING, REJECTED
@@ -48,7 +49,8 @@ from app.models.conflicts import IGNORED, OPEN, RESOLVED, BookingConflict
 from app.services import audit
 from app.services import bookings as bsvc
 from app.services import notify_dispatch as nd
-from app.services.bookings_calendar import CalendarError, applied_schedule, date_infos, term_info
+from app.services.bookable import Bookable
+from app.services.bookings_calendar import CalendarError, applied_schedule, term_info
 from app.services.bookings_perms import Access
 from app.services.events import DomainEvent, publish_event, subscribe
 
@@ -510,9 +512,11 @@ async def _options(
             monday = d0 - timedelta(days=d0.isoweekday() - 1)
             others = [monday + timedelta(days=i) for i in range(5) if monday + timedelta(days=i) != d0]
             others = [d for d in others if d >= today]
-            infos = await date_infos(session, info, others) if others else {}
+            # the same "is this day open" as the screens (#276): a blackout is no suggestion, nor hours a rule closes
+            may = await Bookable.load(session, access, info, today, [room])
+            t0, t1 = PERIODS[s - 1].start, PERIODS[e - 1].end
             for d in others:
-                if not infos[d].open:
+                if await may.day(d, [room]) is not None or await may.refused(room, d, t0, t1) is not None:
                     continue
                 same = [await _span_period(session, info, room, d, ps, pe) for ps, pe in parts]
                 if any(pid is None for pid in same):

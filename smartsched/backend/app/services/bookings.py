@@ -41,6 +41,7 @@ from app.models.base import utcnow
 from app.models.booking import BOOKED, CANCELLED, PENDING
 from app.models.catalog import Room
 from app.services import audit, booking_policies, settings_service
+from app.services.bookable import Bookable, Closed
 from app.services.bookings_calendar import (
     CalendarError,
     DateInfo,
@@ -820,7 +821,7 @@ DAY_TR = {1: "Pazartesi", 2: "Salı", 3: "Çarşamba", 4: "Perşembe", 5: "Cuma"
 async def _open_day(session: AsyncSession, info: TermInfo, room: Room, d: date) -> None:
     """BUG-01: a weekday the room's schedule offers no bookable period on (Sunday on a Monday-Friday schedule) is a
     closed day: refused as ``closed_day`` ("22.02.2026 Pazar rezervasyona kapalı bir gün"), not as a generic
-    ``calendar`` error (the find-room screen closes the same days, ``find_room.closed_label``)."""
+    ``calendar`` error (the find-room screen closes the same days, ``bookable.calendar_label``)."""
     schedule = await applied_schedule(session, info, room)
     if schedule is None:
         return  # period_for names the missing schedule
@@ -2125,23 +2126,17 @@ async def grid(
         dates = [monday + timedelta(days=i) for i in range(7)]
     from app.services import room_faculty
 
-    faculty_blocked = await room_faculty.restricted_room_ids(session, access, rooms)
+    may = await Bookable.load(session, access, info, t, rooms)
     faculty_names = await room_faculty.owner_names(session, rooms)
     # audit B13: every room uses its own applied schedule (rooms of several groups share the grid when room
     # groups are off); the period columns are the union, a period outside a room's schedule is "schedule"
-    by_group: dict[int, BookingSchedule | None] = {}
-    room_schedule: dict[int, BookingSchedule | None] = {}
-    for r in rooms:
-        key = r.room_group_id or 0
-        if key not in by_group:
-            by_group[key] = await applied_schedule(session, info, r)
-        room_schedule[r.id] = by_group[key]
+    room_schedule: dict[int, BookingSchedule | None] = {r.id: await may.schedule(r) for r in rooms}
     schedule = room_schedule.get(rooms[0].id) if rooms else None
     room_periods = {
         rid: {p.id for p in sch.periods if p.bookable} if sch else set() for rid, sch in room_schedule.items()
     }
     seen_periods: dict[int, BookingPeriod] = {}
-    for sch in by_group.values():
+    for sch in room_schedule.values():
         for p in sch.periods if sch else []:
             if p.bookable:
                 seen_periods.setdefault(p.id, p)
@@ -2149,7 +2144,7 @@ async def grid(
     period_days = {int(x) for p in periods for x in (p.days or [])}
     if d is None and period_days and target.isoweekday() not in period_days:
         # HX12B-F01 / PER-F01: today has no periods (a weekend): open on the next teaching day (and its week)
-        _, nxt = await _prev_next(session, info, target, "day", period_days)
+        _, nxt = await _prev_next(may, target, "day", period_days)
         if nxt is not None:
             target = nxt
             if display == "day":
@@ -2162,7 +2157,7 @@ async def grid(
     elif period_days:
         # CRBS Context::init_week: dates whose weekday has no period are not shown (audit B15)
         dates = [x for x in dates if x.isoweekday() in period_days] or dates
-    dinfos = await date_infos(session, info, dates)
+    dinfos = await may.dates(dates)
     room_ids = {r.id for r in rooms}
     d0, d1 = min(dates), max(dates)
     bocc = await booking_occupancy(session, room_ids, d0, d1, viewer=access)
@@ -2171,14 +2166,12 @@ async def grid(
     class_groups = await _class_groups(session, held_ids) if held_ids else {}
     limits = await effective_limits(session, access.user)
     left = await remaining_bookings(session, access)
-    lo, hi = limits["range_min"], limits["range_max"]
-    min_date = t + timedelta(days=lo or 0)
-    max_date = t + timedelta(days=hi) if hi is not None else info.end
+    may.left, may.range_min, may.range_max = left, limits["range_min"], limits["range_max"]
     now = await now_local(session)
     may_book_past = access.can(PAST_BOOKING_PERM)
-    policies = await booking_policies.PolicyIndex.load(session)
     booking_cache: dict[int, Booking] = {}
     slots = []
+    refusals: dict[tuple[str, int, int], booking_policies.Violation] = {}
     for day in dates:
         di = dinfos[day]
         for p in periods:
@@ -2209,38 +2202,25 @@ async def grid(
                 elif not di.open:
                     status, reason = "unavailable", di.reason
                 else:
-                    # owner report item 2: another faculty's room (Tıp) is not bookable for this user
-                    faculty_ok = r.id not in faculty_blocked
-                    single = faculty_ok and access.can("book_single.create", r)
-                    recur = faculty_ok and access.can("book_recur.create", r)
-                    slot["allow_single"], slot["allow_recur"] = single, recur
-                    if left is not None and left < 1:
-                        status, reason = "unavailable", "limit"
-                    elif not single and not recur:
-                        status, reason = "unavailable", "permissions"
-                    elif past and not may_book_past and day < t:
-                        status, reason = "unavailable", "past"  # PER-F10: a past day reads "Geçmiş", not "Çok yakın"
-                    elif single and not recur and day < min_date:
-                        status, reason = "unavailable", "range_min"
-                    elif single and not recur and day > max_date:
-                        status, reason = "unavailable", "range_max"
-                    elif past and not may_book_past:
-                        status, reason = "unavailable", "past"  # U-04: the period already started
-                    else:
-                        # P8: a policy refuses the slot ("unavailable", reason "policy") or makes it request-only
-                        found = await policies.static_violations(
-                            session, access, r, info.term.id, day, p.time_start, p.time_end, t
-                        )
-                        refused = next((v for v in found if v.effect == "refuse"), None)
-                        if refused is not None:
-                            status, reason = "unavailable", "policy"
-                            slot["policy"] = refused.as_dict()
-                        elif found:
+                    v = await may.slot(r, day, p.time_start, p.time_end, started=past, may_past=may_book_past)
+                    slot["allow_single"], slot["allow_recur"] = v.single, v.recur
+                    if v.reason is not None:
+                        status, reason = "unavailable", v.reason
+                    if v.rule is not None:
+                        slot["policy"] = v.rule.as_dict()
+                        if v.reason is None:
                             slot["request_only"] = True
-                            slot["policy"] = found[0].as_dict()
+                        elif v.reason == "policy":
+                            refusals[(slot["date"], p.id, r.id)] = v.rule
                 slot.update(status=status, reason=reason, label=label)
                 slots.append(slot)
-    prev_d, next_d = await _prev_next(session, info, target, display, period_days)
+    prev_d, next_d = await _prev_next(may, target, display, period_days)
+    # #276: the whole day closed for this person in the rooms shown (calendar, or a rule such as a blackout), and the
+    # next day one can book on; the screens show this answer and do not work it out from the slots
+    shut = {x: await may.day(x, rooms) for x in dates}
+    next_open = None
+    if display == "day" and shut[target] is not None:
+        next_open = await may.next_open(target, rooms)
     return {
         "timetable_state": await timetable_state(session, d0, d1),
         "display": display,
@@ -2264,6 +2244,7 @@ async def grid(
                 "holiday": x.holiday,
                 "open": x.open,
                 "reason": x.reason,
+                "closed": _closed_out(shut[x.date]),
             }
             for x in dinfos.values()
         ],
@@ -2292,9 +2273,12 @@ async def grid(
             for r in rooms
         ],
         "slots": slots,
+        # #277: the rules behind the times nobody can book here, for a list that shows only the bookable ones
+        "rules": await may.rule_notes(slots, refusals, rooms, periods),
         "nav": {
             "prev": prev_d.isoformat() if prev_d else None,
             "next": next_d.isoformat() if next_d else None,
+            "next_open": next_open.isoformat() if next_open else None,
         },
         "limits": limits,
         "remaining_bookings": left,
@@ -2302,17 +2286,21 @@ async def grid(
     }
 
 
+def _closed_out(c: Closed | None) -> dict[str, Any] | None:
+    return c.as_dict() if c is not None else None
+
+
 async def _prev_next(
-    session: AsyncSession, info: TermInfo, target: date, display: str, period_days: set[int]
+    may: Bookable, target: date, display: str, period_days: set[int]
 ) -> tuple[date | None, date | None]:
     """CRBS ``Dates_model::get_prev_next``: the nearest dates of the term whose weekday has periods (and, once
     the term uses timetable weeks, that have a week); day view also skips holidays, week view jumps at least
     7 days (audit B15)."""
     if not period_days:
         return None, None
+    info = may.info
     span = (info.end - info.start).days
-    every = [info.start + timedelta(days=i) for i in range(span + 1)]
-    infos = await date_infos(session, info, every)
+    infos = await may.dates(info.start + timedelta(days=i) for i in range(span + 1))
     uses_weeks = any(x.mapped for x in infos.values())
 
     def ok(x: DateInfo) -> bool:
