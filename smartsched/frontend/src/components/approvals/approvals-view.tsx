@@ -530,7 +530,7 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
           {r.expires_at && open ? (
             <>
               <dt className="text-label-3">{t("wave1.approvals.expiresAt")}</dt>
-              <dd className="text-label-1 tabular-nums">{fmt.dateTime(r.expires_at)}</dd>
+              <dd className="text-label-1 tabular-nums">{fmt.wallTime(r.expires_at)}</dd>
             </>
           ) : null}
         </dl>

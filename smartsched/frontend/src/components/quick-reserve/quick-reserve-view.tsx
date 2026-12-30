@@ -122,6 +122,10 @@ export function QuickReserveView() {
   const ending = daysReady && chips.length < DAYS;
   const over = ending && (!firstOpen || (firstDone && !nextOpen));
   const lastDay = useMemo(() => (daysReady ? lastSchoolDay(dates.data?.dates ?? [], school) : null), [daysReady, dates.data?.dates, school]);
+  // #199: from a refused day one goes to the nearest day of the term: its first bookable one when the day lies before the
+  // term, its last one when it lies after it
+  const beforeTerm = !!term && !!chosenDay && chosenDay < term.start;
+  const wayBack = beforeTerm ? firstOpen : lastDay && today && lastDay >= today ? lastDay : null;
   // today stands in while the days load, but only inside the term: the grid refuses any other day
   const todayInside = !!today && (!term || (term.start <= today && today <= term.end));
   // a day the line left open ("gelecek cuma") stays empty until it is answered
@@ -534,19 +538,19 @@ export function QuickReserveView() {
                   <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={() => void grid.refetch()}>
                     {t("quickReserve.error.retry")}
                   </Button>
-                ) : lastDay && today && lastDay >= today ? (
+                ) : wayBack ? (
                   <Button
                     variant="outline"
                     size="sm"
                     className="pointer-coarse:min-h-11"
                     onClick={() => {
-                      setPickedDay(lastDay);
+                      setPickedDay(wayBack);
                       setPickedSlot(null);
                       resetAfterChange();
                       focusAfter(["[data-testid=qr-days] [role=radio][tabindex='0']"], 50, 3000);
                     }}
                   >
-                    {t("quickReserve.day.backTo", { day: formatPattern(lastDay, "d MMMM", locale) })}
+                    {t(beforeTerm ? "quickReserve.day.goTo" : "quickReserve.day.backTo", { day: formatPattern(wayBack, "d MMMM", locale) })}
                   </Button>
                 ) : null}
               </div>

@@ -168,6 +168,9 @@ export interface DateFormatter {
   short: (day: string) => string;
   /** a backend timestamp (UTC, with or without "Z") in local time: weekday pattern + time pattern */
   dateTime: (iso: string | null | undefined) => string;
+  /** a deadline on the booking clock ("2027-02-04T13:30:00+03:00"): its own clock time, as the periods beside it, in
+   *  every browser zone (#188: read as a moment it moved by the difference between two zones) */
+  wallTime: (iso: string | null | undefined) => string;
 }
 
 /** Backend timestamps are naive UTC ("2026-02-16T08:00:00"); read them as UTC, show them in local time. */
@@ -198,6 +201,12 @@ export function dateFormatter(patterns: DatePatterns | undefined | null, locale:
       if (!iso) return "";
       const d = parseTimestamp(iso);
       if (Number.isNaN(d.getTime())) return iso;
+      return `${formatPattern(d, weekday, locale)} ${clock(d)}`;
+    },
+    wallTime: (iso) => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso ?? "");
+      if (!m) return iso ?? "";
+      const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
       return `${formatPattern(d, weekday, locale)} ${clock(d)}`;
     },
   };

@@ -142,7 +142,7 @@ export function RequestTimeline({ req, fmt }: { req: ApprovalRequest; fmt: DateF
           icon = Hourglass;
           tone = "text-tint-text";
           title = e.steps > 1 ? t("wave1.approvals.tl.waitingStep", { n: e.step, of: e.steps }) : t("wave1.approvals.tl.waiting");
-          body = [e.approvers.length ? t("wave1.approvals.tl.approvers", { names: e.approvers.join(", ") }) : null, e.expires ? t("wave1.approvals.tl.expires", { when: fmt.dateTime(e.expires) }) : null].filter(Boolean).join(" · ") || null;
+          body = [e.approvers.length ? t("wave1.approvals.tl.approvers", { names: e.approvers.join(", ") }) : null, e.expires ? t("wave1.approvals.tl.expires", { when: fmt.wallTime(e.expires) }) : null].filter(Boolean).join(" · ") || null;
         } else {
           icon = STATUS_ICON[e.status] ?? CircleDot;
           tone = e.status === "APPROVED" ? "text-status-feasible-fg" : e.status === "REJECTED" ? "text-status-infeasible-fg" : "text-label-2";

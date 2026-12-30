@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -95,20 +95,33 @@ SLOT_HELD = {
 }
 
 
-async def today(session: AsyncSession) -> date:
-    tz = str(await settings_service.get_value(session, "timezone") or "Europe/Istanbul")
+# Two kinds of stored time (#188), both without a zone in the database:
+#
+# * a **moment** the server noted (``created_at``, ``requested_at``, ``decided_at`` ...) is UTC (``utcnow``);
+# * a **deadline tied to a booking's clock** (``ApprovalRequest.expires_at``, ``Booking.held_until``,
+#   ``BookingWait.offered_at`` / ``offer_until``) is the wall time of the setting ``timezone``, like the date and
+#   the periods it is made of. It is compared with :func:`now_local` only, and leaves the API with its UTC offset
+#   (:func:`wall_iso`): a time without a zone means UTC to every client.
+
+
+async def org_zone(session: AsyncSession) -> ZoneInfo:
     try:
-        return datetime.now(ZoneInfo(tz)).date()
-    except ZoneInfoNotFoundError:
-        return date.today()
+        return ZoneInfo(str(await settings_service.get_value(session, "timezone") or "Europe/Istanbul"))
+    except (ZoneInfoNotFoundError, ValueError):
+        return ZoneInfo("Europe/Istanbul")
 
 
 async def now_local(session: AsyncSession) -> datetime:
-    tz = str(await settings_service.get_value(session, "timezone") or "Europe/Istanbul")
-    try:
-        return datetime.now(ZoneInfo(tz)).replace(tzinfo=None)
-    except ZoneInfoNotFoundError:
-        return datetime.now()
+    return utcnow().replace(tzinfo=UTC).astimezone(await org_zone(session)).replace(tzinfo=None)
+
+
+async def today(session: AsyncSession) -> date:
+    return (await now_local(session)).date()
+
+
+async def wall_iso(session: AsyncSession, at: datetime | None) -> str | None:
+    """A stored wall time on the wire: the same clock time with the offset of that day ("...T13:30:00+03:00")."""
+    return at.replace(tzinfo=await org_zone(session)).isoformat(timespec="seconds") if at is not None else None
 
 
 # --------------------------------------------------------------------------------------------------
@@ -506,7 +519,7 @@ async def booking_out(session: AsyncSession, access: Access, b: Booking, *, deta
         "cancelled_at": b.cancelled_at.isoformat() if b.cancelled_at else None,
         "created_at": b.created_at.isoformat() if b.created_at else None,
         "headcount": b.headcount,
-        "held_until": b.held_until.isoformat() if b.held_until else None,
+        "held_until": await wall_iso(session, b.held_until),
     }
     if detail:
         out["can_edit"] = b.status == BOOKED and can_edit(access, b, room)

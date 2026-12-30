@@ -147,6 +147,28 @@ describe("#152 the last school days of a term", () => {
     expect(screen.queryByTestId("qr-day-refused")).toBeNull();
   });
 
+  it("#199: a linked day before the term offers its first bookable day, one after it the last", async () => {
+    today = "2026-12-30";
+    sessions = [BAHAR];
+    current = 4;
+    url.search = "date=2026-12-30";
+    const user = mount();
+    const refused = await screen.findByTestId("qr-day-refused");
+    expect(within(refused).queryByRole("button", { name: /14 Mayıs/ })).toBeNull();
+    await user.click(await within(refused).findByRole("button", { name: "1 Şubat gününe git" }));
+    await waitFor(() => expect(screen.getByTestId("qr-day-2027-02-01")).toHaveAttribute("aria-checked", "true"));
+    expect(screen.queryByTestId("qr-day-refused")).toBeNull();
+  });
+
+  it("#199: a day after that term offers the last one", async () => {
+    today = "2026-12-30";
+    sessions = [BAHAR];
+    current = 4;
+    url.search = "date=2027-06-20";
+    mount("en");
+    expect(await within(await screen.findByTestId("qr-day-refused")).findByRole("button", { name: "Back to 14 May" })).toBeInTheDocument();
+  });
+
   it("a linked day of the next term opens in that term", async () => {
     url.search = "date=2027-02-04";
     mount();

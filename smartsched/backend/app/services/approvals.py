@@ -545,8 +545,8 @@ async def open_request(
             "series_id": req.series_id,
             "room": room.display_name,
             "rule_id": req.rule_id,
-            "held_until": first.held_until,
-            "expires_at": expires,
+            "held_until": await bsvc.wall_iso(session, first.held_until),
+            "expires_at": await bsvc.wall_iso(session, expires),
         },
         actor=access.user,
         term_id=first.term_id,
@@ -1021,7 +1021,7 @@ async def request_out(
         "requested_by": req.requested_by,
         "requester_name": audit.user_label(requester),
         "requested_at": req.requested_at.isoformat() if req.requested_at else None,
-        "expires_at": req.expires_at.isoformat() if req.expires_at else None,
+        "expires_at": await bsvc.wall_iso(session, req.expires_at),
         "decided_at": req.decided_at.isoformat() if req.decided_at else None,
         # who closed it (the requester may see the deciding approver); None while open or when it expired
         "decided_by": _person(await session.get(User, req.decided_by)) if req.decided_by else None,
@@ -1178,7 +1178,7 @@ def group_requests(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         e["end_period"] = max((b.get("end_period") or 0 for b in spans), default=None)
         e["request_ids"] = [r["id"] for r in e["requests"]]
         exp = [r["expires_at"] for r in e["requests"] if r.get("expires_at")]
-        e["expires_at"] = min(exp) if exp else None
+        e["expires_at"] = min(exp, key=datetime.fromisoformat) if exp else None
         statuses = {r.get("status") for r in e["requests"]}
         e["status"] = statuses.pop() if len(statuses) == 1 else "MIXED"
     return out
