@@ -272,14 +272,14 @@ async def test_r2_a11_an_approved_request_carries_its_note_into_mine_ics(env):  
 
     c = env.client
     await kvkk_sign_off(env)
-    _, gozde, _, ayse = await _people(env)
+    _, cantan, _, ayse = await _people(env)
     await _mode(env, "all")
     r = await env.book(ayse, "A102", THU, "P1", notes="Telafi dersi: 2. şube")
     assert r.status_code == 202, r.text
     bid = r.json()["id"]
     req = next(x for x in (await c.get("/api/v1/approvals/mine", headers=ayse)).json() if x["status"] == "PENDING")
     r = await c.post(
-        f"/api/v1/approvals/{req['id']}/decide", json={"decision": "approve", "note": "İyi dersler"}, headers=gozde
+        f"/api/v1/approvals/{req['id']}/decide", json={"decision": "approve", "note": "İyi dersler"}, headers=cantan
     )
     assert r.status_code == 200, r.text
     assert (await c.get(f"/api/v1/bookings/{bid}", headers=ayse)).json()["status"] == "BOOKED"
@@ -303,7 +303,7 @@ async def test_r2_a11_an_approved_two_period_request_carries_its_note_into_mine_
 
     c = env.client
     await kvkk_sign_off(env)
-    _, gozde, _, ayse = await _people(env)
+    _, cantan, _, ayse = await _people(env)
     await _mode(env, "all")
     slots = [{"date": THU.isoformat(), "period_id": env.periods[q], "room_id": env.rooms["A102"]} for q in ("P1", "P2")]
     mb = (await c.post("/api/v1/bookings/multi", json={"slots": slots}, headers=ayse)).json()
@@ -318,7 +318,7 @@ async def test_r2_a11_an_approved_two_period_request_carries_its_note_into_mine_
     gid = reqs[0]["group_id"]
     assert gid, reqs
     r = await c.post(
-        f"/api/v1/approvals/groups/{gid}/decide", json={"decision": "approve", "note": "İyi dersler"}, headers=gozde
+        f"/api/v1/approvals/groups/{gid}/decide", json={"decision": "approve", "note": "İyi dersler"}, headers=cantan
     )
     assert r.status_code == 200, r.text
     for bid in ids:

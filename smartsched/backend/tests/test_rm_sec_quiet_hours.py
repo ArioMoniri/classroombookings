@@ -62,7 +62,7 @@ async def test_preferences_take_dotted_times_and_refuse_nonsense(env):  # type: 
 
 
 async def test_ringing_channels_wait_and_urgent_ones_do_not(env, net, monkeypatch):  # type: ignore[no-untyped-def]  # noqa: F811
-    _gid, _gozde, aid, ayse = await _setup(env, net)
+    _gid, _cantan, aid, ayse = await _setup(env, net)
     r = await env.client.put(
         "/api/v1/org/smtp", json={"host": "smtp.uni.edu.tr", "from_address": "no-reply@uni.edu.tr"}, headers=env.admin
     )
