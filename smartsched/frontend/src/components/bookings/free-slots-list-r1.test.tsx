@@ -5,7 +5,7 @@ import type { Grid, GridSlot } from "@/lib/api/crbs";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { dateFormatter } from "./date-format";
 import { FreeSlotsList } from "./free-slots-list";
-import type { FreeRoom } from "./reserve-model";
+import { blockedHours, type FreeRoom } from "./reserve-model";
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), usePathname: () => "/bookings", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
@@ -44,6 +44,25 @@ describe("free-slot list · flow-loop round 1", () => {
   it("#11: the rooms the viewer may not book are named with the reason instead of vanishing", () => {
     renderList({ restricted: [{ name: "A 201" }, { name: "A 202" }, { name: "A 203" }] });
     expect(screen.getByTestId("free-slots-restricted")).toHaveTextContent("3 derslik size kapalı (A 201, A 202, A 203): bu derslikleri rezerve etme izniniz yok.");
+  });
+
+  const rule = (over: object = {}) => ({ date: D, rule: "quiet_hours", tr: "Perşembe 09:30-23:00 arası rezervasyon yapılmaz", en: "No bookings on Thursday 09:30-23:00", period_ids: [2, 3], room_ids: [1, 2], everywhere: true, ...over });
+
+  it("#277: the hours a rule closes are named with the rule instead of vanishing", () => {
+    renderList({ rules: blockedHours([{ ...grid, rules: [rule()] }], "tr") });
+    expect(screen.getByTestId("free-slots-rules")).toHaveTextContent("P2–P3 kapalı: Perşembe 09:30-23:00 arası rezervasyon yapılmaz");
+  });
+
+  it("#277: with nothing free the reason stands beside the empty list; a rule for some rooms says so", () => {
+    renderList({ rooms: [], rules: blockedHours([{ ...grid, rules: [rule({ everywhere: false, period_ids: [1] })] }], "tr") });
+    expect(screen.getByText("Bu gün rezerve edebileceğiniz boş ders saati yok.")).toBeInTheDocument();
+    expect(screen.getByTestId("free-slots-rules")).toHaveTextContent("P1 bazı dersliklerde kapalı:");
+  });
+
+  it("#277: a week says each rule once and leaves the closed days to their own line", () => {
+    const shut = { reason: "blackout", tr: "Kapalı", en: "Closed" };
+    const week = [{ ...grid, rules: [rule()] }, { ...grid, rules: [rule({ period_ids: [1, 2] })] }, { ...grid, dates: [{ ...grid.dates[0]!, closed: shut }], rules: [rule({ tr: "Bakım" })] }];
+    expect(blockedHours(week, "tr")).toEqual([{ text: rule().tr, periods: ["P2", "P3", "P1"], everywhere: true }]);
   });
 
   it("#18: a started period the viewer may still record is listed with the note, like the grid cell", () => {

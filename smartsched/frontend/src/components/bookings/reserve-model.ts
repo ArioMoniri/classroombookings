@@ -157,6 +157,41 @@ export function freeSlotsByRoom(grids: Grid[], opts: { now?: Now; firstRooms?: R
   return [...rooms.filter((r) => first.has(r.room.id)), ...rooms.filter((r) => !first.has(r.room.id))];
 }
 
+export interface BlockedHours {
+  /** the rule in the reader's words ("Akşam: Cuma 18:00-23:59 arası rezervasyon yapılmaz") */
+  text: string;
+  /** the period names it closes, in grid order */
+  periods: string[];
+  /** it closes every room at these times; else only some rooms */
+  everywhere: boolean;
+}
+
+/** #277: the rules that keep hours out of the free list, each once, with the periods they close. */
+export function blockedHours(grids: Grid[], locale: string): BlockedHours[] {
+  const out = new Map<string, BlockedHours>();
+  for (const grid of grids) {
+    // a rule that closes the whole day is said by the closed day, not here
+    const open = new Set(grid.dates.filter((d) => !d.closed).map((d) => d.date));
+    for (const r of grid.rules ?? []) {
+      if (!open.has(r.date)) continue;
+      const text = locale === "tr" ? r.tr : r.en;
+      const names = grid.periods.filter((p) => r.period_ids.includes(p.id)).map((p) => p.name);
+      const had = out.get(text);
+      if (!had) out.set(text, { text, periods: names, everywhere: r.everywhere });
+      else {
+        had.periods.push(...names.filter((n) => !had.periods.includes(n)));
+        had.everywhere &&= r.everywhere;
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+/** "P13–P18", "P4": the span of period names in order. */
+export function periodSpan(names: readonly string[]): string {
+  return names.length > 1 ? `${names[0]}–${names[names.length - 1]}` : (names[0] ?? "");
+}
+
 /** First reservable slot of a room in the grid at or after `now` (and after `after`, when given). */
 export function nextFreeSlot(grid: Grid, roomId: number, now?: Now, from?: string): GridSlot | null {
   const periods = new Map(grid.periods.map((p) => [p.id, p]));

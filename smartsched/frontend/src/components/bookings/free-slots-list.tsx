@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import type { BookTarget } from "./book-sheet";
 import type { DateFormatter } from "./date-format";
 import { roomMatches, slotKey } from "./grid-model";
-import { isOwnPending, type FreeRoom } from "./reserve-model";
+import { isOwnPending, periodSpan, type BlockedHours, type FreeRoom } from "./reserve-model";
 import Link from "next/link";
 import { BareButton } from "@/components/shell/bare-button";
 import { DEFAULT_SLOT_DISPLAY, slotLabel, type SlotDisplay } from "./slot-display";
@@ -40,7 +40,7 @@ const NAMED_ROOMS = 3;
 /** "C 606", "C 601, C 602, C 603 +4" */
 const roomNames = (rooms: readonly { name: string }[]) => rooms.slice(0, NAMED_ROOMS).map((r) => r.name).join(", ") + (rooms.length > NAMED_ROOMS ? ` +${rooms.length - NAMED_ROOMS}` : "");
 
-export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve, onRoomInfo, approvalFirst = false, requestFor, slotDisplay = DEFAULT_SLOT_DISPLAY, restricted = [], filter = "", groupRooms = [], elsewhere = [], searching = false, onOpenMatch }: { rooms: FreeRoom[]; loading: boolean; week: boolean; fmt: DateFormatter; deptFirst: boolean; onReserve: (target: BookTarget) => void; onRoomInfo: (roomId: number, date: string) => void; approvalFirst?: boolean; requestFor?: (bookingId: number) => number | null; slotDisplay?: SlotDisplay; /** R1 #11: rooms the viewer may not book at all (left out of the list; the summary says so) */ restricted?: readonly { name: string }[]; /** R1 #24: a room search ("606" finds C 606) */ filter?: string; /** #125: every room of the shown group, free or not */ groupRooms?: readonly GridRoom[]; /** #125: matches in the other groups */ elsewhere?: readonly GroupMatch[]; /** #125: the building's rooms are still loading */ searching?: boolean; onOpenMatch?: (match: GroupMatch) => void }) {
+export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve, onRoomInfo, approvalFirst = false, requestFor, slotDisplay = DEFAULT_SLOT_DISPLAY, restricted = [], closedDays = [], rules = [], filter = "", groupRooms = [], elsewhere = [], searching = false, onOpenMatch }: { rooms: FreeRoom[]; loading: boolean; week: boolean; fmt: DateFormatter; deptFirst: boolean; onReserve: (target: BookTarget) => void; onRoomInfo: (roomId: number, date: string) => void; approvalFirst?: boolean; requestFor?: (bookingId: number) => number | null; slotDisplay?: SlotDisplay; /** R1 #11: rooms the viewer may not book at all (left out of the list; the summary says so) */ restricted?: readonly { name: string }[]; /** #280: the closed days of the shown week, with why */ closedDays?: readonly { date: string; reason: string }[]; /** #277: the hours a booking rule closes */ rules?: readonly BlockedHours[]; /** R1 #24: a room search ("606" finds C 606) */ filter?: string; /** #125: every room of the shown group, free or not */ groupRooms?: readonly GridRoom[]; /** #125: matches in the other groups */ elsewhere?: readonly GroupMatch[]; /** #125: the building's rooms are still loading */ searching?: boolean; onOpenMatch?: (match: GroupMatch) => void }) {
   const { t } = useI18n();
   if (loading && !rooms.length) return <Loading label={t("reserve.free.loading")} />;
   const total = rooms.reduce((n, r) => n + r.count, 0);
@@ -50,6 +50,25 @@ export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve,
       {t("reserve.free.hiddenRestricted", { n: restricted.length, rooms: restricted.map((r) => r.name).join(", ") })}
     </p>
   ) : null;
+  // #277: the hours a rule closes are not silently missing either
+  const ruleNotes = rules.length ? (
+    <ul className="flex flex-col gap-0.5 type-footnote text-label-2" data-testid="free-slots-rules">
+      {rules.map((r) => (
+        <li key={r.text}>{t(r.everywhere ? "reserve.free.ruleHours" : "reserve.free.ruleHoursSome", { periods: periodSpan(r.periods), rule: r.text })}</li>
+      ))}
+    </ul>
+  ) : null;
+  // #280: a closed day of the week is a row of its own, not a gap between two dates
+  const closedRows =
+    week && closedDays.length ? (
+      <ul className="flex flex-col gap-0.5 type-footnote text-label-2" data-testid="free-week-closed">
+        {closedDays.map((d) => (
+          <li key={d.date} data-testid={`free-closed-${d.date}`}>
+            <span className="font-medium text-label-1">{fmt.weekday(d.date)}</span> · {d.reason}
+          </li>
+        ))}
+      </ul>
+    ) : null;
   const q = filter.trim();
   const shown = q ? rooms.filter((r) => roomMatches(r.room, q)) : rooms;
   // #125: "no room matches" is said only when none in the building does; a match without a free period says that instead
@@ -79,6 +98,8 @@ export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve,
     return (
       <div className="flex flex-col gap-3">
         {searchNotes ?? <EmptyState title={week ? t("reserve.free.emptyWeek") : t("reserve.free.empty")} size="sm" />}
+        {closedRows}
+        {ruleNotes}
         {restrictedNote}
       </div>
     );
@@ -90,6 +111,8 @@ export function FreeSlotsList({ rooms, loading, week, fmt, deptFirst, onReserve,
         {deptFirst ? ` · ${t("reserve.free.deptFirst")}` : ""}
         {approvalFirst ? ` · ${t("reserve.free.approvalFirst")}` : ""}
       </p>
+      {closedRows}
+      {ruleNotes}
       {restrictedNote}
       {searchNotes}
       {shown.length ? (
