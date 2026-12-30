@@ -1,9 +1,8 @@
 # Data Analysis: Classroom Planning Workbooks (2026 Bahar / Final / 2026-2027 Güz)
 
 Source: `Downloads.zip` (6 workbooks, 2.3 MB). Fixture copies with ASCII names live in
-`smartsched/backend/tests/fixtures/`. Courses, rooms, times and sizes are the originals; the **staff names
-are invented** (`scripts/privacy/pseudonymise_fixtures.py`, guarded by `tests/test_fixture_names_guard.py`),
-also in the examples below. All text is Turkish; the university runs three "seasons"
+`smartsched/backend/tests/fixtures/`. The examples below use invented staff names;
+the same change for the workbooks themselves is pull request #166 and waits for the owner. All text is Turkish; the university runs three "seasons"
 (Güz = fall, Bahar = spring, Yaz = summer) plus Final and Bütünleme (make-up) exam periods.
 
 There are **three file shapes**:
