@@ -806,8 +806,8 @@ def fetched_text(at: datetime | None) -> tuple[str | None, str | None]:
 async def scope_label(session: AsyncSession, kind: str | None, scope_id: int | None) -> tuple[str, str]:
     from app.services import calendar_classes as cc
 
-    if kind is None:
-        return "Tüm takvim bağlantıları (eski bağlantı)", "Every calendar feed (legacy link)"
+    if kind is None:  # /my-bookings: one token for my bookings and every room and department feed (#213)
+        return "Rezervasyon, derslik ve bölüm takvimleri", "Booking, room and department calendars"
     tr, en = cc.SCOPE_LABELS.get(kind, (kind, kind))
     if kind == "department_classes" and scope_id is not None:
         dep = await session.get(Program, scope_id)
@@ -1100,7 +1100,7 @@ async def export_options(session: AsyncSession, access: Access) -> dict[str, Any
             item["default_department_id"] = default_dep
         try:
             if kind == "department_classes" and scope_id is None:
-                raise cc.department_not_allowed_error(0)
+                raise cc.no_department_error()
             await check_scope(session, access, kind, scope_id)
         except cc.ScopeError as exc:
             item["available"] = False

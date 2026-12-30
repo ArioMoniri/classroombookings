@@ -126,7 +126,8 @@ export type ExportOptions = z.infer<typeof ExportOptions>;
 
 export const Subscription = z.object({
   id: z.union([z.number(), z.string()]),
-  scope_kind: z.string(),
+  /** null: the link made on Rezervasyonlarım, which serves every booking, room and department feed (#213) */
+  scope_kind: z.string().nullish(),
   scope_id: z.number().nullish(),
   scope_label: z.string().nullish(),
   scope_label_en: z.string().nullish(),
@@ -428,7 +429,7 @@ export const calendarExportApi = {
     try {
       return await request(`/calendar/subscriptions/${sub.id}/rotate`, { ...s, method: "POST", schema: SubscriptionCreated });
     } catch (e) {
-      if (!(e instanceof HttpError) || (e.status !== 404 && e.status !== 405)) throw e;
+      if (!(e instanceof HttpError) || (e.status !== 404 && e.status !== 405) || !sub.scope_kind) throw e;
       const made = await calendarExportApi.create({ scope_kind: sub.scope_kind as ScopeKind, scope_id: sub.scope_id ?? null, channel: "link" });
       await calendarExportApi.remove(sub.id);
       return made;

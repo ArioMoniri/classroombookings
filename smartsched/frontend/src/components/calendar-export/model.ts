@@ -232,7 +232,9 @@ export function findPushRow(subs: Subscription[] | undefined, provider: string, 
 /** The manage list: links and push rows, grouped by provider account for the disconnect action. */
 export function manageRows(subs: Subscription[] | undefined): Subscription[] {
   if (!subs) return [];
-  const order = (x: Subscription) => (SCOPE_KINDS as readonly string[]).indexOf(x.scope_kind);
+  const kinds: readonly string[] = SCOPE_KINDS;
+  // a link without a scope, or of a kind the sheet does not offer (a room feed), comes last (#213)
+  const order = (x: Subscription) => (x.scope_kind && kinds.includes(x.scope_kind) ? kinds.indexOf(x.scope_kind) : kinds.length);
   return [...subs].sort((a, b) => order(a) - order(b) || (a.channel === b.channel ? 0 : a.channel === "push" ? -1 : 1) || String(a.id).localeCompare(String(b.id)));
 }
 
