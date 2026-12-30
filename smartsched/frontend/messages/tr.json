@@ -191,7 +191,9 @@
         "offline": "Sunucuya bağlantı yok.",
         "unavailable": "Veritabanına sunucudan ulaşılamadı.",
         "failed": "Yükseltme başarısız oldu. Ayrıntılar sunucu günlüğünde."
-      }
+      },
+      "dsnShow": "Bağlantı dizesini göster",
+      "dsnHide": "Bağlantı dizesini gizle"
     }
   },
   "requests": {
@@ -3396,7 +3398,8 @@
       },
       "helper": {"why": {"bad_token": "geçersiz onay", "other_user": "başka bir hesabın onayı", "already_done": "zaten yapılmış", "expired": "süresi dolmuş", "not_allowed": "bu hesapta yok"}, "action": {"create_booking": "Rezervasyon", "cancel_my_booking": "Rezervasyon iptali", "withdraw_my_request": "Talep geri çekme", "decide_approval": "Talep kararı", "undo_last_helper_action": "Geri alma", "remember_note": "Not"}},
       "code": "İşlem kodu",
-      "erasedPerson": "Silinmiş kullanıcı"
+      "erasedPerson": "Silinmiş kullanıcı",
+      "dateFix": "Tarihi düzeltin ya da silin; filtre bu tarihle uygulanmaz."
     },
     "sync": {
       "resetDone": "Yeni bağlantılar oluşturuldu; eski abonelikler artık güncellenmez."

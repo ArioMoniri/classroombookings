@@ -14,10 +14,11 @@
  * The endpoint needs `planning.admin`; other planners see why the flow is closed instead of a 403.
  */
 import { focusWhenSettled } from "@/lib/focus-when-settled";
-import { AlertTriangle, Database, FileCode2, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Database, Eye, EyeOff, FileCode2, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { BareButton } from "@/components/shell/bare-button";
 import { Button } from "@/components/ui/button";
 import { BusyLabel, busyProps } from "@/components/ui/busy-label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,6 +60,7 @@ export function CrbsUpgrade({ onStep, onBack }: { onStep: (s: FlowStep) => void;
   const [mode, setMode] = useState<Mode>("dump");
   const [files, setFiles] = useState<File[]>([]);
   const [dsn, setDsn] = useState("");
+  const [showDsn, setShowDsn] = useState(false);
   const [busy, setBusy] = useState<"dry" | "commit" | null>(null);
   const [error, setError] = useState<ReturnType<typeof errorKey> | null>(null);
   const [dry, setDry] = useState<{ report: UpgradeReport; source: UpgradeSource } | null>(null);
@@ -296,7 +298,13 @@ export function CrbsUpgrade({ onStep, onBack }: { onStep: (s: FlowStep) => void;
               <Database className="size-3.5 text-label-3" aria-hidden />
               {t("import.dsn")}
             </Label>
-            <Input id="crbs-dsn" placeholder="mysql://user:pass@host:3306/crbs" value={dsn} onChange={(e) => setDsn(e.target.value)} autoComplete="off" spellCheck={false} className="font-mono" data-testid="crbs-upgrade-dsn" />
+            {/* FL-R17-ADM-004: the address holds the database password, so it is typed like one */}
+            <div className="relative">
+              <Input id="crbs-dsn" type={showDsn ? "text" : "password"} placeholder="mysql://user:pass@host:3306/crbs" value={dsn} onChange={(e) => setDsn(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} className="pr-11 font-mono" data-testid="crbs-upgrade-dsn" />
+              <BareButton aria-pressed={showDsn} aria-label={t(showDsn ? "importFlows.crbs.dsnHide" : "importFlows.crbs.dsnShow")} onClick={() => setShowDsn((v) => !v)} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-lg text-label-3 hover:text-label-1" data-testid="crbs-upgrade-dsn-show">
+                {showDsn ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+              </BareButton>
+            </div>
             <p className="type-footnote text-label-3">
               {t("importFlows.crbs.dsnHint")}{" "}
               <Link href="/admin/planning#import" className="font-medium text-tint-text underline-offset-4 hover:underline">

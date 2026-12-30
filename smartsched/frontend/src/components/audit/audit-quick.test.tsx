@@ -66,3 +66,20 @@ it("on a phone the quick filters sit in the filters sheet, not above the list, a
   await waitFor(() => expect(state.queries.at(-1)).toEqual({ from: istanbulToday(), to: istanbulToday() }));
   expect(sheet.getByTestId("audit-entity-id")).toHaveValue("42");
 });
+
+it("an impossible date is said at its field and the filter is not applied with it (FL-R17-ADM-004)", async () => {
+  const user = userEvent.setup();
+  show();
+  await screen.findByRole("button", { name: "Bugün" });
+  const from = document.getElementById("au-from") as HTMLInputElement;
+  await user.type(from, "31.02.2026");
+  await user.click(screen.getByTestId("audit-apply"));
+  expect(document.getElementById("au-from-error")).toHaveTextContent("Geçersiz tarih. Tarihi düzeltin ya da silin; filtre bu tarihle uygulanmaz.");
+  expect(from).toHaveFocus();
+  expect(from).toHaveAttribute("aria-describedby", "au-from-error");
+  expect(state.queries.every((q) => !("from" in q))).toBe(true);
+  // clearing the filters empties the field and takes the sentence away
+  await user.click(screen.getAllByRole("button", { name: "Sıfırla" }).at(-1)!);
+  expect(document.getElementById("au-from")).toHaveValue("");
+  expect(document.getElementById("au-from-error")).toBeNull();
+});
