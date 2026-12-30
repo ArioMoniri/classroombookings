@@ -51,6 +51,8 @@ export const Week = z.object({
   start_date: z.string(),
   kind: WeekKind,
   label: z.string(),
+  /** the imported board has no sheet for this week (#191) */
+  no_sheet: z.boolean().optional(),
 });
 export type Week = z.infer<typeof Week>;
 

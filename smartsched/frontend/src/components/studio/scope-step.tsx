@@ -124,7 +124,7 @@ export function ScopeStep({ onKind, onTerm }: { onKind: (k: "COURSE" | "EXAM") =
         </div>
       </div>
 
-      {noExamWeeks ? <p className="rounded-md bg-status-warning px-3 py-2 text-sm text-status-warning-fg">{t("studio.scope.examNoWeeks")}</p> : null}
+      {noExamWeeks ? <p className="rounded-md bg-status-warning px-3 py-2 text-sm text-status-warning-fg" data-testid="exam-no-weeks">{t("studio.scope.examNoWeeks")} <Link href="/admin/weeks" className="font-medium underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{t("studio.scope.examWeeksLink")}</Link></p> : null}
 
       {local.horizon !== "TERM" ? (
         <div className="space-y-1.5">
@@ -149,7 +149,7 @@ export function ScopeStep({ onKind, onTerm }: { onKind: (k: "COURSE" | "EXAM") =
                       key={w.id}
                       aria-pressed={on}
                       disabled={holiday}
-                      title={holiday ? t("studio.scope.holiday", { label: w.label }) : w.label}
+                      title={holiday ? t("studio.scope.holiday", { label: w.label }) : w.no_sheet ? t("studio.scope.noSheet") : w.label}
                       aria-label={`${t("glass.studio.weekN", { n: w.index })} ${formatDate(w.start_date, locale)}${holiday ? `, ${t("studio.scope.holiday", { label: w.label })}` : ""}`}
                       onClick={(e) => pickWeek(w.index, e.metaKey || e.ctrlKey || e.shiftKey)}
                       className={cn(
@@ -191,9 +191,9 @@ export function ScopeStep({ onKind, onTerm }: { onKind: (k: "COURSE" | "EXAM") =
           ) : (
             <p className="mt-1 type-callout text-label-2">{t("studio.scope.line2", { out: n(summary.classesOut), pinned: n(summary.pinned), holidays })}</p>
           )}
-          {summary.rooms !== null && local.horizon === "TERM" && summary.datedWeeks < summary.weekCount ? (
-            // Güz has 14 weeks but only 2 dated week rows: say so instead of "2 hafta" (round-1 R1-S-22)
-            <p className="mt-1 type-footnote text-label-2" data-testid="scope-term-weeks">{t("studio.scope.termWeeks", { total: n(summary.weekCount), dated: n(summary.datedWeeks) })}</p>
+          {summary.rooms !== null && local.horizon === "TERM" && summary.sheetWeeks < summary.weeks.length ? (
+            // Güz has 14 weeks but its board has sheets for 2 of them: say so (round-1 R1-S-22, #191)
+            <p className="mt-1 type-footnote text-label-2" data-testid="scope-term-weeks">{t("studio.scope.termWeeks", { total: n(summary.weekCount), dated: n(summary.sheetWeeks) })}</p>
           ) : null}
           {summaryData?.last_good_run ? (
             <p className="mt-2 text-sm">

@@ -104,7 +104,8 @@ async def test_import_guz_grid_into_db_idempotent(session):
     assert (await session.execute(select(func.count(Assignment.id)))).scalar_one() == n_a
     assert (await session.execute(select(func.count(Block.id)))).scalar_one() == n_b
     weeks = (await session.execute(select(Week).order_by(Week.index))).scalars().all()
-    assert [w.index for w in weeks] == [1, 2] and weeks[0].start_date == date(2026, 9, 21)
+    assert [w.index for w in weeks] == list(range(1, 15)) and weeks[0].start_date == date(2026, 9, 21)
+    assert [w.index for w in weeks if w.label] == [1, 2]  # the board's own sheets (#191)
 
 
 async def test_import_bahar_grid_links_requests(session):

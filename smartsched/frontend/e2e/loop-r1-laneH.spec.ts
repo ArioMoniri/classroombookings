@@ -5,8 +5,8 @@
  * - T-R1-46 Studio › Kurallar without a key: the Turkish nursing chip opens the "Belirli saatten sonra ders olmasın"
  *   template with both "Hemşirelik" programmes ticked, "1. sınıf" and 17:30; the reach is > 0 and the related
  *   (master's) programmes are offered; a saved template rule keeps the programme's capital letters and says "Şablon".
- * - T-R1-47 Studio › Kapsam: switching the term never shows "0 derslikte"; Güz (14 weeks, 2 dated rows) reads
- *   "14 hafta" with the note about the dated rows; the reach badge prints "%…", never "… %".
+ * - T-R1-47 Studio › Kapsam: switching the term never shows "0 derslikte"; Güz (14 weeks, a board with 2 sheets) reads
+ *   "14 hafta" with the note about the sheets; the reach badge prints "%…", never "… %".
  * - T-R1-48 run report: a cancelled run reads "İptal edildi" (by whom, when) and none of "karşılandı" / "İhlal yok";
  *   the "Sorun" KPI is the same number at 1440 and 390; main.innerText has no "0 1 2 3 4 5 6 7 8 9" odometer digits;
  *   the publish sheet names a single week as "3. hafta".
@@ -132,7 +132,7 @@ test("T-R1-46 · the nursing chip opens the pre-filled template without an AI ke
   expect(errors.filter((e) => !/favicon|ResizeObserver/.test(e))).toEqual([]);
 });
 
-test("T-R1-47 · switching the term never shows 0 derslikte; Güz reads 14 hafta with its dated rows", async ({ page }) => {
+test("T-R1-47 · switching the term never shows 0 derslikte; Güz reads 14 hafta and how many the board has a sheet for", async ({ page }) => {
   // the Güz term comes with `stack.sh up` and with the e2e gate seed (e2e-backend-entry.sh imports the Güz grid +
   // planning list); the skip stays as the fallback for a Bahar-only backend
   test.skip(!ctx.hasGuz, "no 2026-GUZ term on this backend (stack.sh up and e2e-backend-entry.sh import it)");
@@ -152,7 +152,8 @@ test("T-R1-47 · switching the term never shows 0 derslikte; Güz reads 14 hafta
   expect(seen.filter((x) => /\b0 derslikte/.test(x))).toEqual([]);
   await page.getByTestId("horizon-TERM").click();
   await expect(page.getByTestId("scope-sentence")).toContainText("14 hafta boyunca");
-  await expect(page.getByTestId("scope-term-weeks")).toContainText("Dönem 14 hafta; bunların 2 tanesinin tarihi girilmiş.");
+  // #191: every week has a date now; what the term lacks is the board's sheets for weeks 3-14
+  await expect(page.getByTestId("scope-term-weeks")).toHaveText("Dönem 14 hafta; yüklenen panoda bunların 2 tanesinin sayfası var.");
   await sel.selectOption(String(ctx.bahar.id));
 });
 

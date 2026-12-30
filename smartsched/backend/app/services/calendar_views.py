@@ -93,6 +93,7 @@ from app.schemas.calendar import (
 )
 from app.services.calendar import date_for, term_monday, week_index_for_date
 from app.services.grid import assignment_weeks, enrich_assignments
+from app.services.term_weeks import weeks_without_sheet
 from app.services.tr_grammar import dative
 
 N_PERIODS = len(PERIODS)
@@ -634,6 +635,7 @@ async def calendar_index(session: AsyncSession, run: ScheduleRun) -> CalendarInd
                 )
             )
     horizon_weeks = ints((run.horizon_params or {}).get("weeks"))
+    no_sheet = await weeks_without_sheet(session, ctx.weeks)
     return CalendarIndexOut(
         run=IndexRun(
             id=run.id,
@@ -647,7 +649,12 @@ async def calendar_index(session: AsyncSession, run: ScheduleRun) -> CalendarInd
             origin_import=bool(ctx.rows) and all(a.origin == "IMPORT" for a in ctx.rows[:50]),
         ),
         rooms=room_out,
-        weeks=[IndexWeek(index=w.index, start_date=_iso(w.start_date), kind=w.kind, label=w.label) for w in ctx.weeks],
+        weeks=[
+            IndexWeek(
+                index=w.index, start_date=_iso(w.start_date), kind=w.kind, label=w.label, no_sheet=w.index in no_sheet
+            )
+            for w in ctx.weeks
+        ],
         periods=[{"index": p.index, "start": f"{p.start:%H:%M}", "end": f"{p.end:%H:%M}"} for p in PERIODS],
         faculties=await _faculties(session),
         assignments=assignments,

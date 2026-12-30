@@ -46,10 +46,10 @@ export function useHumanSummary(): string {
 
 export function GenerateButton({ className, size = "lg", testId = "studio-generate" }: { className?: string; size?: "lg" | "default" | "sm"; testId?: string }) {
   const { t } = useI18n();
-  const { generate, busy } = useGenerate();
+  const { generate, busy, blockedBy } = useGenerate();
   const active = useStudioStore((s) => s.activeRun);
   return (
-    <Button size={size} className={className} onClick={() => void generate()} {...busyProps(busy)} data-testid={testId} aria-keyshortcuts="Meta+Enter Control+Enter">
+    <Button size={size} className={className} onClick={() => void generate()} {...busyProps(busy, blockedBy !== null)} title={blockedBy ?? undefined} data-testid={testId} aria-keyshortcuts="Meta+Enter Control+Enter">
       {busy ? <BusyGlyph /> : <PlayCircle aria-hidden />}
       {/* F-MB-3: the label truncates before the bar runs off a narrow screen at a large root font */}
       <span className="min-w-0 truncate">{busy ? t("studio.run.preparing") : active ? t("studio.run.again") : t("studio.run.generate")}</span>
@@ -75,6 +75,7 @@ export function KeepSmallToggle() {
 
 export function GenerateStep() {
   const { t } = useI18n();
+  const { blockedBy } = useGenerate();
   const { local, dispatch, advanced } = useStudio();
   const settings = useSettingsPeek();
   const human = useHumanSummary();
@@ -131,6 +132,7 @@ export function GenerateStep() {
           </div>
         ) : null}
         <GenerateButton />
+        {blockedBy ? <p className="type-footnote text-label-2" data-testid="generate-blocked">{blockedBy}</p> : null}
       </section>
       {advanced ? <RunHistory /> : null}
     </div>

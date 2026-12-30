@@ -50,6 +50,8 @@ class IndexWeek(BaseModel):
     start_date: str | None
     kind: str
     label: str | None
+    #: the imported board has no sheet for this week (#191)
+    no_sheet: bool = False
 
 
 class IndexAssignment(BaseModel):

@@ -17,7 +17,7 @@ import { computeHeat, heatStep } from "./heat";
 import { buildModel, eventsOf, maskOf, weeksOfMask } from "./index-model";
 import { assignment, fixtureIndex } from "@/test/fixtures/calendar-index";
 import { nearestValidStart, pullFactor, snapGhost } from "./magnet";
-import { lensDirection, lensForKey, openingWeek, parseViewState, serializeViewState, weekInRun } from "./view-state";
+import { lensDirection, lensForKey, openingWeek, parseViewState, serializeViewState, weekInRun, weeksCovered } from "./view-state";
 
 /* ------------------------------------------------ perf budget helpers */
 const PERF_BUDGET_MS = 1;
@@ -295,6 +295,16 @@ describe("lens switching and URL state", () => {
     expect(open(null, { runWeeks: [3] })).toBe(3);
     // the model is not loaded yet: the address stays
     expect(open(15, { allWeeks: [] })).toBe(15);
+  });
+  it("#191: an imported board covers the weeks it has a sheet for and those with a class", () => {
+    const idx = fixtureIndex();
+    const at = (id: number, weeks: number[]) => assignment({ id, weeks, label: `X ${id}`, day: 1, sp: 1, ep: 2, rooms: [1] });
+    const board = (over: Partial<typeof idx.run>, assignments = [at(1, [1]), at(2, [2, 5])]) =>
+      weeksCovered(buildModel({ ...idx, run: { ...idx.run, ...over }, weeks: idx.weeks.map((w) => ({ ...w, no_sheet: w.index > 2 })), assignments }));
+    expect(board({ origin_import: true })).toEqual([1, 2, 5]);
+    expect(board({ origin_import: false })).toEqual([]); // a solved plan covers the term
+    expect(board({ horizon: "WEEK", weeks: [3] })).toEqual([3]);
+    expect(weeksCovered(buildModel({ ...idx, run: { ...idx.run, origin_import: true } }))).toEqual([]);
   });
 });
 

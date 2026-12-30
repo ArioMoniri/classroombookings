@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { CompareData } from "@/lib/api/analytics";
 import type { ScheduleRun } from "@/lib/api/schemas";
 import fixture from "./__fixtures__/compare-bahar-w3.json";
-import { classRows, comparableWith, defaultPair, metricValue, verdict } from "./compare-model";
+import { classRows, comparableWith, defaultPair, metricValue, verdict, whenDetail } from "./compare-model";
 
 const data = fixture as unknown as CompareData;
 
@@ -43,5 +43,17 @@ describe("compare model", () => {
     expect(comparableWith(runs, runs[2]).map((r) => r.id)).toEqual([6]);
     expect(defaultPair(runs)).toEqual({ a: 5, b: 6 });
     expect(defaultPair([run(7, 2, "EXAM")])).toBeNull();
+  });
+
+  it("names the weeks of both plans when they differ, the dates for an exam (#190)", () => {
+    const place = data.classes.moved[0]!.a!;
+    const board = { ...place, weeks: [1, 2], dates: [] };
+    const solved = { ...place, weeks: Array.from({ length: 14 }, (_, i) => i + 1), dates: ["2026-09-21"] };
+    expect(whenDetail(board, solved, false, "tr")).toBe("1. ve 2. haftalar");
+    expect(whenDetail(solved, board, false, "tr")).toBe("1.–14. haftalar");
+    expect(whenDetail(board, { ...board }, false, "tr")).toBe("");
+    expect(whenDetail(board, null, false, "tr")).toBe("");
+    const exam = { ...place, weeks: [1], dates: ["2027-01-04"] };
+    expect(whenDetail(exam, { ...exam, weeks: [2], dates: ["2027-01-11"] }, true, "tr")).toBe("4 Ocak");
   });
 });

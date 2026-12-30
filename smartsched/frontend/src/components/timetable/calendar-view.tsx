@@ -55,7 +55,8 @@ import { useRememberedWeek, useWorkspaceUser } from "@/components/shell/workspac
 import { NativeSelect } from "@/components/ui/native-select";
 import { DEFAULT_ROOM_SORT, ROOM_SORTS, isRoomSort, readRoomSort, sortRooms, writeRoomSort, type RoomSort } from "./model/room-sort";
 import { buildIcs, icsNow } from "./model/ics";
-import { densityFromPersonal, lensDirection, lensForKey, openingWeek, parseViewState, serializeViewState, type Lens, type Subject, type ViewState } from "./model/view-state";
+import { densityFromPersonal, lensDirection, lensForKey, openingWeek, parseViewState, serializeViewState, weeksCovered, type Lens, type Subject, type ViewState } from "./model/view-state";
+import { weekRanges } from "./model/run-label";
 import { useCalendarActions } from "./use-calendar-actions";
 import { downloadExport } from "./export-download";
 import { useCalendarData } from "./use-calendar-data";
@@ -210,7 +211,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
 
   // ------------------------------------------------------------------ week / day defaults (usability M1)
   const allWeeks = useMemo(() => model?.weeks ?? [], [model]);
-  const runWeeks = model?.index.run.horizon === "WEEK" ? model.index.run.weeks : [];
+  const runWeeks = useMemo(() => (model ? weeksCovered(model) : []), [model]);
   const todayPos = model ? weekDayOf(model.index.weeks, now.iso) : null;
   // live = what the user asked for (toolbar, title, URL, the next step); week / day = what the grid renders,
   // deferred so the lens re-render never blocks the click frame (motion audit T3); the old grid is veiled
@@ -935,13 +936,22 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       {t("calendar.skipToGrid")}
     </BareButton>
   );
+  // a week the run says nothing about: outside a WEEK run, or without a sheet on the imported board (#191)
+  const coverage =
+    model && runWeeks.length > 0 && !runWeeks.includes(liveWeek) ? (
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-fill-3 px-3 py-2 type-callout" role="status" data-testid="week-coverage">
+        {model.index.run.horizon === "WEEK" ? t("calendar.empty.outsideRun", { weeks: runWeeks.join(", ") }) : t("calendar.empty.noSheet", { n: liveWeek, weeks: weekRanges(runWeeks) })}
+        <Button size="xs" variant="secondary" className="pointer-coarse:min-h-11" onClick={() => setWeek(runWeeks[0])}>{t("calendar.empty.goToRunWeek", { n: runWeeks[0] })}</Button>
+      </div>
+    ) : null;
+
   if (mobile && !embedded && model) {
     return (
       <>
         {/* round-3 #69: one collapsed line above the phone board, the board itself stays in the first viewport */}
         <BrokenRulesBanner runId={runId} className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-status-infeasible px-3 py-1.5 type-callout text-status-infeasible-fg" compact />
         <ConflictBanner className="mb-3" />
-        <MobileCalendar model={model} week={liveWeek} day={liveDay} dates={liveDates} onDay={(d) => update({ day: d })} onWeek={setWeek} heat={heat} now={now} selection={selection} onSelect={onSelect} subject={vs.subject} onSubject={(s) => update({ subject: s })} runId={runId} termId={data.term?.id ?? null} actions={actions} readOnly={readOnly} canForce={isAdmin} lens={vs.lens} onLens={setLens} onOpenFilters={runId !== null ? () => setSidebarOpen(true) : undefined} keep={phoneKeep} filterCount={activeFilterCount(filters)} unplacedByDay={unplacedByDay} />
+        <MobileCalendar notice={coverage} model={model} week={liveWeek} day={liveDay} dates={liveDates} onDay={(d) => update({ day: d })} onWeek={setWeek} heat={heat} now={now} selection={selection} onSelect={onSelect} subject={vs.subject} onSubject={(s) => update({ subject: s })} runId={runId} termId={data.term?.id ?? null} actions={actions} readOnly={readOnly} canForce={isAdmin} lens={vs.lens} onLens={setLens} onOpenFilters={runId !== null ? () => setSidebarOpen(true) : undefined} keep={phoneKeep} filterCount={activeFilterCount(filters)} unplacedByDay={unplacedByDay} />
         {/* round-3 R3-M-05: the filters as a full-width bottom sheet with 44 px rows, a 16 px search and a sticky
             "show" action (MOBILE M-04 / M-02 / M-03 / M-05), not the desktop sidebar in a 293 px side panel */}
         <Sheet open={sidebarOpen} onOpenChange={(o) => setSidebarOpen(o)}>
@@ -971,7 +981,6 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
         : t("calendar.nav.weekTitle", { n: liveWeek, type: "" });
   const weekType = t(`calendar.weekType.${weekTypeKey(liveWeekInfo?.kind ?? "LECTURE")}`);
   const dayLens = (vs.lens === "board" && vs.board === "day") || vs.lens === "day";
-  const outside = runWeeks.length > 0 && !runWeeks.includes(liveWeek);
   const selected = selectedEvents.length === 1 ? selectedEvents[0] : null;
   const inspectorVisible = inspectorOpen && selectedEvents.length > 0 && !embedded;
   const docked = wide;
@@ -1067,12 +1076,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
             <label className="flex items-center gap-1.5 pb-0.5 type-footnote"><input type="checkbox" checked={filters.freeNow} onChange={(e) => setFilters((f) => ({ ...f, freeNow: e.target.checked }))} className="accent-(--accent)" />{t("calendar.freeNow")}</label>
           ) : null}
         </div>
-        {outside && model ? (
-          <div className="mx-4 mb-2 flex items-center gap-2 rounded-xl bg-fill-3 px-3 py-2 type-callout" role="status">
-            {t("calendar.empty.outsideRun", { weeks: runWeeks.join(", ") })}
-            <Button size="xs" variant="secondary" onClick={() => setWeek(runWeeks[0])}>{t("calendar.empty.goToRunWeek", { n: runWeeks[0] })}</Button>
-          </div>
-        ) : null}
+        {coverage ? <div className="mx-4 mb-2">{coverage}</div> : null}
         <div className="relative min-h-0 flex-1" {...menuHandlers} aria-busy={stale || undefined} data-stale={stale ? "" : undefined} data-testid="calendar-canvas">
           {data.loading && !model ? (
             <p className="flex h-full items-start gap-2 px-6 py-6 type-callout text-label-2" role="status"><BusyGlyph className="size-3.5 text-label-2" />{t("calendar.loading")}</p>

@@ -5,7 +5,7 @@
  * and the inspector as a bottom sheet. Moving uses "Taşı…" (the Move dialog with the free-room finder); no drag.
  */
 import { CalendarDays, Search, SlidersHorizontal } from "lucide-react";
-import { useMemo, useRef, useState, type ComponentProps, type PointerEvent } from "react";
+import { useMemo, useRef, useState, type ComponentProps, type PointerEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -30,6 +30,8 @@ import { BareButton } from "@/components/shell/bare-button";
 export interface MobileCalendarProps {
   model: CalendarModel;
   week: number;
+  /** the run says nothing about this week (#191): the sentence and the way back, above the day's list */
+  notice?: ReactNode;
   day: number;
   dates: (string | null)[];
   onDay: (d: number) => void;
@@ -169,6 +171,7 @@ export function MobileCalendar(p: MobileCalendarProps) {
               </Button>
             ) : null}
           </div>
+          {p.notice ? <div className="px-4 pb-3">{p.notice}</div> : null}
           <div className="relative min-h-[60dvh] flex-1" {...menuHandlers}>
             {mode === "list" ? (
               <AgendaLens model={p.model} events={dayEvents} days={[p.day]} dates={p.dates} todayIso={p.now.iso} nowMin={p.now.minutes} selection={p.selection} onSelect={p.onSelect} onOpen={(ev) => setOpen(ev)} compact emptyLabel={p.filterCount ? t("calendar.empty.filtered") : t("calendar.agenda.empty")} />

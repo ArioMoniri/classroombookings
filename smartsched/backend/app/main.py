@@ -129,6 +129,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         from app.services.invigilation import recover_interrupted_plans
 
         await recover_interrupted_plans(session)  # invigilation plans of a dead process, likewise
+    async with get_session_factory()() as session:
+        from app.services.term_weeks import complete_terms
+
+        await complete_terms(session)  # #191: terms imported before get the weeks their board has no sheet for
     from app.workers import integrations
 
     await integrations.on_startup()  # calendar push / webhook outbox rows left by a previous process

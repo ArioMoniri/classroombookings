@@ -25,6 +25,7 @@ from app.importers.settings import importer_settings
 from app.models import Assignment, Block, ScheduleRun, Week
 from app.services.assignment_links import relink_assignments
 from app.services.planner_check import store_check
+from app.services.term_weeks import add_missing_weeks
 from app.services.week_snapshots import remember_imported_week
 
 
@@ -505,6 +506,8 @@ async def import_weekly_grid(
         await session.flush()
         for w in imported_weeks:
             await remember_imported_week(session, w)
+    # #191: the term's other weeks exist too, without a sheet (``extra.missing_weeks`` names them)
+    report.extra["weeks_added"] = await add_missing_weeks(session, term)
     if report.extra.get("weeks_kept"):
         report.warn(
             f"weeks {report.extra['weeks_kept']} were edited by an admin; kept as they are (not from the board)"

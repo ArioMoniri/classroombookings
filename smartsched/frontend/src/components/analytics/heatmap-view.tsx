@@ -10,6 +10,7 @@ import { useMemo } from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { useRunText } from "@/components/compare/run-text";
 import { useActiveTerm } from "@/components/shell/term-switcher";
+import { Alert } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -17,7 +18,7 @@ import { GROUP_BY, useRunOptions, type GroupBy } from "@/lib/api/analytics";
 import { useI18n } from "@/lib/i18n/provider";
 import { FadePanel } from "./fade-panel";
 import { NoTerms } from "./forecast-bits";
-import { readHeatUrl, type HeatTab, type HeatUrlState } from "./heat-model";
+import { readHeatUrl, weekInTerm, type HeatTab, type HeatUrlState } from "./heat-model";
 import { InstructorsHeat } from "./instructors-heat";
 import { PeaksView } from "./peaks-view";
 import { RoomsHeat } from "./rooms-heat";
@@ -46,6 +47,10 @@ export function HeatmapView() {
   const runId = s.source === "run" && s.run !== null && runChoices.some((r) => r.id === s.run) ? s.run : null;
   const source = runId !== null ? ({ run_id: runId } as const) : termId !== undefined ? ({ term_id: termId } as const) : null;
   const weekCount = term?.week_count ?? 0;
+  const week = weekInTerm(s.week, weekCount);
+  // #201: a run this term's list does not have is not shown; say so, with the program that is shown instead
+  const ignoredRun = s.run !== null && s.tab !== "peaks" && s.tab !== "report" && runs.data !== undefined && runId === null ? s.run : null;
+  const asRun = s.source === "run" && ignoredRun === null;
 
   // E2EB-F03: an install with no term yet gets one next step, not a control panel over "Önce bir dönem seçin."
   if (!termsLoading && terms.length === 0)
@@ -98,12 +103,12 @@ export function HeatmapView() {
               { value: "live", label: t("analytics.source.live"), testId: "heat-source-live" },
               { value: "run", label: t("analytics.source.run"), testId: "heat-source-run", disabled: runChoices.length === 0 },
             ]}
-            value={runId !== null || s.source === "run" ? "run" : "live"}
-            onValueChange={(v) => set({ source: v === "live" ? null : "run", run: v === "run" ? String(s.run ?? runChoices[0]?.id ?? "") || null : null, g: null })}
+            value={asRun ? "run" : "live"}
+            onValueChange={(v) => set({ source: v === "live" ? null : "run", run: v === "run" ? String(runId ?? runChoices[0]?.id ?? "") || null : null, g: null })}
           />
           </div>
         </div>
-        {s.source === "run" ? (
+        {asRun ? (
           <label className="flex min-w-0 flex-col gap-1 max-sm:w-full">
             <span className="type-footnote font-medium text-label-2">{t("analytics.run")}</span>
             <NativeSelect size="sm" className="w-72 max-w-full" value={runId ?? ""} onChange={(e) => set({ run: e.target.value || null, g: null })} data-testid="heat-run">
@@ -144,7 +149,7 @@ export function HeatmapView() {
         {s.scope === "week" && weekCount > 0 ? (
           <label className="flex min-w-0 flex-col gap-1 max-sm:w-full">
             <span className="type-footnote font-medium text-label-2">{t("analytics.week")}</span>
-            <NativeSelect size="sm" className="w-36 max-sm:w-full" value={s.week ?? ""} onChange={(e) => set({ week: e.target.value || null })} data-testid="heat-week">
+            <NativeSelect size="sm" className="w-36 max-sm:w-full" value={week ?? ""} onChange={(e) => set({ week: e.target.value || null })} data-testid="heat-week">
               <option value="">{t("analytics.weekAuto")}</option>
               {Array.from({ length: weekCount }, (_, i) => i + 1).map((w) => (
                 <option key={w} value={w}>{t("analytics.weekN", { n: w })}</option>
@@ -170,6 +175,9 @@ export function HeatmapView() {
           </fieldset>
         ) : null}
       </section>
+      {ignoredRun !== null && term ? (
+        <Alert tone="info" data-testid="heat-run-ignored">{t("analytics.runIgnored", { run: ignoredRun, term: term.name })}</Alert>
+      ) : null}
       {!term ? (
         <p className="type-callout text-label-2">{t("analytics.noTerm")}</p>
       ) : source === null && s.source === "run" ? (
@@ -179,12 +187,12 @@ export function HeatmapView() {
           <div id={`heat-panel-${s.tab}`} role="tabpanel" aria-label={t(`analytics.tab.${s.tab}`)} className="flex min-w-0 flex-col gap-4">
             {s.tab === "rooms" ? (
               <RoomsHeat
-                query={{ ...(source ?? {}), group_by: s.group, scope: s.scope, week: s.scope === "week" ? (s.week ?? undefined) : undefined, bookings: s.bookings, blocks: s.blocks, rooms: false }}
+                query={{ ...(source ?? {}), group_by: s.group, scope: s.scope, week: s.scope === "week" ? (week ?? undefined) : undefined, bookings: s.bookings, blocks: s.blocks, rooms: false }}
                 group={s.g}
                 onGroup={(g) => set({ g: g || null })}
               />
             ) : (
-              <InstructorsHeat query={{ ...(source ?? {}), scope: s.scope, week: s.scope === "week" ? (s.week ?? undefined) : undefined }} />
+              <InstructorsHeat query={{ ...(source ?? {}), scope: s.scope, week: s.scope === "week" ? (week ?? undefined) : undefined }} />
             )}
           </div>
         </FadePanel>

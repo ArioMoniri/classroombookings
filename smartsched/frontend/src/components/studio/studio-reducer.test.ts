@@ -149,17 +149,19 @@ describe("deriveSummary: a half-loaded term (round-1 R1-S-21 / R1-S-22, T-R1-47)
     expect(deriveSummary({ ...base, summary: summary({ rooms: 58 }), termWeeks: weeks }).rooms).toBe(58);
   });
 
-  it("a whole-term plan counts the term's weeks, not the week rows that happen to have dates (Güz: 2 dated of 14)", () => {
-    const twoDated = weeks.slice(0, 2);
-    const v = deriveSummary({ ...base, summary: summary({ weeks: 14 }), termWeeks: twoDated });
-    expect(v.weeks).toEqual([1, 2]);
+  it("a whole-term plan counts the term's weeks and says how many the board has a sheet for (Güz: 2 of 14, #191)", () => {
+    const guz = Array.from({ length: 14 }, (_, k) => ({ ...weeks[0]!, id: k + 1, index: k + 1, kind: "LECTURE" as const, no_sheet: k > 1 }));
+    const v = deriveSummary({ ...base, summary: summary({ weeks: 14 }), termWeeks: guz });
+    expect(v.weeks).toHaveLength(14);
     expect(v.weekCount).toBe(14);
-    expect(v.datedWeeks).toBe(2);
+    expect(v.sheetWeeks).toBe(2);
+    // every week has a sheet (or the term was made by hand): nothing to say
+    expect(deriveSummary({ ...base, summary: summary({ weeks: 14 }), termWeeks: guz.map((w) => ({ ...w, no_sheet: false })) }).sheetWeeks).toBe(14);
     // a one-week plan counts its own week, whatever the term has
     const one = studioReducer(s, { type: "setScope", horizon: "WEEK", horizon_params: { weeks: [3] } });
     expect(deriveSummary({ ...base, local: one.local, summary: summary({ weeks: 1 }), termWeeks: weeks }).weekCount).toBe(1);
-    // no summary yet: the dated rows are all we know
-    expect(deriveSummary({ ...base, summary: null, termWeeks: twoDated }).weekCount).toBe(2);
+    // fewer rows than weeks (no summary yet): the rows are all we know
+    expect(deriveSummary({ ...base, summary: null, termWeeks: weeks.slice(0, 2) }).weekCount).toBe(2);
   });
 });
 

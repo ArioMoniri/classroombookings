@@ -141,6 +141,8 @@ class WeekOut(ORMModel):
     label: str | None
     #: an admin changed the week; a board re-import keeps it (RF-06)
     edited: bool = False
+    #: the imported board has no sheet for this week: it was added for the term's length (#191)
+    no_sheet: bool = False
 
 
 class BuildingIn(BaseModel):
