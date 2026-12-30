@@ -111,7 +111,10 @@
     },
     "audit": {
       "f": {
-        "days": "Dny"
+        "days": "Dny",
+        "day": "Den",
+        "minutes": "Minuty",
+        "weeks": "Týdny"
       }
     }
   },

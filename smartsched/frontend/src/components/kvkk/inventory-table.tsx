@@ -27,6 +27,15 @@ export function InventoryTable() {
     if (r) return r.enabled ? (r.legal_hold ? t("kvkk.inventory.held") : t("kvkk.inventory.days", { n: r.retain_days, action: t(r.action === "anonymise" ? "kvkk.retention.anonymise" : "kvkk.retention.delete").toLocaleLowerCase(locale) })) : t("kvkk.inventory.retentionOff");
     return c.kept ?? "–";
   };
+  const open = (c: InventoryClass, what: "legal_basis" | "retention") => c.to_confirm.includes(what);
+  const confirmNote = (
+    <span className="mt-0.5 block type-footnote font-medium text-status-warning-fg" data-testid="inventory-to-confirm">
+      {t("kvkk.inventory.confirm")}
+    </span>
+  );
+  const basis = (c: InventoryClass) => (open(c, "legal_basis") ? <>{t("kvkk.inventory.basisOpen")}{confirmNote}</> : c.legal_basis);
+  const keptCell = (c: InventoryClass) => (open(c, "retention") ? <>{c.retention ? kept(c) : (c.kept ?? t("kvkk.inventory.basisOpen"))}{confirmNote}</> : kept(c));
+  const undecided = inv?.classes.filter((c) => c.to_confirm.length).length ?? 0;
   const download = () => {
     if (!inv) return;
     const blob = new Blob([inventoryCsv(inv, locale)], { type: "text/csv;charset=utf-8" });
@@ -52,6 +61,7 @@ export function InventoryTable() {
       {q.isError ? <Alert tone="error">{errorText(wave1Error(q.error), locale)}</Alert> : null}
       {inv ? (
         <>
+          {undecided ? <Alert tone="warning" testId="inventory-undecided">{t("kvkk.inventory.confirmLead", { n: undecided })}</Alert> : null}
           <div className="hidden overflow-x-auto rounded-xl bg-(--mat-thick-solid) edge-hairline md:block">
             <table className="w-full type-callout">
               <thead className="text-left type-footnote text-label-2">
@@ -69,8 +79,8 @@ export function InventoryTable() {
                     <td className="px-3 py-2 text-label-1">{locale === "tr" ? c.label_tr : c.label_en}</td>
                     <td className="px-3 py-2 font-mono type-footnote text-label-2">{c.tables.join(", ") || "–"}</td>
                     <td className="px-3 py-2 text-right text-label-1">{c.tables.length ? n(rowsOf(c)) : "–"}</td>
-                    <td className="px-3 py-2 text-label-2">{c.legal_basis}</td>
-                    <td className="px-3 py-2 text-label-2">{kept(c)}</td>
+                    <td className="px-3 py-2 text-label-2">{basis(c)}</td>
+                    <td className="px-3 py-2 text-label-2">{keptCell(c)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -85,9 +95,9 @@ export function InventoryTable() {
                     <dt className="text-label-3">{t("kvkk.inventory.rows")}</dt>
                     <dd className="text-label-1" data-numeric>{c.tables.length ? n(rowsOf(c)) : "–"}</dd>
                     <dt className="text-label-3">{t("kvkk.inventory.basis")}</dt>
-                    <dd className="text-label-2">{c.legal_basis}</dd>
+                    <dd className="text-label-2">{basis(c)}</dd>
                     <dt className="text-label-3">{t("kvkk.inventory.kept")}</dt>
-                    <dd className="text-label-2">{kept(c)}</dd>
+                    <dd className="text-label-2">{keptCell(c)}</dd>
                     <dt className="text-label-3">{t("kvkk.inventory.tables")}</dt>
                     <dd className="font-mono break-all text-label-2">{c.tables.join(", ") || "–"}</dd>
                   </dl>

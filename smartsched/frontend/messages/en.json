@@ -1868,7 +1868,11 @@
       "role": "Role: {role}",
       "fromRole": "from the role",
       "fromAcl": "from room access",
-      "no": "no"
+      "no": "no",
+      "answer": {"yes": "Yes: {who} can book {room} directly.", "approval": "Approval needed: {who} can send a request for {room}; the booking is final once it is approved.", "no": "No: {who} cannot book {room}."},
+      "reason": {"role": "Their role allows it.", "acl": "The access given for this room allows it.", "rule": "The approval rule “{rule}” applies.", "mode": "Every booking goes through approval.", "request": "They may send requests but not book directly.", "inactive": "The account is not active.", "view": "They may not see this room.", "group": "The room is in no group, and rooms without a group are hidden.", "not_bookable": "The room is closed for bookings.", "faculty": "The room is reserved for another faculty.", "permission": "Neither their role nor the room access allows booking.", "no_approver": "Approval is needed but nobody is set to approve."},
+      "noMatch": "No active person found for “{q}”.",
+      "details": "All permissions"
     },
     "sessions": {
       "none": "No terms yet. Import a weekly grid or create a term first.",
@@ -3316,7 +3320,7 @@
       "freeNow": "Free now: {rooms}",
       "noDiff": "No field details for this change.",
       "field": "Field",
-      "f": {"id": "Record no", "room_id": "Room", "new_room_id": "New room", "user_id": "Person", "owner_user_id": "Room owner", "created_by": "Created by", "cancelled_by": "Cancelled by", "decided_by": "Decided by", "approver_id": "Approver", "department_id": "Department", "period_id": "Period", "term_id": "Term", "series_id": "Recurring booking", "room_group_id": "Room group", "building_id": "Building", "schedule_id": "Schedule", "default_schedule_id": "Default schedule", "role_id": "Role", "date": "Date", "start_period": "First period", "end_period": "Last period", "status": "Status", "notes": "Notes", "headcount": "Headcount", "cancel_reason": "Cancellation reason", "name": "Name", "code": "Code", "display_name": "Display name", "description": "Description", "capacity": "Capacity", "exam_capacity": "Exam capacity", "is_bookable": "Bookable", "bookable": "Bookable", "location": "Location", "tags": "Features", "pos": "Order", "email": "Email", "username": "Username", "firstname": "First name", "lastname": "Last name", "full_name": "Full name", "enabled": "Enabled", "permissions": "Permissions", "days": "Days", "time_start": "Start time", "time_end": "End time", "date_start": "Start date", "date_end": "End date", "start_date": "Start date", "end_date": "End date", "key": "Setting", "value": "Value", "is_selectable": "Open for bookings"},
+      "f": {"id": "Record no", "room_id": "Room", "new_room_id": "New room", "user_id": "Person", "owner_user_id": "Room owner", "created_by": "Created by", "cancelled_by": "Cancelled by", "decided_by": "Decided by", "approver_id": "Approver", "department_id": "Department", "period_id": "Period", "term_id": "Term", "series_id": "Recurring booking", "room_group_id": "Room group", "building_id": "Building", "schedule_id": "Schedule", "default_schedule_id": "Default schedule", "role_id": "Role", "date": "Date", "start_period": "First period", "end_period": "Last period", "status": "Status", "notes": "Notes", "headcount": "Headcount", "cancel_reason": "Cancellation reason", "name": "Name", "code": "Code", "display_name": "Display name", "description": "Description", "capacity": "Capacity", "exam_capacity": "Exam capacity", "is_bookable": "Bookable", "bookable": "Bookable", "location": "Location", "tags": "Features", "pos": "Order", "email": "Email", "username": "Username", "firstname": "First name", "lastname": "Last name", "full_name": "Full name", "enabled": "Enabled", "permissions": "Permissions", "days": "Days", "time_start": "Start time", "time_end": "End time", "date_start": "Start date", "date_end": "End date", "start_date": "Start date", "end_date": "End date", "key": "Setting", "value": "Value", "is_selectable": "Open for bookings", "account_disabled": "Account disabled", "account_verified": "Account verified", "action": "Action", "active": "Active", "active_plan_id": "Active plan", "active_plan_ids": "Active plans", "active_run_id": "Published run", "actor_id": "Done by", "ai_excluded": "Left out of AI requests", "all": "All", "allow_self_approve": "May approve own request", "alternative": "Alternative", "applied": "Applied", "approvals": "Approvals given", "approves_for": "Approves for", "archived": "Archived", "args": "Values given", "assignments": "Placements", "auth_method": "Sign-in method", "auth_source": "Account source", "backed_up": "Backed up", "base_run_id": "Base run", "booked": "Bookings made", "booking_id": "Booking id", "booking_ids": "Bookings", "booking_periods_updated": "Updated booking periods", "bot": "Bot", "broken": "Broken rules", "by": "By", "calendar": "Calendar", "calendar_deleted": "Calendar deleted", "category": "Category", "changed": "Changed", "changed_request_ids": "Changed requests", "channel": "Channel", "checksum": "Checksum", "claim": "Claim", "compare_to_run_id": "Compared with run", "competing_with": "Competing request", "config": "Configuration", "confirmed_bulk": "Confirmed in bulk", "conflicts": "Conflicts", "consent_id": "Consent record", "constraint_id": "Rule id", "constraint_ids": "Rules", "constraints": "Rules", "content_version": "Content version", "count": "Count", "counts": "Record counts", "course_id": "Course", "created": "Created", "created_at": "Created at", "day": "Day", "decisions": "Decisions", "deleted_constraint_id": "Deleted rule", "departments": "Departments", "details": "Details", "device": "Device", "devices_revoked": "Devices revoked", "diagnosis": "Diagnosis", "disabled": "Turned off", "domain": "Domain", "draft_id": "Draft", "draft_run_id": "Draft run", "email_at_login": "E-mail at sign-in", "emailed": "E-mailed", "enforced": "Enforced", "enrolment": "Student count", "entity": "Record", "entity_id": "Record id", "entity_type": "Record type", "error": "Error", "event": "Event", "event_ids": "Events", "exam_run_id": "Exam run", "expires_at": "Expires at", "expires_before_start_minutes": "Expires before the start (minutes)", "export_scopes": "Exported calendar content", "ext": "Phone extension", "faculty_id": "Faculty", "failed_count": "Failed attempts", "failures": "Steps not finished", "feature_id": "Feature", "features": "Features", "feedback": "Feedback", "feedback_id": "Feedback id", "fields": "Fields", "filename": "File name", "files": "Files", "filterable": "Usable as a filter", "force_change": "Password change required", "force_password_reset": "Password change at first sign-in", "forced": "Applied despite conflicts", "group_id": "Group", "hard_score": "Hard rule score", "hardness": "Rule strictness", "held_until": "Held until", "hint": "Hint", "hold_minutes": "Hold time (minutes)", "host": "Host", "icon": "Icon", "identity_check": "Identity check", "ids": "Records", "instructor_id": "Instructor", "instructor_ids": "Instructors", "intake_enabled": "Document intake on", "invite_id": "Invitation", "invocation_id": "Helper action id", "is_active": "Active", "is_secret": "Secret value", "item": "Item", "joint_with": "Taught together with", "keep_passkeys": "Passkeys kept", "keys_set": "Keys set", "kind": "Kind", "label": "Label", "language": "Language", "lead_time_workdays": "Lead time (working days)", "legacy_crbs_id": "Old system id", "legacy_crbs_room_id": "Old system room id", "legacy_crbs_session_id": "Old system term id", "legacy_crbs_user_id": "Old system user id", "legal_basis": "Legal basis", "legal_hold": "Legal hold", "legal_hold_reason": "Legal hold reason", "live_run_id": "Live run", "locale": "Language", "locked": "Locked", "logged_in": "Signed in", "mapped_role": "Mapped role", "max_active_bookings": "Active booking limit", "message": "Message", "messages": "Messages", "method": "Method", "mfa_lock_cleared": "Verification lock cleared", "minutes": "Minutes", "missing": "Missing", "mode": "Mode", "model": "Model", "models": "Models", "nightly_refresh": "Nightly refresh", "not_booked": "Bookings not made", "note": "Note", "observations": "Observations", "ok": "Succeeded", "on_behalf_of": "On behalf of", "option": "Option", "options": "Options", "others": "Others", "override": "Manual decision", "owned_calendar": "SmartSched calendar", "params": "Parameters", "parent_plan_id": "Previous plan", "password_change": "Password change", "password_hash": "Password", "periods": "Class periods", "periods_json": "Term class periods", "plan_id": "Plan", "policy": "Policy", "preview_of": "Preview of import", "priority": "Priority", "program_audit_id": "Programme audit record", "program_id": "Programme", "provider": "Provider", "public": "Public", "radius": "Search radius", "re_solve": "Solved again", "reason": "Reason", "reason_code": "Reason type", "refused": "Refused", "refused_dates": "Refused dates", "remaining": "Remaining", "removed": "Removed", "request": "Request", "request_ids": "Requests", "require_idp_mfa": "Second step required at the provider", "restored": "Restored", "restored_from": "Restored from", "result": "Result", "retain_days": "Retention (days)", "review": "Review", "revoke": "Access revocation", "role": "Role", "room": "Room", "room_ids": "Rooms", "rotated": "Renewed", "rows": "Rows", "rows_imported": "Rows imported", "rule": "Rule", "rule_id": "Approval rule", "rules": "Rules", "run_id": "Run", "scenario": "Scenario", "scope": "Scope", "scope_id": "Scope id", "scope_kind": "Scope type", "secret": "Secret", "section_id": "Section", "sections": "Sections", "self_service": "Asked by the person", "server_kind": "Server type", "session_id": "Session", "sessions_epoch": "Session reset counter", "sessions_revoked": "Sessions ended", "setup": "Setup", "sha12": "File fingerprint", "show_bookings": "Bookings shown", "signed": "Signed off", "size": "Size", "solver_tag": "Scheduling tag", "source": "Source", "state": "State", "step": "Approval step", "steps": "Approval steps", "stored": "Stored", "subject": "Person", "submission": "Submission", "suggestion": "Suggestion", "tag": "Room feature", "term_code": "Term code", "theme": "Appearance", "threads": "Conversations", "to": "New value", "to_domain": "Recipient domain", "transfer": "Transfer abroad", "trusted_devices": "Trusted devices", "type": "Type", "undo_of": "Undone action", "undo_until": "Undo until", "unit": "Unit", "until": "Until", "updated": "Updated", "vapid_public_key": "Notification public key", "verified_only": "Verified accounts only", "version": "Version", "via": "Done through", "vision_enabled": "Image reading on", "warnings_count": "Warnings", "webhook_set": "Webhook set", "week_count": "Number of weeks", "weeks": "Weeks", "weight": "Weight", "wish": "Wish", "write_through": "Also written to the source"},
       "before": "Before",
       "after": "After",
       "yes": "yes",
@@ -3355,7 +3359,9 @@
         "helper_action": "Helper action",
         "helper_thread": "Helper chat"
       },
-      "helper": {"why": {"bad_token": "invalid confirmation", "other_user": "another account's confirmation", "already_done": "already done", "expired": "expired", "not_allowed": "not on this account"}, "action": {"create_booking": "Booking", "cancel_my_booking": "Booking cancellation", "withdraw_my_request": "Request withdrawal", "decide_approval": "Request decision", "undo_last_helper_action": "Undo", "remember_note": "Note"}}
+      "helper": {"why": {"bad_token": "invalid confirmation", "other_user": "another account's confirmation", "already_done": "already done", "expired": "expired", "not_allowed": "not on this account"}, "action": {"create_booking": "Booking", "cancel_my_booking": "Booking cancellation", "withdraw_my_request": "Request withdrawal", "decide_approval": "Request decision", "undo_last_helper_action": "Undo", "remember_note": "Note"}},
+      "code": "Action code",
+      "erasedPerson": "Erased user"
     },
     "sync": {
       "resetDone": "New links made; old subscriptions no longer update."
@@ -5123,8 +5129,32 @@
         "learning": "learned preferences deleted",
         "audit_pseudonymised": "audit records pseudonymised",
         "audit_account_rows": "account audit records scrubbed",
-        "audit_booking_rows": "booking audit records scrubbed"
-      }
+        "audit_booking_rows": "booking audit records scrubbed",
+        "known_devices": "known device records deleted",
+        "channel_deliveries": "channel deliveries deleted",
+        "channel_link_codes": "channel link codes deleted",
+        "sso_invites": "invitations deleted",
+        "sso_auth_states": "unfinished single sign-ons deleted",
+        "oauth_states": "unfinished calendar connections deleted",
+        "password_reset_tokens": "password reset codes deleted",
+        "multi_bookings": "room selections deleted",
+        "booking_waits": "waiting entries deleted",
+        "settings": "personal settings deleted",
+        "notice_acks": "privacy notice acknowledgements deleted",
+        "user_departments": "department memberships deleted",
+        "approver_scopes": "approver scopes deleted",
+        "user_constraints": "personal booking limits deleted",
+        "room_acl": "room access rules deleted",
+        "welcome_progress": "welcome guide records deleted",
+        "helper": "helper notes, conversations and action records deleted",
+        "helper_file_stages": "files waiting in the helper deleted",
+        "sign_in_security": "sign-in security records deleted",
+        "profile_photo": "profile photos deleted",
+        "learning_user": "learning observations of the account deleted",
+        "other": "other records handled"
+      },
+      "typeWord": "Type ERASE (or SİL) to confirm",
+      "wrongWord": "The word does not match."
     },
     "retention": {
       "lead": "How long each kind of record is kept. Every rule starts switched off: nothing is deleted until you agree the period with your KVKK officer and switch it on. The daily job applies the rules that are on.",
@@ -5156,7 +5186,24 @@
       "runTitle": "Apply the retention rules now?",
       "runBody": "Records older than their period are deleted or anonymised now, for every rule that is on and not on legal hold. This cannot be undone.",
       "runConfirm": "Apply now",
-      "ran": "Retention applied"
+      "ran": "Retention applied",
+      "record": {"audit_events": "audit records", "inapp_notifications": "notifications", "notification_deliveries": "notification delivery records", "notification_outbox": "e-mails", "channel_deliveries": "channel deliveries", "bookings": "bookings", "booking_series": "booking series", "demand_events": "search and demand counts (no personal data)", "helper_notes": "helper notes", "helper_threads": "helper conversations", "helper_events_anonymised": "helper usage records (person and note removed)", "other": "other records"},
+      "counting": "Counting the records…",
+      "countFailed": "The records could not be counted; nothing was deleted.",
+      "recount": "Count again",
+      "runLead": "The records below are deleted or anonymised now. This cannot be undone.",
+      "nothingTitle": "No records to delete",
+      "nothing": "No rule that is on has a record past its age. Nothing was deleted.",
+      "ruleOlder": "older than {days} days",
+      "stateOff": "Rule is off, not touched",
+      "stateHeld": "Legal hold, not touched",
+      "automatic": "Records with their own period",
+      "automaticHint": "No rule needed; the daily job deletes these anyway.",
+      "runN": "{n, plural, one {Apply to # record} other {Apply to # records}}",
+      "ranN": "Retention rules applied: {n} records",
+      "changed": "The number of records changed meanwhile and nothing was deleted. Check the new numbers and confirm again.",
+      "willDelete": "deleted",
+      "willAnonymise": "anonymised"
     },
     "notice": {
       "lead": "Write your institution's privacy notice (aydınlatma metni) with your KVKK officer; SmartSched contains no ready-made text. A published version is never edited: a change is a new version, and every user reads it at their next visit.",
@@ -5208,7 +5255,10 @@
       "days": "{n} days, then {action}",
       "retentionOff": "Retention rule off",
       "held": "Legal hold",
-      "generated": "Counted {date}"
+      "generated": "Counted {date}",
+      "confirm": "The KVKK officer must confirm",
+      "basisOpen": "Not decided yet",
+      "confirmLead": "{n, plural, one {# row has} other {# rows have}} no decided legal basis and period yet: the KVKK officer must confirm them."
     }
   },
   "calendarPush": {
@@ -6209,7 +6259,8 @@
       "copiedAll": "All values copied",
       "sendIt": "Send these steps to IT",
       "mailSubject": "SmartSched: {name} setup values",
-      "downloadMetadata": "Download the SP metadata (.xml)"
+      "downloadMetadata": "Download the SP metadata (.xml)",
+      "publicUrlSaved": "Public URL saved; the addresses for the provider are ready"
     },
     "saml": {
       "advanced": "Advanced",
@@ -6397,7 +6448,7 @@
       "errorInviteProvider": "This invitation is for another sign-in method. Use the button in the invitation e-mail.",
       "localInviteTitle": "Accept your invitation"
     },
-    "clientCert": {"toggle": "Certificate instead of a client secret", "lead": "SmartSched makes a certificate; the private key stays on the server. Download the certificate, upload it in Entra under \"Certificates & secrets\" of your application, then start using it. Until then the client secret stays in use.", "make": "Create certificate", "made": "Certificate created. Now download it and upload it in Entra.", "download": "Download certificate", "use": "Sign in with this certificate", "used": "Sign-ins now use the certificate", "unused": "Sign-ins use the client secret again", "renew": "Create a new one", "remove": "Remove", "removed": "Certificate removed", "locked": "To renew or remove it, switch back to the client secret first."}
+    "clientCert": {"toggle": "Certificate instead of a client secret", "lead": "SmartSched makes a certificate; the private key stays on the server. Download the certificate, upload it in Entra under \"Certificates & secrets\" of your application, then start using it. Until then the client secret stays in use.", "make": "Create certificate", "made": "Certificate created. Now download it and upload it in Entra.", "download": "Download certificate", "use": "Sign in with this certificate", "used": "Sign-ins now use the certificate", "unused": "Sign-ins use the client secret again", "renew": "Create a new one", "remove": "Remove", "removed": "Certificate removed", "locked": "To renew or remove it, switch back to the client secret first.", "removeTitle": "Remove the certificate?", "removeBody": "The private key is deleted from the server and cannot be brought back. The certificate you uploaded in Entra stops working; to use one again you create and upload a new one."}
   },
   "email": {
     "panel": {"setup": "Setup", "templates": "Templates", "outbox": "Outbox", "tabs": "E-mail settings sections"},

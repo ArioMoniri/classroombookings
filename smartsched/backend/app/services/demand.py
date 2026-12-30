@@ -21,7 +21,7 @@ from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Setting
@@ -164,6 +164,13 @@ async def retention_days(session: AsyncSession) -> int:
     except ValueError:
         days = DEFAULT_RETENTION_DAYS
     return max(30, days)
+
+
+async def due(session: AsyncSession, now: datetime | None = None) -> dict[str, int]:
+    """How many rows :func:`purge` would delete now."""
+    cutoff = (now or utcnow()) - timedelta(days=await retention_days(session))
+    q = select(func.count()).select_from(DemandEvent).where(DemandEvent.ts < cutoff)
+    return {"demand_events": int((await session.execute(q)).scalar_one())}
 
 
 async def purge(session: AsyncSession, now: datetime | None = None) -> dict[str, int]:

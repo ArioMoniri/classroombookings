@@ -111,7 +111,10 @@
     },
     "audit": {
       "f": {
-        "days": "Dagar"
+        "days": "Dagar",
+        "day": "Dag",
+        "minutes": "Minuter",
+        "weeks": "Veckor"
       }
     }
   },
