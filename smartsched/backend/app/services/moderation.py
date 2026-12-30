@@ -1199,10 +1199,43 @@ def _json(v: Any) -> Any:
     return jsonable(v)
 
 
-async def planner_edits(session: AsyncSession, mr: MeetingRequest) -> list[dict[str, Any]]:
-    """The planner's edits of a request: the diff against the imported values (``imported_snapshots``) and the
-    audit events on the request and its section. TODO(P19-02): when the backend lane records assignment moves
-    and locks with the request id, add them here (``audit_events`` of entity ``assignment``)."""
+async def _placement_events(session: AsyncSession, mr_id: int, runs: list[ScheduleRun]) -> list[AuditEvent]:
+    """The moves, locks and restores of the request's class on the timetable of ``runs`` (:func:`run_chain`), oldest
+    first. One per action: a weekly series has one row per week, its first one stands for it. In an ancestor only
+    what was done before the copy was taken: the rest never reached the shown timetable."""
+    until = {run.id: child.created_at for child, run in zip(runs, runs[1:], strict=False)}
+    own = {
+        str(aid): until.get(run_id)
+        for aid, run_id in (
+            await session.execute(
+                select(Assignment.id, Assignment.run_id).where(
+                    Assignment.meeting_request_id == mr_id, Assignment.run_id.in_([r.id for r in runs])
+                )
+            )
+        )
+    }
+    if not own:
+        return []
+    rows = (
+        await session.execute(
+            select(AuditEvent)
+            .where(AuditEvent.entity_type == "assignment", AuditEvent.entity_id.in_(list(own)))
+            .order_by(AuditEvent.id)
+        )
+    ).scalars()
+    out: dict[int, AuditEvent] = {}
+    for ev in rows:
+        end = own[str(ev.entity_id)]
+        if end is None or ev.ts <= end:
+            out.setdefault(ev.parent_id or ev.id, ev)
+    return list(out.values())
+
+
+async def planner_edits(
+    session: AsyncSession, mr: MeetingRequest, runs: list[ScheduleRun] | None = None
+) -> list[dict[str, Any]]:
+    """The planner's edits of a request: the diff against the imported values (``imported_snapshots``), the audit
+    events on the request and its section, and what was done to its class on the timetable (``runs``)."""
     out: list[dict[str, Any]] = []
     snaps = {
         (s.entity, s.entity_id): s
@@ -1239,11 +1272,13 @@ async def planner_edits(session: AsyncSession, mr: MeetingRequest) -> list[dict[
             )
         ).scalars()
     )
-    for ev in events:
+    placed = await _placement_events(session, mr.id, runs) if runs else []
+    for ev in sorted([*events, *placed], key=lambda e: e.id):
         out.append(
             {
                 "kind": "audit",
                 "id": ev.id,
+                "entity": ev.entity_type,
                 "action": ev.action,
                 "at": ev.ts.isoformat() if ev.ts else None,
                 "actor": ev.actor_label,
@@ -1324,6 +1359,7 @@ async def history(session: AsyncSession, instructor_id: int, scope: Scope, terms
         if not td.meetings and not bookings.get(t.id):
             continue
         items = []
+        chain = await run_chain(session, run) if run else []
         for mr in td.meetings:
             m = match_one(td, mr)
             access = access or needs_access(mr)
@@ -1359,7 +1395,7 @@ async def history(session: AsyncSession, instructor_id: int, scope: Scope, terms
                             str(w.get("message") if isinstance(w, dict) else w) for w in mr.parse_warnings or []
                         ],
                     },
-                    "planner_edits": await planner_edits(session, mr),
+                    "planner_edits": await planner_edits(session, mr, chain),
                 }
             )
         groups.append(
@@ -2613,6 +2649,8 @@ async def resolve_diff(session: AsyncSession, child: ScheduleRun, compare_to: in
     outside = [m for m in moved if not m["in_scope"]]
     touched = [*moved, *newly, *(u for u in unplaceable if u["was_placed"])]
     affected = sorted({i for m in touched for i in m["instructor_ids"]})
+    from app.services.soft_compare import comparable_soft
+
     diags = [
         {"code": d.get("code"), "text": d.get("text"), "message": d.get("message"), "event_ids": d.get("event_ids")}
         for d in child.diagnosis or []
@@ -2638,7 +2676,7 @@ async def resolve_diff(session: AsyncSession, child: ScheduleRun, compare_to: in
         "affected_instructor_ids": affected,
         "scores": {
             "hard": {"before": base.hard_score, "after": child.hard_score},
-            "soft": {"before": base.soft_score, "after": child.soft_score},
+            "soft": comparable_soft(base, child),
             "placed": {"before": bst.get("placed"), "after": st.get("placed"), "total": st.get("events_total")},
         },
         "waived_rules": list(st.get("waived_rules") or []),

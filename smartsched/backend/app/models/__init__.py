@@ -52,6 +52,7 @@ from app.models.council import CouncilArtifact, CouncilJob, CouncilStep
 from app.models.error_event import ErrorEvent  # noqa: F401  (W3-OPS grouped error events, alembic 0036)
 from app.models.integrations import (
     CalendarClassRevision,
+    CalendarCleanup,
     CalendarConnection,
     CalendarEventLink,
     CalendarEventRevision,
@@ -85,10 +86,11 @@ from app.models.scheduling import (
 )
 from app.models.sso import SsoAuthState, SsoInvite, SsoProvider, SsoRoleMapping, UserIdentity  # noqa: F401
 from app.models.studio import ImportedSnapshot, StudioDraft, StudioPreset
-from app.models.system import CatalogAlias, ImportJob, ImportUndo, Setting, User, UserDepartment
+from app.models.system import CatalogAlias, ImportJob, ImportUndo, LoginFailure, Setting, User, UserDepartment
 
 __all__ = [
     "AIProposalDecision",
+    "CalendarCleanup",
     "CalendarConnection",
     "CalendarEventLink",
     "CalendarClassRevision",
@@ -169,6 +171,7 @@ __all__ = [
     "TimetableWeek",
     "Translation",
     "User",
+    "LoginFailure",
     "UserDepartment",
     "UserConstraint",
     "Week",

@@ -1,7 +1,7 @@
 "use client";
 /**
  * The step bodies of the program wizard (program-wizard spec §4; the server's steps): Program → Dersler →
- * Şubeler (with joint teaching) → Öğretim elemanları (with this term's load) → Kohortlar → Odalar ve haftalık
+ * Şubeler (with joint teaching) → Öğretim elemanları (with this term's load) → Kohortlar → Derslikler ve haftalık
  * düzen → Kısıtlar (with the program-scoped pre-check). Every field writes the draft payload; the messages under
  * a field are the server's own (TR + EN) for that path, so the wizard never invents a rule the commit would not
  * apply. Data entry has no motion (motion.md §3.11); on phones the grids are cards and every control is 44 px.

@@ -7,6 +7,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from app.services.transfer_register import TransferIn
+
 
 class SignoffIn(BaseModel):
     signed: bool
@@ -23,6 +25,7 @@ class ChannelConfigIn(BaseModel):
     options: dict[str, Any] | None = None
     secrets: dict[str, str | None] | None = None
     kvkk_signoff: SignoffIn | None = None
+    transfer: TransferIn | None = None
     risk_ack: bool | None = None
 
 

@@ -76,11 +76,11 @@ describe("MyRequests (Taleplerim)", () => {
     expect(status(2)).toBe("Reddedildi");
     expect(status(3)).toBe("Onaylandı");
     expect(status(4)).toBe("Geri çekildi");
-    expect(within(list.querySelector('[data-request-id="2"]')!).getByTestId("request-reason-line")).toHaveTextContent("Gerekçe: Oda uygun değil: Bu saatte bölüm sınavı var.");
+    expect(within(list.querySelector('[data-request-id="2"]')!).getByTestId("request-reason-line")).toHaveTextContent("Gerekçe: Derslik uygun değil: Bu saatte bölüm sınavı var.");
     // expanded: the reason block names who decided; the timeline repeats the reason
     await userEvent.click(screen.getByTestId("my-request-2"));
     expect(screen.getByTestId("request-reason")).toHaveTextContent("Karar veren: Onay Yöneticisi");
-    expect(screen.getByTestId("request-timeline")).toHaveTextContent("Oda uygun değil: Bu saatte bölüm sınavı var.");
+    expect(screen.getByTestId("request-timeline")).toHaveTextContent("Derslik uygun değil: Bu saatte bölüm sınavı var.");
     // only an open request can be withdrawn
     expect(screen.queryByTestId("withdraw-2")).toBeNull();
   });

@@ -78,7 +78,7 @@ async def test_no_consent_gives_403_and_status_asks_for_it(client, monkeypatch):
     fake = install_fake(monkeypatch)
     st = (await client.get("/api/v1/ai/voice/status", headers=h)).json()
     assert st["available"] is False and st["reason"] == "consent_required" and st["consent"] is False
-    assert st["provider_label"] == "OpenAI" and st["region"] == "eu"
+    assert st["provider_label"] == "OpenAI" and st["region"] == "test-region"
     r = await transcribe(client, h, wav(2))
     assert r.status_code == 403
     d = r.json()["detail"]

@@ -1046,7 +1046,7 @@ def check_candidate(
                     severity="hard",
                     room_code=ctx.code(next(iter(set(o.rooms) & set(c.rooms)))),
                     text=_t(
-                        "Seçili iki ders aynı odaya ve saate taşınıyor",
+                        "Seçili iki ders aynı dersliğe ve saate taşınıyor",
                         "Two selected classes move into the same room and time",
                     ),
                 )
@@ -1618,7 +1618,7 @@ def explain_template(ctx: RunContext, a: Assignment, lang: str) -> AssignmentExp
             else f"The current room is too small: {size} students, {cap} seats."
         )
     sections = [
-        ExplainSection(key="why", title="Neden bu oda" if tr else "Why this room", lines=why),
+        ExplainSection(key="why", title="Neden bu derslik" if tr else "Why this room", lines=why),
         ExplainSection(
             key="alternatives",
             title="Değerlendirilen alternatifler" if tr else "Alternatives considered",
@@ -2245,7 +2245,7 @@ async def class_detail(
 
 def _placement_text(r: ClassRow) -> str:
     if r.placement is None:
-        return {"no_room_needed": "Oda gerekmez", "no_run": ""}.get(r.placement_status, "Yerleşmedi")
+        return {"no_room_needed": "Derslik gerekmez", "no_run": ""}.get(r.placement_status, "Yerleşmedi")
     return " + ".join(r.placement.room_codes)
 
 
@@ -2313,7 +2313,7 @@ async def export_planning_list(session: AsyncSession, term: Term, data: ClassesO
     legend.append(["Sütun", "Açıklama"])
     legend.append([SMARTSCHED_COLUMN, f"Çalıştırma #{data.run_id} yerleşimi; '{KESINLESEN}' sütununa dokunulmadı."])
     legend.append(["Yerleşmedi", "Bu çalıştırmada derslik bulunamadı."])
-    legend.append(["Oda gerekmez", "Online / uzaktan ders."])
+    legend.append(["Derslik gerekmez", "Online / uzaktan ders."])
     buf = io.BytesIO()
     neutralize_workbook(wb)  # review M8
     wb.save(buf)
@@ -2333,7 +2333,7 @@ def export_csv_rows(data: ClassesOut) -> str:
             "Öğretim elemanı",
             "Öğrenci",
             "İstenen zaman",
-            "İstenen oda",
+            "İstenen derslik",
             KESINLESEN,
             SMARTSCHED_COLUMN,
             "Durum",

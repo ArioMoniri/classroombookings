@@ -9,11 +9,13 @@ from dataclasses import replace
 from app.solver.cpsat import solve
 from app.solver.model import Assignment, Block, Constraint
 from app.solver.repair import validate
+from app.solver.scoring import evaluate
 from app.solver.weeksplit import (
     REASON_BLOCKED,
     REASON_LOCK_CLASH,
     REASON_NO_COMMON_ROOM,
     REASON_ROOM_CHANGES,
+    REASON_WEEK_RULE,
     fully_placed,
     merge_back,
     residual_split,
@@ -21,6 +23,7 @@ from app.solver.weeksplit import (
     split_blocked_weeks,
     to_original,
 )
+from app.solver.weights import constraint_weight
 from tests.solver.conftest import event, make_input, room
 
 W3 = (1, 2, 3)
@@ -271,3 +274,76 @@ def test_single_week_runs_are_untouched() -> None:
     e1 = event(1, weeks=(3,), day=1, start=1, locked=_lock(1, (1,), (3,)))
     inp = make_input(rooms, (e1,), weeks=(3,), blocks=(Block(1, 3, 1, 1, 2),))
     assert split_blocked_weeks(inp).inp is inp
+
+
+# --------------------------------------------------------------------------- week-limited room rules
+
+
+def _ruled(kind: str, rooms: tuple[int, ...], weeks: tuple[int, ...], hard: bool = True, **ev: object):  # type: ignore[no-untyped-def]
+    """One class in weeks 1-3 (Monday P1-P2); A101 is the tight room, the rule names ``rooms`` in ``weeks``."""
+    pool = (room(1, "A101", 40), room(2, "A102", 90), room(3, "A103", 20))
+    e1 = event(1, size=40, weeks=W3, **{"day": 1, "start": 1, "label": "MAT 112", **ev})
+    rule = Constraint(kind, {"event_ids": [1], "room_ids": list(rooms), "weeks": list(weeks)}, hard, 5, id=7)
+    waste = Constraint("min_capacity_waste", {"unit": 10}, False, 1)
+    return make_input(pool, (e1,), weeks=W3, constraints=(rule, waste), best_effort=True)
+
+
+def _by_week(inp) -> dict[int, tuple[int, ...]]:  # type: ignore[no-untyped-def]
+    res, split = solve_segmented(inp)
+    assert res.hard_score == 100 and not [v for v in validate(split.inp, res.assignments) if v.hard]
+    return {w: a.room_ids for a in to_original(split, res).assignments for w in sorted(a.weeks)}
+
+
+def test_week_limited_pin_holds_in_its_weeks_only() -> None:
+    inp = _ruled("room_pin", (2,), (2,))
+    # same_room_across_weeks prefers one room; without it the class returns to the tight room outside the rule
+    free = replace(inp, constraints=(*inp.constraints, Constraint("same_room_across_weeks", {}, False, 0)))
+    split = split_blocked_weeks(inp)
+    assert sorted(sorted(e.weeks) for e in split.inp.events) == [[1, 3], [2]]
+    assert split.diagnoses[0].params["reason"] == REASON_WEEK_RULE
+    assert _by_week(inp)[2] == (2,) and _by_week(free)[2] == (2,)
+    # the class cannot move all weeks to A102 when another class holds it in week 1: only week 2 changes room
+    other = event(2, size=60, weeks=(1,), day=1, start=1, label="FIZ 101")
+    busy = replace(inp, events=(*inp.events, other))
+    res, sp = solve_segmented(busy)
+    rows = {w: a.room_ids for a in to_original(sp, res).assignments if a.event_id == 1 for w in a.weeks}
+    assert res.hard_score == 100 and rows == {1: (1,), 2: (2,), 3: (1,)}
+
+
+def test_week_limited_ban_and_a_rule_outside_the_weeks() -> None:
+    assert _by_week(_ruled("room_forbid", (1,), (2,)))[2] == (2,)
+    outside = _ruled("room_forbid", (1, 2), (9,))
+    assert split_blocked_weeks(outside).inp is not None and not split_blocked_weeks(outside).segments
+    assert _by_week(outside) == {1: (1,), 2: (1,), 3: (1,)}
+
+
+def test_week_limited_pin_that_cannot_hold_is_named_and_the_other_weeks_stay() -> None:
+    """Infeasible: the pinned room seats 20 of 40 in week 2.  That week stays unplaced with the rule named."""
+    res, split = solve_segmented(_ruled("room_pin", (3,), (2,)))
+    out = to_original(split, res)
+    assert res.hard_score == 100 and out.stats["partially_placed_ids"] == [1]
+    assert {w for a in out.assignments for w in a.weeks} == {1, 3}
+    why = next(d for d in out.diagnoses if d.severity == "error")
+    assert why.event_ids == [1] and "room_pin" in why.constraint_kinds
+
+
+def test_week_limited_soft_rule_costs_only_in_its_weeks() -> None:
+    inp = _ruled("room_forbid", (1,), (2,), hard=False)
+    split = split_blocked_weeks(inp).inp
+    seg = {tuple(sorted(e.weeks)): e.id for e in split.events}
+    stay = [Assignment(i, 1, 1, 2, (1,), frozenset(w)) for w, i in seg.items()]
+    ev = evaluate(split, stay)
+    assert ev.penalties["room_forbid"] == constraint_weight(inp.weights, "room_forbid", 5)  # week 2 only
+    assert "in week(s) 2" in next(v.message for v in ev.violations if v.kind == "room_forbid")
+    assert _by_week(inp)[2] == (2,)
+
+
+def test_week_limited_rule_never_moves_a_planner_lock() -> None:
+    """A lock against the rule is reported, not moved; a flexible-time class keeps one room, so the rule holds for
+    all its weeks."""
+    locked = _ruled("room_forbid", (1,), (2,), locked=_lock(1, (1,)))
+    res, split = solve_segmented(locked)
+    assert not split.segments and res.stats["placed"] == 0
+    assert any("room_forbid" in d.constraint_kinds or "room_forbid" in d.message for d in res.diagnoses)
+    flexible = _ruled("room_pin", (2,), (2,), day=None, start=None)
+    assert set(_by_week(flexible).values()) == {(2,)}

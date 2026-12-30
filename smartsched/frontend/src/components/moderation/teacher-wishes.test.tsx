@@ -43,7 +43,7 @@ const item = (id: number, over: Record<string, unknown> = {}) => ({
   status: "pending",
   enabled: false,
   kind: "room_preference",
-  kind_label: { tr: "Oda tercihi", en: "Room preference" },
+  kind_label: { tr: "Derslik tercihi", en: "Room preference" },
   submission: `s${id}`,
   request_ids: [590],
   labels: ["PTL 102 §1"],
@@ -51,7 +51,7 @@ const item = (id: number, over: Record<string, unknown> = {}) => ({
   wish: { room_ids: [32], rooms: ["C 301"] },
   department: { room_ids: [50], rooms: ["C 601"] },
   rank: "below_department",
-  text: { tr: "PTL 102 §1: oda tercihi C 301", en: "PTL 102 §1: room preference C 301" },
+  text: { tr: "PTL 102 §1: derslik tercihi C 301", en: "PTL 102 §1: room preference C 301" },
   note: "deney düzeneği bu binada",
   hardness: "soft",
   weight: 1,
@@ -78,7 +78,7 @@ describe("Tercihlerim", () => {
     state.withdraw = null;
     state.items = [
       item(40),
-      item(41, { status: "rejected", decided_at: "2026-10-16T06:00:00+00:00", reason: "C 301 bu saatlerde lisans laboratuvarına ayrılmış", reason_code: "room_unavailable", labels: ["PTL 152 §1"], text: { tr: "PTL 152 §1: oda tercihi C 301", en: "PTL 152 §1: room preference C 301" } }),
+      item(41, { status: "rejected", decided_at: "2026-10-16T06:00:00+00:00", reason: "C 301 bu saatlerde lisans laboratuvarına ayrılmış", reason_code: "room_unavailable", labels: ["PTL 152 §1"], text: { tr: "PTL 152 §1: derslik tercihi C 301", en: "PTL 152 §1: room preference C 301" } }),
       item(42, { status: "accepted", enabled: true, labels: ["PTL 184 §1"] }),
     ];
   });
@@ -88,7 +88,7 @@ describe("Tercihlerim", () => {
     expect(await screen.findByTestId("my-wishes-counts")).toHaveTextContent("1 bekliyor · 1 kabul · 1 ret");
     const cards = screen.getAllByTestId("my-wish");
     expect(cards.map((c) => c.dataset.status)).toEqual(["pending", "rejected", "accepted"]);
-    expect(within(cards[1]!).getByTestId("my-wish-reason")).toHaveTextContent("Gerekçe: Oda uygun değil: C 301 bu saatlerde lisans laboratuvarına ayrılmış");
+    expect(within(cards[1]!).getByTestId("my-wish-reason")).toHaveTextContent("Gerekçe: Derslik uygun değil: C 301 bu saatlerde lisans laboratuvarına ayrılmış");
     expect(cards[2]).toHaveTextContent("bölüm talebinden sonra gelen bir tercih");
     expect(within(cards[0]!).getByTestId("wish-status")).toHaveTextContent("Bekliyor");
     expect(within(cards[1]!).queryByTestId("wish-withdraw")).toBeNull();
@@ -131,7 +131,7 @@ describe("Akademisyen tercihleri (coordinator)", () => {
     expect(card).toHaveTextContent("Bu başvuru 2 kural olarak saklandı");
     expect(card).toHaveTextContent("Akademisyenin notu: “deney düzeneği bu binada”");
     await userEvent.setup().click(screen.getByTestId("wish-filter-accepted"));
-    expect(await screen.findByTestId("wish-soft-rule")).toHaveTextContent("Yumuşak kural · bölüm odasından sonra");
+    expect(await screen.findByTestId("wish-soft-rule")).toHaveTextContent("Yumuşak kural · bölüm dersliğinden sonra");
   });
 
   it("refuses a rejection without a written reason, then sends the reason, the code and the whole submission", async () => {

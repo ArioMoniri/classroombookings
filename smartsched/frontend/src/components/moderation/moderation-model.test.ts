@@ -145,7 +145,7 @@ describe("moderation model", () => {
       { request_id: 404, label: "SOS 404 §1", in_scope: false, instructor_ids: [6], from: place({ rooms: ["C 602"] }), to: place({ rooms: ["C 501"] }), causes: [] },
     ],
     newly_placed: [{ request_id: 1156, label: "PHAR 114 §2", in_scope: true, instructor_ids: [9], to: place() }],
-    unplaceable: [{ request_id: 9, label: "ENG 106", in_scope: false, instructor_ids: [9], was_placed: false, from: null, reason: { code: "no_room", text: { tr: "Bu saatte 70 kişilik boş oda yok", en: "No free room for 70 at this time" }, culprits: [], policy_step: null } }],
+    unplaceable: [{ request_id: 9, label: "ENG 106", in_scope: false, instructor_ids: [9], was_placed: false, from: null, reason: { code: "no_room", text: { tr: "Bu saatte 70 kişilik boş derslik yok", en: "No free room for 70 at this time" }, culprits: [], policy_step: null } }],
     affected_instructor_ids: [5, 6, 9],
     waived_rules: [],
     diagnosis: [],
@@ -160,7 +160,7 @@ describe("moderation model", () => {
     ]);
     expect(g.moved[0]!.reason).toContain("PHAR 114 §2 dersliği aldığı için");
     expect(g.newly_placed[0]).toMatchObject({ label: "PHAR 114 §2", before: "—", reason: "Değiştirilen talep" });
-    expect(g.unplaceable[0]).toMatchObject({ label: "ENG 106", after: "—", reason: "Bu saatte 70 kişilik boş oda yok" });
+    expect(g.unplaceable[0]).toMatchObject({ label: "ENG 106", after: "—", reason: "Bu saatte 70 kişilik boş derslik yok" });
   });
 
   it("publishes only a finished, unpublished preview; edits only on a draft child", () => {

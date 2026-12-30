@@ -543,7 +543,7 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
     tags = _tags_from_words(q.tags)
     tags |= _tags_named_in(q.text)  # A-11: "PC" in the search text asks for PC rooms (no "not asked for" penalty)
     # R3-A-01: a feature chip asks for its source tag too ("Bilgisayar laboratuvarı" = PC), so the labs it finds are
-    # not marked "PC özellikli oda; istenmedi" nor ranked lower
+    # not marked "PC özellikli derslik; istenmedi" nor ranked lower
     tags |= {str(c.field.solver_tag) for c in crit if c.field.solver_tag and c.op == "eq" and c.value is True}
     vals = await feat.room_values(session, rooms, fields)
     if q.text:
@@ -668,7 +668,7 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
             score += SURPLUS_PENALTY * len(surplus)
             reasons.append(
                 _reason(
-                    f"{', '.join(surplus)} özellikli oda; istenmedi, sona alındı",
+                    f"{', '.join(surplus)} özellikli derslik; istenmedi, sona alındı",
                     f"{', '.join(surplus)} room not asked for; ranked lower",
                 )
             )
@@ -817,7 +817,7 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
             "free": free_count,
             "dates": len(dates),
             "open_dates": len(open_dates),
-            "text_tr": f"{free_count} boş oda · {len(open_dates)}/{len(dates)} tarih açık",
+            "text_tr": f"{free_count} boş derslik · {len(open_dates)}/{len(dates)} tarih açık",
             "text_en": f"{free_count} free rooms · {len(open_dates)}/{len(dates)} dates open",
             #: rooms left out because another faculty owns them (room_faculty)
             "faculty_hidden": len(faculty_hidden),
@@ -909,7 +909,7 @@ async def _alternatives(
                         }
                     )
     # near misses: a little too small, then (T-R1-14, R1-A-07) the rooms lacking the one asked feature; the screen
-    # folds the latter away ("Özelliği eksik odalar (n)"); the English reason of those says "missing: <feature>"
+    # folds the latter away ("Özelliği eksik derslikler (n)"); the English reason of those says "missing: <feature>"
     for c in sorted(cands, key=lambda c: c.static != "too_small"):
         near = (c.static == "too_small" and c.short_pct <= 0.10) or (
             c.static == "feature_missing" and len(c.missing) == 1

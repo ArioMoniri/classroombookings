@@ -58,6 +58,18 @@ class User(Base):
     sessions_epoch: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
+class LoginFailure(Base):
+    """One failed login for one key (alembic 0055_login_failures; app/core/ratelimit.py). ``key`` is a keyed hash of
+    the client address, or of address and name; rows live for the limiter's window."""
+
+    __tablename__ = "login_failures"
+    __table_args__ = (Index("ix_login_failures_key_at", "key", "at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(64))
+    at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
 class UserDepartment(Base):
     """A further department of an account besides ``users.department_id`` (alembic 0053_user_departments); read by the
     department secretary's scope only (``app/services/department_scope.py``)."""

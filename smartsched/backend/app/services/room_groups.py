@@ -3,7 +3,7 @@
 CRBS shows only rooms that belong to a room group (``org.use_room_groups`` on, ``bookings.show_ungrouped_rooms``
 off: the defaults). The workbook importers create rooms but no groups, so an install seeded from the planning
 files had every room hidden from the booking grid and from "Boş derslik bul" (owner report 2026-11-02 item 3:
-"0 boş oda"). The room master import now files every ungrouped bookable room into its building's group (``A Blok``
+"0 boş derslik"). The room master import now files every ungrouped bookable room into its building's group (``A Blok``
 ...), as the e2e and recording stacks did by hand (``POST /room-admin/groups/from-buildings``); the deploy seed
 re-runs the room master when room_master.csv changes. CRBS's rule itself is unchanged: without any group the
 booking grid stays empty (tests/test_crbs_bookings.py ``test_ungrouped_rooms_hidden_like_crbs``)."""

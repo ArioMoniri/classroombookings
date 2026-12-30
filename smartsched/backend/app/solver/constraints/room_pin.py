@@ -1,12 +1,13 @@
 """``room_pin``: the event must use one of the listed rooms (``required_room_ids``).
 
 Soft default: penalty 1 per assigned room outside the set.  Targeted form
-``{"event_ids"/..., "room_ids": [...]}``.
+``{"event_ids"/..., "room_ids": [...]}``; ``weeks`` limits the rule to those weeks (the class may use another
+room in its other weeks, see :mod:`app.solver.weeksplit`).
 """
 
 from __future__ import annotations
 
-from app.solver.constraints._common import int_list, is_targeted, select_events
+from app.solver.constraints._common import int_list, is_targeted, placed_in_rule_weeks, select_events, weeks_suffix
 from app.solver.context import ModelContext
 from app.solver.domains import Domains
 from app.solver.evaluate import Evaluation
@@ -28,7 +29,7 @@ def prune(doms: Domains, c: Constraint) -> None:
         dom = doms.domain(event.id)
         for rid in list(dom.rooms):
             if rid not in allowed:
-                dom.remove_room(rid, f"not in the pinned room set (room_pin #{c.id})")
+                dom.remove_room(rid, f"not in the pinned room set{weeks_suffix(c.params)} (room_pin #{c.id})")
 
 
 def apply(ctx: ModelContext, c: Constraint) -> None:
@@ -52,13 +53,16 @@ def score(ev: Evaluation, c: Constraint) -> None:
             continue
         if not c.hard:
             ev.add_bound("room_pin", max(1, event.max_rooms) * w)
+        placed = ev.assignment(event.id)
+        if placed is None or not placed_in_rule_weeks(c.params, placed.weeks):
+            continue
         for room in ev.rooms_of(event.id):
             if room.id in allowed:
                 continue
             names = ", ".join(ev.rooms_by_id[r].code for r in sorted(allowed) if r in ev.rooms_by_id) or str(
                 sorted(allowed)
             )
-            msg = f"{event.label} is in {room.code} but is pinned to {names}"
+            msg = f"{event.label} is in {room.code} but is pinned to {names}{weeks_suffix(c.params)}"
             if c.hard:
                 ev.hard("room_pin", [event.id], msg, [room.id])
             else:

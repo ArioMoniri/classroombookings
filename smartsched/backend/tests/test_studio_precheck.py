@@ -25,10 +25,12 @@ def _items_for(pre, event_id):
 
 
 async def _fix(b, item_id, option, headers=None):
+    headers = headers or b.planner
+    draft = (await b.client.get(f"/api/v1/terms/{b.term_id}/studio", headers=headers)).json()
     return await b.client.post(
         f"/api/v1/terms/{b.term_id}/studio/precheck/fix",
-        json={"item_id": item_id, "option": option},
-        headers=headers or b.planner,
+        json={"item_id": item_id, "option": option, "version": draft["version"]},
+        headers=headers,
     )
 
 

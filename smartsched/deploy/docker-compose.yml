@@ -79,6 +79,8 @@ services:
       # of this file is allocated from Docker's 172.16.0.0/12 pools. Name the subnet if your daemon uses others.
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1,::1,172.16.0.0/12}
       PUBLIC_URL: ${PUBLIC_URL:-}   # OAuth redirect + calendar feed links (calendar sync)
+      # webhook targets inside this network, e.g. "activepieces, n8n:5678"; empty = external addresses only
+      WEBHOOK_ALLOWED_HOSTS: ${WEBHOOK_ALLOWED_HOSTS:-}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-720}
       UVICORN_WORKERS: ${UVICORN_WORKERS:-2}
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-1}

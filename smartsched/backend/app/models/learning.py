@@ -38,7 +38,7 @@ from app.models.base import Base, utcnow
 #: who or what an observation is about (ids, never names)
 SUBJECT_TYPES = ("instructor", "course", "section", "program", "user")
 #: what the observation says about the subject
-ATTRIBUTES = ("room", "building", "day", "period", "day_period", "tag")
+ATTRIBUTES = ("room", "building", "day", "period", "day_period", "tag", "avoid_day")
 RESET_SCOPES = ("person", "term", "all")
 FEEDBACK_ACTIONS = ("ACCEPT", "REJECT", "SNOOZE", "RESTORE")
 ACCEPT_SCOPES = ("term", "persistent")

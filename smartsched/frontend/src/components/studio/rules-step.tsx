@@ -42,7 +42,7 @@ const SOURCES = ["FILE", "ADMIN", "AI", "UPLOAD"] as const;
 
 export function RulesStep({ builderPrefill, onBuilderConsumed }: { builderPrefill?: BuilderPrefill | null; onBuilderConsumed?: () => void }) {
   const { t, n, locale } = useI18n();
-  const { rules, local, meta, sentence, precheck, store, dispatch } = useStudio();
+  const { rules, local, meta, sentence, precheck, store, dispatch, record } = useStudio();
   const settings = useSettingsPeek();
   const actions = useRuleActions();
   const tray = useStudioStore((s) => s.tray);
@@ -280,7 +280,7 @@ export function RulesStep({ builderPrefill, onBuilderConsumed }: { builderPrefil
                             const card = document.getElementById(`pin-${p.event_id}`);
                             focusSoon(successorOf(card), "rule-list-title", card);
                             dispatch({ type: "unpin", eventId: p.event_id });
-                            store.getState().record({ label: t("studio.pin.removed"), undo: () => dispatch({ type: "setPin", pin: p }), redo: () => dispatch({ type: "unpin", eventId: p.event_id }) });
+                            record(t("studio.pin.removed"), [{ type: "setPin", pin: p }], [{ type: "unpin", eventId: p.event_id }]);
                           }}
                         >
                           <Lock aria-hidden /> {t("studio.pin.remove")}
@@ -327,7 +327,7 @@ export function RulesStep({ builderPrefill, onBuilderConsumed }: { builderPrefil
                             const card = document.getElementById(`override-${p.event_id}`);
                             focusSoon(successorOf(card), "rule-list-title", card);
                             dispatch({ type: "dropOverrides", eventId: p.event_id });
-                            store.getState().record({ label: ov.unlock ? t("studio.pin.relocked") : t("studio.pin.overrideRemoved"), undo: () => dispatch({ type: "setPin", pin: p }), redo: () => dispatch({ type: "dropOverrides", eventId: p.event_id }) });
+                            record(ov.unlock ? t("studio.pin.relocked") : t("studio.pin.overrideRemoved"), [{ type: "setPin", pin: p }], [{ type: "dropOverrides", eventId: p.event_id }]);
                           }}
                         >
                           {ov.unlock ? <Lock aria-hidden /> : null} {ov.unlock ? t("studio.pin.lockAgain") : t("studio.pin.undoOverride")}

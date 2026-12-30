@@ -25,6 +25,7 @@ from app.services import settings_service as ss
 from sqlalchemy import select
 
 from tests.ai.conftest import text, tool
+from tests.transfer_support import allow_transfer
 
 
 @pytest.fixture(autouse=True)
@@ -52,6 +53,7 @@ async def _rows(session) -> list[AIUsage]:
 
 async def _key(session) -> None:
     await ss.set_value(session, "anthropic_api_key", "sk-ant-test-0000")
+    await allow_transfer(session)
 
 
 async def _sync(session, provider: str, *ids: str, price: tuple[float, float] | None = None) -> None:
@@ -337,9 +339,7 @@ async def test_feature_route_to_local_openai_compatible_server(session, fake_sdk
 async def test_synced_price_is_used_for_cost(session):
     await _sync(session, "openrouter", "meta/llama", price=(1.0, 2.0))
     await gw.set_provider_secret(session, "openrouter", "api_key", "or-key-123456")
-    await gw.put_json(
-        session, "ai.provider.openrouter.transfer", {"kvkk_mechanism": "standard_contract", "region": "EU"}
-    )
+    await allow_transfer(session, "openrouter")
     await gw.put_json(session, gw.ROUTES_KEY, {"default": {"provider": "openrouter", "model": "meta/llama"}})
     await session.commit()
     _openai_transport(lambda r: _ok_completion())
@@ -360,7 +360,14 @@ async def test_transfer_basis_missing_blocks_personal_data_features(session):
     with pytest.raises(AIGuardError) as info, ai_scope("chat"):
         await client.complete(system="x", messages=[{"role": "user", "content": "PHAR 240"}], max_tokens=10)
     assert info.value.status_code == 409 and info.value.detail["code"] == "ai_transfer_basis_missing" and calls == []
+    # half an entry is no entry
     await gw.put_json(session, "ai.provider.openai.transfer", {"kvkk_mechanism": "standard_contract", "region": "US"})
+    await session.commit()
+    client = await get_client(session, feature="chat")
+    with pytest.raises(AIGuardError), ai_scope("chat"):
+        await client.complete(system="x", messages=[{"role": "user", "content": "PHAR 240"}], max_tokens=10)
+    assert calls == []
+    await allow_transfer(session, "openai")
     await session.commit()
     client = await get_client(session, feature="chat")
     with ai_scope("chat"):
@@ -494,7 +501,7 @@ def test_local_urls_need_no_transfer_record():
     assert not gw.is_local_url("https://api.openai.com/v1")
     assert gw.transfer_ok("openai_compatible", {"base_url": "http://localhost:8000/v1"}, {})
     assert not gw.transfer_ok("openai_compatible", {"base_url": "https://vllm.example.com/v1"}, {})
-    assert gw.transfer_ok("anthropic", {}, {})
+    assert not gw.transfer_ok("anthropic", {}, {})  # the default provider needs its entry like any other
 
 
 async def test_usage_reports(session):

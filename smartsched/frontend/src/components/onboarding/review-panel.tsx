@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { isReviewKind, REVIEW_KINDS, type DecisionIn, type ReviewItem, type ReviewKind, type ReviewOut } from "@/lib/api/council";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { VIRTUAL_MIN, VirtualRuleList } from "@/components/studio/virtual-rule-list";
 import { useOnboardingCopy } from "./copy";
 
 /** Intake memory (2026-10-15): `remembered` {at, job, label, label_tr} + `suggestion` {action, value} on an item. */
@@ -28,6 +29,7 @@ const KIND_LABEL: Record<Exclude<ReviewKind, "ai_rows">, MessageKey> = {
   mapping: "onboarding.kinds.mapping",
   merge: "onboarding.kinds.merge",
   person_merge: "onboarding.kinds.person_merge",
+  class_match: "onboarding.kinds.class_match",
   issue: "onboarding.kinds.issue",
   rule: "onboarding.kinds.rule",
   rule_text: "onboarding.kinds.rule_text",
@@ -42,14 +44,16 @@ function useKindLabel(): (kind: string) => string {
   return (kind) => (kind === "ai_rows" ? c.rowsTitle : isReviewKind(kind) && kind in KIND_LABEL ? t(KIND_LABEL[kind as keyof typeof KIND_LABEL]) : c.kindOther);
 }
 
+const idOf = (it: ReviewItem) => it.id;
+
 function decisionLabel(item: ReviewItem, c: ReturnType<typeof useOnboardingCopy>): string | null {
   if (!item.decision) return null;
   return c.decision[item.decision.action] ?? item.decision.action;
 }
 
-/** A person_merge item's own answer labels (owner decision 2026-10-17): merge (accept) / keep as new (reject). */
-function personChoice(item: ReviewItem, code: "merge" | "keep_new", locale: string): string | null {
-  if (item.kind !== "person_merge" || !Array.isArray(item.choices)) return null;
+/** The answer labels a person_merge or class_match question brings along: merge (accept) / keep as new (reject). */
+function ownChoice(item: ReviewItem, code: "merge" | "keep_new", locale: string): string | null {
+  if (!Array.isArray(item.choices)) return null;
   const c = (item.choices as { code?: string; label_tr?: string; label_en?: string }[]).find((x) => x.code === code);
   return (locale === "tr" ? c?.label_tr : c?.label_en) ?? null;
 }
@@ -66,7 +70,7 @@ function ItemRow({ item, onDecide, busy }: { item: ReviewItem; onDecide: (d: Dec
   const done = decisionLabel(item, c);
   const memory = memoryOf(item);
   return (
-    <li className="space-y-1 py-2" data-testid={`review-${item.id}`} data-open={item.blocking && !item.decision ? "1" : undefined}>
+    <div className="space-y-1 py-2" data-testid={`review-${item.id}`} data-open={item.blocking && !item.decision ? "1" : undefined}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 text-sm">
           <p className="type-callout font-medium text-label-1">{item.title}</p>
@@ -125,18 +129,18 @@ function ItemRow({ item, onDecide, busy }: { item: ReviewItem; onDecide: (d: Dec
             }}
           >
             <Check aria-hidden />
-            {personChoice(item, "merge", locale) ?? t("onboarding.accept")}
+            {ownChoice(item, "merge", locale) ?? t("onboarding.accept")}
           </Button>
           {rejectable ? (
             <Button size="sm" variant="ghost" className="pointer-coarse:min-h-11" disabled={busy} onClick={() => onDecide({ id: item.id, action: "reject" })}>
               <X aria-hidden />
-              {personChoice(item, "keep_new", locale) ?? t("onboarding.reject")}
+              {ownChoice(item, "keep_new", locale) ?? t("onboarding.reject")}
             </Button>
           ) : null}
         </div>
         )}
       </div>
-    </li>
+    </div>
   );
 }
 
@@ -166,7 +170,7 @@ export function ReviewPanel({ review, busy, onDecide }: { review: ReviewOut; bus
   }
   const acceptAll = () => {
     onDecide(acceptable.map((it) => ({ id: it.id, action: "accept" })));
-    focusAfter(["[data-testid='onboarding-review'] li[data-open] button[data-action='accept']", "[data-testid='onboarding-diff-button']"], 0);
+    focusAfter(["[data-testid='onboarding-review'] [data-open] button[data-action='accept']", "[data-testid='onboarding-diff-button']"], 0);
   };
 
   return (
@@ -213,11 +217,20 @@ export function ReviewPanel({ review, busy, onDecide }: { review: ReviewOut; bus
             <h3 className="type-callout font-semibold">
               {kindLabel(kind)} <span className="font-normal text-label-2">({items.length})</span>
             </h3>
-            <ul className="divide-y">
-              {items.slice(0, 100).map((it) => (
-                <ItemRow key={it.id} item={it} busy={busy} onDecide={(d) => onDecide([d])} />
-              ))}
-            </ul>
+            {/* a long list renders the items near the viewport; it used to stop at 100 and hide the rest (L581) */}
+            {items.length > VIRTUAL_MIN ? (
+              <VirtualRuleList items={items} domIdOf={idOf} estimate={72}>
+                {(it) => <ItemRow item={it} busy={busy} onDecide={(d) => onDecide([d])} />}
+              </VirtualRuleList>
+            ) : (
+              <ul className="divide-y">
+                {items.map((it) => (
+                  <li key={it.id}>
+                    <ItemRow item={it} busy={busy} onDecide={(d) => onDecide([d])} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         ))}
       </CardContent>

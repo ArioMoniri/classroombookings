@@ -736,7 +736,7 @@ def parse_definitive_rooms(value: Any, non_room_venues: Iterable[str] | None = N
         return DefinitiveParse(codes, "CANCELLED", text)
     if codes:
         return DefinitiveParse(codes, "ROOMS", text)
-    if any(tr_fold(p) in low for p in _NO_ROOM_PHRASES):
+    if any(tr_fold(p) in low for p in _NO_ROOM_PHRASES) or says_no_room(text):
         return DefinitiveParse([], "NO_ROOM", text)
     venue = non_room_venue(text, non_room_venues)
     if venue is not None:
@@ -1705,6 +1705,46 @@ _INVIG_RX = re.compile(r"(\d+)\s*gözetmen")
 _SAME_ROOM_RX = re.compile(r"(.+?)\s*(?:dersi\s*)?ile\s*aynı\s*derslik")
 
 
+#: "derslik talebi bulunmamaktadır", "Sınıf gerekli değil", "dersliğe ihtiyaç yoktur" (fold form). The words between
+#: the room and the "no" are a fixed list: "derslik için ekipman ihtiyacım yok" refuses the equipment, not the room
+_ROOM_REFUSED_RX = re.compile(
+    r"\b(?:derslik|derslig|sinif|amfi|anfi)\w*"
+    r"(?:\s+(?:icin|ayrica|planl\w+|planma\w*|ayarla\w+|verilme\w*|tahsis\w*|atan\w+|rezerv\w+))*\s+(?:"
+    r"(?:taleb|talep|ihtiyac|gerek|luzum)\w*\s+(?:yok(?:tur)?\b|bulunm(?:uyor|ama|az)\w*|duyulm(?:uyor|ama|az)\w*|"
+    r"olmayacak\w*|olmadi\w*)"
+    r"|gerekm(?:iyor|eme|ez|eyecek)\w*|(?:gerekli|gerekiyor|zorunlu|sart)\s+degil\w*"
+    r"|(?:talep\s+)?(?:isten|edil)m(?:iyor|eme|eyecek)\w*|(?:talep\s+)?(?:ist|et)emiyor\w*|talep\s+etm(?:iyor|eme)\w*"
+    r"|kullanilm(?:iyor|ama|ayacak)\w*)"
+)
+#: one kind of room, or one more room, is refused, not the room itself
+_ROOM_QUALIFIED_RX = re.compile(
+    r"(?:\b(?:ek|ikinci|baska|farkli|buyuk|kucuk|genis|tipi|ozel|\w+(?:li|lu|siz|suz|lik|luk))|\d\.)\s+(?:bir\s+)?$"
+)
+_ROOM_ASKED_RX = re.compile(
+    r"\b(?:derslik|derslig|sinif|amfi|anfi)\w*\s+(?:\w+\s+){0,3}?"
+    r"(?:gerekli|gerekiyor|gerekmekte\w*|gerekecek|yeterli|var|vardir|olacak|olsun|rica|isteniyor|istenmekte\w*|"
+    r"(?:edil|bulun)(?:mekte|makta|iyor|uyor)\w*)\b(?!\s+degil)"
+)
+
+
+def says_no_room(value: Any) -> bool:
+    """The text refuses a classroom as a whole. False when a kind of room, another room, a building or a week is
+    refused, or when the text asks for a room elsewhere: a room too many is cheaper than a class without one."""
+    found = False
+    for clause in _clauses(clean_text(value) or ""):
+        f = fold(clause)
+        m = _ROOM_REFUSED_RX.search(f)
+        if m is None:
+            if _ROOM_ASKED_RX.search(f):
+                return False
+            continue
+        before = f[: m.start()]
+        if "hafta" in before or _ROOM_QUALIFIED_RX.search(before) or _buildings_in(f):
+            return False
+        found = True
+    return found
+
+
 def parse_venue_request(value: Any) -> VenueRequest:
     text = clean_text(value)
     if not text or text.lower() in {"x", "i"}:
@@ -1775,6 +1815,7 @@ def _venue_request(text: str) -> VenueRequest:
         fold(w) in folded
         for w in ("talebi yok", "gerek yok", "istenmiyor", "ihtiyaç bulunmuyor", "kullanılmayacak", "talebimiz yok")
     )
+    explicit_no = explicit_no or folded.strip(" .!") == "hayir" or says_no_room(text)
     if explicit_no and not v.room_codes:
         v.confidence = "medium"
         v.needs_room = False
@@ -1783,6 +1824,9 @@ def _venue_request(text: str) -> VenueRequest:
         v.needs_room = True
     elif "PC" in tags and ("lab" in low or "bilgisayar" in low):
         v.confidence = "medium"
+        v.needs_room = True
+    elif re.match(r"(?:evet|var)\b", folded):  # "EVET(%30 ONLİNE)"
+        v.confidence = "low"
         v.needs_room = True
     elif no_room and not has_room_word:
         v.confidence = "medium"

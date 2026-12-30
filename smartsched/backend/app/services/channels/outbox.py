@@ -114,22 +114,9 @@ def _schedule(delay: float = 0.0) -> None:
 
 def kick(session: AsyncSession) -> None:
     """Drain after the caller's transaction commits (no-op without a running loop, e.g. in sync tests)."""
-    from sqlalchemy import event
+    from app.workers import integrations as worker
 
-    sync = session.sync_session
-    if sync.info.get(KEY):
-        return
-    sync.info[KEY] = True
-
-    def after_commit(s: Any) -> None:
-        s.info.pop(KEY, None)
-        _schedule()
-
-    def after_rollback(s: Any, _previous_transaction: Any = None) -> None:  # after_soft_rollback passes both
-        s.info.pop(KEY, None)
-
-    event.listen(sync, "after_commit", after_commit, once=True)
-    event.listen(sync, "after_soft_rollback", after_rollback, once=True)
+    worker.after_commit(session, KEY, _schedule)
 
 
 # --------------------------------------------------------------------------------------------------

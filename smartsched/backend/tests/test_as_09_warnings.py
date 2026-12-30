@@ -36,7 +36,7 @@ def test_as_09_peak_pressure_computation_on_bahar(parsed_bahar_list):
     pc = [c for c in reported if c["group"] == "PC"]
     assert pc, "the Bahar list has a PC-lab peak"
     text = fc.pressure_text(pc[0])
-    assert "bilgisayar laboratuvarı isteyen" in text["tr"] and "uygun 4 oda" in text["tr"]
+    assert "bilgisayar laboratuvarı isteyen" in text["tr"] and "uygun 4 derslik" in text["tr"]
     assert "computer lab" in text["en"]
 
 
@@ -83,7 +83,7 @@ async def test_as_09_data_issues_report_has_both_groups(client, parsed_bahar_lis
         exam_id = exam_run.id
     rep = (await client.get(f"/api/v1/runs/{run_id}/data-issues", headers=h)).json()
     group = next(g for g in rep["groups"] if g["code"] == "peak_pressure")
-    assert group["count"] >= 1 and group["title"]["tr"] == "Yoğun saatlerde uygun oda sıkışıklığı"
+    assert group["count"] >= 1 and group["title"]["tr"] == "Yoğun saatlerde uygun derslik sıkışıklığı"
     item = next(i for i in group["items"] if i["params"]["group"] == "PC")
     assert "bilgisayar laboratuvarı isteyen" in item["message_tr"] and item["request_ids"]
     rep = (await client.get(f"/api/v1/runs/{exam_id}/data-issues", headers=h)).json()

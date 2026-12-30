@@ -4,10 +4,11 @@
 Reads the parity inventory (smartsched/backend/tests/parity/inventory.py), runs every API acceptance test it
 names -- the tests under tests/parity (``@pytest.mark.parity("<row>")``) and the existing tests it references --
 on the real Bahar 2026 fixtures, maps the UI rows to Playwright test titles in
-smartsched/frontend/e2e/{bookings,calendar,admin-gaps,reserve,wave1}.spec.ts, prints one line per row and writes
+smartsched/frontend/e2e (the files of UI_SPECS), prints one line per row and writes
 docs/testing/crbs-parity-report.md.
 
-Row result: PASS (API tests passed, UI titles present / passed), FAIL (a test failed or was skipped), MISSING
+Row result: PASS (API tests passed, UI titles present / passed), DIFF (the same, and the row records a deliberate
+``difference`` from CRBS that the tests assert: proven, never a failure), FAIL (a test failed or was skipped), MISSING
 (no test and no declared gap, a stale test reference or a UI title that no longer exists) or GAP (declared in the
 inventory with a reason and a proposed fix). Exit status 1 on any FAIL or MISSING (``--strict``: GAP too).
 
@@ -42,10 +43,12 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 BACKEND = ROOT / "smartsched" / "backend"
 E2E_DIR = ROOT / "smartsched" / "frontend" / "e2e"
-UI_SPECS = ("bookings.spec.ts", "calendar.spec.ts", "admin-gaps.spec.ts", "reserve.spec.ts", "wave1.spec.ts")
+UI_SPECS = ("bookings.spec.ts", "calendar.spec.ts", "admin-gaps.spec.ts", "reserve.spec.ts", "wave1.spec.ts",
+            "approval-first.spec.ts", "w3-mail.spec.ts")
 DEFAULT_REPORT = ROOT / "docs" / "testing" / "crbs-parity-report.md"
 
 PASS, FAIL, MISSING, GAP, NA, SPEC, NOTRUN = "PASS", "FAIL", "MISSING", "GAP", "-", "SPEC", "NOT RUN"
+DIFF = "DIFF"  # row result only: a PASS whose behaviour deliberately differs from CRBS
 
 
 # --------------------------------------------------------------------------------------------------
@@ -278,7 +281,7 @@ def evaluate(
         elif NOTRUN in cols:
             r.status = NOTRUN
         else:
-            r.status = PASS
+            r.status = DIFF if row.difference else PASS
         out.append(r)
     return out
 
@@ -342,7 +345,8 @@ def write_report(path: Path, res: list[Result], meta: dict[str, Any], details: d
             f"({len(res)} rows: {kinds['behaviour']} behaviour / audit rows, {kinds['screen']} CRBS screens)."
         ),
         "",
-        f"**Result: {'PASS' if not bad else 'FAIL'}** — PASS {c[PASS]} · GAP {c[GAP]} (declared, with reason) · "
+        f"**Result: {'PASS' if not bad else 'FAIL'}** — PASS {c[PASS]} · DIFF {c[DIFF]} (proven, deliberately "
+        f"different) · GAP {c[GAP]} (declared, with reason) · "
         f"FAIL {c[FAIL]} · MISSING {c[MISSING]}"
         + (f" · NOT RUN {c[NOTRUN]}" if c[NOTRUN] else "")
         + f". API tests run: {meta['tests_run']} ({meta['tests_passed']} passed) in {meta['seconds']:.0f} s on the real "
@@ -350,13 +354,13 @@ def write_report(path: Path, res: list[Result], meta: dict[str, Any], details: d
         "",
         "Columns: **API** = the acceptance tests of the row (existing `tests/test_crbs_*` tests referenced by node id, "
         "and `tests/parity/*` tests marked `@pytest.mark.parity`); **UI** = Playwright tests in "
-        "`smartsched/frontend/e2e/bookings.spec.ts` / `calendar.spec.ts` by title ("
+        "`smartsched/frontend/e2e` by title ("
         + (
             "results from the Playwright JSON report given"
             if meta["playwright"]
             else "`SPEC` = the title exists; the specs run against the real backend in the pod CI `e2e-real` gate"
         )
-        + "); `-` = no screen involved. **GAP** rows are not hidden: each names what is missing and the proposed fix.",
+        + "); `-` = no screen involved. **DIFF** = the tests pass and assert a deliberate difference from CRBS. **GAP** rows are not hidden: each names what is missing and the proposed fix.",
         "",
         "| Row | Behaviour / screen | CRBS | API | UI | Result | Deliberate difference | Gap / note |",
         "|---|---|---|---|---|---|---|---|",
@@ -438,7 +442,7 @@ def main(argv: list[str] | None = None) -> int:
     c = Counter(r.status for r in res)
     bad = c[FAIL] + c[MISSING] + (c[GAP] if args.strict else 0)
     print(
-        f"\n{len(res)} rows: PASS {c[PASS]}  GAP {c[GAP]}  FAIL {c[FAIL]}  MISSING {c[MISSING]}"
+        f"\n{len(res)} rows: PASS {c[PASS]}  DIFF {c[DIFF]}  GAP {c[GAP]}  FAIL {c[FAIL]}  MISSING {c[MISSING]}"
         + (f"  NOT RUN {c[NOTRUN]}" if c[NOTRUN] else "")
     )
     for e in errors:

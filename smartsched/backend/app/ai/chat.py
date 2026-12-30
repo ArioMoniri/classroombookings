@@ -1736,7 +1736,9 @@ EXPLAIN_FORMAT = {
 _TERM_NAMES = {
     "tr": {"capacity": "kapasite", "room_preference": "derslik tercihi", "building_preference": "bina tercihi",
            "min_capacity_waste": "boş koltuk", "stability": "değişiklik", "exam_gap": "sınav aralığı",
-           "day_window": "gün penceresi", "room_tags": "derslik etiketi"},
+           "day_window": "gün penceresi", "room_tags": "derslik etiketi", "room_reserved_for": "ayrılmış derslik",
+           "room_sets": "derslik grubu", "day_preference": "gün tercihi",
+           "split_rooms_near": "bölünen sınavın salonları"},
     "en": {},
 }  # fmt: skip
 

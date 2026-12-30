@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import logging
 import math
 import re
@@ -41,6 +42,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, func, insert, or_, select, update
@@ -50,6 +52,7 @@ from app.importers import normalize as n
 from app.models import (
     ConstraintRow,
     Course,
+    ExamRequest,
     Instructor,
     LearnedObservation,
     LearnedPrior,
@@ -60,6 +63,7 @@ from app.models import (
     ScheduleRun,
     Section,
     SectionInstructor,
+    Setting,
     Term,
     User,
 )
@@ -67,14 +71,14 @@ from app.models.base import utcnow
 from app.models.learning import SuggestionFeedback
 from app.services import constraint_guard
 from app.services.events import publish_event
-from app.services.learning_extract import BANDS, SIGNALS, band_range
+from app.services.learning_extract import BANDS, SIGNALS, band_range, exam_seats
 from app.services.seasons import season_of  # AS-02: one definition, re-exported here
 from app.services.tr_grammar import _spoken_tail
 
 log = logging.getLogger("smartsched.learning")
 
 LEARNED_KINDS: frozenset[str] = frozenset(
-    {"room_preference", "building_preference", "same_room_across_weeks", "day_window"}
+    {"room_preference", "building_preference", "same_room_across_weeks", "day_window", "day_preference"}
 )
 LEARNED_WEIGHT = 5  # Q7: learned preference weight 5 < explicit soft preference 10
 MAX_WEIGHT = 5
@@ -87,6 +91,13 @@ SNOOZE_MODES = ("next_solve", "P7D", "next_term")
 #: ``tag`` is here because its proposal names the tagged rooms (room_preference with room_ids): a Bahar PC-lab
 #: habit must not become a Güz room suggestion (round-1 T-R1-40 b)
 SAME_SEASON_ATTRS = frozenset({"room", "tag", "day", "period", "day_period"})
+#: ``avoid_day``: a weekday (Monday..Friday) an instructor never taught on. Derived from the ``day`` evidence of
+#: every season; three to six lectures leave a day unused by chance, so it needs a real history
+AVOID_MIN_TERMS, AVOID_MIN_PER_TERM, AVOID_MIN_LECTURES, AVOID_MIN_DAYS = 2, 3, 7, 3
+WEEKDAYS = (1, 2, 3, 4, 5)
+#: exam terms learn from exam terms only, and class terms from class terms only: on Bahar and Final 2026 the lecture
+#: room was one of the exam's rooms in 72 of 448 exams (12 of the 125 whose lecture room would have fitted)
+EXAM_SEASONS = frozenset({"FINAL", "BUT", "EXAM"})
 LEVELS = ((0.8, "high", "Yüksek"), (0.6, "medium", "Orta"), (0.5, "low", "Düşük"))
 _DAYS_TR = {1: "Pazartesi", 2: "Salı", 3: "Çarşamba", 4: "Perşembe", 5: "Cuma", 6: "Cumartesi", 7: "Pazar"}
 _DAYS_EN = {1: "Monday", 2: "Tuesday", 3: "Wednesday", 4: "Thursday", 5: "Friday", 6: "Saturday", 7: "Sunday"}
@@ -241,7 +252,7 @@ def evidence_unit(term_id: int | None, src: str, sid: int, sign: int, detail: Ma
     """One piece of evidence: a request row, except that the rows of one lecture (FIZ 111 §1 listed once per
     programme: same course, day, periods and rooms in one term) are one lecture, not five repeats."""
     tag = "neg" if sign < 0 else "pos"
-    if src == "meeting_requests" and detail and detail.get("course"):
+    if src in ("meeting_requests", "exam_requests") and detail and detail.get("course"):
         periods = tuple(detail.get("periods") or ())
         rooms = tuple(sorted(str(r) for r in detail.get("rooms") or ()))
         return ("lecture", term_id, str(detail["course"]), detail.get("day"), periods, rooms, tag)
@@ -272,7 +283,11 @@ def _proposal(attribute: str, value: str, tagged: Mapping[str, list[int]]) -> di
             return {"kind": "day_window", "params": {"earliest": rng[0], "latest": rng[1]}}
     if attribute == "tag" and tagged.get(value):
         return {"kind": "room_preference", "params": {"room_ids": list(tagged[value])}}
-    return None  # day / day_period: no soft "prefer this weekday" rule kind yet
+    if attribute == "day" and value.isdigit():
+        return {"kind": "day_preference", "params": {"days": [int(value)]}}
+    if attribute == "avoid_day" and value.isdigit():
+        return {"kind": "day_preference", "params": {"days": [d for d in WEEKDAYS if d != int(value)]}}
+    return None  # day_period: a weekday and a band together has no rule kind
 
 
 def _value_text(attribute: str, value: str, rooms: Mapping[int, Room]) -> dict[str, str]:
@@ -296,6 +311,9 @@ def _value_text(attribute: str, value: str, rooms: Mapping[int, Room]) -> dict[s
         d = int(value)
         tr_day, en_day = _DAYS_TR.get(d, value), _DAYS_EN.get(d, value)
         return {"tr": tr_day, "en": en_day, "tr_loc": f"{tr_day} günü", "en_loc": f"on {en_day}"}
+    if attribute == "avoid_day" and value.isdigit():
+        d = int(value)
+        return {"tr": f"{_DAYS_TR.get(d, value)} hariç", "en": f"not {_DAYS_EN.get(d, value)}"}
     if attribute == "day_period" and ":" in value:
         day_s, b = value.split(":", 1)
         day_i = int(day_s) if day_s.isdigit() else 0
@@ -401,7 +419,36 @@ def if_accepted(weight: int) -> dict[str, str]:
     }
 
 
-async def _fingerprint(session: AsyncSession) -> tuple[Any, ...]:
+def avoided_days(by_term: Mapping[int, Mapping[Unit, str]]) -> tuple[int, dict[int, int], list[int]]:
+    """``(lectures, lectures per term, weekdays never used)`` of one instructor from ``{term: {lecture: day}}``.
+    Terms with fewer than ``AVOID_MIN_PER_TERM`` dated lectures say nothing, but a lecture there still disproves."""
+    counts = {t: len(rows) for t, rows in by_term.items() if len(rows) >= AVOID_MIN_PER_TERM}
+    used = {int(d) for rows in by_term.values() for d in rows.values()}
+    total = sum(counts.values())
+    if len(counts) < AVOID_MIN_TERMS or total < AVOID_MIN_LECTURES or len(used) < AVOID_MIN_DAYS:
+        return total, counts, []
+    return total, counts, [d for d in WEEKDAYS if d not in used]
+
+
+def _avoid_text(day: int, total: int, terms: list[dict[str, Any]]) -> dict[str, str]:
+    """A question, never a statement about the person (academician needs, section 3.2)."""
+    tr_day, en_day = _DAYS_TR[day], _DAYS_EN[day]
+    breakdown = ", ".join(f"{t['code']}: {t['total']}" for t in terms)
+    return {
+        "tr": f"{{subject}}: {tr_day} günü hiç dersi olmadı ({len(terms)} dönem, {total} ders; {breakdown}).",
+        "en": f"{{subject}} had no class on {en_day} ({len(terms)} terms, {total} lectures; {breakdown}).",
+        "claim_tr": f"{{subject}} için {tr_day} gününden kaçınılsın mı?",
+        "claim_en": f"Avoid {en_day} for {{subject}}?",
+    }
+
+
+#: this file's content: a release that computes priors differently computes them once more
+_CODE = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
+#: settings row per term: the evidence its priors were computed from, shared by every worker and kept over a restart
+FRESH_PREFIX = "learning.fresh."
+
+
+async def _fingerprint(session: AsyncSession) -> str:
     obs = (
         await session.execute(
             select(func.count(), func.max(LearnedObservation.id), func.count(LearnedObservation.reset_id))
@@ -417,41 +464,51 @@ async def _fingerprint(session: AsyncSession) -> tuple[Any, ...]:
             )
         )
     ).one()
-    return (*tuple(obs), *tuple(rs))
+    return "|".join(str(v if v is not None else "") for v in (*tuple(obs), *tuple(rs), _CODE))
 
 
-_FRESH: dict[tuple[str, int], tuple[Any, ...]] = {}
+async def _mark_fresh(session: AsyncSession, term_id: int, fingerprint: str) -> None:
+    """In the transaction of the priors themselves (kept or rolled back with them); an upsert, as two workers may
+    finish the same term together, and not through the ORM: this is bookkeeping, not a setting somebody changed."""
+    from sqlalchemy.dialects import postgresql, sqlite
 
-
-def _db_key(session: AsyncSession, term_id: int) -> tuple[str, int]:
-    bind = session.get_bind()
-    return (str(getattr(bind, "url", id(bind))), term_id)
+    insert_ = postgresql.insert if session.get_bind().dialect.name == "postgresql" else sqlite.insert
+    row = {"value": fingerprint, "updated_at": utcnow()}
+    stmt = insert_(Setting).values(key=f"{FRESH_PREFIX}{term_id}", is_secret=False, **row)
+    await session.execute(stmt.on_conflict_do_update(index_elements=["key"], set_=row))
 
 
 async def ensure_priors(session: AsyncSession, term_id: int, *, force: bool = False) -> bool:
-    """Recompute the term's priors when the evidence changed since the last computation in this process."""
+    """Recompute the term's priors when the evidence changed since the last computation, by whichever worker."""
     fp = await _fingerprint(session)
-    key = _db_key(session, term_id)
     has = (await session.execute(select(func.count()).where(LearnedPrior.term_id == term_id))).scalar_one()
-    if not force and has and _FRESH.get(key) == fp:
-        return False
     if not force and has:
+        kept = await session.execute(select(Setting.value).where(Setting.key == f"{FRESH_PREFIX}{term_id}"))
+        if kept.scalar_one_or_none() == fp:
+            return False
         from app.services import learning_versions as lv
 
         if await lv.pinned(session, term_id):  # AS-13: a reverted version holds until the next manual refresh
             return False
-    await recompute_priors(session, term_id)
-    # a reset or an extraction that committed while this recompute ran must trigger the next one (T-R2-24):
-    # the term is marked fresh only when the evidence it read is still the evidence in the database
-    if await _fingerprint(session) == fp:
-        _FRESH[key] = fp
+    await _recompute_fresh(session, term_id, fp)
     return True
 
 
-def _forget(term_id: int | None = None) -> None:
-    for k in list(_FRESH):
-        if term_id is None or k[1] == term_id:
-            _FRESH.pop(k, None)
+async def _recompute_fresh(session: AsyncSession, term_id: int, fp: str) -> int:
+    count = await recompute_priors(session, term_id)
+    # a reset or an extraction that committed while this recompute ran must trigger the next one (T-R2-24):
+    # the term is marked fresh only when the evidence it read is still the evidence in the database
+    if await _fingerprint(session) == fp:
+        await _mark_fresh(session, term_id, fp)
+    return count
+
+
+async def forget_fresh(session: AsyncSession, term_id: int | None = None) -> None:
+    """The next read computes the term's priors again (None: every term's), on every worker once this commits."""
+    q = delete(Setting).where(Setting.key.startswith(FRESH_PREFIX, autoescape=True))
+    if term_id is not None:
+        q = delete(Setting).where(Setting.key == f"{FRESH_PREFIX}{term_id}")
+    await session.execute(q.execution_options(synchronize_session=False))
 
 
 async def recompute_priors(
@@ -466,6 +523,7 @@ async def recompute_priors(
     if target is None:
         raise LearningError(404, "term not found")
     season = season_of(target)
+    exam_term = season in EXAM_SEASONS
     from app.services import learning_versions as lv
 
     habits = await lv.habit_overrides(session)  # RF-07: disabled / corrected habits are never suggested
@@ -493,12 +551,25 @@ async def recompute_priors(
         q = q.where(_subject_clause(LearnedObservation, subjects))
     groups: dict[tuple[str, str, str], _Group] = defaultdict(_Group)
     cross: dict[tuple[str, str, str, str], bool] = defaultdict(bool)
+    taught: dict[str, dict[int, dict[Unit, str]]] = defaultdict(lambda: defaultdict(dict))
+    taught_requests: dict[str, set[int]] = defaultdict(set)
+    declined: set[tuple[str, str, str]] = set()
     seasons = {tid: season_of(t) for tid, t in terms.items()}
     decays = {tid: 0.5 ** (term_distance(terms, term_id, tid) / 2) for tid in terms}
     for t_id, kind, st, sk, attr, val, sign, weight, src, sid, detail in (await session.execute(q)).all():
         tid_k = int(t_id) if t_id is not None else -1
         known = tid_k in terms
         other = known and seasons[tid_k] != season
+        if (known and (seasons[tid_k] in EXAM_SEASONS) != exam_term) or (exam_term and not known):
+            continue
+        if attr == "avoid_day":  # only a decision on such a card: a dismissal ends the habit, an accept adds no lecture
+            if sign < 0:
+                declined.add((st, sk, val))
+            continue
+        if attr == "day" and st == "instructor" and kind == "request_time" and known and weight and sign > 0:
+            taught[sk][tid_k][evidence_unit(t_id, src, sid, sign, detail)] = val
+            if detail and detail.get("request_id"):
+                taught_requests[sk].add(int(detail["request_id"]))
         if attr in SAME_SEASON_ATTRS and (not known or other):
             continue
         g = groups[(st, sk, attr)]
@@ -599,6 +670,41 @@ async def recompute_priors(
                 "computed_at": now,
             }
 
+    for sk, by_term in taught.items():
+        lectures, counts, unused = avoided_days(by_term)
+        rows_ = [
+            {"term_id": tid, "code": _term_label(terms[tid]), "pos": c, "total": c}
+            for tid, c in sorted(counts.items(), key=lambda x: (term_date(terms[x[0]]), x[0]))
+        ]
+        conf = round(1 - (1 - 1 / len(WEEKDAYS)) ** lectures, 4)  # how unlikely an unused day is by chance alone
+        for d in unused:
+            key = ("instructor", sk, "avoid_day", str(d))
+            habit = habits.get(lv.scope_key(*key))
+            vt = _value_text("avoid_day", str(d), rooms)
+            computed[key] = {
+                "score": -1.0 if ("instructor", sk, str(d)) in declined else float(lectures),
+                "support": lectures,
+                "total": lectures,
+                "terms_count": len(counts),
+                "confidence": conf,
+                "suggestible": ("instructor", sk, str(d)) not in declined
+                and conf >= max(MIN_CONFIDENCE, min_conf.get("avoid_day", MIN_CONFIDENCE))
+                and (habit or {}).get("state") not in ("disabled", "corrected"),
+                "active": True,
+                "proposal": _proposal("avoid_day", str(d), tagged),
+                "explanation": _avoid_text(d, lectures, rows_),
+                "evidence": {
+                    "terms": rows_,
+                    "kinds": {"request_time": lectures},
+                    "request_ids": sorted(taught_requests[sk])[:50],
+                    "cross_season": False,
+                    "value_label": vt,
+                    "excluded": [],
+                    **({"habit": habit} if habit else {}),
+                },
+                "computed_at": now,
+            }
+
     fields = tuple(k for k in next(iter(computed.values()), {}) if k != "computed_at")
     cols = [getattr(LearnedPrior, k) for k in fields]
     q_old = select(
@@ -650,13 +756,45 @@ async def recompute_priors(
 
 @dataclass
 class _Targets:
-    """Meeting requests of the target term, per subject, with what they already ask for."""
+    """Meeting (or exam) requests of the target term, per subject, with what they already ask for."""
 
-    by_subject: dict[tuple[str, str], list[MeetingRequest]] = field(default_factory=lambda: defaultdict(list))
+    exam: bool = False
+    by_subject: dict[tuple[str, str], list[MeetingRequest | ExamRequest]] = field(
+        default_factory=lambda: defaultdict(list)
+    )
     enrolment: dict[int, int] = field(default_factory=dict)
 
 
+async def _exam_targets(session: AsyncSession, term_id: int) -> _Targets:
+    out = _Targets(exam=True)
+    courses = {str(code): int(cid) for cid, code in (await session.execute(select(Course.id, Course.code))).all()}
+    q = (
+        select(ExamRequest)
+        .where(
+            ExamRequest.term_id == term_id,
+            ExamRequest.archived.is_(False),
+            ExamRequest.no_exam.is_(False),
+            ExamRequest.needs_room.is_(True),
+        )
+        .order_by(ExamRequest.id)
+    )
+    rows = list((await session.execute(q)).scalars())
+    size: dict[tuple[Any, ...], int] = defaultdict(int)
+    for e in rows:
+        size[(e.course_code, e.date, e.start_period)] += int(e.enrolment or 0)
+    for e in rows:  # the rows of one exam sit together
+        out.enrolment[e.id] = size[(e.course_code, e.date, e.start_period)]
+        if e.course_code in courses:
+            out.by_subject[("course", str(courses[e.course_code]))].append(e)
+        if e.program_id is not None:
+            out.by_subject[("program", str(e.program_id))].append(e)
+    return out
+
+
 async def _targets(session: AsyncSession, term_id: int) -> _Targets:
+    term = await session.get(Term, term_id)
+    if term is not None and season_of(term) in EXAM_SEASONS:
+        return await _exam_targets(session, term_id)
     out = _Targets()
     q = (
         select(MeetingRequest, Section)
@@ -699,12 +837,16 @@ async def _targets(session: AsyncSession, term_id: int) -> _Targets:
     return out
 
 
-def _explicit(mr: MeetingRequest, attribute: str) -> bool:
+def _explicit(mr: MeetingRequest | ExamRequest, attribute: str) -> bool:
     """The class already says what it wants (an explicit request always wins over a learned habit)."""
     if attribute in ("room", "building", "tag"):
         return bool(mr.requested_room_ids or mr.definitive_room_ids or mr.requested_building)
+    if isinstance(mr, ExamRequest):
+        return True  # exam times are planned with exam windows, never from a habit
     if attribute == "period":
         return mr.start_period is not None and not mr.flexible_day
+    if attribute in ("day", "avoid_day"):
+        return mr.day is not None and not mr.flexible_day
     return True
 
 
@@ -901,7 +1043,7 @@ def _render(
         need = max((targets.enrolment.get(mr.id, 0) for mr in free), default=0)
         if room is None or not room.is_bookable:
             state, why = "hidden", "room_unavailable"
-        elif room.capacity and need > room.capacity:
+        elif (seats := exam_seats(room) if targets.exam else int(room.capacity or 0)) and need > seats:
             state, why = "hidden", "room_too_small"
     expl = p.explanation or {}
     subj = str(label["label"])
@@ -1207,7 +1349,7 @@ async def restore(session: AsyncSession, prior_id: int, actor: User) -> dict[str
         actor=actor,
         term_id=p.term_id,
     )
-    _forget(p.term_id)
+    await forget_fresh(session, p.term_id)
     # ``disabled_constraint_id`` stays (always null) for clients built before #112
     return {
         "id": p.id,
@@ -1354,7 +1496,7 @@ async def reset(session: AsyncSession, actor: User, *, scope: str, value: Any, r
     rs.counts = {"observations": int(n_obs or 0), "feedback": int(n_fb or 0), "suggestions": before_open}
     if scope == "person" and scope_value is not None:
         await _recompute_subjects(session, await _person_keys(session, int(scope_value)))
-    _forget()
+    await forget_fresh(session)
     await publish_event(
         session,
         "learning.reset",
@@ -1450,7 +1592,7 @@ async def undo_reset(
     rs.undone_at, rs.undone_by = now, actor.id
     if rs.scope_type == "person" and rs.scope_value is not None and str(rs.scope_value).isdigit():
         await _recompute_subjects(session, await _person_keys(session, int(rs.scope_value)))
-    _forget()
+    await forget_fresh(session)
     await publish_event(
         session,
         "learning.reset.undo",
@@ -1498,7 +1640,7 @@ async def purge_expired(session: AsyncSession, *, now: datetime | None = None) -
             after={"scope": rs.scope_type, "subject": rs.scope_value, "observations": n_obs, "feedback": n_fb},
         )
     if due:
-        _forget()
+        await forget_fresh(session)
     return totals
 
 
@@ -1535,7 +1677,7 @@ async def erase_person(session: AsyncSession, actor: User, *, instructor_id: int
         "priors": int(n_pr or 0),
         "snapshot_rows": int(n_snap),
     }
-    _forget()
+    await forget_fresh(session)
     await publish_event(
         session,
         "learning.erase",
@@ -1583,8 +1725,7 @@ async def refresh(session: AsyncSession, term_id: int | None = None) -> dict[str
     rep = await learning_extract.extract(session)
     out: dict[str, Any] = {"extract": rep.as_dict()}
     if term_id is not None:
-        out["priors"] = await recompute_priors(session, term_id)
-        _forget(term_id)
+        out["priors"] = await _recompute_fresh(session, term_id, await _fingerprint(session))
     return out
 
 

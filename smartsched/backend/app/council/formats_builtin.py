@@ -42,9 +42,12 @@ def _inspect(kind: str) -> object:
 
 def _render_xlsx(data: bytes, out: Rendered, lim: FormatLimits) -> None:
     try:
-        safe_files.inspect_zip(data, kind="workbook")
+        rep = safe_files.inspect_zip(data, kind="workbook")
     except safe_files.UnsafeFileError as exc:
         raise rd.RenderError(exc.message) from exc
+    if rep.sheets:
+        widest = max(rep.sheets.values(), key=lambda s: s.styled_cols)
+        rd.note_styled(out, widest.styled_cols, widest.cols)
     rd._xlsx(data, out)
 
 

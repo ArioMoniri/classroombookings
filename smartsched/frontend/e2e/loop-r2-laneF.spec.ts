@@ -131,7 +131,7 @@ test.beforeAll(async () => {
   if (!groups.length) groups = await api("POST", "/room-admin/groups/from-buildings");
   ctx.groupId = groups[0]!.id;
   const no = 100 + (Date.now() % 900);
-  const room = await api<{ id: number }>("POST", "/rooms", { code: `LF ${no}`, display_name: `LF ${no}`, capacity: 40 });
+  const room = await api<{ id: number }>("POST", "/rooms", { create_building: true, code: `LF ${no}`, display_name: `LF ${no}`, capacity: 40 });
   await api("PUT", `/room-admin/rooms/${room.id}`, { room_group_id: ctx.groupId, is_bookable: true });
   ctx.roomId = room.id;
   const dates = await api<{ today: string; dates: { date: string; weekday: number; open: boolean }[] }>("GET", "/bookings/dates");
@@ -297,7 +297,7 @@ test("3b. T-R2-32 F-11 S01: a missing role is said next to the field, read with 
 
 test("3c. T-R2-32 F-11 S05 + F-05 S00: 'T 1xx' is listed as 'T 1xx'; the same instructor again writes no audit row", async ({ page }) => {
   const no = 100 + ((Date.now() + 7) % 900);
-  const room = await api<{ id: number; code: string }>("POST", "/rooms", { code: `T ${no}`, display_name: `Test dersliği ${STAMP}`, capacity: 40 });
+  const room = await api<{ id: number; code: string }>("POST", "/rooms", { create_building: true, code: `T ${no}`, display_name: `Test dersliği ${STAMP}`, capacity: 40 });
   await login(page);
   await page.goto("/admin/rooms?tab=rooms");
   const title = page.getByTestId(`room-title-${room.code}`);

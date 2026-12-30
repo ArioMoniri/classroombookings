@@ -8,7 +8,7 @@ from datetime import date, timedelta
 import pytest
 from app.services.data_issues import TextContext, planner_text
 from app.solver import cpsat, datesearch
-from app.solver.build import CALENDAR_SECOND, Clock, make_solver, prepare
+from app.solver.build import Clock, make_solver, prepare, second
 from app.solver.cpsat import solve
 from app.solver.datewindow import solve_dates, to_calendar
 from app.solver.model import Assignment, Block, Constraint, Event, SolverInput
@@ -72,12 +72,18 @@ def test_a_period_is_searched_in_one_budget_and_repeats_itself() -> None:
     assert _key(again) == _key(res) and again.stats["clock_s"] == res.stats["clock_s"]
 
 
-def test_a_calendar_second_costs_more_than_a_deterministic_one() -> None:
+def test_one_worker_counts_wall_seconds_for_classes_and_calendars() -> None:
     plain = _inp([_exam(1)])
     cal, _axis = to_calendar(plain)
     assert cal.calendar and not plain.calendar
-    assert make_solver(plain, 8.0).parameters.max_deterministic_time == 8.0
-    assert make_solver(cal, 8.0).parameters.max_deterministic_time == 8.0 / CALENDAR_SECOND
+    classes = replace(plain, events=tuple(replace(e, kind="course", share_room=False) for e in plain.events))
+    for inp, factor, lp in ((classes, 10.0, 1), (plain, 5.0, 0), (cal, 4.0, 0)):
+        params = make_solver(inp, 8.0).parameters
+        assert second(inp) == factor
+        assert (params.max_deterministic_time, params.linearization_level) == (8.0 / factor, lp)
+    # several workers use the wall clock and CP-SAT's own mix of LP and no LP
+    many = make_solver(replace(plain, workers=8), 8.0).parameters
+    assert (many.max_time_in_seconds, many.linearization_level) == (8.0, 1)
 
     class Done:
         deterministic_time = 1.5
@@ -86,7 +92,7 @@ def test_a_calendar_second_costs_more_than_a_deterministic_one() -> None:
         def WallTime(self) -> float:  # noqa: N802 - CP-SAT's name
             return 0.1
 
-    for inp, spent in ((plain, 1.5), (cal, 1.5 * CALENDAR_SECOND)):
+    for inp, spent in ((classes, 15.0), (plain, 7.5), (cal, 6.0)):
         clock = Clock(inp)
         clock.charge(Done())
         assert (clock.elapsed(), clock.wall_stops) == (spent, 0)

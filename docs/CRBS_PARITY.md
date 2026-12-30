@@ -470,7 +470,7 @@ Rows not passing (13):
 * **UI column** — Playwright titles in `smartsched/frontend/e2e/bookings.spec.ts` / `calendar.spec.ts` /
   `admin-gaps.spec.ts` (present =
   `SPEC`; with `--playwright-json` the real results). The specs run against the real backend in pod CI `e2e-real`.
-* **Result** — PASS, FAIL, MISSING (no test and no declared gap, a stale test reference or a vanished UI title) or
+* **Result** — PASS, DIFF (the tests pass and assert a recorded deliberate difference from CRBS), FAIL, MISSING (no test and no declared gap, a stale test reference or a vanished UI title) or
   GAP (declared in the inventory with reason, owner and proposed fix). Exit 1 on FAIL / MISSING (`--strict`: GAP
   too). Pod CI gate: `smartsched/deploy/pod-ci/gates/parity.sh`.
 

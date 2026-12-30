@@ -244,12 +244,15 @@ def _rooms_fix(ctx: _Ctx, e: sm.Event, unlock: bool) -> dict[str, Any] | None:
 
 def _rule_relax_fixes(ctx: _Ctx, e: sm.Event, kinds: list[str]) -> list[dict[str, Any]]:
     from app.solver.constraints._common import select_events
+    from app.solver.constraints.room_reserved_for import outsiders
 
     out = []
     for c in ctx.din.inp.constraints:
         if c.id is None or not c.hard or c.kind not in kinds:
             continue
-        if e.id not in {x.id for x in select_events(ctx.din.inp, c.params)}:
+        inp = ctx.din.inp  # a reservation binds the classes it does not name
+        bound = outsiders(inp, c) if c.kind == "room_reserved_for" else select_events(inp, c.params)
+        if e.id not in {x.id for x in bound}:
             continue
         out.append(
             _fix(
@@ -420,6 +423,19 @@ def _from_diagnosis(ctx: _Ctx, d: sm.Diagnosis) -> dict[str, Any]:
                 f"{lab} için kurallardan sonra hiç derslik kalmadı ({why}).",
                 f"{lab} has no room left after the rules ({why}).",
             )
+            if "reserved" in (prm.get("excluded") or {}):
+                names = ", ".join(ctx.show(str(x.get("room"))) for x in prm.get("locked_rooms") or [])
+                message = (
+                    _t(
+                        f"{lab} {names} dersliğine kilitli ama bu derslik bir kuralla başka derslere ayrılmış.",
+                        f"{lab} is locked to {names}, but a rule reserves that room for other classes.",
+                    )
+                    if names
+                    else _t(
+                        f"{lab} için uygun dersliklerin hepsi kapalı ya da bir kuralla başka derslere ayrılmış.",
+                        f"Every suitable room for {lab} is closed or reserved for other classes by a rule.",
+                    )
+                )
             rf = _rooms_fix(ctx, e, unlock=e.locked is not None)
             if rf:
                 fixes.append(rf)
@@ -575,9 +591,10 @@ def _norm_params(p: dict[str, Any]) -> str:
 
 
 def _rule_items(ctx: _Ctx, rows: dict[int, ConstraintRow]) -> list[dict[str, Any]]:
-    from app.solver.constraints._common import is_targeted, select_events
+    from app.solver.constraints._common import is_targeted, rule_weeks, select_events
 
     inp = ctx.din.inp
+    weeks_of = {e.id: e.weeks for e in inp.events}
     items: list[dict[str, Any]] = []
     selected: dict[int, set[int]] = {}
     in_play = [c for c in inp.constraints if c.id is not None]
@@ -657,6 +674,10 @@ def _rule_items(ctx: _Ctx, rows: dict[int, ConstraintRow]) -> list[dict[str, Any
         for b in bans:
             pid, bid = int(p.id), int(b.id)  # type: ignore[arg-type]
             both = selected.get(pid, set()) & selected.get(bid, set())
+            limits = [w for w in (rule_weeks(p.params), rule_weeks(b.params)) if w]
+            if limits:  # week-limited rules clash only for a class that meets in a week both cover
+                common = frozenset.intersection(*limits)
+                both = {i for i in both if common & weeks_of[i]}
             p_rooms = {int(r) for r in p.params.get("room_ids") or []}
             b_rooms = {int(r) for r in b.params.get("room_ids") or []}
             if both and p_rooms and p_rooms <= b_rooms:
@@ -844,7 +865,7 @@ async def apply_fix(
     option: str,
     user: User,
     *,
-    expected_version: int | None = None,
+    expected_version: int | None,
     write_through: bool = False,
     confirm: bool = False,
 ) -> dict[str, Any]:
@@ -853,7 +874,9 @@ async def apply_fix(
     requests are not touched. ``write_through`` (with ``confirm``) writes class / exam edits into the term
     data instead (with an imported snapshot, so "revert" works); a planner's LOCK is never downgraded
     term-wide - unlocking always stays a draft override."""
-    if expected_version is not None and expected_version != draft.version:
+    if expected_version is None:  # a fix is chosen on one draft version; without it an older screen could overwrite
+        raise st.StudioError(428, "version (or If-Match) is required")
+    if expected_version != draft.version:
         raise st.StudioError(409, {"message": "the draft changed since the pre-check was run", "current": None})
     if write_through and not confirm:
         raise st.StudioError(428, "write_through changes the term's data for everyone: send confirm=true")

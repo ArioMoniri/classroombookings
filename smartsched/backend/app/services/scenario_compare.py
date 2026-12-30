@@ -10,7 +10,8 @@
 * per instructor (course runs): periods per week, idle gaps, teaching days, busiest day in A and in B
   (:mod:`app.services.utilisation`); exam runs: exams per day per named instructor;
 * per room: occupied room-periods and utilisation % in A and B, and the delta;
-* rule by rule: the soft penalty of every objective term in A and B (``stats.objective_breakdown``).
+* rule by rule: the soft penalty of every objective term in A and B (``stats.objective_breakdown``); both runs are
+  scored with A's weights when they kept their soft terms (:mod:`app.services.soft_compare`).
 
 Run A is the baseline ("before"), B the scenario ("after"); deltas are ``B - A``.
 """
@@ -31,6 +32,7 @@ from app.importers import normalize as n
 from app.models import Assignment, ExamRequest, Instructor, Room, ScheduleRun, Term
 from app.services import moderation as mod
 from app.services import utilisation as util
+from app.services.soft_compare import rescored
 
 #: statuses a comparison accepts (an INFEASIBLE run is compared by its scores and whatever it placed)
 COMPARABLE = frozenset({"OPTIMAL", "FEASIBLE", "FEASIBLE_PARTIAL", "INFEASIBLE"})
@@ -81,7 +83,7 @@ METRIC_LABEL = {
     "gaps_per_week_total": ("Eğitmen boşlukları (haftalık)", "Instructor gaps (per week)"),
     "instructors_with_gaps": ("Boşluğu olan eğitmen", "Instructors with gaps"),
     "periods_per_week_max": ("En yüksek haftalık yük", "Highest weekly load"),
-    "utilisation_pct": ("Oda doluluğu %", "Room utilisation %"),
+    "utilisation_pct": ("Derslik doluluğu %", "Room utilisation %"),
 }
 
 
@@ -519,6 +521,10 @@ async def compare(session: AsyncSession, a_id: int, b_id: int, week: int | None 
     placed_b, unplaced_b = _placed_counts(b, pl_b, total)
     br_a = dict((a.stats or {}).get("objective_breakdown") or {})
     br_b = dict((b.stats or {}).get("objective_breakdown") or {})
+    soft_a, soft_b = a.soft_score, b.soft_score
+    same_scale = rescored(a, b)
+    if same_scale is not None:  # both timetables scored with A's weights, without the cost of leaving a base
+        (soft_a, br_a), (soft_b, br_b) = same_scale
     rules = []
     for name in sorted(set(br_a) | set(br_b)):
         va, vb = int(br_a.get(name) or 0), int(br_b.get(name) or 0)
@@ -540,7 +546,7 @@ async def compare(session: AsyncSession, a_id: int, b_id: int, week: int | None 
     both = bool(tot_a["occupied"]) == bool(tot_b["occupied"]) and (not scope_differs or bool(common))
     metrics = [
         _metric("hard_score", a.hard_score, b.hard_score),
-        _metric("soft_score", a.soft_score, b.soft_score),
+        _metric("soft_score", soft_a, soft_b),
         _metric("placed", placed_a, placed_b),
         _metric("unplaced", unplaced_a, unplaced_b),
         _metric("diagnoses_errors", sum(errs_a.values()), sum(errs_b.values())),
@@ -561,14 +567,17 @@ async def compare(session: AsyncSession, a_id: int, b_id: int, week: int | None 
                     {"placed": placed_b, "unplaced": unplaced_b}.get(m["key"]),
                 )
     c = classes["counts"]
-    soft_d = (b.soft_score or 0) - (a.soft_score or 0)
+    soft_d = (soft_b or 0) - (soft_a or 0)
+    other_scale = (soft_a, soft_b) != (a.soft_score, b.soft_score)
     headline = _t(
         f"#{b.id}, #{a.id} ile karşılaştırıldı: {c['moved']} {'sınav' if exam else 'ders'} taşındı, "
         f"{c['only_in_b']} yalnız B'de, {c['only_in_a']} yalnız A'da yerleşti; "
-        f"sert {a.hard_score}→{b.hard_score}, yumuşak {a.soft_score}→{b.soft_score} ({soft_d:+d})",
+        f"sert {a.hard_score}→{b.hard_score}, yumuşak {soft_a}→{soft_b} ({soft_d:+d})"
+        + (", ikisi de A'nın ağırlıklarıyla" if other_scale else ""),
         f"#{b.id} against #{a.id}: {c['moved']} {'exam(s)' if exam else 'class(es)'} moved, "
         f"{c['only_in_b']} placed only in B, {c['only_in_a']} only in A; "
-        f"hard {a.hard_score}→{b.hard_score}, soft {a.soft_score}→{b.soft_score} ({soft_d:+d})",
+        f"hard {a.hard_score}→{b.hard_score}, soft {soft_a}→{soft_b} ({soft_d:+d})"
+        + (", both with A's weights" if other_scale else ""),
     )
     scope_info = {
         "a_weeks": weeks_a,

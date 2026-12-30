@@ -175,6 +175,7 @@ _r(
     r"no Anthropic API key configured: deterministic path only \(heuristic mapping \+ importers\)",
     "Yapay zekâ anahtarı tanımlı değil; yalnız kural tabanlı okuma",
 )
+_r(r"(?P<n>\d+) columns are formatted, (?P<m>\d+) are used", "{n} biçimli sütun, {m} kullanılan")
 _r(
     r"sheet '(?P<s>.*)' is hidden in the workbook; it was read anyway",
     "'{s}' sayfası çalışma kitabında gizli; yine de okundu",
@@ -367,7 +368,9 @@ def localize_item(item: dict[str, Any], lang: str | None) -> dict[str, Any]:
     """A review item with its title (and an issue's severity) for ``lang``; the English stays in ``title_en``."""
     if (lang or "").lower()[:2] != "tr":
         return item
-    title_tr = item.get("title_tr") if item.get("kind") == "person_merge" else None  # the matcher's own Turkish
+    title_tr = (
+        item.get("title_tr") if item.get("kind") in ("person_merge", "class_match") else None
+    )  # their own Turkish
     out = {**item, "title_en": item.get("title"), "title": title_tr or localize(item.get("title"), lang)}
     if isinstance(item.get("severity"), str):
         out["severity_label"] = SEVERITY_TR.get(item["severity"], item["severity"])

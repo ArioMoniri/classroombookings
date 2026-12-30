@@ -134,7 +134,7 @@ async def test_minor14_room_photo_checks_bytes_and_size(client, monkeypatch):
     from app.api.v1 import rooms as rooms_api
 
     h = await login(client)
-    r = await client.post("/api/v1/rooms", json={"code": "A 101", "capacity": 58}, headers=h)
+    r = await client.post("/api/v1/rooms", json={"code": "A 101", "capacity": 58, "create_building": True}, headers=h)
     assert r.status_code in (200, 201), r.text
     rid = r.json()["id"]
     url = f"/api/v1/rooms/{rid}/photo"

@@ -2,7 +2,7 @@
 /**
  * Reject an approval request (owner requirement 2026-10-15: the admin "puts reasons why they didn't"; F-01 S08).
  *
- * - A required reason code (radio rows ≥ 44 px: Oda uygun değil / Kapasite yetersiz / Rezervasyon kurallarına
+ * - A required reason code (radio rows ≥ 44 px: Derslik uygun değil / Kapasite yetersiz / Rezervasyon kurallarına
  *   uygun değil / Diğer; backend `REASON_CODES`) and a required written reason ("Gerekçe", spaces and NBSP count
  *   as blank) with a character counter. Nothing is sent until both are there: the confirm is `aria-disabled`, and
  *   pressing it anyway shows the Turkish / English message next to the field that is missing (not only an outline).

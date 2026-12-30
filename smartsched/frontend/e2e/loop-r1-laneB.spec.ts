@@ -91,7 +91,7 @@ test.beforeAll(async () => {
   if (!groups.length) groups = await api("POST", "/room-admin/groups/from-buildings");
   ctx.groupId = groups[0]!.id;
   const no = 100 + (Date.now() % 900);
-  const room = await api<{ id: number; display_name: string }>("POST", "/rooms", { code: `LB ${no}`, display_name: `LB ${no}`, capacity: 60 });
+  const room = await api<{ id: number; display_name: string }>("POST", "/rooms", { create_building: true, code: `LB ${no}`, display_name: `LB ${no}`, capacity: 60 });
   await api("PUT", `/room-admin/rooms/${room.id}`, { room_group_id: ctx.groupId, is_bookable: true });
   ctx.room = { id: room.id, name: room.display_name };
   await api("POST", "/users", { username: TEACHER.username, email: TEACHER.email, firstname: TEACHER.first, lastname: TEACHER.last, role: "TEACHER", password: TEACHER.password });

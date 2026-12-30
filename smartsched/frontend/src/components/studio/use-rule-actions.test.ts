@@ -5,7 +5,7 @@ import { api } from "@/lib/api/endpoints";
 import { useRuleActions } from "./use-rule-actions";
 
 const studio = vi.hoisted(() => ({ record: vi.fn(), refresh: vi.fn() }));
-vi.mock("./studio-context", () => ({ useStudio: () => ({ termId: 1, local: {}, dispatch: vi.fn(), refresh: studio.refresh, store: { getState: () => ({ record: studio.record }) } }) }));
+vi.mock("./studio-context", () => ({ useStudio: () => ({ termId: 1, local: {}, dispatch: vi.fn(), refresh: studio.refresh, record: studio.record, store: {} }) }));
 vi.mock("@/lib/i18n/provider", () => ({ useI18n: () => ({ t: (k: string) => k }) }));
 
 afterEach(() => vi.restoreAllMocks());

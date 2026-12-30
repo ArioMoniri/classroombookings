@@ -15,7 +15,7 @@ A step counts only if the whole timetable still keeps every hard rule and its to
 placed), checked by :func:`app.solver.scoring.evaluate`; never assumed.
 
 **One budget.**  Every phase is charged to one :class:`app.solver.build.Clock`.  With one worker the clock counts
-deterministic time, turned into seconds with fixed factors measured on these models (``build.CALENDAR_SECOND`` and
+deterministic time, turned into seconds with fixed factors measured on these models (``build.second`` and
 ``STEP_*`` for the Python work), so the run ends in about ``time_limit_s`` of wall time and stays reproducible.
 """
 

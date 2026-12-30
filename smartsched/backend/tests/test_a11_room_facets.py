@@ -1,6 +1,6 @@
 """Persona test 2026-10-15 A-11 (docs/testing/2026-10-15-persona-academician.md): ``GET /rooms/facets`` returned
 ``[]`` for teacher and admin although PC labs exist (the room tags of an import were never turned into typed
-features, P10), and typing "PC" in find-a-room listed the PC labs with "PC özellikli oda; istenmedi, sona alındı".
+features, P10), and typing "PC" in find-a-room listed the PC labs with "PC özellikli derslik; istenmedi, sona alındı".
 
 The solver tags on rooms now show up as yes/no features with Turkish names (created on first use, attributed to the
 system), and a text that names a tag ("PC", "bilgisayar lab") counts as asking for it.
@@ -44,7 +44,7 @@ async def test_room_tags_are_facets_for_everyone(env):  # noqa: F811
         assert pc["counts"]["true"] == await _bookable_pc_rooms()
         assert any(f["solver_tag"] == "TIP" for f in r.json())
     async with dbmod.get_session_factory()() as s:
-        made = list((await s.execute(select(AuditEvent).where(AuditEvent.action == "room_field.create"))).scalars())
+        made = list((await s.execute(select(AuditEvent).where(AuditEvent.action == "room_feature.create"))).scalars())
     assert made and all(e.actor_type == "system" for e in made)  # not the teacher who happened to look
 
 
