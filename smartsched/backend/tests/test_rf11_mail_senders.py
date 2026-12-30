@@ -385,7 +385,7 @@ async def test_calendar_consent_mail_on_grant_and_withdraw(env, monkeypatch):  #
     assert len(_sent("hatice.ozturk@uni.edu.tr")) == 2
     # a legal notice (emails.md §8): the "kapatılamaz" footer, no preferences link
     assert "Bu e-posta yasal bir bildirimdir (KVKK); kapatılamaz." in _plain(_sent("hatice.ozturk@uni.edu.tr")[0])
-    assert "profile?tab=notifications" not in _plain(_sent("hatice.ozturk@uni.edu.tr")[0])
+    assert "profile#notifications" not in _plain(_sent("hatice.ozturk@uni.edu.tr")[0])
     # another purpose sends nothing; it is mandatory: no opt-out, and it goes with every e-mail switched off
     assert (await c.post("/api/v1/me/consents/photo", headers=teacher)).status_code == 200
     oid, ozge = await env.user("ozge.ince@uni.edu.tr")
