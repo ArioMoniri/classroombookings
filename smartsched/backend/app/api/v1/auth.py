@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from functools import cache
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -143,8 +144,11 @@ async def logout(user: CurrentUser, db: DB) -> Response:
 
 
 @router.get("/me", response_model=UserOut)
-async def me(user: CurrentUser, access: CurrentAccess) -> UserOut:
+async def me(request: Request, user: CurrentUser, access: CurrentAccess) -> UserOut:
     out = UserOut.model_validate(user)
+    ends = request.state.token_payload.get("exp")
+    if isinstance(ends, int | float):
+        out.session_ends_in = max(0, int(ends - time.time()))
     out.permissions = sorted(access.perms)
     if out.role_id is None and access.role is not None:
         out.role_id = access.role.id

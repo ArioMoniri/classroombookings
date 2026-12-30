@@ -16,6 +16,7 @@ import { z } from "zod";
 import * as adapt from "./adapters";
 import { API_PREFIX, HttpError, request } from "./client";
 import { responseSchemas } from "./endpoints";
+import { noteSessionEnd } from "../session-end";
 import { ImportJob, type ImportKind, type Term } from "./schemas";
 
 /* ------------------------------------------------------------------------------------------- search */
@@ -350,8 +351,15 @@ export const MeFull = z
   .passthrough();
 export type MeFull = z.infer<typeof MeFull>;
 
+/** The seconds this session has left go to `lib/session-end` (#303), not into the data every screen renders from. */
+async function fetchMeFull(): Promise<MeFull> {
+  const { session_ends_in, ...me } = await request("/auth/me", { schema: MeFull, silent: true });
+  noteSessionEnd(typeof session_ends_in === "number" ? session_ends_in : null);
+  return me as MeFull;
+}
+
 export function useMeFull() {
-  return useQuery({ queryKey: ["me", "full"], queryFn: () => request("/auth/me", { schema: MeFull, silent: true }), staleTime: 60_000, retry: false });
+  return useQuery({ queryKey: ["me", "full"], queryFn: fetchMeFull, staleTime: 60_000, retry: false });
 }
 
 /** `true` when the user holds any of `perm` (no permission list yet → planning pages stay visible while loading). */
