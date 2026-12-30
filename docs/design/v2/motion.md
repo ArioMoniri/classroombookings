@@ -588,6 +588,11 @@ the blur of a box that moves is worked out again on every frame.
 The step is a transition with a delay and no length on `--mat-*` (`allow-discrete`). On `backdrop-filter` itself the delay waits as
 `blur(0px)`, which costs as much as a real blur. A browser without `allow-discrete` shows the glass from the second frame, as before.
 
+Measured on the production build without a GPU, old and new CSS alternating on one page (12 openings each, host load 11 to 14, median,
+frames missed between `transitionrun` and `transitionend`): dialog 13 → 8 and 12.2 → 7.4 ms of drawing per frame, side sheet 18 → 12 and
+19.8 → 13.1 ms. Counting from the click instead says little: mounting the form is one long task before anything moves. With a 4×
+slower CPU: side sheet 47 → 35 (load 27), dialog 15 → 15 (load 12, no gain in frames, drawing 12.3 → 6.8 ms).
+
 ## 4. Key flows end to end
 
 **Generate (Studio → island → report)**
