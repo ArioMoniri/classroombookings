@@ -86,6 +86,7 @@ function Editor({ data, canEdit, error, setError, refocus }: { data: AdminData; 
         <p className="type-callout text-label-1" data-testid="helper-admin-effective">
           {t("helper.admin.effective", { text: pickText(data.effective.message, locale) })}
           {data.effective.reason === "not_routed" ? <span className="block type-footnote text-label-2">{t("helper.admin.routeHint")}</span> : null}
+          {data.effective.reason === "provider_unusable" ? <span className="block type-footnote text-label-2">{t("helper.admin.providerHint")}</span> : null}
         </p>
       ) : null}
       <Card variant="glass" className="gap-3 px-4">
