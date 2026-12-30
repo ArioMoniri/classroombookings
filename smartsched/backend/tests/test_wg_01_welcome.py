@@ -116,7 +116,13 @@ async def test_wg_01_new_linked_teacher_is_academician_and_gets_the_sheet(env, c
     body = await get(env, h)
     assert body["audiences"] == ["academician"] and body["primary"] == "academician"
     assert body["show"] == {"kind": "sheet", "key": "sheet", "audiences": ["academician"], "updated": False}
-    assert [c["key"] for c in body["sheet"]["cards"]] == ["quick_reserve", "my_requests", "my_bookings", "calendar"]
+    assert [c["key"] for c in body["sheet"]["cards"]] == [
+        "my_classes",
+        "quick_reserve",
+        "my_requests",
+        "my_bookings",
+        "calendar",
+    ]
     assert body["sheet"]["cards"][0]["href"] == "/reserve"
     assert body["name"] == "Ayşe"
     assert [s["anchor"] for s in body["tour"]["steps"]][:2] == ["nav-reserve", "reserve-when"]

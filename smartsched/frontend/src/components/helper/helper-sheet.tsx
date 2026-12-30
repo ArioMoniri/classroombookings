@@ -25,6 +25,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { AiNotice } from "@/components/admin/ai/ai-kit";
 import { AiUsageBanner } from "@/components/admin/ai/my-ai-usage";
 import { Alert } from "@/components/ui/alert";
+import { landOnHref } from "@/components/common/hash-landing";
 import { PromptComposer } from "@/components/ui/beautifului/prompt-composer";
 import { Button, IconButton } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -81,6 +82,7 @@ function useCardHostValue(desktop: boolean): CardHost {
       go: (href) => {
         if (!desktop) useHelperStore.getState().closeSheet();
         router.push(href);
+        landOnHref(href);
       },
       showMe: (featureId) => {
         const st = useHelperStore.getState();
@@ -218,6 +220,8 @@ function SheetBody({ titleId, desktop, onClose }: { titleId: string; desktop: bo
 
   return (
     <CardHostContext.Provider value={host}>
+      {/* #272: a file dropped anywhere on the sheet is taken: on the title, an example, the log or the field */}
+      <SheetDropZone onFiles={attach}>
       {/* HB-23d DS-08: at 200 % text the row wraps instead of pushing ✕ / ⋯ off the sheet */}
       <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 px-2 py-1 edge-hairline-b [&>:not(h2)]:relative [&>:not(h2)]:z-20 [&>button]:shrink-0">
         {!desktop ? <IconButton label={t("helper.close")} onClick={onClose} data-testid="helper-close" className="size-11"><X aria-hidden /></IconButton> : null}
@@ -240,6 +244,7 @@ function SheetBody({ titleId, desktop, onClose }: { titleId: string; desktop: bo
               onClick={() => {
                 if (!desktop) onClose();
                 router.push("/profile#helper");
+                landOnHref("/profile#helper");
               }}
             >
               {t("helper.memory.title")}
@@ -271,9 +276,9 @@ function SheetBody({ titleId, desktop, onClose }: { titleId: string; desktop: bo
         </div>
       ) : null}
       {starterPicker.input}
-      <SheetDropZone onFiles={attach} className="min-h-[min(20rem,55dvh)]">
+      <div className="flex min-h-[min(20rem,55dvh)] flex-1 flex-col">
         <Log busy={turn.busy} desktop={desktop} />
-      </SheetDropZone>
+      </div>
       <footer className="flex shrink-0 flex-col gap-2 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] edge-hairline-t">
         {turn.error ? (
           <Alert
@@ -324,6 +329,7 @@ function SheetBody({ titleId, desktop, onClose }: { titleId: string; desktop: bo
         ) : null}
         {mode.ai ? <AiNotice feature="helper" /> : null}
       </footer>
+      </SheetDropZone>
     </CardHostContext.Provider>
   );
 }

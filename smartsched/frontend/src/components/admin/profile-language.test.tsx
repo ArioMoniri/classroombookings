@@ -99,6 +99,14 @@ describe("profile language: Turkish and English only", () => {
     expect(state.put.mock.calls[0]![0]).toMatchObject({ language: "tr" });
   });
 
+  it("#264: an account without a stored language saves the one the form shows", async () => {
+    state.profile.language = null;
+    renderProfile();
+    await userEvent.click(screen.getByTestId("profile-save"));
+    await waitFor(() => expect(state.put).toHaveBeenCalledTimes(1));
+    expect(state.put.mock.calls[0]![0]).toMatchObject({ language: (screen.getByTestId("profile-language") as HTMLSelectElement).value });
+  });
+
   // T-R1-37 (round-1 R1-A-30): the "saved" toast is in the language just chosen, not the previous one
   it("says Saved after switching to English and Kaydedildi after switching back", async () => {
     state.profile.language = "tr";

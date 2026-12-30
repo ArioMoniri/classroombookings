@@ -99,7 +99,8 @@ Licences: these are pattern references only. No Mobbin or vendor assets are copi
     "Turu başlat" (44 px). On the last page, "İleri" becomes "Başlayalım".
   - Swiping pages is optional. The buttons and dots carry the same state.
 - Cards are **informational buttons**: activating a card closes the sheet (state `completed`) and opens that part.
-  "Hızlı rezervasyon" opens `/reserve`. On the last page or after "Başlayalım", focus goes to the page's `h1`.
+  "Hızlı rezervasyon" opens `/reserve`. A card that names a section ("Takvimime ekle" → `/profile#calendar`) puts the
+  focus on that section's heading and keeps it in view while the page loads. On the last page or after "Başlayalım", focus goes to the page's `h1`.
 - **Closing:**
   - "Sonra", ✕, Esc or dragging the sheet down snoozes it (`snoozed`, shown again at the first sign-in 3 days or more
     later, at most twice).
@@ -119,6 +120,8 @@ Licences: these are pattern references only. No Mobbin or vendor assets are copi
 - **Spotlight:** one scrim layer (`--overlay`, no backdrop-filter) with a hole, plus **one** ring element (3 px
   `--focus`, radius = target radius + 4 px) that moves between targets. The target stays operable only on steps
   marked `interactive` (e.g. "Bir saat seçin"). Otherwise clicks on the hole advance nothing and do nothing.
+- **Phone, a page inside "Diğer":** the ring is on that tab and the step first says "{sayfa} sayfası Diğer sekmesinin
+  içindedir."
 - **Escape** = "Turu bitir": state `dismissed_at_step`, and a toast "Tur kapatıldı. Yardım › Turu yeniden başlat ile
   dönebilirsiniz." Focus returns to the step's target if it is focusable, otherwise to the page's `h1`.
 - **Last step:** "Bitir" sets state `completed`. The toast reads "Tur bitti. Başlarken listesi kenar çubuğunda." (on
@@ -214,12 +217,13 @@ the person's first name or initials.
 |---|---|---|
 | Title | SmartSched'e hoş geldiniz, {ad} | Welcome to SmartSched, {name} |
 | Lead | Derslerinizi görün, boş bir salonu üç dokunuşta ayırın, takviminize ekleyin. | See your classes, book a free room in three taps, add them to your calendar. |
-| Card 1 | **Hızlı rezervasyon.** Sıradaki boş saat hazır gelir: salonu seçin, Rezerve et. | **Quick reserve.** The next free slot is preselected: pick a room, tap Reserve. |
-| Card 2 | **Taleplerim.** Ders planlama talepleriniz ve onay durumları tek yerde. | **My requests.** Your class planning requests and their approval status in one place. |
-| Card 3 | **Rezervasyonlarım.** Rezervasyonlarınızı görün, iptal edin ya da talebi geri çekin. | **My bookings.** See your bookings, cancel them or withdraw a request. |
-| Card 4 | **Takvimime ekle.** Derslerinizi Google, Outlook ya da Apple takviminize ekleyin. | **Add to my calendar.** Add your classes to Google, Outlook or Apple Calendar. |
+| Card 1 | **Derslerim.** Yayımlanan çizelgedeki dersleriniz ve derslikleri, haftaya göre. Boş dersliği de oradan ayırabilirsiniz. | **My classes.** Your classes in the published timetable and their rooms, week by week. You can reserve a free room from there. |
+| Card 2 | **Hızlı rezervasyon.** Sıradaki boş saat hazır gelir: salonu seçin, Rezerve et. | **Quick reserve.** The next free slot is preselected: pick a room, tap Reserve. |
+| Card 3 | **Taleplerim.** Ders planlama talepleriniz ve onay durumları tek yerde. | **My requests.** Your class planning requests and their approval status in one place. |
+| Card 4 | **Rezervasyonlarım.** Rezervasyonlarınızı görün, iptal edin ya da talebi geri çekin. | **My bookings.** See your bookings, cancel them or withdraw a request. |
+| Card 5 | **Takvimime ekle.** Derslerinizi Google, Outlook ya da Apple takviminize ekleyin. | **Add to my calendar.** Add your classes to Google, Outlook or Apple Calendar. |
 | Tour (5) | 1 `nav-reserve` "Hızlı rezervasyon: Boş bir salonu buradan üç dokunuşta ayırırsınız." · 2 `reserve-when` (route `/reserve`, interactive) "Önce zamanı seçin: Gün ve ders saati hazır seçili gelir; başka bir saate dokunabilirsiniz." · 3 `nav-my-bookings` "Rezervasyonlarım: Yaptığınız ve onay bekleyen rezervasyonlar burada." · 4 `nav-my-requests` "Taleplerim: Gelecek dönem için ders saati ve salon taleplerinizi buradan gönderir, onay durumlarını izlersiniz." · 5 `user-menu` "Profil ve yardım: Takvim, bildirimler ve bu tur her zaman burada." | 1 "Quick reserve: book a free room here in three taps." · 2 "Pick the time first: the day and slot come preselected; tap another slot if you like." · 3 "My bookings: your bookings and those waiting for approval." · 4 "My requests: send next term's slot and room requests here and follow their approval." · 5 "Profile and help: calendar, notifications and this tour are always here." |
-| Checklist | `profile` Profilinizi tamamlayın (Bölüm ve dil) · `first_booking` İlk rezervasyonunuzu yapın · `channel` Bildirim kanalı seçin · `calendar` Derslerinizi takviminize ekleyin · `requests_seen` Taleplerim sayfasına göz atın | Complete your profile · Make your first booking · Choose a notification channel · Add your classes to your calendar · Have a look at My requests |
+| Checklist | `profile` Profilinizi tamamlayın (Ad ve dil) · `first_booking` İlk rezervasyonunuzu yapın · `channel` Bildirim kanalı seçin · `calendar` Derslerinizi takviminize ekleyin · `requests_seen` Taleplerim sayfasına göz atın | Complete your profile · Make your first booking · Choose a notification channel · Add your classes to your calendar · Have a look at My requests |
 
 ### 5.2 Staff: `staff`
 
@@ -346,7 +350,8 @@ and per-step state need columns.
 | GET | `/api/v1/welcome/stats?days=30` | same | Per audience `{shown, tour_completed_pct, checklist_80_pct, dismissed_pct, median_days_to_first_booking}`; `null` + `"small_group": true` under `min_cohort` |
 
 **Checklist signals (server):**
-- `profile`: department and language set.
+- `profile`: name and language set, the two things a person can change under Profil (the department is set by an
+  administrator, so it is never asked for here).
 - `first_booking`: the user has a booking.
 - `channel`: a linked channel or an explicit e-mail preference.
 - `calendar`: a calendar subscription or connection (CAL-03 tables). Before CAL lands, `mine.ics` token use counts.

@@ -73,9 +73,21 @@ async def test_wg_02_profile_channel_and_calendar_come_from_rows(env, clock):  #
         await s.execute(update(User).where(User.id == uid).values(department_id=None, language="tr"))
         await s.commit()
     items = _items(await get(env, h))
-    assert items["profile"] is False  # no department yet
+    # #264: the department is the administrator's to set, so it is not asked for; name and language are the person's
+    assert items["profile"] is True
     assert items["channel"] is True  # an explicit e-mail preference (the stored settings row) counts
     assert items["calendar"] is False
+
+
+async def test_wg_02_profile_ticks_from_what_the_profile_page_can_save(env, clock):  # type: ignore[no-untyped-def]  # noqa: F811
+    uid, h = await academician(env)
+    async with dbmod.get_session_factory()() as s:
+        await s.execute(update(User).where(User.id == uid).values(department_id=None, language=None))
+        await s.commit()
+    assert _items(await get(env, h))["profile"] is False
+    r = await env.client.put("/api/v1/auth/profile", json={"language": "tr"}, headers=h)
+    assert r.status_code == 200, r.text
+    assert _items(await get(env, h))["profile"] is True
 
 
 async def test_wg_02_staff_never_gets_admin_hints(env, clock):  # type: ignore[no-untyped-def]  # noqa: F811

@@ -151,6 +151,7 @@ def audience_hash(auds: Iterable[str]) -> str:
 #: sheet cards (key, href) in order
 CARDS: dict[str, tuple[tuple[str, str], ...]] = {
     "academician": (
+        ("my_classes", "/my-classes"),  # #268: the page a teacher opens most
         ("quick_reserve", "/reserve"),
         ("my_requests", "/moderation/me"),
         ("my_bookings", "/my-bookings"),
@@ -446,7 +447,9 @@ def signals(user: User, facts: Mapping[str, bool], st: Settings) -> dict[str, bo
     channel = facts["channel_linked"] or st.get(f"user.{user.id}.notification_prefs") is not None
     calendar = facts["feed_token"] or facts["calendar_connection"]
     return {
-        "profile": user.department_id is not None and bool(user.language),
+        # #264: only what /profile lets the person change; the department is the administrator's to set
+        "profile": any(x and x.strip() for x in (user.full_name, user.firstname, user.lastname))
+        and bool(user.language),
         "first_booking": facts["booking"],
         "channel": channel,
         "approver_channel": channel,
