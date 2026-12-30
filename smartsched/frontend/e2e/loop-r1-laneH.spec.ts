@@ -98,7 +98,7 @@ test("T-R1-46 · the nursing chip opens the pre-filled template without an AI ke
   test.skip(!(await noKey()), "the stack has an Anthropic key: the chip then fills the composer (F-09 S03 AI path)");
   const errors = trackErrors(page);
   await login(page);
-  await page.goto("/generate");
+  await page.goto("/generate?step=scope"); // the studio opens where this person left it (L2519)
   await page.getByTestId("scope-step").waitFor();
   await page.locator("#scope-term").selectOption(String(ctx.bahar.id));
   await page.getByTestId("rail-step-rules").click();
@@ -137,7 +137,7 @@ test("T-R1-47 · switching the term never shows 0 derslikte; Güz reads 14 hafta
   // planning list); the skip stays as the fallback for a Bahar-only backend
   test.skip(!ctx.hasGuz, "no 2026-GUZ term on this backend (stack.sh up and e2e-backend-entry.sh import it)");
   await login(page);
-  await page.goto("/generate");
+  await page.goto("/generate?step=scope"); // the studio opens where this person left it (L2519)
   await page.getByTestId("scope-step").waitFor();
   const sel = page.locator("#scope-term");
   await sel.selectOption(String(ctx.bahar.id));

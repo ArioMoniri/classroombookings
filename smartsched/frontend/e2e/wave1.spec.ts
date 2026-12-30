@@ -251,8 +251,9 @@ test("wave1 2. find a room: ⌘K, Wednesday 10:10–12:30 for 90 ranked like the
   await sheet.getByTestId("book-submit").click();
   await expect(sheet).toBeHidden();
   await expect(view.getByTestId(`fr-room-${pick.code}`)).toHaveCount(0);
-  const mine = await api<{ room_name: string; date: string }[]>("GET", `/bookings/mine?from=${WEDNESDAY}&to=${WEDNESDAY}`, undefined, ctx.teacherToken);
-  expect(mine.some((b) => b.date === WEDNESDAY)).toBe(true);
+  // with its state: a request that waits for approval would not be the "book" the search promised
+  const mine = await api<{ date: string; status: string }[]>("GET", `/bookings/mine?from=${WEDNESDAY}&to=${WEDNESDAY}&status=ALL`, undefined, ctx.teacherToken);
+  expect(mine.map((b) => `${b.date} ${b.status}`)).toContain(`${WEDNESDAY} BOOKED`);
 
   // the search is remembered and re-runs in one click
   await page.reload();

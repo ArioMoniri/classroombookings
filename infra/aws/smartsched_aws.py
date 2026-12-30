@@ -1106,7 +1106,11 @@ if not steps:
 BUDGET = 11500  # characters of this whole block (SSM keeps ~24 000 of the diagnostics)
 used = 0
 # part 1: every failed gate gets its share first (titles + summary, then the failure details / the log tail)
-gate_cap = max(1200, (BUDGET * 2 // 3) // max(1, len(steps)))
+# (the watchdog never blocks and says little; a page outline without its texts says less than an error, so the
+# outlines only get what is left)
+WATCHDOG_CAP = 600
+real = [s for s in steps if s[0] != "watchdog"]
+gate_cap = max(1200, (BUDGET - WATCHDOG_CAP * (len(steps) - len(real))) // max(1, len(real)))
 TITLE = re.compile("^\\s+(✘|x)\\s+\\d+ ")
 SUMMARY = re.compile(r"^\s+\d+ (failed|flaky|passed|skipped|did not run|interrupted)\b")
 HEADER = re.compile(r"^\s+\d+\) \[")
@@ -1128,7 +1132,8 @@ def e2e_lines(lines):
                 if DETAIL.search(nxt):
                     details.append("      " + nxt.strip())
                     shown += 1
-    return (picked + details)[:tail] if (picked or details) else lines[-tail:]
+    # (25 lines, the size of other gates' log tail, ended after the third of six failures: run #274)
+    return (picked + details)[:80] if (picked or details) else lines[-tail:]
 
 
 # pytest and vitest: the names of the failed tests and the totals come first. The end of a pytest log is its list of the
@@ -1194,6 +1199,7 @@ art = os.path.join(state, "logs", str(run[0]), "artifacts")
 
 
 for name, st, code, log_path in steps:
+    cap = WATCHDOG_CAP if name == "watchdog" else gate_cap
     head = f"==== {name}: {st} (exit {code}) {log_path}"
     print(head)
     used += len(head) + 1
@@ -1223,8 +1229,8 @@ for name, st, code, log_path in steps:
     spent = 0
     for line in chosen:
         line = line[:240]
-        if spent + len(line) + 1 > gate_cap:
-            print(f"... ({name}: cut at {gate_cap} chars)")
+        if spent + len(line) + 1 > cap:
+            print(f"... ({name}: cut at {cap} chars)")
             break
         print(line)
         spent += len(line) + 1

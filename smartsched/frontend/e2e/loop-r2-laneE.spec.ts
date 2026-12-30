@@ -208,7 +208,7 @@ test("T-R2-26 · /dashboard has no odometer digit strip in main.innerText at 144
 test("T-R2-27 · the Studio rail and sentence agree on Güz's 14 weeks, also right after the term switch", async ({ page }) => {
   test.skip(!ctx.guz, "no 2026-GUZ term on this backend");
   await login(page);
-  await page.goto("/generate");
+  await page.goto("/generate?step=scope"); // the studio opens where this person left it (L2519)
   await page.getByTestId("scope-step").waitFor();
   const sel = page.locator("#scope-term");
   await sel.selectOption(String(ctx.bahar.id));
@@ -252,7 +252,7 @@ test("T-R2-27 · the compare refusal names the reason and each run's horizon", a
 
 test("T-R2-30 · the pin template marks 'sığmaz' for B 201 with ING 302 and offers the admin reason", async ({ page }) => {
   await login(page);
-  await page.goto("/generate");
+  await page.goto("/generate?step=scope"); // the studio opens where this person left it (L2519)
   await page.getByTestId("scope-step").waitFor();
   await page.locator("#scope-term").selectOption(String(ctx.bahar.id));
   await page.getByTestId("rail-step-rules").click();
@@ -435,11 +435,11 @@ test("T-R2-28 · /classes on the phone is M-02 clean; at 1440 the second Tab rea
 test("T-R2-29 · Studio steps 2–3 and the solver tab on the phone: M-02 clean, 16 px inputs, real default weights under Ağırlık", async ({ browser }) => {
   const phoneCtx = await browser.newContext(PHONE);
   const phone = await phoneCtx.newPage();
-  // the term's draft was left on another step: choosing the term here must not carry the person there
+  // the term's draft was left on another step: an address that names the step wins, also after choosing the term
   const left = await call<{ version: number }>("GET", `/terms/${ctx.bahar.id}/studio?kind=COURSE`);
   expect((await call("PUT", `/terms/${ctx.bahar.id}/studio`, { version: left.body.version, kind: "COURSE", last_step: "rules" })).status).toBe(200);
   await login(phone);
-  await phone.goto("/generate");
+  await phone.goto("/generate?step=scope");
   await phone.getByTestId("scope-step").waitFor({ timeout: 60_000 });
   await phone.locator("#scope-term").selectOption(String(ctx.bahar.id));
   await expect(phone.getByTestId("scope-sentence")).toContainText("derslikte", { timeout: 60_000 });

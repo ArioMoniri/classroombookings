@@ -874,7 +874,7 @@ def test_failed_gates_block_gives_every_gate_its_failures_before_any_error_conte
         section = gates_part[gates_part.index(f"==== e2e-real-{i}: failure"):]
         section = section[:section.index("\n==== ", 1) if "\n==== " in section[1:] else len(section)]
         body = section.splitlines()[1:]
-        assert len(body) <= sa.FAILED_GATE_TAIL
+        assert len(body) <= 81  # 80 lines of the log (six failures with their details) and the note that it was cut
         assert "case 0 (9.0s)" in section and "failed" in section  # titles + summary first
         titles_end = max(j for j, ln in enumerate(body) if "\u2718" in ln or ln.strip().endswith("failed"))
         assert any("Error: expect(locator)" in ln for ln in body[titles_end:])  # then the failure details

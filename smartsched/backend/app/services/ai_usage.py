@@ -34,10 +34,11 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import case, delete, func, or_, select, text
 from sqlalchemy.exc import OperationalError, ProgrammingError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.ai import gateway as gw
 from app.core import rls
+from app.core.config import get_settings
 from app.core.db import get_session_factory
 from app.models import User
 from app.models.ai_usage import AIReservation, AIUsage
@@ -137,30 +138,36 @@ def _is_sqlite(session: AsyncSession) -> bool:
         return False
 
 
-async def _write(rows: list[dict[str, Any]]) -> None:
-    async with get_session_factory()() as s:
-        if _is_sqlite(s):
-            conn = await s.connection()
-            await conn.exec_driver_sql("PRAGMA busy_timeout=250")
-        try:
-            units: dict[int, tuple[int | None, int | None]] = {}
-            for r in rows:
-                uid = r.get("user_id")
-                if uid is not None and "faculty_id" not in r:  # the unit snapshot at record time (HB-10)
-                    if uid not in units:
-                        units[uid] = await units_of(s, int(uid))
-                    r["department_id"], r["faculty_id"] = units[uid]
-                s.add(AIUsage(**r))
-            await s.commit()
-        finally:
-            if _is_sqlite(s):
-                from app.core.config import get_settings
+async def _add_rows(s: AsyncSession, rows: list[dict[str, Any]]) -> None:
+    units: dict[int, tuple[int | None, int | None]] = {}
+    for r in rows:
+        uid = r.get("user_id")
+        if uid is not None and "faculty_id" not in r:  # the unit snapshot at record time (HB-10)
+            if uid not in units:
+                units[uid] = await units_of(s, int(uid))
+            r["department_id"], r["faculty_id"] = units[uid]
+        s.add(AIUsage(**r))
+    await s.commit()
 
-                try:
-                    conn = await s.connection()
-                    await conn.exec_driver_sql(f"PRAGMA busy_timeout={int(get_settings().sqlite_busy_timeout_ms)}")
-                except Exception:  # noqa: BLE001
-                    pass
+
+async def _write(rows: list[dict[str, Any]]) -> None:
+    factory = get_session_factory()
+    async with factory() as s:
+        engine = s.bind
+        if not _is_sqlite(s) or not isinstance(engine, AsyncEngine):
+            await _add_rows(s, rows)
+            return
+    # SQLite: wait only a moment for a writer. The setting belongs to the connection, which goes back to the pool, so
+    # the same one must get it back, also after a write that failed: a request that met the short wait answered 500
+    async with engine.connect() as conn:
+        await conn.exec_driver_sql("PRAGMA busy_timeout=250")
+        await conn.commit()  # else the session would join this connection's transaction and its commit write nothing
+        try:
+            async with factory(bind=conn) as own:
+                await _add_rows(own, rows)
+        finally:
+            await conn.rollback()
+            await conn.exec_driver_sql(f"PRAGMA busy_timeout={int(get_settings().sqlite_busy_timeout_ms)}")
 
 
 _OPS_OUTCOME = {"ok": "ok", "provider_error": "error", "refused_by_guardrail": "blocked", "limit_reached": "limited"}
