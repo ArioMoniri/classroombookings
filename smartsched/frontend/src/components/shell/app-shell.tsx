@@ -11,11 +11,12 @@ import { onUnauthorized } from "@/lib/api/client";
 import { hasPermission, useMeFull } from "@/lib/api/shell-extra";
 import { useI18n } from "@/lib/i18n/provider";
 import { useHydrated } from "@/lib/use-hydrated";
+import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui";
 import { useAccentPreference } from "./appearance";
 import { MobileDrawer } from "./mobile-drawer";
 import { Sidebar } from "./sidebar";
-import { TabBar } from "./tab-bar";
+import { hasOwnBottomBar, TabBar } from "./tab-bar";
 import { MobileTopBar, TopBar } from "./top-bar";
 import { homeHref, planningRequirement, queryDependentRoute } from "./nav-config";
 import { useGlobalShortcuts } from "./use-global-shortcuts";
@@ -182,6 +183,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   // the profile language applies on the first page of a session, whichever it is (was: bookings pages only)
   useProfileLanguage();
+  const ownBottomBar = hasOwnBottomBar(usePathname()); // no tab bar there: no room kept for one either
   const density = useUiStore((s) => s.density);
   useEffect(() => {
     document.documentElement.dataset.density = density;
@@ -202,7 +204,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Suspense>
         <OfflineBanner />
         <MaintenanceBanner />
-        <main id="main" tabIndex={-1} className="flex-1 outline-hidden pt-3 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] lg:px-8 lg:pt-4 lg:pb-8">
+        <main id="main" tabIndex={-1} className={cn(ownBottomBar ? "pb-[calc(0.75rem+env(safe-area-inset-bottom))]" : "pb-[calc(6rem+env(safe-area-inset-bottom))]", "flex-1 outline-hidden pt-3 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] lg:px-8 lg:pt-4 lg:pb-8")}>
           <div className="mx-auto w-full max-w-[1600px]">
             {/* F-MB-1: on /dashboard, /reserve and /admin the card and the page appear together (no push-down) */}
             <WelcomeSettle>
