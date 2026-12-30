@@ -358,7 +358,7 @@ export function StudioProvider({ termId, kind, term, children }: { termId: numbe
     refresh,
     lastEdited,
   };
-  const data = useMemo<StudioData>(() => ({ rooms, classes: classes.data?.items, termWeeks, sentence, advanced }), [rooms, classes.data, termWeeks, sentence, advanced]);
+  const data = useMemo<StudioData>(() => ({ rooms, classes: classes.data?.items, classesError: classes.isError, termWeeks, sentence, advanced }), [rooms, classes.data, classes.isError, termWeeks, sentence, advanced]);
   return (
     <StudioContext.Provider value={value}>
       <StudioDataContext.Provider value={data}>{children}</StudioDataContext.Provider>

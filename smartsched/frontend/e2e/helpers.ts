@@ -4,7 +4,7 @@
  * name "Show password", so label regexes match two elements).
  */
 import path from "node:path";
-import { expect, request as pwRequest, test, type Locator, type Page } from "@playwright/test";
+import { expect, request as pwRequest, test, type Locator, type Page, type Request } from "@playwright/test";
 import { resolveFixturesDir } from "../src/test/fixtures-dir";
 
 export const REAL = process.env.E2E_REAL === "1";
@@ -118,6 +118,56 @@ export function clientAddressFor(identifier: string): string {
   return `127.0.0.${(h % 253) + 2}`;
 }
 
+interface ApiLog {
+  open: Map<Request, number>;
+  bad: string[];
+}
+const apiLogs = new WeakMap<Page, ApiLog>();
+/** method and path only, never the query, a body or a name */
+const callName = (r: Request) => `${r.method()} ${new URL(r.url()).pathname.replace("/api/v1", "")}`;
+
+/** Remembers the page's API calls that are pending, were refused or got no answer, for {@link explained}. */
+export function watchApi(page: Page): void {
+  if (apiLogs.has(page)) return;
+  const log: ApiLog = { open: new Map(), bad: [] };
+  apiLogs.set(page, log);
+  // a new document drops the calls of the old one: they are neither pending nor failed
+  page.on("framenavigated", (f) => {
+    if (f === page.mainFrame()) log.bad.length = 0;
+  });
+  page.on("request", (r) => {
+    if (new URL(r.url()).pathname.startsWith("/api/")) log.open.set(r, Date.now());
+  });
+  page.on("requestfinished", (r) => void log.open.delete(r));
+  page.on("requestfailed", (r) => {
+    if (log.open.delete(r)) log.bad.push(`no answer: ${callName(r)}`);
+  });
+  page.on("response", (r) => {
+    if (r.status() >= 400 && log.open.has(r.request())) log.bad.push(`${r.status()}: ${callName(r.request())}`);
+  });
+}
+
+/**
+ * Runs a check, and when it fails puts the state of the page first in its message: the path, `facts` (counts and flags
+ * only), and which API calls are pending or failed. The pod's log prints five lines per failure and no page content
+ * (it holds staff names), so "element(s) not found" alone could not be explained (run #263).
+ */
+export async function explained(page: Page, check: () => Promise<unknown>, facts: () => Promise<Record<string, string | number | boolean>>): Promise<void> {
+  try {
+    await check();
+  } catch (e) {
+    const log = apiLogs.get(page);
+    const pending = [...(log?.open ?? [])].map(([r, since]) => `${callName(r)} ${((Date.now() - since) / 1000).toFixed(1)} s`);
+    const known = await facts().catch(() => ({ facts: "unreadable" }));
+    const say = (list: string[]) => (list.length ? `${list.length} (${list.slice(-4).join(", ")})` : "none");
+    const err = e instanceof Error ? e : new Error(String(e));
+    // three lines, each with a word the pod's log printer keeps, and each short enough for its 240 characters
+    err.message = [`page ${new URL(page.url()).pathname} ${JSON.stringify(known)}`, `waiting for requests: ${say(pending)}`, `requests with an Error: ${say(log?.bad ?? [])}`, err.message].join("\n");
+    if (err.stack) err.stack = `${err.message}\n${err.stack.split("\n").filter((l) => /^\s+at /.test(l)).join("\n")}`;
+    throw err;
+  }
+}
+
 /** Sign in through the form; resolves once the app left /login. `?method=local` opens the password door when
  *  Microsoft sign-in is on (sign-in.md §4.2) and is harmless when it is off. A privacy notice an earlier spec
  *  published is acknowledged unless `ackNotice: false` (the notice gate's own test); the first-sign-in welcome sheet
@@ -133,6 +183,7 @@ export async function login(page: Page, identifier = ADMIN_EMAIL, password = ADM
     reporting.add(page);
     page.on("pageerror", (e) => console.log(`[pageerror] ${page.url()} ${e.message}`));
   }
+  watchApi(page);
   await page.goto("/login?method=local");
   // the fields are controlled inputs: text typed into the server-rendered form before React hydrated it is dropped
   // on a slow host (the form then answers "identifier required"), so wait until React owns the form
@@ -156,7 +207,7 @@ export async function login(page: Page, identifier = ADMIN_EMAIL, password = ADM
     if (await required.count()) throw new Error(`login form dropped typed ${identifier}: hydration reset`);
     if (await page.getByTestId("login-error").count()) {
       await page.waitForTimeout(1_000); // a refusal stays; a late redirect does not
-      if (!away() && (await page.getByTestId("login-error").count())) throw new Error(`login as ${identifier} refused: ${(await page.getByTestId("login-error").innerText().catch(() => "")).trim()}`);
+      if (!away() && (await page.getByTestId("login-error").count())) throw new Error(`login as ${identifier} refused: ${(await page.getByTestId("login-error").innerText().catch(() => "")).trim()} (${apiLogs.get(page)?.bad.slice(-3).join(", ") || "no failed request"})`);
     }
     await page.waitForTimeout(100);
   }

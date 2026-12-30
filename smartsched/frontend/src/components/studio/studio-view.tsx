@@ -46,6 +46,14 @@ export function StudioView() {
     const next = new URLSearchParams(params.toString());
     if (k === "EXAM") next.set("kind", "EXAM");
     else next.delete("kind");
+    next.set("step", "scope"); // chosen on the first step, like the term below
+    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+  };
+  // Another term has its own draft, which remembers its own step: without this, choosing a term on the first step moved
+  // the person to wherever that draft was left, a second later (e2e loop-r2-laneE T-R2-29, seen on a phone).
+  const stayOnScope = () => {
+    const next = new URLSearchParams(params.toString());
+    next.set("step", "scope");
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   };
   if (!term)
@@ -58,7 +66,7 @@ export function StudioView() {
   return (
     <StudioProvider key={`${term.id}:${kind}`} termId={term.id} kind={kind} term={term}>
       <GenerateProvider>
-        <StudioShell onKind={setKind} />
+        <StudioShell onKind={setKind} onTerm={stayOnScope} />
       </GenerateProvider>
     </StudioProvider>
   );
@@ -236,7 +244,7 @@ function useBarScrollPadding() {
 /** The bottom bar wrapper: sticky in the flow of <main>, never `fixed` (round-3 #75; asserted by studio-bar.test). */
 export const BOTTOM_BAR_CLASS = "pointer-events-none sticky bottom-[calc(5.25rem+var(--kb-inset,0px)+env(safe-area-inset-bottom))] z-30 mt-4 lg:bottom-3 xl:hidden";
 
-function StudioShell({ onKind }: { onKind: (k: StudioKind) => void }) {
+function StudioShell({ onKind, onTerm }: { onKind: (k: StudioKind) => void; onTerm: () => void }) {
   const { t } = useI18n();
   const reduce = useReduce();
   const { step, goStep, advanced, setAdvanced, store, state } = useStudio();
@@ -297,7 +305,7 @@ function StudioShell({ onKind }: { onKind: (k: StudioKind) => void }) {
       <Skeleton className="h-64 w-full" />
     </div>
   ) : step === "scope" ? (
-    <ScopeStep onKind={onKind} />
+    <ScopeStep onKind={onKind} onTerm={onTerm} />
   ) : step === "classes" ? (
     <ClassesStep
       onMakeRule={(ids) => {

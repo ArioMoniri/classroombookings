@@ -140,10 +140,19 @@ export function AuditView() {
   // the two questions an administrator asks most: what happened today, and what happened to the booking requests
   const today = istanbulToday();
   const quick = (patch: Partial<AuditFilterForm>) => {
-    const next = { ...applied, ...patch };
-    setDraft(next);
-    setApplied(next);
+    setDraft((d) => ({ ...d, ...patch })); // fields filled in but not applied yet stay as they are
+    setApplied((a) => ({ ...a, ...patch }));
   };
+  const quickChips = (
+    <>
+      <Chip selected={applied.from === today && applied.to === today} onSelectedChange={(on) => quick(on ? { from: today, to: today } : { from: "", to: "" })} data-testid="audit-quick-today">
+        {t("wave1.audit.quickToday")}
+      </Chip>
+      <Chip selected={applied.action === "approval."} onSelectedChange={(on) => quick({ action: on ? "approval." : "" })} data-testid="audit-quick-requests">
+        {t("wave1.audit.quickRequests")}
+      </Chip>
+    </>
+  );
 
   return (
     <div className="flex flex-col gap-5" data-testid="audit">
@@ -173,13 +182,9 @@ export function AuditView() {
           </>
         }
       />
-      <div role="group" aria-label={t("wave1.audit.quick")} className="flex flex-wrap gap-2" data-testid="audit-quick">
-        <Chip selected={applied.from === today && applied.to === today} onSelectedChange={(on) => quick(on ? { from: today, to: today } : { from: "", to: "" })} data-testid="audit-quick-today">
-          {t("wave1.audit.quickToday")}
-        </Chip>
-        <Chip selected={applied.action === "approval."} onSelectedChange={(on) => quick({ action: on ? "approval." : "" })} data-testid="audit-quick-requests">
-          {t("wave1.audit.quickRequests")}
-        </Chip>
+      {/* on phones these two sit at the top of the filters sheet: a row of their own pushed the first event below 200 px */}
+      <div role="group" aria-label={t("wave1.audit.quick")} className="flex flex-wrap gap-2 max-sm:hidden" data-testid="audit-quick">
+        {quickChips}
       </div>
       {activeFilters ? (
           <div className="flex items-center gap-2 sm:hidden">
@@ -203,7 +208,12 @@ export function AuditView() {
             <SheetTitle className="type-title-3">{t("wave1.audit.filters")}</SheetTitle>
             <SheetDescription className="sr-only">{t("wave1.audit.lead")}</SheetDescription>
           </SheetHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">{filterForm}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            <div role="group" aria-label={t("wave1.audit.quick")} className="mb-4 flex flex-wrap gap-2" data-testid="audit-quick-sheet">
+              {quickChips}
+            </div>
+            {filterForm}
+          </div>
         </SheetContent>
       </Sheet>
 

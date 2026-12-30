@@ -219,6 +219,10 @@ test.describe("helper file router: desktop 1440", () => {
     await page.getByTestId("user-menu").filter({ visible: true }).first().click();
     await page.getByTestId("logout").click();
     await page.waitForURL(/\/login/);
+    // signed out by hand, not "session expired": the shell's own last requests must not load the page a second time
+    await expect(page.getByTestId("login-form")).toBeVisible();
+    await page.waitForTimeout(1_000); // the second load came within half a second of the first
+    expect(new URL(page.url()).search).toBe("?reason=signed_out");
     expect(await page.evaluate(() => sessionStorage.getItem("smartsched.helper.fileHandoff"))).toBeNull();
   });
 });
