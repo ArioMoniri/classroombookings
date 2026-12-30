@@ -57,11 +57,9 @@ async def _term(ctx: Ctx, code: str) -> Term | None:
 
 def _run_fact(label: tuple[str, str], run: Any) -> s.Fact:
     st_tr, st_en = RUN_STATUS_TEXT.get(run.status, (run.status, run.status))
-    placed = (
-        (f" · {run.placed}/{run.events_total} ders yerleşti", f" · {run.placed}/{run.events_total} classes placed")
-        if run.events_total
-        else ("", "")
-    )
+    done = f"{run.placed}/{run.events_total}"
+    what = ("sınav", "exams") if getattr(run, "kind", None) == "EXAM" else ("ders", "classes")
+    placed = (f" · {done} {what[0]} yerleşti", f" · {done} {what[1]} placed") if run.events_total else ("", "")
     name = cards.clean(run.label or "", 60)
     status = (
         "ok"
