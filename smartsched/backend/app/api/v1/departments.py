@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import delete, func, select, update
 
 from app.api.deps import DB, CurrentUser, require_permission
@@ -12,6 +13,7 @@ from app.importers import normalize as n
 from app.importers.catalog import remember_alias, same_program
 from app.models import Booking, BookingSeries, ExamRequest, Program, RoomAcl, Section, User
 from app.schemas.crbs import DepartmentIn, DepartmentOut, DepartmentUpdate
+from app.services import department_merge as dm
 from app.services.bookings_collation import tr_sort_key
 
 router = APIRouter(prefix="/departments", tags=["departments"])
@@ -109,3 +111,43 @@ async def delete_department(dep_id: int, db: DB, _: DeptAdmin) -> None:
     await db.execute(delete(RoomAcl).where(RoomAcl.context_type == "department", RoomAcl.context_id == p.id))
     await db.delete(p)
     await db.commit()
+
+
+class MergeIn(BaseModel):
+    other_id: int
+    #: ``counts`` of the preview the administrator confirmed; other numbers by now answer 409 ``counts_changed``
+    expected: dict[str, int]
+
+
+@router.get("/doubles")
+async def department_doubles(db: DB, _: DeptAdmin) -> list[dict[str, Any]]:
+    """Departments that may be written twice, as ``{keep, other}`` pairs (#359)."""
+    return await dm.pairs(db)
+
+
+@router.get("/{dep_id}/merge-options")
+async def merge_options(dep_id: int, db: DB, _: DeptAdmin) -> dict[str, Any]:
+    """The departments ``dep_id`` may be merged with."""
+    try:
+        return await dm.options(db, dep_id)
+    except dm.MergeError as exc:
+        raise HTTPException(exc.status, exc.detail) from exc
+
+
+@router.get("/{dep_id}/merge-preview")
+async def merge_preview(dep_id: int, other_id: int, db: DB, _: DeptAdmin) -> dict[str, Any]:
+    """What would move from ``other_id`` to ``dep_id``; writes nothing."""
+    try:
+        return await dm.preview(db, dep_id, other_id)
+    except dm.MergeError as exc:
+        raise HTTPException(exc.status, exc.detail) from exc
+
+
+@router.post("/{dep_id}/merge")
+async def merge_department(dep_id: int, body: MergeIn, db: DB, user: DeptAdmin) -> dict[str, Any]:
+    """``dep_id`` stays and takes everything of ``other_id``, which is removed (one transaction, no undo)."""
+    try:
+        return await dm.merge(db, user, dep_id, body.other_id, body.expected)
+    except dm.MergeError as exc:
+        await db.rollback()
+        raise HTTPException(exc.status, exc.detail) from exc
