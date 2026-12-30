@@ -110,6 +110,73 @@ describe("Tercihlerim", () => {
   });
 });
 
+describe("focus after Geri çek (#195)", () => {
+  /** the server forgets the wish; the button that was pressed is gone when the dialog closes */
+  const withdrawing = (id: number) => () => {
+    state.items = state.items.filter((i) => i.id !== id);
+  };
+  const cardOf = (key: string) => document.querySelector(`[data-wish="${key}"]`);
+  const byKeyboard = async (nth: number) => {
+    const user = userEvent.setup();
+    wrap(<MyWishes termId={1} />);
+    (await screen.findAllByTestId("wish-withdraw"))[nth]!.focus();
+    await user.keyboard("{Enter}");
+    (await screen.findByTestId("wish-withdraw-confirm")).focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByTestId("wish-withdraw-dialog")).toBeNull());
+    await new Promise((r) => setTimeout(r, 100));
+  };
+
+  it("goes to the next wish, for the last one to the wish before it", async () => {
+    state.items = [item(42), item(41), item(40)];
+    state.withdraw = withdrawing(41);
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
+    await byKeyboard(1);
+    // the dialog gives a card's focus to its first control
+    expect(document.activeElement).toBe(cardOf("s40")!.querySelector("button"));
+    expect(scrolled).toContain(cardOf("s40")); // on a phone it can be below the fold
+    state.withdraw = withdrawing(40);
+    (await screen.findAllByTestId("wish-withdraw"))[1]!.focus();
+    await userEvent.keyboard("{Enter}");
+    (await screen.findByTestId("wish-withdraw-confirm")).focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(document.activeElement).toBe(cardOf("s42")!.querySelector("button")));
+  });
+
+  it("goes to the heading, with a visible ring, when it was the only wish", async () => {
+    state.items = [item(40)];
+    state.withdraw = withdrawing(40);
+    await byKeyboard(0);
+    const heading = screen.getByRole("heading", { name: "Tercihlerim" });
+    expect(document.activeElement).toBe(heading);
+    expect(heading).toHaveClass("focus-visible:outline-2");
+  });
+
+  it("Vazgeç: back to the button; after a 409 for a decided wish to its card, which has no button any more", async () => {
+    const user = userEvent.setup();
+    state.items = [item(40), item(39)];
+    state.withdraw = () => {
+      state.items = [item(40, { status: "accepted" }), item(39)];
+      throw new HttpError(409, "decided", { detail: { code: "decided", message: "already accepted", message_tr: "" } });
+    };
+    wrap(<MyWishes termId={1} />);
+    const button = (await screen.findAllByTestId("wish-withdraw"))[0]!;
+    button.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByTestId("wish-withdraw-dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(button));
+    await user.keyboard("{Enter}");
+    (await screen.findByTestId("wish-withdraw-confirm")).focus();
+    await user.keyboard("{Enter}");
+    await screen.findByText("Bu tercih için zaten karar verildi; liste yenilendi.");
+    await waitFor(() => expect(cardOf("s40")).toHaveAttribute("data-status", "accepted"));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(cardOf("s40")));
+  });
+});
+
 describe("Akademisyen tercihleri (coordinator)", () => {
   beforeEach(() => {
     state.calls = [];

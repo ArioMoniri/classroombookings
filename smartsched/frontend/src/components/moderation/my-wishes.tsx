@@ -3,9 +3,11 @@
  * "Tercihlerim" (P19-T2): the academician's own wishes with their status (Bekliyor / Kabul edildi / Kabul
  * edilmedi), the coordinator's reason on a rejection, and "Geri çek" while a wish is still pending (the whole
  * submission goes; `DELETE /moderation/me/preferences/{id}`, 409 once decided). One card per submission.
+ * #195: "Geri çek" leaves with its card, so after the confirm the focus goes to the next wish (its
+ * button while it is pending, else the card), else to the heading.
  */
 import { CheckCircle2, Clock, XCircle } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +17,7 @@ import type { PrefStatus } from "@/lib/api/moderation";
 import { useMyPreferences, useWithdrawWish, wishError } from "@/lib/api/teacher-preferences";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { cn } from "@/lib/utils";
 import { pairText } from "./moderation-model";
 import { ResponsiveDialog } from "./responsive-dialog";
 import { groupWishes, isKnownError, isRejectCode, type WishGroup } from "./wish-model";
@@ -39,6 +42,8 @@ export function useDateText() {
   };
 }
 
+const RING = "scroll-my-24 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)";
+
 export function MyWishes({ termId }: { termId: number | null }) {
   const { t, locale, n } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
@@ -50,11 +55,33 @@ export function MyWishes({ termId }: { termId: number | null }) {
   const groups = groupWishes(q.data?.items ?? []);
   const counts = q.data?.counts ?? { pending: 0, accepted: 0, rejected: 0 };
 
+  const list = useRef<HTMLUListElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // the wish the dialog is about and, once it is withdrawn, the ones to go on with: after it, then before it
+  const about = useRef<{ key: string; next: string[] | null }>({ key: "", next: null });
+  const ask = (g: WishGroup) => {
+    setError(null);
+    about.current = { key: g.key, next: null };
+    setAsking(g);
+  };
+  const card = (key: string) => [...(list.current?.children ?? [])].find((el): el is HTMLElement => el instanceof HTMLElement && el.dataset.wish === key) ?? null;
+  /** the dialog's focus on close: the wish's own button while it is there (cancelled), else a wish that stays, else the heading */
+  const afterDialog = (): HTMLElement | true => {
+    const { key, next } = about.current;
+    if (!next && card(key)?.querySelector('[data-testid="wish-withdraw"]')) return true;
+    const to = (next ?? [key]).map(card).find((el) => el !== null) ?? heading.current;
+    // the dialog focuses without scrolling, and the next wish can be below the fold on a phone
+    if (to) window.requestAnimationFrame(() => to.scrollIntoView?.({ block: "nearest" }));
+    return to ?? true;
+  };
+
   const confirm = async () => {
     if (!asking) return;
     setError(null);
+    const at = groups.findIndex((g) => g.key === asking.key);
     try {
       await withdraw.mutateAsync(asking.items[0]!.id);
+      about.current.next = [...groups.slice(at + 1), ...groups.slice(0, Math.max(0, at)).reverse()].map((g) => g.key);
       toast.success(t("moderation.wish.withdrawn"));
       setAsking(null);
     } catch (e) {
@@ -67,7 +94,7 @@ export function MyWishes({ termId }: { termId: number | null }) {
   return (
     <section className="flex flex-col gap-2" aria-labelledby="my-wishes-title" data-testid="my-wishes">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <h2 id="my-wishes-title" className="type-title-3">{t("moderation.wish.mine.title")}</h2>
+        <h2 id="my-wishes-title" ref={heading} tabIndex={-1} className={cn("rounded-sm type-title-3", RING)}>{t("moderation.wish.mine.title")}</h2>
         {q.data ? <span className="type-footnote text-label-2" data-testid="my-wishes-counts">{t("moderation.wish.mine.counts", { pending: n(counts.pending), accepted: n(counts.accepted), rejected: n(counts.rejected) })}</span> : null}
       </div>
       <p className="type-footnote text-label-2">{t("moderation.wish.mine.lead")}</p>
@@ -81,13 +108,13 @@ export function MyWishes({ termId }: { termId: number | null }) {
           <p className="type-footnote text-label-2">{t("moderation.wish.mine.emptyHint")}</p>
         </div>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul ref={list} className="flex flex-col gap-2">
           {groups.map((g) => {
             const head = g.items[0]!;
             const label = g.labels.slice(0, 3).join(", ") + (g.labels.length > 3 ? " …" : "");
             const decided = g.items.find((i) => i.status !== "pending");
             return (
-              <li key={g.key} className="flex flex-col gap-1 rounded-xl bg-card p-3 edge-hairline" data-testid="my-wish" data-status={g.status}>
+              <li key={g.key} data-wish={g.key} tabIndex={-1} className={cn("flex flex-col gap-1 rounded-xl bg-card p-3 edge-hairline", RING)} data-testid="my-wish" data-status={g.status}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="min-w-0 flex-1 type-headline">{label || pairText(head.kind_label, lang)}</span>
                   <WishStatusBadge status={g.status} />
@@ -110,7 +137,7 @@ export function MyWishes({ termId }: { termId: number | null }) {
                     {[g.submittedAt ? t("moderation.wish.submittedAt", { date: date(g.submittedAt) }) : null, decided?.decided_at ? t("moderation.wish.decidedAt", { date: date(decided.decided_at) }) : null].filter(Boolean).join(" · ")}
                   </span>
                   {g.status === "pending" ? (
-                    <Button size="sm" variant="outline" className="max-md:h-11" aria-label={t("moderation.wish.withdrawLabel", { label })} onClick={() => (setError(null), setAsking(g))} data-testid="wish-withdraw">
+                    <Button size="sm" variant="outline" className="max-md:h-11" aria-label={t("moderation.wish.withdrawLabel", { label })} onClick={() => ask(g)} data-testid="wish-withdraw">
                       {t("moderation.wish.withdraw")}
                     </Button>
                   ) : null}
@@ -126,6 +153,7 @@ export function MyWishes({ termId }: { termId: number | null }) {
         alert
         title={t("moderation.wish.withdrawTitle")}
         description={asking ? t("moderation.wish.withdrawBody", { label: asking.labels.slice(0, 3).join(", ") }) : undefined}
+        finalFocus={afterDialog}
         testId="wish-withdraw-dialog"
         footer={
           <>
