@@ -14,6 +14,7 @@
 import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { ADMIN_PASSWORD, FIXTURES, login as signIn } from "./helpers";
+import { adminApi as identityApi, disableMicrosoft, enableMicrosoft, ensurePublicUrl, type Admin } from "./identity";
 import { pinLanguage } from "./language";
 import { DESKTOP, PHONE, adminApi, makeAcademician, signIn as signInAs, unlink, type Api } from "./wg-helpers";
 
@@ -643,5 +644,55 @@ test.describe("motion audit: welcome", () => {
     expect.soft(onTour).toBe(0);
     await page.keyboard.press("Escape");
     await context.close();
+  });
+});
+
+// sign-in.md §10 audit hook: door 2 (the password form under the Microsoft button) opened and closed three times quickly
+test.describe("motion audit: sign-in, door 2", () => {
+  let admin: Admin;
+  let restorePublicUrl: string | null = null;
+
+  test.beforeAll(async ({ baseURL }) => {
+    admin = await identityApi();
+    restorePublicUrl = await ensurePublicUrl(admin, baseURL ?? "http://127.0.0.1:3100");
+    await enableMicrosoft(admin); // without a second door the form is simply there and nothing opens
+  });
+  test.afterAll(async () => {
+    await disableMicrosoft(admin);
+    if (restorePublicUrl !== null) await admin.send("PUT", "/calendar/admin/settings", { public_url: restorePublicUrl || null });
+    await admin.dispose();
+  });
+
+  test("three quick opens and closes stay under the ceiling and end open", async ({ page, browser }) => {
+    await page.goto("/login");
+    const door = page.getByTestId("login-disclosure");
+    await door.waitFor();
+    await page.waitForTimeout(500);
+    await throttle(page);
+    await startFrameProbe(page);
+    const over: string[] = [];
+    const layouts = await traceLayouts(browser, page, "signin-door2", async () => {
+      for (let i = 0; i < 5; i++) {
+        await door.click();
+        over.push(...(await animationsOverCeiling(page)));
+      }
+      await page.waitForTimeout(450);
+    });
+    const frames = await stopFrameProbe(page);
+    results.push({ surface: "sign-in", name: "door 2 × 5 clicks", ...frames, layouts, over });
+    expect.soft(over).toEqual([]);
+    if (STRICT) expect.soft(frames.dropped).toBeLessThanOrEqual(3);
+    // clicks during the movement are never lost: an odd number of clicks ends open and typeable
+    await expect(door).toHaveAttribute("aria-expanded", "true");
+    await page.locator("#identifier").fill("e2e-nobody");
+    await expect(page.locator("#identifier")).toHaveValue("e2e-nobody");
+  });
+
+  test("reduced motion: the open form is fully visible within the 100 ms fade", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/login");
+    await page.getByTestId("login-disclosure").click();
+    await expect(page.locator("#signin-door2")).toHaveCSS("opacity", "1", { timeout: 1_000 });
+    await expect(page.locator("#identifier")).toBeVisible();
   });
 });
