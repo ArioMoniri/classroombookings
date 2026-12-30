@@ -107,10 +107,7 @@ function RunIsland({ run }: { run: ScheduleRun }) {
       <PopoverTrigger
         render={
           <Button variant="ghost" className="gap-2 bg-tint-soft text-tint-text hover:bg-tint-soft aria-expanded:bg-tint-soft" data-testid="run-island">
-            <span className="relative flex size-2" aria-hidden>
-              <span className="absolute inset-0 rounded-full bg-(--accent) opacity-60 motion-safe:animate-ping" />
-              <span className="relative size-2 rounded-full bg-(--accent)" />
-            </span>
+            <span className="size-2 shrink-0 rounded-full bg-(--accent)" aria-hidden />
             <span className="tabular-nums">
               {t("glass.shell.runShort", { id: run.id })} · {run.status === "QUEUED" ? t("glass.shell.queuedShort") : `${run.progress}%`}
             </span>

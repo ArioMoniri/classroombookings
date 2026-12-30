@@ -11,7 +11,7 @@
  */
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { CalendarClock, DoorOpen, GraduationCap, Repeat, User } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -63,10 +63,20 @@ export function RoomInfoSheet({
 }) {
   const { t } = useI18n();
   const phone = useIsPhone();
+  // motion audit T9: the reserve sheet opens when this one has left, so never two sheets slide at once
+  const next = useRef<BookTarget | null>(null);
   const q = useQuery({ queryKey: ["crbs", "room-info", roomId], queryFn: () => crbs.bookings.room(roomId ?? 0), enabled: roomId !== null, retry: false });
   const r = q.data;
   return (
-    <Sheet open={roomId !== null} onOpenChange={onOpenChange}>
+    <Sheet
+      open={roomId !== null}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(open) => {
+        const target = next.current;
+        next.current = null;
+        if (!open && target) onReserve?.(target);
+      }}
+    >
       <SheetContent side={phone ? "bottom" : "right"} className="gap-0 data-[side=bottom]:max-h-[92dvh] data-[side=right]:sm:max-w-md" data-testid="room-info">
         {q.isLoading ? <Loading className="px-5" /> : null}
         {q.isError ? (
@@ -75,7 +85,7 @@ export function RoomInfoSheet({
             <Alert tone="error">{bookingErrorMessage(crbsError(q.error), t)}</Alert>
           </div>
         ) : null}
-        {r ? <RoomBody key={`${r.id}|${context?.date ?? ""}|${(context?.periods ?? []).map((p) => p.id).join(",")}`} r={r} context={context} fmt={fmt} onReserve={onReserve ? (x) => (onOpenChange(false), onReserve(x)) : undefined} /> : null}
+        {r ? <RoomBody key={`${r.id}|${context?.date ?? ""}|${(context?.periods ?? []).map((p) => p.id).join(",")}`} r={r} context={context} fmt={fmt} onReserve={onReserve ? (x) => { next.current = x; onOpenChange(false); } : undefined} /> : null}
       </SheetContent>
     </Sheet>
   );

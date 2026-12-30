@@ -42,6 +42,7 @@ from app.models import Booking, BookingPeriod, Building, Program, User
 from app.models.booking import BOOKED
 from app.models.catalog import Room
 from app.services import bookings as bsvc
+from app.services import room_needs
 from app.services import rooms_features as feat
 from app.services.bookings_calendar import CalendarError, TermInfo, applied_schedule, date_infos, resolve_term
 from app.services.bookings_collation import tr_sort_key
@@ -325,7 +326,7 @@ class _Cand:
     building: str | None
     cap: int
     static: str | None = None  # capacity_unknown | too_small | feature_missing
-    missing: list[str] = field(default_factory=list)
+    missing: list[tuple[str, str]] = field(default_factory=list)  # (TR, EN) names, never a tag code
     short_pct: float = 0.0
 
 
@@ -557,12 +558,13 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
         rooms = [r for r in rooms if all(w in hay(r) for w in words)]
 
     exam = q.purpose == "exam"
+    needs = await room_needs.labels(session)  # persona A-10: the reasons name a feature, never its tag
     cands: list[_Cand] = []
     for r in rooms:
         cap = (r.exam_capacity if exam else r.capacity) or 0
         c = _Cand(r, bcodes.get(r.building_id or 0, r.code[:1]), cap)
-        missing = [cr.label() for cr in crit if not feat.matches(cr, vals[r.id].get(cr.field.id))]
-        missing += [t for t in sorted(tags) if t not in (r.tags or [])]
+        missing = [(cr.label(), cr.label()) for cr in crit if not feat.matches(cr, vals[r.id].get(cr.field.id))]
+        missing += [feat.tag_text(t, needs) for t in sorted(tags) if t not in (r.tags or [])]
         c.missing = missing
         if missing:
             c.static = "feature_missing"
@@ -666,10 +668,11 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
         surplus = sorted(str(t) for t in (r.tags or []) if str(t) not in tags)
         if surplus:
             score += SURPLUS_PENALTY * len(surplus)
+            named = [feat.tag_text(t, needs) for t in surplus]
             reasons.append(
                 _reason(
-                    f"{', '.join(surplus)} özellikli derslik; istenmedi, sona alındı",
-                    f"{', '.join(surplus)} room not asked for; ranked lower",
+                    f"Özel derslik ({', '.join(tr for tr, _ in named)}): istenmedi, sona alındı",
+                    f"Special room ({', '.join(en for _, en in named)}): not asked for, ranked lower",
                 )
             )
         if preferred and c.building == preferred:
@@ -682,7 +685,12 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
         elif status == "capacity_unknown":
             reasons.insert(0, _reason("Kapasite bilinmiyor", "Capacity unknown"))
         elif status == "feature_missing":
-            reasons.insert(0, _reason("Eksik: " + ", ".join(c.missing), "Missing: " + ", ".join(c.missing)))
+            reasons.insert(
+                0,
+                _reason(
+                    "Eksik: " + ", ".join(tr for tr, _ in c.missing), "Missing: " + ", ".join(en for _, en in c.missing)
+                ),
+            )
         elif status == "policy" and policy_hit is not None:
             reasons.insert(0, _reason(policy_hit.message_tr, policy_hit.message_en))
         elif status == "requestable" and policy_hit is not None:
@@ -918,12 +926,12 @@ async def _alternatives(
             why_tr = (
                 f"{c.cap} kişilik (%{round(c.short_pct * 100)} eksik)"
                 if c.static == "too_small"
-                else f"eksik özellik: {c.missing[0]}"
+                else f"eksik özellik: {c.missing[0][0]}"
             )
             why_en = (
                 f"{c.cap} seats ({round(c.short_pct * 100)}% short)"
                 if c.static == "too_small"
-                else f"missing: {c.missing[0]}"
+                else f"missing: {c.missing[0][1]}"
             )
             out.append(
                 {

@@ -281,7 +281,7 @@ export function ClassInspector(p: InspectorProps) {
               <WeekSquares all={allWeeks} placed={placedWeeks} label={t("calendar.insp.weeks", { weeks: weeksText(placedWeeks.length ? placedWeeks : allWeeks) })} />
             </div>
           ) : null}
-          {row?.req.warnings.length ? <ul className="type-footnote text-status-warning-fg">{row.req.warnings.slice(0, 3).map((w) => <li key={w}>{w}</li>)}</ul> : null}
+          {row?.req.warning_texts.length ? <ul className="type-footnote text-status-warning-fg" data-testid="inspector-warnings">{row.req.warning_texts.slice(0, 3).map((w) => <li key={w.en}>{w[lang]}</li>)}</ul> : null}
           {placement?.matched === "board" ? <p className="type-caption text-label-3">{t("calendar.insp.matchedBoard")}</p> : null}
         </SectionBlock>
 
@@ -320,7 +320,7 @@ export function ClassInspector(p: InspectorProps) {
             <p className="type-footnote text-label-2">{t("classes.insp.unplacedHint")}</p>
           ) : null}
           {row?.placement_status === "no_room_needed" ? <p className="type-footnote text-label-2">{t("classes.insp.noRoomHint")}</p> : null}
-          {(row?.issues ?? []).filter((i) => i.code !== "unplaced").slice(0, 4).map((i, k) => (
+          {(row?.issues ?? []).filter((i) => i.code !== "unplaced" && i.code !== "parse").slice(0, 4).map((i, k) => (
             <p key={k} className={cn("type-footnote", i.severity === "hard" ? "text-status-infeasible-fg" : "text-status-warning-fg")}>{i.severity === "hard" ? "▲" : "•"} {i.text[lang]}</p>
           ))}
           {aid !== null && exactAssignment !== false && p.runId !== null ? (

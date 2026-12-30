@@ -1122,6 +1122,7 @@
       "selected": "selected",
       "notBookable": "Cannot be booked",
       "timetableInfo": "{room} {period} is used by {label} in the published timetable. Slots held by the timetable cannot be booked.",
+      "timetableGroup": "Class: {group}",
       "reason": {
         "holiday": "Holiday: {name}",
         "period": "This period does not run on this day",
@@ -1275,6 +1276,7 @@
       "doneReason": "{n} booking(s) cancelled · Reason: {reason}",
       "replacedBySeries": "Replaced by series #{id}",
       "kept": "{n} left as they were",
+      "restored": "{n} booking(s) brought back",
       "reasonHintOwn": "Kept with the cancelled booking and shown on its card.",
       "confirmN": "Cancel {n, plural, one {# booking} other {# bookings}}"
     },

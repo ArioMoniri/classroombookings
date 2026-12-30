@@ -99,7 +99,7 @@ function StatusCardsLoading() {
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-busy="true" aria-label={t("crbs.common.loading")} data-testid="ops-cards-loading">
       {CARD_ORDER.map((k) => (
-        <li key={k} className="h-24 animate-pulse rounded-2xl bg-fill-3 motion-reduce:animate-none" />
+        <li key={k} className="h-24 rounded-2xl bg-fill-3" />
       ))}
     </ul>
   );

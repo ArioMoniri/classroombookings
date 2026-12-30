@@ -553,7 +553,7 @@ export function ClassesPage() {
               }} placeholder={t("classes.search")} aria-label={t("classes.searchLabel")} title={t("classes.tokens.hint")} className="h-8 min-w-0 flex-1 bg-transparent px-1 type-callout outline-hidden placeholder:text-label-3 pointer-coarse:h-11 pointer-coarse:text-base" data-testid="classes-search" />
               <FilterMenu rows={systemRows} filters={view.filters} onChange={(f) => setView({ filters: f })} shownCount={rows.length} triggerRef={filterRef} />
               <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="ghost" size="sm" data-testid="display-menu" />}><SlidersHorizontal aria-hidden />{!mobile ? t("classes.display") : null}</DropdownMenuTrigger>
+                <DropdownMenuTrigger render={<Button variant="ghost" size="sm" aria-label={mobile ? t("classes.display") : undefined} data-testid="display-menu" />}><SlidersHorizontal aria-hidden />{!mobile ? t("classes.display") : null}</DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="max-h-[70vh] w-64 overflow-y-auto">
                   <DropdownMenuGroup>
                     <DropdownMenuLabel>{t("classes.groupBy")}</DropdownMenuLabel>
@@ -589,7 +589,7 @@ export function ClassesPage() {
                 </DropdownMenuContent>
               </DropdownMenu>
               <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="ghost" size="sm" data-testid="export-menu" />}><Download aria-hidden />{!mobile ? t("classes.export") : null}</DropdownMenuTrigger>
+                <DropdownMenuTrigger render={<Button variant="ghost" size="sm" aria-label={mobile ? t("classes.export") : undefined} data-testid="export-menu" />}><Download aria-hidden />{!mobile ? t("classes.export") : null}</DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-72">
                   {kind === "meetings" ? (
                     <DropdownMenuItem onClick={() => download("planning-list")} data-testid="export-planning-list">

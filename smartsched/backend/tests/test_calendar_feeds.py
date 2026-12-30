@@ -73,7 +73,9 @@ async def test_mine_feed_is_valid_rfc5545_and_token_is_stored_hashed(env):  # no
     ev = events(r.text)[f"booking-{b['id']}@smartsched"]
     assert ev.decoded("DTSTART") == datetime(2026, 2, 16, 8, 30, tzinfo=IST)
     assert ev.decoded("DTEND") == datetime(2026, 2, 16, 9, 10, tzinfo=IST)
-    assert str(ev["SUMMARY"]) == "A 101 – P1" and str(ev["LOCATION"]) == "A 101"
+    # persona A-15: the title says what the booking is for, cut at 40 characters
+    assert str(ev["SUMMARY"]) == "Şube toplantısı – İç Hastalıkları; ölçme… (A 101)"
+    assert str(ev["LOCATION"]) == "A 101"
     assert str(ev["DESCRIPTION"]) == NOTE  # escaped on the wire (\\; \\, \\\\), identical after parsing; no own name
     assert "\\;" in r.text.replace("\r\n ", "") and "\\\\" in r.text.replace("\r\n ", "")
     assert str(ev["STATUS"]) == "CONFIRMED" and int(ev["SEQUENCE"]) == 0
@@ -307,3 +309,12 @@ async def test_pending_requests_are_tentative_in_mine_only_and_rejected_ones_can
         await s.commit()
     ev = events((await env.client.get(f"/api/v1/calendar/feeds/{mine}/mine.ics")).text)[uid]
     assert str(ev["STATUS"]) == "CANCELLED" and int(ev["SEQUENCE"]) == 1
+
+
+def test_title_is_the_note_then_the_room_and_without_a_note_the_period():
+    """Persona A-15 (docs/testing/2026-10-15-persona-academician.md)."""
+    from app.services.calendar_feeds import _summary
+
+    assert _summary("A 101", "P1", None) == "A 101 – P1" and _summary("A 101", "", "  ") == "A 101"
+    assert _summary("A 101", "P1", "Anatomi  pratik\nikinci satır") == "Anatomi pratik (A 101)"
+    assert _summary("A 101", "P1", "x" * 41) == "x" * 40 + "… (A 101)"

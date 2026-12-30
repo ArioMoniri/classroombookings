@@ -376,7 +376,11 @@ async def test_explain_template(client):
     assert [s["key"] for s in out["sections"]] == ["why", "alternatives", "impact"]
     assert out["sections"][1]["lines"][0] == "C 201 (126 koltuk): boş"
     states = {c["key"]: c["state"] for c in out["checks"]}
-    assert states["requested_room"] == "ok" and states["capacity"] == "ok" and states["cohort"] == "ok"
+    # persona A-05: the planning office's own room is no wish; the two are separate lines
+    assert states["requested_room"] == "na" and states["definitive_room"] == "ok"
+    texts = {c["key"]: c["text"]["tr"] for c in out["checks"]}
+    assert texts["definitive_room"] == "Kesinleşen derslik (A 204) korundu"
+    assert states["capacity"] == "ok" and states["cohort"] == "ok"
     assert any("Taşıma 14 haftayı etkiler" in line for line in out["sections"][2]["lines"])
     en = (
         await client.post(f"/api/v1/runs/{ids['run']}/assignments/{ids['bme']}/explain", json={"lang": "en"}, headers=h)
@@ -639,3 +643,17 @@ async def test_dashboard_change_against_the_previously_published_run(client):
     assert d["since_previous"]["run_id"] == ids["run"]
     assert d["since_previous"]["conflicts"] == d["conflicts"] - first["conflicts"] > 0
     assert d["since_previous"]["utilisation"] < 0
+
+
+async def test_import_warnings_are_read_in_both_languages(client):
+    """Persona A-19: the class page showed the importer's English sentence to a Turkish reader."""
+    h = await login(client)
+    ids = await _seed()
+    async with get_session_factory()() as s:
+        mr = await s.get(MeetingRequest, ids["mr_bme"])
+        mr.parse_warnings = [{"message": "row 11: weeks value 0; assuming all"}]
+        await s.commit()
+    d = (await client.get(f"/api/v1/terms/{ids['term']}/classes/{ids['mr_bme']}", headers=h)).json()["row"]
+    (text,) = d["req"]["warning_texts"]
+    assert text["tr"] and text["tr"] != text["en"] and "assuming" not in text["tr"]
+    assert [i["text"] for i in d["issues"] if i["code"] == "parse"] == [text]

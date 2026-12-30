@@ -795,7 +795,7 @@ export function BookingsView() {
 
       {/* below lg it stands above the tab bar, in the place of the page actions */}
       {multi && (compact || selected.size > 0) ? (
-        <Toolbar placement="floating-bottom" className={cn("max-lg:bottom-[calc(var(--shell-bottom-h)+0.75rem)]", TINT_ONLY_BELOW_LG)} aria-label={t("crbs.multi.tray")} data-testid="multi-tray" data-print-hide>
+        <Toolbar placement="floating-bottom" className={cn("max-lg:bottom-[calc(var(--shell-bottom-h)+0.75rem)]", "transition-[opacity,translate] duration-(--spring-smooth-ms) ease-(--spring-smooth) starting:translate-y-2 starting:opacity-0", TINT_ONLY_BELOW_LG)} aria-label={t("crbs.multi.tray")} data-testid="multi-tray" data-print-hide>
           <ToolbarLabel className="px-2 type-callout text-label-1" aria-live="polite">
             {t("crbs.multi.selected", { n: selected.size })}
           </ToolbarLabel>
@@ -826,7 +826,6 @@ export function BookingsView() {
         onOpenChange={(o) => !o && setInfo(null)}
         onAlternatives={(slot, gr) => {
           const p = gr.periods.find((x) => x.id === slot.period_id);
-          setInfo(null);
           openRoom(slot.room_id, { date: slot.date, periods: p ? [p] : undefined, termId: gr.term.id });
         }}
       />
@@ -914,8 +913,18 @@ function SlotInfoSheet({ info, today, onOpenChange, onAlternatives }: { info: { 
           : t(reasonKey(s.reason), { name: s.label ?? "" });
   // R1 #17: no "free rooms at this time" for a slot that is over
   const past = s?.reason === "past";
+  // motion audit T9: "other rooms" opens its sheet when this one has left
+  const next = useRef<{ slot: GridSlot; grid: Grid } | null>(null);
   return (
-    <Sheet open={!!info} onOpenChange={onOpenChange}>
+    <Sheet
+      open={!!info}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(open) => {
+        const target = next.current;
+        next.current = null;
+        if (!open && target) onAlternatives(target.slot, target.grid);
+      }}
+    >
       <SheetContent side={phone ? "bottom" : "right"} className="sm:max-w-md" data-testid="slot-info">
         {s ? (
           <>
@@ -934,11 +943,12 @@ function SlotInfoSheet({ info, today, onOpenChange, onAlternatives }: { info: { 
                   <CircleSlash className="size-3.5 shrink-0" aria-hidden />
                   {message}
                 </span>
+                {s.class_group ? <span className="mt-1 block" data-testid="slot-info-class">{t("crbs.slot.timetableGroup", { group: s.class_group.years[0] ? t("calendar.subject.cohortLabel", { program: s.class_group.program, year: s.class_group.years.join(", ") }) : s.class_group.program })}</span> : null}
               </Alert>
               {/* P8 "Neden?": the rules behind a policy refusal, from GET /booking-policies/effective */}
               {s.reason === "policy" ? <PolicyWhy className="mt-2" query={{ room_id: s.room_id, date: s.date, period_id: s.period_id, term_id: info.grid.term.id }} violation={s.policy} /> : null}
               {!past ? (
-                <Button variant="outline" className="mt-3 min-h-11 sm:min-h-0" onClick={() => onAlternatives(s, info.grid)} data-testid="slot-info-alternatives">
+                <Button variant="outline" className="mt-3 min-h-11 sm:min-h-0" onClick={() => { next.current = { slot: s, grid: info.grid }; onOpenChange(false); }} data-testid="slot-info-alternatives">
                   <DoorOpen aria-hidden />
                   {t("reserve.slotInfo.alternatives")}
                 </Button>

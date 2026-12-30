@@ -206,6 +206,8 @@ export const GridSlot = z.object({
   status: SlotStatus,
   reason: z.string().nullish(),
   label: z.string().nullish(),
+  /** A-25: whose class holds a `timetable` slot */
+  class_group: z.object({ program: z.string(), years: z.array(z.number()).default([]) }).optional(),
   allow_single: z.boolean().optional(),
   allow_recur: z.boolean().optional(),
   booking: BookingOut.optional(),
@@ -506,7 +508,7 @@ export const FeedToken = z.object({ token: z.string(), user_feed: z.string(), ro
 export type FeedToken = z.infer<typeof FeedToken>;
 
 export const CancelOut = z.object({ cancelled: z.array(z.number()) });
-export const CancelManyOut = z.object({ cancelled: z.array(z.number()), skipped: z.array(z.object({ id: z.number(), reason: z.string() })).default([]) });
+export const CancelManyOut = z.object({ cancelled: z.array(z.number()), skipped: z.array(z.object({ id: z.number(), reason: z.string() })).default([]), /** `POST /audit/{id}/undo` brings them back */ event_id: z.number().nullish() });
 export type CancelManyOut = z.infer<typeof CancelManyOut>;
 
 /* ------------------------------------------------------------------------------- roles and users */

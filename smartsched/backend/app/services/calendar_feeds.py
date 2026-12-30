@@ -273,6 +273,7 @@ class EventView:
     status: str  # CONFIRMED | TENTATIVE | CANCELLED
     fingerprint: str  # of the full content (independent of the viewer)
     slot: str = ""  # how the period is named (app.services.slot_labels); "" = by its time only
+    note: str | None = None  # the booking's note, when this viewer may read it
 
 
 def _display(u: User | None) -> str | None:
@@ -314,6 +315,19 @@ class _Cache:
         return self._rows[(model, key)]
 
 
+TITLE_NOTE_CHARS = 40
+
+
+def _summary(room: str, slot: str | None, note: str | None) -> str:
+    """The event's title. Persona A-15: what the booking is for (the note's first line) and the room, since the start
+    and end carry the time; without a note the reader may see, the room and its period."""
+    first = " ".join(((note or "").strip().splitlines() or [""])[0].split())
+    if first:
+        short = first if len(first) <= TITLE_NOTE_CHARS else first[:TITLE_NOTE_CHARS].rstrip() + "…"
+        return f"{short} ({room})"
+    return f"{room} – {slot}" if slot else room
+
+
 async def event_view(cache: _Cache, access: Access | None, b: Booking) -> EventView | None:
     """``access=None``: the booking's own user (push connectors write into the owner's calendar)."""
     room: Room | None = await cache.get(Room, b.room_id)
@@ -341,8 +355,9 @@ async def event_view(cache: _Cache, access: Access | None, b: Booking) -> EventV
     fingerprint = hashlib.sha256(json.dumps(full, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     lines: list[str] = []
     owner_view = access is None
-    if b.notes and (owner_view or booking_svc.can_view_notes(access, b, room)):  # type: ignore[arg-type]
-        lines.append(b.notes)
+    note = b.notes if b.notes and (owner_view or booking_svc.can_view_notes(access, b, room)) else None  # type: ignore[arg-type]
+    if note:
+        lines.append(note)
     own = access is not None and booking_svc.is_owner(access, b)
     if user is not None and not owner_view and not own and booking_svc.can_view_user(access, b, room):  # type: ignore[arg-type]
         lines.append(_display(user) or "")
@@ -355,12 +370,13 @@ async def event_view(cache: _Cache, access: Access | None, b: Booking) -> EventV
         period=period,
         start=start,
         end=end,
-        summary=f"{room.display_name} – {slot}" if slot else room.display_name,
+        summary=_summary(room.display_name, slot, note),
         location=room.display_name,
         description="\n".join(x for x in lines if x) or None,
         status=status,
         fingerprint=fingerprint,
         slot=slot,
+        note=note,
     )
 
 
@@ -398,12 +414,15 @@ def merge_blocks(views: list[EventView]) -> list[EventView]:
                 period=first.period,
                 start=first.start,
                 end=final.end,
-                summary=f"{first.room.display_name} – {first.slot}–{final.slot}" if first.slot else first.summary,
+                summary=_summary(
+                    first.room.display_name, f"{first.slot}–{final.slot}" if first.slot else None, first.note
+                ),
                 location=first.location,
                 description="\n".join(notes) or None,
                 status=first.status,
                 fingerprint=hashlib.sha256("|".join(x.fingerprint for x in block).encode()).hexdigest(),
                 slot=first.slot,
+                note=first.note,
             )
         )
     return sorted(out, key=lambda x: (x.start, x.booking.id))
@@ -432,7 +451,8 @@ async def bookings_file(session: AsyncSession, rows: list[Booking]) -> str:
     room, time and state only, without notes."""
     cache = _Cache(session)
     views = [v for v in [await event_view(cache, None, b) for b in rows] if v is not None]
-    events = await _booking_events(session, [replace(v, description=None) for v in merge_blocks(views)])
+    bare = [replace(v, note=None, summary=_summary(v.room.display_name, v.slot, None)) for v in views]
+    events = await _booking_events(session, [replace(v, description=None) for v in merge_blocks(bare)])
     tz_name = str(await settings_service.get_value(session, "timezone") or "Europe/Istanbul")
     return render_calendar("SmartSched", tz_name, events)
 

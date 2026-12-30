@@ -163,3 +163,28 @@ Each ticket lists files, the change, and acceptance checks. "Reduced-motion e2e"
 - **Universal onboarding** was read statically from `origin/claude/smartsched-universal`. It is not on this branch yet, so there is no measurement.
 - **Device check** (headed GPU, 4× CPU) needs a GPU machine. Run `MOTION_STRICT=1 MOTION_CPU=4 npx playwright test e2e/motion-audit.spec.ts --headed` there after T3.
 - One reserve e2e check (`13. room owner…`) failed during setup on the scratch database. It is not a motion issue and was not investigated (scratch data, my-bookings limit text).
+
+## 5. Re-run of §1 for the surfaces of §4 (2026-12-30)
+
+Own stack (FastAPI on SQLite with the Güz 2026-27 plan, production `next build`, Chromium 158 headless shell, 1× CPU,
+1440 × 900), on a shared 4-core machine at load 9; the no-op baseline stayed at 0 dropped frames. Same probe as §1.
+Nothing ran over 300 ms. The features dialog reached its end state on the next frame under reduced motion and was
+opaque with no blur under reduced transparency.
+
+| Interaction | dropped | LoAF > 50 ms | worst LoAF | focus afterwards |
+|---|---|---|---|---|
+| baseline: no-op click ×2 | 0 | 0 | 0 | — |
+| features admin: open "new feature" | 46 | 4 | 206 ms | the name field |
+| features admin: close (Esc) | 8 | 2 | 83 ms | the button that opened it |
+| features admin: add the starter set | 7 | 1 | 74 ms | the pressed button |
+| approvals: open a request | 38 | 6 | 149 ms | the request's title |
+| approvals: approve → next request | 27 | 4 | 80 ms | the next request's title |
+| audit viewer: expand + collapse a row | 9 | 1 | 133 ms | the row's button |
+| audit viewer: "Daha fazla" (last page) | 25 | 3 | 210 ms | **`<body>`** → fixed: the first new row |
+| find-a-room: search → results | 11 (was 34–74) | 1 | 93 ms (was 116–288) | the result summary |
+| onboarding: drop a file | 1 | 0 | 0 | — |
+| onboarding: start reading | 16 | 4 | 152 ms | the progress region |
+| onboarding: accept one item | — | — | — | **`<body>`** → fixed: stays on the pressed button (#11) |
+
+Opening a dialog or a drawer still costs more frames than the gate of 3 allows on this machine (mount cost, not motion;
+T3). The strict gate needs the GPU machine named in §4.

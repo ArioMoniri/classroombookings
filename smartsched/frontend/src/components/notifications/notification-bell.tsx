@@ -14,7 +14,7 @@
  * hands focus back to the bell when it closes.
  */
 import { Bell, CheckCheck, Inbox } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { animate, AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -30,7 +30,7 @@ import { usePermissions } from "@/lib/api/shell-extra";
 import { useNotifications, wave1, w1Keys, type Notification } from "@/lib/api/wave1";
 import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
-import { springs, useReduce } from "@/lib/motion";
+import { springs, tween, useReduce } from "@/lib/motion";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { parseTimestamp } from "@/components/bookings/date-format";
@@ -86,6 +86,11 @@ export function NotificationBell({ className }: { className?: string }) {
     }
     prev.current = count;
   }, [count, unread.isSuccess, t]);
+  // motion audit #20: one badge stays mounted and nudges (1.08 → 1); two badges no longer overlap
+  const badge = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (bump && !reduce && badge.current) animate(badge.current, { scale: [1.08, 1] }, springs.bouncySubtle);
+  }, [bump, reduce]);
 
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: w1Keys.notifications }), qc.invalidateQueries({ queryKey: UNREAD_KEY })]);
   const markRead = async (body: { ids: number[] } | { all: true }) => {
@@ -176,13 +181,13 @@ export function NotificationBell({ className }: { className?: string }) {
               <AnimatePresence initial={false}>
                 {label ? (
                   <motion.span
-                    key={`b-${bump}`}
+                    ref={badge}
+                    key="count"
                     aria-hidden
                     data-testid="notification-count"
-                    initial={reduce || bump === 0 ? false : { scale: 0.6 }}
+                    initial={false}
                     animate={{ scale: 1 }}
-                    exit={{ opacity: 0, transition: { duration: 0.1 } }}
-                    transition={reduce ? { duration: 0 } : springs.bouncySubtle}
+                    exit={{ opacity: 0, transition: reduce ? tween.reduced : tween.fadeOut }}
                     // inside the button's box with a ring, so it never runs over the capsule edge or the glyph's outline
                     className="absolute top-0.5 right-0.5 min-w-4 rounded-full bg-tint px-1 ring-2 ring-(--mat-chrome-solid) text-center text-[11px] leading-4 font-semibold text-tint-foreground tabular-nums"
                   >

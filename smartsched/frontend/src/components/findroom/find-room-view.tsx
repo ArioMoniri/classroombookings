@@ -37,6 +37,7 @@ import { scheduleDay } from "@/components/quick-reserve/quick-reserve-model";
 import { errorText, pickLang, useFacets, useMyRequests, useRecentSearches, w1Keys, wave1, wave1Error, type Feature, type FindAlternative, type FindQuery, type FindResponse, type FindRow, type WaitIn } from "@/lib/api/wave1";
 import { intlLocale, type MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { useReduce } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { altWhyQuery, asRequestable, buildQuery, calendarRefusal, clockDefaults, emptyForm, regridForm, firstFreeDate, formFromRecent, isFeatureMiss, largestRooms, ownRequestFor, buildingLabel, periodOptions, recentParts, roomHref, SHOWN, slotsFor, spanRefusal, whyQuery, wholeSpan, type FindForm, type FormError, type TimeMode, type WhenMode } from "./find-room-model";
 import { BareButton } from "@/components/shell/bare-button";
@@ -86,6 +87,7 @@ function useWeekdayNames(): { long: string[]; short: string[] } {
 
 export function FindRoomView() {
   const { t, locale } = useI18n();
+  const reduce = useReduce();
   useProfileLanguage();
   const fmt = useBookingFormat();
   const qc = useQueryClient();
@@ -169,10 +171,11 @@ export function FindRoomView() {
       const res = await wave1.find.search(built.query);
       startApply(() => setFound({ res, asked: built.query, headcount: Number(next.headcount) || 0, text: next.text.trim() }));
       void qc.invalidateQueries({ queryKey: w1Keys.recent });
-      if (scroll && window.matchMedia("(max-width: 1023px)").matches) resultsRef.current?.scrollIntoView({ block: "start" });
+      const glide = scroll && window.matchMedia("(max-width: 1023px)").matches;
+      if (glide) resultsRef.current?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
       // T-R1-12 (R1-A-15): the result summary takes the focus (its role=status announces the count); a quiet
       // refresh after closing the sheet leaves the focus where the sheet put it
-      if (focus) focusAfter(['[data-testid="fr-summary"]'], 0);
+      if (focus) focusAfter(['[data-testid="fr-summary"]'], 0, undefined, { preventScroll: glide });
     } catch (e) {
       const err = wave1Error(e);
       const calendar = calendarRefusal(err, locale);

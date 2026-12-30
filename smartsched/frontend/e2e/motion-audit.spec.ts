@@ -105,6 +105,15 @@ test.afterAll(() => {
   console.log("MOTION AUDIT", JSON.stringify(results, null, 1));
 });
 
+/** What an element is painted with. A glass utility paints its tint as the last `background-image` layer, so
+ *  `backgroundColor` alone always reads transparent (motion audit T13). `alpha` is the most opaque painted colour's. */
+function surface(el: Element): { backdrop: string; paint: string; alpha: number } {
+  const cs = getComputedStyle(el);
+  const paint = `${cs.backgroundImage} ${cs.backgroundColor}`;
+  const alphas = [...paint.matchAll(/rgba?\(([^)]+)\)/g)].map((m) => Number(m[1]!.split(/[,/]/)[3] ?? 1));
+  return { backdrop: cs.backdropFilter, paint, alpha: Math.max(0, ...alphas) };
+}
+
 test.describe("motion audit: dashboard", () => {
   test("palette, week change and heatmap segmented hold the budget", async ({ page, browser }) => {
     await login(page);
@@ -527,9 +536,10 @@ test.describe("motion audit: preferences", () => {
       await page.goto(path);
       const hero = page.getByTestId(id);
       await hero.waitFor();
-      const style = await hero.evaluate((el) => ({ backdrop: getComputedStyle(el).backdropFilter }));
+      const style = await hero.evaluate(surface);
       results.push({ check: "reduced transparency", path, ...style });
       expect(style.backdrop === "none" || style.backdrop === "").toBeTruthy();
+      expect(style.alpha, `${path} paints ${style.paint}`).toBeGreaterThanOrEqual(0.9);
     }
   });
 });

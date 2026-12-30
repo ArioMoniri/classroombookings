@@ -36,6 +36,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.export_safety import safe_writer, workbook_bytes
 from app.importers.normalize import PERIODS
+from app.importers.warning_text import classify
 from app.models import (
     Assignment,
     Block,
@@ -790,6 +791,15 @@ def _t(tr: str, en: str) -> Text2:
     return Text2(tr=tr, en=en)
 
 
+def _raw_warnings(stored: list[Any] | None) -> list[str]:
+    return [str(w.get("message") if isinstance(w, dict) else w) for w in stored or []]
+
+
+def _warning_texts(stored: list[Any] | None) -> list[Text2]:
+    """The importer's stored English sentences in both languages (persona A-19)."""
+    return [_t(c.message_tr, c.message_en) for c in map(classify, _raw_warnings(stored))]
+
+
 @dataclass
 class Candidate:
     moving: set[int]
@@ -1442,10 +1452,10 @@ def _checks(ctx: RunContext, a: Assignment) -> list[dict[str, Any]]:
     def add(key: str, state: str, tr: str, en: str) -> None:
         out.append({"key": key, "state": state, "text": {"tr": tr, "en": en}})
 
-    if m and (m.req_room_ids or m.definitive_ids):
-        wanted = set(m.req_room_ids) | set(m.definitive_ids)
-        names = ", ".join(ctx.code(r) for r in sorted(wanted))
-        ok = bool(wanted & set(rids))
+    # persona A-05: a wish and the planning office's own room are two different sentences
+    if m and m.req_room_ids:
+        names = ", ".join(ctx.code(r) for r in sorted(set(m.req_room_ids)))
+        ok = bool(set(m.req_room_ids) & set(rids))
         add(
             "requested_room",
             "ok" if ok else "fail",
@@ -1454,6 +1464,15 @@ def _checks(ctx: RunContext, a: Assignment) -> list[dict[str, Any]]:
         )
     else:
         add("requested_room", "na", "Belirli bir derslik istenmedi", "No specific room requested")
+    if m and m.definitive_ids:
+        names = ", ".join(ctx.code(r) for r in sorted(set(m.definitive_ids)))
+        ok = bool(set(m.definitive_ids) & set(rids))
+        add(
+            "definitive_room",
+            "ok" if ok else "fail",
+            f"Kesinleşen derslik ({names}) {'korundu' if ok else 'korunmadı'}",
+            f"Definitive room ({names}) {'kept' if ok else 'not kept'}",
+        )
     if m and m.req_building:
         blds = {ctx.code(r).split(" ")[0] for r in rids}
         ok = m.req_building.upper() in {b.upper() for b in blds}
@@ -1949,10 +1968,7 @@ async def _meeting_rows(
                         ),
                     )
                 )
-        for w in mr.parse_warnings or []:
-            msg = w.get("message") if isinstance(w, dict) else str(w)
-            if msg:
-                issues.append(Issue(code="parse", severity="soft", text=_t(str(msg), str(msg))))
+        issues += [Issue(code="parse", severity="soft", text=x) for x in _warning_texts(mr.parse_warnings)]
         changed: list[ClassChange] = []
         definitive_codes = [rooms[r].display_name for r in ints(mr.definitive_room_ids) if r in rooms]
         if placement and definitive_codes and set(definitive_codes) != set(placement.room_codes):
@@ -2019,7 +2035,8 @@ async def _meeting_rows(
                     capacity=mr.requested_capacity,
                     flexible_day=bool(mr.flexible_day),
                     status=mr.status,
-                    warnings=[str(w.get("message") if isinstance(w, dict) else w) for w in mr.parse_warnings or []],
+                    warnings=_raw_warnings(mr.parse_warnings),
+                    warning_texts=_warning_texts(mr.parse_warnings),
                     notes=mr.notes,
                 ),
                 definitive=ClassDefinitive(
@@ -2177,7 +2194,8 @@ async def _exam_rows(
                     tags=[str(t) for t in ex.requested_tags or []],
                     capacity=ex.requested_min_capacity,
                     status=ex.status,
-                    warnings=[str(w.get("message") if isinstance(w, dict) else w) for w in ex.parse_warnings or []],
+                    warnings=_raw_warnings(ex.parse_warnings),
+                    warning_texts=_warning_texts(ex.parse_warnings),
                     notes=ex.notes,
                     room_count=ex.requested_room_count,
                 ),
