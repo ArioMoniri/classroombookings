@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
@@ -182,3 +183,71 @@ async def test_a_full_sync_pushes_its_bookings_in_the_same_run(env, monkeypatch)
         await s.commit()
     await worker.wait_idle()
     assert len(fake.events) == 1
+
+
+async def _reconnect(env, fake, who, *, scopes=("my_bookings",), works: bool = True) -> str:  # noqa: F811
+    """'Daha az izinle yeniden bağlan' through the provider's page; returns where the browser lands."""
+    r = await env.client.post(
+        "/api/v1/calendar/connectors/google/connect",
+        json={"return_path": "/profile", "scopes": list(scopes)},
+        headers=who,
+    )
+    assert r.status_code == 200, r.text
+    q = {k: v[0] for k, v in parse_qs(urlsplit(r.json()["authorize_url"]).query).items()}
+    if works:
+        fake.codes["4/0Ayeniden"] = q["code_challenge"]
+    cb = await env.client.get(
+        "/api/v1/calendar/connectors/google/callback", params={"code": "4/0Ayeniden", "state": q["state"]}
+    )
+    assert cb.status_code == 302, cb.text
+    await worker.wait_idle()
+    return str(cb.headers["location"])
+
+
+async def _connection(uid: int) -> CalendarConnection:
+    async with dbmod.get_session_factory()() as s:
+        return (await s.scalars(select(CalendarConnection).where(CalendarConnection.user_id == uid))).one()
+
+
+async def test_a_failed_reconnect_with_fewer_permissions_leaves_the_old_one_working(env, monkeypatch):  # noqa: F811
+    fake, uid, who = await _google_connected(env, monkeypatch, "ismail.isik@uni.edu.tr", "İsmail Işık")
+    before = await _connection(uid)
+    assert "calendar=error" in await _reconnect(env, fake, who, works=False)
+    after = await _connection(uid)
+    assert (after.id, after.status, after.owned_calendar) == (before.id, "ACTIVE", False)
+    assert len(fake.events) == 1 and await _jobs() == []
+    assert fake.calls("POST", "oauth2.googleapis.com/revoke") == []
+
+
+async def test_a_reconnect_the_institution_refuses_does_not_end_the_grant_in_use(env, monkeypatch):  # noqa: F811
+    fake, uid, who = await _google_connected(env, monkeypatch, "ismail.isik@uni.edu.tr", "İsmail Işık")
+
+    async def nobody(*_a, **_k):
+        return svc.Verdict(None, "uni.edu.tr")
+
+    monkeypatch.setattr(svc, "verify_account", nobody)
+    assert "account_not_verified" in await _reconnect(env, fake, who)
+    assert (await _connection(uid)).status == "ACTIVE" and len(fake.events) == 1
+    assert fake.calls("POST", "oauth2.googleapis.com/revoke") == []  # Google knows one grant per person
+
+
+async def test_a_reconnect_with_fewer_permissions_replaces_the_old_one_and_keeps_the_grant(env, monkeypatch):  # noqa: F811
+    fake, uid, who = await _google_connected(env, monkeypatch, "ismail.isik@uni.edu.tr", "İsmail Işık")
+    old = await _connection(uid)
+    assert "calendar=connected" in await _reconnect(env, fake, who)
+    new = await _connection(uid)
+    assert not old.owned_calendar and new.owned_calendar and new.export_scopes == ["my_bookings"]
+    exchanged = [x for x in fake.calls("POST", "oauth2.googleapis.com/token") if b"authorization_code" in x.content][-1]
+    first_delete = fake.calls("DELETE", "/events/")[0]
+    assert fake.requests.index(exchanged) < fake.requests.index(first_delete)  # nothing goes before the new one works
+    assert fake.calls("POST", "oauth2.googleapis.com/revoke") == [] and await _jobs() == []
+
+
+async def test_the_grant_of_another_account_is_still_given_back(env, monkeypatch):  # noqa: F811
+    fake, uid, who = await _google_connected(env, monkeypatch, "ismail.isik@uni.edu.tr", "İsmail Işık")
+    async with dbmod.get_session_factory()() as s:
+        conn = (await s.scalars(select(CalendarConnection).where(CalendarConnection.user_id == uid))).one()
+        conn.account_subject = "another-google-account"
+        await s.commit()
+    assert "calendar=connected" in await _reconnect(env, fake, who)
+    assert len(fake.calls("POST", "oauth2.googleapis.com/revoke")) == 1
