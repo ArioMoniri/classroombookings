@@ -43,7 +43,7 @@ export function useDateText() {
   };
 }
 
-const RING = "scroll-my-24 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)";
+export const RING = "scroll-my-24 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)";
 
 export function MyWishes({ termId }: { termId: number | null }) {
   const { t, locale, n } = useI18n();

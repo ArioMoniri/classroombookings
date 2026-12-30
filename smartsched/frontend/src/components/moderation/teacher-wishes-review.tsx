@@ -6,7 +6,8 @@
  * submission: the classes, the person, the wish, what the department asked first ("bölüm dersliğinden sonra"), the
  * note; "Kabul et" switches the rule on for the next solve, "Reddet" needs a written reason (≥ 3 characters, the
  * academician reads it) and an optional reason code. `with_submission` decides every rule of the submission at
- * once unless the coordinator narrows it to one rule.
+ * once unless the coordinator narrows it to one rule. The pressed button leaves with its card, so after a decision the
+ * focus goes to the card while the filter still shows it, else to the next wish, else to the heading (as in my-wishes).
  */
 import { Check, Search, X } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
@@ -22,9 +23,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDecideWish, useTermTeacherPreferences, wishError, type DecideOut, type TeacherPref } from "@/lib/api/teacher-preferences";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { focusWhenSettled } from "@/lib/focus-when-settled";
 import { cn } from "@/lib/utils";
 import { pairText } from "./moderation-model";
-import { useDateText, WishStatusBadge } from "./my-wishes";
+import { RING, useDateText, WishStatusBadge } from "./my-wishes";
 import { ResponsiveDialog } from "./responsive-dialog";
 import { REASON_MAX, REASON_MIN, REJECT_CODES, departmentAsk, filterGroups, groupWishes, isKnownError, isRejectCode, type ReviewFilter, type WishGroup } from "./wish-model";
 
@@ -169,7 +171,7 @@ export function DecideControls({ group, onDecided, compact = false }: { group: W
   );
 }
 
-export function WishCard({ group, canEdit }: { group: WishGroup; canEdit: boolean }) {
+export function WishCard({ group, canEdit, onDecided }: { group: WishGroup; canEdit: boolean; onDecided?: () => void }) {
   const { t, locale, n } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const date = useDateText();
@@ -177,7 +179,7 @@ export function WishCard({ group, canEdit }: { group: WishGroup; canEdit: boolea
   const ask = departmentAsk(head);
   const decided = group.items.find((i) => i.status !== "pending");
   return (
-    <li className="flex flex-col gap-1.5 rounded-xl bg-card p-3 edge-hairline" data-testid="wish-card" data-status={group.status}>
+    <li data-wish={group.key} tabIndex={-1} className={cn("flex flex-col gap-1.5 rounded-xl bg-card p-3 edge-hairline", RING)} data-testid="wish-card" data-status={group.status}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 flex-1 type-headline">{group.labels.slice(0, 4).join(", ")}{group.labels.length > 4 ? " …" : ""}</span>
         <WishStatusBadge status={group.status} />
@@ -198,7 +200,7 @@ export function WishCard({ group, canEdit }: { group: WishGroup; canEdit: boolea
         <p className="type-footnote text-status-infeasible-fg">{t("moderation.review.decidedReason", { reason: `${isRejectCode(decided.reason_code) ? `${t(`moderation.review.codes.${decided.reason_code}`)}: ` : ""}${decided.reason}` })}</p>
       ) : null}
       {decided?.decided_at ? <span className="type-caption text-label-3">{t("moderation.wish.decidedAt", { date: date(decided.decided_at) })}</span> : null}
-      {canEdit && group.status === "pending" ? <DecideControls group={group} /> : null}
+      {canEdit && group.status === "pending" ? <DecideControls group={group} onDecided={onDecided} /> : null}
     </li>
   );
 }
@@ -216,10 +218,18 @@ export function TeacherWishesReview({ termId, canEdit }: { termId: number; canEd
     all: groups.length,
   };
   const shown = filterGroups(groups, filter, query);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const focusAfter = (key: string) => {
+    const at = shown.findIndex((g) => g.key === key);
+    const keys = [key, ...shown.slice(at + 1).map((g) => g.key), ...shown.slice(0, Math.max(0, at)).reverse().map((g) => g.key)];
+    const card = (k: string) => [...(list.current?.children ?? [])].find((el): el is HTMLElement => el instanceof HTMLElement && el.dataset.wish === k);
+    focusWhenSettled(() => keys.map(card).find(Boolean) ?? heading.current);
+  };
   return (
     <section className="flex flex-col gap-3" aria-labelledby="teacher-wishes-title" data-testid="teacher-wishes">
       <div className="flex flex-col gap-1">
-        <h2 id="teacher-wishes-title" className="type-title-3">{t("moderation.review.title")}</h2>
+        <h2 id="teacher-wishes-title" ref={heading} tabIndex={-1} className={cn("rounded-sm type-title-3", RING)}>{t("moderation.review.title")}</h2>
         <p className="max-w-3xl type-footnote text-label-2">{t("moderation.review.lead")}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -248,9 +258,9 @@ export function TeacherWishesReview({ termId, canEdit }: { termId: number; canEd
       ) : (
         <>
           <p className="type-caption text-label-2" aria-live="polite">{t("moderation.review.caption", { shown: n(shown.length), pending: n(counts.pending) })}</p>
-          <ul className="grid gap-2 lg:grid-cols-2">
+          <ul ref={list} className="grid gap-2 lg:grid-cols-2">
             {shown.map((g) => (
-              <WishCard key={g.key} group={g} canEdit={canEdit} />
+              <WishCard key={g.key} group={g} canEdit={canEdit} onDecided={() => focusAfter(g.key)} />
             ))}
           </ul>
         </>

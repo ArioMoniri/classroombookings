@@ -7,11 +7,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "@/lib/api/client";
 import { I18nProvider } from "@/lib/i18n/provider";
 
-const state = vi.hoisted(() => ({ items: [] as Record<string, unknown>[], calls: [] as { method: string; path: string; body?: unknown }[], withdraw: null as null | (() => unknown) }));
+const state = vi.hoisted(() => ({ items: [] as Record<string, unknown>[], calls: [] as { method: string; path: string; body?: unknown }[], withdraw: null as null | (() => unknown), settle: false }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/api/client", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/client")>()),
@@ -27,6 +27,7 @@ vi.mock("@/lib/api/client", async (orig) => ({
     const dec = /^\/moderation\/preferences\/(\d+)\/decide$/.exec(path);
     if (dec && method === "POST") {
       const b = opts.body as { decision: string };
+      if (state.settle) state.items = state.items.map((i) => (i.id === Number(dec[1]) ? { ...i, status: b.decision === "accept" ? "accepted" : "rejected" } : i));
       return { decision: b.decision, status: b.decision === "accept" ? "accepted" : "rejected", decided_ids: [Number(dec[1])], notified: true, items: [], effective: null };
     }
     throw new Error(`unexpected ${method} ${path}`);
@@ -174,6 +175,38 @@ describe("focus after Geri çek (#195)", () => {
     await waitFor(() => expect(cardOf("s40")).toHaveAttribute("data-status", "accepted"));
     await user.keyboard("{Escape}");
     await waitFor(() => expect(document.activeElement).toBe(cardOf("s40")));
+  });
+});
+
+describe("focus after Kabul et / Reddet (coordinator)", () => {
+  const cardOf = (key: string) => document.querySelector(`[data-wish="${key}"]`);
+  beforeEach(() => {
+    state.settle = true;
+    state.items = [item(62), item(61), item(60)];
+  });
+  afterEach(() => {
+    state.settle = false;
+  });
+
+  it("goes to the next wish, for the last one to the one before it, then to the heading", async () => {
+    const user = userEvent.setup();
+    wrap(<TeacherWishesReview termId={1} canEdit />);
+    (await screen.findAllByTestId("wish-accept"))[1]!.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(cardOf("s61")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(cardOf("s60")));
+    // Reddet closes a dialog whose button is gone as well
+    within(cardOf("s60") as HTMLElement).getByTestId("wish-reject").focus();
+    await user.keyboard("{Enter}");
+    await user.type(await screen.findByTestId("wish-reject-reason"), "Derslik dolu");
+    screen.getByTestId("wish-reject-confirm").focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(cardOf("s60")).toBeNull());
+    await new Promise((r) => setTimeout(r, 700));
+    expect(document.activeElement).toBe(cardOf("s62"));
+    within(cardOf("s62") as HTMLElement).getByTestId("wish-accept").focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Akademisyen tercihleri" })));
   });
 });
 
