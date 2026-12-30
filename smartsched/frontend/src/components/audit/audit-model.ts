@@ -64,6 +64,7 @@ export const ENTITY_TYPES = [
   // HB18-F06: what the helper did ("Yardımcı işlemi") and its chat history
   "helper_action",
   "helper_thread",
+  "helper_note",
 ] as const;
 
 /** A row's label is the same for the two spellings the backend uses for one record kind. */
@@ -84,6 +85,7 @@ export const ACTION_SENTENCES: Record<string, string> = {
   "helper.action.remember_note.undo": "helper_note_undo",
   "helper.confirm_rejected": "helper_rejected",
   "helper.threads_deleted": "helper_threads_deleted",
+  "helper.notes_deleted": "helper_notes_deleted",
   "kvkk.dsr_refuse": "kvkk_dsr_refuse",
   "kvkk.dsr_complete": "kvkk_dsr_complete",
   "kvkk.dsr_download": "kvkk_dsr_download",

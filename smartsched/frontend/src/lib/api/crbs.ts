@@ -978,6 +978,8 @@ export const Translation = z.object({ id: z.number(), language: z.string(), set:
 export type Translation = z.infer<typeof Translation>;
 
 export const Changelog = z.object({
+  /** the language the entries are in (#269); missing from an older server, whose list is English */
+  language: z.string().nullish(),
   entries: z.array(z.object({ version: z.string(), date: z.string().nullish(), sections: z.record(z.string(), z.array(z.string())) })),
   latest: z.string().nullish(),
   viewed_at: z.string().nullish(),
@@ -1201,7 +1203,7 @@ export const crbs = {
     translations: (language?: string) => json("/org/translations", z.array(Translation), { language }),
     putTranslations: (items: Omit<Translation, "id">[]) => send("PUT", "/org/translations", items, z.array(Translation)),
     deleteTranslation: (id: number) => send("DELETE", `/org/translations/${id}`),
-    changelog: () => json("/org/changelog", Changelog),
+    changelog: (language: string) => json(`/org/changelog?language=${language}`, Changelog),
     i18n: (language?: string) => json("/org/i18n", OrgI18n, { language }),
     datePatterns: (language?: string) => json("/org/date-patterns", DatePatternOptions, { language }),
     requirements: () => json("/org/setup/requirements", SetupRequirements),
@@ -1395,7 +1397,7 @@ export const useDatePatternOptions = (lang?: string, enabled = true) =>
   useQuery({ queryKey: crbsKeys.datePatterns(lang), queryFn: () => crbs.org.datePatterns(lang), enabled, staleTime: 5 * 60_000, retry: false });
 export const useSetupRequirements = (enabled = true) =>
   useQuery({ queryKey: crbsKeys.requirements, queryFn: crbs.org.requirements, enabled, retry: false });
-export const useChangelog = () => useQuery({ queryKey: crbsKeys.changelog, queryFn: crbs.org.changelog, retry: false });
+export const useChangelog = (language: string) => useQuery({ queryKey: [...crbsKeys.changelog, language], queryFn: () => crbs.org.changelog(language), retry: false });
 
 /**
  * Mutation that invalidates the given keys on success. Errors are left to the caller (`onError` +

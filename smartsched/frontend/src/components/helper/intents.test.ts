@@ -90,7 +90,67 @@ const CASES: Case[] = [
   ["invite a user", { action: "open_feature", args: { feature_id: "admin.users.invite" } }],
 ];
 
-const NONE = ["Tatil nasıl eklenir?", "CRBS'teki 'Periods' nerede?", "merhaba", "", "   ", "MAT 112'yi salıya taşı", "periods", "ders saatleri", "Planı yayınla"];
+/** #261: every way people wrote room + day + period or time, in one place: [text, day, period or clock time] for A 206 */
+const WAYS: [string, string | null, number | string | null][] = [
+  // the period by the institution's own name
+  ["A 206 yarın P3", "2026-10-19", 3],
+  ["yarın P3 A 206", "2026-10-19", 3],
+  ["a206 yarın p3", "2026-10-19", 3],
+  ["A206 yarın P 3 ayır", "2026-10-19", 3],
+  ["A 206 yarın P-3", "2026-10-19", 3],
+  ["A 206 yarın P3'te", "2026-10-19", 3],
+  ["A 206'yı yarın p3te ayır", "2026-10-19", 3],
+  ["A-206 yarın P10", "2026-10-19", 10],
+  ["yarın P12 A 206 rezerve et", "2026-10-19", 12],
+  ["A 206 Perşembe P18", "2026-10-22", 18],
+  ["A 206, perşembe, P3.", "2026-10-22", 3],
+  ["A 206 22 Ekim P3", "2026-10-22", 3],
+  ["A 206 22.10.2026 P3", "2026-10-22", 3],
+  ["A 206 yarın P3-P4", "2026-10-19", 3],
+  ["A 206 prş P3", "2026-10-22", 3],
+  ["A 206 P3", null, 3],
+  ["A 206 tomorrow P3", "2026-10-19", 3],
+  ["book A 206 tomorrow P3", "2026-10-19", 3],
+  ["Book A206 for Thursday, P3", "2026-10-22", 3],
+  ["P3 on Thursday in A 206", "2026-10-22", 3],
+  ["A 206 thu p3", "2026-10-22", 3],
+  ["reserve room A 206 on 22 October at P3", "2026-10-22", 3],
+  // the period by its place in the day
+  ["A 206 yarın 3. ders", "2026-10-19", 3],
+  ["A 206 yarın 3. derste", "2026-10-19", 3],
+  ["A 206 yarın 3.ders saati", "2026-10-19", 3],
+  ["A 206 yarın 3 üncü ders", "2026-10-19", 3],
+  ["A 206 yarın 3'üncü saat", "2026-10-19", 3],
+  ["A 206 yarın üçüncü ders", "2026-10-19", 3],
+  ["A 206 yarın üçüncü saatte", "2026-10-19", 3],
+  ["A 206 yarın ilk ders", "2026-10-19", 1],
+  ["A 206 yarın ders 3", "2026-10-19", 3],
+  ["A 206 yarın 3. periyot", "2026-10-19", 3],
+  ["A 206 yarın periyot 3", "2026-10-19", 3],
+  ["A 206 yarın 17. saat", "2026-10-19", 17],
+  ["A 206 yarın 3-4. ders", "2026-10-19", 3],
+  ["A 206 tomorrow third period", "2026-10-19", 3],
+  ["A 206 tomorrow, period 3", "2026-10-19", 3],
+  ["A 206 tomorrow 3rd period", "2026-10-19", 3],
+  ["book A 206 tomorrow for the first lesson", "2026-10-19", 1],
+  ["A 206 tomorrow slot 3", "2026-10-19", 3],
+  // a clock time
+  ["A 206 yarın 10:10", "2026-10-19", "10:10"],
+  ["A 206 yarın 10.10", "2026-10-19", "10:10"],
+  ["A 206 yarın saat 10:10'da", "2026-10-19", "10:10"],
+  ["A 206 yarın 10'da", "2026-10-19", "10:00"],
+  ["A 206 yarın saat 3'te", "2026-10-19", "15:00"],
+  ["A 206 yarın 10:10-11:00", "2026-10-19", "10:10"],
+  ["A 206 10:10", null, "10:10"],
+  ["A 206 tomorrow at 10:10", "2026-10-19", "10:10"],
+  ["A 206 tomorrow 2pm", "2026-10-19", "14:00"],
+  ["book A 206 Thursday 10:10 am", "2026-10-22", "10:10"],
+  // no time at all: still the room and the day
+  ["A 206 yarın", "2026-10-19", null],
+  ["A 206 on Thursday", "2026-10-22", null],
+];
+
+const NONE = ["Tatil nasıl eklenir?", "CRBS'teki 'Periods' nerede?", "merhaba", "", "   ", "MAT 112'yi salıya taşı", "periods", "ders saatleri", "Planı yayınla", "BME 419", "P3", "P3 nedir?"];
 
 describe("intents", () => {
   it(`reads ${CASES.length} TR/EN phrasings`, () => {
@@ -105,6 +165,18 @@ describe("intents", () => {
       if (!ok) wrong.push(`${text}\n   got  ${JSON.stringify(got)}\n   want ${JSON.stringify(want)}`);
     }
     expect(wrong).toEqual([]);
+  });
+
+  it(`#261: keeps the room, the day and the period or time of ${WAYS.length} ways to write them`, () => {
+    const wrong: string[] = [];
+    for (const [text, date, when] of WAYS) {
+      const got = p(text);
+      const want = { action: "create_booking", args: { room: "A 206", ...(date ? { date } : {}) }, hints: when === null ? {} : typeof when === "number" ? { period: when } : { time: when } };
+      if (got?.action !== want.action || stable(got.args) !== stable(want.args) || stable(got.hints ?? {}) !== stable(want.hints)) wrong.push(`${text}\n   got  ${JSON.stringify(got)}\n   want ${JSON.stringify(want)}`);
+    }
+    expect(wrong).toEqual([]);
+    // a room of a P block stays a room
+    expect(p("P 12 yarın ayır")).toMatchObject({ action: "create_booking", args: { room: "P 12" }, hints: {} });
   });
 
   it("leaves questions and unknown text to the search and the helper", () => {

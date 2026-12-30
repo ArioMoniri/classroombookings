@@ -36,6 +36,7 @@ import { useSlotDisplay } from "@/components/bookings/use-slot-display";
 import { scheduleDay } from "@/components/quick-reserve/quick-reserve-model";
 import { errorText, pickLang, useFacets, useMyRequests, useRecentSearches, w1Keys, wave1, wave1Error, type Feature, type FindAlternative, type FindQuery, type FindResponse, type FindRow, type WaitIn } from "@/lib/api/wave1";
 import { intlLocale, type MessageKey } from "@/lib/i18n";
+import { productName } from "@/lib/i18n/product-names";
 import { useI18n } from "@/lib/i18n/provider";
 import { useReduce } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -755,7 +756,7 @@ const FindResults = memo(function FindResults({ found, termId, canViewRoom, appr
 /* ------------------------------------------------------------------------------------- features */
 
 function FeaturePicker({ facets, value, onChange }: { facets: Feature[]; value: FindForm["features"]; onChange: (v: FindForm["features"]) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const setOne = (id: number, v: true | number | number[] | null) => {
     const next = { ...value };
     if (v === null || (Array.isArray(v) && v.length === 0)) delete next[String(id)];
@@ -774,7 +775,7 @@ function FeaturePicker({ facets, value, onChange }: { facets: Feature[]; value: 
             const n = x.counts?.true;
             return (
               <Chip key={x.id} size="sm" selected={value[String(x.id)] === true} onSelectedChange={(on) => setOne(x.id, on ? true : null)} data-testid={`fr-feature-${x.id}`}>
-                {x.name}
+                {productName(x.name, locale)}
                 {n !== undefined ? <span className="text-label-3 tabular-nums">{n}</span> : null}
               </Chip>
             );
@@ -884,7 +885,7 @@ function ResultRow({ row: r, rank, multi, headcount, opening, onReserve, why, hr
           {multi ? <span className="type-footnote text-label-2 tabular-nums">{t("wave1.find.freeDates", { free: r.free_dates, open: r.open_dates })}</span> : null}
         </div>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 type-footnote text-label-2">
-          <span>{[r.capacity ? t("crbs.grid.seats", { n: r.capacity }) : t("wave1.find.status.capacity_unknown"), r.building ? buildingLabel(r.building, t) : null, ...r.features.slice(0, 3)].filter(Boolean).join(" · ")}</span>
+          <span>{[r.capacity ? t("crbs.grid.seats", { n: r.capacity }) : t("wave1.find.status.capacity_unknown"), r.building ? buildingLabel(r.building, t) : null, ...r.features.slice(0, 3).map((x) => productName(x, locale))].filter(Boolean).join(" · ")}</span>
           <FitBar capacity={r.capacity ?? 0} headcount={headcount} />
         </p>
         {reason ? <p className="mt-1 type-callout text-label-1">{reason}</p> : null}
@@ -962,7 +963,7 @@ function AlternativeRow({ alt: a, termId, request, opening, onReserve, href = nu
 /* --------------------------------------------------------------------------------------- recent */
 
 function RecentSearches({ items, facets, onPick }: { items: Record<string, unknown>[]; facets: readonly Pick<Feature, "id" | "name">[]; onPick: (body: Record<string, unknown>) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const fmt = useBookingFormat();
   const days = useWeekdayNames();
   if (!items.length) return null;
@@ -970,7 +971,7 @@ function RecentSearches({ items, facets, onPick }: { items: Record<string, unkno
   const label = (body: Record<string, unknown>): string => {
     const p = recentParts(body, facets);
     const when = p.date ? fmt.short(p.date) : p.weekday ? days.long[p.weekday - 1] : p.range ? `${fmt.short(p.range[0])}–${fmt.short(p.range[1])}` : "";
-    return [when, p.time, p.headcount ? t("wave1.find.people", { n: p.headcount }) : null, ...(p.features ?? []), ...(p.buildings ?? []).map((b) => buildingLabel(b, t)), p.text ? `“${p.text}”` : null].filter(Boolean).join(" · ");
+    return [when, p.time, p.headcount ? t("wave1.find.people", { n: p.headcount }) : null, ...(p.features ?? []).map((x) => productName(x, locale)), ...(p.buildings ?? []).map((b) => buildingLabel(b, t)), p.text ? `“${p.text}”` : null].filter(Boolean).join(" · ");
   };
   return (
     <section aria-labelledby="fr-recent" className="flex flex-col gap-2">

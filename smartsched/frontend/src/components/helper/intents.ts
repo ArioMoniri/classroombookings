@@ -1,6 +1,6 @@
 /**
  * HX-01 (helper.md §4.5): the deterministic shortcuts ("Kısayollar"). A small TR / EN reader for the phrasings people
- * type most: days (bugün, yarın, perşembe, 12 Kasım), clock times and periods (10:00, "3. saat", öğleden sonra), room
+ * type most: days (bugün, yarın, perşembe, 12 Kasım), clock times and periods (10:00, "P3", "3. saat", öğleden sonra), room
  * codes (A 204), headcounts (12 kişilik), a building (B blok) and a few features (projeksiyon). It maps them to one
  * action of the server registry with **partial arguments the server accepts** (`GET /helper/schema`, extra=forbid);
  * what the server cannot take (a clock time for a booking, "3. saat") stays a client hint that the card runner
@@ -60,6 +60,13 @@ export const MONTHS: Readonly<Record<string, number>> = {
   jan: 1, feb: 2, mar: 3, apr: 4, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
 };
 const MONTH_RE = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join("|");
+
+/** Sunday = 0; the short names people type ("pzt", "Thu"), whole words only. */
+const SHORT_DAYS: readonly (readonly [string, number])[] = [
+  ["pzt", 1], ["crs", 3], ["prs", 4], ["cmt", 6],
+  ["mon", 1], ["tues", 2], ["tue", 2], ["wed", 3], ["thurs", 4], ["thur", 4], ["thu", 4], ["fri", 5], ["sat", 6], ["sun", 0],
+];
+const SHORT_DAY_RE = new RegExp(`(?:\\b(gelecek hafta|next week|haftaya|gelecek|next)\\s+)?\\b(${SHORT_DAYS.map(([w]) => w).join("|")})\\b`);
 
 /** Sunday = 0, as Date.getDay(); longer names first so "cumartesi" is not read as "cuma". */
 export const WEEKDAYS: readonly (readonly [string, number])[] = [
@@ -127,8 +134,8 @@ function readDate(s: string, now: Date): Found<string> | null {
       if (v) return { value: v, rest: cut(s, m) };
     }
   }
-  if ((m = WEEKDAY_RE.exec(s))) {
-    const want = WEEKDAYS.find(([w]) => w === m![2])![1] || 7;
+  if ((m = WEEKDAY_RE.exec(s) ?? SHORT_DAY_RE.exec(s))) {
+    const want = [...WEEKDAYS, ...SHORT_DAYS].find(([w]) => w === m![2])![1] || 7;
     const said = !m[1] ? "bare" : m[1] === "gelecek" || m[1] === "next" ? "next" : 1;
     const days = weekdayAhead(said, today.getDay() || 7, want);
     // two readings: today for a bare name, the later week for "gelecek / haftaya"; the card shows the date to confirm
@@ -163,7 +170,9 @@ function readTime(s: string, afternoon: boolean): Found<TimeFound> | null {
     return t ? { value: { time: t }, rest: cut(s, m) } : { value: {}, rest: cut(s, m) };
   }
   if ((m = /\b(?:saat|at)\s+(\d{1,2})\s*(am|pm)?(?:'\w+)?\b/.exec(s)) || (m = /\b(\d{1,2})\s*(am|pm)\b/.exec(s)) || (m = /\b(\d{1,2})'(?:da|de|ta|te|a|e|ya|ye)\b/.exec(s))) {
-    const t = hhmm(pm(+m[1]!, m[2]));
+    // "saat 3'te" on a campus is 15:00: nobody books a room at 03:00
+    const h = pm(+m[1]!, m[2]);
+    const t = hhmm(!m[2] && h >= 1 && h <= 6 ? h + 12 : h);
     return t ? { value: { time: t }, rest: cut(s, m) } : null;
   }
   return null;
@@ -198,9 +207,38 @@ function readHeadcount(s: string): Found<number> | null {
   return m && +m[1]! > 0 ? { value: +m[1]!, rest: cut(s, m) } : null;
 }
 
+/** The most booking periods a day can have (the university's grid has 18). */
+const LAST_PERIOD = 18;
+const ORDINALS: Readonly<Record<string, number>> = {
+  ilk: 1, birinci: 1, ikinci: 2, ucuncu: 3, dorduncu: 4, besinci: 5, altinci: 6, yedinci: 7, sekizinci: 8, dokuzuncu: 9, onuncu: 10,
+  first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10,
+};
+const SLOT = "(?:ders(?:\\s?saat)?\\w*|saat\\w*|peri(?:od|yot|yod)\\w*|slot\\w*|lesson)";
+const ORD = String.raw`(?:st|nd|rd|th|\s?'?(?:inci|nci|uncu|ncu|unci))`;
+/** a second period after the first ("P3-P4", "3-4. ders"): one booking starts at the first */
+const TO = String.raw`(?:\s?[-–]\s?p?\s?\d{1,2})?`;
+/** the institution's own names: "P3", "p 3", "P-3", "P3'te", "p3te" */
+const P_NAME = String.raw`\bp\s?-?\s?0?(\d{1,2})${TO}(?:'[a-z]{1,4}|(?:da|de|ta|te))?(?=$|[\s,.;?!)])`;
+const PERIOD_FORMS: readonly RegExp[] = [
+  // "3. saat", "3. ders saati", "3-4. ders", "3üncü ders", "3rd period", "3. periyot"
+  new RegExp(String.raw`\b(\d{1,2})(?:\s?[-–]\s?\d{1,2})?(?:\.\s?|${ORD}\s+)(?:ders\s)?${SLOT}\b`),
+  // "period 3", "periyot 3", "ders saati 3", "slot 3"
+  /\b(?:period|periyot|periyod|ders\s?saati|ders|slot|lesson)\s+(\d{1,2})\b(?![:.]\d|\s*(?:kisi|people|person|am|pm))/,
+];
+const ORDINAL_FORM = new RegExp(String.raw`\b(${Object.keys(ORDINALS).join("|")})\s+(?:ders\s)?${SLOT}\b`);
+
 function readPeriod(s: string): Found<number> | null {
-  const m = /\b(\d{1,2})\.\s?(?:ders\s)?saat\w*/.exec(s) ?? /\b(\d{1,2})(?:st|nd|rd|th)\s+period\b/.exec(s) ?? /\bperiod\s+(\d{1,2})\b/.exec(s) ?? /\b(\d{1,2})\.\s?ders\b/.exec(s);
-  return m && +m[1]! >= 1 && +m[1]! <= 16 ? { value: +m[1]!, rest: cut(s, m) } : null;
+  const found = (m: RegExpExecArray, n: number): Found<number> | null => (n >= 1 && n <= LAST_PERIOD ? { value: n, rest: cut(s, m) } : null);
+  for (const re of PERIOD_FORMS) {
+    const m = re.exec(s);
+    if (m) return found(m, +m[1]!);
+  }
+  const word = ORDINAL_FORM.exec(s);
+  if (word) return found(word, ORDINALS[word[1]!]!);
+  const named = new RegExp(P_NAME).exec(s);
+  // "P 12" alone can be a room of a P block: two digits are a period only next to a room
+  if (named && (+named[1]! < 10 || readRoom(cut(s, named)))) return found(named, +named[1]!);
+  return null;
 }
 
 function readBuilding(s: string): Found<string> | null {
@@ -242,12 +280,13 @@ export function parseIntent(text: string, now: Date = new Date()): Intent | null
 
   // the slot readers, most specific first; each removes what it read
   let rest = ` ${f} `;
+  // the period before the room: "P10" beside "A 206" is no room
+  const period = readPeriod(rest);
+  if (period) rest = period.rest;
   const room = readRoom(rest);
   if (room) rest = room.rest;
   const head = readHeadcount(rest);
   if (head) rest = head.rest;
-  const period = readPeriod(rest);
-  if (period) rest = period.rest;
   const day = readDate(rest, now);
   if (day) rest = day.rest;
   const part = DAY_PARTS.find(([re]) => re.test(rest));
@@ -271,7 +310,7 @@ export function parseIntent(text: string, now: Date = new Date()): Intent | null
   if (period) hints.period = period.value;
 
   if (room && roomDay) return { action: "room_day_schedule", args: { room: room.value, ...(day ? { date: day.value } : {}) } };
-  if (room && (booking || day)) {
+  if (room && (booking || day || period || time?.value.time)) {
     if (clock) hints.time = clock;
     return { action: "create_booking", args: { room: room.value, ...(day ? { date: day.value } : {}) }, hints };
   }

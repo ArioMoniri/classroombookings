@@ -20,7 +20,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { useReduce } from "@/lib/motion";
 import { useUiStore } from "@/stores/ui";
 import { focusPageHeading, useWelcomeStore, type TourRequest } from "../welcome-store";
-import { TOUR_RUNNING_ATTR, isFocusable, visible, waitForAnchor } from "./anchors";
+import { TOUR_RUNNING_ATTR, isFocusable, visible, waitForAnchor, isMoreTab } from "./anchors";
 import type { EngineStep } from "./engine";
 import JoyrideAdapter from "./joyride-adapter";
 import { SpotlightRing } from "./spotlight-ring";
@@ -112,7 +112,8 @@ export function TourRunner({ request }: { request: TourRequest }) {
       }
       target.scrollIntoView({ block: "center", inline: "nearest", behavior: reduce ? "auto" : "smooth" });
       const copy = stepCopy(step, t, { empty });
-      setActive({ index, step: { id: step.anchor, target, title: copy.title, body: copy.body, interactive: step.interactive } });
+      const body = isMoreTab(target) ? `${t("welcome.tour.inMore", { page: copy.title, more: t("glass.shell.more") })} ${copy.body}` : copy.body;
+      setActive({ index, step: { id: step.anchor, target, title: copy.title, body, interactive: step.interactive } });
       setLive(t("welcome.tour.live", { n: index + 1, total: steps.length, title: copy.title }));
       post({ guide_key: "tour", event: "step", step: index });
     })();

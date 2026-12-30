@@ -40,6 +40,11 @@ export function visible(el: HTMLElement): boolean {
   return style.visibility !== "hidden" && style.display !== "none";
 }
 
+/** #270: the step's page is inside the phone's "Diğer" list: the ring is on that tab, and the step has to say so. */
+export function isMoreTab(el: HTMLElement): boolean {
+  return el.dataset.testid === "open-drawer";
+}
+
 /** The visible element for an anchor. On phones a nav anchor that lives under "Daha" points at the Daha tab. */
 export function findAnchor(anchor: string): HTMLElement | null {
   const all = [...document.querySelectorAll<HTMLElement>(`[data-tour="${CSS.escape(anchor)}"]`)];
@@ -47,7 +52,7 @@ export function findAnchor(anchor: string): HTMLElement | null {
   if (hit) return hit;
   if (anchor.startsWith("nav-")) {
     const more = document.querySelector<HTMLElement>('[data-testid="open-drawer"]');
-    if (more && visible(more)) return more;
+    if (more && visible(more)) return more; // isMoreTab
   }
   return null;
 }

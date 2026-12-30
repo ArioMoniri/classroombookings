@@ -13,6 +13,7 @@
  */
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { stopLanding } from "@/components/common/hash-landing";
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/components/ui/use-media-query";
 import { SpotlightRing } from "@/components/welcome/tour/spotlight-ring";
@@ -181,6 +182,8 @@ function ShowMe({ featureId }: { featureId: string }) {
         useHelperStore.getState().closeSheet();
         useHelperStore.setState((s) => (s.showMe ? { showMe: { ...s.showMe, reopen: true } } : {}));
       }
+      // the address may name a section ("/profile#calendar"): the ring's scroll wins over landing on its heading
+      stopLanding();
       reveal(el);
       setFound({ state: "found", el });
     });

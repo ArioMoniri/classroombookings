@@ -45,6 +45,7 @@ import { BOOKING_KEYS, crbs, crbsError, useBookingContext, useBookingDates, useB
 import { useBuildings } from "@/lib/api/hooks";
 import { pickLang, useFacets, wave1, type FindRow, type WaitIn } from "@/lib/api/wave1";
 import { bookingCapabilities } from "@/lib/permissions";
+import { productName } from "@/lib/i18n/product-names";
 import { useI18n } from "@/lib/i18n/provider";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
@@ -393,8 +394,8 @@ export function QuickReserveView() {
         heardDay ? longDay(heardDay) : null,
         wanted?.slot && !tapped && span?.length ? spanText(span) : null,
         heard.people && heard.people === people ? t("quickReserve.people.n", { n: people }) : null,
-        ...heard.features.filter((id) => features.includes(id)).map((id) => yesNo.find((f) => f.id === id)?.name),
-        ...buildings.map((code) => allBuildings.data?.find((b) => b.code === code)?.name ?? code),
+        ...heard.features.filter((id) => features.includes(id)).map((id) => productName(yesNo.find((f) => f.id === id)?.name ?? "", locale)),
+        ...buildings.map((code) => productName(allBuildings.data?.find((b) => b.code === code)?.name ?? code, locale)),
         heard.room && room && roomId == null ? room.name : null,
       ].filter((x): x is string => !!x);
   const notes: { text: string; href?: string }[] = [];
@@ -643,13 +644,13 @@ export function QuickReserveView() {
             <div role="group" aria-label={t("quickReserve.features.label")} className="-mx-1 flex gap-2 overflow-x-auto overscroll-x-contain px-1 py-1 scrollbar-thin sm:flex-wrap sm:overflow-visible" data-testid="qr-features">
               {booleanFacets.map((f) => (
                 <Chip key={f.id} className="pointer-coarse:min-h-11" selected={features.includes(f.id)} onSelectedChange={(on) => (setFeatures(on ? [...features, f.id] : features.filter((x) => x !== f.id)), resetAfterChange())} data-testid={`qr-feature-${f.id}`}>
-                  {f.name}
+                  {productName(f.name, locale)}
                 </Chip>
               ))}
               {/* a building the line named: tapping it lifts the limit again */}
               {buildings.map((code) => (
                 <Chip key={code} className="pointer-coarse:min-h-11" selected onSelectedChange={() => (setHeard((h) => h && { ...h, buildings: h.buildings.filter((x) => x !== code) }), resetAfterChange())} data-testid={`qr-building-${code}`}>
-                  {allBuildings.data?.find((b) => b.code === code)?.name ?? code}
+                  {productName(allBuildings.data?.find((b) => b.code === code)?.name ?? code, locale)}
                 </Chip>
               ))}
             </div>

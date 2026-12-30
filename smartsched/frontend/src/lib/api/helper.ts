@@ -53,6 +53,8 @@ export const DataHit = z.object({
   label: z.string(),
   sub: Txt.nullish().catch(null),
   feature_id: z.string().nullish(),
+  /** #266: the term of one of the person's own classes */
+  term_id: z.number().nullish().catch(null),
 });
 export type DataHit = z.infer<typeof DataHit>;
 
@@ -108,6 +110,8 @@ export const RecentAction = z.object({
   entity_id: z.number().nullish(),
   feature_id: z.string().nullish(),
   label: Txt,
+  /** #263: what still has to happen ("Onay bekliyor"), instead of "Yapıldı" */
+  state: Txt.nullish().catch(null),
   /** naive UTC ("2026-02-16T08:01:12") */
   at: z.string(),
   status: z.enum(["done", "undone"]).catch("done"),

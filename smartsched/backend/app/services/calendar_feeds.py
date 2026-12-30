@@ -211,7 +211,14 @@ async def create_token(session: AsyncSession, user: User, label: str | None = No
     if count >= MAX_TOKENS_PER_USER:
         raise OverflowError(f"at most {MAX_TOKENS_PER_USER} calendar links per user; revoke one first")
     token = TOKEN_PREFIX + secrets.token_urlsafe(32)
-    row = CalendarFeedToken(user_id=user.id, token_hash=hash_token(token), hint=token[-4:], label=_clean_label(label))
+    row = CalendarFeedToken(
+        user_id=user.id,
+        token_hash=hash_token(token),
+        hint=token[-4:],
+        label=_clean_label(label),
+        #: the consent the link was made under, for a /my-bookings link (no scope) as for the others
+        consent_id=await active_consent_id(session, user.id),
+    )
     session.add(row)
     await session.flush()
     return row, token
@@ -934,7 +941,6 @@ async def create_subscription(
     await check_scope(session, access, kind, scope_id)
     row, token = await create_token(session, access.user, label)
     row.scope_kind, row.scope_id = kind, scope_id
-    row.consent_id = await active_consent_id(session, access.user_id)
     row.fields = (await cc.fields_setting(session)).as_dict()
     await session.flush()
     return row, token

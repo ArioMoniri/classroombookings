@@ -330,6 +330,7 @@ const ENTITY_KEYS: Record<string, MessageKey> = {
   suggestion: "wave1.audit.e.suggestion",
   helper_action: "wave1.audit.e.helper_action",
   helper_thread: "wave1.audit.e.helper_thread",
+  helper_note: "wave1.audit.e.helper_note",
 };
 
 const VERBS = ["create", "update", "delete", "cancel", "move", "approve", "reject", "decide", "undo", "activate", "withdraw", "import", "policy", "login", "logout", "lock", "unlock", "restore", "archive", "features", "expire", "request", "requested", "approved", "rejected", "withdrawn", "expired", "step", "detect", "resolve", "commit", "deleted", "disabled", "secret"] as const;
@@ -360,7 +361,7 @@ const HELPER_ACTIONS = ["create_booking", "cancel_my_booking", "withdraw_my_requ
  * number; never the raw code ("bad_token · #unknown"). `null` for any other record (the generic tail applies).
  */
 export function helperTail(e: Pick<AuditEvent, "action" | "entity_type" | "entity_id" | "after" | "before">, t: ReturnType<typeof useI18n>["t"]): string | null {
-  if (e.entity_type !== "helper_action" && e.entity_type !== "helper_thread") return null;
+  if (e.entity_type !== "helper_action" && e.entity_type !== "helper_thread" && e.entity_type !== "helper_note") return null;
   const id = e.entity_id ?? "";
   if ((HELPER_ACTIONS as readonly string[]).includes(id)) return t(`wave1.audit.helper.action.${id}` as MessageKey);
   return /^\d+$/.test(id) && e.entity_type === "helper_action" ? `#${id}` : "";

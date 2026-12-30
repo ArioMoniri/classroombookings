@@ -98,7 +98,7 @@ export function AttachButton({ onFiles, className, withLabel = false }: { onFile
   );
 }
 
-/** The sheet's log as a drop target (desktop; phones have no OS drag). */
+/** The whole sheet as a drop target (desktop; phones have no OS drag). */
 export function SheetDropZone({ onFiles, children, className }: { onFiles: (files: File[]) => void; children: ReactNode; className?: string }) {
   const { t } = useI18n();
   const [over, setOver] = useState(false);
