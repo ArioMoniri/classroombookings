@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `9439e71` (committed 2026-12-30 03:14 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `7dc43a0` (committed 2026-12-30 04:15 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -186,7 +186,7 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 
 <!-- AUTO:agents check=no -->
 
-668 agents in [`docs/agents/registry.json`](agents/registry.json): running 12 · finished 638 · stopped 11 · superseded 7.
+672 agents in [`docs/agents/registry.json`](agents/registry.json): running 12 · finished 642 · stopped 11 · superseded 7.
 
 | Running ledger | Agent type | Started (UTC) |
 |---|---|---|
