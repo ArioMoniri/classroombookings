@@ -5,11 +5,13 @@ Everything here is side-effect free and DB-agnostic so it can be unit-tested on 
 
 from __future__ import annotations
 
+import copy
 import re
 import unicodedata
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
+from functools import lru_cache
 from typing import Any
 
 # ---------------------------------------------------------------------------
@@ -1574,8 +1576,17 @@ def parse_preference_text(value: Any) -> list[PreferenceItem]:
     groups), and furniture / accessibility words map to :data:`FEATURE_LEXICON`. A clause with wish wording
     and nothing structured is kept as ``unparsed`` so it is reviewed, never dropped."""
     text = clean_text(value)
-    if not text:
-        return []
+    return copy.deepcopy(_preference_items(text)) if text else []
+
+
+#: texts whose reading is remembered: one term has under 2000 different notes and request cells
+_READ_TEXTS = 4096
+
+
+@lru_cache(maxsize=_READ_TEXTS)
+def _preference_items(text: str) -> list[PreferenceItem]:
+    """:func:`parse_preference_text` of one cleaned text. The reports read every note of a term again on each request
+    (three times per ``/runs/{id}/data-issues``) and the reading depends on the text alone; callers get a copy."""
     strong = bool(_STRONG_RX.search(fold(text)))
     want_b: list[str] = []
     avoid_b: list[str] = []
@@ -1738,6 +1749,12 @@ def parse_venue_request(value: Any) -> VenueRequest:
     text = clean_text(value)
     if not text or text.lower() in {"x", "i"}:
         return VenueRequest(raw=text)
+    return copy.deepcopy(_venue_request(text))
+
+
+@lru_cache(maxsize=_READ_TEXTS)
+def _venue_request(text: str) -> VenueRequest:
+    """:func:`parse_venue_request` of one cleaned text, remembered like :func:`_preference_items`."""
     low = tr_casefold(text)
     v = VenueRequest(raw=text)
     same = _SAME_ROOM_RX.search(low)

@@ -92,6 +92,16 @@ async def release(session: AsyncSession) -> None:
     await session.close()
 
 
+async def pause(session: AsyncSession) -> None:
+    """Give the connection back during a wait in the middle of the work (a model call): ends the read transaction and
+    keeps the loaded objects (``expire_on_commit`` is off); the next query borrows a connection again. A session with
+    unwritten changes keeps its transaction, so nothing is stored earlier than the caller meant. What was already sent
+    with ``flush()`` cannot be seen here and would be stored: do not call this between a flush and its commit."""
+    if session.new or session.dirty or session.deleted:
+        return
+    await session.commit()
+
+
 def get_engine() -> AsyncEngine:
     global _engine
     if _engine is None:

@@ -16,7 +16,7 @@ from app.ai import pipeline
 from app.core.db import get_session_factory
 from app.services import ai_usage as meter
 
-from tests.ai.conftest import seed_small, store_key
+from tests.ai.conftest import seed_small, store_key, text
 from tests.api_fixtures import login
 
 
@@ -93,3 +93,26 @@ async def test_stream_that_started_still_reports_a_later_failure_as_a_typed_erro
     kind, data = events[-1]
     assert kind == "error" and data["status"] == 429
     assert data["detail"]["code"] == "tool_rounds_exceeded" and data["detail"]["message_tr"]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_no_database_connection_is_held_while_the_model_answers(client, fake_sdk, monkeypatch, stream):
+    """A model answer takes up to a minute; the turn's own connection stayed out for all of it."""
+    from app.ai.client import AIClient
+    from app.core.db import get_engine
+
+    h, sd = await _setup(client)
+    held: list[int] = []
+    for name in ("complete", "stream_complete"):
+        real = getattr(AIClient, name)
+
+        async def answering(self, *args, _real=real, **kwargs):
+            held.append(get_engine().pool.checkedout())
+            return await _real(self, *args, **kwargs)
+
+        monkeypatch.setattr(AIClient, name, answering)
+    fake_sdk.script = [text("NRS 450 C 301'de.")]
+    path = f"/api/v1/runs/{sd.run_id}/chat" + ("/stream" if stream else "")
+    r = await client.post(path, json={"message": "NRS 450 nerede?", "lang": "tr"}, headers=h)
+    assert r.status_code == 200, r.text
+    assert "C 301" in r.text and held == [0]

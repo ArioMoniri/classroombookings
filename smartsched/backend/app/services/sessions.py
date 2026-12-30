@@ -17,8 +17,10 @@ tokens that were issued but had not made a request yet (FIX-A F-AUB-1).
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import ipaddress
+import logging
 import threading
 import time
 from datetime import UTC, datetime, timedelta
@@ -26,7 +28,7 @@ from typing import Any
 
 from fastapi import HTTPException, Request, status
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import rls
@@ -35,12 +37,27 @@ from app.models.base import utcnow
 from app.models.mfa import UserSession
 from app.services import audit
 
+log = logging.getLogger(__name__)
+
 TTL = 15.0
 SEEN_EVERY = timedelta(minutes=5)
 _lock = threading.Lock()
 #: jti hash -> (checked at, monotonic; revoked; session id; last seen written; the user's sessions epoch then)
 _cache: dict[str, tuple[float, bool, int, datetime, int]] = {}
 STATE_KEY = "au_session_id"
+#: tries of the session row's INSERT when SQLite refuses it at once ("database is locked"); one that already waited
+#: out the busy timeout is not tried again
+RECORD_TRIES = 3
+RECORD_PATIENCE_S = 5.0
+
+
+def _locked(exc: OperationalError) -> bool:
+    return "locked" in str(exc.orig or exc).lower()
+
+
+def _sqlite_error(exc: OperationalError) -> str:
+    """``SQLITE_BUSY`` / ``SQLITE_BUSY_SNAPSHOT``: which lock it was (never the statement's values)."""
+    return str(getattr(exc.orig, "sqlite_errorname", None) or type(exc.orig).__name__)
 
 
 def jti_hash(jti: str) -> str:
@@ -126,9 +143,15 @@ async def check(request: Request, payload: dict[str, Any], user: User) -> int | 
         if now - row.last_seen_at >= SEEN_EVERY:
             row.last_seen_at = now
             dirty = True
-        if dirty:
-            await s.commit()
         sid, seen = row.id, row.last_seen_at
+        if dirty:
+            try:
+                await s.commit()
+            except OperationalError as exc:  # "last seen" is a side job of the request: the next check writes it
+                await s.rollback()
+                if not _locked(exc):
+                    raise
+                log.warning("session last-seen not written: %s", _sqlite_error(exc))
     _remember(h, False, sid, seen, epoch)
     request.state.__setattr__(STATE_KEY, sid)
     return sid
@@ -234,14 +257,26 @@ async def _record(
         device=session_device(request.headers.get("user-agent")),
         network=network_of(request.client.host if request.client else None),
     )
-    s.add(row)
-    try:
-        await s.commit()
-    except IntegrityError:  # two first requests of one token at the same moment
-        await s.rollback()
-        got = (await s.execute(select(UserSession).where(UserSession.jti_hash == h))).scalar_one()
-        return got
-    return row
+    values = {c.key: getattr(row, c.key) for c in UserSession.__table__.columns if c.key != "id"}
+    began = time.monotonic()
+    for n_try in range(1, RECORD_TRIES + 1):
+        s.add(row)
+        try:
+            await s.commit()
+            return row
+        except IntegrityError:  # two first requests of one token at the same moment
+            await s.rollback()
+            got = (await s.execute(select(UserSession).where(UserSession.jti_hash == h))).scalar_one()
+            return got
+        except OperationalError as exc:
+            await s.rollback()
+            late = n_try == RECORD_TRIES or time.monotonic() - began > RECORD_PATIENCE_S
+            if late or not _locked(exc):
+                raise
+            log.warning("session row not written, trying again: %s", _sqlite_error(exc))
+            await asyncio.sleep(0.05 * n_try)
+            row = UserSession(**values)
+    raise AssertionError("unreachable")  # pragma: no cover
 
 
 def current_id(request: Request) -> int | None:

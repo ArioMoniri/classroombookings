@@ -159,7 +159,7 @@ test("T-R2-13 + T-R2-17 a two-period submission is one Yaklaşan row; the multi 
 
 test("T-R2-12 /approvals: j/k move between rows, Enter focuses the drawer title, a approves", async ({ page }) => {
   await api("PUT", "/org/settings", { approval_mode: "all" });
-  const room = await newRoom("A");
+  const room = await newRoom("P"); // not A-D: the API reads "LB2 A512" as the real room A512, 409 when the seed has it
   const D = ctx.days[2]!;
   const { grid, periods } = await dayGrid(D);
   const r1 = await api<{ id: number }>("POST", "/bookings", { room_id: room.id, date: D, period_id: periods[0]!.id, term_id: grid.term.id }, ctx.teacher);

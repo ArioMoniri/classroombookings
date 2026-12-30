@@ -48,6 +48,7 @@ from app.ai.resolve import (
     split_program_and_years,
 )
 from app.ai.sanitize import strip_controls
+from app.core.db import pause
 from app.importers.normalize import PERIODS, tr_casefold
 from app.models import Assignment, ChatMessage, ConstraintRow, ExamRequest, MeetingRequest, Room, ScheduleRun, Section
 from app.schemas.ai import (
@@ -655,6 +656,7 @@ async def _handle_chat(
     final_text = ""
     json_retries = 0
     for _round in range(MAX_TOOL_ROUNDS):
+        await pause(session)  # no pooled connection while the model answers
         if on_event is None:
             response = await client.complete(
                 system=system, messages=messages, tools=catalog.CHAT_TOOLS, max_tokens=MAX_TOKENS, effort="medium"
@@ -1835,6 +1837,7 @@ async def explain_run(
     if client is None:
         return ExplainOut(text=text, sections=sections, source="template")
     data = json.dumps(facts, ensure_ascii=False, sort_keys=True, default=str)
+    await pause(session)  # no pooled connection while the model answers
     with ai_scope("explain"):
         message = await client.complete(
             system=_EXPLAIN_RULES.format(lang="Turkish" if lang == "tr" else "English"),

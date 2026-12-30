@@ -24,6 +24,7 @@ from __future__ import annotations
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.routing import Match, Mount
 
 TURN_PATH = "/api/v1/helper/turn"
 
@@ -62,13 +63,10 @@ ON = ("Yardımcı yapay zekâ ile yanıtlar.", "The helper answers with AI.")
 
 def turn_registered(app: Any) -> bool:
     """Whether the turn loop's route is mounted (HB-06). Included routers are wrapped (FastAPI ≥ 0.140), so the
-    flat route list misses them; the app's (cached) OpenAPI paths list every mounted route."""
-    if any(getattr(r, "path", None) == TURN_PATH for r in getattr(app, "routes", ())):
-        return True
-    try:
-        return TURN_PATH in (app.openapi().get("paths") or {})
-    except Exception:  # noqa: BLE001 - a broken schema must not break the status chip
-        return False
+    flat route list misses them and every route is asked whether it serves the path. (The OpenAPI schema knows it too,
+    but building it took 2 s on the event loop at the first page load after a start.) A mount says yes to anything."""
+    scope = {"type": "http", "method": "POST", "path": TURN_PATH, "root_path": "", "headers": [], "query_string": b""}
+    return any(r.matches(dict(scope))[0] is Match.FULL for r in getattr(app, "routes", ()) if not isinstance(r, Mount))
 
 
 async def routing_reason(session: AsyncSession) -> str | None:

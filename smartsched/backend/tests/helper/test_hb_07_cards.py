@@ -26,6 +26,7 @@ from app.ai.helper import status as helper_status
 from app.ai.helper.actions import registry as reg
 from app.core import db as dbmod
 from app.main import app
+from fastapi import FastAPI
 from pydantic import ValidationError
 
 from tests.crbs_env import env  # noqa: F401
@@ -217,7 +218,9 @@ async def test_hb_07_status_is_index_only_until_an_admin_routes_the_helper(env, 
     monkeypatch.undo()  # the real check: HB-06's POST /helper/turn is mounted on this app
     monkeypatch.setattr(gw, "FEATURES", (*gw.FEATURES, "helper"))
     monkeypatch.setattr(gw, "provider_usable", usable)
+    monkeypatch.setattr(app, "openapi", lambda: pytest.fail("building the schema blocks the event loop for seconds"))
     assert helper_status.turn_registered(app)
+    assert not helper_status.turn_registered(FastAPI())
     st = (await env.client.get(f"{H}/status", headers=t.headers)).json()
     assert st["mode"] == "ai" and st["reason"] is None
     assert st["provider_kind"] == "cloud" and st["provider_label"]["tr"].startswith("Anthropic")
