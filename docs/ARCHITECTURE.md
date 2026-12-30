@@ -312,11 +312,12 @@ a person's review. Generated from the registry entries by `scripts/docs/sync_doc
 
 <!-- AUTO:formats -->
 
-12 formats registered in [`app/council/formats*.py`](../smartsched/backend/app/council), detected by magic bytes first (the extension only breaks ties). Limits not listed are the `FormatLimits` defaults.
+13 formats registered in [`app/council/formats*.py`](../smartsched/backend/app/council), detected by magic bytes first (the extension only breaks ties). Limits not listed are the `FormatLimits` defaults.
 
 | Format | Label | Extensions | Route | Limit | Registered in |
 |---|---|---|---|---|---|
 | `xlsx` | Excel workbook | .xlsx .xlsm | structured: read on the server, no AI | 25 MiB | `formats_builtin.py` |
+| `html` | web page | .html .htm | structured: read on the server, no AI | 15 MiB | `formats_html.py` |
 | `ics` | iCalendar | .ics .ical .ifb | structured: read on the server, no AI | 10 MiB | `formats_ics.py` |
 | `xls` | Excel 97-2003 workbook | .xls | structured: read on the server, no AI | 20 MiB | `formats_sheets.py` |
 | `ods` | OpenDocument spreadsheet | .ods | structured: read on the server, no AI | 20 MiB | `formats_sheets.py` |

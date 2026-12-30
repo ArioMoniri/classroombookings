@@ -338,11 +338,11 @@ def date_range(value: Any, year_of: Callable[[int], int | None]) -> DateRange | 
         return None
     found.sort()
     # the first day of "28-29 Ekim 2026" and "19.03 - 22.03.2026" names no month or no year of its own
-    if (m := _SAME_MONTH_RX.search(text)) and (month := MONTH_WORDS.get(m[3] or "") or (m[4] and int(m[4]))):
-        if m.end() > found[0][0] and m.start() < found[0][0]:
-            found.insert(0, (m.start(), m.start(1) + len(m[1]), None, int(month), int(m[1])))
-    elif (m := _NO_YEAR_RX.search(text)) and m.end() == found[0][0] and 1 <= int(m[2]) <= 12:
-        found.insert(0, (m.start(), m.end(2), None, int(m[2]), int(m[1])))
+    same, short = _SAME_MONTH_RX.search(text), _NO_YEAR_RX.search(text)
+    if same and same.start() < found[0][0] < same.end():
+        found.insert(0, (same.start(), same.start(1) + len(same[1]), None, found[0][3], int(same[1])))
+    elif short and short.end() == found[0][0] and 1 <= int(short[2]) <= 12:
+        found.insert(0, (short.start(), short.end(2), None, int(short[2]), int(short[1])))
     first, last = found[0], found[-1]
     written = last[2] or first[2]
     end_year = last[2] or first[2] or year_of(last[3])

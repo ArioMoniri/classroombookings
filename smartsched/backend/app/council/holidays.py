@@ -266,13 +266,13 @@ def _notes(p: Proposal) -> list[dict[str, str]]:
                 f"The number of days written in the row does not match its dates ({p.days}).",
             )
         )
-    names = list(dict.fromkeys(n for t in p.terms for n in t.names_on(p.start, p.end)))[:3]
-    if names:
+    others = list(dict.fromkeys(n for t in p.terms for n in t.names_on(p.start, p.end)))[:3]
+    if others:
         out.append(
             (
                 "overlap",
-                f"Bazı günlerde zaten tatil var: {', '.join(names)}.",
-                f"Some of these days already have a holiday: {', '.join(names)}.",
+                f"Bazı günlerde zaten tatil var: {', '.join(others)}.",
+                f"Some of these days already have a holiday: {', '.join(others)}.",
             )
         )
     return [{"code": c, "tr": tr, "en": en} for c, tr, en in out]
