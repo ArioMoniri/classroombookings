@@ -210,7 +210,10 @@ async def _pair(session: AsyncSession, a_id: int, b_id: int) -> tuple[Term, Sche
 
 
 def _change_kind(pa: mod.Place, pb: mod.Place, date_a: Any = None, date_b: Any = None) -> str:
-    time_changed = (pa.day, pa.start, pa.end) != (pb.day, pb.start, pb.end) or date_a != date_b
+    """``date_a`` / ``date_b``: the exam dates, when both runs have them. An exam on the same weekday of another week
+    has another time; a class there has other weeks (#190), so a class is compared without dates."""
+    time_changed = (pa.day, pa.start, pa.end) != (pb.day, pb.start, pb.end)
+    time_changed = time_changed or bool(date_a and date_b and date_a != date_b)
     room_changed = sorted(pa.room_ids) != sorted(pb.room_ids)
     weeks_changed = sorted(pa.weeks) != sorted(pb.weeks)
     if time_changed and room_changed:
@@ -262,7 +265,8 @@ def _classify(
             continue
         da = sorted({x.date.isoformat() for x in ra if x.date})
         db = sorted({x.date.isoformat() for x in rb if x.date})
-        kind = _change_kind(pa, pb, da, db)
+        exam = any(x.exam_request_id is not None for x in (*ra, *rb))
+        kind = _change_kind(pa, pb, da, db) if exam else _change_kind(pa, pb)
         by_change[kind] += 1
         oa, ob = _place_out(pa, rooms), _place_out(pb, rooms)
         if da or db:
