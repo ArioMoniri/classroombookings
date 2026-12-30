@@ -312,12 +312,12 @@ async def sync_board(session: AsyncSession, run: ScheduleRun) -> int:
 
 
 async def _complete(session: AsyncSession, run_id: int) -> int | None:
-    """Bring one board to the current version; ``None``: another process did it first. The run's row is locked, so two
-    processes of one start do the work one after the other and the second finds it done."""
+    """Bring one board to the current version; ``None``: another process did it or is at it. The run's row is locked and
+    a locked one is passed over, so the processes of one start share the boards and none waits for another."""
     from app.services import board_exams
     from app.services.assignment_links import relink_assignments
 
-    q = select(ScheduleRun).where(ScheduleRun.id == run_id).with_for_update(key_share=True)
+    q = select(ScheduleRun).where(ScheduleRun.id == run_id).with_for_update(key_share=True, skip_locked=True)
     run = (await session.execute(q.execution_options(populate_existing=True))).scalar_one_or_none()
     if run is None or not _outdated(run):
         return None
