@@ -17,8 +17,12 @@ import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon
 import { useT } from "@/lib/i18n/provider"
 import "@/components/ui/glisse/transitions.css"
 
-/** Sonner's phone breakpoint is 600 px: below it the stack sits above the tab bar; above it, the normal inset. */
+/** Sonner's phone breakpoint is 600 px: below it the stack sits above the tab bar. */
 export const TOASTER_MOBILE_OFFSET = { bottom: "calc(var(--shell-bottom-h, 0px) + 0.5rem)", left: "1rem", right: "1rem" }
+
+/** From 600 px up. The tab bar stays up to 1024 px (tablets), so the stack keeps clear of it there as well (#219); on a
+ *  desktop the variable is 0 and Sonner's normal 24 px inset is left. */
+export const TOASTER_OFFSET = { bottom: "max(1.5rem, calc(var(--shell-bottom-h, 0px) + 0.5rem))", right: "max(1.5rem, env(safe-area-inset-right))" }
 
 /** Toast part classes (sonner `toastOptions.classNames`); exported for the touch contract test. A toast with two buttons
  *  puts them on a row of their own: beside them its text had a few characters per line. */
@@ -40,6 +44,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
+      offset={TOASTER_OFFSET}
       mobileOffset={TOASTER_MOBILE_OFFSET}
       className="toaster group"
       icons={{
