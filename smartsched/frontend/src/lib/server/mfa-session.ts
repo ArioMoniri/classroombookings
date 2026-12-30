@@ -9,7 +9,6 @@ import { classifyToken, encodePending, MFA_COOKIE, PASSKEY_COOKIE, TRUSTED_COOKI
 import { AUTH_COOKIE, COOKIE_MAX_AGE, backendBaseUrl } from "./config";
 
 type Json = Record<string, unknown>;
-const secure = process.env.NODE_ENV === "production";
 
 export async function me(token: string): Promise<unknown> {
   try {
@@ -20,21 +19,22 @@ export async function me(token: string): Promise<unknown> {
   }
 }
 
-export function setSession(res: NextResponse, token: string, expiresIn: number) {
+export function setSession(res: NextResponse, token: string, expiresIn: number, secure: boolean) {
   res.cookies.set({ name: AUTH_COOKIE, value: token, httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: expiresIn > 0 ? expiresIn : COOKIE_MAX_AGE });
 }
 
-export function setPending(res: NextResponse, p: MfaPending, maxAge: number) {
+export function setPending(res: NextResponse, p: MfaPending, maxAge: number, secure: boolean) {
   res.cookies.set({ name: MFA_COOKIE, value: encodePending(p), httpOnly: true, sameSite: "lax", secure, path: "/", maxAge });
 }
 
-export function clearCookies(res: NextResponse, ...names: string[]) {
+export function clearCookies(res: NextResponse, secure: boolean, ...names: string[]) {
   for (const name of names) res.cookies.set({ name, value: "", httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 0 });
 }
 
 /** A TokenOut-shaped answer → the page's answer + cookies (session, second step or enrolment). */
-export async function settle(answer: TokenAnswer, ctx: { masked: string | null; next: string | null }, extra: Json = {}): Promise<NextResponse> {
+export async function settle(answer: TokenAnswer, ctx: { masked: string | null; next: string | null; secure: boolean }, extra: Json = {}): Promise<NextResponse> {
   const out = classifyToken(answer);
+  const { secure } = ctx;
   if (out.kind === "session") {
     const res = NextResponse.json({
       status: "signed_in",
@@ -46,8 +46,8 @@ export async function settle(answer: TokenAnswer, ctx: { masked: string | null; 
       recovery_codes_remaining: answer.recovery_codes_remaining ?? undefined,
       ...extra,
     });
-    setSession(res, out.token, out.expiresIn);
-    clearCookies(res, MFA_COOKIE, PASSKEY_COOKIE);
+    setSession(res, out.token, out.expiresIn, secure);
+    clearCookies(res, secure, MFA_COOKIE, PASSKEY_COOKIE);
     if (answer.trusted_device_token) {
       const days = typeof answer.trusted_device_days === "number" && answer.trusted_device_days > 0 ? answer.trusted_device_days : 30;
       res.cookies.set({ name: TRUSTED_COOKIE, value: answer.trusted_device_token, httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: days * 86_400 });
@@ -56,12 +56,12 @@ export async function settle(answer: TokenAnswer, ctx: { masked: string | null; 
   }
   if (out.kind === "mfa") {
     const res = NextResponse.json({ status: "mfa", methods: out.methods, masked: ctx.masked, ...extra });
-    setPending(res, { k: "mfa", t: out.challenge, m: out.methods, a: ctx.masked, n: ctx.next }, out.expiresIn);
+    setPending(res, { k: "mfa", t: out.challenge, m: out.methods, a: ctx.masked, n: ctx.next }, out.expiresIn, secure);
     return res;
   }
   if (out.kind === "setup") {
     const res = NextResponse.json({ status: "setup", setup_methods: out.methods, grace_until: out.graceUntil, masked: ctx.masked, ...extra });
-    setPending(res, { k: "setup", t: out.challenge, m: out.methods, a: ctx.masked, g: out.graceUntil, n: ctx.next }, out.expiresIn);
+    setPending(res, { k: "setup", t: out.challenge, m: out.methods, a: ctx.masked, g: out.graceUntil, n: ctx.next }, out.expiresIn, secure);
     return res;
   }
   return NextResponse.json({ detail: "Login response missing token" }, { status: 502 });

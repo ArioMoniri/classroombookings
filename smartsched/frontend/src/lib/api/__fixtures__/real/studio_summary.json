@@ -1,0 +1,60 @@
+{
+ "draft_id": 1,
+ "version": 1,
+ "kind": "COURSE",
+ "counts": {
+  "classes_total": 1512,
+  "classes_need_room": 924,
+  "classes_in": 869,
+  "classes_out": 0,
+  "classes_without_time": 55,
+  "events": 719,
+  "rooms": 56,
+  "weeks": 15,
+  "pinned": 0,
+  "unlocked": 0,
+  "rules_must": 0,
+  "rules_try": 51,
+  "builtins_off": 0
+ },
+ "weeks": [
+  1
+ ],
+ "holiday_weeks": [],
+ "readiness": "unknown",
+ "data_version": "3d9e5b315ff6dafb9afd8ed873f3c137",
+ "estimate_s": {
+  "low": 28,
+  "high": 90,
+  "words": {
+   "tr": "yaklaşık 1 dakika (en fazla 2)",
+   "en": "about a minute (at most 2)"
+  }
+ },
+ "sentence": {
+  "tr": "15 hafta boyunca 56 derslikte 869 ders planlıyorsunuz.",
+  "en": "You are planning 869 classes in 56 rooms for 15 weeks."
+ },
+ "human_summary": {
+  "tr": "SmartSched 1.–15. haftalar için 869 dersi 56 dersliğe yerleştirecek. 0 kesin kurala uyacak, 51 tercihi mümkün olduğunca gözetecek. 0 ders sabitlendi. 0 ders plan dışında. Tahmini süre: yaklaşık 1 dakika (en fazla 2).",
+  "en": "SmartSched will place 869 classes into 56 rooms for weeks 1–15. It must follow 0 rules and will try to follow 51 preferences. 0 classes are pinned. 0 are left out. Estimated time: about a minute (at most 2)."
+ },
+ "warnings": [
+  {
+   "code": "no_time",
+   "count": 55,
+   "message": {
+    "tr": "55 dersin günü/saati yok; plana alınamaz.",
+    "en": "55 classes have no day/time and cannot be planned."
+   }
+  }
+ ],
+ "last_good_run": {
+  "id": 1,
+  "status": "FEASIBLE",
+  "soft_score": 100,
+  "hard_score": 100,
+  "finished_at": null
+ },
+ "disabled_builtin_kinds": []
+}

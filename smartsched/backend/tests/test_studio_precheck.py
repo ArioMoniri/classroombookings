@@ -148,3 +148,14 @@ async def test_builtin_fix_is_admin_only(bahar):
         n["meetings"],
     )
     assert "classes" in s["sentence"]["en"] and "ders" in s["sentence"]["tr"]
+
+
+def test_reasons_are_told_in_the_reader_s_words():
+    from app.services.precheck import _why
+
+    tr, en = _why(["room blocked at every allowed time (block)", "room blocked at every allowed time (block)"])
+    assert (tr, en) == ("o saatte kapalı", "closed at that time")  # one reason once, no solver vocabulary
+    assert (
+        _why({"not enough seats (capacity)": 3, "something new": 1})[0] == "yeterli koltuk yok; kurallar izin vermiyor"
+    )
+    assert _why(None)[1] == "the rules do not allow it"

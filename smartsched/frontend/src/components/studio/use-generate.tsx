@@ -86,7 +86,7 @@ export function GenerateProvider({ children }: { children: ReactNode }) {
         open={blocked !== null}
         onOpenChange={(v) => !v && setBlocked(null)}
         title={t("studio.check.blocked")}
-        description={t("studio.check.blockedConfirm", { n: blocked ?? 0 })}
+        description={t(kind === "EXAM" ? "studio.check.blockedConfirmExam" : "studio.check.blockedConfirm", { n: blocked ?? 0 })}
         confirmLabel={t("studio.check.fixFirst")}
         cancelLabel={t("studio.check.generateAnyway")}
         onConfirm={() => goStep("check")}

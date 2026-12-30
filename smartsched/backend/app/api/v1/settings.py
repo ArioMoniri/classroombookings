@@ -31,6 +31,7 @@ _SLOT_LABELS_TR = {
     "last_period": "Son görünen ders",
     "hide_short": "Kısa dersleri gizle",
     "hide_weekend": "Hafta sonunu gizle",
+    "user_override": "Kişisel görünüm",
     "default_view_desktop": "Masaüstü açılış görünümü",
     "default_view_phone": "Telefon açılış görünümü",
     "min_length": "En kısa süre",
@@ -103,7 +104,7 @@ def _slot_display_problem(extra: dict[str, Any]) -> HTTPException | None:
             if n is None or not 1 <= n <= b._LENGTH_MAX:
                 return refuse(name, f"1 ile {b._LENGTH_MAX} arasında olmalı.", f"from 1 to {b._LENGTH_MAX}.")
             ints[name] = n
-        elif name in ("hide_short", "hide_weekend"):
+        elif name in ("hide_short", "hide_weekend", "user_override"):
             if not isinstance(value, bool) and str(value).lower() not in ("true", "false"):
                 return refuse(name, "açık ya da kapalı olmalı.", "true or false.")
     first, last = ints.get("first_period", 0), ints.get("last_period", 0)

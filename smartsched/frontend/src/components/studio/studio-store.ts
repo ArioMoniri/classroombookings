@@ -6,9 +6,10 @@
  * A store (instead of useReducer) lets the autosaver and `flush()` read the latest state synchronously.
  */
 import { createStore } from "zustand/vanilla";
+import type { RowsAround } from "./source-rows";
 import type { ProposedConstraint } from "@/lib/api/schemas";
 import type { ClassRow, MeetingPatch, Precheck, ProposedSectionEdit, Unparsed } from "@/lib/api/studio-schemas";
-import type { Op } from "./studio-history";
+import type { ExamPatch, Op } from "./studio-history";
 import { initialStudioState, studioReducer, type StudioAction, type StudioState } from "./studio-reducer";
 
 export interface HistoryEntry {
@@ -28,6 +29,8 @@ export type TrayItem = {
   file?: string;
   state: "pending" | "accepted" | "rejected";
   createdIds?: number[];
+  /** uploaded tables: the header and the rows around the one it was read from */
+  around?: RowsAround;
 } & ({ type: "rule"; proposal: ProposedConstraint } | { type: "edit"; edit: ProposedSectionEdit } | { type: "unparsed"; unparsed: Unparsed });
 
 /** A rule whose POST is in flight or whose refetch has not landed yet: the Kurallar counter counts it at once
@@ -54,6 +57,9 @@ export interface ActiveRun {
   startedAt: number;
 }
 
+/** what a pre-check fix changed on classes, or on exams */
+export type FixChange = { rows: ClassRow[]; patch: MeetingPatch; exam?: undefined } | { rows: ClassRow[]; exam: ExamPatch };
+
 export interface StudioStoreState {
   studio: StudioState;
   dispatch: (a: StudioAction) => void;
@@ -66,7 +72,7 @@ export interface StudioStoreState {
   /** rule id → the id it got when an undo or redo made it again */
   ruleIds: Record<number, number>;
   /** a class change a fix made in this draft, offered for the term's data (./fix-for-everyone.tsx) */
-  fixOffer: { rows: ClassRow[]; patch: MeetingPatch; label: string } | null;
+  fixOffer: (FixChange & { label: string }) | null;
   precheck: Precheck | null;
   /** when `precheck` arrived (ms); a summary fetched later may say that its data is out of date */
   precheckAt: number;
@@ -93,6 +99,8 @@ export interface StudioStoreState {
   removePending: (key: string) => void;
   /** the Write-it box text (kept across steps; "Rephrase as text…" moves an unreadable row here) */
   nlText: string;
+  /** the words behind the suggestion under the pointer or focus: marked in the text box they were typed into */
+  sourceQuote: string | null;
   setNlText: (v: string) => void;
 }
 
@@ -146,6 +154,7 @@ export function createStudioStore() {
     setPendingId: (key, id) => set((s) => ({ pendingRules: s.pendingRules.map((x) => (x.key === key ? { ...x, id } : x)) })),
     removePending: (key) => set((s) => ({ pendingRules: s.pendingRules.filter((x) => x.key !== key) })),
     nlText: "",
+    sourceQuote: null,
     setNlText: (v) => set({ nlText: v }),
   }));
 }

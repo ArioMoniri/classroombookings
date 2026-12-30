@@ -19,14 +19,15 @@ import "@/components/ui/glisse/transitions.css"
 /** Sonner's phone breakpoint is 600 px: below it the stack sits above the tab bar; above it, the normal inset. */
 export const TOASTER_MOBILE_OFFSET = { bottom: "calc(var(--shell-bottom-h, 0px) + 0.5rem)", left: "1rem", right: "1rem" }
 
-/** Toast part classes (sonner `toastOptions.classNames`); exported for the touch contract test. */
+/** Toast part classes (sonner `toastOptions.classNames`); exported for the touch contract test. A toast with two buttons
+ *  puts them on a row of their own: beside them its text had a few characters per line. */
 export const TOAST_CLASSNAMES = {
   toast:
-    "cn-toast !shadow-(--shadow-3) backdrop-blur-[32px] backdrop-saturate-[1.8] !type-callout !gap-2.5 !px-4 !py-3 pointer-coarse:!pr-12",
+    "cn-toast !shadow-(--shadow-3) backdrop-blur-[32px] backdrop-saturate-[1.8] !type-callout !gap-2.5 !px-4 !py-3 pointer-coarse:!pr-12 has-[[data-cancel]]:!flex-wrap [&:has([data-cancel])>[data-content]]:!basis-[calc(100%-2rem)] [&:has([data-cancel])>[data-action]]:!ml-0",
   title: "!font-semibold !text-label-1",
   description: "!text-label-2",
-  actionButton: "!rounded-full !bg-tint !text-tint-foreground !font-medium",
-  cancelButton: "!rounded-full !bg-fill-2 !text-label-1",
+  actionButton: "!rounded-full !bg-tint !text-tint-foreground !font-medium pointer-coarse:!h-11 pointer-coarse:!px-4",
+  cancelButton: "!rounded-full !bg-fill-2 !text-label-1 pointer-coarse:!h-11 pointer-coarse:!px-4",
   closeButton:
     "pointer-coarse:!size-11 pointer-coarse:!left-auto pointer-coarse:!right-1 pointer-coarse:!top-1/2 pointer-coarse:!-translate-y-1/2 pointer-coarse:!transform-none pointer-coarse:!rounded-full pointer-coarse:!border-0 pointer-coarse:!bg-transparent pointer-coarse:!shadow-none pointer-coarse:[&_svg]:!size-4",
 } as const

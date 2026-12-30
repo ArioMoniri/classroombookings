@@ -79,6 +79,12 @@ describe("T-R2-05: real 44 px boxes on coarse pointers", () => {
     expect(TOAST_CLASSNAMES.toast).toMatch(/pointer-coarse:!pr-12/);
   });
 
+  it("a toast's own buttons are 44 px high on touch, and two of them stand on a row below the text", () => {
+    expect(TOAST_CLASSNAMES.actionButton).toMatch(/pointer-coarse:!h-11/);
+    expect(TOAST_CLASSNAMES.cancelButton).toMatch(/pointer-coarse:!h-11/);
+    expect(TOAST_CLASSNAMES.toast).toMatch(/has-\[\[data-cancel\]\]:!flex-wrap/);
+  });
+
   it("native checkboxes and radios outside a label row grow their row by the 44 px hit area (base layer, coarse)", () => {
     expect(css).toContain('input:is([type="checkbox"], [type="radio"]):not(label *) { margin-block: 14px; }');
   });

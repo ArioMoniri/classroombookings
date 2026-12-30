@@ -4,22 +4,25 @@
  * (none today) ends the kept stack: nothing older than it could be undone in order.
  */
 import { api } from "@/lib/api/endpoints";
-import type { Constraint } from "@/lib/api/schemas";
+import type { Constraint, ExamRequestUpdate } from "@/lib/api/schemas";
 import type { MeetingPatch, Pin, RuleOverride } from "@/lib/api/studio-schemas";
 import type { StudioAction } from "./studio-reducer";
 import type { HistoryEntry, StudioStore } from "./studio-store";
 
 export type RuleBody = Omit<Constraint, "id"> & { reason?: string };
+/** What the Studio changes on an exam itself: how many salons it may be split across. */
+export type ExamPatch = Pick<ExamRequestUpdate, "requested_room_count">;
 export type Op =
   | StudioAction
   | { type: "classes"; items: { id: number; patch: MeetingPatch }[] }
+  | { type: "exams"; items: { id: number; patch: ExamPatch }[] }
   /** put a rule (back); `id` is the one it had, so later steps that name it still find it */
   | { type: "addRule"; id: number; body: RuleBody }
   | { type: "dropRules"; ids: number[] }
   | { type: "updateRule"; id: number; body: Partial<Pick<Constraint, "params" | "nl_text">> };
 
 type What = "rules" | "classes" | "summary";
-const SERVER = new Set<Op["type"]>(["classes", "addRule", "dropRules", "updateRule"]);
+const SERVER = new Set<Op["type"]>(["classes", "exams", "addRule", "dropRules", "updateRule"]);
 
 /** The id a rule has now, after the undos and redos that made it again. */
 function currentId(store: StudioStore, id: number): number {
@@ -49,12 +52,15 @@ export async function runOps(store: StudioStore, ops: readonly Op[]): Promise<Wh
       const res = await api.studio.bulkEdit({ items: op.items });
       const failed = res.results.filter((r) => !r.ok);
       if (failed.length) throw new Error(failed.flatMap((f) => f.errors).join("; "));
+    } else if (op.type === "exams") {
+      // one request each; a step that stopped half way can simply be run again
+      for (const it of op.items) await api.requests.updateExam(it.id, it.patch);
     } else if (op.type === "addRule") {
       renumber(store, [op.id], [(await api.constraints.create(op.body)).id]);
     } else if (op.type === "dropRules") await Promise.all(op.ids.map((id) => api.constraints.remove(now(id))));
     else if (op.type === "updateRule") await api.constraints.update(now(op.id), op.body);
     else store.getState().dispatch(op.type === "setOverride" || op.type === "setRuleInPlay" ? { ...op, ruleId: now(op.ruleId) } : op);
-    if (SERVER.has(op.type)) for (const w of op.type === "classes" ? (["classes", "summary"] as const) : (["rules", "classes", "summary"] as const)) what.add(w);
+    if (SERVER.has(op.type)) for (const w of op.type === "classes" || op.type === "exams" ? (["classes", "summary"] as const) : (["rules", "classes", "summary"] as const)) what.add(w);
   }
   return [...what];
 }

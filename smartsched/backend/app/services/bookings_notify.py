@@ -24,7 +24,7 @@ from app.models import Booking, BookingPeriod, NotificationOutbox, User
 from app.models.base import utcnow
 from app.models.catalog import Room
 from app.services import bookings_events as events
-from app.services import bookings_i18n
+from app.services import bookings_i18n, slot_labels
 from app.services.bookings_settings import get_group, get_value
 
 log = logging.getLogger(__name__)
@@ -48,7 +48,8 @@ _RENDER_CTX: weakref.WeakKeyDictionary[NotificationOutbox, dict[str, Any]] = wea
 async def _rendered(session: AsyncSession, row: NotificationOutbox) -> Any:
     """The themed HTML + plain text of ``row`` (wave 3b W3-MAIL): the stored subject and body themed by the renderer
     of the row's kind, in the reader's language. A rendering failure never stops the e-mail: it goes as plain text."""
-    from app.services import mail
+    from app.services import mail, mail_links
+    from app.services.calendar_feeds import public_base
 
     try:
         user = await session.get(User, row.user_id) if row.user_id else None
@@ -59,7 +60,15 @@ async def _rendered(session: AsyncSession, row: NotificationOutbox) -> Any:
         name = mail.display_name(user)
         what = row.subject.split(": ", 1)[1] if ": " in row.subject else ""
         return await mail.render_for(
-            session, row.kind, locale, subject=row.subject, body=row.body, link=row.link, name=name, what=what
+            session,
+            row.kind,
+            locale,
+            subject=row.subject,
+            body=row.body,
+            link=row.link,
+            name=name,
+            what=what,
+            calendar_url=await mail_links.calendar_url(session, row, (await public_base(session))[0]),
         )
     except Exception:  # noqa: BLE001 - the plain-text e-mail still goes out
         log.exception("e-mail rendering failed for outbox row %s (%s)", row.id, row.kind)
@@ -68,7 +77,8 @@ async def _rendered(session: AsyncSession, row: NotificationOutbox) -> Any:
 
 async def deliver(session: AsyncSession, row: NotificationOutbox) -> NotificationOutbox:
     """Try to send ``row`` now (also used by the outbox "retry")."""
-    from app.services import mail
+    from app.services import mail, mail_links
+    from app.services.calendar_feeds import public_base
 
     smtp = await get_group(session, "smtp", reveal=True)
     if not row.to_email:
@@ -81,7 +91,16 @@ async def deliver(session: AsyncSession, row: NotificationOutbox) -> Notificatio
     # an admin override of the subject (translation set "email") reaches the e-mail; otherwise it is the stored one
     subject = rendered.subject if rendered is not None else row.subject
     text = rendered.text if rendered is not None else row.body
-    msg = mail.build_message(smtp, to=row.to_email, rendered=rendered, subject=subject, text=text, link=row.link)
+    base, _ = await public_base(session)
+    msg = mail.build_message(
+        smtp,
+        to=row.to_email,
+        rendered=rendered,
+        subject=subject,
+        text=text,
+        link=row.link,
+        unsubscribe=mail_links.unsubscribe_url(row, base),
+    )
     row.attempts = (row.attempts or 0) + 1
     try:
         await asyncio.to_thread(_send, smtp, msg)
@@ -194,12 +213,13 @@ def _who(u: User | None) -> str:
 
 
 async def _describe(session: AsyncSession, b: Booking, fmt: bookings_i18n.Formatter) -> str:
-    """``A 101, Salı 17 Şubat 2026 P1 08:30-09:10`` with the organisation's date and time patterns."""
+    """``A 101, Salı 17 Şubat 2026 P1 08:30-09:10`` with the organisation's date and time patterns and its way of
+    naming a slot (:mod:`app.services.slot_labels`)."""
     room = await session.get(Room, b.room_id)
     period = await session.get(BookingPeriod, b.period_id)
     times = f"{fmt.time(period.time_start)}-{fmt.time(period.time_end)}" if period else ""
-    pname = period.name if period else ""
-    return f"{room.display_name if room else b.room_id}, {fmt.long(b.date)} {pname} {times}".strip()
+    pname = (await slot_labels.load(session)).name(period, fmt.language)
+    return " ".join(x for x in (f"{room.display_name if room else b.room_id}, {fmt.long(b.date)}", pname, times) if x)
 
 
 async def _language(session: AsyncSession, user: User | None) -> str:
@@ -272,7 +292,8 @@ async def _on_created(session: AsyncSession, payload: dict[str, Any], *, to_owne
             if len(rows) == 1:
                 period = await session.get(BookingPeriod, first.period_id)
                 when = bookings_i18n.format_pattern(first.date, "EEE d MMM", lang)
-                slot = f"{room_name}, {when} {period.name if period else ''}".strip()
+                slot_name = (await slot_labels.load(session)).name(period, lang)
+                slot = f"{room_name}, {when} {slot_name or (f'{period.time_start:%H:%M}' if period else '')}".strip()
                 subject = await T(session, lang, "booking_created_for_you.subject", what=slot)
             else:
                 subject = await T(

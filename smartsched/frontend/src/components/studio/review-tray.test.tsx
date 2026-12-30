@@ -38,6 +38,25 @@ function renderTray(items: TrayItem[]) {
 }
 
 describe("ReviewTray", () => {
+  it("names the words a typed suggestion came from while it is pointed at or focused, never for a file's", async () => {
+    const onPoint = vi.fn();
+    render(
+      <I18nProvider initialLocale="en">
+        <ReviewTray items={[item("a", ok), item("u", tip, "upload")]} meta={meta} onAccept={vi.fn()} onReject={vi.fn()} onUpdate={vi.fn()} onPoint={onPoint} />
+      </I18nProvider>,
+    );
+    const [typed, uploaded] = screen.getAllByTestId("tray-item");
+    await userEvent.hover(typed);
+    expect(onPoint).toHaveBeenLastCalledWith("Her hafta aynı derslik");
+    await userEvent.unhover(typed);
+    expect(onPoint).toHaveBeenLastCalledWith(null);
+    act(() => typed.focus());
+    expect(onPoint).toHaveBeenLastCalledWith("Her hafta aynı derslik");
+    onPoint.mockClear();
+    await userEvent.hover(uploaded);
+    expect(onPoint.mock.calls.every(([q]) => q === null)).toBe(true);
+  });
+
   it("lists pending suggestions and accepts only the ready ones in bulk", async () => {
     const p = renderTray([item("a", ok), item("b", ambiguous), item("c", tip)]);
     expect(screen.getByRole("heading", { name: "3 suggestions to review" })).toBeInTheDocument();

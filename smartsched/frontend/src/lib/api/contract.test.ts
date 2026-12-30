@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { responseSchemas as S } from "./endpoints";
+import * as studio from "./studio-schemas";
 
 import aiCatalog from "./__fixtures__/real/ai_catalog.json";
 import assignments from "./__fixtures__/real/assignments.json";
@@ -23,6 +24,13 @@ import rooms from "./__fixtures__/real/rooms.json";
 import runInfeasible from "./__fixtures__/real/run_infeasible.json";
 import runs from "./__fixtures__/real/runs.json";
 import settings from "./__fixtures__/real/settings.json";
+import studioBulkEdit from "./__fixtures__/real/studio_bulk_edit.json";
+import studioClasses from "./__fixtures__/real/studio_classes.json";
+import studioDraft from "./__fixtures__/real/studio_draft.json";
+import studioMeta from "./__fixtures__/real/studio_meta.json";
+import studioPrecheck from "./__fixtures__/real/studio_precheck.json";
+import studioRules from "./__fixtures__/real/studio_rules.json";
+import studioSummary from "./__fixtures__/real/studio_summary.json";
 import terms from "./__fixtures__/real/terms.json";
 import users from "./__fixtures__/real/users.json";
 import weeks from "./__fixtures__/real/weeks.json";
@@ -34,6 +42,25 @@ function ok<T>(schema: { safeParse: (v: unknown) => { success: true; data: T } |
 }
 
 describe("real backend contract (recorded payloads)", () => {
+  // recorded and kept current by backend/tests/test_studio_contract_fixtures.py
+  it("Studio: draft, classes, rules, pre-check, summary and a class edit", () => {
+    const draft = ok(studio.Draft, studioDraft);
+    const classes = ok(studio.ClassPage, studioClasses);
+    expect(classes.total).toBeGreaterThan(classes.items.length);
+    expect(classes.items[0].course_code).toBeTruthy();
+    expect(ok(studio.StudioMeta, studioMeta)).toBeTruthy();
+    const rules = ok(studio.RulesOut, studioRules);
+    expect(draft.rule_ids.length).toBeGreaterThan(0);
+    expect(rules.rules.length).toBeGreaterThan(0);
+    const pre = ok(studio.Precheck, studioPrecheck);
+    expect(pre.version).toBeGreaterThan(0); // every fix is sent back with it
+    expect(pre.items.flatMap((i) => i.fixes).every((f) => f.label.tr && f.label.en)).toBe(true);
+    expect(ok(studio.StudioSummary, studioSummary)).toBeTruthy();
+    const edit = ok(studio.BulkEditResult, studioBulkEdit);
+    expect(edit).toMatchObject({ updated: 1, failed: 0 });
+    expect(edit.rows[0].enrolment).toBe(45);
+  });
+
   it("reference data: me, terms, weeks, rooms, buildings, programs", () => {
     expect(ok(S.me, me).role).toBe("ADMIN");
     const t = ok(S.terms, terms);

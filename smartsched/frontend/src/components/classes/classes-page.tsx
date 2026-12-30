@@ -37,6 +37,7 @@ import { useUndoStore } from "@/components/timetable/model/undo-store";
 import { defaultRun, usableRuns, useTermContext } from "@/components/timetable/use-calendar-data";
 import { runOptionLabel } from "@/components/timetable/model/run-label";
 import { BulkMoveDialog } from "./bulk-move-dialog";
+import { BulkPriority } from "./bulk-priority";
 import { ClassCards } from "./class-cards";
 import { COLUMN_LABEL, ClassTable, type EditCommit } from "./class-table";
 import { ALL_COLUMNS, SYSTEM_VIEWS, applyFilters, defaultView, normalizeView, parsePastedColumn, parseTokens, sameView, systemPredicate, type SystemView, type ViewState } from "./classes-model";
@@ -532,6 +533,7 @@ export function ClassesPage() {
               {!readOnly ? <Button size="sm" variant="ghost" onClick={() => lockSelection(true)}><Lock aria-hidden />{t("classes.bulk.lock")}</Button> : null}
               {!readOnly ? <Button size="sm" variant="ghost" onClick={() => lockSelection(false)}><LockOpen aria-hidden />{t("classes.bulk.unlock")}</Button> : null}
               {!readOnly ? <Button size="sm" variant="ghost" onClick={() => setMoveOpen(true)}><MoveRight aria-hidden />{t("classes.bulk.move")}</Button> : null}
+              {!readOnly && kind === "meetings" ? <BulkPriority ids={selectedRows.map((r) => r.id)} /> : null}
               <Button size="sm" variant="ghost" onClick={() => {
                 const first = selectedRows.find((r) => r.placement);
                 if (first?.placement) router.push(`/timetable?lens=board&day=${first.placement.day}&sel=${first.placement.assignment_ids[0]}${runId ? `&run=${runId}` : ""}`);
@@ -648,6 +650,8 @@ export function ClassesPage() {
                 <div key={i} className="flex h-11 items-center gap-4 px-4 hairline-b"><span className="h-2 w-[30%] rounded-full bg-fill-2" /><span className="h-2 w-[18%] rounded-full bg-fill-3" /></div>
               ))}
             </div>
+          ) : mobile && emptySlot ? (
+            emptySlot
           ) : mobile ? (
             <ClassCards rows={rows} group={view.group} runId={runId} selection={selection} selectMode={selectMode} onToggle={(id) => setSelection((s) => { const next = new Set(s); if (next.has(id)) next.delete(id); else next.add(id); return next; })} onOpen={openRow} onLock={toggleLock} onExplain={(r) => { openRow(r); setExplainSignal((x) => x + 1); }} readOnly={readOnly} />
           ) : (
@@ -689,8 +693,9 @@ export function ClassesPage() {
           ) : null}
         </div>
         {mobile && selection.size > 0 ? (
-          <div className="fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40">
-            <SelectionSummary count={selection.size} students={selectedRows.reduce((s, r) => s + (r.enrolment ?? 0), 0)} buildings={new Set(selectedRows.flatMap((r) => r.placement?.room_codes.map((c) => c.split(" ")[0]) ?? [])).size} onLock={readOnly ? undefined : () => lockSelection(true)} onMove={readOnly ? undefined : () => setMoveOpen(true)} onClear={() => { setSelection(new Set()); setSelectMode(false); }} />
+          // above the tab bar, which covered the buttons
+          <div className="fixed inset-x-3 bottom-[calc(var(--shell-bottom-h,0px)+max(1rem,env(safe-area-inset-bottom)))] z-40">
+            <SelectionSummary extra={!readOnly && kind === "meetings" ? <BulkPriority ids={selectedRows.map((r) => r.id)} variant="secondary" /> : undefined} count={selection.size} students={selectedRows.reduce((s, r) => s + (r.enrolment ?? 0), 0)} buildings={new Set(selectedRows.flatMap((r) => r.placement?.room_codes.map((c) => c.split(" ")[0]) ?? [])).size} onLock={readOnly ? undefined : () => lockSelection(true)} onMove={readOnly ? undefined : () => setMoveOpen(true)} onClear={() => { setSelection(new Set()); setSelectMode(false); }} />
           </div>
         ) : null}
       </section>

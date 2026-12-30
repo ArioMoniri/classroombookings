@@ -317,6 +317,8 @@ async def test_mapping_fallback_without_ai_and_accept_with_source_ref(bahar):
     r = await c.post(url, files=files, data={"mapping": json.dumps(mapping)}, headers=h)
     assert r.status_code == 200, r.text
     out = r.json()
+    rows = out["source_rows"][0]
+    assert rows["header"] and [x["row"] for x in rows["rows"]] == sorted(x["row"] for x in rows["rows"])
     props = out["proposals"]
     assert [p["kind"] for p in props] == ["room_preference", "building_preference", "room_preference"]
     pref = props[0]

@@ -1516,6 +1516,48 @@ async def set_request_priority(
     return {"request_id": mr.id, "priority": new, "previous": before, "effective": effective_priority(mr)}
 
 
+async def set_request_priorities(
+    session: AsyncSession, items: Mapping[int, Any], actor: User, note: str | None = None
+) -> dict[str, Any]:
+    """Several requests' overrides at once: all or none, one audit row per request that really changed.
+    ``previous`` holds what each changed request had, in the shape of ``items``."""
+    from app.services.events import publish_event
+
+    wanted = {rid: parse_priority(v) for rid, v in items.items()}
+    rows = (
+        await session.execute(
+            select(MeetingRequest)
+            .where(MeetingRequest.id.in_(wanted), MeetingRequest.archived.is_(False))
+            .options(selectinload(MeetingRequest.section))
+            .order_by(MeetingRequest.id)
+        )
+    ).scalars()
+    found = {mr.id: mr for mr in rows}
+    if len(found) != len(wanted):
+        raise ModerationError(404, "meeting request not found")
+    reason = (note or "").strip() or None
+    previous: list[dict[str, Any]] = []
+    for rid, mr in found.items():
+        new, before = wanted[rid], mr.priority
+        if new == before:
+            continue
+        mr.priority = new
+        previous.append({"request_id": rid, "priority": before})
+        await publish_event(
+            session,
+            "meeting_request.priority",
+            "meeting_request",
+            rid,
+            before={"priority": before},
+            after={"priority": new},
+            actor=actor,
+            reason=reason,
+            term_id=mr.section.term_id,
+        )
+    await session.commit()
+    return {"changed": len(previous), "previous": previous}
+
+
 SUBJECTS = {"person": ("instructor", "person.priority"), "program": ("program", "program.priority")}
 
 
