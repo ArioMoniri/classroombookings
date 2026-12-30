@@ -172,14 +172,16 @@ function swallowClick() {
     e.stopPropagation()
     e.preventDefault()
   }
+  const win = window
   const off = () => {
-    window.removeEventListener("click", stop, true)
-    window.removeEventListener("pointerdown", off, true)
+    clearTimeout(timer)
+    win.removeEventListener("click", stop, true)
+    win.removeEventListener("pointerdown", off, true)
   }
-  window.addEventListener("click", stop, { capture: true, once: true })
+  win.addEventListener("click", stop, { capture: true, once: true })
   // gone with the next press, or soon after when no click comes (a touch that moved)
-  window.addEventListener("pointerdown", off, { capture: true, once: true })
-  setTimeout(off, SETTLE)
+  win.addEventListener("pointerdown", off, { capture: true, once: true })
+  const timer = setTimeout(off, SETTLE)
 }
 
 /**

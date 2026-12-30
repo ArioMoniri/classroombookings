@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { KbdHint, modKeyLabel } from "@/components/ui/kbd-hint";
 import { KeyboardClearance, overlapWith } from "@/components/ui/keyboard-clearance";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SHEET_REVEAL_MS } from "@/components/ui/sheet";
-import { TOASTER_MOBILE_OFFSET } from "@/components/ui/sonner";
+import { TOASTER_MOBILE_OFFSET, TOASTER_OFFSET } from "@/components/ui/sonner";
 import { I18nProvider } from "@/lib/i18n/provider";
 
 afterEach(() => vi.restoreAllMocks());
@@ -178,6 +178,11 @@ describe("KbdHint names (T-R1-07)", () => {
 describe("Toaster (T-R1-06 / T-R1-07)", () => {
   it("stacks above the tab bar on phones", () => {
     expect(TOASTER_MOBILE_OFFSET.bottom).toContain("var(--shell-bottom-h");
+  });
+  it("#219: and on tablets, whose tab bar stays up to 1024 px, past Sonner's own 600 px", () => {
+    expect(TOASTER_OFFSET.bottom).toContain("var(--shell-bottom-h");
+    expect(TOASTER_OFFSET.bottom).toMatch(/^max\(1\.5rem,/); // the desktop inset is unchanged: the variable is 0 there
+    expect(fs.readFileSync(path.join(import.meta.dirname, "sonner.tsx"), "utf8")).toContain("offset={TOASTER_OFFSET}");
   });
 });
 

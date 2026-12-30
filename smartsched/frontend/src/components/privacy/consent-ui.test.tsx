@@ -43,6 +43,8 @@ vi.mock("@/lib/api/client", async (orig) => {
       }
       if (path === "/calendar/feeds/tokens" || path === "/calendar/feeds/reset") {
         if (api.createError) throw new real.HttpError(409, "409", { detail: api.createError });
+        const s = api.sync as { feeds: object };
+        api.sync = { ...s, feeds: { ...s.feeds, tokens: [{ id: made.id, hint: made.hint }] } };
         return made;
       }
       if (path.endsWith("/connect")) return { authorize_url: "https://accounts.google.com/o/oauth2/v2/auth?x=1" };
