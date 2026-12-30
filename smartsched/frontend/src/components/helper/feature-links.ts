@@ -43,6 +43,7 @@ export interface DataHit {
   kind: string;
   id: number;
   label: string;
+  term_id?: number | null;
 }
 
 /** Search data hits (`GET /helper/search` → `data`) open where the palette already opens them. */
@@ -58,6 +59,11 @@ export function dataHitHref(hit: DataHit): string | null {
       return `/requests?program_id=${hit.id}`;
     case "section":
       return `/timetable`;
+    // #266: the person's own class or waiting request
+    case "my_class":
+      return hit.term_id ? `/moderation/me?term=${hit.term_id}` : "/moderation/me";
+    case "my_request":
+      return "/my-bookings";
     default:
       return null;
   }

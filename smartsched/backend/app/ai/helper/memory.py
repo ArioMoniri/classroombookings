@@ -257,7 +257,16 @@ async def delete_note(session: AsyncSession, user: User, note_id: int) -> None:
     )
     if not getattr(res, "rowcount", 0):
         raise ActionRefused(404, "not_found", "Not bulunamadı.", "Note not found.")
+    await _audit_notes(session, user, {"notes": 1})
     await session.commit()
+
+
+async def _audit_notes(session: AsyncSession, user: User, counts: dict[str, int]) -> None:
+    """``helper.notes_deleted`` (#267): how many of the person's notes went, never their text."""
+    from app.services import audit
+
+    after = {**counts, "via": "helper"}
+    await audit.record(session, "helper.notes_deleted", "helper_note", user.id, after=after, actor=user)
 
 
 async def delete_all(session: AsyncSession, user: User, *, history: bool = False) -> dict[str, int]:
@@ -274,6 +283,8 @@ async def delete_all(session: AsyncSession, user: User, *, history: bool = False
             delete(HelperThread).where(HelperThread.user_id == user.id).execution_options(synchronize_session=False)
         )
         out["threads"] = int(getattr(res, "rowcount", 0) or 0)
+    if any(out.values()):
+        await _audit_notes(session, user, out)
     await session.commit()
     return out
 

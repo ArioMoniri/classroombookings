@@ -67,6 +67,26 @@ describe("palette groups", () => {
     expect(helperApi.search).toHaveBeenCalledWith("periods", undefined, expect.anything());
   });
 
+  it("#266: a person's own class and waiting request are found, and open on the class's term", async () => {
+    vi.spyOn(helperApi, "search").mockResolvedValue({
+      ...periods,
+      pages: [],
+      where: [],
+      data: {
+        my_classes: [{ kind: "my_class", id: 9, term_id: 4, label: "PSY 277", sub: { tr: "Deneysel Psikoloji · Bahar 2027", en: "Deneysel Psikoloji · Bahar 2027" }, feature_id: "my_requests" }],
+        my_requests: [{ kind: "my_request", id: 31, term_id: null, label: "A 206", sub: { tr: "Talebiniz onay bekliyor", en: "Your request is waiting for approval" }, feature_id: "my_bookings" }],
+      },
+    });
+    renderPalette("PSY 277");
+    const hit = await screen.findByTestId("palette-own-my_class-9");
+    expect(screen.getByTestId("palette-group-own")).toHaveTextContent("Derslerim ve taleplerim");
+    expect(hit).toHaveTextContent("Bahar 2027");
+    fireEvent.click(hit);
+    expect(push).toHaveBeenCalledWith("/moderation/me?term=4");
+    fireEvent.click(screen.getByTestId("palette-own-my_request-31"));
+    expect(push).toHaveBeenLastCalledWith("/my-bookings");
+  });
+
   it("puts the ask row first when the query reads as a question", async () => {
     vi.spyOn(helperApi, "search").mockResolvedValue({ ...periods, q: "tatil nasıl eklenir?", question: true });
     renderPalette("tatil nasıl eklenir?");

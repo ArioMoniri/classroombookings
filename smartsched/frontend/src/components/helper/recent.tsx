@@ -3,7 +3,7 @@
  * HX-15 (helper.md §2.3 group 1, §17.1 #6; API.md HB-D §3): **Son işlemler** — the person's own confirmed helper
  * actions (`GET /helper/actions/recent?limit=5`, newest first). Shown in the empty sheet (all 5) and first in the
  * empty palette (at most 3, before the starters). Each row: the server's label (worded TR / EN from database values
- * only), when ("5 dakika önce"), the status ("Yapıldı" / "Geri alındı"), and "Geri al" while the server says
+ * only), when ("5 dakika önce"), the status ("Yapıldı" / "Geri alındı" / "Onay bekliyor"), and "Geri al" while the server says
  * `undoable`. "Geri al" posts the row's `undo_token` to `POST /helper/actions/undo`, which re-checks everything; a
  * refusal (409 `too_old` / `conflict` / `already_undone`) shows the server's own text under the row. Only a trusted
  * click or key undoes (as on a result card). Hidden while the list is empty. After an undo the list is refetched and,
@@ -82,7 +82,7 @@ function useRecentUndo() {
     const isUndone = r.status === "undone" || undone.has(r.id);
     return {
       label: pickText(r.label, locale),
-      meta: [whenLabel(r.at, locale), translate(locale, isUndone ? "helper.recent.undone" : "helper.recent.done")].filter(Boolean).join(" · "),
+      meta: [whenLabel(r.at, locale), !isUndone && r.state ? pickText(r.state, locale) : translate(locale, isUndone ? "helper.recent.undone" : "helper.recent.done")].filter(Boolean).join(" · "),
       canUndo: r.undoable && !!r.undo_token && !isUndone,
       busy: busy === r.id,
       error: errors[r.id] ?? null,
