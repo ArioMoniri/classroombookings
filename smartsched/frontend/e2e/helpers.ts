@@ -270,7 +270,11 @@ export async function pickSegmentById(scope: Page | Locator, testId: string, val
  * (YYYY-MM-DD) parses in every locale.
  */
 export async function fillDate(field: Locator, iso: string): Promise<void> {
-  await field.fill(iso);
+  // a default that arrives between Playwright's "select all" and its "insert" leaves the old text in front of the new
+  await expect(async () => {
+    await field.fill(iso);
+    await expect(field).toHaveValue(iso, { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
   await field.press("Tab");
 }
 

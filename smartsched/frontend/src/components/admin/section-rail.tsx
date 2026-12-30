@@ -26,16 +26,16 @@ export function SectionRail({ current, pages, pathname }: { current: SetupSectio
   const crumb = (
     <nav aria-label={t("crbs.admin.crumb")} data-testid="admin-crumb" className="min-w-0 pointer-coarse:-my-3">
       <ol className="flex min-w-0 items-center gap-1 type-footnote text-label-2">
-        <li className="min-w-0">
-          <Link href="/admin" className="flex min-w-0 items-center rounded-sm outline-hidden pointer-coarse:min-h-11 hover:text-label-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">
+        <li className="min-w-0 pointer-coarse:min-w-11">
+          <Link href="/admin" className="flex min-w-0 items-center rounded-sm outline-hidden pointer-coarse:min-h-11 pointer-coarse:min-w-11 hover:text-label-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">
             <span className="truncate">{t("crbs.admin.title")}</span>
           </Link>
         </li>
         <li aria-hidden>
           <ChevronRight className="size-3.5 text-label-3" />
         </li>
-        <li className="min-w-0">
-          <Link href={`/admin#grp-${current.group}`} className="flex min-w-0 items-center rounded-sm outline-hidden pointer-coarse:min-h-11 hover:text-label-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">
+        <li className="min-w-0 pointer-coarse:min-w-11">
+          <Link href={`/admin#grp-${current.group}`} className="flex min-w-0 items-center rounded-sm outline-hidden pointer-coarse:min-h-11 pointer-coarse:min-w-11 hover:text-label-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">
             <span className="truncate">{groupLabel}</span>
           </Link>
         </li>
