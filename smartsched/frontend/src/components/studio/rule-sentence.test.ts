@@ -113,7 +113,8 @@ describe("template validation (builder save gate)", () => {
   });
 
   it("every template starts invalid or valid on purpose: none can be saved blank when it would mean nothing", () => {
-    const blankOk = new Set(["same_room_every_week", "no_small_in_big", "needs_lab"]);
+    // "split_rooms_near" without neighbours still says: one building
+    const blankOk = new Set(["same_room_every_week", "no_small_in_big", "needs_lab", "split_rooms_near"]);
     for (const t of meta.templates) {
       const issues = templateIssues(t, defaultParams(t), ctx);
       expect({ id: t.id, ok: issues.length === 0 }).toEqual({ id: t.id, ok: blankOk.has(t.id) });
