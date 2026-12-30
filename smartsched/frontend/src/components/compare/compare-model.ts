@@ -6,6 +6,7 @@
 import type { ChangeKind, ClassItem, CompareData, Metric, Place } from "@/lib/api/analytics";
 import type { ScheduleRun } from "@/lib/api/schemas";
 import { weekList } from "@/lib/i18n/turkish";
+import { intlLocale } from "@/lib/i18n";
 
 export type ClassFilter = "moved" | "only_in_a" | "only_in_b";
 export const CLASS_FILTERS: readonly ClassFilter[] = ["moved", "only_in_a", "only_in_b"];
@@ -37,7 +38,7 @@ export function classRows(data: CompareData | undefined, filter: ClassFilter, ch
 export function whenDetail(p: Place, other: Place | null, exam: boolean, lang: "tr" | "en"): string {
   if (!other) return "";
   if (exam && p.dates?.length && other.dates?.length) {
-    const fmt = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long", timeZone: "UTC" });
+    const fmt = new Intl.DateTimeFormat(intlLocale(lang), { day: "numeric", month: "long", timeZone: "UTC" });
     return p.dates.join() === other.dates.join() ? "" : p.dates.map((d) => fmt.format(new Date(d))).join(", ");
   }
   const key = (x: Place) => [...x.weeks].sort((a, b) => a - b).join();

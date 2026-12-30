@@ -6,6 +6,7 @@
  * derived values (memo, React.memo) subscribes with `usePeriodGridVersion()` so it re-renders when the times change.
  */
 import { useSyncExternalStore } from "react";
+import { intlLocale } from "@/lib/i18n";
 
 export interface Period {
   /** 1-based index */
@@ -185,7 +186,7 @@ export type DayIndex = (typeof DAY_INDEXES)[number];
 export function dayName(day: number, locale: string, width: "long" | "short" = "long"): string {
   // 2024-01-01 is a Monday.
   const d = new Date(Date.UTC(2024, 0, 1 + (clampDay(day) - 1)));
-  return new Intl.DateTimeFormat(locale, { weekday: width, timeZone: "UTC" }).format(d);
+  return new Intl.DateTimeFormat(intlLocale(locale), { weekday: width, timeZone: "UTC" }).format(d);
 }
 
 export function clampDay(day: number): number {
@@ -204,5 +205,5 @@ export function formatDate(iso: string | null | undefined, locale: string, opts?
   const [y, m, d] = (iso ?? "").split("-").map(Number);
   const date = new Date(Date.UTC(y, m - 1, d));
   if (!iso || Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(locale, { timeZone: "UTC", day: "numeric", month: "short", ...opts }).format(date);
+  return new Intl.DateTimeFormat(intlLocale(locale), { timeZone: "UTC", day: "numeric", month: "short", ...opts }).format(date);
 }

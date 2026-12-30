@@ -26,6 +26,7 @@ import { api } from "@/lib/api/endpoints";
 import { qk, useApplyFix, useRun, useRuns } from "@/lib/api/hooks";
 import type { ScheduleRun } from "@/lib/api/schemas";
 import { useRunDataIssues, useRunSummary } from "@/lib/api/shell-extra";
+import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { DiagnosisCard } from "./diagnosis-card";
 import { groupDiagnoses } from "./diagnosis-format";
@@ -154,7 +155,7 @@ export function Verdict({ r, headline, exceptions = [], truth = null, outcome }:
   const { t, n, locale } = useI18n();
   if (outcome.kind === "cancelled") {
     // round-1 R1-M-15: a cancelled run is "İptal edildi", by whom and when; it claims nothing about rules or preferences
-    const when = outcome.at ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(serverDate(outcome.at)) : "";
+    const when = outcome.at ? new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeStyle: "short" }).format(serverDate(outcome.at)) : "";
     return (
       <div className="flex items-start gap-2 text-label-1" data-testid="run-verdict" data-state="cancelled">
         <XOctagon className="mt-1 size-5 shrink-0 stroke-[2] text-label-2" aria-hidden />
@@ -411,7 +412,7 @@ export function RunView({ id }: { id: number }) {
                         <span className="font-medium">{o.reason}</span>
                         {o.conflicts.length ? <span className="text-label-2"> · {o.conflicts.slice(0, 3).join("; ")}</span> : null}
                         {o.by_name ? <span className="text-label-2"> · {o.by_name}</span> : null}
-                        {o.at ? <time dateTime={o.at} className="text-label-2"> · {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(serverDate(o.at))}</time> : null}
+                        {o.at ? <time dateTime={o.at} className="text-label-2"> · {new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeStyle: "short" }).format(serverDate(o.at))}</time> : null}
                       </li>
                     ))}
                   </ul>

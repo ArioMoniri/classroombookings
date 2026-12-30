@@ -10,6 +10,7 @@ import { AudioLines, PlugZap, RefreshCw, Save } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { Alert, ConfirmDialog, Field, Loading } from "@/components/admin/kit";
+import { stopAtRefusedDate } from "@/components/ui/date-field";
 import { TransferFields, transferBody, transferDraft, useTransferMissing } from "@/components/admin/transfer-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -78,6 +79,7 @@ function ProviderCard({ provider: p, mechanisms, canEdit }: { provider: Provider
   const fail = (e: unknown) => setError(errorMessage(e, locale, t("aiAdmin.error.save")));
 
   const submit = () => {
+    if (stopAtRefusedDate()) return;
     setError(null);
     const body: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(secrets)) if (v.trim()) body[k] = v.trim();

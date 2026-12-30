@@ -90,14 +90,14 @@ describe("Button / IconButton", () => {
 describe("DateField format", () => {
   it("formats ISO in the Turkish order and parses typed input back", () => {
     expect(formatDateField("2026-10-15", "tr-TR")).toBe("15.10.2026");
-    expect(parseDateField("15.10.2026", "tr-TR")).toBe("2026-10-15");
-    expect(parseDateField("1.2.26", "tr-TR")).toBe("2026-02-01");
-    expect(parseDateField("31.02.2026", "tr-TR")).toBeNull();
+    expect(parseDateField("15.10.2026")).toBe("2026-10-15");
+    expect(parseDateField("1.2.26")).toBe("2026-02-01");
+    expect(parseDateField("31.02.2026")).toBeNull();
   });
-  it("uses month/day/year for en-US", () => {
-    expect(formatDateField("2026-10-15", "en-US")).toBe("10/15/2026");
-    expect(parseDateField("10/15/2026", "en-US")).toBe("2026-10-15");
-    expect(parseDateField("2026-10-15", "en-US")).toBe("2026-10-15");
+  it("uses day/month/year for English", () => {
+    expect(formatDateField("2026-10-15", "en-GB")).toBe("15/10/2026");
+    expect(parseDateField("15/10/2026")).toBe("2026-10-15");
+    expect(parseDateField("2026-10-15")).toBe("2026-10-15");
   });
 });
 

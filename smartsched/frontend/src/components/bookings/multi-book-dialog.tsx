@@ -31,7 +31,7 @@ import { Alert, Field, Loading, SelectField } from "@/components/admin/kit";
 import { bookingErrorMessage } from "./booking-errors";
 import type { DateFormatter } from "./date-format";
 import { parseSlotKey } from "./grid-model";
-import { DateField } from "@/components/ui/date-field";
+import { DateField, stopAtRefusedDate } from "@/components/ui/date-field";
 
 type Kind = "single" | "recurring";
 interface Problem {
@@ -170,6 +170,7 @@ function MultiBody({ slotKeys, termId, termEnd, fmt, onClose, onBooked }: { slot
   };
 
   const check = () => {
+    if (stopAtRefusedDate()) return;
     setError(null);
     dry.mutate(undefined, {
       onSuccess: (res) => {
@@ -189,6 +190,7 @@ function MultiBody({ slotKeys, termId, termEnd, fmt, onClose, onBooked }: { slot
   };
 
   const confirm = () => {
+    if (stopAtRefusedDate()) return;
     setError(null);
     create.mutate(undefined, {
       onSuccess: (res) => {

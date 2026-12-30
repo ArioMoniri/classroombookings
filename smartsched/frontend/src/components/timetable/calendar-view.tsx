@@ -21,6 +21,7 @@ import { useCalendarIndex } from "@/lib/api/calendar";
 import { api } from "@/lib/api/endpoints";
 import { useMe } from "@/lib/api/hooks";
 import { usePermissions } from "@/lib/permissions";
+import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { springs, tween, useReduce } from "@/lib/motion";
 import { dayName, usePeriodGridVersion } from "@/lib/time";
@@ -971,7 +972,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   const rangeStart = liveDates[0];
   const rangeEnd = liveDates[6];
   const title = vs.lens === "month"
-    ? new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${monthValue}-01T00:00:00Z`))
+    ? new Intl.DateTimeFormat(intlLocale(locale), { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${monthValue}-01T00:00:00Z`))
     : vs.lens === "term"
       ? (data.term?.name ?? "")
       : rangeStart && rangeEnd

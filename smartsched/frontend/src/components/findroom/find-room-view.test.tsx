@@ -421,3 +421,44 @@ describe("#197 / #204 the result card and the fold on a phone", () => {
     expect(screen.getByTestId("fr-room-A107")).toHaveTextContent("Bu dersliği bir onaycı onaylar");
   });
 });
+
+describe("FL-R17-ACA-001 a date that cannot be read", () => {
+  it("is named at the field; the rooms of the old date go and nothing is searched until it is right", async () => {
+    api.url = "date=2027-02-04&headcount=40";
+    api.search.mockReset();
+    api.search.mockResolvedValue(ok([row("A105", "A 105", 5, 60, "free", "request")]));
+    const user = mount();
+    await user.click(await screen.findByTestId("fr-search"));
+    expect(await screen.findByTestId("fr-room-A105")).toBeInTheDocument();
+    const date = document.querySelector<HTMLInputElement>("#fr-date")!;
+    await user.clear(date);
+    await user.type(date, "45.13.2027");
+    await user.tab();
+    expect(screen.getByTestId("date-field-refused")).toHaveTextContent("Bu bir tarih değil.");
+    expect(date).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByTestId("fr-room-A105")).toBeNull();
+    await user.click(screen.getByTestId("fr-search"));
+    expect(api.search).toHaveBeenCalledTimes(1);
+    expect(date).toHaveFocus();
+    await user.clear(date);
+    await user.type(date, "05.02.2027");
+    await user.click(screen.getByTestId("fr-search"));
+    await waitFor(() => expect(api.search).toHaveBeenCalledTimes(2));
+    expect(JSON.stringify(api.search.mock.calls[1])).toContain("2027-02-05");
+  });
+
+  it("an answer that is still on its way does not come back under the unreadable date", async () => {
+    api.url = "date=2027-02-04&headcount=40";
+    api.search.mockReset();
+    let answer: (v: unknown) => void = () => undefined;
+    api.search.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+    const user = mount();
+    await user.click(await screen.findByTestId("fr-search"));
+    const date = document.querySelector<HTMLInputElement>("#fr-date")!;
+    await user.clear(date);
+    await user.type(date, "abc");
+    await user.tab();
+    await act(async () => answer(ok([row("A105", "A 105", 5, 60, "free", "request")])));
+    expect(screen.queryByTestId("fr-room-A105")).toBeNull();
+  });
+});

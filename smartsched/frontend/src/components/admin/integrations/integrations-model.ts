@@ -3,6 +3,7 @@
  * action and switch, setup links, and the automation-platform presets of the guided webhook setup.
  */
 import { AREA_KEYS, type AreaKey, type CardStatus, type ConnectorCard } from "@/lib/api/integrations";
+import { intlLocale } from "@/lib/i18n";
 
 /** "all" (Tümü) plus the six areas; the URL carries `?area=` (spec §3) or the older `?tab=`. */
 export type HubTab = "all" | AreaKey;
@@ -56,7 +57,7 @@ export function relativeTime(iso: string, locale: string, now: number = Date.now
   if (a < 3600) return rtf.format(Math.round(s / 60), "minute");
   if (a < 86400) return rtf.format(Math.round(s / 3600), "hour");
   if (a < 86400 * 30) return rtf.format(Math.round(s / 86400), "day");
-  return d.toLocaleDateString(locale, { dateStyle: "medium" });
+  return d.toLocaleDateString(intlLocale(locale), { dateStyle: "medium" });
 }
 
 /** "Kur" for a connector that is not set up (or whose state is unknown), "Düzenle" otherwise. */
