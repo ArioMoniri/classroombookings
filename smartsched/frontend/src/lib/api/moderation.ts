@@ -75,6 +75,8 @@ export const Matching = z.object({
   program: z.string().nullable().default(null),
   faculty: z.string().nullable().default(null),
   enrolment: z.number().nullable().default(null),
+  /** a class taught to several groups at once: all of them and their students (`complete` false: a number is missing) */
+  joint: z.object({ labels: z.array(z.string()).default([]), students: z.number().default(0), complete: z.boolean().default(true) }).nullable().default(null),
   instructors: z.array(z.object({ id: z.number(), name: z.string(), role: z.string().nullable().default(null) })).default([]),
   requested: z.object({
     day: z.number().nullable().default(null),

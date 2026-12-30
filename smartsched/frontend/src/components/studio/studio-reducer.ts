@@ -394,6 +394,15 @@ export interface SummaryView {
   stability: boolean;
 }
 
+/**
+ * True when classes, rooms, rules or holidays changed after the pre-check, in another tab or by another planner: a
+ * summary fetched after the check was made from other data. A summary older than the check proves nothing.
+ */
+export function precheckOutdated(precheck: Precheck | null, precheckAt: number, summary: Pick<StudioSummary, "draft_id" | "data_version"> | null | undefined, summaryAt: number): boolean {
+  if (!precheck?.data_version || !summary?.data_version || precheck.draft_id !== summary.draft_id) return false;
+  return summaryAt > precheckAt && precheck.data_version !== summary.data_version;
+}
+
 export function deriveSummary(i: SummaryInput): SummaryView {
   const excluded = new Set(i.local.excluded);
   const classesIn = i.classes ? i.classes.filter((c) => c.schedulable && !excluded.has(c.id)).length : Math.max(0, (i.summary?.counts.classes_in ?? 0) - (i.dirty ? excluded.size - (i.summary?.counts.classes_out ?? 0) : 0));

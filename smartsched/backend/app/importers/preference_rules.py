@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.importers import normalize as n
 from app.importers.catalog import Catalog
-from app.models import ConstraintRow, Room, RoomCustomField, RoomCustomFieldOption, Term
+from app.models import ConstraintRow, Room, RoomCustomField, Term
 
 WEIGHT_NORMAL = 5
 WEIGHT_STRONG = 8  # "mutlaka", "zorunlu": still soft (free text)
@@ -65,35 +65,38 @@ class _Rule:
 @dataclass
 class _Catalogue:
     tags: set[str]  # solver tags of the P10 catalogue + tags rooms already carry
-    named: list[tuple[str, str]]  # (folded feature name + option values, solver tag) of tagged features
+    #: (folded text, solver tag) of each tagged feature: "jasp yuklu" -> SW_JASP; a choice feature gives one entry
+    #: per option ("yazilim jasp" -> SOFTWARE:JASP), never the tag of the whole feature: a room with another
+    #: software would satisfy the wish
+    named: list[tuple[str, str]]
 
-    def tags_for(self, feature: str, software: str | None) -> list[str]:
+    def tags_for(self, feature: str, software: str | None, text: str = "") -> list[str]:
         """Solver tags satisfying a wish: the lexicon's tags the rooms / catalogue know, else a catalogue feature
-        whose name or options name it ("JASP yüklü", a "Yazılım" feature with option "JAMOVI", "Engelli erişimi")."""
+        whose name or option names it ("JASP yüklü", a "Yazılım" feature with option "JAMOVI", "Engelli erişimi")."""
         if software:
             needle = n.fold(software)
-            return [t for text, t in self.named if needle in text][:1]
+            return [t for name, t in self.named if needle in name.replace(" ", "")][:1]
+        if feature == "step_free" and "GROUND_FLOOR" in self.tags and any(w in n.fold(text) for w in _GROUND_FLOOR):
+            return ["GROUND_FLOOR"]  # "giriş kata yakın" asks for the floor, not for a lift
         known = [t for t in n.feature_tags(feature) if t in self.tags]
         if known:
             return known[:1]
         phrases = next((ph for key, ph, _t in n.FEATURE_LEXICON if key == feature), ())
-        return [t for text, t in self.named if any(ph in text for ph in phrases)][:1]
+        return [t for name, t in self.named if any(ph in name for ph in phrases)][:1]
+
+
+_GROUND_FLOOR = ("giris kat", "zemin kat")
 
 
 async def _catalogue(session: AsyncSession) -> _Catalogue:
+    from app.services.rooms_features import field_tags
+
     tags: set[str] = set()
     named: list[tuple[str, str]] = []
-    options: dict[int, list[str]] = {}
-    for fid, value in (
-        await session.execute(select(RoomCustomFieldOption.field_id, RoomCustomFieldOption.value))
-    ).all():
-        options.setdefault(int(fid), []).append(str(value or ""))
-    for fid, name, tag in (
-        await session.execute(select(RoomCustomField.id, RoomCustomField.name, RoomCustomField.solver_tag))
-    ).all():
-        if tag and str(tag).strip():
-            tags.add(str(tag).upper())
-            named.append((n.fold(" ".join([str(name or ""), *options.get(int(fid), [])])), str(tag).upper()))
+    for f in (await session.execute(select(RoomCustomField).order_by(RoomCustomField.id))).scalars():
+        for tag, label in field_tags(f):
+            tags.add(tag)
+            named.append((n.fold(label), tag))
     for (room_tags,) in (await session.execute(select(Room.tags))).all():
         tags |= {str(t).upper() for t in room_tags or []}
     return _Catalogue(tags, named)
@@ -145,7 +148,7 @@ async def read_cells(
                 software = it.params.get("software")
                 if not it.negated and set(n.feature_tags(feature)) & set(cell.covered_tags):
                     continue  # "amfi", "bilgisayar lab" in the request cell: requested_tags has it
-                usable = catalogue.tags_for(feature, software)
+                usable = catalogue.tags_for(feature, software, it.text)
                 if not usable:
                     extra = {"feature": feature, **({"software": software} if software else {})}
                     unparsed.append(_unparsed(cell, it.text, "no room feature for this wish", extra, it.negated))

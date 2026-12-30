@@ -1164,6 +1164,10 @@ NAME = re.compile(r"\b" + CAP + r"(\s+" + CAP + r")+")
 ARIA = re.compile(r"^(\s*-\s+)(/?[\w-]+)(.*)$")
 
 
+BACKEND_CAUSE = re.compile(r"\" 5\d\d |held by: |"
+                           r"^\s*[A-Za-z_][\w.]*(?:Error|Exception|Timeout|NotFound|Closed)\b(?::|$)")
+
+
 def redact(line, snapshot):
     line = SECRET.sub(lambda m: m.group(1) + " [redacted]", line)
     line = EMAIL.sub("[email]", line)
@@ -1211,6 +1215,9 @@ for name, st, code, log_path in steps:
         except OSError:
             berr = []
         if berr:
+            # what failed (the 500s and each traceback's last line, once) before the frames: the output is cut early
+            named = list(dict.fromkeys(ln for ln in berr if BACKEND_CAUSE.search(ln)))
+            berr = named + [ln for ln in berr if ln not in set(named)]
             chosen = chosen + [f"---- backend errors ({len(berr)} lines kept, first 20)"] + [
                 "  " + redact(ln, False) for ln in berr[:20]]
     spent = 0

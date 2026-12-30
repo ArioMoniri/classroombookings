@@ -35,7 +35,7 @@ from app.models import (
     Term,
     Week,
 )
-from app.services import exam_windows, seasons
+from app.services import exam_windows, room_needs, seasons
 from app.services.calendar import date_for, week_index_for_date
 from app.solver import model as sm
 from app.solver.datewindow import has_windows, settle, solve_dates
@@ -502,6 +502,38 @@ def merge_joint_lectures(
     return out, merged
 
 
+def joint_requests(meetings: Iterable[MeetingRequest]) -> list[list[int]]:
+    """The request ids of each joint class among ``meetings`` (all of one term, with section, course and instructors
+    loaded), by the rule the solver merges them with (:func:`merge_joint_lectures`). Only requests with a day, a time
+    and a room; what the solver joins without a fixed time is known after a run (``stats.event_members``)."""
+    events: list[sm.Event] = []
+    planner_sets: dict[int, list[int]] = {}
+    planner_locked: set[int] = set()
+    for mr in meetings:
+        if mr.day is None or mr.start_period is None or mr.end_period is None or not mr.needs_room:
+            continue
+        sec = mr.section
+        if mr.status == "LOCKED" and mr.definitive_room_ids:
+            planner_locked.add(mr.id)
+            planner_sets[mr.id] = [int(r) for r in mr.definitive_room_ids]
+        events.append(
+            sm.Event(
+                id=mr.id,
+                kind="course",
+                label=f"{sec.course.display_code}{' §' + sec.label if sec.label else ''}",
+                size=0,
+                duration=mr.end_period - mr.start_period + 1,
+                weeks=frozenset(int(w) for w in mr.weeks or range(1, 54)),
+                fixed_day=mr.day,
+                fixed_start=mr.start_period,
+                allowed_days=frozenset({mr.day}),
+                instructor_keys=frozenset(f"INS:{si.instructor_id}" for si in sec.instructors),
+            )
+        )
+    _, merged = merge_joint_lectures(events, {}, None, None, planner_locked, planner_sets)
+    return [list(m["request_ids"]) for m in merged if "rejected" not in m]
+
+
 def clip_to_planner_rooms(
     events: list[sm.Event],
     planner_rooms: dict[int, list[int]],
@@ -834,6 +866,7 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
         int(rid): str(code) for rid, code in (await session.execute(select(Room.id, Room.code))).all()
     }
     tip_room_ids = {r.id for r in rooms_db if "TIP" in (r.tags or [])}
+    need_tags = await room_needs.enforced_tags(session)
     definitive_mode = run_mode(params, "definitive_rooms")
     outside_pool: dict[int, list[int]] = {}  # request id -> planner rooms outside the solver's room pool
     #: LOCKED rows with planner rooms outside the pool: (request, rooms, day key, start, end, weeks)
@@ -919,7 +952,7 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
             tags = {str(t) for t in (mr.requested_tags or [])}
             if "TIP" in tags:
                 tip_requested.add(mr.id)
-            required_tags = frozenset({"PC"} & tags)
+            required_tags = room_needs.required(tags, need_tags)
             forbidden_tags: frozenset[str] = frozenset()
             if "TIP" not in tags:
                 forbidden_tags = frozenset({"TIP"})
@@ -1207,7 +1240,7 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                             "fixed_date": head_date,
                         }
                     ),
-                    required_tags=frozenset({"PC"} & tags),
+                    required_tags=room_needs.required(tags, need_tags),
                     forbidden_tags=frozenset() if "TIP" in tags or locked or tip_ok else frozenset({"TIP"}),
                     preferred_room_ids=tuple(exam_preferred),
                     needs_room=exam_needs_room,
@@ -1234,6 +1267,7 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
 
     head_of = {m: h for h, ms in members.items() for m in ms}
     labels = {e.id: e.label for e in events}
+    rooms = room_needs.with_access(rooms, events)
 
     if hint_sets and definitive_mode == "prefer":
         # D1 for hints, after merging: the planner's room set (union over a joint lecture) may seat fewer

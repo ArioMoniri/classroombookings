@@ -58,6 +58,7 @@ from app.models import (
     Term,
     Week,
 )
+from app.services import room_needs
 from app.services.assignment_links import IMPORT_ORIGINS, merge_board_cells
 
 #: causes of accepted exceptions and the diagnosis codes that report them (``D3``: any error)
@@ -157,6 +158,8 @@ class CheckData:
     carried: dict[int, str] = field(default_factory=dict)
     lock_mode: bool = True  # definitive_rooms == "lock"
     trust: bool = True  # trust_locked_rooms (D1)
+    #: requested tags that bind the room (``room_needs.enforced_tags``); any other is a record
+    enforced_tags: frozenset[str] = frozenset({"PC"})
     fixed_waiver: bool = True  # fixed_conflicts_as_warnings (D2)
     #: the run's relaxation policy (``stats.relaxation_policy.policy``; runs before 2026-10-15: lock_first)
     policy: str = "lock_first"
@@ -596,7 +599,7 @@ def check(data: CheckData) -> PlannerCheck:
                 ca, rep = next((manual_cause(a) for a in items if manual(a)), (None, None))
                 add("capacity", sorted(present_ids), msg, ca, rep)
 
-    # ---- room tags (PC required, TIP rooms only for TIP requests or the planner's own TIP room)
+    # ---- room tags (PC and the typed needs required, TIP rooms only for TIP requests or the planner's own TIP room)
     seen_tags: set[tuple[int, int, str]] = set()
     for a in rows:
         h = head(a.req)
@@ -607,15 +610,19 @@ def check(data: CheckData) -> PlannerCheck:
             info = rooms.get(room)
             if info is None:
                 continue
-            if "PC" in wants and "PC" not in info.tags and (h, room, "PC") not in seen_tags:
-                seen_tags.add((h, room, "PC"))
+            for tag in sorted(wants & data.enforced_tags - info.tags):
+                access = tag in room_needs.ACCESS_TAGS
+                if (access and info.tags & room_needs.ACCESS_TAGS) or (h, room, tag) in seen_tags:
+                    continue
+                seen_tags.add((h, room, tag))
+                msg = f"{label(a.req)} needs a {tag} room, placed in {info.code}"
                 if a.id in imported_rows:
-                    add("tags", [a.req], f"{label(a.req)} needs a PC room, placed in {info.code}", *imported_cause(a))
-                elif data.trust and room in planner:
-                    add("tags", [a.req], f"{label(a.req)} needs a PC room, placed in {info.code}", "D1")
+                    add("tags", [a.req], msg, *imported_cause(a))
+                elif data.trust and room in planner and not access:  # no lock waives an accessibility need (Q4)
+                    add("tags", [a.req], msg, "D1")
                 else:
                     ca, rep = manual_cause(a)
-                    add("tags", [a.req], f"{label(a.req)} needs a PC room, placed in {info.code}", ca, rep)
+                    add("tags", [a.req], msg, ca, rep)
             if "TIP" in info.tags and "TIP" not in wants and room not in planner and (h, room, "TIP") not in seen_tags:
                 seen_tags.add((h, room, "TIP"))
                 why, rep = manual_cause(a)
@@ -913,6 +920,7 @@ async def load(session: AsyncSession, run: ScheduleRun, assignments: list[Assign
         carried=carried,
         lock_mode=run_mode(params, "definitive_rooms") == "lock",
         trust=bool(run_mode(params, "trust_locked_rooms")),
+        enforced_tags=await room_needs.enforced_tags(session),
         fixed_waiver=bool(run_mode(params, "fixed_conflicts_as_warnings")),
         policy=str((stats.get("relaxation_policy") or {}).get("policy") or "lock_first"),
         closed=frozenset(closed),

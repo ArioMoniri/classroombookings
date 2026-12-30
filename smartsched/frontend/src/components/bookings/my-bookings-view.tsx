@@ -39,6 +39,7 @@ import { addDays } from "./date-format";
 import { BookingDetailSheet } from "./booking-detail-sheet";
 import { useDeepLinkedBooking } from "./deep-link";
 import { CalendarSyncPanel } from "./calendar-sync";
+import { MyWaits } from "./my-waits";
 import { CancelManyDialog } from "./cancel-many-dialog";
 import { RoomInfoSheet } from "./room-info-sheet";
 import { useBookingFormat, useProfileLanguage } from "./use-booking-format";
@@ -71,10 +72,11 @@ export function MyBookingsView() {
   const fmt = useBookingFormat();
   const me = useCrbsMe();
   const caps = bookingCapabilities(me.data?.permissions);
-  const today = useBookingDates({}).data?.today;
+  const dates = useBookingDates({});
+  const today = dates.data?.today;
   const [tab, setTab] = useState<Tab>("upcoming");
   const q = tab === "upcoming" ? { from: today, status: "BOOKED" as const } : tab === "past" ? { to: today ? addDays(today, -1) : undefined, status: "ALL" as const } : { status: "CANCELLED" as const };
-  const list = useMyBookings(q);
+  const list = useMyBookings(q, !dates.isPending); // "upcoming" and "past" need today first (#162)
   const owned = useOwnedRooms();
   const [detail, setDetail] = useState<number | null>(null);
   useDeepLinkedBooking(setDetail, list.data); // RF-11: an e-mail's ?booking=<id> or ?series=<id> opens its detail sheet
@@ -149,6 +151,9 @@ export function MyBookingsView() {
 
       <DisplacedBookings />
 
+      {/* W3E-23: full slots I wait for; a running offer is taken here */}
+      <MyWaits fmt={fmt} today={today} />
+
       <MyRequests fmt={fmt} />
 
       <section aria-labelledby="mine-list">
@@ -182,7 +187,7 @@ export function MyBookingsView() {
           ) : null}
         </div>
         <Card className="py-0">
-          {list.isLoading ? (
+          {list.isLoading || dates.isPending ? (
             <Loading className="px-4" />
           ) : rows.length === 0 ? (
             // FLT R4 #90 (R04-USR-6): one sentence and one link to the grid, not a sentence that names the page as plain text

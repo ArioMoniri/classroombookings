@@ -622,6 +622,46 @@ async def check_not_started(session: AsyncSession, access: Access, d: date, peri
     )
 
 
+def _runs(periods: list[BookingPeriod]) -> list[list[BookingPeriod]]:
+    """The unbroken stretches in ``periods`` (one room, one day): the next grid period, or a break of 20 minutes at
+    most, as the surfaces join them (``slot-display.ts`` ``coverPeriods``)."""
+    out: list[list[BookingPeriod]] = []
+    for p in sorted(periods, key=lambda x: (x.time_start, x.id)):
+        last = out[-1][-1] if out else None
+        if last is not None:
+            gap = datetime.combine(date.min, p.time_start) - datetime.combine(date.min, last.time_end)
+            if p.start_period == last.end_period + 1 or gap <= timedelta(minutes=20):
+                out[-1].append(p)
+                continue
+        out.append([p])
+    return out
+
+
+async def check_min_length(session: AsyncSession, access: Access, periods: list[BookingPeriod]) -> None:
+    """``booking.slot_display.min_length``: ``periods`` (one room, one day) hold no stretch shorter than the shortest
+    booking the administrator allows, in the unit of the setting (periods, or blocks of ``block_minutes``). 1 is no
+    minimum. Planners book as they need, and imports and the conflict resolver write bookings without this path."""
+    raw = await settings_service.get_value(session, "booking.slot_display.min_length")
+    least = min(raw, 8) if isinstance(raw, int) and not isinstance(raw, bool) else 1
+    if least <= 1 or access.can("planning.edit") or access.can("planning.admin"):
+        return
+    unit = str(await settings_service.get_value(session, "booking.slot_display.unit") or "").strip().lower()
+    block = await settings_service.get_value(session, "booking.slot_display.block_minutes")
+    minutes = least * (block if block in (15, 30, 60) else 30) if unit == "blocks" else None
+    for run in _runs(periods):
+        length = datetime.combine(date.min, run[-1].time_end) - datetime.combine(date.min, run[0].time_start)
+        if (length < timedelta(minutes=minutes)) if minutes is not None else len(run) < least:
+            tr = f"{minutes} dakika" if minutes is not None else f"art arda {least} ders saati"
+            en = f"{minutes} minutes" if minutes is not None else f"{least} periods in a row"
+            raise _conflict(
+                "min_length",
+                f"the shortest booking is {en}; choose a longer time",
+                min_length=least,
+                message_en=f"The shortest booking is {en}. Choose a longer time.",
+                message_tr=f"En kısa rezervasyon {tr}. Daha uzun bir süre seçin.",
+            )
+
+
 async def remaining_bookings(session: AsyncSession, access: Access) -> int | None:
     limits = await effective_limits(session, access.user)
     limit = limits["max_active_bookings"]
@@ -652,6 +692,8 @@ class SingleIn:
     required_features: list[Any] | None = None
     #: A-24: the user saw the "timetable not published yet" warning and books anyway
     confirm_unpublished: bool = False
+    #: one lesson of a selection whose whole length was checked (:func:`check_min_length`)
+    length_checked: bool = False
 
 
 async def ungrouped_rooms_hidden(session: AsyncSession) -> bool:
@@ -882,6 +924,8 @@ async def create_single(session: AsyncSession, access: Access, body: SingleIn, *
     need = await booking_policies.enforce(session, access, room, info.term.id, body.date, period, user_id, need)
     await check_window(session, access, info, body.date, room)
     await check_not_started(session, access, body.date, period)
+    if not body.length_checked:
+        await check_min_length(session, access, [period])
     # CRBS checks the limit in the grid (Slot) and in multi-booking, not in SingleAgent (deliberate
     # difference a); bookings.enforce_max_active_on_create refuses the POST too
     enforce = bool(await get_value(session, "bookings", "enforce_max_active_on_create"))
@@ -1024,6 +1068,8 @@ async def plan_recurring(session: AsyncSession, access: Access, body: RecurIn) -
         period = await period_for(session, info, room, body.period_id, body.date)
     except CalendarError as exc:
         raise _conflict("calendar", str(exc), **exc.texts) from exc
+    if not body.multi:  # a selection is checked as a whole (create_from_selection)
+        await check_min_length(session, access, [period])
     dates = await recurring_dates(session, info, body.date)
     if not dates:
         raise _conflict("no_recurring_dates", "no dates to repeat this booking on")
@@ -1717,6 +1763,13 @@ async def create_from_selection(
     selected = [s for s in mb.slots if choices.get(s.id, {}).get("create", True)]
     if not selected:
         raise BookingError(422, "none_selected", "no slots selected")
+    spans: dict[tuple[int, date], list[BookingPeriod]] = defaultdict(list)
+    for s in selected:
+        picked = await session.get(BookingPeriod, s.period_id)
+        if picked is not None:
+            spans[(s.room_id, s.date)].append(picked)
+    for span in spans.values():
+        await check_min_length(session, access, span)
     if kind == "single":
         left = await remaining_bookings(session, access)
         if left is not None and len(selected) > left:
@@ -1738,6 +1791,7 @@ async def create_from_selection(
                 user_given="user_id" in c,
                 department_given="department_id" in c,
                 confirm_unpublished=confirm_unpublished,
+                length_checked=True,
             )
             bodies.append(body)
             room = await session.get(Room, s.room_id)

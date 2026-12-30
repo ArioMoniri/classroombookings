@@ -10,7 +10,8 @@ The solver contract is unchanged: it keeps reading ``rooms.tags`` (PC, TIP, LAB,
 * a BOOLEAN feature with a solver tag reads its value from ``rooms.tags`` (so the importers' PC / TIP tags show as
   feature values without any copy) and writes it back there (add or remove only that tag);
 * other typed features with a solver tag add the tag when their value is "true" (NUMBER > 0, an option chosen,
-  any text) and remove it when no feature with that tag is true any more;
+  any text) and remove it when no feature with that tag is true any more; a choice feature also adds one tag per
+  chosen option (``SOFTWARE:JASP``), which is what a class can ask for (:mod:`app.services.room_needs`);
 * manual tags (tags no feature maps) are never touched.
 
 Every write is audited (``room.features``, ``room_feature.*``) through :mod:`app.services.audit`."""
@@ -43,6 +44,7 @@ TAG_LABELS: dict[str, tuple[str, str]] = {
     "AMPHI": ("Amfi", "seating"),
     "AMFI": ("Amfi", "seating"),
     "STEP_FREE": ("Engelli erişimi", "accessibility"),
+    "GROUND_FLOOR": ("Giriş katı", "accessibility"),
 }
 #: words people type for a tag (Turkish-insensitive), used by the finder's text matching
 TAG_SYNONYMS: dict[str, tuple[str, ...]] = {
@@ -54,16 +56,38 @@ TAG_SYNONYMS: dict[str, tuple[str, ...]] = {
 
 #: the optional starter catalogue (spec §2.1 P10): created only when an administrator asks, never seeded
 TEMPLATE: tuple[dict[str, Any], ...] = (
-    {"name": "Projeksiyon", "type": "BOOLEAN", "category": "av", "icon": "projector"},
-    {"name": "Akıllı tahta", "type": "BOOLEAN", "category": "av", "icon": "presentation"},
+    {"name": "Projeksiyon", "type": "BOOLEAN", "category": "av", "icon": "projector", "solver_tag": "PROJECTOR"},
+    {"name": "Akıllı tahta", "type": "BOOLEAN", "category": "av", "icon": "presentation", "solver_tag": "SMART_BOARD"},
     {"name": "PC sayısı", "type": "NUMBER", "category": "lab", "unit": "adet", "icon": "monitor"},
-    {"name": "Mikrofon", "type": "BOOLEAN", "category": "av", "icon": "mic"},
+    {
+        "name": "Yazılım",
+        "type": "MULTISELECT",
+        "category": "lab",
+        "icon": "app-window",
+        "solver_tag": "SOFTWARE",
+        "options": ["JASP", "JAMOVI", "SPSS", "MATLAB", "RStudio", "AutoCAD"],
+    },
+    {"name": "Mikrofon", "type": "BOOLEAN", "category": "av", "icon": "mic", "solver_tag": "MICROPHONE"},
+    {
+        "name": "Kolçaklı sandalye",
+        "type": "BOOLEAN",
+        "category": "seating",
+        "icon": "armchair",
+        "solver_tag": "ARMCHAIR",
+    },
     {
         "name": "Engelli erişimi",
         "type": "BOOLEAN",
         "category": "accessibility",
         "icon": "accessibility",
         "solver_tag": "STEP_FREE",
+    },
+    {
+        "name": "Giriş katı",
+        "type": "BOOLEAN",
+        "category": "accessibility",
+        "icon": "door-open",
+        "solver_tag": "GROUND_FLOOR",
     },
     {"name": "Kayıt sistemi", "type": "BOOLEAN", "category": "av", "icon": "video"},
 )
@@ -99,7 +123,31 @@ def ascii_upper(text: str) -> str:
 
 def norm_tag(tag: str | None) -> str | None:
     text = n.clean_text(tag)
-    return ascii_upper(text).replace(" ", "_")[:16] if text else None
+    return ascii_upper(text).replace(" ", "_").replace(":", "_")[:16] if text else None
+
+
+def option_tag(base: str, option: str) -> str:
+    """The tag of one option of a choice feature: ("SOFTWARE", "R Studio") -> ``SOFTWARE:R_STUDIO``."""
+    return f"{base}:{ascii_upper(n.clean_text(option) or '').replace(' ', '_')}"
+
+
+def field_tags(f: RoomCustomField) -> list[tuple[str, str]]:
+    """(solver tag, label) of everything a class can ask of this feature; [] without a solver tag."""
+    if not f.solver_tag:
+        return []
+    if norm_type(f.type) in ("SELECT", "MULTISELECT"):
+        return [(option_tag(f.solver_tag, o.value), f"{f.name}: {o.value}") for o in f.options]
+    return [(f.solver_tag, f.name)]
+
+
+def keep_option_tags(room: Room, tags: list[str]) -> list[str]:
+    """``tags`` as a whole new list for ``room`` (room master file, rooms API) with the option tags it carries: those
+    come from the typed values, which such a list does not change."""
+    return list(dict.fromkeys([*tags, *(str(t) for t in room.tags or [] if ":" in str(t))]))
+
+
+def _is_option_tag(tag: str, bases: Iterable[str | None]) -> bool:
+    return ":" in tag and tag.split(":", 1)[0] in {b for b in bases if b}
 
 
 # --------------------------------------------------------------------------------------------------
@@ -326,6 +374,14 @@ async def mirror(session: AsyncSession, room: Room, fields: list[RoomCustomField
         value = decode(f, rows.get(f.id), room)
         if f.solver_tag and norm_type(f.type) != "BOOLEAN":
             tag_on[f.solver_tag] = tag_on.get(f.solver_tag, False) or truthy(f, value)
+            if norm_type(f.type) in ("SELECT", "MULTISELECT"):
+                # options that were renamed or removed leave their old tag behind: only the current ones count
+                for old in room.tags or []:
+                    if _is_option_tag(str(old), [f.solver_tag]):
+                        tag_on.setdefault(str(old), False)
+                shown = display(f, value)
+                for option in shown if isinstance(shown, list) else [shown] if shown else []:
+                    tag_on[option_tag(f.solver_tag, option)] = True
         if value in (None, "", []) or (rows.get(f.id) is None and not f.solver_tag):
             continue
         keep[f.name] = display(f, value)
@@ -415,12 +471,15 @@ async def set_values(
 # --------------------------------------------------------------------------------------------------
 
 
-async def requests_needing(session: AsyncSession, tag: str) -> int:
-    """Meeting and exam requests that ask for ``tag`` (e.g. PC: "Bilg. Lab. Zorunlu")."""
+async def requests_needing(session: AsyncSession, tag: str, options: Iterable[str] | None = None) -> int:
+    """Meeting and exam requests that ask for ``tag`` (e.g. PC: "Bilg. Lab. Zorunlu") or one of its options
+    (``options``: only these option tags)."""
+    only = set(options) if options is not None else None
     count = 0
     for model in (MeetingRequest, ExamRequest):
         for tags in (await session.execute(select(model.requested_tags))).scalars():
-            if tag in (tags or []):
+            asked = {str(t) for t in tags or []}
+            if asked & only if only is not None else tag in asked or any(_is_option_tag(t, [tag]) for t in asked):
                 count += 1
     return count
 
@@ -545,7 +604,7 @@ async def update_field(
     tag_rooms: list[Room] = []
     if old_tag and old_tag != spec.solver_tag:
         imp = await impact(session, old_tag, exclude_field_id=f.id)
-        if imp["room_count"] and not confirm:
+        if (imp["room_count"] or imp["requests_needing"]) and not confirm:
             raise FeatureError(409, "solver_tag_impact", imp["message"], imp["message_tr"], impact=imp)
         tag_rooms = [r for r in (await session.execute(select(Room))).scalars() if old_tag in (r.tags or [])]
         # materialise the tag-derived values before the link changes
@@ -557,6 +616,17 @@ async def update_field(
                     session.add(RoomCustomFieldValue(room_id=r.id, field_id=f.id, value="1"))
                 else:
                     row.value = "1"
+    if old_tag and old_tag == spec.solver_tag and new_kind == old_kind and old_kind in ("SELECT", "MULTISELECT"):
+        kept = {option_tag(old_tag, v) for v in spec.options}
+        lost = [o for o in f.options if option_tag(old_tag, o.value) not in kept]
+        need = await requests_needing(session, old_tag, [option_tag(old_tag, o.value) for o in lost]) if lost else 0
+        if need and not confirm:
+            names = ", ".join(o.value for o in lost)
+            message = f"{need} request(s) need {names}; without the option the need is not checked any more"
+            message_tr = f"{need} talep {names} istiyor; seçenek kalkarsa bu ihtiyaç artık denetlenmez"
+            imp = {"tag": old_tag, "rooms": [], "room_count": 0, "requests_needing": need}
+            imp |= {"message": message, "message_tr": message_tr}
+            raise FeatureError(409, "solver_tag_impact", message, message_tr, impact=imp)
     old_by_value = {n.tr_casefold(o.value): o for o in f.options}
     new_opts = []
     if new_kind in ("SELECT", "MULTISELECT"):
@@ -591,6 +661,7 @@ async def update_field(
             imp_other = [g for g in await catalogue(session) if g.solver_tag == old_tag and g.id != f.id]
             if not imp_other:
                 _set_tag(r, old_tag, False)
+                r.tags = [t for t in r.tags or [] if not _is_option_tag(str(t), [old_tag])]
     affected = {
         rid
         for rid in (
@@ -626,7 +697,7 @@ async def delete_field(
     other_same_tag = [g for g in await catalogue(session) if g.solver_tag == tag and g.id != f.id] if tag else []
     if tag and not other_same_tag:
         imp = await impact(session, tag, exclude_field_id=f.id)
-        if imp["room_count"] and not confirm:
+        if (imp["room_count"] or imp["requests_needing"]) and not confirm:
             raise FeatureError(409, "solver_tag_impact", imp["message"], imp["message_tr"], impact=imp)
     room_ids = set(
         (
@@ -637,6 +708,7 @@ async def delete_field(
         for r in (await session.execute(select(Room))).scalars():
             if tag in (r.tags or []):
                 _set_tag(r, tag, False)
+                r.tags = [t for t in r.tags or [] if not _is_option_tag(str(t), [tag])]
                 room_ids.add(r.id)
     name = f.name
     await session.delete(f)
@@ -656,6 +728,8 @@ async def adopt_tags(session: AsyncSession, actor: User | None = None) -> list[R
     present: list[str] = []
     for tags in (await session.execute(select(Room.tags))).scalars():
         for t in tags or []:
+            if _is_option_tag(str(t), mapped):
+                continue  # made by a choice feature
             tag = norm_tag(str(t))
             if tag and tag not in mapped and tag not in present:
                 present.append(tag)
@@ -674,7 +748,12 @@ async def ensure_tag_features(session: AsyncSession) -> list[RoomCustomField]:
     ``GET /rooms/facets`` was empty. Adopt them on first use; the new features are attributed to the system (not
     to whoever happened to open the finder). Returns the created features (the caller commits)."""
     mapped = {f.solver_tag for f in await catalogue(session) if f.solver_tag}
-    present = {norm_tag(str(t)) for tags in (await session.execute(select(Room.tags))).scalars() for t in tags or []}
+    present = {
+        norm_tag(str(t))
+        for tags in (await session.execute(select(Room.tags))).scalars()
+        for t in tags or []
+        if not _is_option_tag(str(t), mapped)
+    }
     if not (present - mapped - {""}):
         return []
     previous = audit.context(session)

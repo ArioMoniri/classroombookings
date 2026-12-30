@@ -178,6 +178,7 @@ def _install_error_handlers(app: FastAPI) -> None:
     """A lost optimistic-concurrency race anywhere (``version_id_col`` rows) is a 409, never a 500."""
     from fastapi import Request
     from fastapi.responses import JSONResponse
+    from sqlalchemy.exc import TimeoutError as PoolTimeoutError
     from sqlalchemy.orm.exc import StaleDataError
 
     from app.core import error_texts
@@ -187,6 +188,17 @@ def _install_error_handlers(app: FastAPI) -> None:
         return JSONResponse({"detail": text, "message_tr": error_texts.turkish(text)}, status_code=409)
 
     app.add_exception_handler(StaleDataError, stale)
+
+    async def busy(_request: Request, _exc: Exception) -> JSONResponse:
+        from app.core import db as dbmod
+
+        dbmod.log.error("no free database connection (PoolTimeoutError); held by: %s", dbmod.pool_holders())
+        text = "the server is busy; try again in a moment"
+        return JSONResponse(
+            {"detail": text, "message_tr": error_texts.turkish(text)}, status_code=503, headers={"Retry-After": "5"}
+        )
+
+    app.add_exception_handler(PoolTimeoutError, busy)
     # L197: a refusal that has only an English sentence gets its Turkish one beside it
     error_texts.install(app)
 

@@ -127,7 +127,7 @@ function RoomBody({ r, context, fmt, onReserve }: { r: RoomInfo; context?: RoomC
             <>
               <dt className="text-label-3">{t("crbs.roomInfo.tags")}</dt>
               <dd className="flex flex-wrap gap-1">
-                {r.tags.map((tag) => (
+                {r.tags.filter((x) => !x.includes(":")).map((tag) => (
                   <span key={tag} className="rounded-xs bg-fill-2 px-1.5 py-0.5 type-footnote font-medium text-label-1">
                     {tag}
                   </span>

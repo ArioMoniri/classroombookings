@@ -60,6 +60,8 @@ export interface StudioStoreState {
   undo: () => Promise<string | null>;
   redo: () => Promise<string | null>;
   precheck: Precheck | null;
+  /** when `precheck` arrived (ms); a summary fetched later may say that its data is out of date */
+  precheckAt: number;
   checking: boolean;
   precheckError: string | null;
   setPrecheck: (p: Precheck | null) => void;
@@ -112,10 +114,11 @@ export function createStudioStore() {
       return e.label;
     },
     precheck: null,
+    precheckAt: 0,
     checking: false,
     precheckError: null,
     // a result for an older version of the same draft (a fix answered first) never replaces a newer one
-    setPrecheck: (p) => set((s) => (p && s.precheck && p.draft_id === s.precheck.draft_id && p.version < s.precheck.version ? { checking: false } : { precheck: p, checking: false, precheckError: null })),
+    setPrecheck: (p) => set((s) => (p && s.precheck && p.draft_id === s.precheck.draft_id && p.version < s.precheck.version ? { checking: false } : { precheck: p, precheckAt: Date.now(), checking: false, precheckError: null })),
     setChecking: (v, error = null) => set({ checking: v, precheckError: error }),
     changeTick: 0,
     touch: () => set((s) => ({ changeTick: s.changeTick + 1 })),

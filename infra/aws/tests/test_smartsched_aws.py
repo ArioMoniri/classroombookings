@@ -927,6 +927,8 @@ def test_failed_gates_block_shows_backend_errors_per_shard_and_the_main_region_f
     assert '/api/v1/studio/scope HTTP/1.1" 500' in backend and "database is locked" in backend
     assert "Ornek Kisi" not in backend and "[name]" in backend  # redacted like the other artifacts
     assert "extra line 15" in backend and "extra line 16" not in backend  # the first 20 lines
+    # the cause comes before the traceback's own lines
+    assert backend.index("database is locked") < backend.index("Traceback")
     ctx = out[out.index("==== error context of"):]
     assert "# Page snapshot (from the main region)" in ctx
     assert "navigation" not in ctx and "- main [ref=e9]" in ctx and '- heading "[text]" [level=1] [ref=e10]' in ctx

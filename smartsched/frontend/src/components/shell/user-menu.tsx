@@ -1,14 +1,11 @@
 "use client";
 
-import { clearHelperFileSession } from "@/components/helper/file-session";
-import { useQueryClient } from "@tanstack/react-query";
 import { Keyboard, LogOut, SlidersHorizontal, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAppVersion } from "@/lib/api/crbs";
-import { api } from "@/lib/api/endpoints";
 import { useMeFull } from "@/lib/api/shell-extra";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
@@ -19,6 +16,7 @@ import { useUiStore } from "@/stores/ui";
 import { HelpMenuGroup } from "@/components/welcome";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AskHelperMenuItem } from "./ask-helper";
+import { useSignOut } from "./use-sign-out";
 
 export function initials(name: string | null | undefined, email: string): string {
   const src = name?.trim() || email;
@@ -34,7 +32,6 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
   const me = useMeFull();
   const { t } = useI18n();
   const router = useRouter();
-  const qc = useQueryClient();
   const setShortcutsOpen = useUiStore((s) => s.setShortcutsOpen);
   const hydrated = useHydrated();
   const user = hydrated ? me.data : undefined;
@@ -42,14 +39,7 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
   const touch = useMediaQuery(COARSE_POINTER);
   // CRBS layout footer: the running version (backend GET /health), so a bug report can name it
   const version = useAppVersion();
-  const logout = async () => {
-    // KVKK (HB-23 review, condition 10): the helper's file hand-over and stages go before the session does
-    await clearHelperFileSession().catch(() => undefined);
-    await api.auth.logout();
-    qc.clear();
-    router.push("/login?reason=signed_out"); // "Çıkış yaptınız." (sign-in.md §6.2)
-    router.refresh();
-  };
+  const logout = useSignOut();
   const trigger = (
     <Button
       variant="ghost"

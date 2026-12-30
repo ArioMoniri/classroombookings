@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { RefusedDay } from "@/components/bookings/refused-day";
 import { crbs } from "@/lib/api/crbs";
 import type { ActionArgs } from "@/lib/api/helper";
 import { translate, type MessageKey } from "@/lib/i18n";
@@ -87,7 +88,7 @@ function usePeriodOptions(roomId: number, date: string, enabled: boolean) {
   });
 }
 
-function FieldInput({ field, value, onChange, values, invalid, errorId, first, serverError }: { field: FormField; value: Value; onChange: (v: Value) => void; values: Record<string, Value>; invalid: boolean; errorId: string; first: boolean; serverError?: string | null }) {
+function FieldInput({ field, value, onChange, values, invalid, errorId, first, serverError, onDay }: { field: FormField; value: Value; onChange: (v: Value) => void; values: Record<string, Value>; invalid: boolean; errorId: string; first: boolean; serverError?: string | null; /** moves the form to a day the calendar has open */ onDay?: (iso: string) => void }) {
   const { t } = useI18n();
   const host = useCardHost();
   const id = useId();
@@ -149,6 +150,7 @@ function FieldInput({ field, value, onChange, values, invalid, errorId, first, s
           {serverError}
         </p>
       ) : null}
+      {field.options_source === "periods" ? <RefusedDay error={periods.error} day={String(values.date ?? "")} onDay={onDay} /> : null}
     </div>
   );
 }
@@ -188,6 +190,7 @@ export function FormView({ card, entry }: { card: FormCard; entry: CardEntry }) 
       errorId={errorId}
       first={open && f === card.fields[0]}
       serverError={entry.fieldError?.name === f.name ? pickText(entry.fieldError.text, host.locale) : null}
+      onDay={card.fields.some((x) => x.name === "date") ? (iso) => setValues((p) => ({ ...p, date: iso })) : undefined}
       onChange={(v) => {
         setValues((p) => ({ ...p, [f.name]: v }));
         if (entry.fieldError?.name === f.name) useHelperStore.getState().updateCard(entry.key, { fieldError: null });

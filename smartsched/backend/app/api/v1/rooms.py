@@ -13,6 +13,7 @@ from app.core.safe_files import UnsafeFileError, read_upload
 from app.importers import normalize as n
 from app.models import Building, Room, RoomAcl, User
 from app.schemas.catalog import BuildingIn, BuildingOut, RoomIn, RoomOut, RoomUpdate
+from app.services.rooms_features import keep_option_tags
 
 PHOTO_MAX_BYTES = 10 * 1024 * 1024
 
@@ -102,6 +103,8 @@ async def update_room(room_id: int, body: RoomUpdate, db: DB, _: RoomsEditor) ->
 
     room = await _room(db, room_id)
     data = body.model_dump(exclude_unset=True)
+    if data.get("tags") is not None:
+        data["tags"] = keep_option_tags(room, data["tags"])
     edited = [k for k in MASTER_ATTRS if k in data and data[k] is not None and data[k] != getattr(room, k)]
     for k, v in data.items():
         setattr(room, k, v)
