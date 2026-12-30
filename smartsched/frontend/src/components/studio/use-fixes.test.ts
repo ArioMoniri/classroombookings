@@ -32,11 +32,11 @@ describe("pre-check fixes (Review follow-ups: version guard, applied.scope)", ()
     const state = {
       studio: { local: {}, server: { version: 17 } },
       setPrecheck: vi.fn(),
-      record: (r: { redo: () => Promise<void> }) => {
-        redo = r.redo;
-      },
     };
-    studio.ctx = { termId: 3, kind: "COURSE", store: { getState: () => state }, dispatch: vi.fn(), flush: vi.fn(), refresh: vi.fn(), classes: [] };
+    const record = (_label: string, _undo: unknown, _where: unknown, more: { redo: () => Promise<void> }) => {
+      redo = more.redo;
+    };
+    studio.ctx = { termId: 3, kind: "COURSE", store: { getState: () => state }, dispatch: vi.fn(), flush: vi.fn(), refresh: vi.fn(), classes: [], record };
     const applied = vi.spyOn(api.studio, "applyFix").mockResolvedValue({ applied: { scope: "draft" }, draft: {}, precheck: {} } as never);
     vi.spyOn(api.studio, "precheck").mockResolvedValue({ version: 21, items: [item] } as never);
     const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: new QueryClient() }, children);
