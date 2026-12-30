@@ -54,7 +54,7 @@ from app.council.memory import legacy_merge_item_id, merge_item_id
 from app.council.reconcile import rid, room_key
 from app.council.review import build_items, decisions, effective_plan
 from app.importers.adopt import HandMadeSections, is_hand_made
-from app.importers.catalog import Catalog
+from app.importers.catalog import Catalog, merged_names
 from app.importers.identity import meeting_identity, occurrences, plain, time_sort_key
 from app.importers.normalize import PERIODS, non_person_reason, parse_section_label, parse_weeks
 from app.importers.planning_list import _META, _merge
@@ -927,19 +927,30 @@ async def commit(
         key=lambda i: fastpath.COMMIT_ORDER.get(routes[i][5:], 9),
     )
     entries = {f["index"]: f for f in job.files}
+    dataset_art = await storage.latest(session, job.id, "dataset")
+    dataset = dataset_art.payload if dataset_art is not None else {}
+    # near-duplicate rooms and people the reviewer said are one: both the importers and the writer below use them
+    same = [
+        m
+        for m in dataset.get("merges", [])
+        if (decided.get(merge_item_id(m)) or decided.get(legacy_merge_item_id(m)) or {}).get("action") == "accept"
+    ]
+    same_rooms = {room_key(m["b"]): room_key(m["a"]) for m in same if m["kind"] == "room"}
+    same_people = {m["b"]: m["a"] for m in same if m["kind"] != "room"}
     for i in fast:
         shape = routes[i][5:]
         name = entries[i]["filename"]
-        rep = await _import_fast(
-            session,
-            shape,
-            storage.file_path(job.id, entries[i]),
-            name,
-            term_code,
-            year=year,
-            week_count=week_count,
-            on_conflict=on_conflict,
-        )
+        with merged_names(session, rooms=same_rooms, people=same_people):
+            rep = await _import_fast(
+                session,
+                shape,
+                storage.file_path(job.id, entries[i]),
+                name,
+                term_code,
+                year=year,
+                week_count=week_count,
+                on_conflict=on_conflict,
+            )
         d = rep.to_dict()
         reports.append(
             {
@@ -959,12 +970,7 @@ async def commit(
     assert term is not None
     shas = {int(f["index"]): str(f.get("sha256") or "") for f in job.files}
     writer = Writer(session, term, job.id, periods, shas, on_conflict=on_conflict)
-    dataset_art = await storage.latest(session, job.id, "dataset")
-    dataset = dataset_art.payload if dataset_art is not None else {}
-    for m in dataset.get("merges", []):
-        md = decided.get(merge_item_id(m)) or decided.get(legacy_merge_item_id(m))
-        if not md or md.get("action") != "accept":
-            continue
+    for m in same:
         if m["kind"] == "room":
             writer.room_alias[room_key(m["b"])] = room_key(m["a"])
         else:

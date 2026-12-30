@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from sqlalchemy import select
@@ -14,10 +16,28 @@ from app.models import Building, CatalogAlias, Course, Faculty, Instructor, Prog
 BUILDING_NAMES = {"A": "A Blok", "B": "B Blok", "C": "C Blok", "D": "D Blok"}
 
 
+_MERGED = "importers.merged_names"
+
+
+@contextmanager
+def merged_names(session: AsyncSession, *, rooms: dict[str, str], people: dict[str, str]) -> Iterator[None]:
+    """While open, every importer on ``session`` writes a room or person the reviewer merged into another under that
+    other one: ``rooms`` maps canonical codes, ``people`` a written name to a written name (the intake's accepted
+    "same room / same person" answers)."""
+    canon = {p.canonical: to for name, to in people.items() if (p := n.canon_person_name(name)) is not None}
+    session.info[_MERGED] = ({k: v for k, v in rooms.items() if k != v}, canon)
+    try:
+        yield
+    finally:
+        session.info.pop(_MERGED, None)
+
+
 class Catalog:
     def __init__(self, session: AsyncSession, report: ImportReport):
         self.s = session
         self.report = report
+        merged: tuple[dict[str, str], dict[str, str]] = session.info.get(_MERGED) or ({}, {})
+        self._merged_rooms, self._merged_people = merged
         self._faculties: dict[str, Faculty] = {}
         self._programs: dict[str, Program] = {}
         self._courses: dict[str, Course] = {}
@@ -72,6 +92,16 @@ class Catalog:
         """Get or create a room.  Capacities/tags given here update the room, except that values set by
         the planner's room master CSV (``custom_fields.master``) are authoritative: a workbook never
         overwrites them (a differing value is reported as a warning)."""
+        if code in self._merged_rooms:
+            code, display_name = self._merged_rooms[code], None
+            kept = await self.room(code, create=create)
+            if kept is None:
+                return None
+            # the other spelling only adds what the room does not have
+            capacity, exam_capacity = (
+                (None if kept.capacity else capacity),
+                (None if kept.exam_capacity else exam_capacity),
+            )
         room = self._rooms.get(code)
         if room is None:
             room = (await self.s.execute(select(Room).where(Room.code == code))).scalar_one_or_none()
@@ -292,6 +322,8 @@ class Catalog:
         parsed = n.canon_person_name(text)
         if parsed is None:
             return None
+        if parsed.canonical in self._merged_people:
+            parsed = n.canon_person_name(self._merged_people[parsed.canonical]) or parsed
         if parsed.canonical in self._instructors:
             return self._instructors[parsed.canonical]
         i = (
