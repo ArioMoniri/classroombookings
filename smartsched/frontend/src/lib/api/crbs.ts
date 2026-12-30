@@ -1405,6 +1405,8 @@ export interface RoomCreateIn {
   display_name?: string | null;
   capacity?: number;
   is_bookable?: boolean;
+  /** the group the room will be filed into: "A Blok" also decides the block (#288) */
+  room_group_id?: number;
   /** 409 `building_missing` asked for it: the code names a block that is not in the list yet */
   create_building?: boolean;
 }

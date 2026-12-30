@@ -394,10 +394,10 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
   const [newBlock, setNewBlock] = useState<string | null>(null);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
     setF((p) => ({ ...p, [k]: v }));
-    if (k === "code") setNewBlock(null);
+    if (k === "code" || k === "room_group_id") setNewBlock(null);
   };
   const save = useCrbsMutation(async () => {
-    const room = await crbsAdmin.rooms.create({ ...(newBlock ? { create_building: true } : {}), code: f.code.trim(), display_name: f.display_name.trim() || null, capacity: f.capacity ? Math.max(0, Number(f.capacity)) : 0, is_bookable: f.is_bookable });
+    const room = await crbsAdmin.rooms.create({ ...(newBlock ? { create_building: true } : {}), ...(f.room_group_id ? { room_group_id: Number(f.room_group_id) } : {}), code: f.code.trim(), display_name: f.display_name.trim() || null, capacity: f.capacity ? Math.max(0, Number(f.capacity)) : 0, is_bookable: f.is_bookable });
     if (f.room_group_id) await crbs.roomAdmin.updateRoom(room.id, { room_group_id: Number(f.room_group_id) });
     return room;
   }, ROOM_KEYS);
