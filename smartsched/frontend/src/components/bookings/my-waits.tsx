@@ -79,7 +79,7 @@ function WaitRow({ wait: w, fmt, today }: { wait: Wait; fmt: DateFormatter; toda
             {t(unpublished ? "waits.bookAnyway" : offer.action === "request" ? "waits.request" : "waits.book")}
           </BusyButton>
         ) : null}
-        <Button size="sm" variant="ghost" className="pointer-coarse:min-h-11" disabled={leave.isPending || take.isPending} onClick={() => leave.mutate()} aria-label={`${t("waits.leave")}: ${room}, ${when}`} data-testid={`wait-row-leave-${w.id}`}>
+        <Button size="sm" variant="outline" className="pointer-coarse:min-h-11" disabled={leave.isPending || take.isPending} onClick={() => leave.mutate()} aria-label={`${t("waits.leave")}: ${room}, ${when}`} data-testid={`wait-row-leave-${w.id}`}>
           {t("waits.leave")}
         </Button>
       </div>

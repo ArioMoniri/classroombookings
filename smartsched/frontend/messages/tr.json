@@ -3007,7 +3007,7 @@
       "openRoom": "{room} sayfasını aç",
       "applyFilters": "Uygula",
       "largest": "En büyük derslikler",
-      "splitHint": "{n} kişi için tek derslik yok; grubu bölmeyi ya da başka bir ders saatini deneyin."
+      "splitHint": "Bu saatte {n} kişilik boş derslik yok; grubu bölmeyi ya da başka bir ders saatini deneyin."
     },
     "grid": {
       "pending": "Talep bekliyor",
