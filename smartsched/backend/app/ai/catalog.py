@@ -102,6 +102,7 @@ MODEL_PARAMS_SCHEMA = strict_object(
             "max_exams_per_day n, fixed_time start period; 0 = unset",
         ),
         "label": _s("string", description="room_closed label; '' = none"),
+        "other_room_codes": _arr(_s("string"), description="room_sets only: the second set of rooms"),
     },
     "Rule parameters. Fill only what the kind needs; leave the rest empty ('' / [] / 0).",
 )
@@ -245,8 +246,10 @@ _SPECS: list[KindSpec] = [
         "room_pin",
         {"tr": "Derslik sabitleme", "en": "Room pin"},
         {
-            "tr": "Seçilen dersler listedeki dersliklerden birini kullanmalı (zorunlu) veya tercih etmeli (esnek).",
-            "en": "Selected events must (hard) or should (soft) use one of the listed rooms.",
+            "tr": "Seçilen dersler listedeki dersliklerden birini kullanmalı (zorunlu) veya tercih etmeli "
+            "(esnek); 'weeks' verilirse yalnızca o haftalarda.",
+            "en": "Selected events must (hard) or should (soft) use one of the listed rooms; with 'weeks' only in "
+            "those weeks.",
         },
         {**_ROOM_IDS, **_WEEKS},
         [{"nl": "PHAR 240 A 206'da olsun", "params": {"room_ids": [12]}, "hardness": "hard"}],
@@ -256,10 +259,10 @@ _SPECS: list[KindSpec] = [
         "room_forbid",
         {"tr": "Derslik yasağı", "en": "Room forbid"},
         {
-            "tr": "Seçilen dersler listedeki derslikleri kullanmamalı.",
-            "en": "Selected events must not use the listed rooms.",
+            "tr": "Seçilen dersler listedeki derslikleri kullanmamalı; 'weeks' verilirse yalnızca o haftalarda.",
+            "en": "Selected events must not use the listed rooms; with 'weeks' only in those weeks.",
         },
-        _ROOM_IDS,
+        {**_ROOM_IDS, **_WEEKS},
         [{"nl": "Psikoloji 1. sınıf A 204'e girmesin", "params": {"room_ids": [3]}, "hardness": "hard"}],
         default_hardness="hard",
     ),
@@ -419,6 +422,70 @@ _SPECS: list[KindSpec] = [
         [{"nl": "İÖ dersleri B ve C bloklarda", "params": {"buildings": ["B", "C"]}, "hardness": "soft"}],
     ),
     KindSpec(
+        "room_reserved_for",
+        {"tr": "Yalnızca belirli derslere ayrılmış derslik", "en": "Rooms reserved for some classes"},
+        {
+            "tr": "Listedeki derslikleri yalnızca seçilen dersler kullanır; diğer dersler bu dersliklere konmaz.",
+            "en": "Only the selected events may use the listed rooms; every other event is kept out of them.",
+        },
+        _ROOM_IDS,
+        [
+            {
+                "nl": "A 201 ve A 203 yalnızca Tıp için",
+                "params": {"program": "Tıp", "room_ids": [21, 23]},
+                "hardness": "hard",
+            }
+        ],
+        default_hardness="hard",
+    ),
+    KindSpec(
+        "room_sets",
+        {"tr": "İki derslik grubundan biri", "en": "One of two room sets"},
+        {
+            "tr": "Seçilen dersler ya 'room_ids' ya 'other_room_ids' grubunda olsun; iki grup karıştırılmaz.",
+            "en": "Selected events sit in 'room_ids' or in 'other_room_ids', not in a mix of both.",
+        },
+        {**_ROOM_IDS, "other_room_ids": _arr(_s("integer"), description="the second set of room ids")},
+        [
+            {
+                "nl": "MBG 224 sınavı B 202 ve B 203'te olabilir, ya da B 205 ve B 206'da",
+                "params": {"event_ids": [224], "room_ids": [31, 32], "other_room_ids": [33, 34]},
+                "hardness": "soft",
+            }
+        ],
+        allowed_hardness=("soft",),
+    ),
+    KindSpec(
+        "day_preference",
+        {"tr": "Gün tercihi", "en": "Preferred weekdays"},
+        {
+            "tr": "Günü serbest olan seçili dersler 'days' günlerinden birinde olsun. Günü sabit dersler etkilenmez.",
+            "en": "Selected events with a free day sit on one of 'days'. Events with a fixed day are not affected.",
+        },
+        {"days": _arr(_s("integer"))},
+        [{"nl": "Mümkünse cuma ders olmasın", "params": {"days": [1, 2, 3, 4]}, "hardness": "soft"}],
+        allowed_hardness=("soft",),
+    ),
+    KindSpec(
+        "split_rooms_near",
+        {"tr": "Bölünen sınavın salonları yakın olsun", "en": "Rooms of a split exam close together"},
+        {
+            "tr": "Birden çok salona bölünen sınavın salonları aynı binada ya da 'buildings' listesindeki komşu "
+            "binalarda olsun (varsayılan ağırlık 5).",
+            "en": "The rooms of an exam split over several rooms are in one building, or in the neighbouring buildings "
+            "listed in 'buildings' (default weight 5).",
+        },
+        {"buildings": _arr(_s("string"), description="buildings that stand next to each other")},
+        [
+            {
+                "nl": "Bölünen sınavlarda A ve B blok komşu sayılsın",
+                "params": {"buildings": ["A", "B"]},
+                "hardness": "soft",
+            }
+        ],
+        allowed_hardness=("soft",),
+    ),
+    KindSpec(
         "peak_smoothing",
         {"tr": "Yoğun saatleri yumuşat", "en": "Smooth peak hours"},
         {
@@ -564,6 +631,18 @@ def _check(value: Any, schema: dict[str, Any], path: str, issues: list[str]) -> 
         issues.append(f"{path}: must be one of {schema['enum']}")
 
 
+#: selector keys that name classes, and the kinds that mean nothing without one
+SELECTOR_KEYS = ("event_ids", "program", "programs", "cohort", "cohorts", "instructor", "instructors", "match")
+NEEDS_SELECTOR = frozenset({"room_reserved_for", "room_sets"})
+NEEDS_PARAMS: dict[str, tuple[str, ...]] = {
+    "room_reserved_for": ("room_ids",),
+    "room_sets": ("room_ids", "other_room_ids"),
+    "day_preference": ("days",),
+}
+#: params holding room ids (ids checked at approval, copied between terms and written as codes in presets)
+ROOM_LIST_PARAMS = ("room_ids", "other_room_ids")
+
+
 def validate_params(kind: str, params: dict[str, Any], hardness: str | None = None) -> list[str]:
     """Problems with ``params`` (and ``hardness``) for ``kind``; empty list = valid."""
     spec = KINDS.get(kind)
@@ -580,6 +659,11 @@ def validate_params(kind: str, params: dict[str, Any], hardness: str | None = No
     if isinstance(params.get("match"), list):
         schema = {**schema, "properties": {**schema["properties"], "match": _arr(_s("string"))}}
     _check(params, schema, "params", issues)
+    if kind in NEEDS_SELECTOR and not any(params.get(k) for k in SELECTOR_KEYS):
+        issues.append(f"{kind} needs the classes it is about (course, programme, class year or instructor)")
+    for key in NEEDS_PARAMS.get(kind, ()):
+        if not params.get(key):
+            issues.append(f"{kind} needs {key}")
     return issues
 
 
@@ -591,7 +675,7 @@ def validate_params(kind: str, params: dict[str, Any], hardness: str | None = No
 MODEL_SOURCES: frozenset[str] = frozenset({"AI", "UPLOAD", "LEARNED"})
 #: the only kinds a learned suggestion may become (all soft, weight 1..5, targeted)
 LEARNED_KINDS: frozenset[str] = frozenset(
-    {"room_preference", "building_preference", "same_room_across_weeks", "day_window"}
+    {"room_preference", "building_preference", "same_room_across_weeks", "day_window", "day_preference"}
 )
 LEARNED_MAX_WEIGHT = 5
 #: kinds whose subject is a room, not a set of classes: targeted when they name the room
@@ -939,7 +1023,7 @@ MODEL_FIELDS_BY_KIND: dict[str, str] = {
     "fixed_time": "days=[day], amount=start period",
     "room_tags": "required_tags / forbidden_tags",
     "room_pin": "room_codes (+ weeks / from_date / to_date / last_n_weeks)",
-    "room_forbid": "room_codes",
+    "room_forbid": "room_codes (+ weeks / from_date / to_date / last_n_weeks)",
     "building_preference": "buildings (+ days)",
     "room_preference": "room_codes in preference order",
     "same_room_across_weeks": "selector.course_codes",
@@ -951,6 +1035,10 @@ MODEL_FIELDS_BY_KIND: dict[str, str] = {
     "room_closed": "room_codes=[one room], days, periods or earliest..latest, weeks / from_date / to_date, label",
     "day_window": "periods or earliest..latest (+ days)",
     "evening_programs_in_buildings": "buildings",
+    "room_reserved_for": "room_codes; selector = who may use them (everybody else is kept out)",
+    "room_sets": "room_codes = first set, other_room_codes = second set ('A 101 + A 106 or B 202 + B 203')",
+    "day_preference": "days = the wanted weekdays ('not on Friday' = the other weekdays)",
+    "split_rooms_near": "buildings = neighbouring buildings (optional); exams split over several rooms",
     "peak_smoothing": "selector only (threshold and weight come from the season profile)",
     "exam_spread": "no fields (runs that choose exam dates)",
     "seat_peak": "no fields (runs that choose exam dates)",

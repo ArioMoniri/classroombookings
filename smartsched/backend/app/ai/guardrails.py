@@ -154,8 +154,8 @@ _MESSAGES: dict[str, tuple[str, str]] = {
         "department to your profile or for more.",
     ),
     "ai_transfer_basis_missing": (
-        "Bu sağlayıcıya kişisel veri aktarımı için KVKK aktarım kaydı yok. Yönetici, Yapay zekâ > Sağlayıcılar ekranında kaydı doldurmalı.",
-        "There is no KVKK transfer record for sending personal data to this provider. An administrator must fill it in under AI > Providers.",
+        "Bu sağlayıcının KVKK aktarım kaydı eksik; kişisel veri gönderilmez. Yönetici, Yapay zekâ > Sağlayıcılar ekranında kaydı tamamlamalı.",
+        "This provider's KVKK transfer record is incomplete; no personal data is sent. An administrator must complete it under AI > Providers.",
     ),
 }
 REASON_CODES = tuple(_MESSAGES)

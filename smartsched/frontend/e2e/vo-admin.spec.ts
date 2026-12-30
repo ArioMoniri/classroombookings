@@ -60,6 +60,10 @@ test("1–4. providers, the voice route, the Ses card and voice limits at 1440; 
   await card.getByTestId("ai-key-deepgram-api_key").fill("e2e-placeholder-deepgram-key-0001");
   await card.getByTestId("ai-transfer-deepgram").locator("summary").click();
   await card.getByTestId("ai-transfer-mech-deepgram").selectOption("standard_contract");
+  await card.getByTestId("ai-transfer-zdr-deepgram").selectOption("true");
+  await card.getByLabel("Verinin işlendiği bölge").fill("test");
+  await card.getByLabel("Standart sözleşme tarihi").fill("2026-10-01");
+  await card.getByLabel("Kurula bildirim tarihi").fill("2026-10-02");
   const voiceBox = card.getByTestId("ai-transfer-voice-deepgram");
   if (!(await voiceBox.isChecked())) await voiceBox.click(); // a rerun finds it ticked
   await card.getByLabel("Ses kaydının sağlayıcıda saklanma süresi").fill("Saklanmaz");

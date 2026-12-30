@@ -20,6 +20,7 @@ from sqlalchemy import select
 
 from tests.ai.conftest import seed_small
 from tests.api_fixtures import client, login  # noqa: F401 - fixture
+from tests.transfer_support import ENTRY
 
 KEY = "sk-ant-api03-" + "y" * 40
 OTHER_KEY = "sk-" + "z" * 40
@@ -77,6 +78,11 @@ async def test_a_saved_key_turns_the_gates_green_except_the_kvkk_decision(client
     body = await _readiness(client, admin)
     assert _gate(body, "key")["state"] == "ok" and _gate(body, "key")["detail"]["providers"] == ["anthropic"]
     assert _gate(body, "provider")["state"] == "ok"
+    # the key alone sends nothing: the KVKK transfer record is a decision of its own (W3E-04)
+    assert body["failing"] == ["transfer", "kvkk_personal"] and _gate(body, "transfer")["who"] == "kvkk"
+    r = await client.put("/api/v1/ai/admin/providers/anthropic", json={"transfer": ENTRY}, headers=admin)
+    assert r.status_code == 200, r.text
+    body = await _readiness(client, admin)
     assert _gate(body, "routes")["state"] == "ok"
     assert body["features"]["helper"]["source"] == "feature" and body["features"]["chat"]["usable"] is True
     assert body["failing"] == ["kvkk_personal"]  # nobody granted ai_personal: the helper answers nobody with AI

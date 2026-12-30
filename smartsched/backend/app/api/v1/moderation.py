@@ -169,6 +169,7 @@ async def moderation_history(
         out = await mod.history(db, instructor_id, scope, terms)
     except mod.ModerationError as exc:
         raise _raise(exc) from exc
+    await db.commit()  # the learned priors computed on this read, as in GET /learning/suggestions
     for group in out.get("terms") or []:
         wishes = await tp.by_request(db, int(group["term_id"])) if group.get("term_id") else {}
         for it in group.get("items") or []:

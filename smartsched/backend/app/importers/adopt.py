@@ -7,11 +7,15 @@ file's identity instead of getting a twin. Ids stay, so drafts, pins, rules and 
 What the planner typed counts as a planner edit: :func:`planning_list._merge` gets an import snapshot that says "the
 earlier import knew nothing here", so typed values are kept (or the file's are taken with ``on_conflict="take"``),
 differences are reported as conflicts, and blanks are filled from the file.
+
+Only that one exact match is joined without asking. A class of the same course that could be it (two match, or the
+programme or section is not the same) is offered in the review (:meth:`HandMadeSections.near`; :func:`class_key` names
+the file's class in the answer) and otherwise only reported.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from sqlalchemy import select
@@ -31,33 +35,66 @@ def is_hand_made(source_key: str | None) -> bool:
     return (source_key or "").startswith(MAN_PREFIX)
 
 
-class HandMadeSections:
-    """The term's active hand-made sections by course and label. ``take`` hands each one out once."""
+def class_key(course_code: str | None, program: Any, label: str | None) -> str:
+    """A class as a file names it (course, programme text, section): the same key in the review and at the commit."""
+    parsed = n.canon_program(program)
+    return "|".join((n.course_key(course_code or ""), parsed.canonical if parsed else "", n.tr_casefold(label or "")))
 
-    def __init__(self, rows: Iterable[tuple[Section, str]]) -> None:
+
+class HandMadeSections:
+    """The term's active hand-made sections by course and label. ``take`` hands each one out once. ``joins``: the
+    reviewer's answers, :func:`class_key` -> id of the hand-made section that is this class."""
+
+    def __init__(self, rows: Iterable[tuple[Section, str]], joins: Mapping[str, int] | None = None) -> None:
         self._by_class: dict[tuple[str, str], list[Section]] = {}
+        self._joins: dict[str, Section] = {}
+        wanted = {sid: key for key, sid in (joins or {}).items()}
         for sec, code in rows:
+            if sec.id in wanted:  # kept for the class the reviewer named
+                self._joins[wanted[sec.id]] = sec
+                continue
             self._by_class.setdefault((n.course_key(code), n.tr_casefold(sec.label or "")), []).append(sec)
 
     @classmethod
-    async def load(cls, session: AsyncSession, term_id: int) -> HandMadeSections:
+    async def load(
+        cls, session: AsyncSession, term_id: int, joins: Mapping[str, int] | None = None
+    ) -> HandMadeSections:
         q = (
             select(Section, Course.code)
             .join(Course, Course.id == Section.course_id)
             .where(Section.term_id == term_id, Section.archived.is_(False), Section.source_key.like(f"{MAN_PREFIX}%"))
             .order_by(Section.id)
         )
-        return cls([(sec, str(code)) for sec, code in (await session.execute(q)).all()])
+        return cls([(sec, str(code)) for sec, code in (await session.execute(q)).all()], joins)
 
-    def take(self, course_code: str | None, program_id: int | None, label: str | None) -> Section | None:
+    def take(
+        self, course_code: str | None, program_id: int | None, label: str | None, program: Any = None
+    ) -> Section | None:
         """The one hand-made section of this class. A section typed without a programme matches any programme; when two
-        would match, none is taken (a guess could attach the row to the wrong class)."""
+        would match, none is taken (a guess could attach the row to the wrong class). ``program``: the file's text,
+        for the reviewer's answers."""
+        joined = self._joins.pop(class_key(course_code, program, label), None)
+        if joined is not None:
+            joined.label = label or joined.label
+            return joined
         found = self._by_class.get((n.course_key(course_code or ""), n.tr_casefold(label or "")), [])
         hits = [s for s in found if s.program_id == program_id] or [s for s in found if s.program_id is None]
         if len(hits) != 1:
             return None
         found.remove(hits[0])
         return hits[0]
+
+    def near(self, course_code: str | None, label: str | None) -> list[Section]:
+        """The sections left that could be this class: the same course, and the same section label or none on one side
+        (two different labels are two classes)."""
+        course, mine = n.course_key(course_code or ""), n.tr_casefold(label or "")
+        hits = [
+            s
+            for (c, ln), found in self._by_class.items()
+            if c == course and (ln == mine or not ln or not mine)
+            for s in found
+        ]
+        return sorted(hits, key=lambda s: s.id)
 
 
 def match_meetings(
@@ -141,6 +178,7 @@ def meeting_values(mr: MeetingRequest, week_count: int, enrolment: int | None) -
 __all__ = [
     "MAN_PREFIX",
     "HandMadeSections",
+    "class_key",
     "is_hand_made",
     "match_meetings",
     "meeting_values",

@@ -84,8 +84,11 @@ to the university.
   subscribed calendars every few hours; Outlook and Apple honour the feed's `X-PUBLISHED-TTL` (1 hour).
 * **Webhooks** (Activepieces, n8n, Power Automate): off until `webhooks_enabled` is switched on in the same
   settings; each endpoint has its own secret (`X-SmartSched-Signature`, verification snippet in the API contract).
-  The optional Activepieces service (`--profile automations`, decision 2026-10-08) is reached from the backend
-  at its compose service name (`http://activepieces/…`), which the URL rules allow.
+  Addresses inside the server's own network are refused, also an Activepieces or n8n that runs beside the backend.
+  The operator allows such a service in the environment: `WEBHOOK_ALLOWED_HOSTS=activepieces, n8n:5678` in `.env`
+  (host = ports 80 and 443, or host:port; empty by default), then restart the backend. After that
+  `http://activepieces/…` can be saved as a webhook. Cloud metadata and link-local addresses are refused even when
+  listed, and an administrator cannot change the list in the panel.
 * **KVKK.** Pushed events contain the room, the period, the booking's notes (the user's own) and the department;
   webhooks never carry notes or e-mail addresses. Both providers process data outside Turkey (Art. 9); the
   sign-off record names the legal basis.

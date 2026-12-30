@@ -20,6 +20,7 @@ from app.core.security import hash_password
 from app.models import User
 
 from tests.api_fixtures import login
+from tests.transfer_support import ENTRY
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "voice"
 RESPONSES = FIXTURES / "responses"
@@ -160,7 +161,7 @@ async def configure(
         if p == "azure_openai":
             body["base_url"] = "https://contoso.openai.azure.com/openai/v1"
         if transfer:
-            body["transfer"] = {"region": "eu", "kvkk_mechanism": "standard_contract", "processes_voice": True}
+            body["transfer"] = {**ENTRY, "processes_voice": True}
         r = await client.put(f"/api/v1/ai/admin/providers/{p}", json=body, headers=h)
         assert r.status_code == 200, r.text
         r = await client.post(f"/api/v1/ai/admin/providers/{p}/sync", headers=h)

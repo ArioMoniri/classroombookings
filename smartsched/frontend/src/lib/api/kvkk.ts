@@ -105,6 +105,8 @@ export type Withdrawal = z.infer<typeof Withdrawal>;
 export const MyPrivacy = z.object({
   notice: Notice.nullish(),
   needs_ack: z.boolean().default(false),
+  /** an administrator's "Daha sonra" for this notice, kept on the server for a day */
+  postponed: z.boolean().default(false),
   consents: z.array(Consent).default([]),
   requests: z.array(Dsr).default([]),
   due_days: z.number().default(30),
@@ -185,6 +187,7 @@ export function aiDefaultOf(settings: unknown): AiDefault {
 export const kvkkApi = {
   me: () => request("/me/privacy", { schema: MyPrivacy, ...s }),
   ack: (noticeId: number) => request<{ notice_id: number; acked_at: string }>("/me/privacy/ack", { method: "POST", body: { notice_id: noticeId }, ...s }),
+  later: (noticeId: number) => request<{ notice_id: number; until: string }>("/me/privacy/later", { method: "POST", body: { notice_id: noticeId }, ...s }),
   grant: (purpose: Purpose) => request(`/me/consents/${purpose}`, { method: "POST", schema: z.array(Consent), ...s }),
   withdraw: (purpose: Purpose) => request(`/me/consents/${purpose}`, { method: "DELETE", schema: Withdrawal, ...s }),
   createRequest: (kind: DsrKind, note: string | null) => request("/me/data-requests", { method: "POST", body: { kind, note }, schema: Dsr, ...s }),
@@ -243,6 +246,11 @@ function useInvalidate(...keys: readonly (readonly unknown[])[]) {
 export function useAckNotice() {
   const done = useInvalidate(kvkkKeys.me);
   return useMutation({ mutationFn: kvkkApi.ack, onSuccess: () => void done() });
+}
+/** "Daha sonra" (administrators): not asked again for a day, on any device */
+export function usePostponeNotice() {
+  const done = useInvalidate(kvkkKeys.me);
+  return useMutation({ mutationFn: kvkkApi.later, onSuccess: () => void done() });
 }
 /** Grant (answers no effects) or withdraw a consent. A withdrawal changed other screens at once: the linked phones
  * (`channels`), the profile photo (`me`) and the calendar links / connections (every query key naming a calendar). */

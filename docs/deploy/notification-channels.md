@@ -1,8 +1,8 @@
 # Notification channels: what to request from the university, and how to switch each one on
 
 Status: the backend ships complete and tested without real credentials (ledger `notify-channels-apprise-2026-10-15`).
-Every channel is **off** until an administrator enters the institution's sender and the KVKK officer's sign-off is
-recorded. No demo or placeholder sender exists. Design: [docs/product/2026-10-15-integrations-options.md](../product/2026-10-15-integrations-options.md).
+Every channel is **off** until an administrator enters the institution's sender, the KVKK officer's sign-off is
+recorded and the channel's entry in the transfer register is complete. No demo or placeholder sender exists. Design: [docs/product/2026-10-15-integrations-options.md](../product/2026-10-15-integrations-options.md).
 
 Enter the values in the admin settings (the API is `PUT /api/v1/channels/admin/{kind}`; the settings page follows),
 **never in chat, e-mail or a ticket**. The secrets are stored Fernet-encrypted with `APP_SECRET` and are never shown
@@ -14,10 +14,12 @@ again; the page shows only "configured". Rotating `APP_SECRET` makes them unread
 |---|---|---|
 | The public URL of SmartSched (for example `https://smartsched.uni.edu.tr`) | IT / devops | Calendar settings `public_url` (or `PUBLIC_URL` env). Links in messages and the Telegram webhook use it |
 | **KVKK sign-off per channel**: the officer's name, the legal basis (KVKK Art. 9 after Law 7499; for example the Board's standard contract and the date it was notified to the Board) | KVKK officer | `kvkk_signoff: {signed: true, officer, legal_basis}` on each channel. Who signed and when is recorded from the signed-in administrator |
+| **Transfer register entry per channel** (W3E-04): transfer basis, region, zero data retention (yes / no) or the retention period, and for a standard contract its date and the date the Board was notified | KVKK officer, from the agreement with the provider | `transfer: {...}` on each channel ("KVKK aktarım kaydı" on the card). Nothing is prefilled; `transfer_missing` lists the open fields, and the channel sends nothing while one is open |
 | The content mode per channel: `link_only` (default; "SmartSched'de yeni bildirim" + a link, no personal data) or `full` (room, date, periods, decision, reason; never names or notes) | KVKK officer + owner | `content_mode` |
 
 All channels are abroad (Telegram, Meta, Twilio / Vonage, Microsoft, Slack, the browser push services), so each one
-needs its own sign-off. Withdrawing a sign-off (`{signed: false}`) stops sending at once, including rows already queued.
+needs its own sign-off and register entry. A channel that sent before the register existed stops until its entry is
+filled in. Withdrawing a sign-off (`{signed: false}`) stops sending at once, including rows already queued.
 
 ## 1. Browser / phone push (Web Push, VAPID)
 

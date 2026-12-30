@@ -242,7 +242,7 @@ class PrecheckOut(BaseModel):
 class FixIn(BaseModel):
     item_id: str = Field(max_length=200)
     option: str = Field(max_length=100)
-    #: draft version the fix was chosen on (or the ``If-Match`` header): missing 428, stale 409
+    #: draft version the fix was chosen on (or the ``If-Match`` header); none answers 428, a stale one 409
     version: int | None = None
     #: write the fix into the term's data (all drafts, the inbox) instead of this draft only; needs ``confirm``
     write_through: bool = False

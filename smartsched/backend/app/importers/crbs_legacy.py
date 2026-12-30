@@ -2,23 +2,27 @@
 
 Source can be a live MySQL DSN (``mysql://user:pass@host/db``, needs the optional ``pymysql`` package) or
 one or more SQL dump files (``structure.sql`` + ``data.sql`` or a ``mysqldump`` output) which are loaded
-into an in-memory SQLite database through a tiny MySQL->SQLite DDL adapter, so tests need no MySQL.
+into an SQLite database through a tiny MySQL->SQLite DDL adapter, so tests need no MySQL. Dumps are parsed in the
+isolated parse child (:func:`dump_source`), never in the API process.
 """
 
 from __future__ import annotations
 
 import re
 import sqlite3
-from collections.abc import Iterable, Iterator
+import tempfile
+from collections.abc import AsyncIterator, Iterable, Iterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 from urllib.parse import unquote, urlparse
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import safe_files
 from app.core.identity import clean_email, fold_username
 from app.importers import normalize as n
 from app.importers.catalog import Catalog
@@ -248,12 +252,47 @@ class MysqlSource:
             return list(cur.fetchall())
 
 
-def open_source(dsn_or_paths: str | Iterable[str | Path]) -> tuple[CrbsSource, list[str]]:
-    if isinstance(dsn_or_paths, str) and dsn_or_paths.startswith("mysql"):
-        return MysqlSource(dsn_or_paths), []
-    paths = [dsn_or_paths] if isinstance(dsn_or_paths, str | Path) else list(dsn_or_paths)
+def _load_dump_to_file(paths: list[str], target: str) -> list[str]:
+    """Child-process half of :func:`dump_source`: the dump as an SQLite file; returns the loader's warnings."""
     conn, warnings = load_dump_into_sqlite(paths)
-    return SqliteSource(conn), warnings
+    out = sqlite3.connect(target)
+    try:
+        conn.backup(out)
+    finally:
+        out.close()
+        conn.close()
+    return warnings
+
+
+@asynccontextmanager
+async def dump_source(paths: Iterable[str | Path]) -> AsyncIterator[tuple[SqliteSource, list[str]]]:
+    """SQL dumps, parsed in the isolated parse child (``safe_files.run_isolated``: own process, memory and time limits;
+    a dump beyond them is an ``UnsafeFileError`` 413) into a temporary SQLite file this process then reads. Every
+    dump goes this way: nothing uploaded is executed or parsed in the API process."""
+    with tempfile.TemporaryDirectory(prefix="crbs-dump-") as tmp:
+        target = str(Path(tmp) / "crbs.sqlite")
+        warnings = await safe_files.run_isolated(_load_dump_to_file, [str(p) for p in paths], target)
+        conn = sqlite3.connect(target)
+        try:
+            yield SqliteSource(conn), list(warnings)
+        finally:
+            conn.close()
+
+
+@asynccontextmanager
+async def _source(source: CrbsSource | str | Iterable[str | Path]) -> AsyncIterator[tuple[CrbsSource, list[str]]]:
+    """An open source as it is, a ``mysql://`` address connected, dump paths parsed (:func:`dump_source`)."""
+    if hasattr(source, "rows"):
+        yield cast(CrbsSource, source), []
+    elif isinstance(source, str) and source.lower().startswith("mysql"):
+        live = MysqlSource(source)
+        try:
+            yield live, []
+        finally:
+            live.conn.close()
+    else:
+        async with dump_source([source] if isinstance(source, str) else source) as opened:
+            yield opened
 
 
 # ---------------------------------------------------------------------------
@@ -972,23 +1011,21 @@ async def import_crbs(
     password hashes (legacy ``$2y$`` / ``sha1:`` hashes are verified at login as CRBS does, then rehashed to
     argon2), roles keep their permissions and limits, bookings become bookings (not solver blocks)."""
     report = ImportReport(kind="crbs", filename=filename)
-    if not hasattr(source, "rows"):
-        source, warns = open_source(source)
-        report.warnings.extend(warns)
-    src: CrbsSource = source  # type: ignore[assignment]
-    run = _Importer(session, src, report)
-    await run.roles_and_permissions()
-    await run.room_groups()
-    await run.rooms_and_fields()
-    await run.schedules_and_periods()
-    await run.timetable_weeks()
-    await run.sessions()
-    await run.dates_and_holidays()
-    await run.departments()
-    await run.import_users()
-    await run.acl()
-    if include_bookings:
-        await run.bookings()
+    async with _source(source) as (src, warnings):
+        report.warnings.extend(warnings)
+        run = _Importer(session, src, report)
+        await run.roles_and_permissions()
+        await run.room_groups()
+        await run.rooms_and_fields()
+        await run.schedules_and_periods()
+        await run.timetable_weeks()
+        await run.sessions()
+        await run.dates_and_holidays()
+        await run.departments()
+        await run.import_users()
+        await run.acl()
+        if include_bookings:
+            await run.bookings()
     report.rows_total = report.rows_imported + report.rows_skipped_count
     report.extra.update(terms=len(run.terms), programs=len(run.depts))
     await session.commit()

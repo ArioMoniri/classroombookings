@@ -339,9 +339,9 @@ async def create_program(
         is_evening=parsed.is_evening if is_evening is None else is_evening,
         description=_text(description, "description"),
     )
-    audit.recorded_by_service(p)  # one row, program.create below (P19-C5)
-    session.add(p)
-    await session.flush()
+    with audit.recorded_by_service(p):  # one row, program.create below (P19-C5)
+        session.add(p)
+        await session.flush()
     await _audit(session, "program.create", "program", p.id, actor, after=_snap(p))
     return p
 
@@ -349,22 +349,24 @@ async def create_program(
 async def update_program(session: AsyncSession, actor: User, program_id: int, data: dict[str, Any]) -> Program:
     p = await _get(session, Program, program_id, "programme")
     before = _snap(p)
-    if data.get("name") is not None:
-        parsed = _canon_program(data["name"])
-        clash = await _program_clash(session, parsed.canonical, exclude=p.id)
-        if clash is not None:
-            raise Conflict(f"programme {clash.name} already exists", existing=program_out(clash))
-        old_canonical = p.canonical_name
-        p.name, p.canonical_name = parsed.name, parsed.canonical
-        await remember_alias(session, "program", old_canonical, p.id)  # RF-06: the next import maps the old name here
-    if "faculty_id" in data:
-        if data["faculty_id"] is not None:
-            await _get(session, Faculty, int(data["faculty_id"]), "faculty")
-        p.faculty_id = data["faculty_id"]
-    if data.get("is_evening") is not None:
-        p.is_evening = bool(data["is_evening"])
-    if "description" in data:
-        p.description = _text(data["description"], "description")
+    with audit.recorded_by_service(p):  # one row, program.update below
+        if data.get("name") is not None:
+            parsed = _canon_program(data["name"])
+            clash = await _program_clash(session, parsed.canonical, exclude=p.id)
+            if clash is not None:
+                raise Conflict(f"programme {clash.name} already exists", existing=program_out(clash))
+            old = p.canonical_name
+            p.name, p.canonical_name = parsed.name, parsed.canonical
+            await remember_alias(session, "program", old, p.id)  # RF-06: the next import maps the old name here
+        if "faculty_id" in data:
+            if data["faculty_id"] is not None:
+                await _get(session, Faculty, int(data["faculty_id"]), "faculty")
+            p.faculty_id = data["faculty_id"]
+        if data.get("is_evening") is not None:
+            p.is_evening = bool(data["is_evening"])
+        if "description" in data:
+            p.description = _text(data["description"], "description")
+        await session.flush()
     after = _snap(p)
     if after != before:
         await _audit(session, "program.update", "program", p.id, actor, before=before, after=after)
@@ -395,8 +397,9 @@ async def delete_program(session: AsyncSession, actor: User, program_id: int) ->
         what = ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in used.items())
         raise Conflict(f"{p.name} is used by {what}", uses=used)
     before = _snap(p)
-    await session.delete(p)
-    await session.flush()
+    with audit.recorded_by_service(p):  # one row, program.delete below
+        await session.delete(p)
+        await session.flush()
     ev = await _audit(session, "program.delete", "program", program_id, actor, before=before)
     return ev.id if ev else None
 

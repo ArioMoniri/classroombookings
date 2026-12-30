@@ -1,7 +1,7 @@
 """HTTP-level hardening (wave 3 W3-SEC, docs/SECURITY.md §5): request rate limits, a body-size fence and the
 security headers of the API's own responses. One pure ASGI middleware (SSE streams pass through untouched).
 
-Rate limits (in-process sliding windows, :class:`app.core.throttle.Throttle`; per worker like the login limiter):
+Rate limits (in-process sliding windows, :class:`app.core.throttle.Throttle`; per worker, unlike the login limiter):
 
 * per **user** (the ``uid`` of a valid bearer token) for the AI routes, the uploads and the own password change;
 * per **client address** for the unauthenticated sign-in / reset / SSO exchange routes and as a ceiling on the AI

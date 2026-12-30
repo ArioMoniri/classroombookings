@@ -351,7 +351,7 @@ async def put_notification_preferences(body: NotificationPrefsIn, db: DB, access
     """Partial update (only the named switches change); unknown channels or events answer 422 (TR/EN)."""
     try:
         quiet = body.quiet.model_dump(exclude_none=True) if body.quiet is not None else None
-        await nd.update_preferences(db, access.user_id, body.channels, body.events, quiet)
+        await nd.update_preferences(db, access.user_id, body.channels, body.events, quiet, body.digest)
     except nd.DispatchError as exc:
         await db.rollback()
         raise HTTPException(exc.status, exc.as_detail()) from exc

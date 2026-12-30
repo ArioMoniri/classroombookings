@@ -134,9 +134,10 @@ async def test_m5_fix_stays_in_the_draft_and_write_through_needs_confirm(bahar):
     c, h = bahar.client, bahar.planner
     url = f"/api/v1/terms/{bahar.term_id}/studio/precheck/fix"
     phar, item, version = await _locked_small_item(bahar)
-    # no version -> 428 (L318); stale If-Match -> 409; write-through without confirm -> 428
-    r = await c.post(url, json={"item_id": item["id"], "option": "rooms"}, headers=h)
-    assert r.status_code == 428 and "version" in r.json()["detail"], r.text
+    # no version -> 428 and nothing applied; stale If-Match -> 409; write-through without confirm -> 428
+    r = await c.post(url, json={"item_id": item["id"], "option": "rooms"}, headers={**h, "Accept-Language": "en"})
+    assert r.status_code == 428 and "If-Match" in r.text
+    assert (await c.get(f"/api/v1/terms/{bahar.term_id}/studio", headers=h)).json()["version"] == version
     r = await c.post(
         url, json={"item_id": item["id"], "option": "rooms"}, headers={**h, "If-Match": f'"{version + 7}"'}
     )
@@ -144,7 +145,7 @@ async def test_m5_fix_stays_in_the_draft_and_write_through_needs_confirm(bahar):
     r = await c.post(
         url, json={"item_id": item["id"], "option": "rooms", "write_through": True, "version": version}, headers=h
     )
-    assert r.status_code == 428
+    assert r.status_code == 428 and "confirm" in r.text
     # another planner's draft is not affected by a draft-only fix
     r = await c.post(url, json={"item_id": item["id"], "option": "rooms", "version": version}, headers=h)
     assert r.status_code == 200, r.text
@@ -163,7 +164,7 @@ async def test_m5_confirmed_write_through_never_unlocks(bahar):
     rooms = next(f for f in item["fixes"] if f["option"] == "rooms")["action"]["payload"]["patch"]["requested_room_ids"]
     r = await c.post(
         url,
-        json={"item_id": item["id"], "option": "rooms", "version": version, "write_through": True, "confirm": True},
+        json={"item_id": item["id"], "option": "rooms", "write_through": True, "confirm": True, "version": version},
         headers=h,
     )
     assert r.status_code == 200, r.text

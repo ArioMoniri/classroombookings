@@ -47,7 +47,7 @@ def _url_code(exc: ValueError) -> str:
 
 def _clean_url(v: str) -> str:
     try:
-        return svc.validate_url(v)
+        return svc.validate_url(v, svc.allowed_targets())
     except ValueError as exc:
         raise messages.coded(_url_code(exc), URL_TR.get(str(exc)), str(exc)) from exc
 
@@ -107,7 +107,7 @@ def _snap(e: WebhookEndpoint) -> dict[str, Any]:
 async def _check_target(url: str) -> None:
     """Save-time DNS check (M-41): every address the host resolves to must be allowed; 422 otherwise."""
     try:
-        await svc.check_resolved(url)
+        await svc.check_resolved(url, svc.allowed_targets())
     except ValueError as exc:
         host = (urlsplit(url).hostname or "").lower()
         raise messages.problem(
