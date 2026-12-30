@@ -142,6 +142,7 @@ async def test_the_terms_own_length_wins_over_the_uploads_default(session):
     await session.flush()
     await import_planning_list(session, BAHAR_LIST, "2031-BAHAR")
     weeks = (await session.execute(select(MeetingRequest.weeks))).scalars().all()
-    assert list(range(1, 16)) in weeks and list(range(1, 15)) not in weeks
+    # some rows of the file say "1-14" themselves; those that name no weeks have every week of the term
+    assert weeks.count(list(range(1, 16))) > 1300 and weeks.count(list(range(1, 15))) < 200
     again = await import_planning_list(session, BAHAR_LIST, "2031-BAHAR", week_count=14)
     assert not again.updated.get("meeting_requests") and not again.created.get("meeting_requests")

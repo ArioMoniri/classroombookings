@@ -10,6 +10,8 @@
 //   shadow-[                0 outside components/ui/** (use edge-* / shadow-elev-* / glass-*)
 //   <button                 0 outside components/ui/** (use Button / IconButton / SegmentedControl)
 //   Sparkles                0 (an "AI" tell; pick a section icon)
+//   native-date             0 (a native date input follows the browser, not our language: use ui/date-field)
+//   month-first-date        0 (Intl reads the bare code "en" as American: pass intlLocale(locale), FL-R15-ADM-003)
 //   busy-disabled           0 (a button that disables itself while its request runs drops the focus to <body>: busy={x})
 // plus docs/design/v2/verify-contrast.mjs (WCAG pairs, border-control, faculty ink, label-4).
 //
@@ -32,6 +34,8 @@ const RULES = [
   { id: "shadow-arbitrary", re: /(?<![\w-])shadow-\[/g, scope: (rel) => !rel.startsWith("components/ui/") },
   { id: "raw-button", re: /<button\b/g, scope: (rel) => !rel.startsWith("components/ui/") },
   { id: "sparkles", re: /\bSparkles\b/g, scope: () => true },
+  { id: "native-date", re: /\btype=(?:\{[^{}]*?)?["'](?:date|datetime-local|month|week)["']/g, scope: () => true },
+  { id: "month-first-date", re: /(?:DateTimeFormat|toLocale(?:Date|Time)String)\((?:(?:locale|lang|language|uiLocale|undefined|"en(?:-US)?")\s*[,)]|\))|toLocaleString\((?:locale|lang|language|"en(?:-US)?"),\s*\{[^}]*(?:Style|day|month)/g, scope: () => true },
   { id: "busy-disabled", re: /(?<!-)\bdisabled=\{([\w.]+)\}(?:(?!\/>|<)[\s\S]){0,600}?\baria-busy=\{\1 \|\| undefined\}/g, scope: () => true },
 ];
 

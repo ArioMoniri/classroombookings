@@ -1,8 +1,12 @@
 "use client"
 // SmartSched DateField — a localised date field (design-system overhaul 2026-10-15, review §2 "Selects / dates").
-// Native <input type="date"> rendered mm/dd/yyyy inside a Turkish UI; this field always formats with
-// Intl.DateTimeFormat(locale) (tr: gg.aa.yyyy → 15.10.2026, en: 10/15/2026), accepts typed input in the same
-// order, and opens a month grid in a Popover. Value in/out is ISO "YYYY-MM-DD" ("" = empty).
+// A native date input follows the browser, not our language (mm/dd/yyyy inside a Turkish UI); this field writes the day
+// first in both languages (tr 15.10.2026, en 15/10/2026: the order of the organisation's date patterns, FL-R15-ADM-003),
+// reads typed input in the same order, and opens a month grid in a Popover. Value in/out is ISO "YYYY-MM-DD" ("" = empty).
+// `npm run check:design` refuses a bare date input elsewhere.
+// FL-R17-ACA-001: text that is no date leaves the caller's value as it was, so nothing may act on that value: the reason
+// stands under the field, a form does not submit (constraint validation) and the focus goes to the field. A screen whose
+// button is not a form's submit asks `stopAtRefusedDate()` first; one that shows results for the value passes `onRefused`.
 // Keyboard (APG date picker dialog): Alt+↓ or the calendar button opens; in the grid ← → ↑ ↓ move by day/week,
 // PageUp/PageDown by month, Home/End to the week edges, Enter/Space picks, Escape closes and returns focus.
 // Original work; references: Apple Calendar / Linear date popovers (compact month grid, today ring).
@@ -48,35 +52,41 @@ function addMonths(iso: string, n: number): string {
   return toIso(d)
 }
 
-/** Formats ISO → the locale's numeric date (tr "15.10.2026", en "10/15/2026"). */
+/** The separator of a numeric date: "15.10.2026" in Turkish, "15/10/2026" in English. */
+const separator = (locale: string) => (locale.startsWith("tr") ? "." : "/")
+
+/** Formats ISO → the language's numeric date, day first (tr "15.10.2026", en "15/10/2026"). */
 export function formatDateField(iso: string, locale: string): string {
-  const d = toDate(iso)
-  if (!d) return ""
-  return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(d)
+  return toDate(iso) ? iso.split("-").reverse().join(separator(locale)) : ""
 }
 
-/** Parses typed text in the locale's field order (day/month/year for tr, month/day/year for en-US). */
-export function parseDateField(text: string, locale: string): string | null {
+/** Parses typed text: day, month, year with any separator, or ISO. */
+export function parseDateField(text: string): string | null {
   const parts = text.trim().split(/[./\-\s]+/).filter(Boolean)
   if (parts.length !== 3 || parts.some((p) => !/^\d+$/.test(p))) return null
   if (parts[0].length === 4) return validIso(+parts[0], +parts[1], +parts[2])
-  const order = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric" })
-    .formatToParts(new Date(2026, 9, 15))
-    .filter((p) => p.type === "day" || p.type === "month" || p.type === "year")
-    .map((p) => p.type)
-  const v: Record<string, number> = {}
-  order.forEach((k, i) => (v[k] = +parts[i]))
-  if (v.year < 100) v.year += 2000
-  return validIso(v.year, v.month, v.day)
+  const year = +parts[2]
+  return validIso(year < 100 ? year + 2000 : year, +parts[1], +parts[0])
 }
 function validIso(y: number, m: number, d: number): string | null {
   const iso = `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`
   return toDate(iso) ? iso : null
 }
 
+/**
+ * For a button that is not the submit of a form: a date field in the same dialog, form or page still shows text it could
+ * not take. `true` puts the focus on it; the caller then does nothing (the value it holds is not what the person typed).
+ */
+export function stopAtRefusedDate(): boolean {
+  const scope = document.activeElement?.closest('[role="dialog"], form, main') ?? document
+  const el = scope.querySelector<HTMLInputElement>("input[data-refused]")
+  el?.focus()
+  return !!el
+}
+
 const COPY = {
-  tr: { open: "Takvimi aç", prev: "Önceki ay", next: "Sonraki ay", today: "Bugün", clear: "Temizle", invalid: "Geçersiz tarih", between: "{min} ile {max} arasında bir gün seçin", from: "Seçilebilecek ilk gün {min}", until: "Seçilebilecek son gün {max}" },
-  en: { open: "Open calendar", prev: "Previous month", next: "Next month", today: "Today", clear: "Clear", invalid: "Invalid date", between: "Choose a day from {min} to {max}", from: "The first day you can choose is {min}", until: "The last day you can choose is {max}" },
+  tr: { open: "Takvimi aç", prev: "Önceki ay", next: "Sonraki ay", today: "Bugün", clear: "Temizle", invalid: "Bu bir tarih değil. Örnek: 15.10.2026", between: "{min} ile {max} arasında bir gün seçin", from: "Seçilebilecek ilk gün {min}", until: "Seçilebilecek son gün {max}" },
+  en: { open: "Open calendar", prev: "Previous month", next: "Next month", today: "Today", clear: "Clear", invalid: "This is not a date. Example: 15/10/2026", between: "Choose a day from {min} to {max}", from: "The first day you can choose is {min}", until: "The last day you can choose is {max}" },
 } as const
 
 type DateFieldProps = {
@@ -94,8 +104,10 @@ type DateFieldProps = {
    *  field's unparsable-text state still applies on its own */
   invalid?: boolean
   size?: FieldSize
-  /** the caller shows why a typed date was refused (null = no refusal); without it the reason is for screen readers only */
+  /** why typed text was not taken, null once it was (or the field is gone): the caller drops what it showed for the value */
   onRefused?: (why: string | null) => void
+  /** false: the caller shows the reason in a place of its own (the kiosk's row of controls) */
+  showRefusal?: boolean
   className?: string
   "aria-label"?: string
   "aria-describedby"?: string
@@ -117,6 +129,7 @@ export function DateField({
   invalid: invalidProp = false,
   size = "md",
   onRefused,
+  showRefusal = true,
   className,
   locale: localeProp,
   "aria-label": ariaLabel,
@@ -124,24 +137,19 @@ export function DateField({
   "data-testid": testId,
 }: DateFieldProps) {
   const { locale: uiLocale } = useI18n()
-  const locale = localeProp ?? intlLocale(uiLocale)
+  const locale = localeProp ?? uiLocale
   const copy = COPY[locale.startsWith("tr") ? "tr" : "en"]
   const [text, setText] = React.useState(() => formatDateField(value, locale))
   // why the typed text was not taken: text that is no date, or a real date outside min / max (#224)
   const [refused, setRefused] = React.useState<"unreadable" | "range" | null>(null)
   const invalid = refused !== null
+  const whyId = React.useId()
+  const inputRef = React.useRef<HTMLInputElement>(null)
   const [open, setOpen] = React.useState(false)
   const today = React.useMemo(() => toIso(new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()))), [])
   const [cursor, setCursor] = React.useState(value || today)
   const gridRef = React.useRef<HTMLDivElement>(null)
-  const placeholder = React.useMemo(
-    () =>
-      new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric" })
-        .formatToParts(new Date(2026, 9, 15))
-        .map((p) => (p.type === "day" ? (locale.startsWith("tr") ? "gg" : "dd") : p.type === "month" ? (locale.startsWith("tr") ? "aa" : "mm") : p.type === "year" ? (locale.startsWith("tr") ? "yyyy" : "yyyy") : p.value))
-        .join(""),
-    [locale],
-  )
+  const placeholder = (locale.startsWith("tr") ? ["gg", "aa", "yyyy"] : ["dd", "mm", "yyyy"]).join(separator(locale))
 
   // typed and not committed yet: a default that arrives late (the term's day on /find-room) must not replace it
   const [typing, setTyping] = React.useState(false)
@@ -156,21 +164,28 @@ export function DateField({
   }
 
   const inRange = (iso: string) => (!min || iso >= min) && (!max || iso <= max)
+  /** a date (or none) that was chosen: it replaces whatever text the field could not read */
+  const take = (iso: string) => {
+    setTyping(false)
+    setRefused(null)
+    inputRef.current?.setCustomValidity("")
+    setText(formatDateField(iso, locale))
+    if (iso !== value) onChange(iso)
+  }
   const commit = (raw: string) => {
     setTyping(false)
     if (!raw.trim()) {
-      setRefused(null)
-      if (value) onChange("")
+      take("")
       return
     }
-    const iso = parseDateField(raw, locale)
+    const iso = parseDateField(raw)
     if (!iso || !inRange(iso)) {
       setRefused(iso ? "range" : "unreadable")
+      // now, not after the render: the Enter that brought us here submits the form next
+      inputRef.current?.setCustomValidity(copy.invalid)
       return
     }
-    setRefused(null)
-    if (iso !== value) onChange(iso)
-    else setText(formatDateField(iso, locale))
+    take(iso)
   }
 
   const why =
@@ -179,7 +194,11 @@ export function DateField({
       : refused === "range"
         ? copy[min && max ? "between" : min ? "from" : "until"].replace("{min}", formatDateField(min ?? "", locale)).replace("{max}", formatDateField(max ?? "", locale))
         : null
-  React.useEffect(() => onRefused?.(why), [onRefused, why])
+  React.useEffect(() => {
+    inputRef.current?.setCustomValidity(why ?? "")
+    onRefused?.(why)
+  }, [onRefused, why])
+  React.useEffect(() => () => onRefused?.(null), [onRefused])
 
   const openPicker = (next: boolean) => {
     setOpen(next)
@@ -196,10 +215,10 @@ export function DateField({
   const lead = (first.getUTCDay() + 6) % 7 // Monday first (tr and the academic calendar)
   const gridStart = addDays(monthStart, -lead)
   const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i))
-  const monthLabel = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(first)
-  const weekdayFmt = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" })
+  const monthLabel = new Intl.DateTimeFormat(intlLocale(locale), { month: "long", year: "numeric", timeZone: "UTC" }).format(first)
+  const weekdayFmt = new Intl.DateTimeFormat(intlLocale(locale), { weekday: "short", timeZone: "UTC" })
   const weekdays = days.slice(0, 7).map((d) => weekdayFmt.format(toDate(d)!))
-  const dayLabel = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+  const dayLabel = new Intl.DateTimeFormat(intlLocale(locale), { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
 
   const onGridKey = (e: React.KeyboardEvent) => {
     const moves: Record<string, () => string> = {
@@ -219,15 +238,17 @@ export function DateField({
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault()
       if (inRange(cursor)) {
-        onChange(cursor)
+        take(cursor)
         setOpen(false)
       }
     }
   }
 
   return (
-    <div data-slot="date-field" className={cn("relative inline-flex w-full min-w-0", className)}>
+    <div data-slot="date-field" className={cn("inline-flex w-full min-w-0 flex-col gap-1", className)}>
+      <div className="relative inline-flex w-full min-w-0">
       <input
+        ref={inputRef}
         id={id}
         name={name}
         type="text"
@@ -238,7 +259,8 @@ export function DateField({
         disabled={disabled}
         required={required}
         aria-label={ariaLabel}
-        aria-describedby={describedBy}
+        aria-describedby={[describedBy, why && showRefusal ? whyId : null].filter(Boolean).join(" ") || undefined}
+        data-refused={invalid || undefined}
         aria-invalid={invalid || invalidProp || undefined}
         data-testid={testId}
         data-value={value}
@@ -247,6 +269,13 @@ export function DateField({
           setText(e.target.value)
         }}
         onBlur={(e) => commit(e.target.value)}
+        onInvalid={(e) => {
+          if (!invalid) return // an empty required field: the browser's own message
+          // the reason stands under the field; no second one in a browser bubble, and the focus to the first field only
+          e.preventDefault()
+          const first = [...(e.currentTarget.form?.elements ?? [])].find((x) => (x as HTMLInputElement).validity && !(x as HTMLInputElement).validity.valid)
+          if (first === e.currentTarget) e.currentTarget.focus()
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter") commit(e.currentTarget.value)
           if (e.key === "ArrowDown" && e.altKey) {
@@ -256,7 +285,6 @@ export function DateField({
         }}
         className={cn(fieldSurface, fieldSize[size], "w-full min-w-0 pr-9 tnum pointer-coarse:pr-11", coarsePhoneText)}
       />
-      {why && !onRefused ? <span className="sr-only" role="status">{why}</span> : null}
       <Popover open={open} onOpenChange={openPicker}>
         <PopoverTrigger
           disabled={disabled}
@@ -296,7 +324,7 @@ export function DateField({
                   aria-label={dayLabel.format(toDate(d)!)}
                   onClick={() => {
                     if (!ok) return
-                    onChange(d)
+                    take(d)
                     setOpen(false)
                   }}
                   className={cn(
@@ -313,13 +341,19 @@ export function DateField({
             })}
           </div>
           <div className="flex justify-between pt-1">
-            <Button variant="ghost" size="xs" shape="rect" onClick={() => { if (inRange(today)) { onChange(today); setOpen(false) } }} className="rounded-md px-2 text-tint-text">{copy.today}</Button>
+            <Button variant="ghost" size="xs" shape="rect" onClick={() => { if (inRange(today)) { take(today); setOpen(false) } }} className="rounded-md px-2 text-tint-text">{copy.today}</Button>
             {!required && value ? (
-              <Button variant="ghost" size="xs" shape="rect" onClick={() => { onChange(""); setOpen(false) }} className="rounded-md px-2 font-normal text-label-2">{copy.clear}</Button>
+              <Button variant="ghost" size="xs" shape="rect" onClick={() => { take(""); setOpen(false) }} className="rounded-md px-2 font-normal text-label-2">{copy.clear}</Button>
             ) : null}
           </div>
         </PopoverContent>
       </Popover>
+      </div>
+      {why && showRefusal ? (
+        <p id={whyId} role="alert" className="type-footnote text-status-infeasible-fg" data-testid="date-field-refused">
+          {why}
+        </p>
+      ) : null}
     </div>
   )
 }

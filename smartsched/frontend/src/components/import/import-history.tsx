@@ -16,7 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { importPreviewApi, undoBlocked } from "@/lib/api/rf-admin";
 import type { ImportJob } from "@/lib/api/schemas";
 import { errorText, wave1Error } from "@/lib/api/wave1";
-import type { MessageKey } from "@/lib/i18n";
+import { intlLocale, type MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { ParseWarningsTable, TruncatedWarnings } from "./parse-warnings-table";
@@ -52,7 +52,7 @@ export function ImportHistory({ jobs, onOpenPreview, limit = 8 }: { jobs: Import
     focusId.current = null;
   }, [shown]);
   const rest = jobs.length - shown;
-  const when = new Intl.DateTimeFormat(locale, { timeZone: "Europe/Istanbul", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const when = new Intl.DateTimeFormat(intlLocale(locale), { timeZone: "Europe/Istanbul", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   if (!jobs.length) return null;
   return (
     <Card className="mt-6 max-w-3xl" data-testid="import-history">

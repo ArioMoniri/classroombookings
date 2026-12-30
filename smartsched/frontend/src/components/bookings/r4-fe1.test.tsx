@@ -14,7 +14,7 @@ import { I18nProvider } from "@/lib/i18n/provider";
 import type { Grid } from "@/lib/api/crbs";
 import { ClosedDayNotice, holidayOf, isClosedDay } from "./closed-day";
 
-const state = vi.hoisted(() => ({ rows: [] as unknown[], perms: ["book_single.create"], toasts: { ok: [] as string[], err: [] as string[] }, fetches: [] as string[], status: 200, search: "", compact: false, grid: null as unknown, dates: null as unknown, replaced: [] as string[], pushed: [] as string[] }));
+const state = vi.hoisted(() => ({ rows: [] as unknown[], perms: ["book_single.create"], toasts: { ok: [] as string[], err: [] as string[] }, fetches: [] as string[], status: 200, search: "", compact: false, grid: null as unknown, dates: null as unknown, nextOpen: null as string | null, replaced: [] as string[], pushed: [] as string[] }));
 vi.mock("sonner", () => ({ toast: { success: (s: string) => state.toasts.ok.push(s), error: (s: string) => state.toasts.err.push(s), message: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.search), useRouter: () => ({ push: (u: string) => state.pushed.push(u), replace: (u: string) => state.replaced.push(u) }), usePathname: () => "/my-bookings" }));
 vi.mock("./use-is-phone", () => ({ useIsPhone: () => state.compact, useIsCompact: () => state.compact }));
@@ -32,7 +32,7 @@ vi.mock("@/lib/api/crbs", async (orig) => ({
   useOrgI18n: () => ({ data: undefined }),
   useProfile: () => ({ data: undefined }),
   useBookingContext: () => (state.grid ? { data: CONTEXT, isSuccess: true } : { data: undefined }),
-  useBookingDates: () => ({ data: { today: "2026-12-23", dates: state.dates ?? DATES, weeks: [] } }),
+  useBookingDates: () => ({ data: { today: "2026-12-23", dates: state.dates ?? DATES, weeks: [], next_open: state.nextOpen } }),
   useBookingGrid: () => ({ data: state.grid, isSuccess: true }),
   useOrgPublic: () => ({ data: undefined }),
   useMyBookings: () => ({ data: state.rows, isLoading: false, isFetching: false }),
@@ -222,6 +222,18 @@ describe("/bookings · round 6", () => {
     const rows = within(await screen.findByTestId("free-week-closed")).getAllByRole("listitem");
     expect(rows.map((r) => r.textContent)).toEqual([expect.stringMatching(/21.*Kapalı: Bakım$/), expect.stringMatching(/23.*Tatil: Ulusal Egemenlik ve Çocuk Bayramı$/)]);
     state.dates = null;
+  });
+
+  it.each([false, true])("R15 NAI-004: a past day says so and leads to the next open day (phone: %s)", async (phone) => {
+    state.grid = dayGrid(1, "2026-12-22");
+    state.nextOpen = "2027-02-01";
+    state.compact = phone;
+    tr(<BookingsView />);
+    expect(await screen.findByTestId("grid-closed-day")).toHaveTextContent("Bu gün geçti; artık rezervasyon yapılamaz.");
+    expect(screen.queryByText("Bu gün için rezerve edebileceğiniz boş ders saati yok.")).toBeNull();
+    await userEvent.click(screen.getByTestId("grid-closed-day-next"));
+    expect(state.pushed.at(-1)).toContain("date=2027-02-01");
+    state.nextOpen = null;
   });
 
   it("#146: a booker on desktop has the block tabs on the page and not a second time in Diğer", async () => {

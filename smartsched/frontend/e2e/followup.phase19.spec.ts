@@ -133,7 +133,8 @@ test("program wizard: a server draft from scratch, resume, validate, paste, coho
   await expect(wizard(page).getByText(`Taslak · ${EMPTY_TERM} dönemine henüz hiçbir şey yazılmadı`)).toBeVisible();
 
   // step 1: the server's Turkish validation under the field, then the fix
-  await expect(page.getByTestId("rail-program")).toHaveAttribute("data-status", "error");
+  // R15 ADM-006: an empty field is no error before the step was tried
+  await expect(page.getByTestId("rail-program")).toHaveAttribute("data-status", "empty");
   await edit(page, () => page.getByTestId("wizard-prefix").fill("MBĞ"));
   await expect(wizard(page).getByText("Ders kodlarında Türkçe harf kullanılmıyor")).toBeVisible();
   await page.getByTestId("wizard-next").click();

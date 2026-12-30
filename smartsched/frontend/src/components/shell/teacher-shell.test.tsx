@@ -111,3 +111,24 @@ describe("room for the tab bar", () => {
     expect(renderShell().container.querySelector("#main")!.className).toContain("pb-[calc(0.75rem+");
   });
 });
+
+describe("the refusal screen (R17 NAI-001, NAI-005)", () => {
+  afterEach(() => {
+    nav.pathname = "/bookings";
+    vi.unstubAllGlobals();
+  });
+  it.each([
+    [TEACHER, "/generate", "/reserve", "Ana sayfaya git"],
+    [TEACHER, "/moderation/learning", "/reserve", "Ana sayfaya git"],
+    [PLANNER, "/moderation/learning", "/dashboard", "Özet'e git"],
+  ])("%s on %s: one screen with a way out", async (permissions, path, home, label) => {
+    nav.pathname = path;
+    stubFetch(permissions);
+    renderShell();
+    expect(await screen.findByRole("heading", { name: "Bu sayfaya erişiminiz yok" })).toBeInTheDocument();
+    expect(screen.queryByText("içerik")).toBeNull();
+    const out = screen.getByTestId("no-access-home");
+    expect(out).toHaveAttribute("href", home);
+    expect(out).toHaveTextContent(label);
+  });
+});

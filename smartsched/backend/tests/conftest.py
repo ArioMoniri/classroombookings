@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import io
 import os
+import sys
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -190,6 +191,10 @@ def _fresh_worker_state():
     qmod.reset_queue()
     with cancel._lock:
         cancel._tokens.clear()
+    # the helper counts tries per user id in the process, and every test's first user has the same id: on a fast host
+    # the tries of the tests before it refused a test's own
+    if (registry := sys.modules.get("app.ai.helper.actions.registry")) is not None:
+        registry.RATE.reset()
 
 
 #: the heaviest tests (each >~15 s on the real workbooks, ~4.5 min together). ``make check`` runs

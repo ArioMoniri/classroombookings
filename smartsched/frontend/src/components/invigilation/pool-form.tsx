@@ -12,7 +12,7 @@ import { ResponsiveDialog } from "@/components/moderation/responsive-dialog";
 import { Alert } from "@/components/ui/alert";
 import { BusyButton } from "@/components/ui/busy-label";
 import { Button, IconButton } from "@/components/ui/button";
-import { DateField } from "@/components/ui/date-field";
+import { DateField, stopAtRefusedDate } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -83,7 +83,7 @@ export function PoolMemberDialog({ open, onOpenChange, termId, member, prefill }
   const submit = async () => {
     setTried(true);
     setError(null);
-    if (invalid) return;
+    if (invalid || stopAtRefusedDate()) return;
     const body: PoolIn = {
       full_name: f.full_name.trim(),
       kind: f.kind,

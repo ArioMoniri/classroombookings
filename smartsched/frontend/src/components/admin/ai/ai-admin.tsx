@@ -5,7 +5,8 @@
  * The tab lives in the URL (`?tab=`), so a bell notification can open Kullanım directly.
  */
 import { useRouter, useSearchParams } from "next/navigation";
-import { NoAccess, PageTitle } from "@/components/admin/kit";
+import { PageTitle } from "@/components/admin/kit";
+import { NoAccess } from "@/components/common/no-access";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePermissions } from "@/lib/permissions";
 import { useI18n } from "@/lib/i18n/provider";

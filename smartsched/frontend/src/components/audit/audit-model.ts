@@ -669,11 +669,19 @@ export function fieldLabel(field: string, t: (key: MessageKey, vars?: Record<str
 /** `refs` of an audit event (app/services/audit_refs.py): {field: {id: name}}, only names this viewer may see. */
 export type AuditRefs = Record<string, Record<string, string>>;
 
+/** the page's date patterns (DateFormatter) */
+export type AuditDates = { wallTime: (iso: string) => string; dateTime: (iso: string) => string; short: (day: string) => string };
+
 /** A diff cell: the name the backend resolved for an id field ("A 101" for room_id 14), else {@link valueText}. */
-export function diffValueText(field: string, v: unknown, refs?: AuditRefs | null, words?: { yes: string; no: string }): string {
+export function diffValueText(field: string, v: unknown, refs?: AuditRefs | null, words?: { yes: string; no: string }, dates?: AuditDates): string {
   if ((typeof v === "number" || typeof v === "string") && v !== "") {
     const name = refs?.[field]?.[String(v)];
     if (name) return name;
+  }
+  // R15 ADM-007: "2027-02-09T11:50:00+03:00" is a deadline on the booking clock, a stamp without an offset is UTC
+  if (dates && typeof v === "string") {
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) return /[+-]\d{2}:?\d{2}$/.test(v) ? dates.wallTime(v) : dates.dateTime(v);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return dates.short(v);
   }
   return valueText(v, words);
 }

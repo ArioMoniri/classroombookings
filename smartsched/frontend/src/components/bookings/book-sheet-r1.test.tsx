@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Grid, GridSlot } from "@/lib/api/crbs";
 import { I18nProvider } from "@/lib/i18n/provider";
+import { clearUnsent, keepUnsent, setPerson, unsentOf, watchTyping } from "@/lib/unsent-text";
 import { dateFormatter } from "./date-format";
 
 const state = vi.hoisted(() => ({ posts: [] as unknown[], action: "request" as "request" | "book", perms: ["book_single.create"] as string[] }));
@@ -49,7 +50,7 @@ const grid = (extra: Partial<Grid> = {}): Grid => ({
 
 function renderSheet(g: Grid, period = 5) {
   const slot = g.slots.find((s) => s.period_id === period)!;
-  render(
+  return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
       <I18nProvider initialLocale="tr">
         <BookSheet target={{ slot, grid: g }} onOpenChange={() => undefined} fmt={dateFormatter(null, "tr")} />
@@ -124,5 +125,37 @@ describe("book sheet · flow-loop round 1", () => {
     // DOM order is the reading order of the sheet: the person first, the note about them after
     expect(who.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId("book-submit")).toBeInTheDocument();
+  });
+});
+
+describe("R15 NAI-002: the note survives the end of the session", () => {
+  it("is back in the sheet of the same slot, with a sentence, and gone once the request was sent", async () => {
+    state.posts = [];
+    state.action = "request";
+    sessionStorage.clear();
+    setPerson("7");
+    const stop = watchTyping();
+    const user = userEvent.setup();
+    const before = renderSheet(grid());
+    await user.type(await screen.findByLabelText("Not"), "Seminer notu");
+    keepUnsent("7", "/bookings?date=2027-02-04");
+    stop();
+    before.unmount();
+
+    // another period of the room does not get it
+    const other = renderSheet(grid(), 6);
+    expect(await screen.findByLabelText("Not")).toHaveValue("");
+    other.unmount();
+
+    renderSheet(grid());
+    const note = await screen.findByLabelText("Not");
+    expect(note).toHaveValue("Seminer notu");
+    expect(screen.getByTestId("note-back")).toHaveTextContent("Oturum bitmeden yazdığınız not yerine kondu.");
+    await user.click(screen.getByTestId("book-submit"));
+    await waitFor(() => expect(state.posts).toHaveLength(1));
+    expect(state.posts[0]).toMatchObject({ notes: "Seminer notu" });
+    await waitFor(() => expect(unsentOf("7")).toBeNull());
+    clearUnsent();
+    setPerson("");
   });
 });

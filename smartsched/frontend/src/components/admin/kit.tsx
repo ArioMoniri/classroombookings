@@ -181,15 +181,3 @@ export function LimitInput({ value, onChange, label, id, placeholder }: { value:
     />
   );
 }
-
-/** Whether the shell (sidebar, ⌘K) should show the item; also used by AdminGate. */
-export function NoAccess({ title, body }: { title: string; body: string }) {
-  return (
-    <section aria-labelledby="no-access" className="max-w-xl py-10">
-      <h1 id="no-access" className="type-title-2 text-label-1">
-        {title}
-      </h1>
-      <p className="mt-2 type-body text-label-2">{body}</p>
-    </section>
-  );
-}

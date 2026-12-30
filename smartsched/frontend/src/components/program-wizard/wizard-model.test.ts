@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { PasteRow } from "@/lib/api/program-drafts";
+import { Validation, type PasteRow } from "@/lib/api/program-drafts";
+import { translate } from "@/lib/i18n";
 import {
+  afterTry,
   applyOps,
   cohortsFromYears,
   coursesFromPaste,
@@ -210,5 +212,34 @@ describe("mergeCopied (P19-C6: copy from an earlier programme)", () => {
     expect(out.program).toMatchObject({ faculty_id: null, faculty_name: "Fen Bilimleri Enstitüsü", prefix: "BIO", years: 4 });
     expect(out.courses.map((c) => c.name)).toEqual(["Benim dersim", "Proteomiks"]);
     expect([added.length, skipped]).toEqual([1, 1]);
+  });
+});
+
+describe("afterTry (R15 ADM-006)", () => {
+  const issue = (step: "program" | "courses", code: string, path: string) => ({ step, level: "error" as const, code, path, text: { tr: code, en: code } });
+  const v = Validation.parse({
+    draft_id: 1,
+    version: 1,
+    can_commit: false,
+    counts: {},
+    summary: {},
+    issues: [issue("program", "no_name", "program.name"), issue("program", "prefix_shape", "program.prefix"), issue("courses", "no_courses", "courses")],
+    steps: [
+      { step: "program", status: "error", errors: [issue("program", "no_name", "program.name"), issue("program", "prefix_shape", "program.prefix")] },
+      { step: "courses", status: "error", errors: [issue("courses", "no_courses", "courses")] },
+    ],
+  });
+
+  it("an empty field is no error before its step was tried; a wrong value is one at once", () => {
+    const fresh = afterTry(v, new Set());
+    expect(fresh.issues.map((i) => i.code)).toEqual(["prefix_shape"]);
+    expect(fresh.steps.map((s) => [s.status, s.errors.length])).toEqual([["error", 1], ["empty", 0]]);
+    expect(afterTry(v, new Set(["program", "courses"] as const))).toBe(v);
+  });
+
+  it("one error is one error", () => {
+    expect(translate("en", "programWizard.rail.errors", { n: 1 })).toBe("1 error");
+    expect(translate("en", "programWizard.errorSummary", { n: 2 })).toBe("This step has 2 errors");
+    expect(translate("en", "moderation.wish.roomGroup", { name: "D Blok", n: 1 })).toBe("D Blok · 1 room");
   });
 });

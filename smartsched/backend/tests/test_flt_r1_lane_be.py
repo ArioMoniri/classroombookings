@@ -175,6 +175,10 @@ async def test_16_group_withdraw_closes_both_periods_with_one_notice_per_side(en
     # the approver's decided box shows the submission as one entry
     decided = (await c.get(f"{APPR}/inbox", params={"status": "decided", "grouped": True}, headers=cantan)).json()
     assert [(e["group_id"], e["status"], len(e["requests"])) for e in decided] == [(group, "WITHDRAWN", 2)]
+    # R15 ADM-006: a decision that comes too late is refused in a sentence of its own
+    r = await c.post(f"{APPR}/{mine[0]['id']}/decide", json={"decision": "approve"}, headers=gozde)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "not_pending", r.text
+    assert "The request is already withdrawn." in r.text and "Bu talep zaten geri çekilmiş." in r.text, r.text
     # a second call has nothing left to withdraw
     r = await c.post(f"{APPR}/groups/{group}/withdraw", headers=ayse)
     assert r.status_code == 409 and r.json()["detail"]["code"] == "not_pending", r.text
