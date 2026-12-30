@@ -2107,7 +2107,7 @@ async def grid(
             raise
         info = info_opt
         target = info.start
-    rooms = await visible_rooms(session, access)
+    every_room = rooms = await visible_rooms(session, access)
     if display == "day":
         if use_room_groups and rooms:
             # group 0 = rooms without a group: only present when bookings.show_ungrouped_rooms is on (CRBS hides
@@ -2126,7 +2126,7 @@ async def grid(
         dates = [monday + timedelta(days=i) for i in range(7)]
     from app.services import room_faculty
 
-    may = await Bookable.load(session, access, info, t, rooms)
+    may = await Bookable.load(session, access, info, t, every_room)
     faculty_names = await room_faculty.owner_names(session, rooms)
     # audit B13: every room uses its own applied schedule (rooms of several groups share the grid when room
     # groups are off); the period columns are the union, a period outside a room's schedule is "schedule"
@@ -2274,7 +2274,7 @@ async def grid(
         ],
         "slots": slots,
         # #277: the rules behind the times nobody can book here, for a list that shows only the bookable ones
-        "rules": await may.rule_notes(slots, refusals, rooms, periods),
+        "rules": await may.rule_notes(slots, refusals, rooms, periods, every_room),
         "nav": {
             "prev": prev_d.isoformat() if prev_d else None,
             "next": next_d.isoformat() if next_d else None,

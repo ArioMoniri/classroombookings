@@ -149,8 +149,21 @@ async def test_quiet_hours_are_named_and_do_not_close_the_day(env):  # noqa: F81
     assert note["rule"] == "quiet_hours" and note["everywhere"] is True and note["date"] == "2026-02-18"
     assert [names[i] for i in note["period_ids"]] == ["P13", "P14", "P15", "P16", "P17", "P18"]
     assert note["tr"] and note["en"] and note["tr"] != note["en"]
+    assert note["hours"] == {"start": "18:00", "end": "23:59"}
     dates = await _get(env, DATES, ayse, **{"from": "2026-02-18", "to": "2026-02-18"})
     assert dates["dates"][0]["open"] is True
+
+
+async def test_a_rule_for_the_block_on_the_grid_leaves_the_other_blocks_open(env):  # noqa: F811
+    """The grid shows one block: its rule must not read as "closed everywhere" in a screen that offers every room."""
+    _, ayse = await env.user("ayse.yilmaz@uni.edu.tr")
+    grid = await _get(env, GRID, ayse, display="day", date=WED.isoformat())
+    block = grid["room_group_id"]
+    assert block and {r["room_group_id"] for r in grid["rooms"]} == {block}
+    await _policy(env, name="Blok", scope_type="room_group", scope_id=block, quiet_hours=[EVENING])
+    grid = await _get(env, GRID, ayse, display="day", date=WED.isoformat(), room_group_id=block)
+    (note,) = grid["rules"]
+    assert set(note["room_ids"]) <= {r["id"] for r in grid["rooms"]} and note["everywhere"] is False
 
 
 async def test_find_room_names_the_rule_and_offers_no_wait_for_hours_it_closes(env):  # noqa: F811

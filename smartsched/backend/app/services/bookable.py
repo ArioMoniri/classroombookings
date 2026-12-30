@@ -204,18 +204,21 @@ class Bookable:
         """The rule that refuses the time (a rule that only asks for an approval does not)."""
         return next((v for v in await self.rules(room, d, t_start, t_end) if v.effect == "refuse"), None)
 
+    def _signature(self, room: Room) -> tuple[Any, ...]:
+        """Rooms with the same signature get the same answer from the rules; an exam room may differ from the next."""
+        varies = self.policies.exam["mode"] != "off" or any(p.booking_overlays for p in self.policies._profiles or [])
+        covering = tuple(p.id for p in self.policies.for_access(self.access, room, self.info.term.id))
+        return (covering, room.id if varies else None)
+
     async def _ruled(self, d: date, rooms: Iterable[Room]) -> Closed | None:
         if not await self.any_rules():
             return None
         hits: list[Violation] = []
         seen: set[tuple[Any, ...]] = set()
-        varies = self.policies.exam["mode"] != "off" or any(p.booking_overlays for p in self.policies._profiles or [])
         for room in rooms:
             if not self.open_to_me(room):
                 continue
-            covering = tuple(p.id for p in self.policies.for_access(self.access, room, self.info.term.id))
-            # rooms with the same rules and the same schedule get the same answer; an exam room may differ from the next
-            key = (covering, room.room_group_id, room.id if varies else None)
+            key = (*self._signature(room), room.room_group_id)  # the group decides the schedule, so the hours
             if key in seen:
                 continue
             seen.add(key)
@@ -292,11 +295,12 @@ class Bookable:
         refusals: dict[tuple[str, int, int], Violation],
         rooms: Sequence[Room],
         periods: Sequence[BookingPeriod],
+        every_room: Sequence[Room] = (),
     ) -> list[dict[str, Any]]:
         """The rules that refuse times of a grid, once each, with the periods and rooms they close: what a list of the
         bookable times has to say about the others (#277). ``everywhere``: no room can be booked at these times and a
         taken one would not be either once it is free, so there is nothing to wait for. ``refusals``: the broken rule
-        by (date, period, room)."""
+        by (date, period, room); ``every_room``: the rooms the person sees, also those outside the grid."""
         notes: dict[tuple[str, str], dict[str, Any]] = {}
         for s in slots:
             if s["reason"] != "policy":
@@ -310,6 +314,7 @@ class Bookable:
                     "rule": v.rule,
                     "tr": tr,
                     "en": en,
+                    "hours": {k: v.data["window"][k] for k in ("start", "end")} if "window" in v.data else None,
                     "period_ids": [],
                     "room_ids": [],
                     "everywhere": True,
@@ -335,6 +340,18 @@ class Bookable:
                 day = date.fromisoformat(s["date"])
                 if await self.refused(room_of[s["room_id"]], day, p.time_start, p.time_end) is None:
                     elsewhere.add(at)
+        # the rooms of the other blocks (the grid shows one): a rule for this block alone leaves theirs open
+        shown = set(room_of)
+        for d_iso, pid in shut - elsewhere:
+            p, seen = period_of[pid], set()
+            for room in every_room:
+                key = self._signature(room)
+                if room.id in shown or key in seen or not self.open_to_me(room):
+                    continue
+                seen.add(key)
+                if await self.refused(room, date.fromisoformat(d_iso), p.time_start, p.time_end) is None:
+                    elsewhere.add((d_iso, pid))
+                    break
         for note in notes.values():
             note["everywhere"] = not any((note["date"], pid) in elsewhere for pid in note["period_ids"])
         return list(notes.values())
