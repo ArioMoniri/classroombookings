@@ -24,6 +24,7 @@ from app.ai.resolve import TermContext, load_term_context, resolve_proposal, res
 from app.ai.sanitize import strip_controls
 from app.models import AIProposalDecision, ConstraintRow, ExamRequest, MeetingRequest, Room, Section
 from app.schemas.ai import ElicitOut, ProposedConstraint, ProposedSectionEdit, SourceRef, UsageOut
+from app.services.constraint_guard import empty_rule_issues
 
 log = logging.getLogger(__name__)
 
@@ -207,6 +208,7 @@ def check_proposal(p: ProposedConstraint, source: str | None = None) -> list[str
     kind/hardness allowlist of :func:`app.ai.catalog.source_policy_issues`)."""
     issues = [f"unresolved {e.type} '{e.text}'" for e in p.entities if e.resolved_id is None]
     issues += catalog.validate_params(p.kind, p.params, p.hardness)
+    issues += empty_rule_issues(p.kind, p.params)
     issues += catalog.source_policy_issues(
         p.kind, p.params, p.hardness, model_source(source or p.source), weight=p.weight
     )

@@ -11,7 +11,7 @@ from app.schemas.runs import ConstraintIn, ConstraintOut, ConstraintUpdate
 from app.services import audit
 from app.services.bookings_i18n import display_language
 from app.services.bookings_perms import load_access
-from app.services.constraint_guard import guard_rule, is_waiver, waiver_ref, without_waiver
+from app.services.constraint_guard import empty_rule_issues, guard_rule, is_waiver, waiver_ref, without_waiver
 from app.services.events import publish_event
 from app.solver.model import CONSTRAINT_KINDS_V1
 
@@ -46,6 +46,7 @@ async def create_constraint(body: ConstraintIn, db: DB, user: Planner) -> Constr
     if body.term_id is None and body.run_id is None:
         raise HTTPException(400, "term_id or run_id required")
     _validate(body.kind, body.params, body.hardness)
+    _refuse_empty(body.kind, body.params, body.hardness)
     if body.term_id is not None and await db.get(Term, body.term_id) is None:
         raise HTTPException(404, "term not found")
     run = await db.get(ScheduleRun, body.run_id) if body.run_id is not None else None
@@ -112,6 +113,8 @@ async def update_constraint(cid: int, body: ConstraintUpdate, db: DB, user: Plan
     if data.get("params") is not None:
         _keep_scope(row.source, row.params or {}, params)
     _validate(row.kind, params, hardness)
+    if params != (row.params or {}):  # a stored empty rule can still be switched off or renamed
+        _refuse_empty(row.kind, params, hardness)
     enabled = data["enabled"] if data.get("enabled") is not None else row.enabled
     if row.source == "TEACHER" and enabled and not row.enabled and (row.source_ref or {}).get("review") != "accepted":
         # P19-T2: an academician's wish is switched on by its review decision (the academician is told), not here
@@ -255,6 +258,14 @@ def _validate(kind: str, params: dict[str, Any], hardness: str | None) -> None:
     issues = validate_params(kind, dict(params or {}), hardness)
     if issues:
         raise HTTPException(422, {"message": "invalid constraint", "issues": issues[:20]})
+
+
+def _refuse_empty(kind: str, params: dict[str, Any], hardness: str | None) -> None:
+    """FL-R17-ADM-003: a rule that names no class, room or hour is refused with a sentence. A waiver of a structural
+    rule names none on purpose; :func:`guard_rule` asks for its reason."""
+    issues = [] if is_waiver(kind, params, hardness) else empty_rule_issues(kind, params)
+    if issues:
+        raise HTTPException(422, {"message": "the rule is empty", "issues": issues})
 
 
 async def _editable(db: DB, cid: int) -> ConstraintRow:
