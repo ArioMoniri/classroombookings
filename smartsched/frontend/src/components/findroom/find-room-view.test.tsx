@@ -271,7 +271,7 @@ describe("#37 a head count above every room", () => {
     await user.click(screen.getByTestId("fr-search"));
     const none = await screen.findByTestId("fr-none");
     expect(none).toHaveTextContent("Bu arama için boş derslik yok.");
-    expect(none).toHaveTextContent("200 kişi için tek derslik yok; grubu bölmeyi ya da başka bir ders saatini deneyin.");
+    expect(none).toHaveTextContent("Bu saatte 200 kişilik boş derslik yok; grubu bölmeyi ya da başka bir ders saatini deneyin.");
     const rows = within(screen.getByTestId("fr-largest")).getAllByRole("listitem");
     expect(rows.map((r) => r.getAttribute("data-testid"))).toEqual(["fr-room-A204", "fr-room-D9", "fr-room-A105"]);
     expect(rows[0]).toHaveTextContent("156");

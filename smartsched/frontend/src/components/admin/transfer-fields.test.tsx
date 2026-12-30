@@ -74,7 +74,11 @@ describe("transfer register", () => {
     renderIt(<ProvidersTab canEdit />);
     const box = within(await screen.findByTestId("ai-transfer-anthropic"));
     expect(box.getByText(/Eksik: aktarım dayanağı, bölge, sıfır veri saklama, saklama süresi/)).toBeInTheDocument();
-    expect(within(screen.getByTestId("ai-transfer-openai")).queryByText(/Eksik: /)).toBeNull(); // no key: one word is enough
+    // no key: one word in the closed line, the list in the opened form
+    const other = screen.getByTestId("ai-transfer-openai");
+    expect(other.querySelector("summary")).toHaveTextContent(/· Eksik$/);
+    expect(screen.getByTestId("ai-transfer-open-openai")).toHaveTextContent("Eksik: aktarım dayanağı, bölge, sıfır veri saklama, saklama süresi");
+    expect(screen.queryByTestId("ai-transfer-open-anthropic")).toBeNull(); // its closed line has the list
     const zdr = box.getByLabelText("Sıfır veri saklama (ZDR)");
     expect(zdr).toHaveValue(""); // not answered is not "no"
     await userEvent.selectOptions(box.getByLabelText("Aktarım dayanağı (KVKK md. 9)"), "adequacy");
@@ -89,7 +93,7 @@ describe("transfer register", () => {
     expect(await screen.findByTestId("channel-missing-telegram")).toHaveTextContent("KVKK aktarım kaydı");
     await userEvent.click(screen.getByTestId("channel-toggle-telegram"));
     const form = within(screen.getByTestId("channel-transfer-telegram"));
-    expect(form.getByText(/Eksik: aktarım dayanağı/)).toBeInTheDocument();
+    expect(form.getByText(/Eksik: aktarım dayanağı/)).not.toHaveClass("truncate"); // on a phone the list ended in "…"
     await userEvent.type(form.getByLabelText("Verinin işlendiği bölge"), "test");
     await userEvent.selectOptions(form.getByLabelText("Sıfır veri saklama (ZDR)"), "true");
     await userEvent.click(screen.getByTestId("channel-transfer-save-telegram"));

@@ -33,7 +33,7 @@ export function WaitButton({ slot, roomName, className }: { slot: WaitIn; /** na
           <BellRing className="mt-0.5 size-4 shrink-0 text-tint-text" aria-hidden />
           {t("waits.joined")}
         </p>
-        <Button variant="ghost" size="sm" className="pointer-coarse:min-h-11" disabled={leave.isPending} onClick={() => leave.mutate(row.id)} data-testid="wait-leave">
+        <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" disabled={leave.isPending} onClick={() => leave.mutate(row.id)} data-testid="wait-leave">
           {t("waits.leave")}
         </Button>
       </div>

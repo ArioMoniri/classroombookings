@@ -3022,7 +3022,7 @@
       "openRoom": "Open the {room} page",
       "applyFilters": "Apply",
       "largest": "Largest rooms",
-      "splitHint": "No single room holds {n} people; try splitting the group or another period."
+      "splitHint": "No room for {n} people is free at this time; try splitting the group or another period."
     },
     "grid": {
       "pending": "Request pending",
