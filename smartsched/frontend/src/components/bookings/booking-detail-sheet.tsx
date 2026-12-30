@@ -33,6 +33,7 @@ import {
 } from "@/lib/api/crbs";
 import { useQuery } from "@tanstack/react-query";
 import type { MessageKey } from "@/lib/i18n";
+import { productName } from "@/lib/i18n/product-names";
 import { useI18n } from "@/lib/i18n/provider";
 import { Alert, ConfirmDialog, Field, Loading, SelectField } from "@/components/admin/kit";
 import { STATUS_KEY } from "@/components/approvals/request-parts";
@@ -85,7 +86,7 @@ export function BookingDetailSheet({ bookingId, onOpenChange, fmt, onRoomInfo, o
 }
 
 function Detail({ id, fmt, onClose, onRoomInfo, onCancelledFocus }: { id: number; fmt: DateFormatter; onClose: () => void; onRoomInfo?: (roomId: number, date: string) => void; onCancelledFocus: (booking: BookingDetail) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const q = useBooking(id);
   // CRBS bookings/view.php: the timetable week of the date and "Occurs: Week A, every Monday"
   const day = useBookingDates({ term_id: q.data?.term_id ?? undefined, from: q.data?.date, to: q.data?.date }, !!q.data?.term_id);
@@ -196,7 +197,7 @@ function Detail({ id, fmt, onClose, onRoomInfo, onCancelledFocus }: { id: number
               <>
                 <dt className="text-label-3">{t("crbs.detail.room")}</dt>
                 <dd className="flex flex-col items-start gap-1 text-label-1">
-                  <span>{[b.room.group, b.room.location, b.room.capacity ? t("crbs.grid.seats", { n: b.room.capacity }) : null, b.room.owner ? t("crbs.detail.owner", { name: b.room.owner }) : null].filter(Boolean).join(" · ")}</span>
+                  <span>{[b.room.group ? productName(b.room.group, locale) : null, b.room.location, b.room.capacity ? t("crbs.grid.seats", { n: b.room.capacity }) : null, b.room.owner ? t("crbs.detail.owner", { name: b.room.owner }) : null].filter(Boolean).join(" · ")}</span>
                   {onRoomInfo ? (
                     <Button variant="link" size="sm" onClick={() => onRoomInfo(b.room_id, b.date)} className="gap-1" data-testid="detail-room-info">
                       <Info className="size-3.5" aria-hidden />
