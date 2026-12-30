@@ -22,6 +22,8 @@ _spec.loader.exec_module(seed)
 
 ALL = [s.name for s in seed.INSTITUTION]
 IMPORTS = [s.name for s in seed.INSTITUTION if not s.optional_cli]  # the required steps (approval-mode + imports)
+STAFF_FREE = ["approval-mode", "room-master"]  # what runs without the operator's own workbooks
+WAITING = [s.name for s in seed.INSTITUTION if s.name not in STAFF_FREE]
 CLI = {"import", "set-setting"}  # the app.cli commands the required steps use
 BACKEND = REPO / "smartsched/backend"
 
@@ -114,18 +116,18 @@ class FakeCli:
 
 def test_institution_seed_runs_once_and_resumes_only_missing_steps() -> None:
     store, cli = FakeStore(), FakeCli(CLI)
-    out = seed.run("institution", store, cli, "/seed/files", log=lambda _m: None)
+    out = seed.run("institution", store, cli, "/seed/files", own=True, log=lambda _m: None)
     assert out.ran == IMPORTS and out.skipped == ["publish-boards", "learning"]
     assert len(cli.imports()) == 7 and cli.imports()[0][2] == "/seed/files/bahar_derslikler_takvimi_2026.xlsx"
     assert store.marker and set(store.marker["steps"]) == set(IMPORTS) and store.marker["profile"] == "institution"
     # a second deploy: nothing is imported again
     cli2 = FakeCli(CLI)
-    out2 = seed.run("institution", store, cli2, "/seed/files", log=lambda _m: None)
+    out2 = seed.run("institution", store, cli2, "/seed/files", own=True, log=lambda _m: None)
     assert out2.ran == [] and out2.already == IMPORTS and cli2.imports() == []
     assert not [c for c in cli2.calls if c[0] == "set-setting"]
     # the learning and publish CLIs land later: only those steps run
     cli3 = FakeCli(CLI | {"learning-refresh", "publish-imported-boards"})
-    out3 = seed.run("institution", store, cli3, "/seed/files", log=lambda _m: None)
+    out3 = seed.run("institution", store, cli3, "/seed/files", own=True, log=lambda _m: None)
     assert out3.ran == ["publish-boards", "learning"] and cli3.imports() == []
     assert set(store.marker["steps"]) == set(ALL)
 
@@ -142,20 +144,20 @@ def test_room_master_reruns_when_its_file_changes_and_only_then(tmp_path: Path) 
     files = _files(tmp_path, "code,capacity\nB 406,30\n")
     every = CLI | {"learning-refresh", "publish-imported-boards"}
     store = FakeStore()
-    seed.run("institution", store, FakeCli(every), str(files), log=lambda _m: None)
+    seed.run("institution", store, FakeCli(every), str(files), own=True, log=lambda _m: None)
     assert store.marker and set(store.marker["hashes"]) == {"room-master"}
     # unchanged file: nothing runs
     cli = FakeCli(every)
-    out = seed.run("institution", store, cli, str(files), log=lambda _m: None)
+    out = seed.run("institution", store, cli, str(files), own=True, log=lambda _m: None)
     assert out.ran == [] and cli.calls == []
     # the owner edits the master: only the room-master step runs again (no workbook is re-imported)
     (files / "room_master.csv").write_text("code,capacity\nB 406,80\n", encoding="utf-8")
     cli2 = FakeCli(every)
-    out2 = seed.run("institution", store, cli2, str(files), log=lambda _m: None)
+    out2 = seed.run("institution", store, cli2, str(files), own=True, log=lambda _m: None)
     assert out2.ran == ["room-master"] and out2.rerun == ["room-master"]
     assert [c[1] for c in cli2.imports()] == ["room-master"]
     # and once only
-    out3 = seed.run("institution", store, FakeCli(every), str(files), log=lambda _m: None)
+    out3 = seed.run("institution", store, FakeCli(every), str(files), own=True, log=lambda _m: None)
     assert out3.ran == []
 
 
@@ -168,9 +170,9 @@ def test_marker_without_hashes_reruns_the_room_master_once(tmp_path: Path) -> No
     store = FakeStore(legacy)
     every = CLI | {"learning-refresh", "publish-imported-boards"}
     cli = FakeCli(every)
-    out = seed.run("institution", store, cli, str(files), log=lambda _m: None)
+    out = seed.run("institution", store, cli, str(files), own=True, log=lambda _m: None)
     assert out.ran == ["room-master", "publish-boards"] and [c[1] for c in cli.imports()] == ["room-master"]
-    assert seed.run("institution", store, FakeCli(every), str(files), log=lambda _m: None).ran == []
+    assert seed.run("institution", store, FakeCli(every), str(files), own=True, log=lambda _m: None).ran == []
 
 
 def test_empty_profile_never_runs_the_room_master(tmp_path: Path) -> None:
@@ -180,24 +182,105 @@ def test_empty_profile_never_runs_the_room_master(tmp_path: Path) -> None:
     assert store.marker is None
 
 
+# ---- the repository's workbooks are test data (KVKK, PR #166): a new server does not load them --------------------
+EVERY = CLI | {"learning-refresh", "publish-imported-boards"}
+
+
+def _run(store: FakeStore, cli: FakeCli, files: str = "/f", **kw: Any) -> tuple[Any, list[str]]:
+    lines: list[str] = []
+    return seed.run("institution", store, cli, files, log=lines.append, **kw), lines
+
+
+def test_new_server_runs_only_the_steps_without_staff_data() -> None:
+    store, cli = FakeStore(), FakeCli(EVERY)
+    out, lines = _run(store, cli)
+    assert out.ran == STAFF_FREE and out.waiting == WAITING and out.skipped == []
+    assert [c[1] for c in cli.imports()] == ["room-master"]
+    assert not [c for c in cli.calls if c[0] in {"learning-refresh", "publish-imported-boards"}]
+    # a step that waits is not recorded as done, and the operator is told what to do
+    assert store.marker and list(store.marker["steps"]) == STAFF_FREE
+    assert "Veri > İçe aktar" in lines[-1] and "SEED_FILES_DIR=" in lines[-1]
+    out2, _ = _run(store, FakeCli(EVERY))
+    assert out2.ran == [] and out2.waiting == WAITING
+
+
+def test_own_folder_given_later_loads_the_waiting_steps() -> None:
+    store = FakeStore()
+    _run(store, FakeCli(EVERY))
+    store.has_terms = lambda: False  # type: ignore[method-assign]
+    out, _ = _run(store, FakeCli(EVERY), own=True)
+    # the room master goes over the rooms the workbooks added, although its file is the same
+    assert out.ran == [n for n in ALL if n != "approval-mode"] and out.rerun == ["room-master"] and not out.waiting
+    assert store.marker and set(store.marker["steps"]) == set(ALL)
+    assert _run(store, FakeCli(EVERY), own=True)[0].ran == []
+
+
+def test_own_folder_does_not_import_over_uploaded_terms() -> None:
+    store = FakeStore()
+    _run(store, FakeCli(EVERY))
+    store.terms = True  # an administrator used the import page
+    hint = _run(store, FakeCli(EVERY))[1]
+    assert not any("Veri > İçe aktar" in line for line in hint)
+    cli = FakeCli(EVERY)
+    out, lines = _run(store, cli, own=True)
+    assert out.ran == [] and cli.imports() == [] and out.waiting == WAITING and "SEED_FORCE=1" in lines[-1]
+    assert _run(store, FakeCli(EVERY), own=True, force=True)[0].waiting == []
+
+
+@pytest.mark.parametrize("missing", [[], ["learning"], ["publish-boards", "learning"], ["approval-mode"]])
+def test_existing_server_is_the_same_with_and_without_an_own_folder(missing: list[str]) -> None:
+    """Every workbook is in the marker (the live pod): the default folder changes nothing for it."""
+    seen = []
+    for own in (False, True):
+        steps = {n: "2026-10-20T00:00:00Z" for n in ALL if n not in missing}
+        store = FakeStore({"profile": "institution", "version": 1, "steps": steps,
+                           "hashes": {"room-master": "an older file"}}, terms=True)
+        cli = FakeCli(EVERY)
+        out, lines = _run(store, cli, own=own)
+        assert set(out.ran) == {*missing, "room-master"} and out.waiting == [] and not out.note
+        seen.append((out, cli.calls, lines))
+    assert seen[0] == seen[1]
+
+
+def test_a_copy_of_the_test_data_is_never_an_own_folder(tmp_path: Path) -> None:
+    fixtures = REPO / "smartsched/backend/tests/fixtures"
+    assert not seed.own_files(fixtures, True) and not seed.own_files(tmp_path, False)
+    assert seed.own_files(tmp_path, True)
+    (tmp_path / seed.TEST_DATA_FILE).write_text("{}")
+    assert not seed.own_files(tmp_path, True)
+
+
+def test_plan_names_the_waiting_steps(tmp_path: Path, capsys: pytest.CaptureFixture[str],
+                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SEED_OWN_FILES", raising=False)
+    fixtures = str(REPO / "smartsched/backend/tests/fixtures")
+    assert seed.main(["plan", "--profile", "institution", "--files-dir", fixtures]) == 0
+    text = capsys.readouterr().out
+    assert "2 step(s): approval-mode, room-master;" in text and ", ".join(WAITING) in text
+    own = str(_files(tmp_path, "code\nA 101\n"))
+    assert seed.main(["plan", "--profile", "institution", "--files-dir", own, "--own-files"]) == 0
+    assert f"{len(ALL)} step(s)" in capsys.readouterr().out
+
+
 def test_failed_step_keeps_finished_steps_for_the_next_deploy() -> None:
     store = FakeStore()
     with pytest.raises(RuntimeError, match="guz-planning failed"):
-        seed.run("institution", store, FakeCli(CLI, fail="guz_derslik_planlama"), "/f", log=lambda _m: None)
+        seed.run("institution", store, FakeCli(CLI, fail="guz_derslik_planlama"), "/f", own=True, log=lambda _m: None)
     assert store.marker and list(store.marker["steps"]) == ["approval-mode", "bahar-grid", "bahar-planning", "guz-grid"]
     cli = FakeCli(CLI)
-    out = seed.run("institution", store, cli, "/f", log=lambda _m: None)
+    out = seed.run("institution", store, cli, "/f", own=True, log=lambda _m: None)
     assert out.ran[0] == "guz-planning" and len(cli.imports()) == 4
 
 
 def test_hand_loaded_data_and_other_profiles_are_left_alone() -> None:
     cli = FakeCli(CLI)
-    out = seed.run("institution", FakeStore(terms=True), cli, "/f", log=lambda _m: None)
+    out = seed.run("institution", FakeStore(terms=True), cli, "/f", own=True, log=lambda _m: None)
     assert cli.calls == [] and "loaded by hand" in out.note
-    assert seed.run("institution", FakeStore(terms=True), FakeCli(CLI), "/f", force=True,
+    assert seed.run("institution", FakeStore(terms=True), FakeCli(CLI), "/f", own=True, force=True,
                     log=lambda _m: None).ran == IMPORTS
     other = FakeStore({"profile": "empty", "version": 1, "steps": {}})
-    assert "not changing" in seed.run("institution", other, cli, "/f", log=lambda _m: None).note and cli.calls == []
+    out = seed.run("institution", other, cli, "/f", own=True, log=lambda _m: None)
+    assert "not changing" in out.note and cli.calls == []
 
 
 def test_empty_profile_touches_nothing() -> None:
@@ -209,7 +292,7 @@ def test_empty_profile_touches_nothing() -> None:
 # ---- approval mode (owner 2026-10-15: institution = every request goes to the administrators first) -------------
 def test_institution_sets_approval_mode_all_first_and_once() -> None:
     store, cli = FakeStore(), FakeCli(CLI)
-    seed.run("institution", store, cli, "/seed/files", log=lambda _m: None)
+    seed.run("institution", store, cli, "/seed/files", own=True, log=lambda _m: None)
     assert cli.calls[0] == ["set-setting", "bookings.approval_mode", "all"]
     assert [c for c in cli.calls if c[0] == "set-setting"] == [["set-setting", "bookings.approval_mode", "all"]]
     assert store.marker and "approval-mode" in store.marker["steps"]
@@ -218,11 +301,12 @@ def test_institution_sets_approval_mode_all_first_and_once() -> None:
     old = FakeStore({"profile": "institution", "version": 1, "steps": dict.fromkeys(ALL[1:], "2026-10-15T20:00:00Z"),
                      "hashes": {"room-master": seed.files_hash(master, "/seed/files")}})
     cli2 = FakeCli(CLI)
-    out = seed.run("institution", old, cli2, "/seed/files", log=lambda _m: None)
+    out = seed.run("institution", old, cli2, "/seed/files", own=True, log=lambda _m: None)
     assert out.ran == ["approval-mode"] and cli2.calls == [["set-setting", "bookings.approval_mode", "all"]]
     # an administrator who switched back to "rules" afterwards is not overridden by later deploys
     cli3 = FakeCli(CLI)
-    assert seed.run("institution", old, cli3, "/seed/files", log=lambda _m: None).ran == [] and cli3.calls == []
+    out3 = seed.run("institution", old, cli3, "/seed/files", own=True, log=lambda _m: None)
+    assert out3.ran == [] and cli3.calls == []
 
 
 def test_empty_profile_keeps_rules() -> None:
@@ -253,7 +337,7 @@ def test_approval_mode_step_through_the_real_cli(tmp_path: Path) -> None:
         return runner
 
     inst = tmp_path / "institution.db"
-    out = seed.run("institution", FakeStore(), real(inst), "/f", log=lambda _m: None)
+    out = seed.run("institution", FakeStore(), real(inst), "/f", own=True, log=lambda _m: None)
     assert "approval-mode" in out.ran
     with sqlite3.connect(inst) as c:
         assert c.execute("SELECT value FROM settings WHERE key = 'bookings.approval_mode'").fetchall() == [("all",)]
@@ -270,8 +354,9 @@ def test_approval_mode_step_through_the_real_cli(tmp_path: Path) -> None:
 # ---- repository wiring ------------------------------------------------------------------------------------------
 def test_both_profiles_plan_against_the_repo_seed_files(tmp_path: Path) -> None:
     fixtures = REPO / "smartsched/backend/tests/fixtures"
-    assert seed.plan("institution", fixtures) == [] and seed.plan("empty", fixtures) == []
-    assert seed.plan("institution", tmp_path) and seed.plan("empty", tmp_path) == []
+    assert seed.plan("institution", fixtures, own=True) == [] and seed.plan("empty", fixtures) == []
+    assert seed.plan("institution", tmp_path) == [f"missing seed file {tmp_path / 'room_master.csv'}"]
+    assert len(seed.plan("institution", tmp_path, own=True)) == 7 and seed.plan("empty", tmp_path) == []
 
 
 def test_profile_file_is_valid_and_merge_ours() -> None:

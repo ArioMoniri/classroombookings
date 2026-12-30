@@ -4,7 +4,7 @@ Two branches, the same code, one difference: `smartsched/deploy/profile.env`.
 
 | Branch | `SEED_PROFILE` | First boot loads | AWS pod |
 |---|---|---|---|
-| `claude/gracious-cerf-w1598m` | `institution` | the Bahar / Güz / Final workbooks, the room master, their preference rules, the learning extraction, `bookings.approval_mode=all` | `--pod gracious` (SSM `/smartsched`) |
+| `claude/gracious-cerf-w1598m` | `institution` | `bookings.approval_mode=all` and the room master. The Bahar / Güz / Final workbooks name staff and are not taken from the repository: upload them under Veri > İçe aktar, or give the deploy your own folder (`SEED_FILES_DIR`) | `--pod gracious` (SSM `/smartsched`) |
 | `claude/smartsched-universal` | `empty` | nothing. The administrator starts at `/admin/welcome` (the welcome guide) and `/onboarding` (uploads any files) | `--pod universal` (SSM `/smartsched-universal`) |
 
 Every setting is reachable in one of two ways:
@@ -42,6 +42,7 @@ The optional values below are listed in `./deploy.sh --help`. Every flag also wo
 | Administrator e-mail | `--admin-email` | `ADMIN_EMAIL` | `.env`, first start only (deploy.sh asks on a terminal when it is missing) |
 | Public domain + HTTPS | `--domain smartsched.uni.edu.tr` (`--acme-email`, default: the admin e-mail) | | `.env`: `TLS_DOMAIN`, `PUBLIC_URL`, `CORS_ORIGINS`, `ACME_EMAIL`. The Caddy edge stays on for later runs (`--no-tls` turns it off for one run) |
 | Seed profile | `--profile` | `SEED_PROFILE` | this run only (`profile.env` stays as it is) |
+| Own seed files (institution) | (none) | `SEED_FILES_DIR` | the folder with your workbooks and `room_master.csv`; without it no staff data is loaded (smartsched/deploy/README.md "Seed profile") |
 | Observability (Prometheus, Loki, Grafana) | `--observability` / `--no-observability` | `OBSERVABILITY=1` (first run) | `.env` `OBSERVABILITY` (default 1 on hosts with 7 GiB or more) |
 | Nightly backup | `--backups` | `BACKUP_CRON_FILE` | `/etc/cron.d/smartsched-backup` (when run as root; otherwise deploy.sh prints the line to install) |
 | Institution name | `--org-name "Örnek Üniversitesi"` | `ORG_NAME` | database `org.name` (once) |
@@ -78,7 +79,8 @@ default that works.
 [settings] org: ORG_NAME=Örnek Üniversitesi  (institution name (Kurum ayarları, /admin/settings))
 [settings] ai: AI_API_KEY=<set>, AI_PROVIDER=anthropic  (AI provider key (Yapay zekâ yönetimi, /admin/ai))
 ...
-[deploy] seed profile: institution (owner files, once; ...)        | empty (nothing loaded; ... /admin/welcome and /onboarding)
+[deploy] seed profile: institution (approval mode and room master, once; ...) | empty (nothing loaded; ... /admin/welcome and /onboarding)
+[seed] The timetable workbooks were not loaded: ... upload your own files under Veri > İçe aktar (/import) ...
 [deploy] deploy-time settings: written once into the database (the admin panel wins on later deploys)
 [deploy] SmartSched is up:  https://smartsched.uni.edu.tr            (http://localhost:8080 without --domain)
 [deploy] Admin login:       it@uni.edu.tr  (password: ADMIN_PASSWORD in smartsched/deploy/.env)
@@ -153,7 +155,7 @@ Sign in with the admin e-mail and the generated password. The first screen force
 | 7 | Entegrasyonlar, `/admin/integrations` | Sign-in providers (Entra / Google / SAML / OIDC, guided setup, invitations), calendar sync sign-off + Google / Microsoft OAuth clients (set if the `*_CLIENT_*` variables were given), webhooks, notification channels | SSO, calendar push |
 | 8 | Oturum açma (LDAP), `/admin/authentication` | LDAP directory sign-in | LDAP |
 | 9 | Kullanıcılar, `/admin/users` | Further administrators, roles, invitations | |
-| 10 | universal: Karşılama rehberi `/admin/welcome` and `/onboarding`; institution: the imported terms under Planlama | data | |
+| 10 | universal: Karşılama rehberi `/admin/welcome` and `/onboarding`; institution: upload the workbooks under Veri > İçe aktar `/import`, then publish the board (Yayınla) | data | |
 | 11 | Operasyon, `/admin/ops` | health, errors, the Grafana link (observability on) | operations |
 
 Settings that are deliberately not in the panel, and are set at deploy time only:

@@ -42,11 +42,13 @@
 # The backend runs migrations (alembic upgrade head) and seeds the admin user on every start; solver
 # and import jobs run inside the backend process (no separate worker container).
 #
-# Seed profile (profile.env, SEED_PROFILE; missing = empty): after the stack is healthy, `institution` imports the
-# owner's files once (seed/seed.py: workbooks + room master from smartsched/backend/tests/fixtures, mounted
-# read-only; their preference rules; learning extraction). A settings row records the finished steps, so later
-# deploys and --update skip them. `empty` loads nothing (setup wizard + /onboarding). SEED_PROFILE=... in the
-# environment (or --profile) overrides the file for one run.
+# Seed profile (profile.env, SEED_PROFILE; missing = empty): after the stack is healthy, `institution` sets the approval
+# mode and loads the room master once (seed/seed.py; files mounted read-only). The timetable workbooks name staff and
+# are not taken from the repository: an administrator uploads them (Veri > İçe aktar), or the operator gives a folder
+# of their own, SEED_FILES_DIR=/path/to/files ./deploy.sh (the names seed.py lists, plus room_master.csv); then the
+# workbooks, their preference rules, the boards and the learning extraction load once too. A settings row records the
+# finished steps, so later deploys and --update skip them. `empty` loads nothing (setup wizard + /onboarding).
+# SEED_PROFILE=... in the environment (or --profile) overrides the file for one run.
 #
 # Secrets: on first run .env is created from .env.example and every "__GENERATE__" placeholder is
 # replaced with a random value (openssl, falling back to python). .env is git-ignored.
@@ -60,7 +62,8 @@ ENV_FILE="${ENV_FILE:-$HERE/.env}"
 COMPOSE_FILE="$HERE/docker-compose.yml"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 PROFILE_FILE="${PROFILE_FILE:-$HERE/profile.env}"
-SEED_FILES_DIR="${SEED_FILES_DIR:-$REPO_ROOT/smartsched/backend/tests/fixtures}"
+SEED_FIXTURES="$REPO_ROOT/smartsched/backend/tests/fixtures"  # test data: the staff names in it are invented
+SEED_FILES_DIR="${SEED_FILES_DIR:-$SEED_FIXTURES}"
 
 PROFILE_ARGS=()
 OBS_FLAG=""
@@ -364,10 +367,14 @@ run_seed() {
     return 0
   fi
   [[ -d "$SEED_FILES_DIR" ]] || die "seed profile $profile needs the seed files in $SEED_FILES_DIR"
-  log "seed profile: $profile (owner files, once; finished steps are recorded in the database)"
+  SEED_FILES_DIR="$(cd "$SEED_FILES_DIR" && pwd)"  # docker reads a relative path as a volume name
+  # -ef: a symlink or another spelling of the fixtures folder is still the fixtures folder
+  local own=1 what="your files in $SEED_FILES_DIR"
+  if [[ "$SEED_FILES_DIR" -ef "$SEED_FIXTURES" ]]; then own=0 what="approval mode and room master"; fi
+  log "seed profile: $profile ($what, once; finished steps are recorded in the database)"
   # same image + DATABASE_URL as the running backend; the entrypoint skips migrations/admin (already done)
   "${COMPOSE[@]}" run --rm --no-deps -T -e RUN_MIGRATIONS=0 -e SEED_ADMIN=0 -e SEED_PROFILE="$profile" \
-    -e SEED_FORCE="${SEED_FORCE:-0}" -v "$SEED_FILES_DIR:/seed/files:ro" -v "$HERE/seed:/seed/tool:ro" \
+    -e SEED_FORCE="${SEED_FORCE:-0}" -e SEED_OWN_FILES="$own" -v "$SEED_FILES_DIR:/seed/files:ro" -v "$HERE/seed:/seed/tool:ro" \
     backend python /seed/tool/seed.py run \
     || die "seeding ($profile) failed; finished steps are kept, rerun ./deploy.sh --no-build to resume"
 }
