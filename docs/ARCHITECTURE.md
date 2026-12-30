@@ -104,7 +104,7 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 
 <!-- AUTO:migrations -->
 
-55 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0060_request_source_ref`**. A new migration goes on top of it (`alembic heads` must print one line).
+56 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0061_outbox_details`**. A new migration goes on top of it (`alembic heads` must print one line).
 
 | # | Revision | Revises | Summary (first line of the docstring) |
 |---:|---|---|---|
@@ -163,6 +163,7 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 | 53 | `0055_login_failures` | `0058_channel_transfer` | Failed logins, counted for all workers (app/core/ratelimit.py) |
 | 54 | `0056_ops_state` | `0055_login_failures` | Durable provider cleanup (app/services/calendar_connectors.py) |
 | 55 | `0060_request_source_ref` | `0056_ops_state` | Where a class or exam was read: ``source_ref`` = {file, sheet, row} (L450) |
+| 56 | `0061_outbox_details` | `0060_request_source_ref` | The details card of queued e-mails: ``notification_outbox.details`` (room, dates, periods, request number) |
 
 <!-- /AUTO:migrations -->
 
