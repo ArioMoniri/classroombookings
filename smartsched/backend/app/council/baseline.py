@@ -32,6 +32,7 @@ from app.council.reconcile import room_key
 from app.importers import normalize as n
 from app.models import Assignment, Course, MeetingRequest, Room, ScheduleRun, Section, Term, Week
 from app.models.base import utcnow
+from app.services.planner_check import store_check
 
 LABEL = "Baseline: imported schedule"
 SOURCE = "COUNCIL_BASELINE"
@@ -292,6 +293,7 @@ async def as_baseline_run(
     run.params = {**(run.params or {}), **({"source": SOURCE} if is_baseline else {}), "sources": sources}
     run.stats = {**(run.stats or {}), "baseline": dict(counts)}
     await session.flush()
+    await store_check(session, run)
     zero = dict.fromkeys(("created", "updated", "unchanged", "linked", "unlinked"), 0)
     return {
         "run_id": run.id,
