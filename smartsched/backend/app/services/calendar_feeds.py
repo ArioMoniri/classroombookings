@@ -380,6 +380,13 @@ async def event_view(cache: _Cache, access: Access | None, b: Booking) -> EventV
     )
 
 
+def _block_slot(first: EventView, final: EventView) -> str | None:
+    """``3.-4. ders`` / ``Periods 3-4``: the block's periods in the language its slots are named in (#316)."""
+    a, b = first.booking.start_period, final.booking.end_period
+    lang = "en" if first.slot.startswith("Period") else "tr"
+    return slot_labels.join(first.slot, final.slot, a, b, lang) or None
+
+
 def merge_blocks(views: list[EventView]) -> list[EventView]:
     """A-12: the periods of one submission (same multi-booking, room, date and status, consecutive periods) are one
     VEVENT from the first period's start to the last one's end. The block keeps the first booking's UID; its
@@ -414,9 +421,7 @@ def merge_blocks(views: list[EventView]) -> list[EventView]:
                 period=first.period,
                 start=first.start,
                 end=final.end,
-                summary=_summary(
-                    first.room.display_name, f"{first.slot}–{final.slot}" if first.slot else None, first.note
-                ),
+                summary=_summary(first.room.display_name, _block_slot(first, final), first.note),
                 location=first.location,
                 description="\n".join(notes) or None,
                 status=first.status,

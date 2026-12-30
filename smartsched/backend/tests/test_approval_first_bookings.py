@@ -217,7 +217,9 @@ async def test_reject_needs_a_reason_and_the_requester_gets_it_in_app_and_by_ema
     assert data["dates"] == ["2026-02-19"] and [p["name"] for p in data["periods"]] == ["P1"]
     (mail,) = await _outbox(aid, "approval_rejected")
     assert mail.to_email == "ayse.yilmaz@uni.edu.tr"
-    assert clean in mail.body and "Gözde Ayrancıgil" in mail.body and "19.02.2026" in mail.body and "P1" in mail.body
+    assert (
+        clean in mail.body and "Gözde Ayrancıgil" in mail.body and "19.02.2026" in mail.body and "1. ders" in mail.body
+    )
     # a reason code alone is a reason (free text only required for "other")
     req2 = (await env.book(ayse, "A102", date(2026, 2, 26), "P1")).json()
     rq2 = await approvals_request_id(req2["id"])

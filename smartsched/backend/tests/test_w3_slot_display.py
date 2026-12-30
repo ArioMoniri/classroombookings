@@ -177,7 +177,7 @@ def test_messages_name_a_slot_as_the_screens_do():
     from app.services.slot_labels import SlotNames
 
     p3 = BookingPeriod(name="P3", start_period=3, end_period=3, time_start=time(10, 10), time_end=time(10, 50))
-    assert SlotNames().name(p3, "tr") == "P3"
+    assert SlotNames().name(p3, "tr") == "3. ders"
     assert SlotNames(ordinal=True).name(p3, "tr") == "3. ders" and SlotNames(ordinal=True).name(p3, "en") == "Period 3"
     assert SlotNames(time_only=True, ordinal=True).name(p3, "tr") == ""
     p3.name = " "
@@ -209,7 +209,7 @@ async def test_e_mails_follow_the_slot_labels(env):  # noqa: F811
         r = await env.client.put("/api/v1/settings", json={"extra": _extra(**values)}, headers=env.admin)
         assert r.status_code == 200, r.text
 
-    assert " P3 10:10-10:50" in await line()
+    assert " 3. ders 10:10-10:50" in await line()
     await choose(period_name="ordinal")
     assert " 3. ders 10:10-10:50" in await line()
     await choose(label="time")

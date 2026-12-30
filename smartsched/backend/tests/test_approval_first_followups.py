@@ -264,8 +264,8 @@ async def test_booking_created_and_cancelled_go_through_the_dispatcher(env):  # 
     bid = r.json()["id"]
     # the same template and outbox kind as before, plus the in-app copy with the same text
     (mail,) = await _outbox(tid, "booking_created")
-    # #38 (PR #53): the on-behalf subject names the slot, "A 102, Per 19 Şub P1 adınıza rezerve edildi"
-    assert mail.subject == "A 102, Per 19 Şub P1 adınıza rezerve edildi" and "A 102" in mail.body
+    # #38 (PR #53): the on-behalf subject names the slot, "A 102, Per 19 Şub 1. ders adınıza rezerve edildi"
+    assert mail.subject == "A 102, Per 19 Şub 1. ders adınıza rezerve edildi" and "A 102" in mail.body
     assert mail.status == "UNSENT"
     (note,) = await _inapp(tid, "booking.created_for_you")  # the bell kind of #38 (PR #53)
     assert note.title == mail.subject and note.body == mail.body and note.booking_id == bid
@@ -316,7 +316,7 @@ async def test_own_booking_sends_nothing_and_series_mail_keeps_its_template(env)
     # bookings; one message listing the three dates
     assert await _outbox(tid, "booking_created") == []
     (mail,) = await _outbox(tid, "series_created")
-    assert mail.subject == "Yinelenen rezervasyon: A 102 · her Perşembe P1" and mail.body.count("A 102, ") == 3
+    assert mail.subject == "Yinelenen rezervasyon: A 102 · her Perşembe 1. ders" and mail.body.count("A 102, ") == 3
     assert len(await _inapp(tid, "series.created")) == 1
 
 

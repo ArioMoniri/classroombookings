@@ -139,7 +139,7 @@ async def test_reminder_goes_once_inside_the_lead_time(env, monkeypatch):  # noq
     await worker.wait_idle()
     (row,) = await _rows("booking_reminder")
     assert row.to_email == "hatice.ozturk@uni.edu.tr" and row.status == "SENT" and row.booking_id == bid
-    assert row.subject.startswith("Yarın: A 102 · P1 ")
+    assert row.subject.startswith("Yarın: A 102 · 1. ders ")
     (msg,) = _sent("hatice.ozturk@uni.edu.tr")
     text = _plain(msg)
     assert text.startswith("Merhaba Hatice Öztürk, rezervasyonunuz: A 102, ") and "19 Şubat 2026" in text
@@ -214,13 +214,13 @@ async def test_series_created_goes_to_the_owner_once(env, monkeypatch):  # noqa:
     await worker.wait_idle()
     (row,) = await _rows("series_created")
     assert row.to_email == "hatice.ozturk@uni.edu.tr" and row.status == "SENT"
-    assert row.subject == "Yinelenen rezervasyon: A 102 · her Perşembe P1"
+    assert row.subject == "Yinelenen rezervasyon: A 102 · her Perşembe 1. ders"
     first_id = min(r.json()["created"], key=lambda b: b["date"])["id"]
     assert row.link == f"/bookings/mine?series={sid}&booking={first_id}"  # the sheet of the first date opens
     assert await _rows("booking_created") == []  # no longer the single-booking mail
     (msg,) = _sent("hatice.ozturk@uni.edu.tr")
     text = _plain(msg)
-    assert "sizin için A 102 dersliğinde her Perşembe P1 rezervasyon oluşturdu" in text
+    assert "sizin için A 102 dersliğinde her Perşembe 1. ders rezervasyon oluşturdu" in text
     assert text.count("A 102, ") == 4  # 19 Feb, 26 Feb, 5 Mar, 12 Mar
     assert msg["References"] == f"<series-{sid}@uni.edu.tr>"
     assert len(await _bell(tid, "series.created")) == 1
@@ -234,7 +234,7 @@ async def test_series_created_by_the_owner_and_opt_out(env, monkeypatch):  # noq
     await worker.wait_idle()
     (row,) = await _rows("series_created")
     assert row.user_id == pid and "Yinelenen rezervasyonunuz oluşturuldu" not in row.body
-    assert row.body.startswith("A 102 dersliğinde her Perşembe P1 yinelenen rezervasyonunuz oluşturuldu")
+    assert row.body.startswith("A 102 dersliğinde her Perşembe 1. ders yinelenen rezervasyonunuz oluşturuldu")
     tid, teacher = await env.user("hatice.ozturk@uni.edu.tr")
     await _opt_out(env, teacher, "series.created")
     body = {
@@ -344,10 +344,10 @@ async def test_approval_submitted_receipt_once_and_opt_out(env, monkeypatch):  #
     await worker.wait_idle()
     (row,) = await _rows("approval_submitted")
     assert row.to_email == "ayse.yilmaz@uni.edu.tr" and row.status == "SENT"
-    assert row.subject.startswith("Talebiniz alındı: A 102, 19.02.2026 P1 ")
+    assert row.subject.startswith("Talebiniz alındı: A 102, 19.02.2026 1. ders ")
     assert row.link == f"/bookings/mine?request={req['id']}"
     (msg,) = _sent("ayse.yilmaz@uni.edu.tr")
-    assert _plain(msg).startswith("Talebiniz onaycılara gönderildi: A 102, 19.02.2026 P1")
+    assert _plain(msg).startswith("Talebiniz onaycılara gönderildi: A 102, 19.02.2026 1. ders")
     assert msg["References"] == f"<request-{req['id']}@uni.edu.tr>"
     assert len(await _rows("approval_requested")) == 1  # the approver's notice is unchanged
     # the decision moves nothing back to "submitted"; a second request after the opt-out sends no receipt
