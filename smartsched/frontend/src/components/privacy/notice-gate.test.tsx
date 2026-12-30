@@ -14,7 +14,7 @@ const perms = vi.hoisted(() => ({ admin: false }));
 vi.mock("@/lib/api/shell-extra", () => ({
   usePermissions: () => ({ perms: [], me: { id: 5, force_password_reset: false }, can: (p: string) => perms.admin && p === "setup.settings" }),
 }));
-const api = vi.hoisted(() => ({ acked: false, calls: [] as string[] }));
+const api = vi.hoisted(() => ({ acked: false, postponed: false, calls: [] as string[] }));
 vi.mock("@/lib/api/client", async (orig) => {
   const real = await orig<typeof import("@/lib/api/client")>();
   return {
@@ -26,12 +26,17 @@ vi.mock("@/lib/api/client", async (orig) => {
         return {
           notice: { id: 3, version: 1, language: "tr", title: "Aydınlatma metni", body_md: "Verileriniz KVKK kapsamında işlenir.", published_at: "2026-10-16T09:00:00" },
           needs_ack: !api.acked,
+          postponed: api.postponed,
           consents: [],
           requests: [],
         };
       if (path === "/me/privacy/ack" && method === "POST") {
         api.acked = true;
         return { notice_id: 3, acked_at: "2026-10-16T10:00:00" };
+      }
+      if (path === "/me/privacy/later" && method === "POST") {
+        api.postponed = true;
+        return { notice_id: 3, until: "2026-10-17T10:00:00" };
       }
       throw new Error(`unexpected ${method} ${path}`);
     },
@@ -56,9 +61,9 @@ function renderGate() {
 
 beforeEach(() => {
   api.acked = false;
+  api.postponed = false;
   api.calls = [];
   perms.admin = false;
-  window.sessionStorage.clear();
 });
 
 describe("PrivacyNoticeGate focus", () => {
@@ -80,5 +85,19 @@ describe("PrivacyNoticeGate focus", () => {
     await waitFor(() => expect(screen.queryByTestId("notice-gate")).toBeNull());
     await waitFor(() => expect(document.activeElement?.id).toBe("main"));
     expect(api.calls).not.toContain("POST /me/privacy/ack");
+    expect(api.calls).toContain("POST /me/privacy/later");
+  });
+
+  it("stays closed on another device after Daha sonra, for administrators only", async () => {
+    api.postponed = true;
+    perms.admin = true;
+    const { unmount } = renderGate();
+    await waitFor(() => expect(api.calls).toContain("GET /me/privacy"));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByTestId("notice-gate")).toBeNull();
+    unmount();
+    perms.admin = false; // the permission was taken away meanwhile
+    renderGate();
+    expect(await screen.findByTestId("notice-gate-ack")).toBeTruthy();
   });
 });

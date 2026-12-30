@@ -748,6 +748,37 @@ async def needs_ack(session: AsyncSession, user: User) -> bool:
     return (await session.execute(q)).first() is None
 
 
+#: "Daha sonra": how long an administrator is not asked again, on every device
+NOTICE_LATER = timedelta(days=1)
+
+
+def _later_key(user_id: int) -> str:
+    return f"user.{user_id}.notice_later"  # erased with the person's other settings rows
+
+
+async def postpone_notice(session: AsyncSession, user: User, notice_id: int) -> datetime:
+    """ "Daha sonra" for this notice; the next version asks again at once."""
+    n = await session.get(PrivacyNotice, notice_id)
+    if n is None or n.published_at is None:
+        raise KvkkError(404, "notice", "notice not found", "aydınlatma metni bulunamadı")
+    until = utcnow() + NOTICE_LATER
+    row = await session.get(Setting, _later_key(user.id))
+    if row is None:
+        row = Setting(key=_later_key(user.id), is_secret=False)
+        session.add(row)
+    row.value = json.dumps({"notice_id": n.id, "until": until.isoformat(timespec="seconds")})
+    await session.flush()
+    return until
+
+
+async def notice_postponed(session: AsyncSession, user: User, notice: PrivacyNotice | None) -> bool:
+    row = await session.get(Setting, _later_key(user.id)) if notice else None
+    if notice is None or row is None or not row.value:
+        return False
+    kept = json.loads(row.value)
+    return bool(kept["notice_id"] == notice.id and datetime.fromisoformat(kept["until"]) > utcnow())
+
+
 async def ack(session: AsyncSession, user: User, notice_id: int) -> NoticeAck:
     n = await session.get(PrivacyNotice, notice_id)
     if n is None or n.published_at is None:
