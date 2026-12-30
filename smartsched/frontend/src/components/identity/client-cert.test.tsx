@@ -140,6 +140,7 @@ describe("Entra client certificate", () => {
     expect(await screen.findByTestId("idp-console-next")).toBeInTheDocument();
     expect(puts[0]).toEqual({ public_url: PANEL });
     expect(screen.getByTestId("idp-console-values")).toHaveTextContent("Yönlendirme adresi");
+    expect(screen.getByTestId("idp-copy-redirect_uri-copy")).toHaveFocus();
   });
 
   it("a certificate that sign-ins use can be neither renewed nor removed", async () => {
