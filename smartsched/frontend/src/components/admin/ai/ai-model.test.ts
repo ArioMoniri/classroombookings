@@ -45,6 +45,7 @@ function provider(over: Partial<Provider> = {}): Provider {
     last_test: {},
     transfer: {},
     transfer_ok: true,
+    transfer_missing: [],
     local: true,
     ...over,
   };
@@ -102,6 +103,7 @@ describe("providers and routes", () => {
     expect(routeIssues({ provider: "openai_compatible", model: "llama3.1" }, ps, "chat")).toEqual([]);
     expect(routeIssues({ provider: "openai_compatible", model: "gpt-x" }, ps)).toEqual(["modelNotSynced"]);
     expect(routeIssues({ provider: "openai", model: "gpt-5" }, ps, "intake")).toEqual(["providerUnusable", "transferMissing"]);
+    expect(routeIssues({ provider: "openai_compatible", model: "llama3.1", fallback_provider: "openai", fallback_model: "gpt-5" }, ps, "explain")).toEqual(["fallbackTransferMissing"]);
     expect(routeIssues({ provider: "openai_compatible", model: "llama3.1", fallback_provider: "openai_compatible", fallback_model: "llama3.1" }, ps)).toEqual(["fallbackSame"]);
     expect(routeIssues({ provider: "openai_compatible", model: "llama3.1", fallback_model: "qwen3" }, ps)).toEqual(["fallbackIncomplete"]);
     expect(routeIssues(null, ps)).toEqual([]);

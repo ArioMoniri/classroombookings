@@ -62,5 +62,24 @@ describe("preview · inherited unplaceable rows (#126)", () => {
     const row = inherited[0]!.closest('[data-testid="diff-row"]')!;
     expect(row).toHaveTextContent("ACU 141");
     expect(rows.find((r) => r.textContent?.includes("ING 302"))!.querySelector("[data-inherited]")).toBeNull();
+    expect(screen.queryByTestId("soft-same-weights")).toBeNull();
+  });
+
+  it("says that both soft scores use one set of weights when the draft's own score differs", async () => {
+    const scores = { hard: { before: 100, after: 100 }, soft: { before: 82, after: 81, rescored: true, own_after: 97 } };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (/\/moderation\/runs\/8\/diff/.test(url)) return json({ ...diff, scores });
+      if (/\/constraints/.test(url)) return json([]);
+      return json({ items: [], total: 0 });
+    }));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <I18nProvider initialLocale="tr">
+          <RecreatePreview runId={8} />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByTestId("diff-summary")).toHaveTextContent("82 → 81");
+    expect(screen.getByTestId("soft-same-weights")).toHaveTextContent("97");
   });
 });

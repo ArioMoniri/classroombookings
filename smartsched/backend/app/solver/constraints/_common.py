@@ -52,13 +52,32 @@ def str_list(params: Mapping[str, Any], key: str) -> list[str]:
     return [str(v) for v in value]
 
 
+def rule_weeks(params: Mapping[str, Any]) -> frozenset[int]:
+    """The weeks a rule is limited to; empty = every week."""
+    return frozenset(int_list(params, "weeks"))
+
+
+def placed_in_rule_weeks(params: Mapping[str, Any], weeks: frozenset[int]) -> bool:
+    """False when a placement (one row of a class) lies wholly outside the rule's weeks."""
+    limit = rule_weeks(params)
+    return not limit or not weeks or not weeks.isdisjoint(limit)
+
+
+def weeks_suffix(params: Mapping[str, Any]) -> str:
+    """``" in week(s) 3-5"`` for a week-limited rule, else empty (messages and pruning reasons)."""
+    runs = week_runs(rule_weeks(params))
+    return " in week(s) " + ", ".join(f"{a}" if a == b else f"{a}-{b}" for a, b in runs) if runs else ""
+
+
 def select_events(inp: SolverInput, params: Mapping[str, Any]) -> list[Event]:
     """Events targeted by a constraint's params.
 
     Selectors (union): ``event_ids``, ``cohort``/``cohorts`` (exact cohort keys), ``program``
     (cohort keys starting with ``PROG:<program>``), ``match`` (case-insensitive substring of a cohort
     key or the label), ``instructor``/``instructors`` (instructor keys).  Optional ``kinds`` filter
-    (``["exam"]``).  No selector = every event."""
+    (``["exam"]``).  No selector = every event.  ``weeks`` limits a rule to the events that meet in one of
+    those weeks; an event that also meets in other weeks is split by :mod:`app.solver.weeksplit` for the week-scoped
+    room rules (``room_pin``, ``room_forbid``), and without that split the rule holds for the whole event."""
     ids = set(int_list(params, "event_ids"))
     cohorts = set(str_list(params, "cohort") + str_list(params, "cohorts"))
     programs = str_list(params, "program") + str_list(params, "programs")
@@ -67,12 +86,15 @@ def select_events(inp: SolverInput, params: Mapping[str, Any]) -> list[Event]:
     matches = [str(m).casefold() for m in (match if isinstance(match, list) else [match]) if m]
     kinds = set(str_list(params, "kinds") + str_list(params, "kind"))
     excluded = set(int_list(params, "exclude_event_ids"))
+    weeks = rule_weeks(params)
     has_selector = bool(ids or cohorts or programs or instructors or matches)
     out: list[Event] = []
     for e in inp.events:
         if kinds and e.kind not in kinds:
             continue
         if e.id in excluded:
+            continue
+        if weeks and e.weeks and e.weeks.isdisjoint(weeks):
             continue
         if not has_selector:
             out.append(e)

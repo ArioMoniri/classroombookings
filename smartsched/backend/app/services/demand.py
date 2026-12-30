@@ -260,7 +260,7 @@ async def demand(
     needs = None
     if total == 0:
         needs = _t(
-            "Henüz talep kaydı yok: oda arama ve rezervasyonlar kaydedildikçe dolar",
+            "Henüz talep kaydı yok: derslik arama ve rezervasyonlar kaydedildikçe dolar",
             "No demand recorded yet: it fills as people search for rooms and book",
         )
     return {
@@ -277,7 +277,7 @@ async def demand(
                 "Kişisel veri yok: kullanıcı, arama metni ve kesin kişi sayısı tutulmaz; 5'ten küçük hücreler gizlenir",
                 "No personal data: no user, no search text and no exact headcount is kept; cells under 5 are hidden",
             ),
-            "unmet": _t("Boş oda bulunamayan aramalar", "Searches that found no free room"),
+            "unmet": _t("Boş derslik bulunamayan aramalar", "Searches that found no free room"),
         },
     }
 

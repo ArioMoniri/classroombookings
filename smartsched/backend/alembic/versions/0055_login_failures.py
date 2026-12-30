@@ -5,7 +5,7 @@ forgot them. ``login_failures`` holds one row per failure and key for five minut
 client address (and name), never the values. Additive, no backfill. Works on SQLite and PostgreSQL.
 
 Revision ID: 0055_login_failures
-Revises: 0057_booking_waits
+Revises: 0058_channel_transfer
 Create Date: 2026-12-30 03:30:00
 
 """
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 
 
 revision = "0055_login_failures"
-down_revision = "0057_booking_waits"
+down_revision = "0058_channel_transfer"
 branch_labels = None
 depends_on = None
 

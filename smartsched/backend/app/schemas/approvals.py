@@ -157,6 +157,7 @@ class QuietHoursOut(BaseModel):
 
 class NotificationPrefsOut(BaseModel):
     quiet: QuietHoursOut
+    digest: Literal["off", "daily", "weekly"]
     channels: list[ChannelPrefOut]
     events: list[EventPrefOut]
 
@@ -176,3 +177,5 @@ class NotificationPrefsIn(BaseModel):
     channels: dict[str, bool] = Field(default_factory=dict, max_length=20)
     events: dict[str, dict[str, bool]] = Field(default_factory=dict, max_length=50)
     quiet: QuietHoursIn | None = None
+    #: one summary a day or a week, in the app and by e-mail
+    digest: Literal["off", "daily", "weekly"] | None = None

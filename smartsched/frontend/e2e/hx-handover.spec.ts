@@ -107,7 +107,7 @@ test("an invite opens the page's own form, filled in; an academician gets neithe
   await expect(form).toBeVisible();
   const values = await form.locator("input").evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
   expect(values).toContain("pelin.test@uni.edu.tr");
-  expect(new URL(one.page.url()).search).not.toContain("email");
+  await expect.poll(() => new URL(one.page.url()).search).not.toContain("email");
   await one.context.close();
 
   const two = await signIn(browser, hoca, DESKTOP);

@@ -14,9 +14,9 @@
  *    as Bekliyor.
  * 2. A pending wish (sent through the API) is withdrawn from Tercihlerim after a confirmation.
  * 3. The coordinator sees "N tercih bekliyor" on the person (Kişiler), the header link opens Tercihler ›
- *    Akademisyen tercihleri, accepts the room wish (soft rule "bölüm odasından sonra", also in the rules table)
+ *    Akademisyen tercihleri, accepts the room wish (soft rule "bölüm dersliğinden sonra", also in the rules table)
  *    and rejects the building wish only with a written reason (an empty one is refused) and a code.
- * 4. The academician reads Kabul edildi / Kabul edilmedi with "Gerekçe: Oda uygun değil: …"; the in-app notices
+ * 4. The academician reads Kabul edildi / Kabul edilmedi with "Gerekçe: Derslik uygun değil: …"; the in-app notices
  *    preference.accepted / .rejected arrived; Profil › Bildirimler lists both events (read from the API).
  * 5. Phone 390 × 844: the sheet is a bottom sheet with 44 px targets and 16 px inputs, nothing scrolls sideways;
  *    the coordinator's reject dialog is a bottom sheet.
@@ -203,13 +203,13 @@ test("1 · academician: Tercih ekle from the class row, time refused as fixed by
   // the summary is the server's own preview (`?dry_run=1`), which stores nothing
   const summary = sheet.getByTestId("wish-summary");
   await expect(summary).toHaveAttribute("data-source", "server");
-  await expect(summary.getByTestId("wish-summary-item")).toHaveText("PTL 102 §1: oda tercihi C 301");
+  await expect(summary.getByTestId("wish-summary-item")).toHaveText("PTL 102 §1: derslik tercihi C 301");
   await expect(summary.getByTestId("wish-effective")).toContainText("Koordinatör onaylarsa");
   const stored = await api<{ counts: { pending: number } }>("GET", `/moderation/me/preferences?term_id=${ctx.termId}`, undefined, ctx.teacherToken);
   expect(stored.counts.pending, "a preview stores nothing").toBe(0);
   await sheet.getByTestId("wish-note").fill("Deney düzeneği C blokta");
   await sheet.getByTestId("wish-submit").click();
-  await expect(sheet.getByTestId("wish-sent")).toContainText("PTL 102 §1: oda tercihi C 301");
+  await expect(sheet.getByTestId("wish-sent")).toContainText("PTL 102 §1: derslik tercihi C 301");
   await expect(sheet).toContainText("Koordinatör onaylarsa bir sonraki çözümde bölüm talebinden sonra gelen bir tercih olarak uygulanır");
 
   // another one from the same sheet: block C is what the department asked (C 601) → already_requested; A is sent
@@ -270,11 +270,11 @@ test("3 · coordinator: person badge, accept the room wish (soft rule after the 
   const review = page.getByTestId("teacher-wishes");
   await expect(review).toBeVisible();
   await expect(review.getByTestId("wish-filter-pending")).toContainText("2");
-  const room = review.getByTestId("wish-card").filter({ hasText: "oda tercihi C 301" });
+  const room = review.getByTestId("wish-card").filter({ hasText: "derslik tercihi C 301" });
   await expect(room).toContainText("Bölümün istediği önce: C 601");
   await expect(room).toContainText("Akademisyenin notu: “Deney düzeneği C blokta”");
   await room.getByTestId("wish-accept").click();
-  await expect(review.getByTestId("wish-card").filter({ hasText: "oda tercihi C 301" })).toHaveCount(0);
+  await expect(review.getByTestId("wish-card").filter({ hasText: "derslik tercihi C 301" })).toHaveCount(0);
 
   const building = review.getByTestId("wish-card").filter({ hasText: "A blok tercihi" });
   await building.getByTestId("wish-reject").click();
@@ -289,9 +289,9 @@ test("3 · coordinator: person badge, accept the room wish (soft rule after the 
 
   // decided cards are newest first; an earlier run on the same backend may have left older ones
   await review.getByTestId("wish-filter-accepted").click();
-  await expect(review.getByTestId("wish-card").filter({ hasText: "oda tercihi C 301" }).first().getByTestId("wish-soft-rule")).toHaveText("Yumuşak kural · bölüm odasından sonra");
+  await expect(review.getByTestId("wish-card").filter({ hasText: "derslik tercihi C 301" }).first().getByTestId("wish-soft-rule")).toHaveText("Yumuşak kural · bölüm dersliğinden sonra");
   await review.getByTestId("wish-filter-rejected").click();
-  await expect(review.getByTestId("wish-card").filter({ hasText: "A blok tercihi" }).first()).toContainText("Gerekçe: Oda uygun değil: A blokta bu saatte uygun laboratuvar yok");
+  await expect(review.getByTestId("wish-card").filter({ hasText: "A blok tercihi" }).first()).toContainText("Gerekçe: Derslik uygun değil: A blokta bu saatte uygun laboratuvar yok");
 
   // the accepted wish is an enabled TEACHER soft rule of the term (the Tercihler rules list reads /constraints)
   const rules = await api<{ source: string; enabled: boolean; hardness: string; params: { room_ids?: number[] } }[]>("GET", `/constraints?term_id=${ctx.termId}`);
@@ -306,8 +306,8 @@ test("4 · academician: Kabul edildi / Kabul edilmedi with the reason; the notic
   await expect(page.getByTestId("my-wishes-counts")).toHaveText("0 bekliyor · 1 kabul · 1 ret");
   const rejected = page.getByTestId("my-wish").filter({ hasText: "A blok tercihi" });
   await expect(rejected.getByTestId("wish-status")).toHaveText("Kabul edilmedi");
-  await expect(rejected.getByTestId("my-wish-reason")).toHaveText("Gerekçe: Oda uygun değil: A blokta bu saatte uygun laboratuvar yok");
-  const accepted = page.getByTestId("my-wish").filter({ hasText: "oda tercihi C 301" });
+  await expect(rejected.getByTestId("my-wish-reason")).toHaveText("Gerekçe: Derslik uygun değil: A blokta bu saatte uygun laboratuvar yok");
+  const accepted = page.getByTestId("my-wish").filter({ hasText: "derslik tercihi C 301" });
   await expect(accepted.getByTestId("wish-status")).toHaveText("Kabul edildi");
   await expect(accepted).toContainText("bölüm talebinden sonra gelen bir tercih");
   await expect(accepted.getByTestId("wish-withdraw")).toHaveCount(0);

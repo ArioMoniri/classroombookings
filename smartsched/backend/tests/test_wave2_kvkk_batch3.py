@@ -15,6 +15,7 @@ from app.models.kvkk import RetentionPolicy
 from sqlalchemy import select
 
 from tests.crbs_env import env  # noqa: F401
+from tests.transfer_support import allow_transfer
 
 RET = "/api/v1/admin/retention"
 
@@ -268,6 +269,7 @@ async def test_withdrawing_ai_personal_keeps_the_person_out_of_every_prompt(env,
     uid, teacher = await env.user("gokce.sahin@uni.edu.tr", full_name="Gökçe Şahin")
     async with dbmod.get_session_factory()() as s:
         await ss.set_value(s, "anthropic_api_key", "sk-ant-" + "test-key-0000")
+        await allow_transfer(s)
         # the withdrawal path under an admin's "included" choice (the default is "excluded" since the owner
         # decision 2026-10-17, R1-M-07: tests/test_consent_gates.py covers it)
         await ss.set_value(s, "kvkk.ai_personal_default", "included")

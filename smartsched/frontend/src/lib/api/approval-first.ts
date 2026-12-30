@@ -55,11 +55,16 @@ export type EventPref = z.infer<typeof EventPref>;
 export const QuietHours = z.object({ enabled: z.boolean(), start: z.string(), end: z.string() });
 export type QuietHours = z.infer<typeof QuietHours>;
 
-export const NotificationPrefs = z.object({ channels: z.array(ChannelPref), events: z.array(EventPref), quiet: QuietHours.optional() });
+/** one summary in the app and by e-mail; absent on an older backend */
+export const Digest = z.enum(["off", "daily", "weekly"]);
+export type Digest = z.infer<typeof Digest>;
+
+export const NotificationPrefs = z.object({ channels: z.array(ChannelPref), events: z.array(EventPref), quiet: QuietHours.optional(), digest: Digest.optional() });
 export type NotificationPrefs = z.infer<typeof NotificationPrefs>;
 
 export interface NotificationPrefsIn {
   quiet?: Partial<QuietHours>;
+  digest?: Digest;
   channels?: Record<string, boolean>;
   events?: Record<string, Record<string, boolean>>;
 }

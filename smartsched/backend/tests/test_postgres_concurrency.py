@@ -76,7 +76,9 @@ async def pg(pg_url, monkeypatch, tmp_path) -> AsyncIterator[PgEnv]:  # noqa: F8
         rooms = {}
         for code, cap, tags in (("A 101", 58, []), ("A 201", 96, ["TIP"])):
             r = await c.post(
-                "/api/v1/rooms", json={"code": code, "capacity": cap, "tags": tags, "is_bookable": True}, headers=admin
+                "/api/v1/rooms",
+                json={"code": code, "capacity": cap, "tags": tags, "is_bookable": True, "create_building": True},
+                headers=admin,
             )
             assert r.status_code == 201, r.text
             rooms[r.json()["code"]] = r.json()["id"]

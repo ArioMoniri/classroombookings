@@ -30,6 +30,8 @@ Never learned (docs/testing/2026-10-15-academician-needs.md §3.4):
   ...): their room evidence is dropped;
 * **over-capacity locks**: a row whose enrolment exceeds the known seats of its rooms (MBG 034 §1, 80 students in
   B 407 with 30 seats); every positive room observation is checked the same way;
+* **exam rooms with fewer exam seats than students** (exams sharing a room are normal and do count). Exam rooms are
+  evidence for exam terms only, lecture rooms for class terms only (``learning.EXAM_SEASONS``);
 * rows without a room need (online, UZEM, hospital ...), one-week segments, placeholder instructors.
 
 Idempotence: ``learned_observations`` is unique on (source table, source id, kind, subject, attribute, value), and
@@ -56,6 +58,7 @@ from app.models import (
     BookingSeries,
     Building,
     Course,
+    ExamRequest,
     ImportedSnapshot,
     Instructor,
     LearnedObservation,
@@ -101,6 +104,11 @@ def band_of(period: int | None) -> str | None:
         if lo <= period <= hi:
             return name
     return None
+
+
+def exam_seats(room: Room) -> int:
+    """Seats of a room in an exam (0 = unknown)."""
+    return int(room.exam_capacity or 0) or int(room.capacity or 0)
 
 
 def band_range(name: str) -> tuple[int, int] | None:
@@ -214,8 +222,26 @@ def _ints(values: Iterable[Any] | None) -> tuple[int, ...]:
     return tuple(dict.fromkeys(out))
 
 
+@dataclass
+class _Exam:
+    """The planner's rooms of one exam (its rows of every programme share them)."""
+
+    id: int
+    term_id: int
+    course_id: int | None
+    program_id: int | None
+    course_code: str
+    day: str
+    start: int | None
+    end: int | None
+    rooms: tuple[int, ...]
+    size: int  # all rows of the exam together
+    ts: datetime
+
+
 class _Ctx:
     def __init__(self) -> None:
+        self.exams: list[_Exam] = []
         self.rooms: dict[int, Room] = {}
         self.building: dict[int, str] = {}  # room id -> building code
         self.reqs: dict[int, _Req] = {}
@@ -335,10 +361,38 @@ async def _load(session: AsyncSession) -> _Ctx:
             ts=mr.updated_at or mr.created_at or utcnow(),
             instructors=tuple(sorted(people.get(sec.id, []))),
         )
+    ctx.exams = await _load_exams(session)
     ctx.double_booked = locked_double_bookings(ctx.reqs.values())
     ctx.over_capacity_lectures = over_capacity_lectures(ctx)
     ctx.resets = list((await session.execute(select(LearningReset).where(LearningReset.undone_at.is_(None)))).scalars())
     return ctx
+
+
+async def _load_exams(session: AsyncSession) -> list[_Exam]:
+    courses = {str(code): int(cid) for cid, code in (await session.execute(select(Course.id, Course.code))).all()}
+    q = select(ExamRequest).where(ExamRequest.archived.is_(False), ExamRequest.no_exam.is_(False))
+    rows = [e for e in (await session.execute(q.order_by(ExamRequest.id))).scalars() if e.needs_room]
+    slot = {e.id: (e.term_id, e.course_code, e.date, e.start_period) for e in rows}
+    size: dict[tuple[Any, ...], int] = defaultdict(int)
+    for e in rows:
+        size[slot[e.id]] += int(e.enrolment or 0)
+    return [
+        _Exam(
+            id=e.id,
+            term_id=e.term_id,
+            course_id=courses.get(e.course_code),
+            program_id=e.program_id,
+            course_code=e.course_code,
+            day=e.date.isoformat() if e.date else "",
+            start=e.start_period,
+            end=e.end_period,
+            rooms=_ints(e.definitive_room_ids),
+            size=size[slot[e.id]],
+            ts=e.updated_at or e.created_at or utcnow(),
+        )
+        for e in rows
+        if e.definitive_room_ids
+    ]
 
 
 def _same_lecture(a: _Req, b: _Req) -> bool:
@@ -416,6 +470,29 @@ def _definitive(ctx: _Ctx, rep: Report) -> Iterator[Obs]:
             kind, detail = "excluded_lock", {**detail, "excluded": "over_capacity_lock", "size": size, "seats": seats}
         for (st, sk), (attr, val) in itertools.product(ctx.subjects(r), ctx.room_values(r.definitive)):
             yield Obs(r.ts, r.term_id, kind, st, sk, attr, val, "meeting_requests", r.id, None, detail)
+
+
+def _exam_rooms(ctx: _Ctx, rep: Report) -> Iterator[Obs]:
+    """The planner's exam rooms, for the course and the programme.  Sharing a room is normal for exams; a room set with
+    fewer exam seats than students is a planner's exception and is not learned."""
+    for e in ctx.exams:
+        seats = [exam_seats(ctx.rooms[r]) for r in e.rooms if r in ctx.rooms]
+        if len(seats) < len(e.rooms) or (all(seats) and sum(seats) < e.size):
+            rep.skip("exam_room_over_capacity")
+            continue
+        detail = {
+            "exam_id": e.id,
+            "course": e.course_code,
+            "day": e.day,
+            "periods": [e.start, e.end] if e.start is not None else None,
+            "rooms": [ctx.rooms[r].display_name for r in e.rooms],
+        }
+        subjects = [("course", e.course_id), ("program", e.program_id)]
+        for (st, sid), (attr, val) in itertools.product(subjects, ctx.room_values(e.rooms)):
+            if sid is not None:
+                yield Obs(
+                    e.ts, e.term_id, "definitive_room", st, str(sid), attr, val, "exam_requests", e.id, None, detail
+                )
 
 
 def _requests(ctx: _Ctx, rep: Report) -> Iterator[Obs]:
@@ -628,7 +705,7 @@ async def extract(session: AsyncSession) -> Report:
     """Run every extractor and insert the observations not stored yet. Idempotent: a re-run adds 0 rows."""
     rep = Report()
     ctx = await _load(session)
-    candidates: list[Obs] = [*_definitive(ctx, rep), *_requests(ctx, rep)]
+    candidates: list[Obs] = [*_definitive(ctx, rep), *_requests(ctx, rep), *_exam_rooms(ctx, rep)]
     candidates += await _corrections(session, ctx, rep)
     audited, covered = await _planning_audit(session, ctx, rep)
     candidates += await _assignments(session, ctx, rep, skip_moves=covered)
@@ -670,6 +747,7 @@ __all__ = [
     "Report",
     "band_of",
     "band_range",
+    "exam_seats",
     "extract",
     "locked_double_bookings",
 ]

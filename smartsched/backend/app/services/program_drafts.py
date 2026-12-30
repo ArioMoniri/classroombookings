@@ -789,7 +789,7 @@ def validate_payload(payload: Mapping[str, Any], ctx: Context) -> list[Issue]:
                         "warning",
                         "joint_no_room_set",
                         f"{spath}.joint",
-                        f"{jl} için kesinleşen derslik yok: saat ortak, oda çözücüye kalır",
+                        f"{jl} için kesinleşen derslik yok: saat ortak, derslik çözücüye kalır",
                         f"{jl} has no definitive room: the time is shared, the room is the solver's",
                         linked=jl,
                     )
@@ -1049,7 +1049,7 @@ def validate_payload(payload: Mapping[str, Any], ctx: Context) -> list[Issue]:
                     "error",
                     code,
                     rpath,
-                    f"{label}: {cap} öğrenciye uyan oda yok",
+                    f"{label}: {cap} öğrenciye uyan derslik yok",
                     f"{label}: no room seats {cap}",
                     code=label,
                     n=cap,
@@ -1060,7 +1060,7 @@ def validate_payload(payload: Mapping[str, Any], ctx: Context) -> list[Issue]:
                     "info",
                     "fits",
                     rpath,
-                    f"{label} {cap} öğrenci · sığan odalar: {_fmt_rooms(fit)}",
+                    f"{label} {cap} öğrenci · sığan derslikler: {_fmt_rooms(fit)}",
                     f"{label} {cap} students · rooms that fit: {_fmt_rooms(fit)}",
                     code=label,
                     n=cap,
@@ -1087,7 +1087,7 @@ def validate_payload(payload: Mapping[str, Any], ctx: Context) -> list[Issue]:
                         "warning",
                         "preferred_unknown",
                         f"{rpath}.preferred",
-                        f"{pref}: kapasite bilinmiyor ve planlanabilir oda havuzunda değil",
+                        f"{pref}: kapasite bilinmiyor ve planlanabilir derslik havuzunda değil",
                         f"{pref}: unknown capacity, not in the plannable pool",
                         room=pref,
                     )
@@ -1098,7 +1098,7 @@ def validate_payload(payload: Mapping[str, Any], ctx: Context) -> list[Issue]:
                         "warning",
                         "preferred_small",
                         f"{rpath}.preferred",
-                        f"{pr.display_name} ({pr.capacity}) {cap} öğrenciye yetmez · {fit_n} oda sığar: {fits}",
+                        f"{pr.display_name} ({pr.capacity}) {cap} öğrenciye yetmez · {fit_n} derslik sığar: {fits}",
                         f"{pr.display_name} ({pr.capacity}) is too small for {cap} · {fit_n} rooms fit: {fits}",
                         room=pr.display_name,
                         seats=pr.capacity,
@@ -1919,7 +1919,7 @@ async def materialise(session: AsyncSession, draft: ProgramDraft, actor: User) -
                         {"event_ids": sorted(made.meetings)},
                         "soft",
                         10,
-                        f"{name}: aynı oda / same room",
+                        f"{name}: aynı derslik / same room",
                     )
                 )
     except ca.CatalogError as exc:

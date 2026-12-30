@@ -18,7 +18,7 @@ Route                                                              Permission   
 ``POST /program-drafts/{id}/undo``                                 planning.edit   archive what the commit created
 ``GET /terms/{id}/instructors/load?ids=&q=``                       planning.view   periods / week per instructor
 ``GET /terms/{id}/sections/search?q=&course_code=&program_id=``    planning.view   joint-teaching + cohort links
-``GET /terms/{id}/rooms/fit?capacity=&tags=&building=``            planning.view   live "sığan odalar" line
+``GET /terms/{id}/rooms/fit?capacity=&tags=&building=``            planning.view   live "sığan derslikler" line
 =================================================================  ==============  ===================================
 
 Nothing here writes live rows before ``commit``; the catalog_admin create endpoints stay for other callers.

@@ -339,6 +339,3 @@ export type CouncilJobBrief = z.infer<typeof CouncilJobBrief>;
 
 export const ACTIVE_JOB = new Set<CouncilJob["status"]>(["QUEUED", "RUNNING"]);
 
-/** Council agents in pipeline order (per file, then across files). */
-export const FILE_AGENTS = ["intake", "structure", "extract", "rules"] as const;
-export const CROSS_AGENTS = ["reconcile", "planner", "critic"] as const;

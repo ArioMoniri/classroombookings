@@ -46,7 +46,7 @@ function RoutesEditor({ all, routes, canEdit }: { all: Provider[]; routes: Route
   const speechRoutable = useMemo(() => routableProviders(speech), [speech]);
   const issueText = (i: RouteIssue) => t(`aiAdmin.models.issue.${i}` as MessageKey);
   const rowProviders = (f: RouteFeature) => (isVoiceFeature(f) ? speech : providers);
-  const anyIssue = [routeIssues(def, providers), ...AI_FEATURES.map((f) => routeIssues(features[f], rowProviders(f), f))].some((x) => x.filter((i) => i !== "transferMissing").length);
+  const anyIssue = [routeIssues(def, providers), ...AI_FEATURES.map((f) => routeIssues(features[f], rowProviders(f), f))].some((x) => x.filter((i) => i !== "transferMissing" && i !== "fallbackTransferMissing").length);
 
   const submit = () => {
     setServerErrors({});

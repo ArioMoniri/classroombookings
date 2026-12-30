@@ -1403,6 +1403,8 @@ export interface RoomCreateIn {
   display_name?: string | null;
   capacity?: number;
   is_bookable?: boolean;
+  /** 409 `building_missing` asked for it: the code names a block that is not in the list yet */
+  create_building?: boolean;
 }
 /** `GET /health` (public): the backend version for the About line. */
 export const Health = z.object({ status: z.string(), version: z.string().nullish(), app: z.string().nullish() });

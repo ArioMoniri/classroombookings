@@ -115,7 +115,7 @@ async def check_room(room_id: int, db: DB, access: CurrentAccess, term_id: int |
         snap = svc.mode_snapshot()
     approvers = await svc.step_approvers(db, room, snap, 1) if snap else []
     if action == "request" and snap and rule is None and rules.mode == svc.MODE_ALL:
-        tr = "Tüm oda talepleri önce yönetici onayına gider"
+        tr = "Tüm derslik talepleri önce yönetici onayına gider"
         en = "Every room request is approved by an administrator first"
     elif action == "request" and snap:
         lead = snap.get("lead_time_workdays") or 0
@@ -128,7 +128,7 @@ async def check_room(room_id: int, db: DB, access: CurrentAccess, term_id: int |
     elif action == "book":
         tr, en = "Doğrudan rezerve edilir", "Booked directly"
     else:
-        tr, en = "Bu odada rezervasyon yetkiniz yok", "You may not book this room"
+        tr, en = "Bu derslikte rezervasyon yetkiniz yok", "You may not book this room"
     return {
         "room_id": room.id,
         "action": action,
@@ -351,7 +351,7 @@ async def put_notification_preferences(body: NotificationPrefsIn, db: DB, access
     """Partial update (only the named switches change); unknown channels or events answer 422 (TR/EN)."""
     try:
         quiet = body.quiet.model_dump(exclude_none=True) if body.quiet is not None else None
-        await nd.update_preferences(db, access.user_id, body.channels, body.events, quiet)
+        await nd.update_preferences(db, access.user_id, body.channels, body.events, quiet, body.digest)
     except nd.DispatchError as exc:
         await db.rollback()
         raise HTTPException(exc.status, exc.as_detail()) from exc

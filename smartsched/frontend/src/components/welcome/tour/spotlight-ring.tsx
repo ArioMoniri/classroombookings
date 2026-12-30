@@ -35,7 +35,8 @@ export function SpotlightRing({ target, reduceMotion }: { target: HTMLElement | 
     };
     update();
     const ro = new ResizeObserver(update);
-    ro.observe(target);
+    // the target and everything around it: a list that loads above moves the target without changing its size
+    for (let el: HTMLElement | null = target; el; el = el.parentElement) ro.observe(el);
     window.addEventListener("scroll", update, true);
     window.addEventListener("resize", update);
     return () => {

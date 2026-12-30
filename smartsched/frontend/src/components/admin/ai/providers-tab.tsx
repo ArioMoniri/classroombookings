@@ -3,20 +3,20 @@
  * Yapay zekâ › Sağlayıcılar: one card per provider (Anthropic, OpenAI, Azure OpenAI, OpenRouter, an OpenAI-compatible
  * server such as Ollama / vLLM, Gemini, Bedrock, Vertex). Keys are write-only (masked state only; the field is
  * cleared after saving), "Modelleri eşitle" lists the provider's models through its API, "Bağlantıyı test et" runs a
- * few-token call, and the KVKK transfer record (region, retention, legal mechanism, dates) decides whether requests
- * that may carry personal data can go to this provider (R-AI-03).
+ * few-token call, and the KVKK transfer record (region, zero data retention, retention, legal mechanism, dates)
+ * decides whether requests that may carry personal data can go to this provider (R-AI-03, W3E-04).
  */
 import { AudioLines, PlugZap, RefreshCw, Save } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { Alert, Field, Loading } from "@/components/admin/kit";
+import { TransferFields, transferBody, transferDraft, useTransferMissing } from "@/components/admin/transfer-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BusyLabel, busyProps } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CAPABILITIES, type Provider, useAiProviders, useSaveProvider, useSyncProvider, useTestProvider } from "@/lib/api/ai-admin";
@@ -68,8 +68,9 @@ function ProviderCard({ provider: p, mechanisms, canEdit }: { provider: Provider
   const caps = p.capabilities ?? []; // absent on a backend without voice
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [config, setConfig] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(p.config).filter(([k]) => k !== "enabled").map(([k, v]) => [k, String(v ?? "")])));
-  const [transfer, setTransfer] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(p.transfer).map(([k, v]) => [k, String(v ?? "")])));
+  const [transfer, setTransfer] = useState(() => transferDraft(p.transfer));
   const [error, setError] = useState<string | null>(null);
+  const missingText = useTransferMissing(); // the list only for a provider in use: the others would all say the same
   const status = providerStatus(p);
   const statusTone = status === "ok" ? "ok" : status === "error" ? "error" : status;
   const fail = (e: unknown) => setError(errorMessage(e, locale, t("aiAdmin.error.save")));
@@ -79,8 +80,7 @@ function ProviderCard({ provider: p, mechanisms, canEdit }: { provider: Provider
     const body: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(secrets)) if (v.trim()) body[k] = v.trim();
     for (const k of p.config_fields) body[k] = (config[k] ?? "").trim();
-    const tr: Record<string, string | boolean> = Object.fromEntries(Object.entries(transfer).filter(([k, v]) => k !== "processes_voice" && v.trim()));
-    if (transfer.processes_voice) tr.processes_voice = transfer.processes_voice === "true";
+    const tr = transferBody(transfer);
     if (Object.keys(tr).length || Object.keys(p.transfer).length) body.transfer = tr;
     save.mutate(
       { p: p.id, body },
@@ -206,41 +206,28 @@ function ProviderCard({ provider: p, mechanisms, canEdit }: { provider: Provider
 
       <details className="rounded-lg bg-fill-3 px-3 py-2" data-testid={`ai-transfer-${p.id}`}>
         <summary className="cursor-pointer py-1 type-callout font-medium text-label-1 pointer-coarse:min-h-11 pointer-coarse:py-3">
-          {t("aiAdmin.transfer.title")} · {p.transfer_ok ? t("aiAdmin.transfer.ok") : t("aiAdmin.transfer.missing")}
+          {t("aiAdmin.transfer.title")} · {p.transfer_ok ? t("aiAdmin.transfer.ok") : p.has_credentials && p.transfer_missing.length ? missingText(p.transfer_missing) : t("aiAdmin.transfer.missing")}
         </summary>
         <p className="mt-1 type-footnote text-label-2">{t("aiAdmin.transfer.lead")}</p>
-        <div className="mt-3 grid gap-3 md:grid-cols-2">
-          <Field label={t("aiAdmin.transfer.mechanism")} htmlFor={`${ids.base}-mech`}>
-            <NativeSelect id={`${ids.base}-mech`} value={transfer.kvkk_mechanism ?? ""} disabled={!canEdit} onChange={(e) => setTransfer((x) => ({ ...x, kvkk_mechanism: e.target.value }))} data-testid={`ai-transfer-mech-${p.id}`}>
-              <option value="">{t("aiAdmin.transfer.mech.none")}</option>
-              {mechanisms.map((m) => (
-                <option key={m} value={m}>
-                  {t(`aiAdmin.transfer.mech.${m}` as MessageKey)}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
-          {caps.includes("stt") ? (
-            <div className="flex items-start gap-2 md:col-span-2">
-              <Checkbox id={`${ids.base}-voice`} checked={transfer.processes_voice === "true"} disabled={!canEdit} onCheckedChange={(v) => setTransfer((x) => ({ ...x, processes_voice: v ? "true" : "false" }))} data-testid={`ai-transfer-voice-${p.id}`} />
-              <div className="min-w-0">
-                <Label htmlFor={`${ids.base}-voice`} className="type-callout text-label-1">
-                  {t("voice.admin.processesVoice")}
-                </Label>
-                <p className="type-footnote text-label-3">{t("voice.admin.processesVoiceHint")}</p>
+        <div className="mt-3">
+          <TransferFields id={ids.base} name={p.id} draft={transfer} onChange={setTransfer} mechanisms={mechanisms} disabled={!canEdit}>
+            {caps.includes("stt") ? (
+              <div className="flex items-start gap-2 md:col-span-2">
+                <Checkbox id={`${ids.base}-voice`} checked={transfer.processes_voice === "true"} disabled={!canEdit} onCheckedChange={(v) => setTransfer((x) => ({ ...x, processes_voice: v ? "true" : "false" }))} data-testid={`ai-transfer-voice-${p.id}`} />
+                <div className="min-w-0">
+                  <Label htmlFor={`${ids.base}-voice`} className="type-callout text-label-1">
+                    {t("voice.admin.processesVoice")}
+                  </Label>
+                  <p className="type-footnote text-label-3">{t("voice.admin.processesVoiceHint")}</p>
+                </div>
               </div>
-            </div>
-          ) : null}
-          {caps.includes("stt") && transfer.processes_voice === "true" ? (
-            <Field label={t("voice.admin.audioRetention")} htmlFor={`${ids.base}-tr-audio`} hint={(locale === "tr" ? p.retention_tr : p.retention_en) ?? undefined}>
-              <Input id={`${ids.base}-tr-audio`} value={transfer.audio_retention ?? ""} disabled={!canEdit} onChange={(e) => setTransfer((x) => ({ ...x, audio_retention: e.target.value }))} />
-            </Field>
-          ) : null}
-          {(["region", "retention", "contract_date", "notification_date", "note"] as const).map((k) => (
-            <Field key={k} label={t(`aiAdmin.transfer.${k}` as MessageKey)} htmlFor={`${ids.base}-tr-${k}`}>
-              <Input id={`${ids.base}-tr-${k}`} type={k.endsWith("_date") ? "date" : "text"} value={transfer[k] ?? ""} disabled={!canEdit} onChange={(e) => setTransfer((x) => ({ ...x, [k]: e.target.value }))} />
-            </Field>
-          ))}
+            ) : null}
+            {caps.includes("stt") && transfer.processes_voice === "true" ? (
+              <Field label={t("voice.admin.audioRetention")} htmlFor={`${ids.base}-tr-audio`} hint={(locale === "tr" ? p.retention_tr : p.retention_en) ?? undefined}>
+                <Input id={`${ids.base}-tr-audio`} value={transfer.audio_retention ?? ""} disabled={!canEdit} onChange={(e) => setTransfer((x) => ({ ...x, audio_retention: e.target.value }))} />
+              </Field>
+            ) : null}
+          </TransferFields>
         </div>
       </details>
 

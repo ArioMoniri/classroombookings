@@ -249,6 +249,9 @@ export function RecreatePreview({ runId }: { runId: number }) {
         <div className="flex gap-1"><dt>{t("moderation.diff.hard")}</dt><dd className="font-semibold tabular-nums">{d.scores?.hard?.before ?? "—"} → {d.scores?.hard?.after ?? "—"}</dd></div>
         <div className="flex gap-1"><dt>{t("moderation.diff.soft")}</dt><dd className="font-semibold tabular-nums">{d.scores?.soft?.before ?? "—"} → {d.scores?.soft?.after ?? "—"}</dd></div>
       </dl>
+      {d.scores?.soft?.rescored && d.scores.soft.own_after != null && d.scores.soft.own_after !== d.scores.soft.after ? (
+        <p className="type-footnote text-label-2" data-testid="soft-same-weights">{t("moderation.diff.softSame", { own: n(d.scores.soft.own_after) })}</p>
+      ) : null}
       {c.moved_outside_scope ? <p className="type-footnote text-label-2">{t("moderation.diff.outside", { n: n(c.moved_outside_scope), unexplained: n(c.moved_unexplained) })}</p> : null}
 
       {mode === "calendar" ? (

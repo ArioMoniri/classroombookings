@@ -59,6 +59,8 @@ async function setTheme(page: Page, theme: "light" | "dark") {
     document.documentElement.classList.toggle("light", th === "light");
   }, theme);
   await page.waitForTimeout(150);
+  // colours measured half-way through the theme's transition are of neither theme (axe: 345 contrast nodes, once)
+  await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition && a.playState === "running"), undefined, { timeout: 5_000 });
 }
 
 test.describe("visual quality (design system)", () => {
@@ -252,11 +254,13 @@ test.describe("visual quality (design system)", () => {
         const v = await page.evaluate(async () => {
           // @ts-expect-error injected axe-core
           const r = await window.axe.run(document.querySelector("main") ?? document, { runOnly: ["color-contrast", "target-size", "label", "nested-interactive"], resultTypes: ["violations"] });
-          return (r.violations as { id: string; nodes: { target: string[] }[] }[]).map((x) => `${x.id}: ${x.nodes.length} (${x.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")})`);
+          // selectors only: axe may pick an element by its label, and page text (names) stays out of the log
+          const where = (n: { target: string[] }) => n.target.join(" ").replace(/\[(aria-label|title|alt|placeholder|value)[^\]]*\]/g, "[$1]").slice(0, 160);
+          return (r.violations as { id: string; nodes: { target: string[] }[] }[]).map((x) => `${x.id} x${x.nodes.length} ${x.nodes.slice(0, 3).map(where).join(" | ")}`);
         });
         for (const x of v) results.push(`${path} ${x}`);
       }
-      expect(results).toEqual([]);
+      expect(results, `axe ${theme}: ${results.join("; ")}`).toEqual([]);
     });
   }
 

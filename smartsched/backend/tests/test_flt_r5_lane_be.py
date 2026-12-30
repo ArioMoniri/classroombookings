@@ -184,7 +184,7 @@ def test_113_label_lang_single_date_and_range():
     _title, body = text.render(payload)
     assert body == "Your room request was approved: B 201, 25 Dec 2026 P3 10:10-10:50" and not DOTTED.search(body)
     _title, body = text.render({**payload, "lang": "tr"})
-    assert body == "Oda talebiniz onaylandı: B 201, 25.12.2026 P3 10:10-10:50"
+    assert body == "Derslik talebiniz onaylandı: B 201, 25.12.2026 P3 10:10-10:50"
 
 
 def test_113_label_lang_lead_time_refusal_follows_the_rule():

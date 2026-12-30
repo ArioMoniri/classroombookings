@@ -776,7 +776,7 @@ def validate_overlays(raw: Any) -> list[dict[str, Any]]:
         if kind not in ("all", "tag", "building", "room") or (kind != "all" and not value.strip()):
             raise _invalid(
                 f"overlay scope {scope!r}: all, tag:<TAG>, building:<code> or room:<code>",
-                f"kapsam {scope}: all, tag:<ETİKET>, building:<bina> ya da room:<oda> olmalı",
+                f"kapsam {scope}: all, tag:<ETİKET>, building:<bina> ya da room:<derslik> olmalı",
                 field="booking_overlays",
             )
         item: dict[str, Any] = {"scope": "all" if kind == "all" else f"{kind}:{n.tr_upper(value.strip())}"}

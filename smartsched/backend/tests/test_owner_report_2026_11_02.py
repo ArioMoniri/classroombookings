@@ -4,7 +4,7 @@
    an idempotent upsert that retires rooms it no longer lists (never deletes them), moves a merged room's future
    bookings into the room it was merged into (or reports them) and files rooms into building groups;
 2. faculty rule: a room owned by the Tıp faculty is booked only by Tıp academicians; admins keep full access;
-3. "Boş derslik bul" answered "0 boş oda" on an install seeded from the planning files: no room was in a room
+3. "Boş derslik bul" answered "0 boş derslik" on an install seeded from the planning files: no room was in a room
    group, so CRBS's ungrouped-room rule hid every room;
 4. the occupancy heatmap was empty: the imported boards were never published (the heatmap reads published runs);
 5. imports: hyphenated course codes (``BP-230``), rows without a code as info, exam times off the period grid as
@@ -316,14 +316,14 @@ async def test_search_and_grid_hide_tip_rooms_from_other_faculties(env, tmp_path
 # ------------------------------------------------------------------------------------------------- item 3
 async def test_find_room_finds_rooms_after_the_room_master_groups_them(env, tmp_path):  # noqa: F811
     """The live install: CRBS hides ungrouped rooms and no importer made a group, so every search answered
-    "0 boş oda · 1/1 tarih açık". The room master now files the rooms into building groups."""
+    "0 boş derslik · 1/1 tarih açık". The room master now files the rooms into building groups."""
     c = env.client
     r = await c.put("/api/v1/org/settings", json={"show_ungrouped_rooms": False}, headers=env.admin)
     assert r.status_code == 200, r.text
     _, teacher = await env.user("bos.derslik@uni.edu.tr")
     body = {"date": MON.isoformat(), "start": 1, "end": 2, "headcount": 58}
     before = (await c.post("/api/v1/rooms/find", json=body, headers=teacher)).json()
-    assert before["summary"]["rooms"] == 0 and before["summary"]["text_tr"].startswith("0 boş oda")
+    assert before["summary"]["rooms"] == 0 and before["summary"]["text_tr"].startswith("0 boş derslik")
     await _apply_master(MASTER.read_text(encoding="utf-8"), tmp_path)
     after = (await c.post("/api/v1/rooms/find", json=body, headers=teacher)).json()
     assert after["summary"]["free"] > 0, after["summary"]

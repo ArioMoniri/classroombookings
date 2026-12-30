@@ -41,12 +41,13 @@ from app.solver.domains import normalize_input
 from app.solver.evaluate import Evaluation
 from app.solver.greedy import greedy_assignments, prefer_rooms
 from app.solver.model import Assignment, Diagnosis, Event, SolverInput, SolverResult
-from app.solver.scoring import evaluate
+from app.solver.scoring import evaluate, soft_terms
 
 
 def _result_from_evaluation(
     status: str, assignments: list[Assignment], ev: Evaluation, diagnoses: list[Diagnosis], stats: dict[str, Any]
 ) -> SolverResult:
+    stats["soft_terms"] = soft_terms(ev)  # the caller goes on filling the same dict
     return SolverResult(
         status=status,  # type: ignore[arg-type]
         assignments=assignments,

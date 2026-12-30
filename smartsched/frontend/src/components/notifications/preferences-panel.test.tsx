@@ -137,4 +137,18 @@ describe("eventGroup", () => {
     fireEvent.blur(start);
     await waitFor(() => expect(state.put).toHaveBeenLastCalledWith({ quiet: { start: "21:30", end: "07:00" } }));
   });
+
+  it("the digest is one choice, off unless asked for, and absent on an older backend", async () => {
+    state.prefs = { ...base(), digest: "off" };
+    state.put.mockImplementation(async (b: { digest?: "off" | "daily" | "weekly" }) => {
+      state.prefs = { ...(state.prefs as NotificationPrefs), ...b };
+      return structuredClone(state.prefs);
+    });
+    renderPanel();
+    const pick = await screen.findByRole("combobox", { name: /^Özet/ });
+    expect(pick).toHaveValue("off");
+    await userEvent.selectOptions(pick, "Haftada bir");
+    expect(state.put).toHaveBeenCalledWith({ digest: "weekly" });
+    await waitFor(() => expect(pick).toHaveValue("weekly"));
+  });
 });

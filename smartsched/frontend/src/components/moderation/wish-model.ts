@@ -149,14 +149,14 @@ export function previewBody(f: WishForm): WishIn | null {
 }
 
 /**
- * The fallback of the server's sentence (`teacher_preferences._texts`): "PSY 277 §1: oda tercihi C 404", shown only
+ * The fallback of the server's sentence (`teacher_preferences._texts`): "PSY 277 §1: derslik tercihi C 404", shown only
  * while the `?dry_run=1` preview is on its way; the preview's `items[].text` replaces it.
  */
 export function wishSentence(f: WishForm, labels: readonly string[], roomNames: readonly string[], lang: Lang): string {
   const what = labels.slice(0, 3).join(", ") + (labels.length > 3 ? " …" : "");
   if (f.kind === "room_preference") {
     const names = roomNames.join(", ") || "…";
-    return lang === "tr" ? `${what}: oda tercihi ${names}` : `${what}: room preference ${names}`;
+    return lang === "tr" ? `${what}: derslik tercihi ${names}` : `${what}: room preference ${names}`;
   }
   if (f.kind === "building_preference") {
     const names = f.buildings.join(", ") || "…";
@@ -262,7 +262,7 @@ export function filterGroups(groups: readonly WishGroup[], f: ReviewFilter, q: s
   });
 }
 
-/** "bölüm odasından sonra": what the department asked first, as the rule lists it */
+/** "bölüm dersliğinden sonra": what the department asked first, as the rule lists it */
 export function departmentAsk(p: Pick<TeacherPref, "kind" | "department">): string[] {
   if (p.kind === "room_preference") return p.department.rooms ?? [];
   if (p.kind === "building_preference") return p.department.buildings ?? [];

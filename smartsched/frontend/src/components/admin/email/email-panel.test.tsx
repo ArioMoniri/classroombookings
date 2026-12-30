@@ -59,7 +59,7 @@ const TEMPLATES = [
     sender: "wired",
     owner: "W3-MAIL",
     placeholders: ["name", "org", "what", "who", "reason"],
-    shipped: { tr: { subject: "Oda talebiniz reddedildi: {what}", intro: "{who} talebinizi reddetti" }, en: { subject: "Your room request was declined: {what}", intro: "" } },
+    shipped: { tr: { subject: "Derslik talebiniz reddedildi: {what}", intro: "{who} talebinizi reddetti" }, en: { subject: "Your room request was declined: {what}", intro: "" } },
     overrides: { tr: { subject: null, intro: null }, en: { subject: null, intro: null } },
   },
 ];
@@ -78,7 +78,7 @@ vi.mock("@/lib/api/client", async (orig) => {
       }
       if (path === "/mail/presets") return PRESETS;
       if (path === "/mail/templates") return TEMPLATES;
-      if (path.endsWith("/preview")) return { subject: "Oda talebiniz reddedildi: A 201", html: "<!DOCTYPE html><html lang=\"tr\"><body><h1>Reddedildi</h1></body></html>", text: "Gözde Ayrancıgil talebinizi reddetti", preheader: "Gerekçe" };
+      if (path.endsWith("/preview")) return { subject: "Derslik talebiniz reddedildi: A 201", html: "<!DOCTYPE html><html lang=\"tr\"><body><h1>Reddedildi</h1></body></html>", text: "Gözde Ayrancıgil talebinizi reddetti", preheader: "Gerekçe" };
       if (path === "/mail/test")
         return { ok: true, status: "SENT", error: null, hint_tr: null, hint_en: null, transcript: ["S: 220 sink", "C: AUTH PLAIN ********", "S: 235 ok"], duration_ms: 42, outbox_id: 1 };
       if (path === "/booking-admin/outbox") return [];
@@ -177,6 +177,6 @@ describe("EmailSettingsPanel", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Telefon" }));
     expect(((await screen.findByTestId("mail-tpl-frame")) as HTMLIFrameElement).style.width).toBe("390px");
     expect(screen.getByText("Kullanılabilir alanlar: {name}, {org}, {what}, {who}, {reason}")).toBeTruthy();
-    expect(screen.getByTestId("mail-tpl-preview-subject").textContent).toBe("Oda talebiniz reddedildi: A 201");
+    expect(screen.getByTestId("mail-tpl-preview-subject").textContent).toBe("Derslik talebiniz reddedildi: A 201");
   });
 });

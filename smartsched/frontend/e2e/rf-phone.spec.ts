@@ -18,15 +18,31 @@ for (const [route, field, save] of [
   test(`F-RF2-1 ${route}: once a card is changed its Kaydet is in thumb reach`, async ({ page }) => {
     await login(page);
     await page.goto(route);
+    await page.waitForLoadState("networkidle").catch(() => undefined); // the page's other cards, one of which covered this save
     const input = page.getByTestId(field);
     await input.scrollIntoViewIfNeeded();
     await input.fill(field === "mail-notices-hours" ? "3" : "https://uni.edu.tr/guvenlik");
-    const reach = await m05(page, `[data-testid="${save}"]`);
-    expect(reach.ok, JSON.stringify(reach)).toBe(true);
+    await expect(async () => {
+      const reach = await m05(page, `[data-testid="${save}"]`);
+      expect(reach.ok, JSON.stringify(reach)).toBe(true);
+    }).toPass({ timeout: 8_000 }); // the capsule glides in
     // the same element, so the typing goes on
     await expect(input).toBeFocused();
   });
 }
+
+test("F-RF2-1 /admin/authentication: two changed cards stack their saves, both can be pressed", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/authentication");
+  const row = page.getByTestId("policy-save-row");
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("signin-security").getByTestId("policy-passkeys").tap();
+  await expect(page.getByTestId("policy-save")).toBeEnabled();
+  await page.getByTestId("security-contact-contact_url").fill("https://uni.edu.tr/guvenlik");
+  await expect(async () => {
+    for (const save of ["policy-save", "security-contact-save"]) expect((await m05(page, `[data-testid="${save}"]`)).free, save).toBe(true);
+  }).toPass({ timeout: 8_000 });
+});
 
 test("RF-M #5 /timetable: a lens closes its menu and the focus is on the menu button", async ({ page }) => {
   await login(page);
@@ -64,7 +80,8 @@ test("F-CH-3: the words of a chart are 12 px or more on the pages that have one"
   for (const route of ["/dashboard", "/admin/ai?tab=usage", "/admin/ops"]) {
     await page.goto(route);
     await page.waitForLoadState("networkidle").catch(() => undefined);
-    await page.waitForTimeout(1_500); // the chart engine is a lazy chunk
+    if (route === "/admin/ops") await page.waitForTimeout(1_500); // draws one only once there were requests
+    else await expect.poll(async () => (await chartWords(page)).length, { timeout: 30_000 }).toBeGreaterThan(0); // a lazy chunk
     const words = await chartWords(page);
     seen += words.length;
     expect(words.filter((w) => w.px < 12), `${route}: ${JSON.stringify(words)}`).toEqual([]);
