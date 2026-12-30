@@ -8,8 +8,9 @@
    (exact, or one typo away) is out of scope. So "şifre", "bildirim" or "takvim" are in scope because the index has
    them, and "hava nasıl" is not. A time word alone (:data:`app.ai.guardrails.TEMPORAL_WORDS`: "yarın", "akşam",
    "perşembe" …) is neither a scheduling signal nor an index word here (HB-F bug B: "Yarın İstanbul'da hava…" and
-   "Dün akşamki maç…" passed on it); "Yarın için boş bir salon bul" still passes on "salon". The refusal carries the
-   top 3 index hits the person may open.
+   "Dün akşamki maç…" passed on it); "Yarın için boş bir salon bul" still passes on "salon", and a clock time
+   ("20:00") is a signal. A text of two or three words needs two known words, or one that names a page by itself
+   (HB-22: "football match" shares only "match"). The refusal carries the top 3 index hits the person may open.
 
 :func:`ground_answer` is the output rule: a model answer that names a page without a ``nav`` card for it is replaced
 by the index answer (hallucinated menus are impossible), and so is one whose letters drift out of Latin + Turkish
@@ -29,6 +30,8 @@ from app.ai.helper.index import STOPWORDS, Hit, fold_phrase, get_index
 MAX_INPUT_CHARS = 1000
 #: the share of a text's meaningful words the index must know for an in-scope verdict without a scheduling word
 MIN_COVERAGE = 0.34
+#: a text of two or three meaningful words needs two the index knows, or one that names a page by itself
+SHORT_WORDS = 3
 OUT_OF_SCOPE = "out_of_scope_helper"
 #: letters an answer may use: ASCII and the Turkish alphabet, with the circumflex vowels (``zekâ``, ``millî``)
 ANSWER_LETTERS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZçğıöşüÇĞİÖŞÜâîûÂÎÛ")
@@ -64,18 +67,31 @@ class Verdict:
     rule: str | None = None
 
 
-def _known_share(text: str, skip: re.Pattern[str] | None = None) -> float:
-    """Share of the text's meaningful words the index knows (exact stem, surface form, or one typo away). Words and
-    phrases matching ``skip`` (on the folded text; the helper passes :data:`app.ai.guardrails.TEMPORAL_WORDS`) are
-    left out of both counts; ``0.0`` when nothing is left."""
+def _known_words(text: str, skip: re.Pattern[str] | None = None) -> tuple[list[str], int]:
+    """The meaningful words of the text the index knows, and how many there are; see :func:`_known_share`."""
     idx = get_index()
     folded = g.fold(text)
     if skip is not None:
         folded = skip.sub(" ", folded)
     words = [w for w in _WORD.findall(folded) if w not in STOPWORDS and len(w) >= 2]
-    if not words:
-        return 0.0
-    return sum(1 for w in words if idx.knows(w)) / len(words)
+    return [w for w in words if idx.knows(w)], len(words)
+
+
+def _known_share(text: str, skip: re.Pattern[str] | None = None) -> float:
+    """Share of the text's meaningful words the index knows (exact stem, surface form, or one typo away). Words and
+    phrases matching ``skip`` (on the folded text; the helper passes :data:`app.ai.guardrails.TEMPORAL_WORDS`) are
+    left out of both counts; ``0.0`` when nothing is left."""
+    known, words = _known_words(text, skip)
+    return len(known) / words if words else 0.0
+
+
+def _one_shared_word(text: str) -> bool:
+    """HB-22: a text of two or three meaningful words of which the index knows one, and that word is not the name or a
+    synonym of a page by itself. "Football match" shares only "match"; "profil fotoğrafı" names the profile.
+    Numbers are left out ("A 102 dolu mu?" asks about a room)."""
+    idx = get_index()
+    known, words = _known_words(re.sub(r"\d+", " ", text), g.TEMPORAL_WORDS)
+    return 2 <= words <= SHORT_WORDS and len(known) == 1 and not idx.names(known[0])
 
 
 def check(text: str, perms: Iterable[str], *, min_coverage: float = MIN_COVERAGE) -> Verdict:
@@ -98,7 +114,7 @@ def check(text: str, perms: Iterable[str], *, min_coverage: float = MIN_COVERAGE
         return Verdict(False, "prompt_injection_roleplay", tr, en, hits, "helper_role_handoff")
     if g.has_scheduling_signal(raw, temporal=False):
         return Verdict(True, hits=hits)
-    if _known_share(raw, skip=g.TEMPORAL_WORDS) >= min_coverage:
+    if _known_share(raw, skip=g.TEMPORAL_WORDS) >= min_coverage and not _one_shared_word(raw):
         return Verdict(True, hits=hits)
     return Verdict(False, OUT_OF_SCOPE, REFUSAL_TR, REFUSAL_EN, hits, "index_vocabulary")
 
