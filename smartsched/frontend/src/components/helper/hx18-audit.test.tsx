@@ -36,7 +36,7 @@ describe("HX-18 static minors", () => {
     expect(get(t, "helper.card.fromIndex")).toBe("Site rehberinden");
     expect(get(t, "helper.status.fallbackBody")).toBe("Asıl model şu an yanıt vermiyor; bu yanıt site rehberinden geldi.");
     expect(get(t, "helper.palette.askBlocked")).toBe("Yardımcı bu ay sınırda; arama ve kısayollar çalışıyor.");
-    expect(get(t, "helper.shortcut.roomDay")).toBe("Salonun gün programı: {what}");
+    expect(get(t, "helper.shortcut.roomDay")).toBe("Dersliğin gün programı: {what}");
     expect(get(e, "helper.card.fromIndex")).toBe("From the site guide");
     expect(get(e, "helper.shortcut.roomDay")).toBe("A room's day plan: {what}");
     expect(String(get(e, "helper.palette.askBlocked"))).not.toContain("—");

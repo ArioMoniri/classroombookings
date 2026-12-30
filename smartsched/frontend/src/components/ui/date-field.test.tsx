@@ -1,6 +1,7 @@
 /** DateField `invalid`: the caller's validity (a server 409 on this field) lands on the input itself as aria-invalid. */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { DateField, stopAtRefusedDate } from "./date-field";
@@ -91,4 +92,29 @@ describe("DateField invalid", () => {
     rerender(field("2026-02-20"));
     expect(input).toHaveValue("20.02.2026");
   });
+});
+
+it("a caller whose onRefused is a new function in every render is told once, and does not draw without end", async () => {
+  const user = userEvent.setup();
+  const told: (string | null)[] = [];
+  let draws = 0;
+  function Page() {
+    const [why, setWhy] = useState<string | null>(null);
+    if (++draws > 200) throw new Error("draws without end");
+    return (
+      <>
+        <DateField locale="tr" aria-label="Gün" value="" onChange={() => {}} onRefused={(w) => (told.push(w), setWhy(w))} />
+        <p data-testid="page-why">{why}</p>
+      </>
+    );
+  }
+  render(
+    <I18nProvider initialLocale="tr">
+      <Page />
+    </I18nProvider>,
+  );
+  await user.type(screen.getByRole("textbox", { name: "Gün" }), "31.02.2026");
+  await user.tab();
+  expect(screen.getByTestId("page-why")).toHaveTextContent("Bu bir tarih değil");
+  expect(told.filter(Boolean)).toHaveLength(1);
 });

@@ -358,7 +358,7 @@ async def period_for(session: AsyncSession, info: TermInfo, room: Room, period_i
     if period.schedule_id != schedule.id:
         raise CalendarError(
             f"period {period.name} is not in the schedule of {room.display_name} ({schedule.name})",
-            message_tr=f"{period.name} ders saati {room.display_name} salonunun ders saatlerinde yok.",
+            message_tr=f"{period.name} ders saati {room.display_name} dersliğinin ders saatlerinde yok.",
             message_en=f"{period.name} is not one of {room.display_name}'s periods.",
         )
     if not period.bookable:

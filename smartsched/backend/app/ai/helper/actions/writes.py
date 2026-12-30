@@ -48,8 +48,8 @@ BOOKERS = ("book_single.create", "book_single.request")
 #: Turkish for the booking service's English-only refusals (the API keeps ``message`` in English)
 TR_BY_CODE = {
     "conflict": "Bu saat dolu.",
-    "room_not_found": "Salon bulunamadı.",
-    "room_not_bookable": "Bu salon rezervasyona kapalı.",
+    "room_not_found": "Derslik bulunamadı.",
+    "room_not_bookable": "Bu derslik rezervasyona kapalı.",
     "calendar": "Bu tarih için takvim tanımlı değil.",
     "holiday": "Bu gün tatil.",
     "no_week": "Bu tarih için ders haftası tanımlı değil.",
@@ -59,7 +59,7 @@ TR_BY_CODE = {
     "already_cancelled": "Bu rezervasyon zaten iptal edilmiş.",
     "max_active_bookings": "Etkin rezervasyon sınırınıza ulaştınız.",
     "not_found": "Kayıt bulunamadı.",
-    "book_single.create": "Bu salonda rezervasyon yetkiniz yok.",
+    "book_single.create": "Bu derslikte rezervasyon yetkiniz yok.",
     "range_min": "Bu tarih için henüz rezervasyon yapılamaz.",
     "range_max": "Bu tarih rezervasyon aralığının dışında.",
 }
@@ -265,7 +265,7 @@ def _booking_form(a: CreateBookingArgs, missing: list[str], room: Room | None) -
         fields=[
             s.FormField(
                 name="room",
-                label=cards.txt("Salon", "Room"),
+                label=cards.txt("Derslik", "Room"),
                 kind="room",
                 required=True,
                 value=str(room.id) if room else (a.room or None),
@@ -312,7 +312,7 @@ async def preview_create_booking(ctx: Ctx, a: CreateBookingArgs) -> Preview | s.
             raise ActionRefused(
                 404,
                 "room_not_found",
-                f"“{a.room}” adında bir salon bulunamadı.",
+                f"“{a.room}” adında bir derslik bulunamadı.",
                 f"No room called “{a.room}” was found.",
             )
         if len(rooms) > 1:
@@ -374,7 +374,7 @@ async def preview_create_booking(ctx: Ctx, a: CreateBookingArgs) -> Preview | s.
     unpublished = st["state"] == "unpublished"
     tr_when, en_when = _when(d, period)
     lines = [
-        line("Salon", "Room", room.display_name),
+        line("Derslik", "Room", room.display_name),
         line("Zaman", "When", tr_when, en_when),
         line("Kimin adına", "For", "Kendiniz", "Yourself"),
     ]
@@ -521,7 +521,7 @@ async def preview_cancel(ctx: Ctx, a: CancelArgs) -> Preview | s.CardBase:
         risk="R1",
         args={"booking_id": b.id},
         facts={"booking": b.id, "status": b.status, "date": b.date.isoformat(), "period": b.period_id},
-        lines=[line("Salon", "Room", room.display_name), line("Zaman", "When", tr_when, en_when)],
+        lines=[line("Derslik", "Room", room.display_name), line("Zaman", "When", tr_when, en_when)],
         button=cards.txt(f"İptal et: {room.display_name} · {tr_when}", f"Cancel: {room.display_name} · {en_when}"),
         title=cards.txt("Rezervasyonu iptal et", "Cancel the booking"),
         undoable=True,
@@ -546,7 +546,7 @@ async def execute_cancel(ctx: Ctx, a: CancelArgs, p: Preview) -> cf.Executed:
         undo_until=await _undo_until(ctx, d, period),
         follow_ups=[
             s.FollowUp(
-                label=cards.txt("Boş salon bul", "Find a free room"),
+                label=cards.txt("Boş derslik bul", "Find a free room"),
                 action="find_free_rooms",
                 args={"date": d.isoformat()},
             )
@@ -593,7 +593,7 @@ async def preview_withdraw(ctx: Ctx, a: RequestArgs) -> Preview | s.CardBase:
         risk="R1",
         args={"request_id": req.id},
         facts={"request": req.id, "status": req.status, "step": req.step},
-        lines=[line("Salon", "Room", name), line("Zaman", "When", tr_when, en_when)],
+        lines=[line("Derslik", "Room", name), line("Zaman", "When", tr_when, en_when)],
         button=cards.txt(f"Geri çek: {name} · {tr_when}", f"Withdraw: {name} · {en_when}"),
         title=cards.txt("Talebi geri çek", "Withdraw the request"),
         undoable=False,
@@ -722,7 +722,7 @@ async def preview_decide(ctx: Ctx, a: DecideArgs) -> Preview | s.CardBase:
     tr_when, en_when = _when(first.date, period) if first and period else ("—", "—")
     approve = a.decision == "approve"
     lines = [
-        line("Salon", "Room", room.display_name),
+        line("Derslik", "Room", room.display_name),
         line("Zaman", "When", tr_when, en_when),
         line("Talep eden", "Requested by", who),
         line("Karar", "Decision", "Onay" if approve else "Ret", "Approve" if approve else "Reject"),
@@ -832,7 +832,7 @@ async def preview_undo(ctx: Ctx, _a: NoArgs) -> Preview | s.CardBase:
         args={},
         facts={"invocation": inv.id, "event": inv.undo_event_id},
         lines=[
-            line("Salon", "Room", name),
+            line("Derslik", "Room", name),
             line("Zaman", "When", tr_when, en_when),
             line("Geri alma", "Undo", what_tr, what_en),
         ],

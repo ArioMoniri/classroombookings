@@ -74,7 +74,7 @@ it("an impossible date is said at its field and the filter is not applied with i
   const from = document.getElementById("au-from") as HTMLInputElement;
   await user.type(from, "31.02.2026");
   await user.click(screen.getByTestId("audit-apply"));
-  expect(document.getElementById("au-from-error")).toHaveTextContent("Geçersiz tarih. Tarihi düzeltin ya da silin; filtre bu tarihle uygulanmaz.");
+  expect(document.getElementById("au-from-error")).toHaveTextContent("Bu bir tarih değil. Örnek: 15.10.2026. Tarihi düzeltin ya da silin; filtre bu tarihle uygulanmaz.");
   expect(from).toHaveFocus();
   expect(from).toHaveAttribute("aria-describedby", "au-from-error");
   expect(state.queries.every((q) => !("from" in q))).toBe(true);

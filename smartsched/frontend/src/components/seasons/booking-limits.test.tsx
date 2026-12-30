@@ -57,6 +57,8 @@ describe("FL-R14-ADM-006 booking limits of a profile", () => {
     fireEvent.change(within(form).getByTestId("pf-limit-max_active_bookings-0"), { target: { value: "2" } });
     fireEvent.change(within(form).getByTestId("pf-limit-max_duration_minutes-0"), { target: { value: "120" } });
     expect(within(form).getByTestId("pf-limits-text")).toHaveTextContent("Bilgisayar laboratuvarı");
+    // the refused press ends its double-press lock in a task of its own (press-once.ts): no person is quicker
+    await act(() => new Promise((r) => setTimeout(r, 5)));
     await act(async () => { fireEvent.click(within(form).getByTestId("pf-save")); });
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(create.mock.calls[0]![0].booking_overlays).toEqual([{ scope: "tag:PC", effect: "refuse", max_active_bookings: 2, max_duration_minutes: 120 }]);

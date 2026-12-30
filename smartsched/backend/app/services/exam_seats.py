@@ -5,7 +5,8 @@ class list, the inspector and the run report must all name it, and say who chose
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import re
+from collections.abc import Callable, Iterable
 
 from app.models import ExamRequest
 
@@ -31,3 +32,17 @@ def sentence(seats: object, students: object, *, planner: bool) -> dict[str, str
         "en": f"Over the exam capacity: {seats} seats, {students} students"
         + ("; the planner chose the room" if planner else ""),
     }
+
+
+def reason_sentence(reason: str, room_name: Callable[[str], str] = str) -> dict[str, str] | None:
+    """The grid's seat flags (``services/grid.py``: "seats: A204 90 > 74", "capacity: 90 > 74") of an exam as a
+    sentence; ``room_name`` turns the room's code into the name people read. ``None``: another flag."""
+    m = re.fullmatch(r"seats: (.+) (\d+) > (\d+)", reason)
+    if m:
+        room, need, seats = room_name(m[1]), m[2], m[3]
+        return {
+            "tr": f"{room} dersliğinde bu saatteki sınavlar {need} öğrenci, sınav kapasitesi {seats} yer",
+            "en": f"The exams in {room} at this time have {need} students, for {seats} exam seats",
+        }
+    m = re.fullmatch(r"capacity: (\d+) > (\d+)", reason)
+    return sentence(m[2], m[1], planner=False) if m else None
