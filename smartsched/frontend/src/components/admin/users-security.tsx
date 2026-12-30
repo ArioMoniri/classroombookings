@@ -469,6 +469,7 @@ function linkError(e: unknown): LinkError {
 
 export function ResetLinkDialog({ user, onClose, onShowCode }: { user: SecurityUser | null; onClose: () => void; onShowCode?: (id: number) => void }) {
   const { t } = useI18n();
+  const { can } = usePermissions();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<LinkError | null>(null);
   const masked = user?.email ? maskIdentifier(user.email) : "";

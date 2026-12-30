@@ -1404,6 +1404,7 @@ export interface RoomCreateIn {
   code: string;
   display_name?: string | null;
   capacity?: number;
+  exam_capacity?: number;
   is_bookable?: boolean;
   /** the group the room will be filed into: "A Blok" also decides the block (#288) */
   room_group_id?: number;

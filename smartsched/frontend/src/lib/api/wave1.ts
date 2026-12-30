@@ -476,6 +476,8 @@ export const wave1 = {
     remove: (id: number, confirm = false) => send("DELETE", `/room-admin/features/${id}`, undefined, z.object({ deleted: z.number(), impact: Impact.nullish() }), { confirm: confirm || undefined }),
     impact: (id: number) => get(`/room-admin/features/${id}/impact`, Impact),
     adoptTags: () => send("POST", "/room-admin/features/adopt-tags", undefined, z.array(Feature)),
+    /** the names `template()` would add now */
+    templateNames: () => get("/room-admin/features/template", z.array(z.string())),
     template: () => send("POST", "/room-admin/features/template", undefined, z.array(Feature)),
     bulk: (file: File, dryRun: boolean, skipErrors: boolean) => {
       const fd = new FormData();

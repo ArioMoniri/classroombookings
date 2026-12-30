@@ -3,7 +3,7 @@
  * (#290), 44 px breadcrumb links on touch (#292). jsdom has no layout: class contracts, like loop-r2-laneF.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
@@ -22,6 +22,7 @@ vi.mock("@/components/bookings/use-is-phone", () => ({ useIsPhone: () => phone.v
 vi.mock("@/lib/api/crbs", async (orig) => ({ ...(await orig<typeof import("@/lib/api/crbs")>()), useAdminRooms: () => ({ data: data.rooms, isLoading: false }) }));
 vi.mock("@/lib/api/wave1", async (orig) => ({ ...(await orig<typeof import("@/lib/api/wave1")>()), useFeatures: () => ({ data: data.features, isLoading: false, isError: false }) }));
 
+import { wave1 } from "@/lib/api/wave1";
 import { FeaturesTab } from "./features-admin";
 import { IconPicker, ICONS } from "./icons";
 import { GROUP_KEYS } from "./roles-admin";
@@ -84,5 +85,19 @@ describe("breadcrumb on touch (#292, M-02)", () => {
       expect(nav).toHaveClass("pointer-coarse:-my-3");
       for (const a of nav.querySelectorAll("a")) expect(a).toHaveClass("pointer-coarse:min-h-11");
     }
+  });
+});
+
+describe("set-up friction (#291)", () => {
+  it("the starter catalogue names what it adds and asks first", async () => {
+    vi.spyOn(wave1.features, "templateNames").mockResolvedValue(["Akıllı tahta", "Mikrofon"]);
+    const add = vi.spyOn(wave1.features, "template").mockResolvedValue([]);
+    wrap(<FeaturesTab />);
+    fireEvent.click(screen.getByTestId("features-starter"));
+    const ask = await screen.findByRole("alertdialog");
+    expect(ask).toHaveTextContent("2 hazır özellik eklenir: Akıllı tahta, Mikrofon.");
+    expect(add).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Ekle" }));
+    await waitFor(() => expect(add).toHaveBeenCalledOnce());
   });
 });

@@ -59,3 +59,12 @@ def test_a_missing_channel_field_has_a_word_for_people() -> None:
         names |= set(needs) | set(config.ChannelConfig(kind="sms", options={"provider": provider}).credential_gaps())
     assert {"bot_token", "webhook_secret", "bot_username"} <= names  # the finding (#290)
     assert names <= set(MISSING_TR) and names <= set(MISSING_EN)
+
+
+async def test_the_starter_catalogue_says_what_it_would_add(env) -> None:  # type: ignore[no-untyped-def]  # noqa: F811
+    c, h = env.client, env.admin
+    url = f"{API}/room-admin/features/template"
+    names = (await c.get(url, headers=h)).json()
+    assert "Projeksiyon" in names and len(names) > 5
+    assert [f["name"] for f in (await c.post(url, headers=h)).json()] == names
+    assert (await c.get(url, headers=h)).json() == []

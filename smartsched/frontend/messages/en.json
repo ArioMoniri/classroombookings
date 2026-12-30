@@ -1671,7 +1671,14 @@
       "resetExpires": "Valid until {when}.",
       "resetWhere": "They enter it on the sign-in page under “Forgot your password?”.",
       "advanced": "Advanced",
-      "advancedHint": "User name, display name, extension, local password and account status"
+      "advancedHint": "User name, display name, extension, local password and account status",
+      "disable": "Disable",
+      "enable": "Enable",
+      "disableTitle": "Disable {name}?",
+      "disableBody": "The person cannot sign in. Their bookings and records stay; you can enable the account again at any time.",
+      "disabledDone": "{name} is disabled",
+      "enabledDone": "{name} is enabled",
+      "noWayIn": "You entered no password and this form sends no invitation: the person cannot sign in with a password until you set one or invite them."
     },
     "import": {
       "headerHint": "The first line may name the columns (email, full_name, role, password…) in any order.", "word": {"forbidden": "not allowed", "invalid": "invalid", "email_exists": "e-mail exists", "password_empty": "without password", "username_empty": "no username", "username_exists": "username exists", "success": "created"}, "summaryLine": "{total, plural, one {# row} other {# rows}}: {parts}", "forbiddenHint": "{n} rows asked for a role with permissions you do not hold; they were not created.",
@@ -3197,7 +3204,9 @@
       "cannotDecide": "This account cannot decide (it lacks the approvals permission).",
       "editApprover": "Approves for: {name}",
       "subtitle": "Which rooms' requests go to approval, and who approves them.",
-      "noneAll": "No approval rules; every request goes to approval first right now (Booking approval: Every request first)."
+      "noneAll": "No approval rules; every request goes to approval first right now (Booking approval: Every request first).",
+      "ignored": "Every request goes to approval first at the moment; the rules below only decide who approves, not what needs approval.",
+      "modeLink": "Change booking approval"
     },
     "scope": {
       "title": "Approves for",
@@ -3288,7 +3297,10 @@
       "bulkApplied": "{n, plural, one {# value applied} other {# values applied}}",
       "line": "Line",
       "problem": "Problem",
-      "valuesRoomEdit": "Features of {name}"
+      "valuesRoomEdit": "Features of {name}",
+      "starterTitle": "Add the starter catalogue?",
+      "starterBody": "{n} ready-made features are added: {names}. You can delete the ones you do not need afterwards.",
+      "starterAdd": "Add"
     },
     "audit": {
       "act": {"invigilation_reassign": "Invigilation duty reassigned", "invigilation_add_duty": "Invigilation duty added", "studio_rules_copy": "Rules copied", "studio_proposals_accept": "Rule proposal accepted", "studio_precheck_fix": "Pre-check fix applied", "studio_meetings_revert": "Meeting requests reverted", "studio_meetings_bulk": "Meeting requests changed in bulk", "studio_draft": "Studio draft changed", "settings_update": "Setting changed", "term_relaxation": "Term relaxation policy changed", "program_commit": "Programme draft committed", "preset_apply": "Preset applied", "constraint_waive": "Rule waived", "conflict_resolve": "Booking conflict resolved", "conflict_detect": "Booking conflicts scanned", "run_hard_score": "Run hard-rule score recomputed", "room_features": "Room features changed", "webhook_disabled": "Webhook disabled", "webhook_secret": "Webhook secret renewed", "approver_update": "Approver scope changed", "user_instructor_link": "User linked to an instructor record", "user_reset_code": "Password reset code issued", "user_invite_accepted": "Invite accepted", "user_invite_revoked": "Invite revoked", "user_invite_renewed": "Invite renewed", "user_invited": "User invited", "auth_identity_unbound": "Microsoft account unbound", "auth_identity_bound": "Microsoft account bound", "auth_self_signup": "User self-signed up with Microsoft", "auth_login_refused": "Sign-in refused", "auth_login": "User signed in", "sso_demotion_blocked": "Administrator demotion blocked", "sso_role_change": "Role changed by the Microsoft mapping", "sso_mapping_skipped": "Role mapping not applied", "sso_mapping_delete": "Role mapping deleted", "sso_mapping_create": "Role mapping added", "sso_config": "Microsoft sign-in settings changed", "calendar_sync": "Calendar sync setting changed", "public_settings": "Public schedule settings changed", "policy_exam_period": "Exam-period booking rule changed", "channel_unlink": "Notification channel unlinked", "channel_link": "Notification channel linked", "channels_target_delete": "Department notification target deleted", "channels_target": "Department notification target changed", "channels_bridge_logout": "WhatsApp bridge signed out", "channels_bridge_connect": "WhatsApp bridge connected", "channels_vapid": "Browser push keys renewed", "channels_telegram": "Telegram channel set up", "channels_signoff": "Notification channel KVKK sign-off recorded", "channels_config": "Notification channel settings changed", "ai_key": "AI API key changed", "ai_policy": "AI policy changed", "kvkk_ai_default": "AI personal-data default changed", "kvkk_retention": "Retention period changed", "kvkk_notice_delete": "Privacy notice deleted", "kvkk_notice_publish": "Privacy notice published", "kvkk_notice_update": "Privacy notice changed", "kvkk_notice_create": "Privacy notice added", "kvkk_notice_ack": "Privacy notice acknowledged", "kvkk_consent_withdraw": "Consent withdrawn", "kvkk_consent_grant": "Consent given", "kvkk_erase": "Personal data erased", "kvkk_dsr_download": "Personal-data export downloaded", "kvkk_dsr_complete": "Personal-data request completed", "kvkk_dsr_refuse": "Personal-data request refused", "helper_create_booking": "Booked with the helper", "helper_cancel_my_booking": "Booking cancelled with the helper", "helper_withdraw_my_request": "Request withdrawn with the helper", "helper_decide_approval": "Request decided with the helper", "helper_undo": "Undone with the helper", "helper_note": "Note saved", "helper_note_undo": "Note removed", "helper_rejected": "Confirmation refused", "helper_rejected_why": "Confirmation refused ({why})", "helper_threads_deleted": "Chat history deleted"}, "title": "Audit log",
@@ -3644,7 +3656,9 @@
         "noDeliveries": "No deliveries yet.",
         "deleteTitle": "Delete {url}?",
         "deleteBody": "Pending deliveries are deleted too. This cannot be undone.",
-        "deleted": "Webhook deleted."
+        "deleted": "Webhook deleted.",
+        "rotateTitle": "Renew the secret of {url}?",
+        "rotateBody": "The old secret stops working at once. The receiving system cannot verify messages until it has the new one."
       }
     }
   },
@@ -6167,7 +6181,8 @@
     "tabCount": "{label} {n}",
     "tabCountName": "{label}, {n} integrations",
     "screen": {
-      "ai": "AI"
+      "ai": "AI",
+      "settings": "Settings"
     },
     "retry": "Try again",
     "refresh": "Refresh status"
@@ -6437,7 +6452,7 @@
     "dns": {"title": "From-domain: {domain}", "run": "Check the records", "rerun": "Check again", "lead": "Without these records mail may land in spam. This step warns but never blocks.", "ok": "Right", "warn": "Warning", "error": "Missing", "unknown": "Not readable", "record": "Record", "fix": "To do"},
     "test": {"to": "Send the test to", "send": "Send a test message", "sent": "Sent: the server accepted the message ({ms} ms).", "failed": "Not sent", "unsent": "Save the server and the from-address first.", "transcript": "SMTP conversation (secrets are never shown)", "arrived": "Did the test message reach your inbox?", "yes": "Yes, it arrived", "no": "No / in spam", "tips": "Check the spam folder; fix the SPF, DKIM and DMARC rows of the Domain step; make sure the account may send as the from-address.", "thanks": "Great: notifications will reach your users."},
     "enable": {"summary": "Sends as {from} through {host}.", "ready": "E-mail sending is ready.", "notReady": "Nothing is sent until the server and the from-address are saved.", "unsent": "{n} notifications are waiting to be sent (last 7 days).", "onlyNew": "Send new ones only", "sendWaiting": "Send the waiting ones too", "queued": "{n} notifications queued"},
-    "tpl": {"title": "E-mail templates", "lead": "Every message goes out in the same theme, in Turkish and English. You can change the subject and the opening text for your organisation.", "list": "Messages", "wired": "Sending", "template": "Test only", "templateHint": "This message is not sent automatically yet; you can preview it and send a test.", "changed": "Changed", "audience": "To: {who}", "language": "Language", "width": "Preview width", "desktop": "Desktop", "phone": "Phone", "preview": "Preview", "previewTitle": "Preview of {kind}", "subject": "Subject", "intro": "Opening text", "shipped": "Default: {text}", "fields": "Available fields: {list}", "save": "Save", "reset": "Restore default", "saved": "Template saved", "testTo": "Test address", "testSend": "Send test", "testSent": "Test sent to {to}", "text": "Plain text", "choose": "Choose a message to preview."},
+    "tpl": {"title": "E-mail templates", "lead": "Every message goes out in the same theme, in Turkish and English. You can change the subject and the opening text for your organisation.", "list": "Messages", "wired": "On", "template": "Test only", "templateHint": "This message is not sent automatically yet; you can preview it and send a test.", "changed": "Changed", "audience": "To: {who}", "language": "Language", "width": "Preview width", "desktop": "Desktop", "phone": "Phone", "preview": "Preview", "previewTitle": "Preview of {kind}", "subject": "Subject", "intro": "Opening text", "shipped": "Default: {text}", "fields": "Available fields: {list}", "save": "Save", "reset": "Restore default", "saved": "Template saved", "testTo": "Test address", "testSend": "Send test", "testSent": "Test sent to {to}", "text": "Plain text", "choose": "Choose a message to preview."},
     "outbox": {"requeued": "{n} notifications queued again"}
   },
   "calendarExport": {

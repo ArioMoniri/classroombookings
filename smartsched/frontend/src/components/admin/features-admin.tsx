@@ -62,6 +62,7 @@ export function FeaturesTab() {
   const [editing, setEditing] = useState<Feature | "new" | null>(null);
   const [deleting, setDeleting] = useState<Feature | null>(null);
   const [bulk, setBulk] = useState(false);
+  const [starterNames, setStarterNames] = useState<string[] | null>(null);
   const [busy, setBusy] = useState<"adopt" | "template" | null>(null);
   const list = features.data ?? [];
 
@@ -78,6 +79,20 @@ export function FeaturesTab() {
     }
   };
 
+  /** #291: the starter catalogue is named before it is added */
+  const askStarter = async () => {
+    setBusy("template");
+    try {
+      const names = await wave1.features.templateNames();
+      if (names.length) setStarterNames(names);
+      else toast.success(t("wave1.features.nothingNew"));
+    } catch (e) {
+      toast.error(errorText(wave1Error(e), locale));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6" data-testid="features-tab">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -87,7 +102,7 @@ export function FeaturesTab() {
             <BusyLabel busy={busy === "adopt"} label={t("busy.working")} icon={<Tags aria-hidden />}>
             {t("wave1.features.adopt")}</BusyLabel>
           </Button>
-          <Button variant="outline" onClick={() => void starter("template")} disabled={!!busy} data-testid="features-starter" busy={busy === "template"}>
+          <Button variant="outline" onClick={() => void askStarter()} disabled={!!busy} data-testid="features-starter" busy={busy === "template"}>
             <BusyLabel busy={busy === "template"} label={t("busy.working")} icon={<ListPlus aria-hidden />}>
             {t("wave1.features.starter")}</BusyLabel>
           </Button>
@@ -190,6 +205,15 @@ export function FeaturesTab() {
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="sm:max-w-lg">{editing !== null ? <FeatureForm key={editing === "new" ? "new" : editing.id} feature={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}</DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={starterNames !== null}
+        onOpenChange={(o) => !o && setStarterNames(null)}
+        title={t("wave1.features.starterTitle")}
+        description={t("wave1.features.starterBody", { n: starterNames?.length ?? 0, names: (starterNames ?? []).join(", ") })}
+        confirmLabel={t("wave1.features.starterAdd")}
+        busy={busy === "template"}
+        onConfirm={() => void starter("template").then(() => setStarterNames(null))}
+      />
       <DeleteFeature feature={deleting} onClose={() => setDeleting(null)} />
       <Dialog open={bulk} onOpenChange={setBulk}>
         <DialogContent className="sm:max-w-2xl">{bulk ? <BulkDialog features={list} rooms={rooms.data ?? []} onClose={() => setBulk(false)} /> : null}</DialogContent>

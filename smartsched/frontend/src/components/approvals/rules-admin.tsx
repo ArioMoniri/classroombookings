@@ -7,6 +7,7 @@
  * the user form, "Approves for").
  */
 import { Pencil, Plus, Stamp, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -52,6 +53,15 @@ export function ApprovalRulesAdmin() {
           </Button>
         }
       />
+      {/* #291: with "every request first" the rules say only who approves; the switch is one link away */}
+      {org.data?.approval_mode === "all" && (rules.data ?? []).length ? (
+        <Alert tone="info" testId="rules-mode-all">
+          {t("wave1.rules.ignored")}{" "}
+          <Link href="/admin/settings#approval-mode" className="font-medium text-tint-text underline-offset-2 hover:underline">
+            {t("wave1.rules.modeLink")}
+          </Link>
+        </Alert>
+      ) : null}
       <Card variant="glass" className="py-0">
         {rules.isLoading ? (
           <Loading className="px-4" />
