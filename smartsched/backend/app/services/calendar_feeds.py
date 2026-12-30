@@ -42,7 +42,7 @@ from app.models.base import utcnow
 from app.models.booking import BOOKED, CANCELLED, PENDING
 from app.models.catalog import Room
 from app.services import bookings as booking_svc
-from app.services import settings_service
+from app.services import settings_service, slot_labels
 from app.services.bookings_collation import tr_sort_key
 from app.services.bookings_export import IcsEvent, render_calendar
 from app.services.bookings_perms import Access
@@ -272,6 +272,7 @@ class EventView:
     description: str | None
     status: str  # CONFIRMED | TENTATIVE | CANCELLED
     fingerprint: str  # of the full content (independent of the viewer)
+    slot: str = ""  # how the period is named (app.services.slot_labels); "" = by its time only
 
 
 def _display(u: User | None) -> str | None:
@@ -294,6 +295,16 @@ class _Cache:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self._rows: dict[tuple[type, int], Any] = {}
+        self._slots: tuple[slot_labels.SlotNames, str] | None = None
+
+    async def slot(self, period: BookingPeriod) -> str:
+        """The period's name as the administrator wants slots named, in the organisation's language (a feed has
+        many readers)."""
+        if self._slots is None:
+            lang = str(await get_value(self.session, "org", "default_language") or "tr")
+            self._slots = (await slot_labels.load(self.session), lang)
+        names, lang = self._slots
+        return names.name(period, lang)
 
     async def get(self, model: type, key: int | None) -> Any:
         if key is None:
@@ -337,17 +348,19 @@ async def event_view(cache: _Cache, access: Access | None, b: Booking) -> EventV
         lines.append(_display(user) or "")
     if dep is not None:
         lines.append(dep.name)
+    slot = await cache.slot(period)
     return EventView(
         booking=b,
         room=room,
         period=period,
         start=start,
         end=end,
-        summary=f"{room.display_name} – {period.name}",
+        summary=f"{room.display_name} – {slot}" if slot else room.display_name,
         location=room.display_name,
         description="\n".join(x for x in lines if x) or None,
         status=status,
         fingerprint=fingerprint,
+        slot=slot,
     )
 
 
@@ -385,11 +398,12 @@ def merge_blocks(views: list[EventView]) -> list[EventView]:
                 period=first.period,
                 start=first.start,
                 end=final.end,
-                summary=f"{first.room.display_name} – {first.period.name}–{final.period.name}",
+                summary=f"{first.room.display_name} – {first.slot}–{final.slot}" if first.slot else first.summary,
                 location=first.location,
                 description="\n".join(notes) or None,
                 status=first.status,
                 fingerprint=hashlib.sha256("|".join(x.fingerprint for x in block).encode()).hexdigest(),
+                slot=first.slot,
             )
         )
     return sorted(out, key=lambda x: (x.start, x.booking.id))

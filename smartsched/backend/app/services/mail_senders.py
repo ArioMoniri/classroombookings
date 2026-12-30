@@ -59,7 +59,7 @@ from app.models import (
 )
 from app.models.booking import BOOKED
 from app.models.catalog import Room
-from app.services import audit, bookings_i18n
+from app.services import audit, bookings_i18n, slot_labels
 from app.services import bookings_events as legacy
 from app.services import events as domain
 from app.services.bookings_settings import get_user_value, get_value, set_user_value
@@ -265,7 +265,7 @@ async def series_created(session: AsyncSession, payload: dict[str, Any]) -> None
     lang = await _lang(session, owner)
     first = min(rows, key=lambda b: (b.date, b.start_period))
     weekday = bookings_i18n.format_pattern(first.date, "EEEE", lang)
-    pname = period.name if period else ""
+    pname = (await slot_labels.load(session)).name(period, lang) or (f"{period.time_start:%H:%M}" if period else "")
     pattern = f"her {weekday} {pname}" if lang == "tr" else f"every {weekday} {pname}"
     await send(
         session,

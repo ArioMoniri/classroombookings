@@ -24,7 +24,7 @@ from app.models import Booking, BookingPeriod, NotificationOutbox, User
 from app.models.base import utcnow
 from app.models.catalog import Room
 from app.services import bookings_events as events
-from app.services import bookings_i18n
+from app.services import bookings_i18n, slot_labels
 from app.services.bookings_settings import get_group, get_value
 
 log = logging.getLogger(__name__)
@@ -194,12 +194,13 @@ def _who(u: User | None) -> str:
 
 
 async def _describe(session: AsyncSession, b: Booking, fmt: bookings_i18n.Formatter) -> str:
-    """``A 101, Salı 17 Şubat 2026 P1 08:30-09:10`` with the organisation's date and time patterns."""
+    """``A 101, Salı 17 Şubat 2026 P1 08:30-09:10`` with the organisation's date and time patterns and its way of
+    naming a slot (:mod:`app.services.slot_labels`)."""
     room = await session.get(Room, b.room_id)
     period = await session.get(BookingPeriod, b.period_id)
     times = f"{fmt.time(period.time_start)}-{fmt.time(period.time_end)}" if period else ""
-    pname = period.name if period else ""
-    return f"{room.display_name if room else b.room_id}, {fmt.long(b.date)} {pname} {times}".strip()
+    pname = (await slot_labels.load(session)).name(period, fmt.language)
+    return " ".join(x for x in (f"{room.display_name if room else b.room_id}, {fmt.long(b.date)}", pname, times) if x)
 
 
 async def _language(session: AsyncSession, user: User | None) -> str:
@@ -272,7 +273,8 @@ async def _on_created(session: AsyncSession, payload: dict[str, Any], *, to_owne
             if len(rows) == 1:
                 period = await session.get(BookingPeriod, first.period_id)
                 when = bookings_i18n.format_pattern(first.date, "EEE d MMM", lang)
-                slot = f"{room_name}, {when} {period.name if period else ''}".strip()
+                slot_name = (await slot_labels.load(session)).name(period, lang)
+                slot = f"{room_name}, {when} {slot_name or (f'{period.time_start:%H:%M}' if period else '')}".strip()
                 subject = await T(session, lang, "booking_created_for_you.subject", what=slot)
             else:
                 subject = await T(

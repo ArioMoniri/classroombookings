@@ -8,11 +8,16 @@ import { Check } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { DESKTOP_VIEWS, PHONE_VIEWS } from "@/components/bookings/slot-display";
+import { DENSITIES, useSlotOverride, type SlotOverride } from "@/components/bookings/slot-override";
+import { useIsPhone } from "@/components/bookings/use-is-phone";
+import { useOrgSlotDisplay } from "@/components/bookings/use-slot-display";
 import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ACCENTS, useAccentPreference, type Accent } from "@/components/shell/appearance";
 import { AppearancePreferencesControl } from "@/components/ui/appearance-preferences";
+import { NativeSelect } from "@/components/ui/native-select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useMeFull } from "@/lib/api/shell-extra";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -96,6 +101,7 @@ function AppearanceCard() {
           <SettingsRow label={t("glass.settings.density")} hint={t("glass.settings.densityHint")}>
             <SegmentedControl size="sm" aria-label={t("glass.settings.density")} value={density} onValueChange={(v) => setDensity(v === "compact" ? "compact" : "comfortable")} options={[{ value: "comfortable", label: t("glass.settings.comfortable") }, { value: "compact", label: t("glass.settings.compact") }]} />
           </SettingsRow>
+          <OwnSlotRows userId={me.data?.id} />
         </CardContent>
       </Card>
       <Card id="accessibility" className="scroll-mt-16">
@@ -108,6 +114,37 @@ function AppearanceCard() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** The booking pages' row height and opening view, over the organisation's own (slot-display.md §3); the opening view
+ *  is the one for this kind of screen. Absent when the administrator keeps one look for everyone. */
+function OwnSlotRows({ userId }: { userId: number | undefined }) {
+  const { t } = useI18n();
+  const org = useOrgSlotDisplay();
+  const phone = useIsPhone();
+  const { own, setOwn } = useSlotOverride(userId);
+  if (!userId || !org.ready || !org.display.user_override) return null;
+  const views = phone ? PHONE_VIEWS : DESKTOP_VIEWS;
+  return (
+    <>
+      <SettingsRow label={t("slotDisplay.own.density")} htmlFor="own-slot-density">
+        <NativeSelect id="own-slot-density" value={own.density ?? ""} onChange={(e) => setOwn({ density: (e.target.value || undefined) as SlotOverride["density"] })}>
+          <option value="">{t("slotDisplay.defaultView.org")}</option>
+          {DENSITIES.map((d) => <option key={d} value={d}>{t(`slotDisplay.density.${d}`)}</option>)}
+        </NativeSelect>
+      </SettingsRow>
+      <SettingsRow label={t("slotDisplay.own.view")} htmlFor="own-slot-view">
+        <NativeSelect
+          id="own-slot-view"
+          value={(phone ? own.phone : own.desktop) ?? ""}
+          onChange={(e) => setOwn(phone ? { phone: (e.target.value || undefined) as SlotOverride["phone"] } : { desktop: (e.target.value || undefined) as SlotOverride["desktop"] })}
+        >
+          <option value="">{t("slotDisplay.defaultView.org")}</option>
+          {views.map((v) => <option key={v} value={v}>{t(`slotDisplay.view.${v}`)}</option>)}
+        </NativeSelect>
+      </SettingsRow>
+    </>
   );
 }
 
