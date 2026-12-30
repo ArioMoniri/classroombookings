@@ -319,6 +319,30 @@ class BookingSeries(_Audit, Base):
     legacy_crbs_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
 
 
+class BookingWait(Base):
+    """One person waiting for one full slot (W3E-23, ``app.services.booking_waits``): ``room_id``, or any room that
+    fits ``headcount`` / ``features`` / ``buildings`` when it is NULL. The line is the ``id`` order. ``offer_until``
+    (local wall time, like ``Booking.held_until``) is set while an offer runs."""
+
+    __tablename__ = "booking_waits"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    term_id: Mapped[int] = mapped_column(ForeignKey("terms.id", ondelete="CASCADE"))
+    room_id: Mapped[int | None] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=True)
+    date: Mapped[date_] = mapped_column(Date, index=True)
+    start_period: Mapped[int] = mapped_column(Integer)
+    end_period: Mapped[int] = mapped_column(Integer)
+    headcount: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    #: the search's feature filters (``{"field", "op", "value"}``) and building codes
+    features: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
+    buildings: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    offered_room_id: Mapped[int | None] = mapped_column(ForeignKey("rooms.id", ondelete="SET NULL"), nullable=True)
+    offered_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    offer_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class MultiBooking(Base):
     """A selection of many grid slots that is turned into bookings in one go (CRBS ``multi_bookings``)."""
 

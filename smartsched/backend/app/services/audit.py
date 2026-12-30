@@ -57,6 +57,7 @@ from app.models.catalog import Room
 
 CTX_KEY = "audit_ctx"
 PENDING_KEY = "audit_pending"
+EXPLICIT_CREATE = "audit_explicit_create"  # instance flag set by recorded_by_service
 REDACTED = "***"
 #: field names whose values are never written (any table)
 SECRET_FIELDS = frozenset({"password", "password_hash", "calendar_token", "token", "token_hash", "api_key", "secret"})
@@ -270,6 +271,12 @@ def _clean(obj: Any, data: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def recorded_by_service(obj: Any) -> None:
+    """The service writes the create row of ``obj`` itself (``program.create``): the flush hook adds no second one.
+    Later edits and the delete of the row are tracked as before."""
+    inspect(obj).info[EXPLICIT_CREATE] = True
+
+
 def _skip(obj: Any) -> bool:
     # per-user preference rows (``user.{id}.*``: recent searches, changelog seen) are not administration
     return isinstance(obj, Setting) and str(obj.key or "").startswith("user.")
@@ -306,7 +313,7 @@ def _before_flush(session: Session, flush_context: Any, instances: Any) -> None:
         PENDING_KEY, []
     )
     for obj in list(session.new):
-        if type(obj) in TRACKED and not _skip(obj):
+        if type(obj) in TRACKED and not _skip(obj) and not inspect(obj).info.pop(EXPLICIT_CREATE, False):
             pending.append(("create", obj, None, None))
     for obj in list(session.dirty):
         spec = TRACKED.get(type(obj))

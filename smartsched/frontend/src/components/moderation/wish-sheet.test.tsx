@@ -327,3 +327,44 @@ describe("a refused duplicate wish (FLT R5 #118 / #115)", () => {
     expect(sameSentence("Bu tercih zaten gönderildi.", "Bu tercih zaten gönderildi; 2 ders için.", "tr")).toBe(false);
   });
 });
+
+describe("joint classes (P19-T2)", () => {
+  beforeEach(() => {
+    state.reply = (b) => created(b as { request_ids: number[] });
+    state.preview = previewOf;
+    state.rooms = () => ({ count: 2, items: [{ id: 1, code: "A101", name: "A 101", capacity: 90, building: "A", tags: [] }, { id: 2, code: "A204", name: "A 204", capacity: 156, building: "A", tags: [] }] });
+  });
+  const show = (joint: Matching["joint"], initial = [590]) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <I18nProvider initialLocale="tr">
+          <WishSheet open onOpenChange={() => undefined} classes={[{ ...classes[0]!, joint }, classes[1]!]} initial={initial} />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+  };
+
+  it("says which rooms seat all groups together", async () => {
+    show({ labels: ["PTL 102 §1", "HEM 104"], students: 140, complete: true });
+    const rows = await screen.findAllByTestId("wish-room");
+    expect(screen.getByTestId("wish-joint")).toHaveTextContent("Ortak ders (PTL 102 §1 + HEM 104): bütün gruplar birlikte 140 öğrenci.");
+    expect(within(rows[0]!).getByTestId("wish-room-fit")).toHaveTextContent("hepsi sığmaz");
+    expect(within(rows[1]!).getByTestId("wish-room-fit")).toHaveTextContent("hepsi sığar");
+  });
+
+  it("does not promise a fit while a group's number is missing", async () => {
+    show({ labels: ["PTL 102 §1"], students: 140, complete: false });
+    const rows = await screen.findAllByTestId("wish-room");
+    expect(screen.getByTestId("wish-joint")).toHaveTextContent("en az 140 öğrenci");
+    expect(within(rows[0]!).getByTestId("wish-room-fit")).toHaveTextContent("hepsi sığmaz");
+    expect(within(rows[1]!).queryByTestId("wish-room-fit")).toBeNull();
+  });
+
+  it("shows nothing new for an ordinary class", async () => {
+    show(null);
+    await screen.findAllByTestId("wish-room");
+    expect(screen.queryByTestId("wish-joint")).toBeNull();
+    expect(screen.queryByTestId("wish-room-fit")).toBeNull();
+  });
+});

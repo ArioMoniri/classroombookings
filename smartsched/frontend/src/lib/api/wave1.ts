@@ -45,6 +45,9 @@ export type FeatureKind = (typeof FEATURE_KINDS)[number];
 export const FEATURE_CATEGORIES = ["av", "seating", "accessibility", "lab", "other"] as const;
 export type FeatureCategory = (typeof FEATURE_CATEGORIES)[number];
 
+/** What a class can ask of its room (`requested_tags`): a catalogue feature with a solver tag, or one option of it. */
+export const RoomNeed = z.object({ tag: z.string(), label: z.string(), category: z.string().nullish(), rooms: z.number() });
+export type RoomNeed = z.infer<typeof RoomNeed>;
 export const Feature = z.object({
   id: z.number(),
   name: z.string(),
@@ -210,6 +213,35 @@ export interface FindQuery {
   /** W3E-15: name the caller's usual rooms in the answer */
   usual?: boolean;
 }
+
+/* ----------------------------------------------------------------------- W3E-23 waiting list of full slots */
+
+/** `POST /bookings/waits`: a full slot; without `room_id` any room that fits the search. */
+export interface WaitIn {
+  date: string;
+  start_period: number;
+  end_period: number;
+  term_id?: number | null;
+  room_id?: number | null;
+  headcount?: number;
+  features?: FeatureFilter[];
+  buildings?: string[];
+}
+
+export const Wait = z.object({
+  id: z.number(),
+  date: z.string(),
+  start_period: z.number(),
+  end_period: z.number(),
+  time_start: z.string(),
+  time_end: z.string(),
+  room_id: z.number().nullish(),
+  room_name: z.string().nullish(),
+  headcount: z.number().default(0),
+  /** a free room to take until `until` (local time); it is not held for the person */
+  offer: z.object({ room_id: z.number(), room_name: z.string().nullish(), until: z.string(), action: z.string().nullish() }).nullish(),
+});
+export type Wait = z.infer<typeof Wait>;
 
 /* ------------------------------------------------------------------------------------- P1 approvals */
 
@@ -436,6 +468,7 @@ export const wave1 = {
   features: {
     list: () => get("/room-admin/features", z.array(Feature)),
     facets: () => get("/rooms/facets", z.array(Feature)),
+    needs: () => get("/rooms/needs", z.array(RoomNeed)),
     create: (body: FeatureIn) => send("POST", "/room-admin/features", body, Feature),
     update: (id: number, body: FeatureIn, confirm = false) => send("PUT", `/room-admin/features/${id}`, body, Feature, { confirm: confirm || undefined }),
     remove: (id: number, confirm = false) => send("DELETE", `/room-admin/features/${id}`, undefined, z.object({ deleted: z.number(), impact: Impact.nullish() }), { confirm: confirm || undefined }),
@@ -453,6 +486,12 @@ export const wave1 = {
   find: {
     search: (body: FindQuery) => send("POST", "/rooms/find", body, FindResponse),
     recent: () => get("/rooms/find/recent", z.array(z.record(z.string(), z.unknown()))),
+  },
+  waits: {
+    mine: () => get("/bookings/waits", z.array(Wait)),
+    join: (body: WaitIn) => send("POST", "/bookings/waits", body, Wait),
+    leave: (id: number) => send("DELETE", `/bookings/waits/${id}`),
+    take: (id: number, confirmUnpublished = false) => send("POST", `/bookings/waits/${id}/take`, { confirm_unpublished: confirmUnpublished }, z.object({ status: z.string(), booking_ids: z.array(z.number()) })),
   },
   approvals: {
     check: (roomId: number, termId?: number) => get(`/approvals/rooms/${roomId}/check`, RuleCheck, { term_id: termId }),
@@ -493,6 +532,7 @@ export const wave1 = {
 export const w1Keys = {
   features: ["w1", "features"] as const,
   facets: ["w1", "facets"] as const,
+  needs: ["w1", "features", "needs"] as const,
   roomFeatures: (id: number) => ["w1", "room-features", id] as const,
   recent: ["w1", "find-recent"] as const,
   inbox: (status: string) => ["w1", "approvals", "inbox", status] as const,
@@ -502,6 +542,7 @@ export const w1Keys = {
   rules: ["w1", "approval-rules"] as const,
   approvers: ["w1", "approvers"] as const,
   notifications: ["w1", "notifications"] as const,
+  waits: ["w1", "waits"] as const,
   audit: (f: AuditFilters) => ["w1", "audit", f] as const,
 };
 
@@ -511,12 +552,15 @@ export const FEATURE_KEYS: QueryKey[] = [["w1", "features"], w1Keys.facets, ["w1
 
 export const useFeatures = (enabled = true) => useQuery({ queryKey: w1Keys.features, queryFn: wave1.features.list, enabled, retry: false });
 export const useFacets = (enabled = true) => useQuery({ queryKey: w1Keys.facets, queryFn: wave1.features.facets, enabled, retry: false, staleTime: 60_000 });
+export const useRoomNeeds = (enabled = true) => useQuery({ queryKey: w1Keys.needs, queryFn: wave1.features.needs, enabled, retry: false, staleTime: 60_000 });
 export const useRoomFeatures = (roomId: number | null) =>
   useQuery({ queryKey: w1Keys.roomFeatures(roomId ?? 0), queryFn: () => wave1.features.roomValues(roomId ?? 0), enabled: roomId !== null, retry: false });
 export const useRecentSearches = (enabled = true) => useQuery({ queryKey: w1Keys.recent, queryFn: wave1.find.recent, enabled, retry: false, staleTime: 30_000 });
 export const useApprovalInbox = (status: "open" | "decided" | "all", enabled = true) =>
   useQuery({ queryKey: w1Keys.inbox(status), queryFn: () => wave1.approvals.inbox(status), enabled, retry: false, refetchInterval: 60_000 });
 export const useMyRequests = (enabled = true) => useQuery({ queryKey: w1Keys.mine, queryFn: wave1.approvals.mine, enabled, retry: false });
+/** W3E-23: the caller's own waits, running offers first */
+export const useMyWaits = (enabled = true) => useQuery({ queryKey: w1Keys.waits, queryFn: wave1.waits.mine, enabled, retry: false });
 export const useApprovalRequest = (id: number | null) => useQuery({ queryKey: w1Keys.request(id ?? 0), queryFn: () => wave1.approvals.get(id ?? 0), enabled: id !== null, retry: false });
 export const useRoomApprovalCheck = (roomId: number | null, termId?: number) =>
   useQuery({ queryKey: w1Keys.check(roomId ?? 0, termId), queryFn: () => wave1.approvals.check(roomId ?? 0, termId), enabled: roomId !== null, retry: false, staleTime: 60_000 });

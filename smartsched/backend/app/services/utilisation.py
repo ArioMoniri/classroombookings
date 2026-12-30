@@ -40,6 +40,7 @@ from app.models import (
     Assignment,
     Block,
     Booking,
+    ExamRequest,
     Holiday,
     Instructor,
     MeetingRequest,
@@ -179,6 +180,15 @@ async def _rows(session: AsyncSession, run: ScheduleRun) -> list[Assignment]:
     )
 
 
+def placed_weeks(a: Assignment, term: Term, weeks_rows: list[Week]) -> set[int]:
+    """The weeks of a placement, a dated one without weeks by its date; empty = every week in scope."""
+    ws = assignment_weeks(a)
+    if a.date is not None and not ws:
+        w = week_index_for_date(term, a.date, weeks_rows)
+        ws = {w} if w is not None else set()
+    return ws
+
+
 def _add_run(
     occ: Occupancy,
     run: ScheduleRun,
@@ -189,10 +199,7 @@ def _add_run(
 ) -> None:
     scope = set(weeks_in_scope)
     for a in rows:
-        ws = assignment_weeks(a)
-        if a.date is not None and not ws:
-            w = week_index_for_date(term, a.date, weeks_rows)
-            ws = {w} if w is not None else set()
+        ws = placed_weeks(a, term, weeks_rows)
         cover = sorted(scope if not ws else ws & scope)
         for w in cover:
             if a.date is not None and len(cover) == 1:
@@ -286,6 +293,30 @@ async def published_runs(session: AsyncSession, term_id: int) -> list[ScheduleRu
         ).scalars()
     )
     return sorted(rows, key=lambda r: (r.kind != "COURSE", r.id))
+
+
+async def sized_rows(session: AsyncSession, runs: Iterable[ScheduleRun]) -> list[tuple[ScheduleRun, Assignment, int]]:
+    """The placements of ``runs`` that have rooms and a known number of students, with that number."""
+    out: list[tuple[ScheduleRun, Assignment, int]] = []
+    for run in runs:
+        rows = [a for a in await _rows(session, run) if a.room_ids]
+        mids = {a.meeting_request_id for a in rows if a.meeting_request_id}
+        eids = {a.exam_request_id for a in rows if a.exam_request_id}
+        meetings = (
+            select(MeetingRequest.id, Section.enrolment)
+            .join(Section, Section.id == MeetingRequest.section_id)
+            .where(MeetingRequest.id.in_(mids))
+        )
+        exams = select(ExamRequest.id, ExamRequest.enrolment).where(ExamRequest.id.in_(eids))
+        size: dict[tuple[str, int], int] = {}
+        for kind, ids, q in (("m", mids, meetings), ("e", eids, exams)):
+            if ids:
+                size.update({(kind, int(i)): int(n or 0) for i, n in (await session.execute(q)).all()})
+        for a in rows:
+            n = size.get(("m", a.meeting_request_id) if a.meeting_request_id else ("e", int(a.exam_request_id or 0)), 0)
+            if n > 0:
+                out.append((run, a, n))
+    return out
 
 
 async def unpublished_board(session: AsyncSession, term_id: int) -> list[ScheduleRun]:

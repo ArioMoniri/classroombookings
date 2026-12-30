@@ -77,6 +77,24 @@ function mount(locale: "tr" | "en" = "tr") {
   return user;
 }
 
+describe("W3E-23 a full slot can be waited for", () => {
+  it("a busy room and a search without a free room have the button; several dates do not", async () => {
+    api.url = "date=2027-02-04&headcount=40";
+    api.search.mockResolvedValueOnce(ok([row("A105", "A 105", 5, 60, "busy", "none")], { duration_periods: 2 }));
+    const user = mount();
+    await user.click(await screen.findByTestId("fr-search"));
+    expect(within(await screen.findByTestId("fr-none")).getByRole("button", { name: "Boşalırsa haber ver" })).toBeInTheDocument();
+    const fold = screen.getByTestId<HTMLDetailsElement>("fr-others");
+    fold.open = true;
+    fireEvent(fold, new Event("toggle"));
+    expect(within(await screen.findByTestId("fr-room-A105")).getByTestId("wait-join")).toHaveAccessibleName("Boşalırsa haber ver: A 105");
+    const days = ["2027-02-04", "2027-02-11"].map((date) => ({ date, start_period: 7, end_period: 8 }));
+    api.search.mockResolvedValueOnce(ok([row("A105", "A 105", 5, 60, "busy", "none")], { duration_periods: 2, slots: days }));
+    await user.click(screen.getByTestId("fr-search"));
+    await waitFor(() => expect(screen.queryByTestId("wait-join")).toBeNull());
+  });
+});
+
 beforeEach(() => {
   media.compact = false;
   api.search.mockReset();

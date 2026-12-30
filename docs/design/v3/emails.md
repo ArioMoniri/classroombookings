@@ -348,6 +348,7 @@ new user. Keys: `<kind>.<part>` in set `email`; variants `<kind>.<field>.<value>
 | 8.23 | `preference_accepted` / `preference_rejected` | — | `preference.*` | academician | success / danger | yes / on | `/moderation/me` |
 | 8.24 | `smtp_test` | — | — | the admin who tests | success | no | — |
 | 8.25 | `password_changed` (proposed, P2) | — | — | the account | info | no (security) | `/reset-password` |
+| 8.26 | `waitlist_offer` | `action.book|request` | `waitlist.offer` | first person in line (quick-reserve.md §13) | success | yes / on | `/my-bookings` |
 
 New events W3-MAIL adds to `EVENTS` (labels for the preferences screen): `approval.submitted` ("Talebim alındı" / "My
 request was received"), `booking.reminder` ("Rezervasyon hatırlatmaları" / "Booking reminders"), `booking.series`

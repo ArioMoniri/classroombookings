@@ -16,7 +16,7 @@ import { dayName } from "@/lib/time";
 import { useHydrated } from "@/lib/use-hydrated";
 import type { RowState } from "./class-filters";
 import type { SentenceContext } from "./rule-sentence";
-import { deriveSummary, isPlacementPin, type DraftLocal, type StudioAction, type StudioState, type SummaryView } from "./studio-reducer";
+import { deriveSummary, isPlacementPin, precheckOutdated, type DraftLocal, type StudioAction, type StudioState, type SummaryView } from "./studio-reducer";
 import { StudioDataContext, type StudioData } from "./studio-data";
 import { keepHistory, readHistory, runOps, type Op } from "./studio-history";
 import { createStudioStore, type HistoryEntry, type StudioStore, type StudioStoreState } from "./studio-store";
@@ -316,6 +316,14 @@ export function StudioProvider({ termId, kind, term, children }: { termId: numbe
       if (now.past !== prev.past || now.future !== prev.future || now.ruleIds !== prev.ruleIds || now.studio.server?.version !== prev.studio.server?.version || now.studio.dirty.length !== prev.studio.dirty.length) keepHistory(who, store);
     });
   }, [who, hydrated, store, entryOf]);
+
+  // edits made elsewhere (the rooms page, another planner) change no version of this draft: once a newer summary
+  // shows other data, the lists reload and the check runs again by itself
+  const precheckAt = useStore(store, (s) => s.precheckAt);
+  const outdated = precheckOutdated(precheck, precheckAt, summaryQ.isPlaceholderData ? null : summaryQ.data, summaryQ.dataUpdatedAt);
+  useEffect(() => {
+    if (outdated) void refresh(["rules", "classes"]);
+  }, [outdated, refresh]);
 
   const value: StudioContextValue = {
     termId,

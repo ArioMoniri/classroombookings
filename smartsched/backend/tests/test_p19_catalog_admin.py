@@ -456,3 +456,27 @@ async def test_a_later_import_keeps_hand_made_sections(
     async with get_session_factory()() as s:
         row = await s.get(Section, sec["id"])
         assert row is not None and row.archived is False
+
+
+async def test_a_new_programme_leaves_one_audit_row(client: AsyncClient) -> None:
+    """P19-C5: the service's ``program.create`` only, not the flush hook's ``department.create`` next to it. The hook
+    still records later edits, and the programmes that ``POST /departments`` creates (it writes no row of its own)."""
+    h = await login(client)
+
+    async def actions(ident: int) -> list[str]:
+        async with get_session_factory()() as s:
+            q = select(AuditEvent.action).where(
+                AuditEvent.entity_type.in_(("program", "department")), AuditEvent.entity_id == str(ident)
+            )
+            return list((await s.execute(q.order_by(AuditEvent.id))).scalars())
+
+    r = await client.post(f"{API}/programs", json={"name": "Deneme Programı"}, headers=h)
+    assert r.status_code == 201, r.text
+    made = r.json()["id"]
+    assert await actions(made) == ["program.create"]
+    r = await client.put(f"{API}/departments/{made}", json={"name": "Deneme Programı", "description": "x"}, headers=h)
+    assert r.status_code == 200, r.text
+    assert await actions(made) == ["program.create", "department.update"]
+    r = await client.post(f"{API}/departments", json={"name": "Deneme Birimi"}, headers=h)
+    assert r.status_code == 201, r.text
+    assert await actions(r.json()["id"]) == ["department.create"]

@@ -187,7 +187,7 @@ describe("/bookings · round 6", () => {
     expect(tabs.filter((x) => x.tabIndex === 0)).toHaveLength(1);
     tabs[0]!.focus();
     await userEvent.keyboard("{ArrowRight}");
-    expect(state.replaced.at(-1)).toContain("group=3");
+    await waitFor(() => expect(state.replaced.at(-1)).toContain("group=3")); // the address follows the key press
     await userEvent.click(screen.getByTestId("toolbar-more"));
     expect(within(await screen.findByTestId("filters-sheet")).queryByRole("tab", { name: "C Blok (2)" })).toBeNull();
   });

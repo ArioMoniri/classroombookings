@@ -75,6 +75,18 @@ _BY_KIND: dict[str, dict[str, dict[str, Any] | Any]] = {
         "tr": {"date": "18 Şubat 2026 Çarşamba"},
         "en": {"date": "Wednesday, 18 February 2026"},
     },
+    "waitlist_offer": {
+        "*": {
+            "room": "A 201",
+            "start": "10:10",
+            "end": "11:00",
+            "until": "09:40",
+            "action": "request",
+            "cta_url": f"{BASE}/my-bookings",
+        },
+        "tr": {"date": "18 Şubat 2026"},
+        "en": {"date": "18 February 2026"},
+    },
     "series_created": {
         "*": {"who": "Fatih Demir", "room": "A 201", "count": 14, "series_id": 8, "cta_url": f"{BASE}/bookings/mine"},
         "tr": {"pattern": "her Çarşamba P3"},

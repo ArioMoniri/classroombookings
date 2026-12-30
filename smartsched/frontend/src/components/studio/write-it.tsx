@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { aiKeys } from "@/lib/api/ai-admin";
 import { api } from "@/lib/api/endpoints";
 import { HttpError } from "@/lib/api/client";
-import type { Unparsed } from "@/lib/api/studio-schemas";
+import type { Extraction, Unparsed } from "@/lib/api/studio-schemas";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { useStudio, useStudioStore } from "./studio-context";
@@ -22,6 +22,7 @@ import { BareButton } from "@/components/shell/bare-button";
 import { MicButton } from "@/components/voice";
 import { chipPrefill } from "./chip-prefill";
 import { useStudioData } from "./studio-data";
+import { UnclearVenues } from "./unclear-venues";
 import type { BuilderPrefill } from "./template-gallery";
 
 /** A coded AI gateway refusal (guardrail 422, limit / rate 429: `detail {code, message_tr, message_en}`) in the UI
@@ -98,24 +99,30 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
     });
   };
 
+  /** proposals go to the review tray, whatever they were read from */
+  const take = (res: Extraction) => {
+    const stamp = Date.now();
+    const { usable, refused: against } = splitRefused(res.proposals);
+    store.getState().addTray(usable.map((proposal, i) => ({ key: `nl-${stamp}-${i}`, origin: "nl" as const, state: "pending" as const, type: "rule" as const, proposal })));
+    store.getState().addTray(res.section_edits.map((edit, i) => ({ key: `nle-${stamp}-${i}`, origin: "nl" as const, state: "pending" as const, type: "edit" as const, edit })));
+    // refused by the AI source policy: the planner decides, with the reason (never dropped silently)
+    setUnparsed([...refusedAsDecisions(against), ...res.unparsed]);
+    if (!res.proposals.length && !res.section_edits.length && !res.unparsed.length) setError(t("studio.write.nothing"));
+  };
+  const refused = (e: unknown) => {
+    const refusal = aiRefusalText(e, pairLang(locale));
+    if (refusal) setError(refusal);
+    else if (e instanceof HttpError && e.status === 409) setKeyRejected(true);
+    else setError(t("studio.write.aiError", { reason: e instanceof Error ? e.message : String(e) }));
+  };
   const analyse = async () => {
     if (!text.trim() || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await api.studio.elicit(termId, text, pairLang(locale));
-      const stamp = Date.now();
-      const { usable, refused } = splitRefused(res.proposals);
-      store.getState().addTray(usable.map((proposal, i) => ({ key: `nl-${stamp}-${i}`, origin: "nl" as const, state: "pending" as const, type: "rule" as const, proposal })));
-      store.getState().addTray(res.section_edits.map((edit, i) => ({ key: `nle-${stamp}-${i}`, origin: "nl" as const, state: "pending" as const, type: "edit" as const, edit })));
-      // refused by the AI source policy: the planner decides, with the reason (never dropped silently)
-      setUnparsed([...refusedAsDecisions(refused), ...res.unparsed]);
-      if (!res.proposals.length && !res.section_edits.length && !res.unparsed.length) setError(t("studio.write.nothing"));
+      take(await api.studio.elicit(termId, text, pairLang(locale)));
     } catch (e) {
-      const refusal = aiRefusalText(e, pairLang(locale));
-      if (refusal) setError(refusal);
-      else if (e instanceof HttpError && e.status === 409) setKeyRejected(true);
-      else setError(t("studio.write.aiError", { reason: e instanceof Error ? e.message : String(e) }));
+      refused(e);
     } finally {
       setBusy(false);
       void qc.invalidateQueries({ queryKey: aiKeys.me }); // the near / at-limit banner follows this call's tokens
@@ -186,6 +193,7 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
           );
         })}
       </div>
+      <UnclearVenues onRead={(res) => (setError(null), take(res))} onError={refused} onRule={onOpenTemplate ? (eventIds) => onOpenTemplate({ templateId: "prefer_rooms", eventIds }) : undefined} />
       <AiUsageBanner />
       <AiNotice feature="rules" />
       {keyMissing ? (

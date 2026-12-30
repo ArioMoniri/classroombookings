@@ -132,9 +132,9 @@ export function wantedSlot(want: TimeWant, options: readonly SlotOption[], visib
     const inside = options.filter((o) => o.periodId === p.id);
     slot = (sd.unit === "blocks" && want.start ? inside.filter((o) => minutes(o.time) <= Math.max(s, minutes(p.time_start))).at(-1) : inside[0]) ?? null;
     if (!slot) return none("started");
-    if (slot.full) return none("full");
   } else if (!slot) slot = defaultSlot(options);
   if (!slot) return none(null);
+  const full = placed && slot.full ? "full" : null; // it stays chosen: step 2 offers to wait for it (W3E-23)
   const begin = minutes(slot.time);
   if (from < 0) from = day.findIndex((p) => p.id === slot.periodId);
   // the last period the span touches
@@ -148,7 +148,7 @@ export function wantedSlot(want: TimeWant, options: readonly SlotOption[], visib
     const pitch = day[from + 1] ? minutes(day[from + 1]!.time_start) - minutes(day[from]!.time_start) : 0;
     if (sd.unit === "blocks") until = begin + want.minutes;
     else last = from + Math.max(1, Math.round(want.minutes / (want.minutes % 60 && pitch > 0 && pitch <= 90 ? pitch : 60))) - 1;
-  } else return { slot, length: null, problem: null };
+  } else return { slot, length: null, problem: full };
   let length: number;
   if (sd.unit === "blocks") {
     const end = until ?? (day[last] ? minutes(day[last]!.time_end) : Infinity);
@@ -157,7 +157,7 @@ export function wantedSlot(want: TimeWant, options: readonly SlotOption[], visib
     if (until !== null) last = Math.max(from, day.filter((p) => minutes(p.time_start) < until!).length - 1);
     length = last - from + 1;
   }
-  return lengthChoices(visible, slot, sd).includes(length) ? { slot, length, problem: null } : { slot, length: null, problem: "length" };
+  return lengthChoices(visible, slot, sd).includes(length) ? { slot, length, problem: full } : { slot, length: null, problem: full ?? "length" };
 }
 
 /** The free slots a question about the hour offers: the readings that exist on this day, or the first ones in a window. */

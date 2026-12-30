@@ -93,6 +93,7 @@ Item anatomy: leading status glyph (lucide, in the tone colour, `aria-hidden`) �
 | `booking.cancelled` | `calendar-x` · infeasible | Rezervasyonunuz iptal edildi: {what} | {reason_sentence} (decoded: "{actor} iptal etti. Gerekçe: …" / "Seri #{id} ile değiştirildi" / "{actor} bir işlemi geri aldı") | Your booking was cancelled… | `/find-room?…` |
 | `booking.conflict_resolved` | `shuffle` · warning | Rezervasyonunuz yayınlanan programa göre değişti | {before} → {after} | Your booking changed to fit the published timetable | `/my-bookings` |
 | `booking.reminder` | `bell-ring` · info | Yarın: {room} · {period_time} | {date} · {building} | Tomorrow: … | `/my-bookings` |
+| `waitlist.offer` | `bell-ring` · feasible | Boşaldı: {room} · {date} {start} | {room}, {date} {start}-{end} için boşaldı. Derslik sizin için tutulmuyor, ilk alan kazanır. … | Free now: {room} · … / … It is not held for you: the first person to take it gets it. … | `/my-bookings` |
 | `booking.series` (created) | `repeat` · feasible | Yinelenen rezervasyon: {room} · {pattern} | {count} tarih · seri #{series_id}{skipped_text} | Recurring booking… | `/my-bookings?series=` |
 | `booking.series` (changed) | `repeat` · warning | Seri #{series_id} değişti: {room} | {change_short} | Series #{id} changed… | same |
 | `timetable.published` | `calendar-range` · info | {term} programı yayınlandı: derslerinizde değişiklik var | {n} derste değişiklik | The {term} timetable is published… | `/timetable?mine=1` |

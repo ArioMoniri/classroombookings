@@ -50,6 +50,7 @@ from app.importers.catalog import Catalog
 from app.importers.report import ImportReport
 from app.models.booking import BOOKED, PENDING, Booking, BookingSlot
 from app.models.catalog import Room
+from app.services.rooms_features import keep_option_tags
 
 COLUMNS = (
     "code",
@@ -232,8 +233,9 @@ async def import_room_master(
                     changed = True
         if r["tags"] is not None:
             master.add("tags")  # RF-06: the master's tags are the room's tags; workbooks no longer add to them
-            if list(room.tags or []) != r["tags"]:
-                room.tags = r["tags"]
+            tags = keep_option_tags(room, r["tags"])
+            if list(room.tags or []) != tags:
+                room.tags = tags
                 changed = True
         if r["building"]:
             b = await cat.building(r["building"])

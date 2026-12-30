@@ -55,7 +55,7 @@ const GROUP_KEY: Record<EventGroup, MessageKey> = {
  *  `timetable.*`, and `preference.*`: an academician's timetable wish accepted or rejected). */
 export function eventGroup(event: string): EventGroup {
   if (event.startsWith("approval.")) return "approvals";
-  if (event.startsWith("booking.") || event.startsWith("room_owner.")) return "bookings";
+  if (event.startsWith("booking.") || event.startsWith("room_owner.") || event.startsWith("waitlist.")) return "bookings";
   if (event.startsWith("timetable.") || event.startsWith("preference.")) return "timetable";
   return "other";
 }

@@ -157,6 +157,23 @@ choose among the rest, with the weights the bridge sets for these runs only:
 
 `settle` fixes the chosen dates for everything that reads or edits the finished run.
 
+**Large periods (`datesearch.py`).**  From 20 000 (time, room) options one model does not get past its warm start: on
+the Final with every date of 1-12 June removed (612 open exams, 267 000 options) the relaxation held 30 000 optional
+seat intervals, ran into its wall-clock net after 180 s and returned the greedy plan.  Such an instance is searched in
+small models instead: the greedy plan, then every exam it left out on one day at a time (the exams that overlap it may
+change rooms, then also days, then give way if the policy ranks them lower), then exams off days on which their cohort
+sits several, then each day's rooms.  A step counts only when `evaluate` finds no broken hard rule in the whole
+timetable and more exams are placed or the penalty drops.
+
+**One budget.**  Calendar models (`SolverInput.calendar`, set by `to_calendar`) count four seconds per deterministic
+second (`build.CALENDAR_SECOND`) and switch the LP relaxation off; the search also charges its Python work with fixed
+factors.  So `time_limit_s` is about the wall time (60 s: 59 and 67 s on a loaded 4-core host) and one worker still
+gives the same timetable every time.  `stats.wall_stops` counts deterministic calls that the wall-clock net ended
+instead of their budget: only then may a repeat differ.
+
+The search proves nothing: exams without a place are explained with `params.proven = false` ("found no place in the
+time given") unless a static check names them, and the status is `TIMEOUT` when no static check does.
+
 ### Classes without a start time
 
 A request with a length and no start is an event with `fixed_start = None` inside the teaching day of its programme
@@ -432,7 +449,7 @@ Stats: `sweep_days`, `sweep_improved_days`, `sweep_penalty_before/after`, `sweep
 | code | severity | params |
 |---|---|---|
 | `bad_time`, `no_time`, `all_blocked`, `out_of_horizon` | error / info | `day`/`start`/`duration`, `reasons`, `categories` (`no_time`: reason category → count), `weeks` |
-| `no_room` | error | `reason` (`pin`/`tags`/`capacity`/`pin_vs_lock`/`rules`), `size`, `missing_tags`, `missing_pins`, `largest_room`, `largest_capacity`, `pinned_rooms`, `locked_rooms`, `pin_vs_lock`, `fitting_rooms`, `excluded` (collapsed reason categories), `reasons` |
+| `no_room` | error | `reason` (`pin`/`tags`/`capacity`/`pin_vs_lock`/`locked_blocked`/`rules`), `split_seats` / `max_rooms` / `rooms_needed` / `split_rooms` (a split class: the most seats its number of rooms gives), `locked_blocked`, `size`, `missing_tags`, `missing_pins`, `largest_room`, `largest_capacity`, `pinned_rooms`, `locked_rooms`, `pin_vs_lock`, `fitting_rooms`, `excluded` (collapsed reason categories), `reasons` |
 | `fixed_conflict` / `input_conflict` | error / warning | `noun`, `key`, `kind`, `keys` (`[[kind, key], …]`), `day`, `start` |
 | `trusted_lock_capacity` / `trusted_lock_tags` | warning | `rooms`, `room_codes`, `seats`, `size`, `fitting_rooms` / `missing_tags`, `forbidden_tags` |
 | `trusted_hint_capacity` (bridge, prefer mode) | warning | `size`, `seats`, `room_codes`, `request_id` |

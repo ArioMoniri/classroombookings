@@ -345,6 +345,7 @@ async def preview_create_booking(ctx: Ctx, a: CreateBookingArgs) -> Preview | s.
         need = await booking_policies.enforce(session, access, room, info.term.id, d, period, user_id, need)
         await bsvc.check_window(session, access, info, d, room)
         await bsvc.check_not_started(session, access, d, period)
+        await bsvc.check_min_length(session, access, [period])
         if await get_value(session, "bookings", "enforce_max_active_on_create"):
             left = await bsvc.remaining_bookings(session, access)
             if left is not None and left < 1:

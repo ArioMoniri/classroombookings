@@ -223,6 +223,7 @@ def test_kind_catalogue_covers_every_system_message() -> None:
         "approval_expired",
         "booking_cancelled",
         "booking_reminder",
+        "waitlist_offer",
         "series_created",
         "series_changed",
         "calendar_consent",
