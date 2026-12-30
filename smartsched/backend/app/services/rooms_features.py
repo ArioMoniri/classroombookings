@@ -795,6 +795,11 @@ async def ensure_tag_features(session: AsyncSession) -> list[RoomCustomField]:
             session.info.pop(audit.CTX_KEY, None)
 
 
+async def template_names(session: AsyncSession) -> list[str]:
+    """The names of the starter catalogue that no feature has yet (what :func:`apply_template` adds)."""
+    return [item["name"] for item in TEMPLATE if not await _name_taken(session, item["name"])]
+
+
 async def apply_template(session: AsyncSession, actor: User | None = None) -> list[RoomCustomField]:
     """The suggested catalogue, skipping names that exist (only on an administrator's request)."""
     created = []

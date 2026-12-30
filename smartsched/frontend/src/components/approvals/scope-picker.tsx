@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { SelectField } from "@/components/admin/kit";
 import { useBookingContext, crbs } from "@/lib/api/crbs";
 import type { Scope } from "@/lib/api/wave1";
+import { roomTypeName, useRoomTypes } from "@/lib/api/room-types";
 import { useI18n } from "@/lib/i18n/provider";
 import { useQuery } from "@tanstack/react-query";
 import { scopeKey, toggleScope } from "./approvals-model";
@@ -19,6 +20,8 @@ import { scopeKey, toggleScope } from "./approvals-model";
 export function useScopeLookups(enabled = true) {
   const ctx = useBookingContext();
   const rooms = useQuery({ queryKey: ["crbs", "booking-rooms"], queryFn: () => crbs.bookings.rooms(), enabled, retry: false, staleTime: 60_000 });
+  const { locale } = useI18n();
+  const types = useRoomTypes(enabled);
   return useMemo(() => {
     const groups = (ctx.data?.room_groups ?? []).filter((g) => g.id !== 0).map((g) => ({ id: g.id, name: g.name }));
     const roomList = (rooms.data ?? []).map((r) => ({ id: r.id, name: r.name, tags: r.tags, groupId: r.room_group_id ?? null }));
@@ -35,16 +38,18 @@ export function useScopeLookups(enabled = true) {
       room: (id: number) => roomName.get(id),
       group: (id: number) => groupName.get(id),
       term: (id: number) => termName.get(id),
+      /** "Bilgisayar laboratuvarı" for PC (#284) */
+      typeName: (tag: string) => roomTypeName(tag, types.data, locale),
       loading: ctx.isLoading || rooms.isLoading,
     };
-  }, [ctx.data, ctx.isLoading, rooms.data, rooms.isLoading]);
+  }, [ctx.data, ctx.isLoading, rooms.data, rooms.isLoading, types.data, locale]);
 }
 
 export type ScopeLookups = ReturnType<typeof useScopeLookups>;
 
-export function scopeLabel(s: Pick<Scope, "type" | "id" | "tag">, l: Pick<ScopeLookups, "room" | "group">, t: ReturnType<typeof useI18n>["t"]): string {
+export function scopeLabel(s: Pick<Scope, "type" | "id" | "tag">, l: Pick<ScopeLookups, "room" | "group"> & { typeName?: (tag: string) => string }, t: ReturnType<typeof useI18n>["t"]): string {
   if (s.type === "all") return t("wave1.scope.all");
-  if (s.type === "tag") return t("wave1.scope.tagN", { tag: s.tag ?? "" });
+  if (s.type === "tag") return t("wave1.scope.tagN", { tag: s.tag ? (l.typeName?.(s.tag) ?? s.tag) : "" });
   if (s.type === "room_group") return t("wave1.scope.groupN", { name: (s.id != null && l.group(s.id)) || `#${s.id ?? ""}` });
   return (s.id != null && l.room(s.id)) || `#${s.id ?? ""}`;
 }
@@ -88,7 +93,7 @@ export function ScopePicker({ value, onChange, lookups, idPrefix }: { value: Sco
                   const s: Scope = { type: "tag", tag };
                   return (
                     <Chip key={tag} size="sm" selected={picked.has(scopeKey(s))} onSelectedChange={(on) => onChange(toggleScope(value, s, on))} data-testid={`${idPrefix}-tag-${tag}`}>
-                      {tag}
+                      {lookups.typeName(tag)}
                     </Chip>
                   );
                 })}

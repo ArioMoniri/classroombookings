@@ -13,7 +13,7 @@ import { Alert } from "@/components/ui/alert";
 import { BusyButton } from "@/components/ui/busy-label";
 import { IconButton } from "@/components/ui/button";
 import { Input, useShake } from "@/components/ui/input";
-import { mfaErrorCode, signInStep, type SignInStepOut } from "@/lib/api/auth-security";
+import { mfaErrorCode, mfaErrorText, signInStep, type SignInStepOut } from "@/lib/api/auth-security";
 import { refusalBody } from "@/lib/api/error-text";
 import { HttpError } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n/provider";
@@ -23,28 +23,18 @@ import { rich } from "./signin-shell";
 import { useFinishSignIn } from "./use-finish-sign-in";
 import "./auth.css";
 
-/** A few of the most common passwords (NIST: refuse values from breach corpuses); the backend has the last word. */
-const COMMON = new Set(["123456789012", "password1234", "qwertyuiop12", "parola123456", "sifre1234567", "111111111111", "123123123123", "abc123456789", "iloveyou1234", "1q2w3e4r5t6y", "galatasaray1", "fenerbahce19", "besiktas1903", "trabzonspor6"]);
-
-export type PasswordProblem = "short" | "blocklist" | "username" | null;
-
-export function passwordProblem(pw: string, min: number, username?: string | null): PasswordProblem {
-  if (pw.length < min) return "short";
-  const low = pw.toLocaleLowerCase("tr-TR");
-  const user = (username ?? "").split("@")[0]?.toLocaleLowerCase("tr-TR") ?? "";
-  if (user.length >= 3 && low.includes(user)) return "username";
-  if (COMMON.has(low)) return "blocklist";
-  return null;
-}
+/** `refused`: the server's rule (common, repeated or sequential, the person's own name; #293) in its own sentence */
+export type PasswordProblem = "short" | "refused";
 
 export function SetPasswordForm({ mode, token, username, org, minLength = 12, next = null, title = true }: { mode: "reset" | "invite"; token: string; username?: string | null; org?: string | null; minLength?: number; next?: string | null; title?: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const finish = useFinishSignIn(next);
   const ids = { pw: useId(), hint: useId(), err: useId(), count: useId() };
   const [pw, setPw] = useState("");
   const [show, setShow] = useState(false);
   const [min, setMin] = useState(minLength);
   const [problem, setProblem] = useState<PasswordProblem | "expired" | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [signedOutDone, setSignedOutDone] = useState(false);
   const { ref: shakeRef, shake } = useShake<HTMLDivElement>();
@@ -53,9 +43,8 @@ export function SetPasswordForm({ mode, token, username, org, minLength = 12, ne
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    const p = passwordProblem(pw, min, username);
-    if (p) {
-      setProblem(p);
+    if (pw.length < min) {
+      setProblem("short");
       shake();
       return;
     }
@@ -76,9 +65,10 @@ export function SetPasswordForm({ mode, token, username, org, minLength = 12, ne
         const need = refusalBody(err)?.min_length;
         if (typeof need === "number") setMin(need);
         setProblem("short");
-      } else if (code === "password_common" || code === "password_breached") setProblem("blocklist");
-      else if (code === "invalid_code" || code === "invite_invalid" || (err instanceof HttpError && (err.status === 400 || err.status === 404 || err.status === 410))) setProblem("expired");
-      else setProblem("expired");
+      } else if (code?.startsWith("password_") && mfaErrorText(err, locale)) {
+        setRefusal(mfaErrorText(err, locale));
+        setProblem("refused");
+      } else setProblem("expired");
       shake();
     }
   };
@@ -91,7 +81,7 @@ export function SetPasswordForm({ mode, token, username, org, minLength = 12, ne
     );
   }
 
-  const message = problem === "short" ? t("auth.setPassword.short", { n: min }) : problem === "blocklist" ? t("auth.setPassword.blocklist") : problem === "username" ? t("auth.setPassword.username") : problem === "expired" ? t("auth.setPassword.expired") : null;
+  const message = problem === "short" ? t("auth.setPassword.short", { n: min }) : problem === "refused" ? refusal : problem === "expired" ? t("auth.setPassword.expired") : null;
   return (
     <form {...CREDENTIAL_FORM} onSubmit={onSubmit} noValidate className="flex flex-col gap-4" data-testid="set-password-form">
       {title ? (

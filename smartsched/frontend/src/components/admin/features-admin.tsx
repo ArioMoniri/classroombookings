@@ -10,7 +10,7 @@
  * 409 `solver_tag_impact`; the admin sees "removes PC from 5 rooms; 37 requests need PC" and confirms.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { FileDown, FileUp, ListPlus, Pencil, Plus, Tags, Trash2 } from "lucide-react";
+import { ChevronDown, FileDown, FileUp, ListPlus, Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +28,7 @@ import { errorText, FEATURE_CATEGORIES, FEATURE_KINDS, FEATURE_KEYS, Impact, use
 import { useI18n } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useIsPhone } from "@/components/bookings/use-is-phone";
 import { Alert, ConfirmDialog, Field, Loading, SelectField, pageActionsCapsule } from "./kit";
 import { EntityIcon, IconPicker } from "./icons";
 import { changedCells, parseOptions, readValue, templateCsv, valueLabel, type FeatureValue } from "./features-model";
@@ -56,10 +57,12 @@ export function FeaturesTab() {
   const { t, locale } = useI18n();
   const features = useFeatures();
   const rooms = useAdminRooms();
+  const phone = useIsPhone();
   const invalidate = useInvalidate();
   const [editing, setEditing] = useState<Feature | "new" | null>(null);
   const [deleting, setDeleting] = useState<Feature | null>(null);
   const [bulk, setBulk] = useState(false);
+  const [starterNames, setStarterNames] = useState<string[] | null>(null);
   const [busy, setBusy] = useState<"adopt" | "template" | null>(null);
   const list = features.data ?? [];
 
@@ -76,6 +79,20 @@ export function FeaturesTab() {
     }
   };
 
+  /** #291: the starter catalogue is named before it is added */
+  const askStarter = async () => {
+    setBusy("template");
+    try {
+      const names = await wave1.features.templateNames();
+      if (names.length) setStarterNames(names);
+      else toast.success(t("wave1.features.nothingNew"));
+    } catch (e) {
+      toast.error(errorText(wave1Error(e), locale));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6" data-testid="features-tab">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -85,7 +102,7 @@ export function FeaturesTab() {
             <BusyLabel busy={busy === "adopt"} label={t("busy.working")} icon={<Tags aria-hidden />}>
             {t("wave1.features.adopt")}</BusyLabel>
           </Button>
-          <Button variant="outline" onClick={() => void starter("template")} disabled={!!busy} data-testid="features-starter" busy={busy === "template"}>
+          <Button variant="outline" onClick={() => void askStarter()} disabled={!!busy} data-testid="features-starter" busy={busy === "template"}>
             <BusyLabel busy={busy === "template"} label={t("busy.working")} icon={<ListPlus aria-hidden />}>
             {t("wave1.features.starter")}</BusyLabel>
           </Button>
@@ -112,6 +129,31 @@ export function FeaturesTab() {
           </Alert>
         ) : list.length === 0 ? (
           <p className="px-4 py-5 type-callout text-label-2">{t("wave1.features.none")}</p>
+        ) : phone ? (
+          /* #289: phones (MOBILE.md M-07): one card per feature, the name on line 1, 44 px actions */
+          <ul data-testid="features-cards" aria-label={t("wave1.features.tab")}>
+            {list.map((f) => (
+              <li key={f.id} className="flex items-center gap-3 px-4 py-2.5 not-last:edge-hairline-b" data-testid={`feature-card-${f.id}`}>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5 type-headline text-label-1">
+                    {f.icon ? <EntityIcon name={f.icon} /> : null}
+                    <span className="truncate">{f.name}</span>
+                  </span>
+                  <span className="block type-footnote text-label-2">
+                    {[`${t(KIND_KEY[f.kind])}${f.unit ? ` (${f.unit})` : ""}`, f.solver_tag, f.filterable ? t("wave1.features.filterable") : null, f.public ? null : t("wave1.features.private")].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center">
+                  <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("crbs.rooms.editNamed", { name: f.name })} onClick={() => setEditing(f)}>
+                    <Pencil />
+                  </Button>
+                  <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("crbs.rooms.deleteNamed", { name: f.name })} onClick={() => setDeleting(f)}>
+                    <Trash2 />
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
         ) : (
           <Table data-testid="features-table">
             <TableHeader>
@@ -163,6 +205,15 @@ export function FeaturesTab() {
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="sm:max-w-lg">{editing !== null ? <FeatureForm key={editing === "new" ? "new" : editing.id} feature={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}</DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={starterNames !== null}
+        onOpenChange={(o) => !o && setStarterNames(null)}
+        title={t("wave1.features.starterTitle")}
+        description={t("wave1.features.starterBody", { n: starterNames?.length ?? 0, names: (starterNames ?? []).join(", ") })}
+        confirmLabel={t("wave1.features.starterAdd")}
+        busy={busy === "template"}
+        onConfirm={() => void starter("template").then(() => setStarterNames(null))}
+      />
       <DeleteFeature feature={deleting} onClose={() => setDeleting(null)} />
       <Dialog open={bulk} onOpenChange={setBulk}>
         <DialogContent className="sm:max-w-2xl">{bulk ? <BulkDialog features={list} rooms={rooms.data ?? []} onClose={() => setBulk(false)} /> : null}</DialogContent>
@@ -384,6 +435,9 @@ function DeleteFeature({ feature, onClose }: { feature: Feature | null; onClose:
 function ValuesGrid({ features, rooms }: { features: Feature[]; rooms: AdminRoom[] }) {
   const { t, locale } = useI18n();
   const invalidate = useInvalidate();
+  const phone = useIsPhone();
+  /** phones: the room whose features are open */
+  const [open, setOpen] = useState<number | null>(null);
   const [q, setQ] = useState("");
   const [draft, setDraft] = useState<Record<number, Record<string, FeatureValue>>>({});
   const [errors, setErrors] = useState<Record<number, string>>({});
@@ -441,13 +495,51 @@ function ValuesGrid({ features, rooms }: { features: Feature[]; rooms: AdminRoom
           <p className="type-footnote text-label-2">{t("wave1.features.valuesLead")}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Input type="search" aria-label={t("wave1.features.filterRooms")} placeholder={t("wave1.features.filterRooms")} value={q} onChange={(e) => setQ(e.target.value)} className="w-48" />
+          <Input type="search" aria-label={t("wave1.features.filterRooms")} placeholder={t("wave1.features.filterRooms")} value={q} onChange={(e) => setQ(e.target.value)} className="w-48 max-sm:min-w-0 max-sm:flex-1" />
           <Button onClick={() => void saveAll()} disabled={!changed.length} busy={saving} data-testid="feature-values-save">
             <BusyLabel busy={saving} label={t("busy.saving")}>
             {t("wave1.features.saveRooms", { n: changed.length })}</BusyLabel>
           </Button>
         </div>
       </div>
+      {phone ? (
+        <Card variant="plain" className="py-0">
+          <ul data-testid="feature-values-cards">
+            {shown.map((r) => {
+              const isOpen = open === r.id;
+              const dirty = changed.some((c) => c.room.id === r.id);
+              const set = features.map((f) => valueLabel(f, value(r, f), { yes: f.name, no: "" })).filter(Boolean);
+              return (
+                <li key={r.id} className={cn("not-last:edge-hairline-b", dirty && "bg-tint-soft/50")} data-testid={`values-card-${r.code}`} data-dirty={dirty || undefined}>
+                  <Button variant="ghost" shape="rect" className="h-auto min-h-11 w-full justify-between gap-3 rounded-none px-4 py-2.5 text-left" aria-expanded={isOpen} aria-label={t("wave1.features.valuesRoomEdit", { name: r.display_name })} onClick={() => setOpen(isOpen ? null : r.id)}>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate type-headline text-label-1">{r.display_name}</span>
+                      <span className="block truncate type-footnote font-normal text-label-2">{set.length ? set.join(", ") : "—"}</span>
+                    </span>
+                    <ChevronDown className={cn("shrink-0", isOpen && "rotate-180")} aria-hidden />
+                  </Button>
+                  {errors[r.id] ? <p className="px-4 pb-2 type-footnote text-status-infeasible-fg">{errors[r.id]}</p> : null}
+                  {isOpen ? (
+                    <dl className="flex flex-col px-4 pb-3">
+                      {features.map((f) => (
+                        <div key={f.id} className="flex min-h-11 items-center justify-between gap-3">
+                          <dt className="min-w-0 type-callout text-label-1">
+                            {f.name}
+                            {f.unit ? <span className="ml-1 text-label-3">({f.unit})</span> : null}
+                          </dt>
+                          <dd className="shrink-0">
+                            <CellInput feature={f} value={value(r, f)} onChange={(v) => setCell(r, f, v)} label={`${r.display_name}, ${f.name}`} />
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      ) : (
       <Card variant="plain" className="overflow-hidden py-0">
         <div className="max-h-[min(70dvh,720px)] overflow-auto">
           <table className="w-max min-w-full border-separate border-spacing-0 type-callout">
@@ -486,6 +578,7 @@ function ValuesGrid({ features, rooms }: { features: Feature[]; rooms: AdminRoom
           </table>
         </div>
       </Card>
+      )}
     </section>
   );
 }

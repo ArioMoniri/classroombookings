@@ -108,7 +108,7 @@ async def test_invite_mail_status_without_smtp(client: AsyncClient) -> None:
     h = await login(client)
     r = await client.get(f"{API}/auth/sso/admin/invite-mail", headers=h)
     assert r.status_code == 200, r.text
-    assert r.json() == {"configured": False}
+    assert r.json() == {"configured": False, "public_url": False}
     _, viewer = await make_user(client, h, "izleyici2@example.com", role="VIEWER")
     assert (await client.get(f"{API}/auth/sso/admin/invite-mail", headers=viewer)).status_code == 403
 

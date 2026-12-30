@@ -28,6 +28,15 @@ from app.services.bookings_settings import get_value
 from app.services.calendar_feeds import public_base
 
 MAX_ROWS = 200
+#: outcome of an invitation that was not e-mailed because the panel has no public address (#283): the mail would
+#: hold no link
+NO_LINK = "NO_LINK"
+NO_ADDRESS = {
+    "tr": "Panelin genel adresi ayarlanmadığı için e-postaya bağlantı konamaz. Adresi "
+    "Entegrasyonlar › Takvim bölümünde girin ya da bağlantıyı kopyalayıp iletin.",
+    "en": "The public address of the panel is not set, so the e-mail cannot hold a link. Enter it in Integrations › "
+    "Calendar, or copy the link and pass it on.",
+}
 #: CSV header aliases (Turkish and English, folded: lower case, dotless, no spaces / punctuation)
 HEADERS = {
     "email": ("email", "eposta", "mail", "epostaadresi", "upn", "kullaniciadi"),
@@ -110,9 +119,12 @@ async def invite_link(db: AsyncSession, inv: SsoInvite) -> str | None:
 
 
 async def send_invite_email(db: AsyncSession, actor: User, inv: SsoInvite, locale: str | None = None) -> dict[str, Any]:
-    """E-mail the invite now; ``{sent, status, error}`` (``UNSENT`` without SMTP: the administrator copies the link)."""
+    """E-mail the invite now; ``{sent, status, error}`` (``UNSENT`` without SMTP: the administrator copies the link).
+    Without the panel's public address nothing is sent (``NO_LINK``): an invitation is its link."""
     target = await db.get(User, inv.user_id)
     link = await invite_link(db, inv)
+    if link is None:
+        return {"sent": False, "status": NO_LINK, "error": "no_public_url"}
     lang = locale if locale in ("tr", "en") else str(await get_value(db, "org", "default_language") or "tr")
     lang = "en" if lang.startswith("en") else "tr"
     org = str(await get_value(db, "org", "name") or "SmartSched")
@@ -171,6 +183,8 @@ async def resend(db: AsyncSession, actor: User, invite_id: int, locale: str | No
         raise sso.SsoAdminError(
             409, "invite_expired", "the invite has expired: renew it first", "Davetin süresi dolmuş: önce yenileyin"
         )
+    if not (await public_base(db))[0]:
+        raise sso.SsoAdminError(409, "no_public_url", NO_ADDRESS["en"], NO_ADDRESS["tr"])
     return await send_invite_email(db, actor, inv, locale)
 
 
@@ -331,6 +345,13 @@ async def bulk(db: AsyncSession, actor: User, body: dict[str, Any]) -> dict[str,
 # --------------------------------------------------------------------------------------------------
 # local-password invites
 # --------------------------------------------------------------------------------------------------
+
+
+async def invited_user(db: AsyncSession, token: str) -> User | None:
+    """The account behind a link, for the password rule (a password cannot be the person's own name); ``None`` for an
+    unknown one: :func:`accept_local` answers that."""
+    inv = await sso._invite_by_token(db, token)  # noqa: SLF001
+    return await db.get(User, inv.user_id) if inv is not None else None
 
 
 async def accept_local(db: AsyncSession, token: str, password: str) -> User | None:

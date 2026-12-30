@@ -66,6 +66,7 @@ from app.services.bookings_perms import SKIP_APPROVAL, Access, load_access
 from app.services.bookings_settings import get_value
 from app.services.channels import text as ctext
 from app.services.events import publish_event
+from app.services.room_types import RoomType, UnknownRoomType, find, resolve, room_types, rooms_with
 
 DECIDE = "approvals.decide"
 APPROVED = "APPROVED"
@@ -82,6 +83,8 @@ SYSTEM_REASONS: dict[str, tuple[str, str]] = {
     "slot_taken": ("Aynı saat başka bir talebe verildi", "The slot was given to another request"),
 }
 DEFAULT_STEPS: list[dict[str, Any]] = [{"approvers": {"type": "designated"}, "min_approvals": 1}]
+#: ``approval_rules.tag`` is String(16)
+TAG_MAX = 16
 SCOPE_TYPES = ("all", "room", "room_group", "tag")
 
 
@@ -166,7 +169,8 @@ async def set_scopes(session: AsyncSession, actor: User, target: User, scopes: l
         elif stype == "tag":
             from app.services.rooms_features import norm_tag
 
-            tag = norm_tag(s.tag)
+            # a label is stored as the code the rooms carry (#284)
+            tag = find(s.tag or "", await room_types(session)) or norm_tag(s.tag)
             if not tag:
                 raise _err(422, "scope_tag", "a room type (tag) is needed", "derslik türü (etiket) gerekli")
         key = (stype, sid, tag)
@@ -272,8 +276,15 @@ def rule_snapshot(rule: ApprovalRule | None) -> dict[str, Any]:
     }
 
 
-def rule_out(rule: ApprovalRule) -> dict[str, Any]:
+def rule_out(rule: ApprovalRule, types: list[RoomType] | None = None) -> dict[str, Any]:
+    """``types`` (:func:`app.services.room_types.room_types`): adds how many rooms a room-type rule reaches."""
+    reach = (
+        {"matching_rooms": rooms_with(rule.tag, types) if rule.entity_type == "tag" else None}
+        if types is not None
+        else {}
+    )
     return {
+        **reach,
         **rule_snapshot(rule),
         "id": rule.id,
         "term_id": rule.term_id,
@@ -366,8 +377,9 @@ async def _exempt(session: AsyncSession, access: Access, room: Room, snap: dict[
     return True
 
 
-async def validate_rule(session: AsyncSession, data: dict[str, Any]) -> dict[str, Any]:
-    from app.services.rooms_features import norm_tag
+async def validate_rule(session: AsyncSession, data: dict[str, Any], *, keep_tag: str | None = None) -> dict[str, Any]:
+    """Clean column values of a rule. ``keep_tag``: the room type an existing rule has (#284: it may stay although no
+    room has it any more)."""
 
     et = data.get("entity_type")
     if et == "room":
@@ -379,10 +391,21 @@ async def validate_rule(session: AsyncSession, data: dict[str, Any]) -> dict[str
             raise _err(422, "entity", f"room group {data.get('entity_id')} not found", "derslik grubu bulunamadı")
         data["tag"] = None
     elif et == "tag":
-        data["tag"] = norm_tag(data.get("tag"))
+        text = n.clean_text(data.get("tag")) or ""
         data["entity_id"] = None
-        if not data["tag"]:
-            raise _err(422, "entity", "a room type (tag) is needed, e.g. TIP or PC", "derslik türü gerekli (TIP, PC…)")
+        if not text:
+            raise _err(422, "entity", "choose a room type", "derslik türünü seçin")
+        try:
+            data["tag"] = await resolve(session, text, keep=keep_tag)
+        except UnknownRoomType as exc:
+            raise _err(422, "tag", exc.en, exc.tr) from exc
+        if len(data["tag"]) > TAG_MAX:
+            raise _err(
+                422,
+                "tag",
+                "the code of this room type is too long for an approval rule; choose a room group instead",
+                "bu derslik türünün kodu onay kuralı için çok uzun; bunun yerine bir derslik grubu seçin",
+            )
     else:
         raise _err(422, "entity", "entity_type must be room, room_group or tag", "geçersiz kural hedefi")
     steps = data.get("steps") or DEFAULT_STEPS

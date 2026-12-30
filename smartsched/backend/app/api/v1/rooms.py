@@ -11,8 +11,9 @@ from app.core.config import get_settings
 from app.core.images import check_image
 from app.core.safe_files import UnsafeFileError, read_upload
 from app.importers import normalize as n
-from app.models import Building, Room, RoomAcl, User
+from app.models import Building, Room, RoomAcl, RoomGroup, User
 from app.schemas.catalog import BuildingIn, BuildingOut, RoomIn, RoomOut, RoomUpdate
+from app.services.room_groups import building_of_group
 from app.services.rooms_features import keep_option_tags
 
 PHOTO_MAX_BYTES = 10 * 1024 * 1024
@@ -42,6 +43,15 @@ async def create_building(body: BuildingIn, db: DB, _: Planner) -> Building:
     return b
 
 
+async def _out(db: DB, *rooms: Room) -> list[RoomOut]:
+    """The rooms with the block that every view names (#288)."""
+    codes = {i: c for i, c in (await db.execute(select(Building.id, Building.code))).all()}
+    out = [RoomOut.model_validate(r) for r in rooms]
+    for room in out:
+        room.building_code = codes.get(room.building_id or 0) or room.code[:1].upper() or None
+    return out
+
+
 @router.get("/rooms", response_model=list[RoomOut])
 async def list_rooms(
     db: DB,
@@ -49,28 +59,31 @@ async def list_rooms(
     building: str | None = None,
     bookable: bool | None = None,
     search: str | None = None,
-) -> list[Room]:
+) -> list[RoomOut]:
     q = select(Room).order_by(Room.code)
-    if building:
-        q = q.where(Room.code.like(f"{building.upper()}%"))
     if bookable is not None:
         q = q.where(Room.is_bookable.is_(bookable))
     rooms = list((await db.execute(q)).scalars())
     if search:
         s = n.tr_casefold(search).replace(" ", "")
         rooms = [r for r in rooms if s in n.tr_casefold(r.code) or s in n.tr_casefold(r.display_name).replace(" ", "")]
-    return rooms
+    out = await _out(db, *rooms)
+    return [r for r in out if (r.building_code or "") == building.upper()] if building else out
 
 
 @router.post("/rooms", response_model=RoomOut, status_code=201)
-async def create_room(body: RoomIn, db: DB, _: RoomsEditor) -> Room:
+async def create_room(body: RoomIn, db: DB, _: RoomsEditor) -> RoomOut:
     codes = n.parse_room_codes(body.code)
     code = codes[0] if codes else n.tr_upper(body.code).replace(" ", "")
     if (await db.execute(select(Room).where(Room.code == code))).scalar_one_or_none():
         raise HTTPException(status.HTTP_409_CONFLICT, "room code exists")
-    data = body.model_dump(exclude={"create_building"})
+    data = body.model_dump(exclude={"create_building", "room_group_id"})
     data["code"] = code
     data["display_name"] = body.display_name or n.display_room_code(code)
+    if data.get("building_id") is None and body.room_group_id is not None:
+        group = await db.get(RoomGroup, body.room_group_id)
+        block = await building_of_group(db, group.name) if group is not None else None
+        data["building_id"] = block.id if block is not None else None
     if data.get("building_id") is None and code[:1].isalpha():
         b = (await db.execute(select(Building).where(Building.code == code[:1]))).scalar_one_or_none()
         if b is None and not body.create_building:
@@ -92,7 +105,7 @@ async def create_room(body: RoomIn, db: DB, _: RoomsEditor) -> Room:
     db.add(room)
     await db.commit()
     await db.refresh(room)
-    return room
+    return (await _out(db, room))[0]
 
 
 async def _room(db: DB, room_id: int) -> Room:
@@ -103,12 +116,12 @@ async def _room(db: DB, room_id: int) -> Room:
 
 
 @router.get("/rooms/{room_id}", response_model=RoomOut)
-async def get_room(room_id: int, db: DB, _: RoomsPublicReader) -> Room:
-    return await _room(db, room_id)
+async def get_room(room_id: int, db: DB, _: RoomsPublicReader) -> RoomOut:
+    return (await _out(db, await _room(db, room_id)))[0]
 
 
 @router.put("/rooms/{room_id}", response_model=RoomOut)
-async def update_room(room_id: int, body: RoomUpdate, db: DB, _: RoomsEditor) -> Room:
+async def update_room(room_id: int, body: RoomUpdate, db: DB, _: RoomsEditor) -> RoomOut:
     from app.importers.catalog import MASTER_ATTRS, mark_master
 
     room = await _room(db, room_id)
@@ -121,7 +134,7 @@ async def update_room(room_id: int, body: RoomUpdate, db: DB, _: RoomsEditor) ->
     mark_master(room, *edited)  # RF-06: the next workbook import keeps what the admin set
     await db.commit()
     await db.refresh(room)
-    return room
+    return (await _out(db, room))[0]
 
 
 @router.delete("/rooms/{room_id}", status_code=204)
@@ -159,7 +172,7 @@ async def delete_room(room_id: int, db: DB, _: RoomsEditor) -> None:
 
 
 @router.post("/rooms/{room_id}/photo", response_model=RoomOut)
-async def upload_photo(room_id: int, db: DB, _: RoomsEditor, file: UploadFile = File(...)) -> Room:
+async def upload_photo(room_id: int, db: DB, _: RoomsEditor, file: UploadFile = File(...)) -> RoomOut:
     room = await _room(db, room_id)
     ext = Path(file.filename or "photo.jpg").suffix.lower() or ".jpg"
     if ext not in {".jpg", ".jpeg", ".png", ".webp", ".gif"}:
@@ -180,4 +193,4 @@ async def upload_photo(room_id: int, db: DB, _: RoomsEditor, file: UploadFile = 
     room.photo_url = f"/uploads/rooms/{room.id}{ext}"
     await db.commit()
     await db.refresh(room)
-    return room
+    return (await _out(db, room))[0]

@@ -43,7 +43,7 @@ from app.models import Setting, User
 from app.models.base import utcnow
 from app.models.mfa import AuthChallenge, MfaRecoveryCode, TrustedDevice, UserMfa, UserSession, WebAuthnCredential
 from app.schemas import messages
-from app.services import audit, passkeys
+from app.services import audit, passkeys, password_policy
 
 log = logging.getLogger(__name__)
 
@@ -1378,6 +1378,17 @@ async def send_reset_link(db: AsyncSession, actor: User, target: User, reason: s
             "E-posta ayarlanmadığı için bağlantı gönderilemez. Ayarlar › E-posta bölümünü tamamlayın.",
             "The link cannot be sent because e-mail is not set up. Complete Settings › E-mail.",
         )
+    from app.services.calendar_feeds import public_base
+
+    if not (await public_base(db))[0]:  # #283: this mail is only its link; without an address it would hold none
+        raise MfaError(
+            409,
+            "no_public_url",
+            "Panelin genel adresi ayarlanmadığı için e-postaya bağlantı konamaz. Adresi Entegrasyonlar › Takvim "
+            "bölümünde girin ya da sıfırlama kodunu ekranda gösterin.",
+            "The public address of the panel is not set, so the e-mail cannot hold a link. Enter it in Integrations › "
+            "Calendar, or show the reset code on screen.",
+        )
     now = utcnow()
     await _revoke_open_tokens(db, target.id, now)
     token = secrets.token_urlsafe(24)
@@ -1446,6 +1457,26 @@ async def password_min_length(db: AsyncSession, user: User | None) -> int:
     if user is not None and await methods(db, user):
         return PASSWORD_MIN_WITH_MFA
     return PASSWORD_MIN
+
+
+def check_password_quality(password: str, *about: str | None) -> None:
+    """422 for a common password, repeated or sequential characters and the person's own name or address
+    (:mod:`app.services.password_policy`, #293): the same rule wherever a password is set."""
+    code = password_policy.problem(password or "", about)
+    if code is not None:
+        raise MfaError(422, code, *password_policy.MESSAGES[code])
+
+
+def about_person(user: User | None) -> tuple[str | None, ...]:
+    if user is None:
+        return ()
+    return (user.email, user.username, user.full_name, user.firstname, user.lastname)
+
+
+async def check_new_password(db: AsyncSession, user: User | None, password: str) -> None:
+    """The rule for a password the person chooses: the length (12, or 8 with 2FA), then its quality."""
+    await check_password_length(db, user, password)
+    check_password_quality(password, *about_person(user))
 
 
 async def check_password_length(db: AsyncSession, user: User | None, password: str) -> None:

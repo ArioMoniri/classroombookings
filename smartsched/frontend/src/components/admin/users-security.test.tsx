@@ -63,6 +63,8 @@ describe("model", () => {
   it("maps the method view to the account kind and reads the list state", () => {
     expect(securityAccount("microsoft")).toBe("sso");
     expect(securityAccount("microsoftInvite")).toBe("sso");
+    expect(securityAccount("localInvite")).toBe("local"); // #287
+    expect(securityAccount("ssoInvite")).toBe("sso");
     expect(securityAccount("ldap")).toBe("ldap");
     expect(securityAccount("binding")).toBe("local");
     expect(mfaListState({ mfa_state: "pending" })).toBe("pending");

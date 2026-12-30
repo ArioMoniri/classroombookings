@@ -22,20 +22,21 @@ export function SectionRail({ current, pages, pathname }: { current: SetupSectio
   const selectId = useId();
   const isCurrent = (s: SetupSection) => pathname === s.href || pathname.startsWith(`${s.href}/`);
   const groupLabel = t(GROUP_LABEL_KEY[current.group]);
+  // #292: 44 px links on touch; the negative margin takes the extra height back, so the page does not move down
   const crumb = (
-    <nav aria-label={t("crbs.admin.crumb")} data-testid="admin-crumb" className="min-w-0">
+    <nav aria-label={t("crbs.admin.crumb")} data-testid="admin-crumb" className="min-w-0 pointer-coarse:-my-3">
       <ol className="flex min-w-0 items-center gap-1 type-footnote text-label-2">
-        <li className="truncate">
-          <Link href="/admin" className="rounded-sm outline-hidden hover:text-label-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">
-            {t("crbs.admin.title")}
+        <li className="min-w-0">
+          <Link href="/admin" className="flex min-w-0 items-center rounded-sm outline-hidden pointer-coarse:min-h-11 hover:text-label-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">
+            <span className="truncate">{t("crbs.admin.title")}</span>
           </Link>
         </li>
         <li aria-hidden>
           <ChevronRight className="size-3.5 text-label-3" />
         </li>
-        <li className="truncate">
-          <Link href={`/admin#grp-${current.group}`} className="rounded-sm outline-hidden hover:text-label-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">
-            {groupLabel}
+        <li className="min-w-0">
+          <Link href={`/admin#grp-${current.group}`} className="flex min-w-0 items-center rounded-sm outline-hidden pointer-coarse:min-h-11 hover:text-label-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">
+            <span className="truncate">{groupLabel}</span>
           </Link>
         </li>
       </ol>

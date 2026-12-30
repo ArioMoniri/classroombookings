@@ -21,6 +21,8 @@ describe("methodView (Giriş yöntemi)", () => {
   it.each([
     [s({ status: "linked", auth_methods: ["microsoft"] }), "microsoft"],
     [s({ status: "invited", auth_methods: [], invite: inv("invite", "2026-11-01T00:00:00Z") }), "microsoftInvite"],
+    [s({ status: "invited", auth_methods: [], invite: { ...inv("invite", "2026-11-01T00:00:00Z"), provider: "local" } }), "localInvite"], // #287
+    [s({ status: "invited", auth_methods: [], invite: { ...inv("invite", "2026-11-01T00:00:00Z"), provider: "keycloak" } }), "ssoInvite"],
     [s({ status: "binding", invite: inv("bind", "2026-11-01T00:00:00Z") }), "binding"],
     [s({ auth_methods: ["ldap"] }), "ldap"],
     [s(), "local"],

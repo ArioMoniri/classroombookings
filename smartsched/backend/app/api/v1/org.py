@@ -162,6 +162,10 @@ async def first_run_setup(body: SetupIn, db: DB) -> dict[str, Any]:
     failed = bookings_setup.failing(await bookings_setup.check_requirements(db, await smtp_configured(db)))
     if failed:
         raise HTTPException(409, f"requirements not met: {', '.join(failed)} (GET /org/setup/requirements)")
+    try:  # #293: the same rule as for every other password
+        _mfa.check_password_quality(body.admin_password, body.admin_email, body.admin_username, body.admin_displayname)
+    except _mfa.MfaError as exc:
+        raise exc.http() from exc
     try:
         email = clean_email(body.admin_email)
         username = fold_username(body.admin_username) if body.admin_username else None
@@ -633,7 +637,7 @@ async def change_password(body: ChangePasswordIn, db: DB, user: CurrentUser) -> 
     if user.password_hash and verify_password(body.new_password, user.password_hash):
         raise HTTPException(422, "the new password must differ from the current one")
     try:  # AU-B owner default: 12 characters, or 8 with 2FA
-        await _mfa.check_password_length(db, user, body.new_password)
+        await _mfa.check_new_password(db, user, body.new_password)
     except _mfa.MfaError as exc:
         raise exc.http() from exc
     user.password_hash = hash_password(body.new_password)
@@ -701,7 +705,7 @@ async def reset_confirm(body: ResetConfirmIn, db: DB) -> dict[str, Any]:
     owner = await _mfa.user_for_reset_code(db, token)
     if owner is not None:
         try:  # AU-B owner default: 12 characters, or 8 with 2FA
-            await _mfa.check_password_length(db, owner, body.password)
+            await _mfa.check_new_password(db, owner, body.password)
         except _mfa.MfaError as exc:
             raise exc.http() from exc
     user = await consume_reset_token(db, token, body.password)

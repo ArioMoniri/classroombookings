@@ -42,6 +42,8 @@ export function WebhooksAdmin() {
   const [creating, setCreating] = useState(false);
   const [secret, setSecret] = useState<{ url: string; secret: string } | null>(null);
   const [deleting, setDeleting] = useState<Webhook | null>(null);
+  /** #291: renewing a secret cuts the receiver off, so it asks like deleting does */
+  const [rotating, setRotating] = useState<Webhook | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: afKeys.webhooks });
   const run = async (key: string, fn: () => Promise<unknown>, ok: string) => {
@@ -114,16 +116,7 @@ export function WebhooksAdmin() {
               busy={busy}
               onTest={() => void run(`test-${w.id}`, () => approvalFirst.webhooks.test(w.id), t("notifications.admin.webhooks.testSent"))}
               onToggle={() => void run(`toggle-${w.id}`, () => approvalFirst.webhooks.update(w.id, { active: !w.active }), t("notifications.admin.saved"))}
-              onRotate={() =>
-                void run(
-                  `rotate-${w.id}`,
-                  async () => {
-                    const out = await approvalFirst.webhooks.rotate(w.id);
-                    setSecret({ url: w.url, secret: out.secret });
-                  },
-                  t("notifications.admin.webhooks.rotated"),
-                )
-              }
+              onRotate={() => setRotating(w)}
               onDelete={() => setDeleting(w)}
             />
           ))}
@@ -138,6 +131,41 @@ export function WebhooksAdmin() {
           void refresh();
           toast.success(t("notifications.admin.webhooks.created"));
         }}
+      />
+      <ResponsiveDialog
+        open={rotating !== null}
+        onOpenChange={(o) => !o && !busy && setRotating(null)}
+        role="alertdialog"
+        title={t("notifications.admin.webhooks.rotateTitle", { url: rotating?.url ?? "" })}
+        description={t("notifications.admin.webhooks.rotateBody")}
+        testId="webhook-rotate-confirm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setRotating(null)} disabled={!!busy}>
+              {t("crbs.common.cancel")}
+            </Button>
+            <Button
+              {...busyProps(busy === `rotate-${rotating?.id}`)}
+              onClick={() => {
+                const w = rotating;
+                if (!w) return;
+                void run(
+                  `rotate-${w.id}`,
+                  async () => {
+                    const out = await approvalFirst.webhooks.rotate(w.id);
+                    setSecret({ url: w.url, secret: out.secret });
+                  },
+                  t("notifications.admin.webhooks.rotated"),
+                ).then(() => setRotating(null));
+              }}
+              data-testid="webhook-rotate-confirm-button"
+            >
+              <BusyLabel busy={busy === `rotate-${rotating?.id}`} label={t("busy.working")}>
+                {t("notifications.admin.webhooks.rotate")}
+              </BusyLabel>
+            </Button>
+          </>
+        }
       />
       <ResponsiveDialog
         open={deleting !== null}
