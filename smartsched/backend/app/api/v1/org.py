@@ -154,13 +154,13 @@ async def first_run_setup(body: SetupIn, db: DB) -> dict[str, Any]:
     Only while no user exists; afterwards 409. Refused while a requirement is an error (CRBS installer)."""
     if (await db.execute(select(func.count(User.id)))).scalar_one():
         raise HTTPException(409, "setup is already complete")
+    failed = bookings_setup.failing(await bookings_setup.check_requirements(db, await smtp_configured(db)))
+    if failed:
+        raise HTTPException(409, f"requirements not met: {', '.join(failed)} (GET /org/setup/requirements)")
     try:  # #293: the same rule as for every other password
         _mfa.check_password_quality(body.admin_password, body.admin_email, body.admin_username, body.admin_displayname)
     except _mfa.MfaError as exc:
         raise exc.http() from exc
-    failed = bookings_setup.failing(await bookings_setup.check_requirements(db, await smtp_configured(db)))
-    if failed:
-        raise HTTPException(409, f"requirements not met: {', '.join(failed)} (GET /org/setup/requirements)")
     try:
         email = clean_email(body.admin_email)
         username = fold_username(body.admin_username) if body.admin_username else None
