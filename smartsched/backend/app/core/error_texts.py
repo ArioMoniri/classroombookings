@@ -187,7 +187,7 @@ TR: dict[str, str] = {
     "{} slot(s) cannot be booked": "{0} saat rezerve edilemiyor.",
     "P{}-P{} is not a bookable period of {}": "Bu saat {2} için rezerve edilebilir değil.",
     "no schedule is set for {}": "{0} için ders saati çizelgesi tanımlı değil.",
-    "alternatives and instances are decided per request (POST /approvals/{id}/decide)": "Başka derslik önerileri ve tek tek tarihler toplu kararda değil, talebin içinde verilir.",
+    "instances are decided per request (POST /approvals/{id}/decide)": "Tek tek tarihler toplu kararda değil, talebin içinde seçilir.",
     "status must be open, decided or all": "Geçersiz durum süzgeci.",
     "already sent": "Bu bildirim zaten gönderilmiş.",
     "calendar sync is turned off": "Takvim eşitlemesi kapalı.",

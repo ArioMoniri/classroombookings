@@ -40,6 +40,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "PUT /api/v1/approvals/approvers/{user_id}": (E, "app.services.approvals"),
     "POST /api/v1/approvals/{request_id}/decide": (E, "app.services.approvals"),
     "POST /api/v1/approvals/{request_id}/withdraw": (E, "app.services.approvals"),
+    "POST /api/v1/approvals/{request_id}/request-suggestion": (E, "app.services.bookings"),
     "POST /api/v1/approval-rules": (E, "app.api.v1.approvals"),
     "PUT /api/v1/approval-rules/{rule_id}": (E, "app.api.v1.approvals"),
     "DELETE /api/v1/approval-rules/{rule_id}": (E, "app.api.v1.approvals"),

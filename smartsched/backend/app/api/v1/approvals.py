@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select, update
 
 from app.api.deps import DB, CurrentAccess, require_permission
@@ -30,9 +30,10 @@ from app.schemas.approvals import (
     RuleCheckOut,
     RuleIn,
     RuleOut,
+    SuggestionIn,
 )
+from app.services import approval_rooms, audit
 from app.services import approvals as svc
-from app.services import audit
 from app.services import bookings as bsvc
 from app.services import notify_dispatch as nd
 from app.services.bookings_perms import load_access, may_manage_user
@@ -65,13 +66,22 @@ async def inbox(db: DB, access: CurrentAccess, status: str = "open", grouped: bo
 
 @router.post("/groups/{group_id}/decide")
 async def decide_group(group_id: int, body: DecideIn, db: DB, access: CurrentAccess) -> dict[str, Any]:
-    """A-12: approve or reject every open request of one submission at once (alternatives and series instances are
-    decided per request). A rejection needs a reason (``reason_code`` and / or ``reason``), 422 otherwise."""
-    if body.alternative is not None or body.instances:
-        raise HTTPException(422, "alternatives and instances are decided per request (POST /approvals/{id}/decide)")
+    """A-12: approve or reject every open request of one submission at once (series instances are decided per
+    request). A rejection needs a reason (``reason_code`` and / or ``reason``), 422 otherwise. ``alternative`` (#311):
+    one room for every period, suggested with a rejection or booked by an approval (all periods or none)."""
+    if body.instances:
+        raise HTTPException(422, "instances are decided per request (POST /approvals/{id}/decide)")
+    a = body.alternative
+    alt = svc.Alternative(a.room_id, a.date, a.period_id, a.start_period, a.end_period) if a is not None else None
     try:
         return await svc.decide_group(
-            db, access, group_id, body.decision, body.reason or body.note, reason_code=body.reason_code
+            db,
+            access,
+            group_id,
+            body.decision,
+            body.reason or body.note,
+            reason_code=body.reason_code,
+            alternative=alt,
         )
     except bsvc.BookingError as exc:
         await db.rollback()
@@ -203,6 +213,39 @@ async def _visible(db: DB, access: Any, request_id: int) -> Any:
 async def get_request(request_id: int, db: DB, access: CurrentAccess) -> dict[str, Any]:
     req = await _visible(db, access, request_id)
     return await svc.request_out(db, access, req, detail=True)
+
+
+@router.get("/{request_id}/rooms")
+async def rooms_of_request(request_id: int, db: DB, access: CurrentAccess, whole: bool = True) -> dict[str, Any]:
+    """#311: every room that is free for all open periods and dates of the submission (``whole=false``: of this request
+    alone), best fit first, for "approve in another room" and "reject and suggest"."""
+    if not access.can(svc.DECIDE):
+        raise HTTPException(
+            403,
+            {
+                "code": svc.DECIDE,
+                "message": "you may not decide approval requests",
+                "message_tr": "Onay taleplerini karara bağlama yetkiniz yok.",
+            },
+        )
+    return await approval_rooms.rooms_for(db, access, await _visible(db, access, request_id), whole=whole)
+
+
+@router.post("/{request_id}/request-suggestion", status_code=201)
+async def request_suggestion(
+    request_id: int, body: SuggestionIn, db: DB, access: CurrentAccess, response: Response
+) -> dict[str, Any]:
+    """#312: the requester asks for a room suggested with the rejection: same day(s) and periods, the whole submission.
+    202 when it is a request again, 201 when the room is booked directly, 409 ``suggestion_taken`` (with the rooms that
+    are free now) when the room was given away meanwhile."""
+    try:
+        out = await approval_rooms.request_suggestion(db, access, request_id, body.room_id)
+    except bsvc.BookingError as exc:
+        await db.rollback()
+        raise _err(exc) from exc
+    if out["status"] == "PENDING":
+        response.status_code = 202
+    return out
 
 
 @router.post("/{request_id}/decide")
