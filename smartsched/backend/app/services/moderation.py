@@ -2577,6 +2577,8 @@ async def resolve_diff(session: AsyncSession, child: ScheduleRun, compare_to: in
     outside = [m for m in moved if not m["in_scope"]]
     touched = [*moved, *newly, *(u for u in unplaceable if u["was_placed"])]
     affected = sorted({i for m in touched for i in m["instructor_ids"]})
+    from app.services.soft_compare import comparable_soft
+
     diags = [
         {"code": d.get("code"), "text": d.get("text"), "message": d.get("message"), "event_ids": d.get("event_ids")}
         for d in child.diagnosis or []
@@ -2602,7 +2604,7 @@ async def resolve_diff(session: AsyncSession, child: ScheduleRun, compare_to: in
         "affected_instructor_ids": affected,
         "scores": {
             "hard": {"before": base.hard_score, "after": child.hard_score},
-            "soft": {"before": base.soft_score, "after": child.soft_score},
+            "soft": comparable_soft(base, child),
             "placed": {"before": bst.get("placed"), "after": st.get("placed"), "total": st.get("events_total")},
         },
         "waived_rules": list(st.get("waived_rules") or []),

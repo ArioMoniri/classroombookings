@@ -122,6 +122,8 @@ assignments, never read back from CP-SAT, so `solve()` and `validate()` agree by
 
 `hard_score` = 100 when there is no hard violation, else `100 × (1 − violated events / events)`;
 `soft_score` = `100 × (1 − penalty / worst-case penalty)` where each term reports its own bound.
+`stats.soft_terms` keeps every term's penalty and worst case at weight 1 (without `stability`), so `scoring.rescore`
+gives the exact soft score under any other weights: run diffs compare both runs with the base run's weights.
 
 ### Peak smoothing (`constraints/peak_smoothing.py`, AS-08)
 

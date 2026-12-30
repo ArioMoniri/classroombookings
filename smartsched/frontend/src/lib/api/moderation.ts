@@ -271,7 +271,8 @@ export const DiffOut = z.object({
   newly_placed: z.array(DiffNew).default([]),
   unplaceable: z.array(DiffUnplaceable).default([]),
   affected_instructor_ids: z.array(z.number()).default([]),
-  scores: z.object({ hard: Score, soft: Score, placed: Score.extend({ total: z.number().nullable().optional() }) }).partial().optional(),
+  /** `soft`: both runs scored with the base run's weights (`rescored`); `own_after` is the score the draft shows for itself */
+  scores: z.object({ hard: Score, soft: Score.extend({ rescored: z.boolean().optional(), own_after: z.number().nullable().optional() }), placed: Score.extend({ total: z.number().nullable().optional() }) }).partial().optional(),
   waived_rules: z.array(z.unknown()).default([]),
   diagnosis: z.array(z.object({ code: z.string().nullable().optional(), text: Pair.nullable().optional(), message: z.string().nullable().optional() })).default([]),
 });

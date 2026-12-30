@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import replace
+from typing import Any
+
 from app.solver.constraints import HANDLERS, effective_constraints, waived_rules
 from app.solver.domains import normalize_input
 from app.solver.evaluate import Evaluation, index_assignments
 from app.solver.model import Assignment, SolverInput
+from app.solver.weights import DEFAULT_WEIGHTS, base_weight
 
 
 def evaluate(inp: SolverInput, assignments: list[Assignment] | tuple[Assignment, ...]) -> Evaluation:
@@ -50,4 +55,45 @@ def evaluate(inp: SolverInput, assignments: list[Assignment] | tuple[Assignment,
     return ev
 
 
-__all__ = ["evaluate"]
+#: distance to the previous timetable, not quality: only a re-solve has these terms, so scores leave them out
+NOT_QUALITY = ("stability", "stability_room", "stability_time")
+
+
+def soft_terms(ev: Evaluation) -> dict[str, Any]:
+    """``{"terms": {weight name: [penalty, worst case]}, "weights": {weight name: weight}}`` of an evaluated
+    timetable, the terms counted at weight 1.  Every soft penalty and its worst case are proportional to the weight of
+    its name, so :func:`rescore` gives the exact soft score under any other weights without the input."""
+    terms: dict[str, list[int]] = {}
+    names = [n for n in DEFAULT_WEIGHTS if n not in NOT_QUALITY]
+    for name in names:
+        inp = replace(ev.inp, weights={**dict.fromkeys(DEFAULT_WEIGHTS, 0), name: 1})
+        one = Evaluation(inp, ev.by_event, ev.rooms_by_id, ev.events_by_id, soft_structural=ev.soft_structural)
+        kind = name.removeprefix("learned_")
+        for c in effective_constraints(inp)[0]:
+            if c.kind == kind and not c.hard:
+                HANDLERS[kind].score(one, c)
+        penalty, bound = sum(one.penalties.values()), sum(one.bounds.values())
+        if penalty or bound:
+            terms[name] = [penalty, bound]
+    return {"terms": terms, "weights": {n: base_weight(ev.inp.weights, n) for n in names}}
+
+
+def rescore(terms: Mapping[str, Any] | None, weights: Mapping[str, int] | None) -> tuple[int, dict[str, int]] | None:
+    """``(soft score, penalty per rule kind)`` of a stored :func:`soft_terms` under ``weights``; ``None`` without
+    stored terms (a run solved before they were kept, an imported timetable)."""
+    if not terms or not isinstance(terms.get("terms"), Mapping) or weights is None:
+        return None
+    total = bound = 0
+    kinds: dict[str, int] = {}
+    for name, (penalty, worst) in terms["terms"].items():
+        w = base_weight(weights, name)
+        total += int(penalty) * w
+        bound += int(worst) * w
+        if penalty and w:
+            kind = str(name).removeprefix("learned_")
+            kinds[kind] = kinds.get(kind, 0) + int(penalty) * w
+    score = 100 if bound <= 0 else max(0, min(100, round(100 * (1 - total / bound))))
+    return score, dict(sorted(kinds.items()))
+
+
+__all__ = ["evaluate", "rescore", "soft_terms"]
