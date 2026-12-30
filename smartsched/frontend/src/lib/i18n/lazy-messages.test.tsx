@@ -36,6 +36,13 @@ describe("message dictionaries are code-split per language", () => {
     expect(seen).toHaveBeenCalled();
     // the same promise while loading or loaded (one request per language)
     expect(i18n.loadMessages("tr")).toBe(i18n.loadMessages("tr"));
+    // and the one that was under way is the one that stays: React replays a suspended provider with `use()`, and a new
+    // promise there is "suspended by an uncached promise"
+    const underWay = i18n.loadMessages("en");
+    expect(underWay).toHaveProperty("status", "pending");
+    await underWay;
+    expect(i18n.loadMessages("en")).toBe(underWay);
+    expect(underWay).toHaveProperty("status", "fulfilled");
   });
 
   it("the provider renders once the active language is in, and loads English before switching to it", async () => {

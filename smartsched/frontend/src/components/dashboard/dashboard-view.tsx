@@ -109,34 +109,37 @@ export function QuietNumbers({ d }: { d?: DashboardSummary }) {
   ];
   return (
     // container-relative: the KPI labels collided at 1024 with viewport breakpoints (review §3 Dashboard 1024)
-    <dl className="mt-6 grid gap-x-6 gap-y-4 pt-5 hairline-t [grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr))]" aria-busy={d ? undefined : true}>
-      {items.map((i) => (
-        <div key={i.label} className="min-w-0">
-          <dt className="type-footnote text-label-2">{i.label}</dt>
-          <dd>
-            {i.value === undefined ? (
-              <div className="type-kpi">
-                <Skeleton className="h-[1lh] w-14 rounded-md" data-testid="quiet-number-loading" />
-              </div>
-            ) : (
-              <Link href={i.href} className={cn("relative rounded-md type-kpi text-label-1 hover:text-tint-text focus-visible:outline-2 focus-visible:outline-(--focus)", coarseHitArea)}>
-                {/* round-2 T-R2-26 (R2-S-14): a plain number - the odometer's digit strips reached main.innerText
-                    ('0 1 2 3 4 5 6 7 8 9'), like the run report's before T-R1-48 */}
-                <span className="tabular-nums">{fmt(i.value)}</span>
-              </Link>
-            )}
-            {i.hint === true ? (
-              <div className="type-footnote">
-                <Skeleton className="h-[1lh] w-20" data-testid="quiet-hint-loading" />
-              </div>
-            ) : i.hint ? (
-              <span className="block type-footnote text-label-2">{i.hint}</span>
-            ) : null}
-            {i.since ? <SincePrevious delta={i.since.delta} runId={i.since.runId} format={fmt} better="less" /> : null}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    // four numbers: one row, or two and two, never three and one (auto-fit left the fourth alone on its row)
+    <div className="@container/kpi mt-6 pt-5 hairline-t">
+      <dl className="grid gap-x-6 gap-y-4 @min-[16rem]/kpi:grid-cols-2 @min-[34rem]/kpi:grid-cols-4" aria-busy={d ? undefined : true}>
+        {items.map((i) => (
+          <div key={i.label} className="min-w-0">
+            <dt className="type-footnote text-label-2">{i.label}</dt>
+            <dd>
+              {i.value === undefined ? (
+                <div className="type-kpi">
+                  <Skeleton className="h-[1lh] w-14 rounded-md" data-testid="quiet-number-loading" />
+                </div>
+              ) : (
+                <Link href={i.href} className={cn("relative rounded-md type-kpi text-label-1 hover:text-tint-text focus-visible:outline-2 focus-visible:outline-(--focus)", coarseHitArea)}>
+                  {/* round-2 T-R2-26 (R2-S-14): a plain number - the odometer's digit strips reached main.innerText
+                      ('0 1 2 3 4 5 6 7 8 9'), like the run report's before T-R1-48 */}
+                  <span className="tabular-nums">{fmt(i.value)}</span>
+                </Link>
+              )}
+              {i.hint === true ? (
+                <div className="type-footnote">
+                  <Skeleton className="h-[1lh] w-20" data-testid="quiet-hint-loading" />
+                </div>
+              ) : i.hint ? (
+                <span className="block type-footnote text-label-2">{i.hint}</span>
+              ) : null}
+              {i.since ? <SincePrevious delta={i.since.delta} runId={i.since.runId} format={fmt} better="less" /> : null}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 

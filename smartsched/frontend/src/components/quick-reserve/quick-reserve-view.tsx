@@ -534,7 +534,7 @@ export function QuickReserveView() {
             </p>
           ) : null}
           {today && dates.data && !dateOpen && !(over && !firstOpen) ? (
-            <Button variant="ghost" size="sm" className="self-start" onClick={() => setDateOpen(true)} aria-expanded={false} data-testid="qr-date-open">
+            <Button variant="ghost" size="sm" className="-ml-[calc(var(--control-h-sm)*0.4375)] self-start" onClick={() => setDateOpen(true)} aria-expanded={false} data-testid="qr-date-open">
               <CalendarDays aria-hidden />
               {t("quickReserve.day.pick")}
             </Button>
@@ -751,7 +751,7 @@ export function QuickReserveView() {
             </div>
           ) : null}
           {rooms.length > SHOW_FIRST && !showAll ? (
-            <Button variant="ghost" className="self-start" onClick={() => setShowAll(true)} data-testid="qr-show-all">
+            <Button variant="ghost" className="-ml-[calc(var(--control-h-md)*0.4375)] self-start" onClick={() => setShowAll(true)} data-testid="qr-show-all">
               {t("quickReserve.rooms.showAll", { n: rooms.length })}
             </Button>
           ) : null}

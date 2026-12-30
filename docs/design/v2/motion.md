@@ -573,6 +573,26 @@ current position. Ideas from 0kzh/glisse (MIT), re-implemented on our tokens.
 Not adopted: a sheet at half height (it would push the footer's primary action under the screen edge, MOBILE.md M-04, or animate
 height), glisse's 20-point menu morph with a lean (decoration, per-frame script), its progressive blur at edges (blur per scroller).
 
+### 3.24 Dialogs and side sheets: solid while they move, glass at rest (glisse last pass 2026-12; `components/ui/glisse/transitions.css`)
+
+Purpose: the opening says "this came up over your page". The glass says what it is made of, and that can wait until it stands still:
+the blur of a box that moves is worked out again on every frame.
+
+| Moment | Animation | Token | Reduced motion | Reduced transparency |
+|---|---|---|---|---|
+| Dialog opens (≥ 640 px) | as before, on the solid of its material, no filter; tint and blur arrive in one step when the spring has ended | `glass-morph`, then a step | next frame, glass at once | solid throughout |
+| Side sheet opens | same | `sheet`, then a step | same | same |
+| … closes | solid from its first frame | `--dur-fast` | same | same |
+| Phone sheet | unchanged: solid at all times | `sheet` | same | same |
+
+The step is a transition with a delay and no length on `--mat-*` (`allow-discrete`). On `backdrop-filter` itself the delay waits as
+`blur(0px)`, which costs as much as a real blur. A browser without `allow-discrete` shows the glass from the second frame, as before.
+
+Measured on the production build without a GPU, old and new CSS alternating on one page (12 openings each, host load 11 to 14, median,
+frames missed between `transitionrun` and `transitionend`): dialog 13 → 8 and 12.2 → 7.4 ms of drawing per frame, side sheet 18 → 12 and
+19.8 → 13.1 ms. Counting from the click instead says little: mounting the form is one long task before anything moves. With a 4×
+slower CPU: side sheet 47 → 35 (load 27), dialog 15 → 15 (load 12, no gain in frames, drawing 12.3 → 6.8 ms).
+
 ## 4. Key flows end to end
 
 **Generate (Studio → island → report)**

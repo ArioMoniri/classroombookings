@@ -55,7 +55,11 @@ function settled(): Loading {
 /** Puts a language's texts in place (the server's static copy, a loaded chunk) and tells subscribers. */
 export function registerMessages(locale: Locale, dict: DeepPartial<Messages>): void {
   dictionaries[locale] = dict;
-  loading[locale] = settled();
+  // a request under way keeps its promise: React replays the suspended provider when it settles, and another promise from
+  // `use()` in that replay is the "suspended by an uncached promise" error (glisse sprint, seen on the phone's /bookings)
+  const inFlight = loading[locale];
+  if (inFlight) inFlight.status = "fulfilled";
+  else loading[locale] = settled();
   version++;
   listeners.forEach((l) => l());
 }
