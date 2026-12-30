@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
+import { landOnHref } from "@/components/common/hash-landing";
 import { Button } from "@/components/ui/button";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { helperApi, helperRefusal, invalidateAfterHelperWrite, RECENT_LIMIT, useHelperRecent, type RecentAction } from "@/lib/api/helper";
@@ -170,8 +171,10 @@ export function RecentPaletteGroup() {
     const e = featureById(r.feature_id);
     const href = e && canOpenFeature(e, can) ? featureHref(r.feature_id) : null;
     useUiStore.getState().setPaletteOpen(false);
-    if (href) router.push(href);
-    else requestAnimationFrame(() => useHelperStore.getState().openSheet());
+    if (href) {
+      router.push(href);
+      landOnHref(href);
+    } else requestAnimationFrame(() => useHelperStore.getState().openSheet());
   };
   // the palette keeps its keyboard model: after "Geri al" the focus goes back to its field
   const backToField = () => requestAnimationFrame(() => document.querySelector<HTMLElement>("[cmdk-input]")?.focus());

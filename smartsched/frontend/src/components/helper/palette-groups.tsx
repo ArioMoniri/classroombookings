@@ -14,6 +14,7 @@ import { BookOpen, CornerDownLeft, FileText, MapPin, MessageCircleQuestion, Pape
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useCommandState } from "cmdk";
+import { landOnHref } from "@/components/common/hash-landing";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { KbdHint } from "@/components/ui/kbd-hint";
 import { helperApi, trackHelper, useHelperActions, useHelperSearch, type DataHit } from "@/lib/api/helper";
@@ -75,7 +76,10 @@ function usePaletteActions() {
       trackHelper({ kind: "nav_click", feature_id: n.feature_id });
       void helperApi.searchFinal(q).catch(() => undefined);
       if (show && (n.anchor ?? featureById(n.feature_id)?.anchor)) useHelperStore.getState().startShowMe(n.feature_id, false);
-      else router.push(href);
+      else {
+        router.push(href);
+        landOnHref(href);
+      }
     },
     ask: (q: string) => {
       close();
