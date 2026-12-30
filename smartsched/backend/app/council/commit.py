@@ -14,7 +14,9 @@ rule the university path has. General-path files are written here:
 * timetable entries that are not course codes ("HAZIRLIK", "Staff meeting") as blocks. Course entries
   of a timetable are reported as *observed* and are not imported as bookings, because the requests
   come from the request lists;
-* weeks from the planner; staff as instructors.
+* weeks from the planner; staff as instructors;
+* the holidays of an academic calendar a person accepted in the review (:mod:`app.council.holidays`); exam weeks
+  and the calendar's other rows are only reported.
 
 Every written meeting request carries the planning-list importer's natural key (T-R2-19, D14 / I5:
 ``PL:<term>:id:<digest>#<occurrence>`` = section key + days + occurrence among that section's rows on those days,
@@ -46,7 +48,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import safe_files
-from app.council import airows, critic, fastpath, formats, storage
+from app.council import airows, critic, fastpath, formats, holidays, storage
 from app.council import text as tx
 from app.council.baseline import as_baseline_run, target_run
 from app.council.dryrun import ChangeRecorder, summarize
@@ -885,13 +887,15 @@ async def commit(
     on_conflict: str = "keep",
     recorder: ChangeRecorder | None = None,
     baseline: dict[str, Any] | None = None,
+    add_holidays: bool = False,
 ) -> dict[str, Any]:
     """Write the chosen files into a term (see the module notes). ``on_conflict``: ``keep`` a planner's studio
     edit when the file changed the same field (default) or ``take`` the file's value; both are reported.
     ``recorder`` (the dry-run's) collects the row changes; otherwise the commit records its own counts.
     ``baseline``: where the schedule maps' course entries go: ``{"mode": "auto"}`` (default, the term's one
     baseline run), ``{"mode": "skip"}`` (not written; ``baseline_run.skipped``) or ``{"mode": "run", "run_id": n}``
-    (another COURSE run of the term, :func:`app.council.baseline.target_run`)."""
+    (another COURSE run of the term, :func:`app.council.baseline.target_run`). ``add_holidays``: the person who
+    writes may add holidays (the Holidays page's permission); without it the accepted ones are reported, not added."""
     if on_conflict not in ("keep", "take"):
         raise CommitError("on_conflict must be keep or take")
     base_mode = str((baseline or {}).get("mode") or "auto")
@@ -1102,7 +1106,7 @@ async def commit(
                 if ins is not None and r.get("email") and not ins.email:
                     ins.email = r["email"]
                 writer.counts["instructors"] += 1 if ins is not None else 0
-            elif r["type"] == "calendar":
+            elif r["type"] == "calendar" and r.get("kind") != "HOLIDAY":
                 writer.counts["calendar_entries_reported"] += 1
         await writer.cat.finalize_rooms(lecture_side=True)
         await session.commit()
@@ -1132,6 +1136,12 @@ async def commit(
             target = await session.get(type(target), target.id)  # the same row in this (possibly new) identity map
         baseline = await as_baseline_run(session, term, schedule, grid, run=target)
         await session.commit()
+
+    term = await session.get(Term, tid)
+    assert term is not None
+    calendar = await holidays.write(session, job, decided, chosen, term, actor, allowed=add_holidays)
+    if calendar and calendar["counts"]["already"]:
+        writer.unchanged["holidays"] += calendar["counts"]["already"]
 
     created_rules: list[int] = []
     rejected_rules: list[dict[str, Any]] = []
@@ -1194,6 +1204,7 @@ async def commit(
         "constraints_rejected": rejected_rules,
         "unchanged": dict(writer.unchanged),
         "baseline_run": baseline,
+        "calendar": calendar,
         "conflicts": writer.conflicts[:500],
         "on_conflict": on_conflict,
         "at": utcnow().isoformat(),
@@ -1224,8 +1235,11 @@ async def commit(
         "council_job",
         job.id,
         after={
-            k: result[k]
-            for k in ("term_code", "term_created", "files", "general", "constraints_created", "constraints_total")
+            **{
+                k: result[k]
+                for k in ("term_code", "term_created", "files", "general", "constraints_created", "constraints_total")
+            },
+            **({"calendar": calendar["counts"]} if calendar else {}),
         },
         actor=actor,
         term_id=tid,

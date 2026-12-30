@@ -571,8 +571,8 @@ New Phase 19 tickets proposed by the persona (report §5):
 ### Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal 2026-10-08, merged 2026-10-15; overlaps Phase 19 intake)
 
 - [ ] Optional parser adapters behind `council.render.render_file`: Docling (MIT) for complex PDF layouts and TableFormer tables, or a commercial layout API (Azure/Google/LlamaParse); off by default (heavy models / data leaves the server)
-- [ ] `.html` tables (30 Dec: `.xls` and `.ods` are read, `app/council/formats_sheets.py`; presentations and OpenDocument text stay refused on purpose, with a "save as" hint)
-- [ ] Day-level calendar (holidays inside a week): calendar records are reported, only full-week holidays could map to `weeks.kind`
+- [x] `.html` tables: a page saved from the browser and the `.xls` exports that are really a web page are read as grids like the other sheet formats (done 30 Dec: `smartsched/backend/app/council/formats_html.py`, `tests/council/test_formats_html.py`; presentations and OpenDocument text stay refused on purpose, with a "save as" hint)
+- [x] Day-level calendar (holidays inside a week): the holiday rows of an uploaded academic calendar are questions in the review; a person adds each one to the term that has its days or not, half days and odd dates are flagged, exam weeks and other rows are only counted (done 30 Dec: `smartsched/backend/app/council/holidays.py`, `tests/council/test_calendar_holidays.py`)
 - [x] Course entries of a *general-path* timetable board are reported as observed, not imported: link them to meeting requests as an imported snapshot run (the fast path's `import_weekly_grid` already does this for the university board) (checked in code 2026-12-25: `smartsched/backend/app/council/commit.py:662`)
 - [x] Accepted reconciler merges are applied to general-path files only; the fast-path importers keep their own normalisation (done 2026-12-30, PR #182)
 - [ ] Model vote for the reconciler's ambiguous name clusters and for the planner's term groups (deterministic today)

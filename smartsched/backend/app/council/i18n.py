@@ -28,6 +28,7 @@ LABEL_TR: dict[str, str] = {
     "iCalendar": "iCalendar takvimi",
     "e-mail": "bir e-posta",
     "XML": "XML",
+    "web page": "bir web sayfası",
     "JSON": "JSON",
     "plain text": "düz metin",
 }
@@ -68,6 +69,7 @@ SHAPE_TR = {
     "exam-list": "sınav listesi",
     "crbs-legacy": "eski rezervasyon dışa aktarımı",
 }
+_PAGE_LIMIT_TR = {"rows": "satır", "columns": "sütun", "table cells": "hücre", "elements": "öge"}
 SEVERITY_TR = {"error": "hata", "warning": "uyarı", "info": "bilgi"}
 
 #: how the encodings and delimiters of a delimited text file are named on the file row (T-R1-26)
@@ -228,6 +230,22 @@ _r(
     ),
 )
 _r(r"the file is empty", "dosya boş")
+_r(
+    r"this file is a web page saved with an Excel name; its tables were read",
+    "Bu dosya, Excel adıyla kaydedilmiş bir web sayfası; içindeki tablolar okundu",
+)
+_r(
+    r"the web page has no table to read; .*",
+    "web sayfasında okunacak tablo yok; sayfayı Excel kaydettiyse çalışma sayfaları yanındaki klasördedir: çalışma "
+    "kitabını .xlsx olarak kaydedin",
+)
+_r(r"the web page is damaged and cannot be read", "web sayfası bozuk, okunamıyor")
+_r(r"web page files may be at most (?P<n>\d+) MiB.*", "web sayfası dosyaları en çok {n} MB olabilir")
+_r(
+    r"(?:a table of )?the web page has more than (?P<n>\d+) (?P<what>rows|columns|table cells|elements)",
+    lambda m: f"web sayfası çok büyük: en çok {m['n']} {_PAGE_LIMIT_TR[m['what']]} okunur",
+)
+_r(r"the web page nests tables deeper than (?P<n>\d+)", "web sayfasında {n} kattan çok iç içe tablo var; okunamıyor")
 _r(r"unsupported file type '(?P<e>[^']*)' \((?P<f>\w+)\)", "desteklenmeyen dosya türü '{e}' ({f})")
 # --- cross-file steps --------------------------------------------------------------------------------------
 _r(
@@ -342,6 +360,9 @@ _r(r"Finding", "Bulgu")
 _r(r"Rule proposal", "Kural önerisi")
 _r(r"Rule-like texts", "Kural benzeri metinler")
 _r(r"File", "Dosya")
+_r(r"Holiday", "Tatil")
+_r(r"holiday:\S+ this holiday cannot be added", "Bu tatil eklenemez.")
+_r(r"holiday:\S+ choose one of the terms that have these days", "Bu tatilin ekleneceği dönemi seçin.")
 _r(r"(?P<f>.+?): (?P<msg_m>.+)", "{f}: {msg_m}")  # "<file>: <message>" (file items): only when the message is known
 
 
@@ -385,7 +406,7 @@ def localize_item(item: dict[str, Any], lang: str | None) -> dict[str, Any]:
     if (lang or "").lower()[:2] != "tr":
         return item
     title_tr = (
-        item.get("title_tr") if item.get("kind") in ("person_merge", "class_match") else None
+        item.get("title_tr") if item.get("kind") in ("person_merge", "class_match", "holiday") else None
     )  # their own Turkish
     out = {**item, "title_en": item.get("title"), "title": title_tr or localize(item.get("title"), lang)}
     if isinstance(item.get("severity"), str):
