@@ -21,6 +21,7 @@ import { dayEndMin, dayStartMin, minuteX, periodEndMin, periodStartMin, visibleR
 import { allClosed, meetingMask, type CalBlock, type CalBooking, type CalEvent, type CalendarModel, type WeekMask } from "./model/index-model";
 import { pullFactor } from "./model/magnet";
 import type { CreateIntent, GridColumn, MoveIntent } from "./time-grid";
+import { OnGrid } from "./on-grid";
 
 const LABEL_W = 104;
 const ROW_H = 40;
@@ -376,7 +377,7 @@ function DayTimelineImpl(p: DayTimelineProps) {
       }}
       data-testid="day-timeline"
     >
-      <p id="cal-grid-help" className="sr-only">{t("calendar.lassoHint")}</p>
+      <span id="cal-grid-help" hidden>{t("calendar.lassoHint")}</span>
       <div className="relative" style={{ width, height: HEAD_H + p.rooms.length * ROW_H }}>
         <div className="cal-sticky sticky top-0 z-20 hairline-b" style={{ width, height: HEAD_H }} role="row">
           <div className="cal-sticky sticky left-0 z-10 h-full" style={{ width: LABEL_W }} />
@@ -417,38 +418,43 @@ function DayTimelineImpl(p: DayTimelineProps) {
                 );
               })}
               {p.blocks.filter((b) => b.room === room.id).map((b) => (
-                <div key={b.key} className="cal-block" style={{ left: xOf(b.sp), width: wOf(b.sp, b.ep), top: 4, height: ROW_H - 8 }} role="note" aria-label={t("calendar.insp.blockLabel", { label: b.b.label })}>{b.b.label}</div>
+                <OnGrid key={b.key}>
+                  <div className="cal-block" style={{ left: xOf(b.sp), width: wOf(b.sp, b.ep), top: 4, height: ROW_H - 8 }} role="note" aria-label={t("calendar.insp.blockLabel", { label: b.b.label })}>{b.b.label}</div>
+                </OnGrid>
               ))}
               {p.bookings.filter((b) => b.room === room.id).map((b) => (
-                <div key={b.key} className="cal-chip cal-booking" style={{ left: xOf(b.sp), width: wOf(b.sp, b.ep), top: 4, height: ROW_H - 8, pointerEvents: "none" }} role="note">
-                  <span className="cal-code truncate">{b.bk.title}</span>
-                </div>
+                <OnGrid key={b.key}>
+                  <div className="cal-chip cal-booking" style={{ left: xOf(b.sp), width: wOf(b.sp, b.ep), top: 4, height: ROW_H - 8, pointerEvents: "none" }} role="note">
+                    <span className="cal-code truncate">{b.bk.title}</span>
+                  </div>
+                </OnGrid>
               ))}
               {(byRoom.get(room.id) ?? []).map((ev) => {
                 const past = nowX !== null && periodEndMin(ev.ep) < (p.nowMin ?? 0);
                 return (
-                  <div
-                    key={ev.key}
-                    id={chipId(ev)}
-                    data-event-key={ev.key}
-                    data-room-id={ev.room}
-                    role="button"
-                    tabIndex={-1}
-                    className="cal-chip"
-                    data-testid="calendar-event"
-                    data-assignment-id={ev.a.id}
-                    data-selected={p.selection.has(ev.a.id) ? "true" : undefined}
-                    data-conflict={ev.conflict ? "true" : undefined}
-                    data-locked={ev.a.locked ? "true" : undefined}
-                    data-past={past || (closed && !p.model.exam && (meetingMask(p.model, ev) & p.mask) === 0) ? "true" : undefined}
-                    data-origin-drag={shown?.ev.key === ev.key ? "true" : undefined}
-                    data-culprit={shown?.check?.culprits.includes(ev.key) ? "true" : undefined}
-                    aria-label={p.ariaFor(ev)}
-                    style={{ ...chipVars(ev.a.slot), left: xOf(ev.sp), width: wOf(ev.sp, ev.ep), top: 4, height: ROW_H - 8, justifyContent: "center" }}
-                    onPointerDown={(e) => onDown(e, ev)}
-                  >
-                    <span className="cal-code truncate">{ev.a.code ?? ev.a.label}</span>
-                  </div>
+                  <OnGrid key={ev.key}>
+                    <div
+                      id={chipId(ev)}
+                      data-event-key={ev.key}
+                      data-room-id={ev.room}
+                      role="button"
+                      tabIndex={-1}
+                      className="cal-chip"
+                      data-testid="calendar-event"
+                      data-assignment-id={ev.a.id}
+                      data-selected={p.selection.has(ev.a.id) ? "true" : undefined}
+                      data-conflict={ev.conflict ? "true" : undefined}
+                      data-locked={ev.a.locked ? "true" : undefined}
+                      data-past={past || (closed && !p.model.exam && (meetingMask(p.model, ev) & p.mask) === 0) ? "true" : undefined}
+                      data-origin-drag={shown?.ev.key === ev.key ? "true" : undefined}
+                      data-culprit={shown?.check?.culprits.includes(ev.key) ? "true" : undefined}
+                      aria-label={p.ariaFor(ev)}
+                      style={{ ...chipVars(ev.a.slot), left: xOf(ev.sp), width: wOf(ev.sp, ev.ep), top: 4, height: ROW_H - 8, justifyContent: "center" }}
+                      onPointerDown={(e) => onDown(e, ev)}
+                    >
+                      <span className="cal-code truncate">{ev.a.code ?? ev.a.label}</span>
+                    </div>
+                  </OnGrid>
                 );
               })}
             </div>

@@ -163,10 +163,10 @@ function TermHeatImpl(p: HeatLensProps & { onBrush: (weeks: [number, number] | n
       })}
       {bld ? null : (
         <div role="row" className="contents">
-          <span className="type-caption text-label-2">{t("calendar.heat.dayAvg")}</span>
+          <span role="rowheader" className="type-caption text-label-2">{t("calendar.heat.dayAvg")}</span>
           {DAYS.map((d) => {
             const avg = covered.reduce((s, w) => s + (p.heat.get(`${w}:${d}`)?.occupancy ?? 0), 0) / Math.max(1, covered.length);
-            return <span key={d} className="text-center type-caption font-semibold tabular-nums">{t("calendar.heat.cellShort", { p: Math.round(avg * 100) })}</span>;
+            return <span key={d} role="gridcell" className="text-center type-caption font-semibold tabular-nums">{t("calendar.heat.cellShort", { p: Math.round(avg * 100) })}</span>;
           })}
           <span />
         </div>

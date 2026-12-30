@@ -130,7 +130,7 @@ describe("palette groups", () => {
   it("offers a shortcut only for an action the person may run", async () => {
     vi.spyOn(helperApi, "search").mockResolvedValue({ ...periods, pages: [], where: [], q: "yarın 10 a 204" });
     const { unmount } = renderPalette("yarın 10 a 204");
-    expect(await screen.findByTestId("palette-shortcut-create_booking")).toHaveTextContent("Salon ayır: A 204 · yarın · 10:00");
+    expect(await screen.findByTestId("palette-shortcut-create_booking")).toHaveTextContent("Derslik ayır: A 204 · yarın · 10:00");
     fireEvent.click(screen.getByTestId("palette-shortcut-create_booking"));
     await waitFor(() => expect(useHelperStore.getState().pendingAction).toEqual({ action: "create_booking", args: { room: "A 204", date: expect.any(String) }, hints: { time: "10:00" } }));
     unmount();

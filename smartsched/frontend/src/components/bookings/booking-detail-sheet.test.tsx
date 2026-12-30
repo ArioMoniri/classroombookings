@@ -30,6 +30,8 @@ vi.mock("@/lib/api/client", async (orig) => ({
   },
 }));
 
+import { HttpError } from "@/lib/api/client";
+import { crbs } from "@/lib/api/crbs";
 import { BookingDetailSheet, scopeCounts } from "./booking-detail-sheet";
 
 const EF = { date: true, period: true, room: true, view_notes: true, edit_notes: true, department: false, view_user: true, edit_user: false };
@@ -86,6 +88,22 @@ describe("booking detail sheet · flow-loop round 2", () => {
     renderSheet();
     await screen.findByText("Siz");
     expect(screen.queryByTestId("detail-on-behalf")).toBeNull();
+  });
+
+  it("#162: a day outside the term says why at the period dropdown and moves the form to a day that can be booked", async () => {
+    const user = userEvent.setup();
+    state.extra = { date: "2099-01-05" };
+    const refused = new HttpError(409, "calendar", { detail: { code: "calendar", message: "x", message_tr: "05.01.2099 hiçbir dönemin içinde değil.", message_en: "No term covers 05.01.2099." } });
+    const grid = vi.spyOn(crbs.bookings, "grid").mockRejectedValue(refused);
+    vi.spyOn(crbs.bookings, "rooms").mockResolvedValue([]);
+    vi.spyOn(crbs.bookings, "context").mockResolvedValue({ sessions: [{ id: 2, code: "G", name: "Güz 2098", start: "2098-09-01", end: "2098-12-26", is_current: true, is_selectable: true }] } as never);
+    renderSheet();
+    await user.click(await screen.findByTestId("booking-edit"));
+    const form = await screen.findByTestId("booking-edit-form");
+    expect(await within(form).findByTestId("grid-refused")).toHaveTextContent("05.01.2099 hiçbir dönemin içinde değil.");
+    await user.click(await within(form).findByRole("button", { name: "26 Aralık gününe dön" }));
+    await waitFor(() => expect(grid).toHaveBeenLastCalledWith(expect.objectContaining({ date: "2098-12-26" })));
+    vi.restoreAllMocks();
   });
 
   it("#44: scope counts come from the live series dates on and after this one", () => {
