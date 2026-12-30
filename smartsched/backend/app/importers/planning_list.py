@@ -42,7 +42,7 @@ from app.importers.preference_rules import RoomMate, TextCell, same_room_rules, 
 from app.importers.report import ImportReport
 from app.importers.settings import importer_settings
 from app.importers.xlsx import iter_sheet_rows, map_headers, row_dict, sheet_title
-from app.models import ImportedSnapshot, MeetingRequest, Program, Section, SectionInstructor, StudioDraft
+from app.models import ImportedSnapshot, MeetingRequest, Program, Section, SectionInstructor, StudioDraft, Term
 from app.services.assignment_links import relink_assignments
 
 HEADER_SPEC: dict[str, list[str]] = {
@@ -332,6 +332,10 @@ async def import_planning_list(
         raise ValueError("on_conflict must be keep or take")
     report = ImportReport(kind="planning-list", filename=filename or Path(path).name, term_code=term_code)
     settings = importer_settings()
+    # one term, one length: "Tüm dönem" is every week of the TERM, as in ``council.commit``; ``week_count`` only sizes a
+    # term this import creates (a fixed 14 rewrote 1,329 requests of a 15-week term at the next import of the same file)
+    known = (await session.execute(select(Term.week_count).where(Term.code == term_code))).scalar_one_or_none()
+    week_count = int(known or week_count)
     parsed = await run_isolated(  # off the loop, rlimit
         parse_planning_list, path, max_week=week_count, non_room_venues=settings.non_room_venues
     )
