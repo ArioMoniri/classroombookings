@@ -14,9 +14,9 @@ import { I18nProvider } from "@/lib/i18n/provider";
 import type { Grid } from "@/lib/api/crbs";
 import { ClosedDayNotice, holidayOf, isClosedDay } from "./closed-day";
 
-const state = vi.hoisted(() => ({ rows: [] as unknown[], perms: ["book_single.create"], toasts: { ok: [] as string[], err: [] as string[] }, fetches: [] as string[], status: 200, search: "", compact: false, grid: null as unknown, replaced: [] as string[] }));
+const state = vi.hoisted(() => ({ rows: [] as unknown[], perms: ["book_single.create"], toasts: { ok: [] as string[], err: [] as string[] }, fetches: [] as string[], status: 200, search: "", compact: false, grid: null as unknown, replaced: [] as string[], pushed: [] as string[] }));
 vi.mock("sonner", () => ({ toast: { success: (s: string) => state.toasts.ok.push(s), error: (s: string) => state.toasts.err.push(s), message: vi.fn() } }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.search), useRouter: () => ({ push: vi.fn(), replace: (u: string) => state.replaced.push(u) }), usePathname: () => "/my-bookings" }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.search), useRouter: () => ({ push: (u: string) => state.pushed.push(u), replace: (u: string) => state.replaced.push(u) }), usePathname: () => "/my-bookings" }));
 vi.mock("./use-is-phone", () => ({ useIsPhone: () => state.compact, useIsCompact: () => state.compact }));
 vi.mock("./use-booking-format", async (orig) => ({ ...(await orig<typeof import("./use-booking-format")>()), useProfileLanguage: () => undefined }));
 vi.mock("./deep-link", () => ({ useDeepLinkedBooking: () => undefined }));
@@ -140,7 +140,7 @@ const dayGrid = (group: number, date = "2027-02-04"): Grid => {
 
 describe("/bookings · round 6", () => {
   beforeEach(() => {
-    Object.assign(state, { perms: ["book_single.create"], search: "", compact: false, replaced: [], grid: dayGrid(1) });
+    Object.assign(state, { perms: ["book_single.create"], search: "", compact: false, replaced: [], pushed: [], grid: dayGrid(1) });
     vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes("/bookings/rooms") ? ROOMS : {}), { status: String(url).includes("/bookings/rooms") ? 200 : 404, headers: { "content-type": "application/json" } })));
   });
   afterEach(() => {
@@ -157,7 +157,7 @@ describe("/bookings · round 6", () => {
     const next = within(await screen.findByTestId("grid-closed-day")).getByTestId("grid-closed-day-next");
     expect(document.querySelectorAll("[data-status]")).toHaveLength(0);
     await userEvent.click(next);
-    expect(state.replaced.at(-1)).toContain("date=2027-04-26");
+    expect(state.pushed.at(-1)).toContain("date=2027-04-26");
   });
 
   it("#89: no later bookable day in the term: the notice offers none, although /bookings/dates calls the Saturday open", async () => {
@@ -177,7 +177,7 @@ describe("/bookings · round 6", () => {
     const next = screen.getByTestId("grid-closed-day-next");
     expect(next.closest('[data-slot="page-actions"]')!.className).toContain("max-lg:fixed");
     await userEvent.click(next);
-    expect(state.replaced.at(-1)).toContain("date=2027-04-26");
+    expect(state.pushed.at(-1)).toContain("date=2027-04-26");
   });
 
   it("#146: a booker on desktop has the block tabs on the page and not a second time in Diğer", async () => {
@@ -198,6 +198,28 @@ describe("/bookings · round 6", () => {
     await userEvent.click(await screen.findByTestId("filters-open"));
     expect(within(await screen.findByTestId("filters-sheet")).getByRole("tab", { name: "C Blok (2)" })).toBeInTheDocument();
     expect(screen.queryByTestId("group-tabs")).toBeNull();
+  });
+
+  // #203: every date change replaced the history entry, so the browser's back left the page
+  it("#203: next, previous and today each add a history entry; the day on screen and a filter add none", async () => {
+    state.grid = { ...dayGrid(1), nav: { prev: "2027-02-03", next: "2027-02-05" } } as Grid;
+    state.search = "date=2027-02-04&group=1";
+    const { unmount } = tr(<BookingsView />);
+    await userEvent.click(await screen.findByTestId("nav-next"));
+    await userEvent.click(screen.getByTestId("nav-prev"));
+    await userEvent.click(screen.getByTestId("date-picker-trigger"));
+    await userEvent.click(await screen.findByTestId("date-picker-today"));
+    expect(state.pushed).toEqual(["2027-02-05", "2027-02-03", "2026-12-23"].map((d) => `/my-bookings?date=${d}&group=1`));
+    expect(state.replaced).toEqual([]);
+    unmount();
+    state.grid = dayGrid(1, "2026-12-23");
+    tr(<BookingsView />);
+    await userEvent.click(await screen.findByTestId("date-picker-trigger"));
+    await userEvent.click(await screen.findByTestId("date-picker-today"));
+    screen.getByRole("tab", { name: "A Blok (2)" }).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    await waitFor(() => expect(state.replaced.at(-1)).toContain("group=3"));
+    expect(state.pushed).toHaveLength(3);
   });
 
   // GLISSE-6: a planner had five rows of controls above the grid; now one row, everything else behind "Diğer"
