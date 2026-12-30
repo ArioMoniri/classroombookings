@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ChatPanel } from "@/components/chat/chat-panel";
 import { PageHeader } from "@/components/common/page-header";
+import { useFollowRunTerm } from "@/components/shell/term-switcher";
 import { useRememberRunOnView } from "@/components/shell/workspace";
 import { Button } from "@/components/ui/button";
 import { BusyGlyph } from "@/components/ui/busy-label";
@@ -285,6 +286,7 @@ export function RunView({ id }: { id: number }) {
   // the index is the heaviest fetch of the page (1–3 MB), and the counts it gave changed with the viewport (R1-S-27)
   const index = useCalendarIndex(reportable && summary.isFetched && !truth ? id : null);
   useRememberRunOnView(r?.term_id, r?.id);
+  useFollowRunTerm(r?.id, r?.term_id);
   const [allUnplaced, setAllUnplaced] = useState(false);
   const sections = useMemo(() => (r ? groupDiagnoses(r.diagnosis, locale) : []), [r, locale]);
   const setTab = (next: string) => {

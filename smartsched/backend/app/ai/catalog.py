@@ -423,7 +423,7 @@ _SPECS: list[KindSpec] = [
         {"tr": "Yoğun saatleri yumuşat", "en": "Smooth peak hours"},
         {
             "tr": (
-                "Günü veya başlangıç saati serbest olan dersler, oda grubunun %85'inden fazlasının dolu olduğu "
+                "Günü veya başlangıç saati serbest olan dersler, derslik grubunun %85'inden fazlasının dolu olduğu "
                 "gün-saatlerden uzak tutulur; saati sabit dersler hiç taşınmaz. Ağırlık sezon profilinden gelir "
                 "(varsayılan 0 = kapalı)."
             ),

@@ -114,7 +114,7 @@ export function CalendarSyncPanel({ roomId, departmentId }: { roomId?: number | 
   const rooms = options.data?.rooms ?? [];
   const departments = options.data?.departments ?? [];
   // T-R1-17 (R1-A-20, U-23): no invented default (the alphabetically first department, the first room): the caller's
-  // own department when the account has one, else "Bölüm seçin" / "Oda seçin" and no link until one is picked
+  // own department when the account has one, else "Bölüm seçin" / "Derslik seçin" and no link until one is picked
   const roomPick = room ?? roomId ?? null;
   const deptPick = dept ?? departmentId ?? me.data?.department_id ?? null;
   const roomName = rooms.find((r) => r.id === roomPick)?.name ?? "";

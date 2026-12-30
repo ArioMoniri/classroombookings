@@ -100,7 +100,7 @@ export function PolicySwitches() {
 /** Built-in basics (no double-booking, capacity, no clash for a programme-year / instructor). */
 export function BuiltinRules() {
   const { t, locale } = useI18n();
-  const { rules, local, dispatch, store, isAdmin } = useStudio();
+  const { rules, local, dispatch, isAdmin, record } = useStudio();
   const list = rules?.builtins ?? [];
   return (
     <ul className="space-y-2" data-testid="builtin-rules">
@@ -121,7 +121,7 @@ export function BuiltinRules() {
               aria-label={`${b.title[pairLang(locale)] || b.title.en}: ${enabled ? t("studio.builtin.on") : t("studio.builtin.off")}`}
               onCheckedChange={(v) => {
                 dispatch({ type: "setBuiltin", kind: b.kind, enabled: v });
-                store.getState().record({ label: t("studio.history.builtin"), undo: () => dispatch({ type: "setBuiltin", kind: b.kind, enabled: !v }), redo: () => dispatch({ type: "setBuiltin", kind: b.kind, enabled: v }) });
+                record(t("studio.history.builtin"), [{ type: "setBuiltin", kind: b.kind, enabled: !v }], [{ type: "setBuiltin", kind: b.kind, enabled: v }]);
               }}
             />
           </li>

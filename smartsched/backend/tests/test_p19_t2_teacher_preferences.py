@@ -166,7 +166,7 @@ async def test_tercih_ekle_is_soft_targeted_lower_ranked_and_reviewed(real: dict
     assert item["params"] == {"event_ids": [rid], "room_ids": [c601, c301]}
     assert item["wish"]["rooms"] == ["C 301"] and item["department"]["rooms"] == ["C 601"]
     assert item["labels"] == ["PTL 102 §1"] and item["rank"] == "below_department"
-    assert item["text"]["tr"] == "PTL 102 §1: oda tercihi C 301"
+    assert item["text"]["tr"] == "PTL 102 §1: derslik tercihi C 301"
     assert item["text"]["en"] == "PTL 102 §1: room preference C 301"
     async with dbmod.get_session_factory()() as s:
         row = await s.get(ConstraintRow, cid)

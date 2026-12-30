@@ -885,6 +885,9 @@
     },
     "check": {
       "scopeDraft": "Applied to this draft only; the term's data is unchanged.",
+      "everyone": "For everyone too",
+      "everyoneAsk": "The term's data changes for {n, plural, one {# class} other {# classes}}; every draft sees it.",
+      "everyoneDo": "Write to the term's data",
       "scopeTerm": "Saved to the term's data (every draft sees it).",
       "fixStale": "The draft changed meanwhile, so the list was checked again. Pick the fix again if it is still needed.",
       "applying": "Applying…",
@@ -1022,6 +1025,7 @@
       "must": "Must",
       "try": "Try to",
       "weeks": "Weeks",
+      "examPill": "{n, plural, one {# exam} other {# exams}} ({r, plural, one {# request} other {# requests}})",
       "pill": "{n, plural, one {# class} other {# classes}}",
       "shortcut": "Ctrl/⌘ + Enter",
       "h": {
@@ -1781,6 +1785,7 @@
       "fromBuildingsAsk": "Create one group per building?",
       "fromBuildingsBody": "Rooms without a group go into their building's group: {list}. Rooms that already have a group stay where they are.",
       "fromBuildingsNothing": "No room with a building is missing a group; nothing would change.",
+      "createBoth": "Add the block and the room",
       "fromBuildingsYes": "Create the groups",
       "fromBuildingsDone": "{n} group(s) created or filled",
       "newGroup": "New group",
@@ -2851,9 +2856,6 @@
     "forceGeneral": "Read every file with the council (skip the fast path for known formats)",
     "start": "Analyse {count} file(s)",
     "progress": "Council progress",
-    "pending": "waiting",
-    "tokens": "{count} tokens",
-    "crossFiles": "Across all files",
     "aiLlm": "AI council",
     "aiHeuristic": "Deterministic (no AI)",
     "review": "Review",
@@ -7554,7 +7556,6 @@
     },
     "gaps": {
       "title": "Known gaps",
-      "dayView": "In the timetable's day timeline you cannot move between classes with the keyboard. The same classes open with the keyboard in the week view and on the All classes page.",
       "files": "Exported Excel, PDF and calendar files have not been checked for accessibility.",
       "screenReader": "The whole interface has not been tested with screen readers; your reports help us find problems."
     },

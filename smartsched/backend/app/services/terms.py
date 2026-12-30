@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Term
+from app.models import ScheduleRun, StudioDraft, Term
 
 TZ = ZoneInfo("Europe/Istanbul")
 
@@ -52,3 +52,26 @@ def current_term(terms: Sequence[Term], on: date | None = None) -> Term | None:
 
 async def load_current_term(session: AsyncSession, on: date | None = None) -> Term | None:
     return current_term(list((await session.execute(select(Term))).scalars()), on)
+
+
+async def last_worked_term_id(session: AsyncSession, user_id: int) -> int | None:
+    """The term ``user_id`` last planned: their newest edited Studio draft or their newest run. Opening the Studio
+    creates an untouched draft (version 1), which is not work."""
+    draft = (
+        await session.execute(
+            select(StudioDraft.updated_at, StudioDraft.term_id)
+            .where(StudioDraft.user_id == user_id, StudioDraft.version > 1)
+            .order_by(StudioDraft.updated_at.desc())
+            .limit(1)
+        )
+    ).first()
+    run = (
+        await session.execute(
+            select(ScheduleRun.created_at, ScheduleRun.term_id)
+            .where(ScheduleRun.created_by == user_id)
+            .order_by(ScheduleRun.created_at.desc())
+            .limit(1)
+        )
+    ).first()
+    done = [(at, term_id) for at, term_id in (x for x in (draft, run) if x is not None)]
+    return max(done)[1] if done else None

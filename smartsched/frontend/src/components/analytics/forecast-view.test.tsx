@@ -50,7 +50,7 @@ describe("ForecastView", () => {
     expect(within(cells[1]!).queryByTestId("range-text")).toBeNull();
     expect(within(cells[1]!).queryByTestId("low-confidence")).toBeNull();
     expect(screen.getByTestId("confidence-note")).toHaveTextContent("Düşük güven: aralık");
-    expect(await screen.findByTestId("shortfall-list")).toHaveTextContent("Çarşamba 4. ders · PC: 6 talep, 4 uygun oda (2 eksik)");
+    expect(await screen.findByTestId("shortfall-list")).toHaveTextContent("Çarşamba 4. ders · PC: 6 talep, 4 uygun derslik (2 eksik)");
   });
 
   it("an empty install reads the needs sentence", async () => {
@@ -79,7 +79,7 @@ describe("ForecastView", () => {
     await act(async () => { fireEvent.click(screen.getByTestId("wi-submit")); });
     await waitFor(() => expect(whatIf).toHaveBeenCalledWith({ term_id: 2, enrolment_pct: 20, scope: "faculty", scope_value: "Tıp Fakültesi", solve: true }));
     const out = await screen.findByTestId("wi-result");
-    expect(out).toHaveTextContent("Senaryoda 5 ders daha odasız kalıyor.");
+    expect(out).toHaveTextContent("Senaryoda 5 ders daha dersliksiz kalıyor.");
     expect(within(out).getByTestId("wi-run")).toHaveAttribute("href", "/runs/77");
     await waitFor(() => expect(document.activeElement).toBe(out));
   });
@@ -105,7 +105,7 @@ describe("PeaksView", () => {
     const c = { day: 3, period: 4, group: "A", value: 92, lo80: 85, hi80: 97, n_weeks: 12, rooms: 20, peak: true, label: { tr: "Çarşamba 4. ders", en: "Wednesday period 4" } };
     vi.spyOn(adaptiveApi, "peaks").mockResolvedValue(peaks({ cells: [c], peaks: [c], period_profile: [{ period: 4, value: 80 }, { period: 5, value: 60 }, { period: 6, value: 40 }] }));
     wrap(<PeaksView />);
-    expect(await screen.findByTestId("peaks-summary")).toHaveTextContent("En yoğun saat Çarşamba 4. ders (A, odaların %92'si dolu)");
+    expect(await screen.findByTestId("peaks-summary")).toHaveTextContent("En yoğun saat Çarşamba 4. ders (A, dersliklerin %92'si dolu)");
     const row = screen.getByTestId("peak-row");
     expect(row).toHaveTextContent("%80 aralık %85–%97");
     expect(within(row).queryByTestId("low-confidence")).toBeNull();
@@ -128,8 +128,8 @@ describe("helpers", () => {
     expect(parsePct("250")).toBeNull();
     expect(parsePct("abc")).toBeNull();
   });
-  it("words a shortfall cell for 'tüm odalar'", () => {
-    const t = (k: string, v?: Record<string, string | number>) => (k === "adaptive.shortfall.all" ? "tüm odalar" : `${v?.day} ${v?.period} ${v?.group} ${v?.short}`);
-    expect(shortfallText({ day: 1, period: 2, group: "*", demand: 3, supply: 1, shortfall: 2, competing: [] }, ["Pazartesi"], t)).toBe("Pazartesi 2 tüm odalar 2");
+  it("words a shortfall cell for 'tüm derslikler'", () => {
+    const t = (k: string, v?: Record<string, string | number>) => (k === "adaptive.shortfall.all" ? "tüm derslikler" : `${v?.day} ${v?.period} ${v?.group} ${v?.short}`);
+    expect(shortfallText({ day: 1, period: 2, group: "*", demand: 3, supply: 1, shortfall: 2, competing: [] }, ["Pazartesi"], t)).toBe("Pazartesi 2 tüm derslikler 2");
   });
 });

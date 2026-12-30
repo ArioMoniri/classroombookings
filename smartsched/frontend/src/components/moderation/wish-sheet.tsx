@@ -2,7 +2,7 @@
 /**
  * "Tercih ekle" (P19-T2, F-05 S03; owner: academicians add their own wishes, coordinators moderate them, nothing
  * is ever applied by itself): a side sheet on desktop and a bottom sheet on phones. Pick the classes you teach,
- * the kind (oda / bina / zaman aralığı) and its fields, an optional note. Rooms come from a searchable picker
+ * the kind (derslik / bina / zaman aralığı) and its fields, an optional note. Rooms come from a searchable picker
  * grouped by building with the capacity (`GET /moderation/me/rooms`); a typed code is still accepted. Before
  * sending, the server previews the wish (`?dry_run=1`, debounced, same body): the summary shows its own
  * `items[].text` and `effective` (a local sentence only while it loads) and a refusal reads like the real one.

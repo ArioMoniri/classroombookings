@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ApprovalRequest } from "@/lib/api/wave1";
 import { groupInbox, isBlank, pickAsked, reasonLine, rejectProblems, requestReason, timeline } from "./approvals-model";
 
-const LABELS: Record<string, string> = { room_unavailable: "Oda uygun değil", capacity: "Kapasite yetersiz", policy: "Rezervasyon kurallarına uygun değil", other: "Diğer", slot_taken: "Aynı saat başka bir talebe verildi" };
+const LABELS: Record<string, string> = { room_unavailable: "Derslik uygun değil", capacity: "Kapasite yetersiz", policy: "Rezervasyon kurallarına uygun değil", other: "Diğer", slot_taken: "Aynı saat başka bir talebe verildi" };
 const label = (c: string) => LABELS[c] ?? null;
 const booking = (start: number) => ({ id: 100 + start, type: "single", status: "PENDING", date: "2026-02-19", weekday: 4, period_id: start, period_name: `${start}. ders`, start_period: start, end_period: start, room_id: 11, room_name: "C 303" });
 const req = (over: Record<string, unknown> = {}) =>
@@ -24,7 +24,7 @@ describe("rejection reasons", () => {
   });
 
   it("reads like the backend's reason_text: label + text, 'other' and missing labels as text, system reasons as label", () => {
-    expect(reasonLine("room_unavailable", "Bu saatte bölüm sınavı var.", label)).toBe("Oda uygun değil: Bu saatte bölüm sınavı var.");
+    expect(reasonLine("room_unavailable", "Bu saatte bölüm sınavı var.", label)).toBe("Derslik uygun değil: Bu saatte bölüm sınavı var.");
     expect(reasonLine("other", "Bakım var", label)).toBe("Bakım var");
     expect(reasonLine("capacity", null, label)).toBe("Kapasite yetersiz");
     expect(reasonLine("slot_taken", "anything", label)).toBe("Aynı saat başka bir talebe verildi");

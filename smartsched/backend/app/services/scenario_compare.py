@@ -81,7 +81,7 @@ METRIC_LABEL = {
     "gaps_per_week_total": ("Eğitmen boşlukları (haftalık)", "Instructor gaps (per week)"),
     "instructors_with_gaps": ("Boşluğu olan eğitmen", "Instructors with gaps"),
     "periods_per_week_max": ("En yüksek haftalık yük", "Highest weekly load"),
-    "utilisation_pct": ("Oda doluluğu %", "Room utilisation %"),
+    "utilisation_pct": ("Derslik doluluğu %", "Room utilisation %"),
 }
 
 

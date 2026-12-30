@@ -1,6 +1,6 @@
 """Persona test 2026-10-15 A-11 (docs/testing/2026-10-15-persona-academician.md): ``GET /rooms/facets`` returned
 ``[]`` for teacher and admin although PC labs exist (the room tags of an import were never turned into typed
-features, P10), and typing "PC" in find-a-room listed the PC labs with "PC özellikli oda; istenmedi, sona alındı".
+features, P10), and typing "PC" in find-a-room listed the PC labs with "PC özellikli derslik; istenmedi, sona alındı".
 
 The solver tags on rooms now show up as yes/no features with Turkish names (created on first use, attributed to the
 system), and a text that names a tag ("PC", "bilgisayar lab") counts as asking for it.

@@ -68,11 +68,21 @@ async def create_room(body: RoomIn, db: DB, _: RoomsEditor) -> Room:
     code = codes[0] if codes else n.tr_upper(body.code).replace(" ", "")
     if (await db.execute(select(Room).where(Room.code == code))).scalar_one_or_none():
         raise HTTPException(status.HTTP_409_CONFLICT, "room code exists")
-    data = body.model_dump()
+    data = body.model_dump(exclude={"create_building"})
     data["code"] = code
     data["display_name"] = body.display_name or n.display_room_code(code)
     if data.get("building_id") is None and code[:1].isalpha():
         b = (await db.execute(select(Building).where(Building.code == code[:1]))).scalar_one_or_none()
+        if b is None and not body.create_building:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                {
+                    "code": "building_missing",
+                    "message": f"there is no building {code[:1]} yet; it would be created with this room",
+                    "message_tr": f"{code[:1]} Blok listede yok; bu derslikle birlikte eklenecek.",
+                    "message_en": f"There is no block {code[:1]} yet; it will be added with this room.",
+                },
+            )
         if b is None:
             b = Building(code=code[:1], name=f"{code[:1]} Blok")
             db.add(b)

@@ -27,7 +27,9 @@ async def test_setup_rooms_may_create_and_delete_rooms(env):  # noqa: F811
     _, clerk = await env.user("derslik.yonetici@uni.edu.tr", role=None, role_id=rid)
     c = env.client
     r = await c.post(
-        "/api/v1/rooms", json={"code": "Z 901", "display_name": "Z 901 Seminer", "capacity": 24}, headers=clerk
+        "/api/v1/rooms",
+        json={"code": "Z 901", "create_building": True, "display_name": "Z 901 Seminer", "capacity": 24},
+        headers=clerk,
     )
     assert r.status_code == 201, r.text
     room = r.json()

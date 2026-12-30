@@ -501,7 +501,7 @@ async def impact(session: AsyncSession, tag: str, exclude_field_id: int | None =
         "room_count": len(losing),
         "requests_needing": need,
         "message": f"removes {tag} from {len(losing)} room(s); {need} request(s) need {tag}",
-        "message_tr": f"{len(losing)} odadan {tag} kaldırılır; {need} talep {tag} istiyor",
+        "message_tr": f"{len(losing)} derslikten {tag} kaldırılır; {need} talep {tag} istiyor",
     }
 
 

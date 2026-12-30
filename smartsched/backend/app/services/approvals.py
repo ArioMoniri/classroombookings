@@ -73,7 +73,7 @@ MODE_ALL = "all"
 #: structured rejection reasons: code -> (Turkish, English). "other" needs a free text; "slot_taken" is set by the
 #: system when a competing request for the same slot was approved (not accepted from the API).
 REASON_CODES: dict[str, tuple[str, str]] = {
-    "room_unavailable": ("Oda uygun değil", "Room unavailable"),
+    "room_unavailable": ("Derslik uygun değil", "Room unavailable"),
     "capacity": ("Kapasite yetersiz", "Not enough seats"),
     "policy": ("Rezervasyon kurallarına uygun değil", "Against the booking policy"),
     "other": ("Diğer", "Other"),
@@ -157,18 +157,18 @@ async def set_scopes(session: AsyncSession, actor: User, target: User, scopes: l
         sid, tag = None, None
         if stype == "room":
             if s.id is None or await session.get(Room, s.id) is None:
-                raise _err(422, "scope_room", f"room {s.id} not found", f"{s.id} numaralı oda yok")
+                raise _err(422, "scope_room", f"room {s.id} not found", f"{s.id} numaralı derslik yok")
             sid = s.id
         elif stype == "room_group":
             if s.id is None or await session.get(RoomGroup, s.id) is None:
-                raise _err(422, "scope_group", f"room group {s.id} not found", f"{s.id} numaralı oda grubu yok")
+                raise _err(422, "scope_group", f"room group {s.id} not found", f"{s.id} numaralı derslik grubu yok")
             sid = s.id
         elif stype == "tag":
             from app.services.rooms_features import norm_tag
 
             tag = norm_tag(s.tag)
             if not tag:
-                raise _err(422, "scope_tag", "a room type (tag) is needed", "oda türü (etiket) gerekli")
+                raise _err(422, "scope_tag", "a room type (tag) is needed", "derslik türü (etiket) gerekli")
         key = (stype, sid, tag)
         if key in seen:
             continue
@@ -372,17 +372,17 @@ async def validate_rule(session: AsyncSession, data: dict[str, Any]) -> dict[str
     et = data.get("entity_type")
     if et == "room":
         if data.get("entity_id") is None or await session.get(Room, data["entity_id"]) is None:
-            raise _err(422, "entity", f"room {data.get('entity_id')} not found", "oda bulunamadı")
+            raise _err(422, "entity", f"room {data.get('entity_id')} not found", "derslik bulunamadı")
         data["tag"] = None
     elif et == "room_group":
         if data.get("entity_id") is None or await session.get(RoomGroup, data["entity_id"]) is None:
-            raise _err(422, "entity", f"room group {data.get('entity_id')} not found", "oda grubu bulunamadı")
+            raise _err(422, "entity", f"room group {data.get('entity_id')} not found", "derslik grubu bulunamadı")
         data["tag"] = None
     elif et == "tag":
         data["tag"] = norm_tag(data.get("tag"))
         data["entity_id"] = None
         if not data["tag"]:
-            raise _err(422, "entity", "a room type (tag) is needed, e.g. TIP or PC", "oda türü gerekli (TIP, PC ...)")
+            raise _err(422, "entity", "a room type (tag) is needed, e.g. TIP or PC", "derslik türü gerekli (TIP, PC…)")
     else:
         raise _err(422, "entity", "entity_type must be room, room_group or tag", "geçersiz kural hedefi")
     steps = data.get("steps") or DEFAULT_STEPS
@@ -479,7 +479,7 @@ def lead_time_messages(lead: int, earliest: date) -> tuple[str, str]:
     """(English, Turkish) of the lead-time refusal; the date in each reader's order (#113)."""
     en_day, tr_day = ctext.day_label(earliest, "en"), ctext.day_label(earliest, "tr")
     en = f"requests for this room are made at least {lead} working day(s) ahead (from {en_day})"
-    tr = f"bu oda için talep en az {lead} iş günü önceden yapılır ({tr_day} ve sonrası)"
+    tr = f"bu derslik için talep en az {lead} iş günü önceden yapılır ({tr_day} ve sonrası)"
     return en, tr
 
 
@@ -598,28 +598,28 @@ async def summary(
 TEXTS: dict[str, dict[str, tuple[str, str]]] = {
     # kind -> language -> (title, body); placeholders: who, what, note, alt, reason
     "approval.requested": {
-        "tr": ("Onay bekleyen oda talebi: {what}", "{who} şu oda için onay istiyor: {what}.{note}"),
+        "tr": ("Onay bekleyen derslik talebi: {what}", "{who} şu derslik için onay istiyor: {what}.{note}"),
         "en": ("Room request awaiting approval: {what}", "{who} asks for approval: {what}.{note}"),
     },
     "approval.approved": {
-        "tr": ("Oda talebiniz onaylandı: {what}", "{who} talebinizi onayladı: {what}.{note}"),
+        "tr": ("Derslik talebiniz onaylandı: {what}", "{who} talebinizi onayladı: {what}.{note}"),
         "en": ("Your room request was approved: {what}", "{who} approved your request: {what}.{note}"),
     },
     "approval.rejected": {
-        "tr": ("Oda talebiniz reddedildi: {what}", "{who} talebinizi reddetti: {what}.\nGerekçe: {reason}{alt}"),
+        "tr": ("Derslik talebiniz reddedildi: {what}", "{who} talebinizi reddetti: {what}.\nGerekçe: {reason}{alt}"),
         "en": ("Your room request was declined: {what}", "{who} declined your request: {what}.\nReason: {reason}{alt}"),
     },
     "approval.withdrawn": {
-        "tr": ("Oda talebinizi geri çektiniz: {what}", "Talebiniz geri çekildi: {what}."),
+        "tr": ("Derslik talebinizi geri çektiniz: {what}", "Talebiniz geri çekildi: {what}."),
         "en": ("You withdrew your room request: {what}", "Your request was withdrawn: {what}."),
     },
     # to the approvers of the withdrawn request
     "approval.withdrawn.approver": {
-        "tr": ("Oda talebi geri çekildi: {what}", "{who} onayınızı bekleyen talebini geri çekti: {what}."),
+        "tr": ("Derslik talebi geri çekildi: {what}", "{who} onayınızı bekleyen talebini geri çekti: {what}."),
         "en": ("Room request withdrawn: {what}", "{who} withdrew the request awaiting your approval: {what}."),
     },
     "approval.expired": {
-        "tr": ("Oda talebinizin süresi doldu: {what}", "Talebiniz başlangıçtan önce onaylanmadı: {what}.{note}"),
+        "tr": ("Derslik talebinizin süresi doldu: {what}", "Talebiniz başlangıçtan önce onaylanmadı: {what}.{note}"),
         "en": ("Your room request expired: {what}", "Your request was not approved before it started: {what}.{note}"),
     },
 }
@@ -1416,7 +1416,7 @@ class Alternative:
 async def _alternative_out(session: AsyncSession, alt: Alternative, b: Booking) -> dict[str, Any]:
     room = await session.get(Room, alt.room_id) if alt.room_id else await session.get(Room, b.room_id)
     if room is None:
-        raise _err(422, "alternative", f"room {alt.room_id} not found", "önerilen oda bulunamadı")
+        raise _err(422, "alternative", f"room {alt.room_id} not found", "önerilen derslik bulunamadı")
     period = await session.get(BookingPeriod, alt.period_id) if alt.period_id else None
     if alt.period_id and period is None:
         raise _err(422, "alternative", f"period {alt.period_id} not found", "önerilen ders saati bulunamadı")
@@ -1756,7 +1756,7 @@ async def _finalise(
                 try:
                     b.period_id = await _period_for_span(session, info, target, new_date, s, e)
                 except CalendarError as exc:
-                    raise _err(422, "alternative", str(exc), "önerilen saat bu odanın ders saatlerinde yok") from exc
+                    raise _err(422, "alternative", str(exc), "önerilen saat bu dersliğin ders saatlerinde yok") from exc
             b.room_id, b.date, b.start_period, b.end_period = target.id, new_date, s, e
         held = await bsvc.find_conflict(session, target.id, new_date, s, e, exclude={b.id})
         if held is not None:

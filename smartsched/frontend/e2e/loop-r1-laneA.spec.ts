@@ -225,8 +225,8 @@ test("T-R1-05 Profil › Bildirimler as a TEACHER on a phone: cards, no sideways
   const scrollers = await prefs.evaluate((el) => [...el.querySelectorAll("*")].filter((e) => /(auto|scroll)/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1).length);
   expect(scrollers).toBe(0);
   const text = await prefs.innerText();
-  expect(text).not.toMatch(/Onayımı bekleyen yeni oda talepleri/);
-  expect(text).not.toMatch(/Sorumlu olduğum odaya/);
+  expect(text).not.toMatch(/Onayımı bekleyen yeni derslik talepleri/);
+  expect(text).not.toMatch(/Sorumlu olduğum dersliğe/);
   // every switch row is a 44 px label row
   const rows = await prefs.locator("[data-testid^=prefs-cards-] li li").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
   for (const h of rows) expect(h).toBeGreaterThanOrEqual(44);

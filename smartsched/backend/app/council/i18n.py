@@ -175,6 +175,7 @@ _r(
     r"no Anthropic API key configured: deterministic path only \(heuristic mapping \+ importers\)",
     "Yapay zekâ anahtarı tanımlı değil; yalnız kural tabanlı okuma",
 )
+_r(r"(?P<n>\d+) columns are formatted, (?P<m>\d+) are used", "{n} biçimli sütun, {m} kullanılan")
 _r(
     r"sheet '(?P<s>.*)' is hidden in the workbook; it was read anyway",
     "'{s}' sayfası çalışma kitabında gizli; yine de okundu",

@@ -116,7 +116,10 @@ test("T-R1-34 + T-R1-31: a new room keeps its code, its capacity is editable, a 
   await page.getByTestId("room-new-name").fill("Test dersliği");
   await page.getByTestId("room-new-capacity").fill("40");
   await page.getByTestId("room-new-group").selectOption({ label: "A Blok" });
+  // a block that is not listed yet is asked about first (M-46)
+  const answered = page.waitForResponse((r) => r.url().endsWith("/rooms") && r.request().method() === "POST");
   await page.getByTestId("room-create").click();
+  if ((await answered).status() === 409) await page.getByTestId("room-create").click();
   const stored = ROOM_CODE.replace(" ", "");
   const title = page.getByTestId(`room-title-${stored}`);
   await expect(title).toContainText(`${ROOM_CODE} · Test dersliği`);

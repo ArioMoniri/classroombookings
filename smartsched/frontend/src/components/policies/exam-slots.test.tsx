@@ -27,7 +27,7 @@ describe("ExamSlotsOptions", () => {
         <I18nProvider initialLocale="tr"><ExamSlotsOptions exam={ExamPeriod.parse({ mode: "slots" })} termId={4} /></I18nProvider>
       </QueryClientProvider>,
     );
-    expect(await screen.findByText("860 oda-saat rezervasyona açıldı, 120 oda-saat sınavlar için tutuluyor.")).toBeInTheDocument();
+    expect(await screen.findByText("860 derslik-saat rezervasyona açıldı, 120 derslik-saat sınavlar için tutuluyor.")).toBeInTheDocument();
     fireEvent.change(screen.getByTestId("exam-buffer"), { target: { value: "2" } });
     await waitFor(() => expect(save).toHaveBeenCalledWith({ buffer_periods: 2 }));
     fireEvent.click(screen.getByTestId("exam-effect-refuse"));

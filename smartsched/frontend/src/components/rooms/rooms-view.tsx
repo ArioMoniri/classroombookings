@@ -190,7 +190,7 @@ export function RoomsView() {
   // phones: search + one "Filtreler · n" trigger; the building, tags, seats, sort and view sit in a bottom sheet (M-04)
   const searchField = (
     <>
-    <InputGroup className={cn("w-auto flex-1", phone ? "min-w-0 basis-0" : "min-w-48 basis-56")}>
+    <InputGroup className={cn("w-auto flex-1", phone ? "min-w-0 basis-0" : "min-w-48 basis-56 min-[1440px]:min-w-32 min-[1440px]:basis-32")}>
       <InputGroupAddon><Search aria-hidden /></InputGroupAddon>
       <InputGroupInput value={q} onChange={(e) => set({ q: e.target.value })} placeholder={t("roomsV2.search")} aria-label={t("roomsV2.search")} data-testid="rooms-search" />
       {q ? (
@@ -207,7 +207,7 @@ export function RoomsView() {
       <option value="">{`${t("common.building")}: ${t("roomsV2.allBuildings")}`}</option>
       {buildingCodes.map((b) => <option key={b} value={b}>{t("roomsV2.building", { b })}</option>)}
     </NativeSelect>
-    <span className="flex flex-wrap items-center gap-1" role="group" aria-label={t("roomsV2.tags")}>
+    <span className="flex flex-wrap items-center gap-1 min-[1440px]:shrink-0 min-[1440px]:flex-nowrap" role="group" aria-label={t("roomsV2.tags")}>
       {TAGS.map((tg) => (
         <Chip key={tg} size="sm" selected={tags.includes(tg)} onSelectedChange={(on) => set({ tags: (on ? [...tags, tg] : tags.filter((x) => x !== tg)).join(",") || null })}>
           {tagWords({ tags: [tg] }, t)[0]}
@@ -227,6 +227,8 @@ export function RoomsView() {
     ) : null}
     </>
   );
+  // one row from 1440 px on (L293): the search gives way, and the two view names show from 1536 px
+  const viewWord = (w: string) => <span className={phone ? undefined : "min-[1440px]:max-2xl:sr-only"}>{w}</span>;
   const viewToggle = (
     <>
     <SegmentedControl
@@ -236,8 +238,8 @@ export function RoomsView() {
       value={layout}
       onValueChange={(v) => set({ layout: v === "cards" ? "cards" : null })}
       options={[
-        { value: "table", text: t("roomsV2.table"), label: <><TableProperties aria-hidden />{t("roomsV2.table")}</> },
-        { value: "cards", text: t("roomsV2.cards"), label: <><LayoutGrid aria-hidden />{t("roomsV2.cards")}</> },
+        { value: "table", text: t("roomsV2.table"), label: <><TableProperties aria-hidden />{viewWord(t("roomsV2.table"))}</> },
+        { value: "cards", text: t("roomsV2.cards"), label: <><LayoutGrid aria-hidden />{viewWord(t("roomsV2.cards"))}</> },
       ]}
     />
     </>
@@ -252,7 +254,7 @@ export function RoomsView() {
       </Button>
     </div>
   ) : (
-    <div role="toolbar" aria-label={t("roomsV2.title")} className="flex w-full flex-wrap items-center gap-2 pointer-fine:[--control-h-md:var(--control-h-sm)] pointer-coarse:[--control-h-sm:var(--control-h-md)]">
+    <div role="toolbar" aria-label={t("roomsV2.title")} className="flex w-full flex-wrap items-center gap-2 min-[1440px]:flex-nowrap pointer-fine:[--control-h-md:var(--control-h-sm)] pointer-coarse:[--control-h-sm:var(--control-h-md)]">
       {searchField}
       {filterFields}
       {viewToggle}
