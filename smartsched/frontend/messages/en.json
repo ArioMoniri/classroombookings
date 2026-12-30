@@ -3489,7 +3489,9 @@
       "banner": "{inviter} invited you to SmartSched.",
       "bannerNoInviter": "You were invited to SmartSched.",
       "details": "Role: {role} · Invited address: {masked} · valid for {n, plural, one {# day} other {# days}}",
-      "detailsNoRole": "Invited address: {masked} · valid for {n, plural, one {# day} other {# days}}"
+      "detailsNoRole": "Invited address: {masked} · valid for {n, plural, one {# day} other {# days}}",
+      "title": "Accept your invitation",
+      "haveAccount": "Do you already have a password?"
     },
     "footer": {
       "kvkk": "Privacy notice (KVKK)",
