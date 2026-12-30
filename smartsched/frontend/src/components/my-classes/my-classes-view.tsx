@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { request } from "@/lib/api/client";
+import { useExportOptions } from "@/lib/api/calendar-export";
 import { useMyMatchings } from "@/lib/api/moderation";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -74,6 +75,8 @@ export function MyClassesView() {
   const q = useMyClassesWeek(date);
   const w = q.data;
   const matchings = useMyMatchings(w?.linked ? w.term_id : null);
+  // #205: asked for with the week, not after it: the answer is there when the row is drawn
+  const calendar = useExportOptions();
   const unplaced = matchings.data?.counts?.unplaced ?? 0;
   const tag = locale === "tr" ? "tr-TR" : "en-GB";
   const dayFmt = new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long" });
@@ -85,11 +88,15 @@ export function MyClassesView() {
   // this week and under the list in another week (M-05: in the bottom 40 %), never a second header row
   const phone = useIsPhone();
   const reserveHref = w ? (isThisWeek ? "/reserve" : `/reserve?date=${w.week_start}`) : "/reserve";
+  // #205: export switched off for the organisation: the reason replaces the button (a sheet that stopped at step 1);
+  // beside "Boş derslik ayırt" on a phone, a line of its own on desktop, where the header row has no width for it
+  const exportOff = w?.linked && calendar.data?.enabled === false ? <p className="self-center type-footnote text-label-2 sm:mb-3" data-testid="my-classes-ics-off">{t("calendarExport.reason.sync_disabled")}</p> : null;
   const tools = w ? (
     <>
       <Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href={reserveHref} />} nativeButton={false} data-testid="my-classes-reserve">{t("myClasses.openReserve")}</Button>
       {/* #66: the existing calendar sheet (subscribe link + one-off .ics) scoped to Derslerim in its first step */}
-      {w.linked ? <span className="contents" data-testid="my-classes-ics"><CalendarExportButton /></span> : null}
+      {w.linked && !exportOff ? <span className={cn("contents", calendar.isPending && "invisible")} data-testid="my-classes-ics"><CalendarExportButton /></span> : null}
+      {phone ? exportOff : null}
     </>
   ) : null;
   const phoneTools = phone && tools ? <div className="flex flex-wrap gap-2" data-testid="my-classes-tools">{tools}</div> : null;
@@ -124,6 +131,7 @@ export function MyClassesView() {
           ) : null
         }
       />
+      {phone ? null : exportOff}
       {q.isPending ? <Skeleton className="h-48 rounded-2xl" /> : null}
       {q.isError ? <p role="alert" className="type-callout text-status-infeasible-fg">{t("myClasses.loadFailed")}</p> : null}
       {w && !w.linked ? (
