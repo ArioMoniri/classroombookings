@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.importers import normalize as n
-from app.importers.catalog import remember_alias
+from app.importers.catalog import remember_alias, same_program
 from app.models import (
     Assignment,
     AuditEvent,
@@ -329,7 +329,7 @@ async def create_program(
     parsed = _canon_program(name)
     if faculty_id is not None:
         await _get(session, Faculty, faculty_id, "faculty")
-    clash = await _program_clash(session, parsed.canonical)
+    clash = await _program_clash(session, parsed.canonical) or await same_program(session, parsed.name)
     if clash is not None:
         raise Conflict(f"programme {clash.name} already exists", existing=program_out(clash))
     p = Program(
@@ -353,6 +353,8 @@ async def update_program(session: AsyncSession, actor: User, program_id: int, da
         if data.get("name") is not None:
             parsed = _canon_program(data["name"])
             clash = await _program_clash(session, parsed.canonical, exclude=p.id)
+            if clash is None and parsed.canonical != p.canonical_name:  # a stored double keeps its own name (#296)
+                clash = await same_program(session, parsed.name, exclude=p.id)
             if clash is not None:
                 raise Conflict(f"programme {clash.name} already exists", existing=program_out(clash))
             old = p.canonical_name

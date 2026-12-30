@@ -1378,17 +1378,34 @@ def canon_faculty(value: Any) -> OrgParse | None:
     return OrgParse(name, key)
 
 
-_EVENING_RX = re.compile(r"\(?\s*(i\.?ö\.?|ikinci öğretim|iö)\s*\)?", re.I)
-
-
 def canon_program(value: Any) -> OrgParse | None:
     text = clean_text(value)
     if not text:
         return None
     low = tr_casefold(text)
-    is_evening = bool(re.search(r"\((iö|i\.ö\.?)\)|ikinci öğretim|\biö\b", low))
+    is_evening = bool(re.search(r"\((iö|i\.ö\.?)\)|ikinci öğretim|\biö\b|\bi\.\s?ö\b", low))
     name = _tr_title(tr_lower(text)) if text.isupper() else text
     return OrgParse(name, _org_key(text), is_evening)
+
+
+_EVENING_FOLDED_RX = re.compile(r"\(?(?<!\w)(?:i\s?\.?\s?o\.?|ikinci ogretim)(?!\w)\s*\)?")
+#: what stands in a programme column without being a programme: the term of the sheet ("Bahar")
+_TERM_WORDS = re.compile(r"(?:guz|bahar|yaz)(?: (?:donemi|yariyili|okulu))?")
+
+
+def program_spelling(name: Any) -> str:
+    """The key under which two spellings of one programme are the same (#296): "Tıbbi … Teknikleri (İ.Ö.)",
+    "… Teknikleri İ.Ö." and "… teknikleri(İÖ)" -> one key; evening and daytime teaching stay two. Only for
+    comparing: ``canonical_name`` keeps the spelling."""
+    text, evening = _EVENING_FOLDED_RX.subn(" ", fold(name))
+    words = re.sub(r"[^\w]+", " ", text).split()
+    if len(words) > 1 and words[-1] == "programi":
+        words.pop()
+    return " ".join([*words, *(["io"] if evening else [])])
+
+
+def is_term_word(value: Any) -> bool:
+    return _TERM_WORDS.fullmatch(fold(value)) is not None
 
 
 def program_key(name: Any) -> str:

@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select, update
 
 from app.api.deps import DB, CurrentUser, require_permission
 from app.importers import normalize as n
-from app.importers.catalog import remember_alias
+from app.importers.catalog import remember_alias, same_program
 from app.models import Booking, BookingSeries, ExamRequest, Program, RoomAcl, Section, User
 from app.schemas.crbs import DepartmentIn, DepartmentOut, DepartmentUpdate
 from app.services.bookings_collation import tr_sort_key
@@ -53,6 +53,8 @@ async def create_department(body: DepartmentIn, db: DB, _: DeptAdmin) -> Departm
     canon = _canonical(body.name)
     if (await db.execute(select(Program.id).where(Program.canonical_name == canon))).scalar_one_or_none():
         raise HTTPException(409, f"department {body.name} already exists")
+    if (twin := await same_program(db, body.name)) is not None:  # #296: "(İ.Ö.)" and "İ.Ö." are one department
+        raise HTTPException(409, f"department {twin.name} already exists")
     parsed = n.canon_program(body.name)
     p = Program(
         name=body.name,
@@ -78,6 +80,9 @@ async def update_department(dep_id: int, body: DepartmentUpdate, db: DB, _: Dept
         ).scalar_one_or_none()
         if clash is not None:
             raise HTTPException(409, f"department {data['name']} already exists")
+        twin = await same_program(db, data["name"], exclude=p.id) if canon != p.canonical_name else None
+        if twin is not None:
+            raise HTTPException(409, f"department {twin.name} already exists")
         old_canonical = p.canonical_name
         p.name, p.canonical_name = data["name"], canon
         await remember_alias(db, "program", old_canonical, p.id)  # RF-06: the next import maps the old name here
