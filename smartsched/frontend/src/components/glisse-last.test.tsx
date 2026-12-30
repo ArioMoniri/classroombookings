@@ -1,0 +1,65 @@
+// Glisse last pass (2026-12): what the closing design look changed, pinned where jsdom can see it.
+import { render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+
+import { BuildingBars } from "@/components/dashboard/dashboard-charts";
+import { QuietNumbers } from "@/components/dashboard/dashboard-view";
+import { currentHref } from "@/components/shell/sidebar";
+import type { DashboardSummary } from "@/lib/api/schemas";
+import { I18nProvider } from "@/lib/i18n/provider";
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+
+const src = (file: string) => readFileSync(join(process.cwd(), "src", file), "utf8");
+const css = src("components/ui/glisse/transitions.css");
+
+describe("dialogs and side sheets are solid while they move", () => {
+  const settle = css.slice(css.indexOf("solid while they move"), css.indexOf("Command palette: grows down"));
+
+  it("on their first and last frames the material's own variables are the solid ones, without a filter", () => {
+    const at = settle.slice(settle.indexOf(':is([data-slot="dialog-content"], [data-slot="sheet-content"]):is([data-starting-style], [data-ending-style])'));
+    expect(at).toContain("--mat-thick: var(--mat-thick-solid)");
+    expect(at).toContain("--mat-chrome: var(--mat-chrome-solid)");
+    expect(at).toContain("--mat-thick-filter: none");
+    expect(at).toContain("--mat-chrome-filter: none");
+  });
+
+  it("the glass arrives when the spring has ended, and no filter is ever interpolated", () => {
+    const rules = settle.slice(settle.indexOf("@media"));
+    for (const spring of ["glass-morph", "sheet"]) expect(rules).toContain(`-filter 0s allow-discrete var(--spring-${spring}-ms)`);
+    expect(rules).not.toMatch(/backdrop-filter/); // it would wait as blur(0px), which costs as much as a blur
+    // only transform (or translate / scale) and opacity take time
+    const timed = [...rules.matchAll(/^\s*([\w-]+) var\(--(?:spring|dur)/gm)].map((m) => m[1]);
+    expect(new Set(timed)).toEqual(new Set(["transform", "opacity", "translate", "scale"]));
+  });
+});
+
+describe("one place, one number format, one surface", () => {
+  it("Talepler is the current row on All classes, the page it opens", () => {
+    const rows = ["/dashboard", "/requests", "/moderation", "/timetable"];
+    expect(currentHref("/classes", "view=review", rows)).toBe("/requests");
+    expect(currentHref("/requests", "", rows)).toBe("/requests");
+    expect(currentHref("/moderation/12", "", rows)).toBe("/moderation");
+  });
+
+  it("the building bars write a percentage as Turkish does", () => {
+    const d = { utilisation_by_building: [{ building: "A", utilisation: 0.28, rooms: 21 }] } as unknown as DashboardSummary;
+    render(<I18nProvider initialLocale="tr"><BuildingBars data={d} /></I18nProvider>);
+    expect(screen.getByText("%28")).toBeInTheDocument();
+  });
+
+  it("the four numbers sit two and two or in one row, never three and one", () => {
+    const { container } = render(<I18nProvider initialLocale="tr"><QuietNumbers /></I18nProvider>);
+    const dl = container.querySelector("dl")!;
+    expect(dl.children).toHaveLength(4);
+    expect(dl).toHaveClass("@min-[16rem]/kpi:grid-cols-2", "@min-[34rem]/kpi:grid-cols-4");
+    expect(dl.parentElement).toHaveClass("@container/kpi");
+  });
+
+  it("the dark calendar and class rows are the card's grey", () => {
+    const cal = src("components/timetable/calendar.css");
+    expect(cal.slice(cal.indexOf(".dark {"))).toMatch(/--cal-canvas: var\(--mat-regular-solid\)/);
+  });
+});

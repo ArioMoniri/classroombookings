@@ -31,6 +31,42 @@
 /* from one tooltip straight to the next: the label changes, nothing moves */
 .gl-pop[data-slot="tooltip-content"][data-instant] { transition: none; }
 
+/* ---- Dialog and side sheet: solid while they move, glass once they rest. ----
+ * A backdrop blur is worked out again on every frame its box moves, which took more than half of each frame's drawing
+ * (docs/design/v2/motion.md §3.24). So the surface comes in as its own solid (the tint is .86, the two look alike over a
+ * scrim), and its tint and blur arrive in one step when the spring has ended; it leaves solid too. The switch is a
+ * transition with a delay and no length on the material's variables: closing half way drops it, reduced motion has no delay
+ * to wait for, and on a phone and with reduced transparency the material is solid anyway. On the variables and not on
+ * backdrop-filter itself: that one waits as blur(0px), which costs as much as a blur (measured), these wait as `none`. */
+@media (width >= 40rem) {
+  .t-modal[data-slot="dialog-content"][data-open] {
+    transition:
+      transform var(--spring-glass-morph-ms) var(--spring-glass-morph),
+      opacity var(--dur-base) var(--ease-out),
+      --mat-thick 0s allow-discrete var(--spring-glass-morph-ms),
+      --mat-chrome 0s allow-discrete var(--spring-glass-morph-ms),
+      --mat-thick-filter 0s allow-discrete var(--spring-glass-morph-ms),
+      --mat-chrome-filter 0s allow-discrete var(--spring-glass-morph-ms);
+  }
+  [data-slot="sheet-content"]:not([data-ending-style]) {
+    transition:
+      translate var(--spring-sheet-ms) var(--spring-sheet),
+      scale var(--spring-sheet-ms) var(--spring-sheet),
+      opacity var(--spring-sheet-ms) var(--spring-sheet),
+      --mat-thick 0s allow-discrete var(--spring-sheet-ms),
+      --mat-chrome 0s allow-discrete var(--spring-sheet-ms),
+      --mat-thick-filter 0s allow-discrete var(--spring-sheet-ms),
+      --mat-chrome-filter 0s allow-discrete var(--spring-sheet-ms);
+  }
+  /* the material's own variables, so a surface that a caller made solid keeps its colour */
+  :is([data-slot="dialog-content"], [data-slot="sheet-content"]):is([data-starting-style], [data-ending-style]) {
+    --mat-thick: var(--mat-thick-solid);
+    --mat-chrome: var(--mat-chrome-solid);
+    --mat-thick-filter: none;
+    --mat-chrome-filter: none;
+  }
+}
+
 /* ---- Command palette: grows down from its search field, which keeps its place. Phones keep the bottom sheet. ---- */
 @media (width >= 40rem) {
   .t-modal.gl-palette[data-slot] { transform-origin: top center; }

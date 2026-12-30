@@ -449,6 +449,16 @@ export function ClassesPage() {
     }
   };
 
+  // the chosen view's tab is in sight: on a phone "İnceleme bekleyen" is the last of the row, off the right edge
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = tabsRef.current;
+    const tab = row?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!row || !tab) return;
+    const from = tab.offsetLeft - row.offsetLeft;
+    if (from < row.scrollLeft || from + tab.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = from - (row.clientWidth - tab.offsetWidth) / 2;
+  }, [viewParam, listLoading, saved.length]);
+
   // ------------------------------------------------------------------ render
   const collapsed = useMemo(() => new Set(view.collapsed), [view.collapsed]);
   const sumStudents = rows.reduce((s, r) => s + (r.enrolment ?? 0), 0);
@@ -491,7 +501,9 @@ export function ClassesPage() {
   ) : null;
 
   return (
-    <div ref={rootRef} className="flex min-h-0 gap-2" style={{ height: fill }} data-testid="classes">
+    // the page fills the window and its list scrolls, so main's room for the bars is taken back (all but the 12 px under
+    // the list): the document scrolled by it as well, and slid the title and the toolbar under the top bar
+    <div ref={rootRef} className="-mb-[calc(6rem+env(safe-area-inset-bottom)-12px)] flex min-h-0 gap-2 lg:-mb-[calc(2rem-12px)]" style={{ height: fill }} data-testid="classes">
       <section className="flex min-w-0 flex-1 flex-col gap-2">
         {/* title row (not glass); below 1600 px the inspector floats over the page's right edge, so the row keeps
             its controls (Classes / Exams) clear of it (400 px panel + 12 px inset) */}
@@ -504,7 +516,7 @@ export function ClassesPage() {
             </NativeSelect>
           ) : null}
           {/* touch: the segments take the 44 px height themselves, so their hit areas no longer overlap the tab row below (lane A hand-on) */}
-          <div className="ml-auto pointer-coarse:[--control-h-sm:var(--control-h-md)]" data-testid="classes-kind">
+          <div className="sm:ml-auto pointer-coarse:[--control-h-sm:var(--control-h-md)]" data-testid="classes-kind">
             <SegmentedControl size="sm" aria-label={t("classes.kind.label")} options={[{ value: "meetings", label: t("classes.kind.meetings") }, { value: "exams", label: t("classes.kind.exams") }]} value={kind} onValueChange={(k) => setParam({ kind: k === "exams" ? "exams" : null, run: null, id: null })} />
           </div>
         </div>
@@ -514,7 +526,7 @@ export function ClassesPage() {
         <LayoutGroup id="classes-views">
           {/* touch (round-3 R2-S-08): the tabs are 44 px themselves; the scroller clips any ::after hit area, and an outer
               focus ring too, so the ring is drawn inside the tab */}
-          <div role="tablist" aria-label={t("classes.view.tabs")} className="flex gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none]" data-testid="view-tabs">
+          <div ref={tabsRef} role="tablist" aria-label={t("classes.view.tabs")} className="flex gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none]" data-testid="view-tabs">
             {tabs.map((tab) => {
               const on = tab.id === viewParam;
               return (
