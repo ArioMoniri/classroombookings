@@ -901,6 +901,37 @@ async def notify_approvers_withdrawn(
         )
 
 
+async def _still_waiting(session: AsyncSession, reqs: list[ApprovalRequest], first: Booking, lang: str) -> str:
+    """#282: the requests of the same submission no one has decided yet, for the message about the decided ones: one
+    approved lesson of three does not read as the answer to all three. Empty when nothing is left."""
+    group_id = _group_of(reqs[0], first)
+    if group_id is None:
+        return ""
+    rows = (
+        await session.execute(
+            select(Booking, Room)
+            .join(ApprovalRequest, ApprovalRequest.booking_id == Booking.id)
+            .join(Room, Room.id == Booking.room_id)
+            .where(
+                Booking.multi_booking_id == group_id,
+                Booking.status == PENDING,
+                ApprovalRequest.status == PENDING,
+                ApprovalRequest.requested_by == reqs[0].requested_by,
+                ApprovalRequest.id.not_in([r.id for r in reqs]),
+            )
+        )
+    ).all()
+    if not rows:
+        return ""
+    rooms: dict[int, tuple[Room, list[Booking]]] = {}
+    for b, room in rows:
+        rooms.setdefault(room.id, (room, []))[1].append(b)
+    what = "; ".join([(await summary(session, room, bs, lang))[0] for room, bs in rooms.values()])
+    if lang == "tr":
+        return f"\nBirlikte gönderdiğiniz diğer talepler hâlâ onay bekliyor: {what}."
+    return f"\nThe other requests you sent with it still await approval: {what}."
+
+
 async def notify_requester(
     session: AsyncSession,
     req: ApprovalRequest,
@@ -933,14 +964,18 @@ async def notify_requester(
     alt_s = alt[0] if lang == "tr" else alt[1]
     note = f" {'Not' if lang == 'tr' else 'Note'}: {text}" if text else ""
     reason = reason_text(code, text, lang) if kind == "approval.rejected" else ""
+    first = min(rows, key=lambda b: (b.date, b.start_period))
+    waiting = ""
+    if kind in ("approval.approved", "approval.rejected"):
+        waiting = await _still_waiting(session, reqs, first, lang)
     title, body, _lang = await _render(
         session,
         user,
         kind,
         facts=[base],
         who=audit.user_label(actor) or "SmartSched",
-        note=note + (alt_s if kind == "approval.approved" else ""),
-        alt=alt_s,
+        note=note + (alt_s if kind == "approval.approved" else "") + waiting,
+        alt=alt_s + waiting,
         reason=reason,
     )
     ids = sorted(r.id for r in reqs)
@@ -951,7 +986,6 @@ async def notify_requester(
         key = f"approval_request:{req.id}:{DECISION_OF[kind]}"
         if said is not None:  # some dates only: more of them can follow for the same request
             key += ":" + ",".join(sorted({b.date.isoformat() for b in rows}))
-    first = min(rows, key=lambda b: (b.date, b.start_period))
     await nd.dispatch(
         session,
         user,
