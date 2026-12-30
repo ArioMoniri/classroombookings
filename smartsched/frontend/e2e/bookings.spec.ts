@@ -24,7 +24,7 @@ const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http
 const SEED_ADMIN = { email: process.env.E2E_ADMIN_EMAIL ?? "admin@smartsched.local", password: process.env.E2E_ADMIN_PASSWORD ?? "Admin-2026!" };
 const TERM_CODE = process.env.E2E_TERM_CODE ?? "2026-BAHAR";
 const STAMP = Date.now().toString(36);
-const ADMIN = { username: `e2e.yonetici.${STAMP}`, email: `e2e.yonetici.${STAMP}@uni.edu.tr`, password: "Yonetici-2026!" };
+const ADMIN = { username: `e2e.yonetici.${STAMP}`, email: `e2e.yonetici.${STAMP}@uni.edu.tr`, password: "Mavi-Kapi-2026!" };
 const TEACHER = { username: `e2e.hoca.${STAMP}`, email: `e2e.hoca.${STAMP}@uni.edu.tr`, first: "Elif", last: "Şahin", password: "Ogretmen-2026!" };
 const MONDAY = "2026-02-16";
 const THURSDAY = "2026-02-19";
@@ -405,7 +405,7 @@ test("14. no escalation: a role manager without planning rights cannot grant, ed
   const roleName = `E2E Rol yöneticisi ${STAMP}`;
   const own = ["setup.roles", "setup.users", "room.view", "book_single.create"];
   const role = await api<{ id: number }>("POST", "/roles", { name: roleName, permissions: own });
-  const mgr = { username: `e2e.rolyon.${STAMP}`, password: "Rolyonetici-2026!" };
+  const mgr = { username: `e2e.rolyon.${STAMP}`, password: "Yesil-Kapi-2026!" };
   await api("POST", "/users", { username: mgr.username, email: `${mgr.username}@uni.edu.tr`, role_id: role.id, password: mgr.password });
   const roles = await api<{ id: number; code: string | null; name: string; permissions: string[] }[]>("GET", "/roles");
   const planner = roles.find((r) => r.code === "PLANNER")!;

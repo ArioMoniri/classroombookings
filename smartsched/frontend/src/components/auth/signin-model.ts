@@ -150,7 +150,7 @@ export function homeFor(permissions: readonly string[] | null | undefined): stri
 
 /** The invite banner's input: valid (from `GET /auth/sso/invites/{token}`), refused (404 / 410) or unknown. */
 export type InviteState =
-  | { state: "valid"; token: string; inviter: string | null; role: string | null; masked: string | null; loginHint: string; daysLeft: number }
+  | { state: "valid"; token: string; inviter: string | null; role: string | null; roleLabel?: { tr: string; en: string } | null; masked: string | null; loginHint: string; daysLeft: number }
   | { state: "invalid" | "expired"; token: string }
   | null;
 

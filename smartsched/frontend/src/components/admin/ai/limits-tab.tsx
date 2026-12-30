@@ -1,11 +1,12 @@
 "use client";
 /**
- * Yapay zekâ › Limitler: the org monthly budget (tokens and / or USD; 0 = none), the per-user default daily / monthly
- * token limits, per-role defaults, per-user overrides (user > role > default), the warning threshold (soft, default
+ * Yapay zekâ › Limitler: the org monthly budget (AI units and / or USD), the per-user default daily / monthly limits,
+ * per-role defaults, per-user overrides (user > role > default), the warning threshold (soft, default
  * 80 %: in-app + e-mail to the recipients, a banner for the user; 100 % refuses with `ai_limit_reached` /
  * `ai_budget_exceeded`), the alert recipients, per-user requests per minute and concurrent calls, and an audited
  * one-off top-up of this month's budget, then the faculty allowances (HX-10 "Fakülteler") and the faculty view.
- * Every rule reads as a sentence.
+ * Every rule reads as a sentence. One rule for every field (#255): empty = no limit (a role's or a person's empty field
+ * follows the default), 0 = blocked and only allowed for a role or a person.
  */
 import { Plus, Save, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
@@ -14,15 +15,16 @@ import { Alert, Field, Loading, pageActionsCapsule } from "@/components/admin/ki
 import { Button } from "@/components/ui/button";
 import { BusyLabel, busyProps } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { type Limits, type LimitsIn, useAiLimits, useSaveLimits, useTopup } from "@/lib/api/ai-admin";
+import { type LimitPair, type Limits, type LimitsIn, useAiLimits, useSaveLimits, useTopup } from "@/lib/api/ai-admin";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { FacultyLimits } from "@/components/helper/admin/faculty-limits";
 import { FacultyUsageView } from "@/components/helper/admin/faculty-usage";
-import { compactTokens, errorMessage, minutesOf, parseLimit, pctText, secondsOf, usd } from "./ai-model";
+import { compactTokens, errorMessage, generalLimit, generalLimitText, LIMITS_VERSION, NO_LIMIT, ownLimit, ownLimitText, parseLimit, pctText, usd } from "./ai-model";
 
 const ROLES = ["ADMIN", "PLANNER", "VIEWER", "TEACHER"] as const;
 
@@ -45,80 +47,103 @@ export function LimitsTab({ canEdit }: { canEdit: boolean }) {
 }
 
 type Pair = { daily: string; monthly: string };
-const pairOf = (p?: { daily?: number; monthly?: number }): Pair => ({ daily: String(p?.daily ?? ""), monthly: String(p?.monthly ?? "") });
+const pairOf = (p?: LimitPair): Pair => ({ daily: ownLimitText(p?.daily), monthly: ownLimitText(p?.monthly) });
+const audioPairOf = (p?: LimitPair): Pair => ({ daily: ownLimitText(p?.audio_daily, 60), monthly: ownLimitText(p?.audio_monthly, 60) });
+
+/**
+ * One limit of a role or a person: empty = the default applies, 0 = blocked, and the line below says so while it is
+ * typed. "No limit" is offered only where there is a default to lift (or when it was stored).
+ */
+function OwnLimit({ id, label, value, onChange, inherits, disabled, blockedText }: { id: string; label: string; value: string; onChange: (v: string) => void; inherits: boolean; disabled: boolean; blockedText: string }) {
+  const { t } = useI18n();
+  const none = value === NO_LIMIT;
+  return (
+    <Field label={label} htmlFor={id} hint={ownLimit(value) === 0 ? <span className="font-medium text-status-infeasible-fg">{blockedText}</span> : undefined}>
+      <Input id={id} inputMode="numeric" value={none ? "" : value} placeholder={none ? t("aiAdmin.limits.noLimit") : undefined} disabled={disabled || none} onChange={(e) => onChange(e.target.value)} />
+      {inherits || none ? (
+        <div className="flex items-center gap-2">
+          <Checkbox id={`${id}-none`} checked={none} disabled={disabled} onCheckedChange={(v) => onChange(v ? NO_LIMIT : "")} aria-label={`${label}: ${t("aiAdmin.limits.noLimit")}`} />
+          <label htmlFor={`${id}-none`} className="type-footnote text-label-2">
+            {t("aiAdmin.limits.noLimit")}
+          </label>
+        </div>
+      ) : null}
+    </Field>
+  );
+}
 
 function LimitsForm({ data, canEdit }: { data: Limits; canEdit: boolean }) {
   const { t, locale } = useI18n();
   const uid = useId();
   const save = useSaveLimits();
   const [f, setF] = useState({
-    org_monthly_tokens: String(data.org_monthly_tokens),
-    org_monthly_cost_usd: String(data.org_monthly_cost_usd),
-    user_daily_tokens: String(data.user_daily_tokens),
-    user_monthly_tokens: String(data.user_monthly_tokens),
+    org_monthly_tokens: generalLimitText(data.org_monthly_tokens),
+    org_monthly_cost_usd: data.org_monthly_cost_usd ? String(data.org_monthly_cost_usd) : "",
+    user_daily_tokens: generalLimitText(data.user_daily_tokens),
+    user_monthly_tokens: generalLimitText(data.user_monthly_tokens),
     soft_pct: String(data.soft_pct),
-    requests_per_minute: String(data.requests_per_minute),
-    max_concurrent: String(data.max_concurrent),
+    requests_per_minute: generalLimitText(data.requests_per_minute),
+    max_concurrent: generalLimitText(data.max_concurrent),
     alert_recipients: data.alert_recipients.join(", "),
   });
   const [roles, setRoles] = useState<Record<string, Pair>>(() => Object.fromEntries(ROLES.map((r) => [r, pairOf(data.roles[r])])));
   const [users, setUsers] = useState<{ id: string; daily: string; monthly: string }[]>(() => Object.entries(data.users).map(([id, p]) => ({ id, ...pairOf(p) })));
   // voice time (VO-02), shown in minutes, stored in seconds; only when the backend reports it
   const hasAudio = data.user_daily_audio_s !== undefined;
-  const [audio, setAudio] = useState({ org: minutesOf(data.org_monthly_audio_s), daily: minutesOf(data.user_daily_audio_s), monthly: minutesOf(data.user_monthly_audio_s) });
-  const [audioRoles, setAudioRoles] = useState<Record<string, Pair>>(() => Object.fromEntries(ROLES.map((r) => [r, { daily: minutesOf(data.roles[r]?.audio_daily), monthly: minutesOf(data.roles[r]?.audio_monthly) }])));
+  const [audio, setAudio] = useState({ org: generalLimitText(data.org_monthly_audio_s, 60), daily: generalLimitText(data.user_daily_audio_s, 60), monthly: generalLimitText(data.user_monthly_audio_s, 60) });
+  const [audioRoles, setAudioRoles] = useState<Record<string, Pair>>(() => Object.fromEntries(ROLES.map((r) => [r, audioPairOf(data.roles[r])])));
   const [audioUsers, setAudioUsers] = useState<{ id: string; daily: string; monthly: string }[]>(() =>
     Object.entries(data.users)
       .filter(([, p]) => p.audio_daily !== undefined || p.audio_monthly !== undefined)
-      .map(([id, p]) => ({ id, daily: minutesOf(p.audio_daily), monthly: minutesOf(p.audio_monthly) })),
+      .map(([id, p]) => ({ id, ...audioPairOf(p) })),
   );
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const soft = Number(f.soft_pct) || 80;
 
+  const hasDefault = (k: "daily" | "monthly") => !!f[k === "daily" ? "user_daily_tokens" : "user_monthly_tokens"].trim();
+
   const submit = () => {
     setError(null);
-    const nums = (["org_monthly_tokens", "user_daily_tokens", "user_monthly_tokens", "requests_per_minute", "max_concurrent"] as const).map((k) => [k, parseLimit(f[k])] as const);
+    const invalid = () => setError(t("aiAdmin.limits.invalid"));
+    const general: Record<string, number> = {};
+    const audioFields = hasAudio ? { org_monthly_audio_s: audio.org, user_daily_audio_s: audio.daily, user_monthly_audio_s: audio.monthly } : {};
+    const plain = Object.fromEntries((["org_monthly_tokens", "user_daily_tokens", "user_monthly_tokens", "requests_per_minute", "max_concurrent"] as const).map((k) => [k, f[k]]));
+    for (const [k, text, unit] of [...Object.entries(plain).map(([k, v]) => [k, v, 1] as const), ...Object.entries(audioFields).map(([k, v]) => [k, v, 60] as const)]) {
+      const v = generalLimit(text, unit);
+      if (v === "zero") return setError(t("aiAdmin.limits.generalZero"));
+      if (v === "invalid") return invalid();
+      general[k] = v;
+    }
     const cost = Number(f.org_monthly_cost_usd.replace(",", "."));
+    if (f.org_monthly_cost_usd.trim() && cost === 0) return setError(t("aiAdmin.limits.generalZero"));
     const pct = Number(f.soft_pct);
     const recipients = f.alert_recipients.split(/[,\s]+/).filter(Boolean).map(Number);
-    const pairs = (p: Pair) => {
-      const d = parseLimit(p.daily);
-      const m = parseLimit(p.monthly);
-      return d === null || m === null ? null : { ...(p.daily.trim() ? { daily: d } : {}), ...(p.monthly.trim() ? { monthly: m } : {}) };
+    /** `{daily?, monthly?}` of a row, or null when a field is no number; an empty field is left out (the default applies) */
+    const pair = (p: Pair, daily: "daily" | "audio_daily", monthly: "monthly" | "audio_monthly", unit: number): LimitPair | null => {
+      const d = ownLimit(p.daily, unit);
+      const m = ownLimit(p.monthly, unit);
+      return d === "invalid" || m === "invalid" ? null : { ...(d !== undefined ? { [daily]: d } : {}), ...(m !== undefined ? { [monthly]: m } : {}) };
     };
-    type Lim = { daily?: number; monthly?: number; audio_daily?: number; audio_monthly?: number };
-    const audioPair = (p: Pair): Lim | null => {
-      const d = secondsOf(p.daily);
-      const m = secondsOf(p.monthly);
-      return d === null || m === null ? null : { ...(d !== undefined ? { audio_daily: d } : {}), ...(m !== undefined ? { audio_monthly: m } : {}) };
-    };
-    const roleBody: Record<string, Lim> = {};
+    // a custom role's limits are not on this form (they are stored by role number): sent back as they are
+    const roleBody: Record<string, LimitPair> = Object.fromEntries(Object.entries(data.roles).filter(([r]) => !(ROLES as readonly string[]).includes(r)));
     for (const r of ROLES) {
-      const v = pairs(roles[r]!);
-      const a = hasAudio ? audioPair(audioRoles[r]!) : {};
-      if (v === null || a === null) return setError(t("aiAdmin.limits.invalid"));
+      const v = pair(roles[r]!, "daily", "monthly", 1);
+      const a = hasAudio ? pair(audioRoles[r]!, "audio_daily", "audio_monthly", 60) : {};
+      if (v === null || a === null) return invalid();
       if (Object.keys(v).length || Object.keys(a).length) roleBody[r] = { ...v, ...a };
     }
-    const userBody: Record<string, Lim> = {};
-    for (const u of users) {
-      const v = pairs(u);
-      if (v === null || !/^\d+$/.test(u.id.trim())) return setError(t("aiAdmin.limits.invalid"));
-      if (Object.keys(v).length) userBody[u.id.trim()] = v;
+    const userBody: Record<string, LimitPair> = {};
+    for (const [rows, daily, monthly, unit] of [[users, "daily", "monthly", 1], [hasAudio ? audioUsers : [], "audio_daily", "audio_monthly", 60]] as const) {
+      for (const u of rows) {
+        const id = u.id.trim();
+        const v = pair(u, daily, monthly, unit);
+        if (v === null || !/^\d+$/.test(id)) return invalid();
+        if (Object.keys(v).length) userBody[id] = { ...userBody[id], ...v };
+      }
     }
-    for (const u of hasAudio ? audioUsers : []) {
-      const a = audioPair(u);
-      if (a === null || !/^\d+$/.test(u.id.trim())) return setError(t("aiAdmin.limits.invalid"));
-      if (Object.keys(a).length) userBody[u.id.trim()] = { ...userBody[u.id.trim()], ...a };
-    }
-    const audioBody: Partial<LimitsIn> = {};
-    if (hasAudio) {
-      const vals = { org_monthly_audio_s: secondsOf(audio.org), user_daily_audio_s: secondsOf(audio.daily), user_monthly_audio_s: secondsOf(audio.monthly) };
-      if (Object.values(vals).some((v) => v === null)) return setError(t("aiAdmin.limits.invalid"));
-      for (const [k, v] of Object.entries(vals)) (audioBody as Record<string, number>)[k] = v ?? 0;
-    }
-    if (nums.some(([, v]) => v === null) || !Number.isFinite(cost) || cost < 0 || !(pct >= 1 && pct <= 99) || recipients.some((n) => !Number.isInteger(n) || n <= 0)) return setError(t("aiAdmin.limits.invalid"));
-    const body: LimitsIn = { ...(Object.fromEntries(nums) as Record<string, number>), org_monthly_cost_usd: cost, soft_pct: pct, alert_recipients: recipients, roles: roleBody, users: userBody, ...audioBody };
+    if (!Number.isFinite(cost) || cost < 0 || !(pct >= 1 && pct <= 99) || recipients.some((n) => !Number.isInteger(n) || n <= 0)) return invalid();
+    const body: LimitsIn = { ...general, limits_version: LIMITS_VERSION, org_monthly_cost_usd: cost, soft_pct: pct, alert_recipients: recipients, roles: roleBody, users: userBody };
     save.mutate(body, { onSuccess: () => toast.success(t("aiAdmin.limits.saved")), onError: (e) => setError(errorMessage(e, locale, t("aiAdmin.error.save"))) });
   };
 
@@ -152,30 +177,27 @@ function LimitsForm({ data, canEdit }: { data: Limits; canEdit: boolean }) {
         <p className="type-footnote text-label-2">{t("aiAdmin.limits.rolesHint")}</p>
         <div className="flex flex-col gap-2">
           {ROLES.map((r) => (
-            <div key={r} className="grid items-end gap-2 sm:grid-cols-[10rem_1fr_1fr]" data-testid={`ai-role-${r}`}>
-              <p className="type-callout text-label-1 sm:pb-2">{t(`aiAdmin.role.${r}` as MessageKey)}</p>
+            <div key={r} className="grid items-start gap-2 sm:grid-cols-[10rem_1fr_1fr]" data-testid={`ai-role-${r}`}>
+              <p className="type-callout text-label-1 sm:pt-7">{t(`aiAdmin.role.${r}` as MessageKey)}</p>
               {(["daily", "monthly"] as const).map((k) => (
-                <Field key={k} label={t(`aiAdmin.limits.${k}` as MessageKey)} htmlFor={`${uid}-${r}-${k}`}>
-                  <Input id={`${uid}-${r}-${k}`} inputMode="numeric" value={roles[r]![k]} disabled={!canEdit} onChange={(e) => setRoles((x) => ({ ...x, [r]: { ...x[r]!, [k]: e.target.value } }))} />
-                </Field>
+                <OwnLimit key={k} id={`${uid}-${r}-${k}`} label={t(`aiAdmin.limits.${k}` as MessageKey)} value={roles[r]![k]} disabled={!canEdit} inherits={hasDefault(k)} blockedText={t("aiAdmin.limits.blockedRole")} onChange={(v) => setRoles((x) => ({ ...x, [r]: { ...x[r]!, [k]: v } }))} />
               ))}
             </div>
           ))}
         </div>
         <h4 className="mt-2 type-callout font-semibold text-label-1">{t("aiAdmin.limits.users")}</h4>
+        <p className="type-footnote text-label-2" data-testid="ai-limits-users-hint">{t("aiAdmin.limits.usersHint")}</p>
         <div className="flex flex-col gap-2">
           {users.map((u, i) => (
-            <div key={i} className="grid items-end gap-2 sm:grid-cols-[10rem_1fr_1fr_auto]" data-testid={`ai-user-limit-${i}`}>
+            <div key={i} className="grid items-start gap-2 sm:grid-cols-[10rem_1fr_1fr_auto]" data-testid={`ai-user-limit-${i}`}>
               <Field label={t("aiAdmin.limits.userId")} htmlFor={`${uid}-u${i}`}>
                 <Input id={`${uid}-u${i}`} inputMode="numeric" value={u.id} disabled={!canEdit} onChange={(e) => setUsers((x) => x.map((y, j) => (j === i ? { ...y, id: e.target.value } : y)))} />
               </Field>
               {(["daily", "monthly"] as const).map((k) => (
-                <Field key={k} label={t(`aiAdmin.limits.${k}` as MessageKey)} htmlFor={`${uid}-u${i}-${k}`}>
-                  <Input id={`${uid}-u${i}-${k}`} inputMode="numeric" value={u[k]} disabled={!canEdit} onChange={(e) => setUsers((x) => x.map((y, j) => (j === i ? { ...y, [k]: e.target.value } : y)))} />
-                </Field>
+                <OwnLimit key={k} id={`${uid}-u${i}-${k}`} label={t(`aiAdmin.limits.${k}` as MessageKey)} value={u[k]} disabled={!canEdit} inherits={hasDefault(k) || Object.values(roles).some((x) => x[k])} blockedText={t("aiAdmin.limits.blockedUser")} onChange={(v) => setUsers((x) => x.map((y, j) => (j === i ? { ...y, [k]: v } : y)))} />
               ))}
               {canEdit ? (
-                <Button variant="ghost" onClick={() => setUsers((x) => x.filter((_, j) => j !== i))} aria-label={t("aiAdmin.limits.remove")}>
+                <Button variant="ghost" className="sm:mt-6" onClick={() => setUsers((x) => x.filter((_, j) => j !== i))} aria-label={t("aiAdmin.limits.remove")}>
                   <Trash2 aria-hidden />
                   <span className="sm:sr-only">{t("aiAdmin.limits.remove")}</span>
                 </Button>
@@ -206,27 +228,23 @@ function LimitsForm({ data, canEdit }: { data: Limits; canEdit: boolean }) {
             <p className="mt-1 type-footnote text-label-2">{t("voice.admin.limits.rolesHint")}</p>
             <div className="mt-2 flex flex-col gap-2">
               {ROLES.map((r) => (
-                <div key={r} className="grid items-end gap-2 sm:grid-cols-[10rem_1fr_1fr]" data-testid={`ai-audio-role-${r}`}>
-                  <p className="type-callout text-label-1 sm:pb-2">{t(`aiAdmin.role.${r}` as MessageKey)}</p>
+                <div key={r} className="grid items-start gap-2 sm:grid-cols-[10rem_1fr_1fr]" data-testid={`ai-audio-role-${r}`}>
+                  <p className="type-callout text-label-1 sm:pt-7">{t(`aiAdmin.role.${r}` as MessageKey)}</p>
                   {(["daily", "monthly"] as const).map((k) => (
-                    <Field key={k} label={t(`voice.admin.limits.${k}` as MessageKey)} htmlFor={`${uid}-ar-${r}-${k}`}>
-                      <Input id={`${uid}-ar-${r}-${k}`} inputMode="numeric" value={audioRoles[r]![k]} disabled={!canEdit} onChange={(e) => setAudioRoles((x) => ({ ...x, [r]: { ...x[r]!, [k]: e.target.value } }))} />
-                    </Field>
+                    <OwnLimit key={k} id={`${uid}-ar-${r}-${k}`} label={t(`voice.admin.limits.${k}` as MessageKey)} value={audioRoles[r]![k]} disabled={!canEdit} inherits={!!audio[k].trim()} blockedText={t("voice.admin.limits.blocked")} onChange={(v) => setAudioRoles((x) => ({ ...x, [r]: { ...x[r]!, [k]: v } }))} />
                   ))}
                 </div>
               ))}
               {audioUsers.map((u, i) => (
-                <div key={i} className="grid items-end gap-2 sm:grid-cols-[10rem_1fr_1fr_auto]" data-testid={`ai-audio-user-${i}`}>
+                <div key={i} className="grid items-start gap-2 sm:grid-cols-[10rem_1fr_1fr_auto]" data-testid={`ai-audio-user-${i}`}>
                   <Field label={t("voice.admin.limits.userId")} htmlFor={`${uid}-au${i}`}>
                     <Input id={`${uid}-au${i}`} inputMode="numeric" value={u.id} disabled={!canEdit} onChange={(e) => setAudioUsers((x) => x.map((y, j) => (j === i ? { ...y, id: e.target.value } : y)))} />
                   </Field>
                   {(["daily", "monthly"] as const).map((k) => (
-                    <Field key={k} label={t(`voice.admin.limits.${k}` as MessageKey)} htmlFor={`${uid}-au${i}-${k}`}>
-                      <Input id={`${uid}-au${i}-${k}`} inputMode="numeric" value={u[k]} disabled={!canEdit} onChange={(e) => setAudioUsers((x) => x.map((y, j) => (j === i ? { ...y, [k]: e.target.value } : y)))} />
-                    </Field>
+                    <OwnLimit key={k} id={`${uid}-au${i}-${k}`} label={t(`voice.admin.limits.${k}` as MessageKey)} value={u[k]} disabled={!canEdit} inherits={!!audio[k].trim() || Object.values(audioRoles).some((x) => x[k])} blockedText={t("voice.admin.limits.blocked")} onChange={(v) => setAudioUsers((x) => x.map((y, j) => (j === i ? { ...y, [k]: v } : y)))} />
                   ))}
                   {canEdit ? (
-                    <Button variant="ghost" onClick={() => setAudioUsers((x) => x.filter((_, j) => j !== i))} aria-label={t("voice.admin.limits.remove")}>
+                    <Button variant="ghost" className="sm:mt-6" onClick={() => setAudioUsers((x) => x.filter((_, j) => j !== i))} aria-label={t("voice.admin.limits.remove")}>
                       <Trash2 aria-hidden />
                       <span className="sm:sr-only">{t("voice.admin.limits.remove")}</span>
                     </Button>

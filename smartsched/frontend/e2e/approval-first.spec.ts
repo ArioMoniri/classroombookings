@@ -31,7 +31,7 @@ import { pinLanguage } from "./language";
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 const STAMP = Date.now().toString(36);
-const ADMIN = { username: `af.yonetici.${STAMP}`, email: `af.yonetici.${STAMP}@uni.edu.tr`, password: "Yonetici-2026!" };
+const ADMIN = { username: `af.yonetici.${STAMP}`, email: `af.yonetici.${STAMP}@uni.edu.tr`, password: "Mavi-Kapi-2026!" };
 const TEACHER = { username: `af.hoca.${STAMP}`, email: `af.hoca.${STAMP}@uni.edu.tr`, first: "Pınar", last: "Tekin", password: "Ogretmen-2026!" };
 const THURSDAY = "2026-02-19";
 const FRIDAY = "2026-02-20";
@@ -297,7 +297,12 @@ test("approval-first 4. calendar sync needs the KVKK acknowledgement and shows t
   const s = await api<{ calendar_sync_enabled: boolean; calendar_sync_signoff: { by_user_id: number; legal_basis: string } }>("GET", "/calendar/admin/settings");
   expect(s.calendar_sync_enabled).toBe(true);
   expect(s.calendar_sync_signoff.by_user_id).toBe(ctx.adminId);
+  // switching off asks first (#244): what happens to the links that exist
   await card.getByTestId("calendar-sync-switch").click();
+  const off = page.getByRole("alertdialog");
+  await expect(off.getByTestId("calendar-off-text")).toBeVisible();
+  expect((await api<{ calendar_sync_enabled: boolean }>("GET", "/calendar/admin/settings")).calendar_sync_enabled).toBe(true);
+  await off.getByRole("button", { name: "Kapat" }).click();
   await expect(card.getByTestId("calendar-signoff")).toContainText("kapattı");
 });
 

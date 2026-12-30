@@ -363,6 +363,8 @@ export const Rule = z.object({
   entity_type: z.enum(["room", "room_group", "tag"]).catch("room"),
   entity_id: z.number().nullish(),
   tag: z.string().nullish(),
+  /** a room-type rule: how many rooms have the type (0 = it never applies, #284) */
+  matching_rooms: z.number().nullish(),
   term_id: z.number().nullish(),
   steps: z.array(z.object({ approvers: z.object({ type: z.string(), ids: z.array(z.number()).optional() }).passthrough(), min_approvals: z.number().default(1) }).passthrough()),
   hold_minutes: z.number(),
@@ -474,6 +476,8 @@ export const wave1 = {
     remove: (id: number, confirm = false) => send("DELETE", `/room-admin/features/${id}`, undefined, z.object({ deleted: z.number(), impact: Impact.nullish() }), { confirm: confirm || undefined }),
     impact: (id: number) => get(`/room-admin/features/${id}/impact`, Impact),
     adoptTags: () => send("POST", "/room-admin/features/adopt-tags", undefined, z.array(Feature)),
+    /** the names `template()` would add now */
+    templateNames: () => get("/room-admin/features/template", z.array(z.string())),
     template: () => send("POST", "/room-admin/features/template", undefined, z.array(Feature)),
     bulk: (file: File, dryRun: boolean, skipErrors: boolean) => {
       const fd = new FormData();

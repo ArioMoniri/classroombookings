@@ -18,7 +18,7 @@ import { pinLanguage } from "./language";
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 const STAMP = Date.now().toString(36);
-const ADMIN = { username: `rez.yonetici.${STAMP}`, email: `rez.yonetici.${STAMP}@uni.edu.tr`, password: "Yonetici-2026!" };
+const ADMIN = { username: `rez.yonetici.${STAMP}`, email: `rez.yonetici.${STAMP}@uni.edu.tr`, password: "Mavi-Kapi-2026!" };
 const TEACHER = { username: `rez.hoca.${STAMP}`, email: `rez.hoca.${STAMP}@uni.edu.tr`, first: "Deniz", last: "Kaya", password: "Ogretmen-2026!" };
 const TUESDAY = "2026-02-17";
 const WEDNESDAY = "2026-02-18";

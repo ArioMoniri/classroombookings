@@ -72,6 +72,7 @@ class AIGuardError(HTTPException):
 
 _STATUS = {
     "ai_limit_reached": 429,
+    "ai_user_blocked": 429,
     "ai_budget_exceeded": 429,
     "rate_limited": 429,
     "too_many_concurrent": 429,

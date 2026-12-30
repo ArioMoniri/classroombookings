@@ -147,6 +147,13 @@ EVENTS: dict[str, tuple[str, str]] = {
     # W3E-23: the running offer of the waiting list (app.services.booking_waits, kind waitlist_offer)
     "waitlist.offer": ("Beklediğim derslik boşaldı", "A room I am waiting for is free"),
 }
+#: events only these permissions receive (app.services.ops_alerts, app.api.v1.integrations): the switches are not
+#: offered to anybody else (#295)
+ADMIN_EVENTS: dict[str, frozenset[str]] = {
+    "ops.alert": frozenset({"setup.settings", "planning.admin"}),
+    "integration.error": frozenset({"setup.settings"}),
+    "integration.secret_expiring": frozenset({"setup.settings"}),
+}
 
 #: Mandatory events (owner decision 2026-10-18, emails.md §8): security and legal notices. They always reach the
 #: built-in channels (:data:`MANDATORY_CHANNELS`) whatever the person's preferences, are not listed in the
@@ -466,7 +473,10 @@ async def update_preferences(
 
 
 async def preferences_out(session: AsyncSession, user: User) -> dict[str, Any]:
+    from app.services.bookings_perms import load_access
+
     prefs = await load_preferences(session, user.id)
+    perms = set((await load_access(session, user)).perms)
     return {
         "quiet": prefs.quiet.dump(),
         "digest": prefs.digest,
@@ -489,6 +499,7 @@ async def preferences_out(session: AsyncSession, user: User) -> dict[str, Any]:
                 "channels": {a.name: prefs.enabled(ev, a) for a in _CHANNELS},
             }
             for ev, (tr, en) in EVENTS.items()
+            if ev not in ADMIN_EVENTS or ADMIN_EVENTS[ev] & perms
         ],
     }
 

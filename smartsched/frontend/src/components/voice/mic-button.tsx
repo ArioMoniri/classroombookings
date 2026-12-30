@@ -116,7 +116,7 @@ export function MicButton({ target, fieldRef, onTranscript, disabled, className 
         const code = serverError(e, max);
         setErr(code);
         // the status changed under us (consent withdrawn, voice switched off, limit reached): read it again
-        if (["consent_required", "not_configured", "not_permitted", "ai_voice_limit_reached", "ai_transfer_basis_missing"].includes(code.code)) void qc.invalidateQueries({ queryKey: voiceKeys.status });
+        if (["consent_required", "not_configured", "not_permitted", "ai_voice_limit_reached", "ai_voice_blocked", "ai_transfer_basis_missing"].includes(code.code)) void qc.invalidateQueries({ queryKey: voiceKeys.status });
       } finally {
         abort.current = null;
         setBusy(false);
@@ -180,6 +180,7 @@ export function MicButton({ target, fieldRef, onTranscript, disabled, className 
       setErr(null);
       setNotice(null);
       rec.reset();
+      if (limited && status.data?.blocked) return setErr({ code: "ai_voice_blocked" });
       if (limited) {
         const m = limitMinutes(status.data);
         return setErr({ code: "ai_voice_limit_reached", params: m ? { used: m.used, limit: m.limit, scope: m.month ? "user_monthly" : "user_daily" } : {} });

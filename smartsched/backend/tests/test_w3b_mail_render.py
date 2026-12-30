@@ -1,6 +1,6 @@
 """W3-MAIL: one renderer for every e-mail (``app.emails.render(kind, locale, **ctx) -> (subject, html, text)``).
 
-Every kind x locale is rendered with its sample data (real Bahar 2026 rooms and people from the fixtures: A 201
+Every kind x locale is rendered with its sample data (Bahar 2026 rooms from the fixtures: A 201
 is the TIP room of the weekly grid, BME 419 the 102-seat cohort of docs/DATA_ANALYSIS.md) and checked for:
 well-formed table-based HTML, inline styles only (no <style> beyond the dark-mode media block), 600 px, a preheader,
 a plain-text part, no unrendered ``{placeholders}``, every user value escaped, Turkish casing and NBSP cleaned.
@@ -151,7 +151,7 @@ def test_admin_override_wins_and_is_escaped_with_placeholders_filled() -> None:
         **ctx,
     )
     assert out.subject.startswith("Onay: A 201") and "<tamam>" in out.subject  # subject is plain text
-    assert "Merhaba Ayşe Yılmaz!" in out.text
+    assert "Merhaba Örnek Kullanıcı!" in out.text
     assert "&lt;tamam&gt;" in out.html
     # a placeholder the kind does not know stays readable instead of failing the e-mail
     odd = render("approval_approved", "tr", strings={"approval_approved.intro": "Selam {bilinmeyen}"}, **ctx)
@@ -162,7 +162,7 @@ def test_precomposed_body_keeps_the_plain_text_and_themes_lists_and_reasons() ->
     """The wired send paths (approvals, bookings, KVKK, AI alerts) keep their copy: the text part starts with the
     body exactly as the bell shows it; the HTML turns '- ' lines into rows and 'Gerekçe:' into a callout."""
     body = (
-        "Gözde Ayrancıgil talebinizi reddetti: A 201, 18.02.2026 P3 10:10-11:00.\n"
+        "Örnek Onaycı talebinizi reddetti: A 201, 18.02.2026 P3 10:10-11:00.\n"
         "Gerekçe: Kapasite yetersiz: 102 kişilik BME 419 için küçük\n"
         "Önerilen derslikler (otomatik): A 101, B 207."
     )
@@ -283,7 +283,7 @@ def test_variants_pick_their_sentences() -> None:
     words = render(
         "booking_cancelled", "tr", **{**sample_context("booking_cancelled", "tr"), "reason": "Bölüm toplantısı"}
     )
-    assert "Gerekçe: Bölüm toplantısı" in words.text and words.preheader == "Fatih Demir iptal etti."
+    assert "Gerekçe: Bölüm toplantısı" in words.text and words.preheader == "Örnek Yönetici iptal etti."
 
 
 def test_composed_mode_never_shows_an_unfillable_shipped_part() -> None:

@@ -36,6 +36,7 @@ from app.core.security import redact_keys, validate_api_key
 from app.models import User
 from app.services import ai_usage as meter
 from app.services import audit, transfer_register
+from app.services import settings_service as ss
 from app.services.transfer_register import TransferIn
 
 router = APIRouter(tags=["ai-admin"])
@@ -113,8 +114,11 @@ class LimitsIn(BaseModel):
     org_monthly_cost_usd: float | None = Field(default=None, ge=0)
     user_daily_tokens: int | None = Field(default=None, ge=0)
     user_monthly_tokens: int | None = Field(default=None, ge=0)
-    roles: dict[str, dict[str, int]] | None = None
-    users: dict[str, dict[str, int]] | None = None
+    #: role code or id / user id -> ``daily``, ``monthly`` (AI units), ``audio_daily``, ``audio_monthly`` (seconds):
+    #: a missing key follows the default, ``null`` = no limit, 0 = blocked (only with ``limits_version`` 2)
+    roles: dict[str, dict[str, int | None]] | None = None
+    users: dict[str, dict[str, int | None]] | None = None
+    limits_version: int | None = Field(default=None, ge=1, le=gw.LIMITS_VERSION)
     soft_pct: int | None = Field(default=None, ge=1, le=99)
     alert_recipients: list[int] | None = None
     requests_per_minute: int | None = Field(default=None, ge=0, le=600)
@@ -179,7 +183,7 @@ async def _provider_out(db: DB, p: str) -> dict[str, Any]:
         "models": synced.get("models") or [],
         "fetched_at": synced.get("fetched_at"),
         "sync_error": synced.get("error"),
-        "last_test": await gw.get_json(db, f"ai.provider.{p}.test", {}),
+        "last_test": await gw.last_test(db, p, secrets),
         "transfer": transfer,
         "transfer_ok": gw.transfer_ok(p, cfg, transfer, local=local),
         "transfer_missing": gw.transfer_missing(p, cfg, transfer, local=local),
@@ -464,9 +468,17 @@ async def test_provider(
         "model": model,
         "kind": "text",
     }
-    await gw.put_json(db, f"ai.provider.{p}.test", result)
+    await _store_test(db, p, result)
     await db.commit()
     return result
+
+
+async def _store_test(db: DB, p: str, result: dict[str, Any]) -> None:
+    """The provider card's last test and, for the organisation's Anthropic key, the status on the Overview."""
+    secrets = await gw.provider_secrets(db, p)
+    await gw.store_test(db, p, result, secrets)
+    if p == "anthropic" and secrets.get("api_key"):
+        await ss.record_key_test(db, secrets["api_key"], bool(result["ok"]), str(result["detail"]))
 
 
 async def _probe(db: DB, p: str, model: str, adapter: Any, user: User) -> dict[str, Any]:
@@ -504,7 +516,7 @@ async def _probe(db: DB, p: str, model: str, adapter: Any, user: User) -> dict[s
         "kind": "probe",
         "capabilities": found,
     }
-    await gw.put_json(db, f"ai.provider.{p}.test", result)
+    await _store_test(db, p, result)
     await audit.record(
         db,
         "ai.provider.probe",
@@ -625,7 +637,7 @@ async def _test_speech(db: DB, p: str, model: str, user: User) -> dict[str, Any]
         "kind": "stt",
         "transcript_preview": preview,
     }
-    await gw.put_json(db, f"ai.provider.{p}.test", result)
+    await _store_test(db, p, result)
     await db.commit()
     return result
 
@@ -764,22 +776,33 @@ async def get_limits(db: DB, _: AIAdmin) -> dict[str, Any]:
 @router.put("/ai/admin/limits")
 async def put_limits(body: LimitsIn, db: DB, user: AIAdmin) -> dict[str, Any]:
     before = await gw.get_limits(db)
-    changes = body.model_dump(exclude_none=True)
+    # only the top-level "not sent" is dropped: a ``null`` inside ``roles`` / ``users`` means "no limit"
+    changes = {k: v for k, v in body.model_dump().items() if v is not None}
+    version = int(changes.pop("limits_version", 1))
     for key in ("roles", "users"):
         for k, v in (changes.get(key) or {}).items():
             allowed = {"daily", "monthly", "audio_daily", "audio_monthly"}
-            if not isinstance(v, dict) or any(x not in allowed or int(n) < 0 for x, n in v.items()):
+            if any(x not in allowed or (n is not None and n < 0) for x, n in v.items()):
                 raise _err(
                     422,
                     "invalid_limit",
-                    "Sınırlar günlük / aylık (jeton ya da ses saniyesi) ve 0 ya da daha büyük olmalı.",
-                    "Limits are daily / monthly (tokens or audio seconds) and >= 0.",
+                    "Sınırlar günlük / aylık (yapay zekâ birimi ya da ses saniyesi) ve 0 ya da daha büyük olmalı.",
+                    "Limits are daily / monthly (AI units or audio seconds) and >= 0.",
+                    field=f"{key}.{k}",
+                )
+            # a page opened before the update still means "no limit" with 0: refuse, never block or free by accident
+            if version < gw.LIMITS_VERSION and 0 in v.values():
+                raise _err(
+                    422,
+                    "limit_zero_changed",
+                    "0 artık bu kişiyi ya da rolü engeller. Sayfayı yenileyin, değeri denetleyip yeniden kaydedin.",
+                    "0 now blocks this person or role. Reload the page, check the value and save again.",
                     field=f"{key}.{k}",
                 )
     for f in changes.get("features") or {}:
         if f not in FEATURES:
             raise _err(422, "unknown_feature", "Bilinmeyen özellik.", "Unknown feature.", field=f"features.{f}")
-    stored = await gw.get_json(db, gw.LIMITS_KEY, {})
+    stored = await gw.stored_limits(db)
     stored.update(changes)
     errors, warnings = await meter.check_allocations(db, {**before, **stored})
     if errors:

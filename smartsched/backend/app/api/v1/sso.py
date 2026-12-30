@@ -304,10 +304,12 @@ async def set_instructor(user_id: int, body: InstructorIn, db: DB, me: UsersAdmi
 @router.get("/admin/invite-mail")
 async def invite_mail(db: DB, _: UsersAdmin) -> dict[str, bool]:
     """RF-03: whether the invite sheet can e-mail the link (SMTP set up in /admin/email); without it the sheet says
-    "E-posta ayarlanmadı" and the administrator copies the link."""
+    "E-posta ayarlanmadı" and the administrator copies the link. ``public_url`` (#283): whether the panel knows its
+    own address; without it the mail would hold no link, so none is sent."""
     from app.services import mail
+    from app.services.calendar_feeds import public_base
 
-    return {"configured": bool((await mail.status(db))["configured"])}
+    return {"configured": bool((await mail.status(db))["configured"]), "public_url": bool((await public_base(db))[0])}
 
 
 @router.get("/admin/user-status")
@@ -474,8 +476,10 @@ async def accept_local_invite(token: str, body: LocalPasswordIn, db: DB) -> dict
     unknown / used / expired / non-local invite (one answer: no enumeration)."""
     from app.services import mfa as _mfa
 
-    try:  # AU-B owner default: a new account's password has at least 12 characters
+    invited = await idp_invites.invited_user(db, token[:256])
+    try:  # AU-B owner default: a new account's password has at least 12 characters; #293: and is no common one
         await _mfa.check_password_length(db, None, body.password)
+        _mfa.check_password_quality(body.password, *_mfa.about_person(invited))
     except _mfa.MfaError as exc:
         raise exc.http() from exc
     user = await idp_invites.accept_local(db, token[:256], body.password)

@@ -138,7 +138,6 @@ TR: dict[str, str] = {
     "requires permission setup.users or approvals.decide": "Bunun için kullanıcıları yönetme ya da talepleri onaylama yetkisi gerekiyor.",
     "requires book_single.set_user or book_recur.set_user": "Başkası adına rezervasyon yapma yetkiniz yok.",
     "a persistent (Kalıcı) acceptance requires permission planning.admin": "Bir öneriyi kalıcı olarak kabul etmek için planlama yöneticisi yetkisi gerekiyor.",
-    "granting the role {} requires permissions you do not hold: {}": "{0} rolünü veremezsiniz; sizde olmayan izinler içeriyor: {1}",
     "managing this account requires every permission its role holds": "Bu hesabı yönetemezsiniz; rolünde sizde olmayan izinler var.",
     "you may not manage this account": "Bu hesabı yönetme yetkiniz yok.",
     "to {} you need permissions you do not hold: {}": "Bunun için sizde olmayan izinler gerekiyor: {1}",
