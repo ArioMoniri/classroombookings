@@ -1,5 +1,6 @@
 "use client";
-/** `GET /analytics/utilisation` (backend services/utilisation_report.py): a term's booked, used and empty room hours. */
+/** `GET /analytics/utilisation` (backend services/utilisation_report.py): a term's booked, used and empty room
+ * hours, seat fill and busiest hours. */
 import { useQuery } from "@tanstack/react-query";
 import type { Pair } from "./analytics";
 import { buildUrl, request } from "./client";
@@ -13,6 +14,10 @@ export interface HourCounts {
   /** the empty hours that end by 18:00 */
   empty_day: number;
   pct: number;
+  /** students per seat in use, percent; null when no class size is known */
+  seat_fill: number | null;
+  /** the weekday and period with the largest share of the open hours in use */
+  peak: { day: number; period: number; start: string; end: string; pct: number; label: Pair } | null;
 }
 export interface ReportRoom extends HourCounts {
   room_id: number;

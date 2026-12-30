@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClassRow } from "@/lib/api/studio-schemas";
 import { I18nProvider } from "@/lib/i18n/provider";
-import { DayTimeCell, PinCell, StudentsCell } from "./class-cells";
+import { DayTimeCell, PinCell, RoomsCell, StudentsCell } from "./class-cells";
 
 let role = "PLANNER";
 vi.mock("@/lib/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/lib/api/hooks")>()), useMe: () => ({ data: { role } }) }));
@@ -139,5 +139,31 @@ describe("DayTimeCell without a start time (roadmap: duration-only classes)", ()
     unmount();
     wrap(<DayTimeCell row={{ ...row, start_period: null, end_period: null, duration_periods: 3, flexible_day: false }} onSave={onSave} />, "en");
     expect(screen.getByText(/Any time, 3 periods/)).toBeInTheDocument();
+  });
+});
+
+describe("RoomsCell: what the room must have", () => {
+  const needs = [
+    { tag: "SOFTWARE:JASP", label: "Yazılım: JASP", category: "lab", rooms: 2 },
+    { tag: "GROUND_FLOOR", label: "Giriş katı", category: "accessibility", rooms: 0 },
+  ];
+  it("shows the needs by name and saves a change together with the tags it does not list", async () => {
+    const onSave = vi.fn();
+    wrap(<RoomsCell row={{ ...row, requested_tags: ["LAB", "GROUND_FLOOR"] } as ClassRow} needs={needs} onSave={onSave} />);
+    const cell = screen.getByRole("button", { name: /Giriş katı/ });
+    await userEvent.click(cell);
+    const jasp = await screen.findByRole("checkbox", { name: /Yazılım: JASP/ });
+    expect(screen.getByRole("checkbox", { name: /Giriş katı/ })).toBeChecked();
+    await userEvent.click(jasp);
+    await userEvent.keyboard("{Escape}");
+    expect(onSave).toHaveBeenCalledWith({ requested_tags: ["LAB", "GROUND_FLOOR", "SOFTWARE:JASP"] });
+  });
+  it("closing without a change saves nothing; without a catalogue the list is not shown", async () => {
+    const onSave = vi.fn();
+    wrap(<RoomsCell row={row} onSave={onSave} />);
+    await userEvent.click(screen.getByRole("button"));
+    expect(screen.queryByTestId("room-needs")).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    expect(onSave).not.toHaveBeenCalled();
   });
 });

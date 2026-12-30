@@ -6,7 +6,7 @@ the same per-user fence as ``multi_bookings`` (0051_rls_links): the owner, ``set
 background jobs. Additive, no backfill.
 
 Revision ID: 0057_booking_waits
-Revises: 0053_user_departments
+Revises: 0054_room_option_tags
 Create Date: 2026-12-26 12:00:00
 
 """
@@ -18,7 +18,7 @@ import sqlalchemy as sa
 
 
 revision = "0057_booking_waits"
-down_revision = "0053_user_departments"
+down_revision = "0054_room_option_tags"
 branch_labels = None
 depends_on = None
 

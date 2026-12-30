@@ -15,7 +15,7 @@ import { dayName } from "@/lib/time";
 import { useHydrated } from "@/lib/use-hydrated";
 import type { RowState } from "./class-filters";
 import type { SentenceContext } from "./rule-sentence";
-import { deriveSummary, isPlacementPin, type DraftLocal, type StudioAction, type StudioState, type SummaryView } from "./studio-reducer";
+import { deriveSummary, isPlacementPin, precheckOutdated, type DraftLocal, type StudioAction, type StudioState, type SummaryView } from "./studio-reducer";
 import { StudioDataContext, type StudioData } from "./studio-data";
 import { createStudioStore, type StudioStore, type StudioStoreState } from "./studio-store";
 import { createDraftSaver } from "./draft-saver";
@@ -283,6 +283,14 @@ export function StudioProvider({ termId, kind, term, children }: { termId: numbe
     [qc, termId, kind, store],
   );
 
+  // edits made elsewhere (the rooms page, another planner) change no version of this draft: once a newer summary
+  // shows other data, the lists reload and the check runs again by itself
+  const precheckAt = useStore(store, (s) => s.precheckAt);
+  const outdated = precheckOutdated(precheck, precheckAt, summaryQ.isPlaceholderData ? null : summaryQ.data, summaryQ.dataUpdatedAt);
+  useEffect(() => {
+    if (outdated) void refresh(["rules", "classes"]);
+  }, [outdated, refresh]);
+
   const value: StudioContextValue = {
     termId,
     kind,
@@ -315,7 +323,7 @@ export function StudioProvider({ termId, kind, term, children }: { termId: numbe
     refresh,
     lastEdited,
   };
-  const data = useMemo<StudioData>(() => ({ rooms, classes: classes.data?.items, termWeeks, sentence, advanced }), [rooms, classes.data, termWeeks, sentence, advanced]);
+  const data = useMemo<StudioData>(() => ({ rooms, classes: classes.data?.items, classesError: classes.isError, termWeeks, sentence, advanced }), [rooms, classes.data, classes.isError, termWeeks, sentence, advanced]);
   return (
     <StudioContext.Provider value={value}>
       <StudioDataContext.Provider value={data}>{children}</StudioDataContext.Provider>

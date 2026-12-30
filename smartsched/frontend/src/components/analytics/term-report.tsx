@@ -1,7 +1,7 @@
 "use client";
 /**
- * Term report (`/analytics/heatmap?tab=report`, roadmap W3E-13): booked, used and empty room hours of a term per
- * building, with the rooms of a building on demand, and the CSV of the same figures. The hours are planned use
+ * Term report (`/analytics/heatmap?tab=report`, roadmap W3E-13): booked, used and empty room hours, seat fill and the
+ * busiest hour of a term per building, with the rooms of a building on demand, and the CSV of the same figures. The hours are planned use
  * (attendance is not recorded); the backend's definitions say so under the table.
  */
 import { ChevronRight } from "lucide-react";
@@ -22,6 +22,8 @@ const COLUMNS = [
   ["pct", "share", true],
   ["empty", "unused", false],
   ["empty_day", "unusedDay", true],
+  ["seat_fill", "seatFill", true],
+  ["peak", "peak", true],
 ] as const;
 
 export function TermReport({ termId }: { termId: number }) {
@@ -34,10 +36,16 @@ export function TermReport({ termId }: { termId: number }) {
   if (q.isLoading) return <Skeleton className="h-40 w-full" aria-label={t("analytics.report.loading")} />;
   if (!d) return <p role="alert" className="type-callout text-label-2">{t("analytics.report.error")}</p>;
 
+  const value = (row: HourCounts, key: (typeof COLUMNS)[number][0]) => {
+    if (key === "pct") return pct(row.pct);
+    if (key === "seat_fill") return row.seat_fill === null ? "–" : pct(row.seat_fill);
+    if (key === "peak") return row.peak ? `${row.peak.label[lang]} · ${pct(row.peak.pct)}` : "–";
+    return n(row[key]);
+  };
   const cells = (row: HourCounts) =>
     COLUMNS.map(([key, , wide]) => (
-      <td key={key} className={cn("px-3 py-2 text-right tabular-nums", wide && "max-sm:hidden", key === "used" && "font-semibold")}>
-        {key === "pct" ? pct(row.pct) : n(row[key])}
+      <td key={key} className={cn("px-3 py-2 text-right whitespace-nowrap tabular-nums", wide && "max-sm:hidden", key === "used" && "font-semibold")}>
+        {value(row, key)}
       </td>
     ));
   return (
@@ -48,6 +56,12 @@ export function TermReport({ termId }: { termId: number }) {
             {d.empty ? t("analytics.report.empty") : t("analytics.report.summary", { pct: pct(d.total.pct), empty: n(d.total.empty) })}
           </p>
           {d.empty ? null : <p className="type-callout text-label-2">{t("analytics.report.detail", { rooms: n(d.total.rooms), days: n(d.days), day: n(d.total.empty_day) })}</p>}
+          {d.empty || !d.total.peak ? null : (
+            <p className="type-callout text-label-2" data-testid="term-report-peak">
+              {t("analytics.report.busiest", { when: d.total.peak.label[lang], pct: pct(d.total.peak.pct) })}
+              {d.total.seat_fill === null ? null : ` ${t("analytics.report.fill", { pct: pct(d.total.seat_fill) })}`}
+            </p>
+          )}
         </div>
         {d.empty ? null : <CsvButton href={termReportCsvUrl(termId)} label={t("analytics.csv")} testId="term-report-csv" />}
       </div>

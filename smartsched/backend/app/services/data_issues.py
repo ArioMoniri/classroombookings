@@ -624,6 +624,9 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
                 "tr": f"{head_tr}: kurallara uyan derslik kalmadı ({_excluded_text('tr', p.get('excluded'))}).",
                 "en": f"{head_en}: no room is left that the rules allow ({_excluded_text('en', p.get('excluded'))}).",
             }
+        if p.get("proven") is False:
+            out["tr"] += " Yerleşemeyeceği kanıtlanmadı; daha uzun süreyle yeniden deneyin."
+            out["en"] += " It is not proven impossible; try again with a longer time limit."
     elif code == "no_room":
         reason = p.get("reason")
         fit_tr, fit_en = _rooms_list(p.get("fitting_rooms"), "tr"), _rooms_list(p.get("fitting_rooms"), "en")
@@ -654,6 +657,25 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
                 f"({pin_seats} seats). "
                 + ("Drop the rule or pick a bigger room" if rules else "Pick a bigger room")
                 + (f" (rooms that fit: {fit_en})." if fit_en else "; split the group."),
+            }
+        elif reason == "capacity" and p.get("split_seats") is not None:
+            n, seats, need = p.get("max_rooms"), p.get("split_seats"), p.get("rooms_needed")
+            names_tr, names_en = _rooms_list(p.get("split_rooms"), "tr"), _rooms_list(p.get("split_rooms"), "en")
+            out = {
+                "tr": f"{first} yerleşemedi: {size} öğrenci var; en fazla {n} derslik kullanabiliyor, bunlar birlikte "
+                f"en çok {seats} kişi alıyor ({names_tr}). "
+                + (f"Derslik sayısını en az {need} yapın veya grubu bölün." if need else "Grubu bölün."),
+                "en": f"{first} could not be placed: {size} students; it may use at most {n} rooms, and together they "
+                f"seat {seats} at most ({names_en}). "
+                + (f"Allow at least {need} rooms or split the group." if need else "Split the group."),
+            }
+        elif reason == "locked_blocked":
+            names = ", ".join(str(x) for x in _as_list(p.get("locked_blocked")))
+            out = {
+                "tr": f"{first} yerleşemedi: listede {names} dersliğine kilitli ama bu derslik o saatte kapalı. "
+                "Dersliği o saatte açın veya kilidi kaldırın.",
+                "en": f"{first} could not be placed: the list locks it to {names}, but that room is blocked at its "
+                "time. Open the room at that time or remove the lock.",
             }
         elif reason == "capacity":
             best, cap = p.get("largest_room"), p.get("largest_capacity")
@@ -830,6 +852,13 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
             "en": f"{first}: {rooms or 'the room'} cannot be used in week(s) {moved}; those weeks move to "
             "another room at "
             f"the same time, week(s) {kept} stay{' in ' + rooms if rooms else ''}.",
+        }
+    elif code == "unplaced_summary" and p.get("proven") is False:
+        out = {
+            "tr": f"{len(ids)} ders verilen sürede yer bulamadı (nedenleri tek tek listelendi). Başka bir plan onları "
+            "yerleştirebilir; süreyi uzatıp yeniden deneyin.",
+            "en": f"{len(ids)} classes found no place in the time given (each reason is listed). Another plan may "
+            "place them; try again with a longer time limit.",
         }
     elif code == "unplaced_summary":
         out = {

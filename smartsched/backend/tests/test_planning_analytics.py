@@ -8,6 +8,8 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import io
+import re
+from collections import Counter
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -436,6 +438,22 @@ async def test_term_report_counts_booked_used_and_empty_hours(bahar):
         assert total[key] == sum(b[key] for b in d["buildings"])
         for b in d["buildings"]:
             assert b[key] == sum(x[key] for x in b["rooms"])
+    # seat fill and busiest hour: known figures, and the busiest hour is the maximum of the heatmap's cells
+    assert total["seat_fill"] and 0 < total["seat_fill"] < 200
+    async with dbmod.get_session_factory()() as s:
+        sc = await build_scope(s, term_id=term, scope="term")
+        ids = {x["room_id"] for b in d["buildings"] for x in b["rooms"]}
+        used = Counter((k[2], k[3]) for k, src in sc.occ.cells.items() if k[0] in ids and src & {"run", "booking"})
+        shut = Counter((k[2], k[3]) for k, src in sc.occ.cells.items() if k[0] in ids and src == {"block"})
+    peak = total["peak"]
+    assert 1 <= peak["day"] <= 7 and re.fullmatch(r"\d\d:\d\d", peak["start"]) and peak["label"]["tr"]
+    n_days = {x: sum(1 for w in d["weeks"] if (w, x) not in sc.occ.closed) for x in range(1, 6)}
+    share = {
+        c: 100 * n / (n_days[c[0]] * total["rooms"] - shut[c]) for c, n in used.items() if c[0] <= 5 and n_days[c[0]]
+    }
+    assert peak["pct"] >= round(max(share.values()), 1)
+    if peak["day"] <= 5:
+        assert peak["pct"] == round(share[(peak["day"], peak["period"])], 1)
     assert d["definitions"]["attendance"]["tr"] and d["definitions"]["attendance"]["en"]
 
     room = max((x for b in d["buildings"] for x in b["rooms"]), key=lambda x: x["empty_day"])
@@ -486,4 +504,50 @@ async def test_term_report_counts_booked_used_and_empty_hours(bahar):
     rows = _rows(out.text)
     assert [x["used_hours"] for x in rows if x["level"] == "term"] == [str(after["total"]["used"])]
     assert sum(int(x["empty_hours"]) for x in rows if x["level"] == "room") == after["total"]["empty"]
+    last = next(x for x in rows if x["level"] == "term")
+    assert (last["seat_fill_pct"], last["peak_start"]) == (
+        str(after["total"]["seat_fill"]),
+        after["total"]["peak"]["start"],
+    )
+    assert last["peak_weekday"] == str(after["total"]["peak"]["day"])
     assert (await c.get(url, params={"term_id": 999999})).status_code == 404
+
+
+async def test_seat_fill_counts_shared_and_split_rooms(final):
+    """Two exams in one room add up, an exam in two rooms is divided by their seats, an unknown size counts nowhere."""
+    from app.models import Assignment, ExamRequest, Room, ScheduleRun
+    from app.services.utilisation_report import term_report
+
+    async with dbmod.get_session_factory()() as s:
+        term = Term(code="T-FILL", name="Fill", start_date=dt.date(2026, 6, 1), week_count=1)
+        rooms = [
+            Room(code=f"Z{i}", display_name=f"Z {i}", capacity=100, exam_capacity=c) for i, c in ((1, 40), (2, 20))
+        ]
+        s.add_all([term, *rooms])
+        await s.flush()
+        run = ScheduleRun(term_id=term.id, kind="EXAM", horizon="TERM", status="OPTIMAL", params={}, is_active=True)
+        s.add(run)
+        await s.flush()
+        one, two = rooms[0].id, rooms[1].id
+        for size, ids, start in ((10, [one], 1), (20, [one], 1), (30, [one, two], 5), (None, [two], 9)):
+            ex = ExamRequest(term_id=term.id, course_code=f"X{size}", enrolment=size)
+            s.add(ex)
+            await s.flush()
+            s.add(
+                Assignment(
+                    run_id=run.id,
+                    exam_request_id=ex.id,
+                    room_ids=ids,
+                    day=1,
+                    start_period=start,
+                    end_period=start + 1,
+                    date=dt.date(2026, 6, 1),
+                    weeks=[1],
+                )
+            )
+        await s.commit()
+        d = await term_report(s, term.id)
+    got = {x["room_id"]: x for b in d["buildings"] for x in b["rooms"] if x["room_id"] in (one, two)}
+    assert got[one]["seat_fill"] == round(100 * (30 + 20) / 80, 1)  # 10 + 20 of 40, then 30 x 40/60 of 40
+    assert got[two]["seat_fill"] == 50.0  # 30 x 20/60 of 20; the exam of unknown size is left out
+    assert (got[one]["peak"]["day"], got[one]["peak"]["period"], got[one]["peak"]["pct"]) == (1, 1, 100.0)

@@ -106,6 +106,7 @@ def to_calendar(inp: SolverInput) -> tuple[SolverInput, Calendar]:
         blocks=tuple(sorted((b for b in blocks if b.day in used), key=lambda b: (b.room_id, b.day, b.start, b.end))),
         constraints=tuple(_constraint(cal, inp, c, days_used) for c in inp.constraints),
         previous=tuple(p for a in inp.previous if (p := _assignment(cal, a)) is not None),
+        calendar=True,
     )
     return out, cal
 

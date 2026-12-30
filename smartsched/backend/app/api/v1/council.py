@@ -40,7 +40,7 @@ from app.api.deps import DB, CurrentAccess, Planner, Viewer
 from app.api.v1.imports import locked_409
 from app.core import kvkk_guard, safe_files
 from app.core.config import get_settings
-from app.core.db import get_session_factory
+from app.core.db import get_session_factory, release
 from app.core.error_texts import refusal
 from app.council import airows, formats, formats_mail, i18n, memory_admin, storage
 from app.council import text as tx
@@ -295,6 +295,7 @@ async def job_events(job_id: int, db: DB, _: Viewer, lang: str | None = None) ->
     """SSE: ``event: snapshot`` with the full job (as ``GET /council/jobs/{id}``) whenever a step or file
     changes, ``: keep-alive`` comments in between, and ``event: done`` when the job stops running."""
     await _job(db, job_id)
+    await release(db)  # the stream borrows its own connection per look
     factory = get_session_factory()
 
     async def gen() -> Any:

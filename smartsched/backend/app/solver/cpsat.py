@@ -28,6 +28,7 @@ from app.solver.build import (
     status_name,
 )
 from app.solver.constraints import effective_constraints, waived_rules
+from app.solver.datesearch import LARGE_OPTIONS, search_dates
 from app.solver.diagnose import (
     accepted_exceptions,
     diagnose,
@@ -304,6 +305,10 @@ def _solve(
         static = static_check(prep)
         stats["static_check_s"] = round(time.perf_counter() - t0, 3)
         errors = [d for d in static if d.severity == "error"]
+        if inp.calendar and prep.stats["candidate_options"] >= LARGE_OPTIONS and (inp.best_effort or not errors):
+            found = _solve_dates(inp, prep, static, stats, t0, clock)
+            if found is not None:
+                return found
         if errors:
             stats["solver_status"] = "STATIC_INFEASIBLE"
             if inp.best_effort:
@@ -432,12 +437,59 @@ def _solve(
         )
 
 
+def _solve_dates(
+    inp: SolverInput, prep: Prepared, static: list[Diagnosis], stats: dict[str, Any], t0: float, clock: Clock
+) -> SolverResult | None:
+    """An exam period too large for one model: neighbourhood search (:mod:`app.solver.datesearch`).
+
+    Complete -> FEASIBLE.  Otherwise the exams without a place are explained; what the static checks name is proven
+    (INFEASIBLE), everything else is not, and the texts say so (TIMEOUT when nothing is proven)."""
+    explained = {d.event_ids[0] for d in static if d.severity == "error" and len(d.event_ids) == 1}
+    res = search_dates(inp, prep, clock, impossible=explained)
+    if res is None:
+        return None
+    assignments, search_stats = res
+    stats.update(search_stats)
+    stats["solver_status"] = "DATE_SEARCH"
+    placed = {a.event_id: a for a in assignments}
+    sub = replace(inp, events=tuple(e for e in inp.events if e.id in placed), best_effort=False)
+    ev = evaluate(sub, assignments)
+    left = [e.id for e in inp.events if e.id not in placed]
+    stats.update(
+        evaluated_penalty=ev.total_penalty(), placed=len(placed), unplaced=len(left), events_total=len(inp.events)
+    )
+    if not left:
+        _stamp(stats, t0, clock)
+        return _result_from_evaluation("FEASIBLE", assignments, ev, static, stats)
+    proven = set(left) <= explained
+    diagnoses = explain_unplaced(prep, placed, explained, proven=proven)
+    stats.update(partial=True, partial_source="date_search", unplaced_ids=left[:500])
+    status = "INFEASIBLE" if explained & set(left) else "TIMEOUT"
+    if not inp.best_effort:
+        _stamp(stats, t0, clock)
+        return SolverResult(status, [], 0, 0, {}, [*static, *diagnoses], stats)  # type: ignore[arg-type]
+    exceptions = accepted_exceptions([*static, *diagnoses], len(left))
+    summary = Diagnosis(
+        left[:200],
+        [],
+        partial_message(len(placed), len(inp.events), exceptions, proven=proven),
+        ["fix the reported input problems and re-run to place the rest"],
+        "warning",
+        "partial",
+        {"exceptions": exceptions, **({} if proven else {"proven": False})},
+    )
+    _stamp(stats, t0, clock)
+    return _result_from_evaluation(status, assignments, ev, [summary, *static, *diagnoses], stats)
+
+
 def _stamp(stats: dict[str, Any], t0: float, clock: Clock | None) -> None:
     """Wall time and the solve's clock (deterministic time in deterministic mode, see ``build.Clock``)."""
     stats["wall_s"] = round(time.perf_counter() - t0, 3)
     if clock is not None:
         stats["clock_s"] = round(clock.elapsed(), 6)
         stats["deterministic"] = clock.det
+        if clock.wall_stops:  # a deterministic run cut off by the wall-clock safety net may differ next time
+            stats["wall_stops"] = clock.wall_stops
 
 
 #: share of the time limit the slack relaxation (diagnosis / best effort phase 1) may use; it scales with
@@ -607,7 +659,7 @@ def _best_effort(
     summary = Diagnosis(
         unplaced_ids[:200],
         [],
-        partial_message(len(placed), len(inp.events), exceptions)
+        partial_message(len(placed), len(inp.events), exceptions, proven=stats.get("relax_optimal") is not False)
         if not hard
         else f"best effort: {len(placed)} of {len(inp.events)} events placed",
         ["fix the reported input problems and re-run to place the rest"],
