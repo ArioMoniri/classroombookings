@@ -43,6 +43,8 @@ from app.models import (
 )
 from app.services.board_links import is_manual, manual_links
 from app.services.board_publish import is_grid_import
+from app.services.board_requests import REASONS as BOARD_REASONS
+from app.services.board_requests import is_partner
 from app.services.calendar import period_times
 from app.services.tr_grammar import dative
 
@@ -539,6 +541,8 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
     )
     size = p.get("size")
     out: dict[str, str] | None = None
+    if code in BOARD_REASONS:
+        return {"tr": BOARD_REASONS[code][0], "en": BOARD_REASONS[code][1]}
     if code == "partial":
         st = ctx.stats
         placed, total = st.get("placed"), st.get("events_total")
@@ -1078,6 +1082,7 @@ _FALLBACK_EN = {
 _ORDER = {
     "partial": 0,
     "unplaced": 1,
+    **dict.fromkeys(BOARD_REASONS, 1),
     "no_room": 1,
     "no_time": 1,
     "bad_time": 1,
@@ -1318,6 +1323,8 @@ async def board_vs_list(session: AsyncSession, run: ScheduleRun) -> list[dict[st
     for a in (
         await session.execute(select(Assignment).where(Assignment.run_id == board.id, Assignment.archived.is_(False)))
     ).scalars():
+        if is_partner(a):
+            continue  # the same cell of the workbook, for another programme of a joint lecture
         for c in a.course_codes or []:
             cells.setdefault((_norm_code(str(c)), a.date if exam else a.day), []).append(a)
     if not cells:
@@ -1531,13 +1538,15 @@ async def board_checks(session: AsyncSession, run: ScheduleRun) -> dict[str, lis
         int(w.index): str(w.label or w.index)
         for w in (await session.execute(select(Week).where(Week.term_id == run.term_id))).scalars()
     }
-    cells = list(
-        (
+    cells = [
+        a
+        for a in (
             await session.execute(
                 select(Assignment).where(Assignment.run_id == board.id, Assignment.archived.is_(False))
             )
         ).scalars()
-    )
+        if not is_partner(a)  # the workbook's own cells, once each
+    ]
 
     # --- weeks without a sheet ----------------------------------------------------------------------
     covered = {w for a in cells for w in _weeks_of_row(a)}

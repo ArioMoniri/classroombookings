@@ -67,12 +67,22 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   )
 }
 
-function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+/**
+ * ADM-001: `pin="end"` keeps the row's actions in view when the table is wider than its box (the users table at 768
+ * and 1440 px had its "…" off screen). The cell is opaque, and the columns fade out under its left edge: the sign that
+ * the table scrolls sideways. Without overflow the fade lies on its own colour and is not seen. A wrapper with another
+ * surface sets `[--table-surface:…]`.
+ */
+const PIN_END =
+  "sticky right-0 z-[2] bg-(--table-surface,var(--mat-regular-solid)) before:pointer-events-none before:absolute before:top-0 before:bottom-px before:right-full before:w-4 before:bg-linear-to-l before:from-(--table-surface,var(--mat-regular-solid)) before:to-transparent"
+
+function TableHead({ pin, className, ...props }: React.ComponentProps<"th"> & { pin?: "end" }) {
   return (
     <th
       data-slot="table-head"
       className={cn(
         "h-9 px-3 text-left align-middle type-footnote font-semibold whitespace-nowrap text-label-2 [&:has([role=checkbox])]:pr-0",
+        pin === "end" && PIN_END,
         className
       )}
       {...props}
@@ -80,12 +90,13 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   )
 }
 
-function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+function TableCell({ pin, className, ...props }: React.ComponentProps<"td"> & { pin?: "end" }) {
   return (
     <td
       data-slot="table-cell"
       className={cn(
         "h-9 px-3 py-1.5 align-middle whitespace-nowrap text-label-1 [&:has([role=checkbox])]:pr-0",
+        pin === "end" && PIN_END,
         className
       )}
       {...props}

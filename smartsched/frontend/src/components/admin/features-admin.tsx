@@ -162,7 +162,7 @@ export function FeaturesTab() {
                 <TableHead>{t("crbs.fields.type")}</TableHead>
                 <TableHead className="hidden md:table-cell">{t("wave1.features.solverTag")}</TableHead>
                 <TableHead className="hidden lg:table-cell">{t("wave1.features.flags")}</TableHead>
-                <TableHead className="w-24 pr-4">
+                <TableHead pin="end" className="w-24 pr-4">
                   <span className="sr-only">{t("crbs.common.actions")}</span>
                 </TableHead>
               </TableRow>
@@ -185,7 +185,7 @@ export function FeaturesTab() {
                   <TableCell className="hidden type-footnote text-label-2 lg:table-cell">
                     {[f.filterable ? t("wave1.features.filterable") : null, f.public ? t("wave1.features.public") : t("wave1.features.private"), f.category && CATEGORY_KEY[f.category] ? t(CATEGORY_KEY[f.category]!) : null].filter(Boolean).join(" · ")}
                   </TableCell>
-                  <TableCell className="pr-4 text-right whitespace-nowrap">
+                  <TableCell pin="end" className="pr-4 text-right whitespace-nowrap">
                     <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("crbs.rooms.editNamed", { name: f.name })} onClick={() => setEditing(f)}>
                       <Pencil />
                     </Button>

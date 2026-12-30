@@ -18,7 +18,7 @@ export interface SettingsCard {
   route: string;
   /** query without the "?", for pages that open a tab or a sheet (`area=calendar&setup=calendar.push`) */
   query?: string;
-  /** the element id on the page (`scroll-margin-top: 64px`); null when the page shows the card without one (a sheet) */
+  /** the element id on the page (`scroll-margin-top: 64px`); null for a card in a sheet: its element id is the card's own `id` */
   anchor: string | null;
   labelKey: MessageKey;
   pageKey: MessageKey;
@@ -61,8 +61,13 @@ export const SETTINGS_INDEX: readonly SettingsCard[] = [
   { id: "webhooks", legacyTab: "integrations", scope: "org", route: "/admin/integrations", query: "area=automation&setup=automation.webhooks", anchor: null, labelKey: "notifications.admin.webhooks.title", pageKey: "integrations.title", permission: ["setup.settings"], keywords: "webhook otomasyon automation n8n zapier gizli anahtar secret" },
 ];
 
-export function settingsHref(card: Pick<SettingsCard, "route" | "query" | "anchor">): string {
-  return `${card.route}${card.query ? `?${card.query}` : ""}${card.anchor ? `#${card.anchor}` : ""}`;
+/** The element a link to the card ends at (settings-landing.tsx scrolls to it, focuses it and marks it). */
+export function landingIdOf(card: Pick<SettingsCard, "id" | "anchor">): string {
+  return card.anchor ?? card.id;
+}
+
+export function settingsHref(card: Pick<SettingsCard, "id" | "route" | "query" | "anchor">): string {
+  return `${card.route}${card.query ? `?${card.query}` : ""}#${landingIdOf(card)}`;
 }
 
 /** Turkish-aware, diacritic-insensitive fold ("Şube" ~ "sube", "İLAÇ" ~ "ilac"), the palette's rule. */
