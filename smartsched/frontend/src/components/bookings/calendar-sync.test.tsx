@@ -14,13 +14,13 @@ vi.mock("next/navigation", () => ({
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), message: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 type Tokens = { enabled: boolean; feeds: { tokens: object[]; url_templates: object } };
-const api = vi.hoisted(() => ({ sync: null as unknown, options: { rooms: [], room_groups: [], departments: [] } as object, fail: false }));
+const api = vi.hoisted(() => ({ sync: null as unknown, options: { rooms: [], room_groups: [], departments: [] } as object, fail: false, department: null as number | null }));
 vi.mock("@/lib/api/client", async (orig) => {
   const real = await orig<typeof import("@/lib/api/client")>();
   return {
     ...real,
     request: async (path: string) => {
-      if (path === "/auth/me") return { id: 5, username: "ayse", email: "ayse@uni.edu.tr", department_id: null };
+      if (path === "/auth/me") return { id: 5, username: "ayse", email: "ayse@uni.edu.tr", department_id: api.department };
       if (path === "/calendar/sync") return api.sync;
       if (path === "/calendar/feeds/options") return api.options;
       if (path === "/calendar/feeds/tokens" && api.fail) throw new real.HttpError(500, "Sunucu hatası");
@@ -163,5 +163,36 @@ describe("flow-loop R8: the private links", () => {
     renderIt(<CalendarSyncPanel />);
     expect(await screen.findByTestId("sync-existing")).toBeInTheDocument();
     expect(screen.queryByTestId("sync-url-mine")).toBeNull();
+  });
+});
+
+describe("#300: only calendars the person may open", () => {
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    api.fail = false;
+    api.sync = sync(true);
+  });
+
+  it("no department row when there is none, whatever department the account or the page names", async () => {
+    const user = userEvent.setup();
+    api.department = 4;
+    api.options = { rooms: [], room_groups: [], departments: [] };
+    renderIt(<CalendarSyncPanel departmentId={9} />);
+    await user.click(await screen.findByTestId("sync-create"));
+    await screen.findByTestId("sync-url-mine");
+    expect(screen.queryByTestId("sync-feed-department")).toBeNull();
+  });
+
+  it("a department that is not offered gives no link until one is picked", async () => {
+    const user = userEvent.setup();
+    api.department = 9;
+    api.options = { rooms: [], room_groups: [], departments: [{ id: 4, name: "Psikoloji" }] };
+    renderIt(<CalendarSyncPanel />);
+    await user.click(await screen.findByTestId("sync-create"));
+    expect(await screen.findByTestId("sync-url-department")).toHaveValue("");
+    expect(screen.getByTestId("sync-dept-select")).toHaveValue("");
+    await user.selectOptions(screen.getByTestId("sync-dept-select"), "4");
+    expect((screen.getByTestId("sync-url-department") as HTMLTextAreaElement).value).toContain("/department/4.ics");
+    api.department = null;
   });
 });
