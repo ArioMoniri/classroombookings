@@ -1,3 +1,5 @@
+import { behindModal } from "@/lib/behind-modal";
+
 /** the page landmarks focus falls back to when no preferred target is there (yet) */
 const FALLBACKS = ["[data-focus-fallback]", "#main"];
 
@@ -27,7 +29,8 @@ export function focusAfter(selectors: (string | null | undefined)[], delay = 320
   const focusFirst = (list: string[]): boolean => {
     for (const sel of list) {
       const el = document.querySelector<HTMLElement>(sel);
-      if (usable(el)) {
+      // #299: never out of a dialog that has opened meanwhile
+      if (usable(el) && !behindModal(el)) {
         el.focus({ preventScroll });
         if (document.activeElement === el) return true;
       }

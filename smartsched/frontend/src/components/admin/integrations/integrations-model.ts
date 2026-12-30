@@ -86,7 +86,7 @@ export function switchIntent(card: Pick<ConnectorCard, "toggle">, next: boolean)
 /** A setup link inside the gallery opens the sheet in place; anything else (e.g. `/admin/ai`) is navigated to. */
 export function parseSetupHref(href: string): { tab: HubTab; setup: string | null } | null {
   if (!href.startsWith(`${INTEGRATIONS_PATH}?`) && href !== INTEGRATIONS_PATH) return null;
-  const q = new URLSearchParams(href.split("?")[1] ?? "");
+  const q = new URLSearchParams(href.split("#")[0]!.split("?")[1] ?? "");
   return { tab: tabOf(q.get("area") ?? q.get("tab")), setup: q.get("setup") };
 }
 

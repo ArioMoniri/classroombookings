@@ -19,8 +19,8 @@ import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, login } from "./helpers
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 const STAMP = Date.now().toString(36);
-const ADMIN2 = { email: `mail.admin2.${STAMP}@smartsched.local`, password: "Mail-2026!pw-admin2", full_name: "İkinci Yönetici" };
-const TEACHER = { email: `mail.teacher.${STAMP}@smartsched.local`, password: "Mail-2026!pw-teacher", full_name: "Ayşe Yılmaz" };
+const ADMIN2 = { email: `mail.admin2.${STAMP}@smartsched.local`, password: "Yesil-Kapi-2026!", full_name: "İkinci Yönetici" };
+const TEACHER = { email: `mail.teacher.${STAMP}@smartsched.local`, password: "Mavi-Kapi-2026!", full_name: "Ayşe Yılmaz" };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "tr-TR", timezoneId: "Europe/Istanbul" };
 const SINK_PORT = Number(process.env.W3_MAIL_SINK_PORT ?? 2721);
 

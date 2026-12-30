@@ -20,8 +20,11 @@ PSY277_CELLS = 10  # 5 single-period board cells (D1 P3–P5, P7–P8) on each o
 
 
 async def _linked_count(s: AsyncSession) -> int:
+    """Linked cells of the workbook; the rows of a joint lecture's other programmes (``GRID+:``) are no cells (#325)."""
     q = select(func.count(Assignment.id)).where(
-        Assignment.meeting_request_id.is_not(None), Assignment.archived.is_(False)
+        Assignment.meeting_request_id.is_not(None),
+        Assignment.archived.is_(False),
+        Assignment.source_key.startswith("GRID:"),
     )
     return int((await s.execute(q)).scalar_one())
 

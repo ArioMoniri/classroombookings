@@ -75,7 +75,7 @@ export function DepartmentsAdmin() {
                 <TableHead className="sticky left-0 z-10 bg-(--mat-thick-solid) pl-4">{t("crbs.common.name")}</TableHead>
                 <TableHead className="hidden md:table-cell">{t("crbs.common.description")}</TableHead>
                 <TableHead className="text-right">{t("crbs.departments.users")}</TableHead>
-                <TableHead className="w-24 pr-4">
+                <TableHead pin="end" className="w-24 pr-4">
                   <span className="sr-only">{t("crbs.common.actions")}</span>
                 </TableHead>
               </TableRow>
@@ -91,7 +91,7 @@ export function DepartmentsAdmin() {
                   </TableCell>
                   <TableCell className="hidden text-label-2 md:table-cell">{d.description ?? ""}</TableCell>
                   <TableCell className="text-right tabular-nums text-label-2">{d.user_count}</TableCell>
-                  <TableCell className="pr-4 text-right whitespace-nowrap">
+                  <TableCell pin="end" className="pr-4 text-right whitespace-nowrap">
                     <RowActions dep={d} onEdit={() => setEditing(d)} onMerge={() => setMerging({ department: d })} onDelete={() => setDeleting(d)} />
                   </TableCell>
                 </TableRow>

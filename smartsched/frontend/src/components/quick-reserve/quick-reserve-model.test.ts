@@ -236,3 +236,28 @@ describe("W3E-16: a spoken time on the day's own slots", () => {
     expect(hourChoices(two, [], [], sd())).toEqual([{ start: "09:30" }]);
   });
 });
+
+describe("round 11: closed days and hours", () => {
+  const day = (date: string, closed: boolean) => ({ date, weekday: ((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1, open: !closed, ...(closed ? { reason: "blackout", closed: { reason: "blackout", tr: "Kapalı: Bakım", en: "Closed: Maintenance" } } : {}) });
+
+  it("#276: a closed day carries the server's reason; a week of closed days still leaves one day to choose", async () => {
+    const { dayChips } = await import("./quick-reserve-model");
+    const dates = ["2027-02-08", "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12"].map((d) => day(d, d !== "2027-02-12"));
+    const chips = dayChips(dates, "2027-02-08", 3);
+    expect(chips.map((c) => [c.date, c.closed])).toEqual([["2027-02-08", true], ["2027-02-09", true], ["2027-02-12", false]]);
+    expect(chips[0]!.why?.tr).toBe("Kapalı: Bakım");
+  });
+
+  it("#277: an hour a rule closes in every room is closed, not full", async () => {
+    const { slotOptions } = await import("./quick-reserve-model");
+    const { DEFAULT_SLOT_DISPLAY } = await import("@/components/bookings/slot-display");
+    const D = "2027-02-08";
+    const periods = [1, 2, 3].map((n) => ({ id: n, name: `P${n}`, time_start: `1${n}:00`, time_end: `1${n}:50`, start_period: n, end_period: n }));
+    const slots = [{ date: D, period_id: 1, room_id: 1, status: "available", allow_single: true }, { date: D, period_id: 2, room_id: 1, status: "timetable" }, { date: D, period_id: 3, room_id: 1, status: "unavailable", reason: "policy" }];
+    const rules = [{ date: D, rule: "quiet_hours", tr: "x", en: "x", period_ids: [3], room_ids: [1], everywhere: true }];
+    const grid = { display: "day", date: D, dates: [day(D, false)], periods, rooms: [{ id: 1, name: "A 101", code: "A101" }], slots, rules, nav: {} } as unknown as import("@/lib/api/crbs").Grid;
+    expect(slotOptions(grid, DEFAULT_SLOT_DISPLAY, undefined, true).map((o) => [o.full, !!o.blocked])).toEqual([[false, false], [true, false], [true, true]]);
+    // one block of several on the grid: "full" is not claimed, the rule is
+    expect(slotOptions(grid, DEFAULT_SLOT_DISPLAY, undefined, false).map((o) => [o.full, !!o.blocked])).toEqual([[false, false], [false, false], [true, true]]);
+  });
+});

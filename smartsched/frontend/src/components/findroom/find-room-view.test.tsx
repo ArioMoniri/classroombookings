@@ -95,6 +95,32 @@ describe("W3E-23 a full slot can be waited for", () => {
   });
 });
 
+describe("round 11: why nothing can be booked", () => {
+  it("#276: a closed day names the reason, offers no wait and searches the next open day", async () => {
+    api.url = "date=2027-02-08";
+    const label = { tr: "Kapalı: Bakım", en: "Closed: Maintenance" };
+    api.search.mockResolvedValueOnce(ok([], { slots: [], closed_dates: [{ date: "2027-02-08", reason: "blackout", label }], next_open: "2027-02-10", waitable: false }));
+    const user = mount();
+    await user.click(await screen.findByTestId("fr-search"));
+    expect(await screen.findByTestId("fr-closed")).toHaveTextContent("Kapalı: Bakım");
+    expect(screen.queryByTestId("wait-join")).toBeNull();
+    expect(screen.queryByText("Bu arama için boş derslik yok.")).toBeNull();
+    api.search.mockResolvedValueOnce(ok([row("A105", "A 105", 5, 60, "free")]));
+    await user.click(screen.getByTestId("fr-next-open"));
+    await waitFor(() => expect(api.search).toHaveBeenCalledTimes(2));
+    expect(api.search.mock.calls[1]![0]).toMatchObject({ date: "2027-02-10" });
+  });
+
+  it("#277: hours a rule closes name the rule and offer no wait", async () => {
+    api.url = "date=2027-02-04";
+    api.search.mockResolvedValueOnce(ok([], { duration_periods: 2, waitable: false, blocked: { tr: "Perşembe 18:00-23:00 arası rezervasyon yapılmaz", en: "x", rule: "quiet_hours", rooms: 12 } }));
+    const user = mount();
+    await user.click(await screen.findByTestId("fr-search"));
+    expect(await screen.findByTestId("fr-blocked")).toHaveTextContent("Perşembe 18:00-23:00 arası rezervasyon yapılmaz");
+    expect(screen.queryByTestId("wait-join")).toBeNull();
+  });
+});
+
 beforeEach(() => {
   media.compact = false;
   api.search.mockReset();

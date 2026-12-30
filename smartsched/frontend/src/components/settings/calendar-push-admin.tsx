@@ -200,7 +200,7 @@ export function CalendarPushAdmin() {
   const q = useIntegrationSettings();
   const s = q.data;
   return (
-    <Card data-testid="calendar-push-admin">
+    <Card id="calendar-push" className="scroll-mt-4" data-testid="calendar-push-admin">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <CalendarCog className="size-4 text-label-3" aria-hidden />

@@ -197,8 +197,8 @@ describe("IntegrationsGallery", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("Telegram kapatılsın mı?");
     expect(state.calls.some((x) => x.method === "PUT")).toBe(false);
-    // the dialog's own ✕ (rendered last) is also named "Kapat"; the destructive action comes first
-    await user.click(within(dialog).getAllByRole("button", { name: "Kapat" })[0]);
+    // the dialog's own ✕ is "Kapat" and cancels, so the action has a name of its own
+    await user.click(within(dialog).getByRole("button", { name: "Bağlantıyı kapat" }));
     await waitFor(() => expect(state.calls).toContainEqual({ path: "/channels/admin/telegram", method: "PUT", body: { enabled: false } }));
     expect(toast.success).toHaveBeenCalledWith("Telegram kapatıldı");
     await waitFor(() => expect(within(tg).getByTestId("connector-primary")).toHaveFocus());

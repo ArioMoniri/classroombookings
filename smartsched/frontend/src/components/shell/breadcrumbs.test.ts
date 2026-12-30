@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { translate, type MessageKey } from "@/lib/i18n";
 import { isTintOnlyRoute } from "./blur-budget";
@@ -80,6 +82,25 @@ describe("breadcrumbs", () => {
     expect(labels("/exams", tr)).toEqual(["Sınavlar"]);
     expect(labels("/runs/compare", tr)).toEqual([translate("tr", "nav.runs"), "Senaryo karşılaştırma"]);
     expect(labels("/runs/compare", en)).toEqual([translate("en", "nav.runs"), "Scenario comparison"]);
+  });
+
+  it("#281: /settings reads like its page title", () => {
+    expect(labels("/settings", tr)).toEqual(["Tercihler"]);
+    expect(labels("/settings", en)).toEqual(["Preferences"]);
+  });
+
+  it("#281: no page of the app is named by its route word", () => {
+    const pages: string[] = [];
+    const walk = (dir: string, path: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        if (e.isDirectory() && !e.name.startsWith("[")) walk(join(dir, e.name), e.name.startsWith("(") ? path : `${path}/${e.name}`);
+        else if (e.name === "page.tsx" && path) pages.push(path);
+      }
+    };
+    walk(join(process.cwd(), "src/app/(app)"), "");
+    expect(pages.length).toBeGreaterThan(20);
+    const raw = pages.filter((p) => p.split("/").includes(labels(p, tr).at(-1)!));
+    expect(raw).toEqual([]);
   });
 
   it("marks only the last crumb current and links every level", () => {
