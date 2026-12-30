@@ -21,6 +21,7 @@ import { request } from "@/lib/api/client";
 import { useExportOptions } from "@/lib/api/calendar-export";
 import { useMyMatchings } from "@/lib/api/moderation";
 import { useI18n } from "@/lib/i18n/provider";
+import { holidayLine } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 import { BusyGlyph } from "@/components/ui/busy-label";
 import { addDays } from "@/components/bookings/date-format";
@@ -48,6 +49,13 @@ export const MyClassesWeek = z.object({
       week: z.number().nullable().default(null),
     }),
   ),
+  /** ACA-001: closed days of this week; `name` is empty when nobody named the holiday week */
+  holidays: z.array(z.object({ date: z.string(), name: z.string() })).default([]),
+  /** ACA-002: the first and the last Monday to page to (one week past either end of the published terms) */
+  min_week: z.string().nullable().default(null),
+  max_week: z.string().nullable().default(null),
+  /** the week lies outside every published term: the one that ended last, or the one still to come */
+  outside: z.object({ state: z.enum(["ended", "not_started"]), term: z.string(), date: z.string() }).nullable().default(null),
 });
 export type MyClassesWeek = z.infer<typeof MyClassesWeek>;
 
@@ -60,9 +68,10 @@ export function useMyClassesWeek(date: string | null, enabled = true) {
 }
 
 /** the week's classes by day, Monday first; days without a class are left out, except `today` when it is given
- * (#64 re-test, FL-R5-ACA-002: a current week whose today has no class still shows its "Bugün" section) */
-export function byDay(classes: MyClassesWeek["classes"], today: string | null = null): [string, MyClassesWeek["classes"]][] {
-  const out = new Map<string, MyClassesWeek["classes"]>();
+ * (#64 re-test, FL-R5-ACA-002: a current week whose today has no class still shows its "Bugün" section) and the
+ * holidays (ACA-001: the day says why it is empty) */
+export function byDay(classes: MyClassesWeek["classes"], today: string | null = null, holidays: readonly string[] = []): [string, MyClassesWeek["classes"]][] {
+  const out = new Map<string, MyClassesWeek["classes"]>(holidays.map((d) => [d, []]));
   for (const c of classes) out.set(c.date, [...(out.get(c.date) ?? []), c]);
   if (today && !out.has(today)) out.set(today, []);
   return [...out.entries()].sort(([a], [b]) => a.localeCompare(b));
@@ -96,6 +105,7 @@ export function MyClassesView() {
   const tag = locale === "tr" ? "tr-TR" : "en-GB";
   const dayFmt = new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long" });
   const shortFmt = new Intl.DateTimeFormat(tag, { day: "numeric", month: "long" });
+  const longFmt = new Intl.DateTimeFormat(tag, { day: "numeric", month: "long", year: "numeric" });
   const go = (d: string | null) => {
     setAsked({ linked, date: d, mine: [...asked.mine, d] });
     router.replace(d ? `/my-classes?date=${d}` : "/my-classes");
@@ -103,7 +113,10 @@ export function MyClassesView() {
   const loadingWeek = q.isPlaceholderData;
   // the title names the asked week at once; the classes under it stay dimmed until that week's are there
   const from = w ? (loadingWeek ? mondayOf(date ?? w.today) : w.week_start) : null;
-  const step = (weeks: 1 | -1) => w && go(stepFrom(date, w, loadingWeek, weeks));
+  // ACA-002: one week past the term's end says that it is over; there is nothing beyond it (the same before its start)
+  const atStart = !!w?.min_week && !!from && from <= w.min_week;
+  const atEnd = !!w?.max_week && !!from && from >= w.max_week;
+  const step = (weeks: 1 | -1) => w && !(weeks < 0 ? atStart : atEnd) && go(stepFrom(date, w, loadingWeek, weeks));
   const isThisWeek = !!w && w.today >= w.week_start && w.today <= w.week_end;
   // #64 (FL-R3-ACA-005, re-test FL-R5-ACA-002): on phones the header row is the week title with prev / next as 44 px
   // icon buttons, nothing else; "Boş derslik ayırt" and "Takvime ekle" (#66) are outlined buttons in the "Bugün" strip
@@ -123,16 +136,19 @@ export function MyClassesView() {
   ) : null;
   const phoneTools = phone && tools ? <div className="flex flex-wrap gap-2" data-testid="my-classes-tools">{tools}</div> : null;
   // the sections: every day with a class, plus today (empty) when the week is the current one
-  const days = w ? byDay(w.classes, isThisWeek ? w.today : null) : [];
+  const holidays = new Map((w?.holidays ?? []).map((h) => [h.date, h.name]));
+  // the weekend of a holiday week is no news
+  const days = w ? byDay(w.classes, isThisWeek ? w.today : null, [...holidays.keys()].filter((d) => (asDate(d).getDay() + 6) % 7 < 5)) : [];
+  const emptyText = w?.outside ? t(w.outside.state === "ended" ? "closedDays.termEnded" : "closedDays.termNotStarted", { term: w.outside.term, date: longFmt.format(asDate(w.outside.date)) }) : t("myClasses.empty");
   const todayNoClasses = t("myClasses.todayNoClasses");
   const weekNav = w ? (
     <>
-      <Button variant="outline" aria-label={t("myClasses.prev")} className={cn("pointer-coarse:min-h-11", phone && "size-11 px-0")} onClick={() => step(-1)} data-testid="my-classes-prev">
+      <Button variant="outline" aria-label={t("myClasses.prev")} className={cn("pointer-coarse:min-h-11", phone && "size-11 px-0")} onClick={() => step(-1)} disabled={atStart} focusableWhenDisabled data-testid="my-classes-prev">
         <ChevronLeft aria-hidden />
         {phone ? null : t("myClasses.prev")}
       </Button>
       {!isThisWeek ? <Button variant="outline" className="pointer-coarse:min-h-11" onClick={() => go(null)} data-testid="my-classes-today">{t("myClasses.thisWeek")}</Button> : null}
-      <Button variant="outline" aria-label={t("myClasses.next")} className={cn("pointer-coarse:min-h-11", phone && "size-11 px-0")} onClick={() => step(1)} data-testid="my-classes-next">
+      <Button variant="outline" aria-label={t("myClasses.next")} className={cn("pointer-coarse:min-h-11", phone && "size-11 px-0")} onClick={() => step(1)} disabled={atEnd} focusableWhenDisabled data-testid="my-classes-next">
         {phone ? null : t("myClasses.next")}
         <ChevronRight aria-hidden />
       </Button>
@@ -179,11 +195,11 @@ export function MyClassesView() {
           <Link href="/moderation/me" className="font-medium underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{t("myClasses.unplacedLink")}</Link>
         </p>
       ) : null}
-      {w?.linked && !w.classes.length && !isThisWeek ? (
+      {w?.linked && !days.length ? (
         <Card>
           <CardContent className="flex flex-col items-start gap-3 type-callout text-label-2" data-testid="my-classes-empty">
-            <span>{t("myClasses.empty")}</span>
-            {phoneTools ?? <Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href={reserveHref} />} nativeButton={false} data-testid="my-classes-empty-reserve">{t("myClasses.openReserve")}</Button>}
+            <span>{emptyText}</span>
+            {phoneTools ?? (w.outside ? null : <Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href={reserveHref} />} nativeButton={false} data-testid="my-classes-empty-reserve">{t("myClasses.openReserve")}</Button>)}
           </CardContent>
         </Card>
       ) : null}
@@ -197,6 +213,7 @@ export function MyClassesView() {
             <section key={day} aria-labelledby={`mc-${day}`} data-testid={`my-classes-day-${day}`} data-today={today || undefined} data-past={past || undefined}>
               <h2 id={`mc-${day}`} aria-current={today ? "date" : undefined} className={cn("mb-2 flex flex-wrap items-center gap-2 type-headline", today ? "text-tint-text" : past ? "text-label-2" : "text-label-1")}>
                 {dayFmt.format(asDate(day))}
+                {holidays.has(day) ? <span className="rounded-full bg-fill-2 px-2 py-0.5 type-caption font-semibold text-label-1" data-testid="my-classes-holiday">{holidayLine(holidays.get(day), t)}</span> : null}
                 {today ? <span className="rounded-full bg-tint-soft px-2 py-0.5 type-caption font-semibold text-tint-text" data-testid="my-classes-today-chip">{t("common.today")}</span> : null}
               </h2>
               {rows.length ? (
@@ -215,7 +232,12 @@ export function MyClassesView() {
                     ))}
                   </ul>
                 </Card>
-              ) : w.classes.length ? (
+              ) : holidays.has(day) ? (
+                // ACA-001: the holiday took this day's classes off; the chip beside the date names it
+                <Card>
+                  <CardContent className="type-callout text-label-2" data-testid="my-classes-holiday-empty">{t("closedDays.dayOff")}</CardContent>
+                </Card>
+              ) : w.classes.length || holidays.size ? (
                 // today without a class (#64 re-test): the "Bugün" line says so instead of leaving the day out
                 <Card>
                   <CardContent className="type-callout text-label-2" data-testid="my-classes-today-empty">{todayNoClasses}</CardContent>
@@ -224,12 +246,12 @@ export function MyClassesView() {
                 // the whole current week is empty: the week sentence is the body of the today section
                 <Card>
                   <CardContent className="flex flex-col items-start gap-3 type-callout text-label-2" data-testid="my-classes-empty">
-                    <span>{t("myClasses.empty")}</span>
+                    <span>{emptyText}</span>
                     {phoneTools ?? <Button variant="outline" className="pointer-coarse:min-h-11" render={<Link href={reserveHref} />} nativeButton={false} data-testid="my-classes-empty-reserve">{t("myClasses.openReserve")}</Button>}
                   </CardContent>
                 </Card>
               )}
-              {today && w.classes.length && phoneTools ? <div className="mt-3">{phoneTools}</div> : null}
+              {today && (w.classes.length || holidays.size) && phoneTools ? <div className="mt-3">{phoneTools}</div> : null}
             </section>
             );
           })}

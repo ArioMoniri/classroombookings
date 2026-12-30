@@ -269,3 +269,40 @@ describe("Derslerim · changing the week on a slow connection", () => {
     spy.mockRestore();
   });
 });
+
+describe("Derslerim · holidays and the ends of the term", () => {
+  const cls = { uid: "a", date: "2027-01-05", start: "09:00", end: "09:50", codes: ["PSY 278"], section: null, title: null, rooms: ["A-204"], week: 14 };
+  it("ACA-001: a holiday keeps its day, with its name, although its classes are gone", async () => {
+    params.date = "2027-01-04";
+    const spy = await mount({ ...week([cls], "2027-01-04"), holidays: [{ date: "2027-01-06", name: "Kış arası" }, { date: "2027-01-07", name: "" }, { date: "2027-01-09", name: "" }] });
+    const day = await screen.findByTestId("my-classes-day-2027-01-06");
+    expect(day).toHaveTextContent("Tatil: Kış arası");
+    expect(day).toHaveTextContent("Ders yok");
+    expect(screen.getByTestId("my-classes-day-2027-01-07")).toHaveTextContent("Tatil");
+    expect(screen.queryByTestId("my-classes-day-2027-01-09")).toBeNull(); // a Saturday
+    expect(screen.queryByTestId("my-classes-empty")).toBeNull();
+    spy.mockRestore();
+  });
+
+  it("ACA-002: past the end it says that the term is over, and Next stops there", async () => {
+    params.date = "2027-06-07";
+    replace.mockClear();
+    const spy = await mount({ ...week([], "2027-06-07"), min_week: "2027-02-08", max_week: "2027-06-07", outside: { state: "ended", term: "2026-2027 Bahar", date: "2027-06-04" } });
+    expect(await screen.findByTestId("my-classes-empty")).toHaveTextContent("Dönem 4 Haziran 2027 tarihinde bitti (2026-2027 Bahar).");
+    const next = screen.getByTestId("my-classes-next");
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(next);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByTestId("my-classes-prev")).not.toHaveAttribute("aria-disabled", "true");
+    spy.mockRestore();
+  });
+
+  it("ACA-002: the same before the start", async () => {
+    params.date = "2027-02-08";
+    const spy = await mount({ ...week([], "2027-02-08"), min_week: "2027-02-08", max_week: "2027-06-07", outside: { state: "not_started", term: "2026-2027 Bahar", date: "2027-02-15" } });
+    expect(await screen.findByTestId("my-classes-empty")).toHaveTextContent("Dönem 15 Şubat 2027 tarihinde başlıyor");
+    expect(screen.getByTestId("my-classes-prev")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("my-classes-next")).not.toHaveAttribute("aria-disabled", "true");
+    spy.mockRestore();
+  });
+});
