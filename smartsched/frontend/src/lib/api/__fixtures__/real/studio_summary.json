@@ -22,13 +22,14 @@
  ],
  "holiday_weeks": [],
  "readiness": "unknown",
- "data_version": "3d9e5b315ff6dafb9afd8ed873f3c137",
+ "data_version": "1556b52704ab0d3c332c0fa9e46bfec9",
  "estimate_s": {
-  "low": 28,
-  "high": 90,
+  "low": null,
+  "high": null,
+  "runs": 0,
   "words": {
-   "tr": "yaklaşık 1 dakika (en fazla 2)",
-   "en": "about a minute (at most 2)"
+   "tr": "bu boyutta yeterli geçmiş çalıştırma yok",
+   "en": "not enough earlier runs of this size"
   }
  },
  "sentence": {
@@ -36,8 +37,8 @@
   "en": "You are planning 869 classes in 56 rooms for 15 weeks."
  },
  "human_summary": {
-  "tr": "SmartSched 1.–15. haftalar için 869 dersi 56 dersliğe yerleştirecek. 0 kesin kurala uyacak, 51 tercihi mümkün olduğunca gözetecek. 0 ders sabitlendi. 0 ders plan dışında. Tahmini süre: yaklaşık 1 dakika (en fazla 2).",
-  "en": "SmartSched will place 869 classes into 56 rooms for weeks 1–15. It must follow 0 rules and will try to follow 51 preferences. 0 classes are pinned. 0 are left out. Estimated time: about a minute (at most 2)."
+  "tr": "SmartSched 1.–15. haftalar için 869 dersi 56 dersliğe yerleştirecek. 0 kesin kurala uyacak, 51 tercihi mümkün olduğunca gözetecek. 0 ders sabitlendi. 0 ders plan dışında. Tahmini süre: bu boyutta yeterli geçmiş çalıştırma yok.",
+  "en": "SmartSched will place 869 classes into 56 rooms for weeks 1–15. It must follow 0 rules and will try to follow 51 preferences. 0 classes are pinned. 0 are left out. Estimated time: not enough earlier runs of this size."
  },
  "warnings": [
   {
