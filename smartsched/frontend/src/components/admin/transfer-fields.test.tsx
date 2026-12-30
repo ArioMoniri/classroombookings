@@ -26,6 +26,7 @@ const telegram = {
   label_en: "Telegram",
   link: "telegram_deeplink",
   enabled: false,
+  sent_this_month: 3,
   enabled_requested: true,
   configured: true,
   content_mode: "link_only",
@@ -91,6 +92,7 @@ describe("transfer register", () => {
   it("a channel says the record is missing and saves it next to the sign-off", async () => {
     renderIt(<ChannelsAdmin />);
     expect(await screen.findByTestId("channel-missing-telegram")).toHaveTextContent("KVKK aktarım kaydı");
+    expect(screen.getByTestId("channel-sent-telegram")).toHaveTextContent("Bu ay gönderilen: 3");
     await userEvent.click(screen.getByTestId("channel-toggle-telegram"));
     const form = within(screen.getByTestId("channel-transfer-telegram"));
     expect(form.getByText(/Eksik: aktarım dayanağı/)).not.toHaveClass("truncate"); // on a phone the list ended in "…"

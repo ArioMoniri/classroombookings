@@ -65,8 +65,11 @@ async def admin_list(db: DB, _: SettingsAdmin) -> dict[str, Any]:
     from app.services.calendar_feeds import public_base
 
     base, _src = await public_base(db)
+    sent = await outbox.sent_this_month(db)
     return {
-        "channels": [config.public(await config.load(db, k)) for k in config.KINDS],
+        "channels": [
+            {**config.public(await config.load(db, k)), "sent_this_month": sent.get(k, 0)} for k in config.KINDS
+        ],
         "kvkk_mechanisms": list(MECHANISMS),
         "public_url": base,
         "telegram_webhook_url": f"{base}/api/v1/channels/telegram/webhook" if base else None,

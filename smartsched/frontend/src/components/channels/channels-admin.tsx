@@ -108,6 +108,9 @@ function ChannelCard({ c, mechanisms, webhookUrl, open, onToggle }: { c: Channel
         {c.enabled_requested && missing.length ? (
           <CardDescription data-testid={`channel-missing-${c.kind}`}>{t("channels.admin.missingList", { list: missing.map((m) => missingLabel(m, t)).join(", ") })}</CardDescription>
         ) : null}
+        {c.sent_this_month !== undefined && (c.enabled || c.sent_this_month > 0) ? (
+          <CardDescription data-testid={`channel-sent-${c.kind}`}>{t("channels.admin.sentThisMonth", { n: c.sent_this_month })}</CardDescription>
+        ) : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {error ? <Alert tone="error">{error}</Alert> : null}

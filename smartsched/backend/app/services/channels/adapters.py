@@ -14,7 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import rls
 from app.models import User
-from app.models.channels import UserChannel
+from app.models.catalog import Room
+from app.models.channels import ChannelDepartmentTarget, UserChannel
 from app.services import notify_dispatch as nd
 from app.services.channels import config, links, outbox, targets, text
 
@@ -74,9 +75,10 @@ class AddressChannel(nd.ChannelAdapter):
 
 
 class DepartmentChannel(nd.ChannelAdapter):
-    """A post in the recipient's department channel (Teams / Slack). Shared channels carry the approvers' events
-    only (``approval.requested``): a decision about one person never goes to a shared channel. One post per
-    occurrence and department, however many approvers the department has."""
+    """A post in the channel of the room's department (Teams / Slack; :func:`targets.for_room`), whichever department
+    the approver belongs to. Shared channels carry the approvers' events only (``approval.requested``): a decision
+    about one person never goes to a shared channel. One post per occurrence and department, however many approvers
+    are asked."""
 
     default_enabled: ClassVar[bool] = False
     EVENTS: ClassVar[tuple[str, ...]] = ("approval.requested",)
@@ -84,7 +86,7 @@ class DepartmentChannel(nd.ChannelAdapter):
     async def available_for(self, session: AsyncSession, user: User) -> bool:
         if await config.effective(session, self.name) is None:
             return False
-        return await targets.for_department(session, self.name, user.department_id) is not None
+        return await targets.any_for(session, self.name)
 
     async def send(self, session: AsyncSession, user: User, notice: nd.Notice) -> nd.Delivery:
         if notice.event not in self.EVENTS:
@@ -92,22 +94,37 @@ class DepartmentChannel(nd.ChannelAdapter):
         cfg = await config.effective(session, self.name)
         if cfg is None:
             return nd.Delivery(self.name, "skipped", detail=OFF)
-        target = await targets.for_department(session, self.name, user.department_id)
-        if target is None:
-            return nd.Delivery(self.name, "skipped", detail="no channel mapped for the user's department")
+        found: dict[int, ChannelDepartmentTarget] = {}
+        for room in await _rooms_of(session, notice):
+            found.update({t.id: t for t in await targets.for_room(session, self.name, room, user)})
+        if not found:
+            return nd.Delivery(self.name, "skipped", detail="no channel mapped for the room's department")
         org_lang = await _org_language(session)
         payload = text.notice_payload(notice, org_lang, cfg.content_mode, await _base(session))
-        row, new = await outbox.queue(
-            session,
-            kind=self.name,
-            event=notice.event,
-            dedupe_key=f"{notice.key}|{self.name}|t{target.id}",
-            payload=payload,
-            target_id=target.id,
-        )
+        first: int | None = None
+        created = 0
+        for target in found.values():
+            row, new = await outbox.queue(
+                session,
+                kind=self.name,
+                event=notice.event,
+                dedupe_key=f"{notice.key}|{self.name}|t{target.id}",
+                payload=payload,
+                target_id=target.id,
+            )
+            first = first or row.id
+            created += int(new)
         return nd.Delivery(
-            self.name, "sent", ref_id=row.id, detail="queued" if new else "already queued for the department"
+            self.name, "sent", ref_id=first, detail="queued" if created else "already queued for the department"
         )
+
+
+async def _rooms_of(session: AsyncSession, notice: nd.Notice) -> list[Room | None]:
+    """The rooms the request is about (one submission may ask for several); ``[None]`` when the notice names none."""
+    data = notice.data or {}
+    ids = [r.get("room_id") for r in data.get("rooms") or []] or [data.get("room_id")]
+    rooms = [await session.get(Room, i) for i in ids if isinstance(i, int)]
+    return list(rooms) or [None]
 
 
 async def _org_language(session: AsyncSession) -> str:
