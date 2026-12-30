@@ -298,15 +298,17 @@ export function NotificationPreferencesPanel({ className }: { className?: string
 
 /** Below md a setting that is rarely changed is one line with its current value; wider, it is simply there. */
 function PhoneLine({ phone, title, value, testId, children }: { phone: boolean; title: string; value: string; testId: string; children: ReactNode }) {
+  // a closed line has no hidden controls in the page
+  const [open, setOpen] = useState(false);
   if (!phone) return children;
   return (
-    <details className="group/line overflow-hidden rounded-xl bg-fill-3" data-testid={testId}>
+    <details className="group/line overflow-hidden rounded-xl bg-fill-3" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-testid={testId}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) [&::-webkit-details-marker]:hidden">
         <ChevronDown className="size-4 shrink-0 -rotate-90 text-label-3 transition-transform duration-(--dur-fast) group-open/line:rotate-0" aria-hidden />
         <span className="flex-1 type-callout font-medium text-label-1">{title}</span>
         <span className="type-footnote text-label-2 tabular-nums">{value}</span>
       </summary>
-      <div className="px-3 pb-3">{children}</div>
+      {open ? <div className="px-3 pb-3">{children}</div> : null}
     </details>
   );
 }

@@ -165,8 +165,9 @@ describe("eventGroup", () => {
       const quiet = screen.getByTestId("prefs-line-quiet");
       expect(quiet).not.toHaveAttribute("open");
       expect(quiet.querySelector("summary")).toHaveTextContent("Sessiz saatler22:00–07:00");
+      expect(screen.queryByTestId("pref-quiet")).toBeNull();
       await userEvent.click(quiet.querySelector("summary")!);
-      expect(screen.getByTestId("pref-quiet-start")).toBeVisible();
+      expect(await screen.findByTestId("pref-quiet-start")).toBeVisible();
     } finally {
       window.matchMedia = wide;
     }
