@@ -237,7 +237,7 @@ export function CatalogAdmin({ tab }: { tab: CatalogTab }) {
                     {c.header}
                   </TableHead>
                 ))}
-                <TableHead className="w-14 pr-4">
+                <TableHead pin="end" className="w-14 pr-4">
                   <span className="sr-only">{t("crbs.common.actions")}</span>
                 </TableHead>
               </TableRow>
@@ -251,7 +251,7 @@ export function CatalogAdmin({ tab }: { tab: CatalogTab }) {
                       {c.cell(r)}
                     </TableCell>
                   ))}
-                  <TableCell className="pr-4 text-right">
+                  <TableCell pin="end" className="pr-4 text-right">
                     <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" data-catalog-row={r.id} aria-label={t(canEdit ? "catalog.editNamed" : "catalog.openNamed", { name: rowTitle(tab, r) })} onClick={() => open(r)}>
                       <Pencil />
                     </Button>

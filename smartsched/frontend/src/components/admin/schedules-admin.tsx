@@ -145,7 +145,7 @@ function ScheduleEditor({ schedule, onDeleted }: { schedule: Schedule; onDeleted
           </div>
         </section>
       ) : (
-        <div className="overflow-x-auto rounded-xl bg-(--mat-thick-solid) edge-hairline">
+        <div className="overflow-x-auto rounded-xl bg-(--mat-thick-solid) edge-hairline [--table-surface:var(--mat-thick-solid)]">
           <Table>
             <TableHeader>
               <TableRow>
@@ -154,7 +154,7 @@ function ScheduleEditor({ schedule, onDeleted }: { schedule: Schedule; onDeleted
                 <TableHead className="hidden sm:table-cell">{t("crbs.schedules.grid")}</TableHead>
                 <TableHead className="hidden sm:table-cell">{t("crbs.schedules.days")}</TableHead>
                 <TableHead>{t("crbs.schedules.bookable")}</TableHead>
-                <TableHead className="w-10 pr-3">
+                <TableHead pin="end" className="w-10 pr-3">
                   <span className="sr-only">{t("crbs.common.actions")}</span>
                 </TableHead>
               </TableRow>
@@ -199,7 +199,7 @@ function PeriodRow({ period: p, fmtDays }: { period: Period; fmtDays: (d: number
       <TableCell>
         <Switch size="sm" checked={p.bookable} aria-label={t("crbs.schedules.bookableNamed", { name: p.name })} onCheckedChange={(v) => update.mutate({ bookable: v }, { onError: toastError })} />
       </TableCell>
-      <TableCell className="pr-3">
+      <TableCell pin="end" className="pr-3">
         <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("crbs.rooms.deleteNamed", { name: p.name })} onClick={() => remove.mutate(undefined, { onError: toastError })}>
           <Trash2 />
         </Button>

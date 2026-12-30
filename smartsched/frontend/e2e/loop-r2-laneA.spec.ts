@@ -339,9 +339,10 @@ test("T-R2-08 a teacher's /moderation/me crumb has no 'Moderasyon'; the admin's 
   await ap.context().close();
 });
 
+// the profile's save bar belongs to the details section and leaves with it (#225): it is looked for there only
 test("T-R2-01 keyboard open (390 × 508): /profile 'Yeni parola' and /find-room 'Kaç kişi' stay uncovered, the sticky action visible", async ({ browser }) => {
   const page = await newPage(browser, PHONE, TEACHER.id, TEACHER.password);
-  for (const [route, field, action] of [["/profile", "#pw-new", "[data-testid=profile-save]"], ["/find-room", "#fr-head", "[data-testid=fr-search], [data-testid=fr-submit], button[type=submit]"]] as const) {
+  for (const [route, field, action] of [["/profile", "#pf-first", "[data-testid=profile-save]"], ["/profile", "#pw-new", null], ["/find-room", "#fr-head", "[data-testid=fr-search], [data-testid=fr-submit], button[type=submit]"]] as const) {
     await page.goto(route);
     const f = page.locator(field).first();
     if (!(await f.count())) continue;
@@ -353,8 +354,8 @@ test("T-R2-01 keyboard open (390 × 508): /profile 'Yeni parola' and /find-room 
     expect(r.top, `${route} ${field} top`).toBeGreaterThanOrEqual(0);
     expect(r.bottom, `${route} ${field} bottom ${JSON.stringify(r)}`).toBeLessThanOrEqual(r.vh);
     expect(r.hit, `${route} ${field} covered ${JSON.stringify(r)}`).toBe(true);
-    const a = page.locator(action).first();
-    if (await a.count()) await expect(a).toBeInViewport();
+    const a = action ? page.locator(action).first() : null;
+    if (a && (await a.count())) await expect(a).toBeInViewport();
     await page.setViewportSize({ width: 390, height: 844 });
   }
   await page.context().close();

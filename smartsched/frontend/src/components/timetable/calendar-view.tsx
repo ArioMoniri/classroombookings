@@ -42,12 +42,13 @@ import { ShortcutsSheet } from "./shortcuts-sheet";
 import { ForceReasonHost } from "./force-reason";
 import { TimeGrid, type CreateIntent, type GridColumn, type MoveIntent, type TimeGridHandle } from "./time-grid";
 import { EXAM_TIME, checkMove, spanText } from "./model/check";
+import { reasonText } from "./model/conflict-reason";
 import { compareRuns } from "./model/compare";
 import { dateOf, minutesNow, rangeTitle, todayIso, weekDayOf, weekTypeKey } from "./model/dates";
 import { EMPTY_FILTERS, activeFilterCount, eventFilter, eventPasses, queryMatchesRoom, roomPasses, searchTarget, type CalendarFilters } from "./model/filters";
 import { BAND_H, MINUTE_PX_STEPS, ROOM_COL, ROOM_HEADER_H, STRIP_SLOT_STEPS, clampZoom, periodAtMinute, rowHeightFor, type Density } from "./model/geometry";
 import { computeHeat, weeklyMean, type HeatMetric } from "./model/heat";
-import { blocksOf, bookingsOf, eventsOf, roomCap, roomSeats, termLongBlocks, type CalEvent, type CalendarModel } from "./model/index-model";
+import { blocksOf, bookingsOf, eventsOf, isConflictReason, roomCap, roomSeats, seated, termLongBlocks, type CalEvent, type CalendarModel } from "./model/index-model";
 import { useUndoStore } from "./model/undo-store";
 import { useActiveTerm, useFollowRunTerm } from "@/components/shell/term-switcher";
 import { useUiStore } from "@/stores/ui";
@@ -625,15 +626,15 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
     (e: CalEvent) => {
       const room = model?.roomById.get(e.room);
       const cap = model ? roomCap(model, room) : 0;
-      if (vs.lens === "week" && vs.subject?.kind !== "room") return `${room?.name ?? ""} · ${e.a.size}/${cap}`;
-      return e.a.size ? `${e.a.size}/${cap}${model?.exam ? ` ${lang === "tr" ? "sınav" : "exam"}` : ""}` : `—/${cap}`;
+      if (vs.lens === "week" && vs.subject?.kind !== "room") return `${room?.name ?? ""} · ${seated(e.a)}/${cap}`;
+      return e.a.size ? `${seated(e.a)}/${cap}${model?.exam ? ` ${lang === "tr" ? "sınav" : "exam"}` : ""}` : `—/${cap}`;
     },
     [model, vs.lens, vs.subject, lang],
   );
   const ariaFor = useCallback(
     (e: CalEvent) => {
       const room = model?.roomById.get(e.room);
-      const parts = [e.a.label, e.a.prog && e.a.year ? `${e.a.prog} ${e.a.year}${lang === "tr" ? ". sınıf" : ""}` : e.a.prog, room?.name, `${dayName(e.day, locale)} ${spanText(e.sp, e.ep)}`, e.a.size ? `${e.a.size} ${lang === "tr" ? "öğrenci" : "students"}` : null, room ? `${roomCap(model as CalendarModel, room)} ${lang === "tr" ? "koltuk" : "seats"}` : null, e.a.locked ? t("calendar.state.locked").toLocaleLowerCase(locale) : null, e.conflict ? `${t("calendar.state.conflict").toLocaleLowerCase(locale)}: ${e.a.reasons[0] ?? ""}` : null, selection.has(e.a.id) ? t("calendar.state.selected") : null];
+      const parts = [e.a.label, e.a.prog && e.a.year ? `${e.a.prog} ${e.a.year}${lang === "tr" ? ". sınıf" : ""}` : e.a.prog, room?.name, `${dayName(e.day, locale)} ${spanText(e.sp, e.ep)}`, e.a.size ? `${seated(e.a)} ${lang === "tr" ? "öğrenci" : "students"}` : null, room ? `${roomCap(model as CalendarModel, room)} ${lang === "tr" ? "koltuk" : "seats"}` : null, e.a.locked ? t("calendar.state.locked").toLocaleLowerCase(locale) : null, e.conflict ? `${t("calendar.state.conflict").toLocaleLowerCase(locale)}: ${reasonText(e.a.reasons.find(isConflictReason) ?? "", lang, (id) => model?.eventByAid.get(id)?.[0]?.a.label)}` : null, selection.has(e.a.id) ? t("calendar.state.selected") : null];
       return parts.filter(Boolean).join(", ");
     },
     [model, lang, locale, t, selection],
@@ -1122,6 +1123,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
               roomName={(id) => model.roomById.get(id)?.name ?? `#${id}`}
               roomCap={(ids) => ids.reduce((s, id) => s + roomCap(model, model.roomById.get(id)), 0)}
               roomSeats={(ids) => roomSeats(model, ids)}
+              labelOf={(id) => model.eventByAid.get(id)?.[0]?.a.label}
               allWeeks={model.weeks.filter((w) => w <= 16)}
               readOnly={readOnly}
               onClose={() => {

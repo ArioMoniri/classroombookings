@@ -28,6 +28,7 @@ import { clearHelperFileSession } from "@/components/helper/file-session";
 import { PeriodGridGate } from "./period-grid-gate";
 import { WelcomeSettle } from "./welcome-settle";
 // F-CH-1: palette, shortcuts, welcome guide and privacy gate in their own chunks (lazy-shell.tsx)
+import { SettingsLanding } from "@/components/settings/settings-landing";
 import { LazyCommandPalette, LazyPrivacyNoticeGate, LazyShortcutsSheet, LazyWelcomeHomeCardSlot, LazyWelcomePageSlot, LazyWelcomeProvider } from "./lazy-shell";
 
 function OfflineBanner() {
@@ -226,6 +227,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Suspense>
       {/* T-R2-01: page-level fields scroll clear of the sticky save / search bars and the tab bar when the keyboard opens */}
       <KeyboardClearance scope="document" />
+      {/* #237: a link to a settings card ends at the card */}
+      <Suspense fallback={null}>
+        <SettingsLanding />
+      </Suspense>
       <LazyCommandPalette />
       {/* HX-03: the helper sheet ("Yardımcı"), ⌘J and "Göster" */}
       <HelperRoot />

@@ -846,7 +846,7 @@ function FieldsTab() {
                 <TableHead className="pl-4">{t("crbs.common.name")}</TableHead>
                 <TableHead>{t("crbs.fields.type")}</TableHead>
                 <TableHead className="hidden sm:table-cell">{t("crbs.fields.options")}</TableHead>
-                <TableHead className="w-24 pr-4">
+                <TableHead pin="end" className="w-24 pr-4">
                   <span className="sr-only">{t("crbs.common.actions")}</span>
                 </TableHead>
               </TableRow>
@@ -857,7 +857,7 @@ function FieldsTab() {
                   <TableCell className="pl-4 font-medium text-label-1">{f.name}</TableCell>
                   <TableCell className="text-label-2">{typeLabel[f.type]}</TableCell>
                   <TableCell className="hidden text-label-2 sm:table-cell">{f.options.map((o) => o.value).join(", ")}</TableCell>
-                  <TableCell className="pr-4 text-right whitespace-nowrap">
+                  <TableCell pin="end" className="pr-4 text-right whitespace-nowrap">
                     <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("crbs.rooms.editNamed", { name: f.name })} onClick={() => setEditing(f)}>
                       <Pencil />
                     </Button>

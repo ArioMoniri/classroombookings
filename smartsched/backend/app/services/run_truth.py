@@ -19,6 +19,7 @@ planner-level check (``planner_check``, the independent validator of the stored 
   the pool ...). They are not "no rule broken": the verdict names them;
 * ``verdict``: ``broken`` (a hard rule is broken), ``exceptions`` (every hard rule held except the listed accepted
   exceptions), ``clean`` (nothing to list), ``none`` (no timetable);
+* ``unexplained``: the unplaced classes no diagnosis of the run names (0 for every run the product makes);
 * ``headline``: the one TR / EN sentence every surface shows;
 * ``unplaced_list`` / ``unplaced_count`` (round-2 T-R2-26): every unplaced class by name, so the report's list is
   never shorter than its count; each ``broken`` entry carries ``message_tr`` (round-2 T-R2-30, R2-M-18).
@@ -223,6 +224,12 @@ def _headline(truth: dict[str, Any]) -> dict[str, str]:
     else:
         n = total or placed or 0
         lead = {"tr": f"Bütün dersler yerleşti ({_n(n, 'tr')})", "en": f"Every class placed ({_n(n, 'en')})"}
+    silent = int(truth.get("unexplained") or 0)
+    if silent:  # FL-R13-ADM-002: a class that is neither placed nor explained is said first, never "no rule broken"
+        lead = {
+            "tr": f"{lead['tr']} · {_n(silent, 'tr')} dersin yerleşmeme nedeni yazılmamış",
+            "en": f"{lead['en']} · no reason recorded for {_n(silent, 'en')} class{'' if silent == 1 else 'es'}",
+        }
     if verdict == "broken":
         b = truth["broken_count"]
         forced = sum(1 for x in truth["broken"] if x.get("explained"))
@@ -319,6 +326,7 @@ def build(run: ScheduleRun, check: Any, *, status: str | None = None) -> dict[st
     # R2-M-18: every broken-rule sentence in Turkish too (the English one stays for the API / audit)
     broken = [{**b, "message_tr": message_tr(str(b.get("message") or ""))} for b in broken]
     unplaced_list = _unplaced_list(check, stats)
+    silent = {int(r) for f in check.findings if f.rule == "unplaced" and not f.reported for r in f.request_ids}
     out = {
         "source": "planner_check",
         "exam": run.kind == "EXAM",
@@ -337,6 +345,7 @@ def build(run: ScheduleRun, check: Any, *, status: str | None = None) -> dict[st
         "exceptions_total": rule_exc,
         "unplaced_list": unplaced_list,
         "unplaced_count": len(unplaced_list),
+        "unexplained": sum(1 for u in unplaced_list if silent & set(u["request_ids"])),
         "forced_overrides": len(publish_guard.overrides(run)),
         "verdict": "broken" if broken else ("exceptions" if rule_exc else "clean"),
     }

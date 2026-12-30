@@ -24,6 +24,7 @@ import { Alert, FieldRow, Loading, PageTitle, SectionTitle, SelectField } from "
 import { useErrorToast } from "./admin-gate";
 import { WhatsNewPanel } from "./whats-new";
 import { BookingApprovalFields } from "@/components/settings/booking-approval";
+import { markLanded } from "@/components/settings/settings-landing";
 import { useUnsavedGuard } from "./use-unsaved-guard";
 import { focusAfter } from "@/components/bookings/focus-after";
 import { useReduce } from "@/lib/motion";
@@ -55,6 +56,7 @@ export function landOnHash(reduced: boolean, hash: string = typeof window === "u
   el.classList.add("outline-hidden");
   if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
   el.focus({ preventScroll: true });
+  markLanded(el);
   return el;
 }
 

@@ -73,6 +73,8 @@ export const IndexAssignment = z.object({
   joint: z.array(z.number()).optional(),
   /** exam runs: the run chose this exam's time itself, so it still moves freely; otherwise the university set it */
   open_time: z.boolean().optional(),
+  /** the students of all these groups together (0: not a joint lecture) */
+  joint_size: z.number().optional(),
 });
 export type IndexAssignment = z.infer<typeof IndexAssignment>;
 

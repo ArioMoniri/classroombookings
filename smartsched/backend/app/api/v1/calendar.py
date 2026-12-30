@@ -218,13 +218,14 @@ async def term_class_detail(
     user: Viewer,
     kind: Literal["meetings", "exams"] = "meetings",
     run_id: int | None = None,
+    assignment_id: int | None = None,
 ) -> ClassDetailOut:
     """Inspector payload: the row, the raw Excel row (original Turkish headers), checks, placements per run and, for
     planners, who changed what with what undoes it."""
     term = await _term(db, term_id)
     run = await _run(db, run_id) if run_id else None
     try:
-        out = await cv.class_detail(db, term, class_id, kind=kind, run=run)
+        out = await cv.class_detail(db, term, class_id, kind=kind, run=run, assignment_id=assignment_id)
     except cv.CalendarError as exc:
         raise _http(exc) from exc
     if "planning.edit" in (await load_access(db, user)).perms:
