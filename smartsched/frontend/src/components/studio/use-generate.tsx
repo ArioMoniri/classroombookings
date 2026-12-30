@@ -12,6 +12,8 @@ import { useStudio } from "./studio-context";
 interface GenerateCtx {
   generate: () => Promise<void>;
   busy: boolean;
+  /** why a run cannot start: the scope holds no class / no exam (#202); null = it can */
+  blockedBy: string | null;
 }
 const Ctx = createContext<GenerateCtx | null>(null);
 
@@ -29,6 +31,8 @@ export function GenerateProvider({ children }: { children: ReactNode }) {
   const { termId, kind, flush, runPrecheck, store, summary, local, goStep } = useStudio();
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState<number | null>(null);
+
+  const blockedBy = summary.ready && summary.classesIn === 0 ? t(kind === "EXAM" ? "studio.run.noExams" : "studio.run.noClasses") : null;
 
   const start = useCallback(async () => {
     setBusy(true);
@@ -62,6 +66,8 @@ export function GenerateProvider({ children }: { children: ReactNode }) {
 
   const generate = useCallback(async () => {
     if (busy) return;
+    // the button is disabled; ⌘↵ says why nothing starts
+    if (blockedBy) return void toast(blockedBy);
     setBusy(true);
     const ok = await flush();
     if (!ok) {
@@ -77,10 +83,10 @@ export function GenerateProvider({ children }: { children: ReactNode }) {
     }
     // a failed pre-check never blocks Generate ("Couldn't check right now. You can still generate")
     await start();
-  }, [busy, flush, runPrecheck, start, t]);
+  }, [busy, blockedBy, flush, runPrecheck, start, t]);
 
   return (
-    <Ctx.Provider value={{ generate, busy }}>
+    <Ctx.Provider value={{ generate, busy, blockedBy }}>
       {children}
       <ConfirmDialog
         open={blocked !== null}

@@ -123,7 +123,7 @@ export function ScopeStep({ onKind, onTerm }: { onKind: (k: "COURSE" | "EXAM") =
         </div>
       </div>
 
-      {noExamWeeks ? <p className="rounded-md bg-status-warning px-3 py-2 text-sm text-status-warning-fg">{t("studio.scope.examNoWeeks")}</p> : null}
+      {noExamWeeks ? <p className="rounded-md bg-status-warning px-3 py-2 text-sm text-status-warning-fg" data-testid="exam-no-weeks">{t("studio.scope.examNoWeeks")} <Link href="/admin/weeks" className="font-medium underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{t("studio.scope.examWeeksLink")}</Link></p> : null}
 
       {local.horizon !== "TERM" ? (
         <div className="space-y-1.5">

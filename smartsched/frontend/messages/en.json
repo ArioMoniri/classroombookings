@@ -405,8 +405,10 @@
       "createTerm": "Create a term",
       "nothingToPlan": "Nothing to plan yet. Import the planning list (Excel) first.",
       "importCta": "Import the planning list",
-      "examNoWeeks": "This term has no exam weeks. Set them in Settings → Terms.",
-      "pickWeeks": "Pick at least one week."
+      "examNoWeeks": "This term has no exam weeks.",
+      "pickWeeks": "Pick at least one week.",
+      "examWeeksLink": "Set a week to Exam in Setup › Calendar › Timetable weeks.",
+      "noSheet": "The imported board has no sheet for this week"
     },
     "classes": {
       "helper": "Each row is one weekly class meeting from your planning list.",
@@ -999,6 +1001,8 @@
       "timeLimit": "Time limit (seconds)",
       "started": "Run #{id} started",
       "startFailed": "Couldn't start the run: {reason}",
+      "noExams": "There is no exam to plan.",
+      "noClasses": "There is no class to plan.",
       "viewRun": "View run",
       "title": "Run #{id}",
       "phaseQueued": "Waiting for the solver…",

@@ -404,8 +404,10 @@
       "createTerm": "Dönem oluştur",
       "nothingToPlan": "Henüz planlanacak bir şey yok. Önce planlama listesini (Excel) içe aktarın.",
       "importCta": "Planlama listesini içe aktar",
-      "examNoWeeks": "Bu dönemde sınav haftası yok. Ayarlar → Dönemler'den belirleyin.",
-      "pickWeeks": "En az bir hafta seçin."
+      "examNoWeeks": "Bu dönemde sınav haftası yok.",
+      "pickWeeks": "En az bir hafta seçin.",
+      "examWeeksLink": "Kurulum › Takvim › Ders haftaları sayfasında bir haftayı Sınav olarak belirleyin.",
+      "noSheet": "Yüklenen panoda bu haftanın sayfası yok"
     },
     "classes": {
       "helper": "Her satır, planlama listenizdeki bir dersin haftalık bir oturumudur.",
@@ -998,6 +1000,8 @@
       "timeLimit": "Süre sınırı (saniye)",
       "started": "Çalıştırma #{id} başladı",
       "startFailed": "Çalıştırma başlatılamadı: {reason}",
+      "noExams": "Planlanacak sınav yok.",
+      "noClasses": "Planlanacak ders yok.",
       "viewRun": "Çalıştırmayı gör",
       "title": "Çalıştırma #{id}",
       "phaseQueued": "Çözücü bekleniyor…",
