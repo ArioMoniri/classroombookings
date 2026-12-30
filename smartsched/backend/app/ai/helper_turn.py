@@ -341,6 +341,7 @@ async def _ai_turn(
     from app.ai.helper import cards, guard, tooluse
     from app.ai.helper.actions import registry as reg
     from app.ai.pipeline import AIGuardError
+    from app.core.db import pause
 
     try:
         if client is None:
@@ -378,6 +379,7 @@ async def _ai_turn(
         for _ in range(max(1, rounds)):
             tools = reg.tools_for(access, candidates, enabled, allow_writes=allow_writes, limit=MAX_TOOLS)[:MAX_TOOLS]
             result.tools_offered.append([t["name"] for t in tools])
+            await pause(session)  # no pooled connection while the model answers
             try:
                 message = await client.complete(
                     system=SYSTEM_PROMPT,

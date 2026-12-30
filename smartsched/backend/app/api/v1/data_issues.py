@@ -12,7 +12,7 @@ from app.api.deps import DB, Planner, Viewer
 from app.models import ScheduleRun
 from app.schemas.runs import BoardLinkIn, BoardLinksOut, DataIssuesOut
 from app.services import board_links
-from app.services.data_issues import build_data_issues, to_xlsx
+from app.services.data_issues import data_issues_report, to_xlsx
 
 router = APIRouter(prefix="/runs", tags=["runs"])
 
@@ -29,7 +29,7 @@ async def run_data_issues(
     run = await db.get(ScheduleRun, run_id)
     if run is None:
         raise HTTPException(404, "run not found")
-    report = await build_data_issues(db, run)
+    report = await data_issues_report(db, run.id)
     if format == "xlsx":
         return Response(
             to_xlsx(report),
