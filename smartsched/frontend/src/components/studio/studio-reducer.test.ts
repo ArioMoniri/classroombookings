@@ -293,10 +293,13 @@ describe("deriveSummary (the 'What will happen' reducer)", () => {
 });
 
 describe("estimateWords", () => {
-  const t = (k: string, v?: Record<string, number>) => (k === "under" ? "under a minute" : k === "aboutOne" ? "about a minute" : k === "about" ? `about ${v?.n} minutes` : `(at most ${v?.n})`);
+  const t = (k: string, v?: Record<string, number>) => (k === "none" ? "no history" : k === "under" ? "under a minute" : k === "aboutOne" ? "about a minute" : k === "about" ? `about ${v?.n} minutes` : `(at most ${v?.n})`);
   it("rounds to plain words", () => {
     expect(estimateWords({ low: 10, high: 40 }, t)).toBe("under a minute");
     expect(estimateWords({ low: 60, high: 200 }, t)).toBe("about 2 minutes (at most 3)");
     expect(estimateWords({ low: 50, high: 70 }, t)).toBe("about a minute");
+  });
+  it("says when there is no history to take a time from", () => {
+    expect(estimateWords({ low: null, high: null }, t)).toBe("no history");
   });
 });

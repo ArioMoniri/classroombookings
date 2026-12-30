@@ -70,9 +70,9 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [ ] Frontend: room photo upload (`POST /rooms/{id}/photo`), lightbox, capacity-range filter histogram
 - [x] Frontend: settings/terms editor, user deactivate/reset-password, dirty-state guard, audit history (checked in code 2026-12-25: `smartsched/frontend/src/components/admin/term-weeks-editor.tsx:1`)
 - [x] Solver: two-stage room-domain restriction (K nearest-capacity rooms first, full domains on fallback) to cut time-to-optimal on 1 300-event runs (done 2026-12-30, PR #178: 12 nearest rooms first, all rooms after)
-- [ ] Solver: soft "split exam rooms in the same building / adjacent" term and invigilator-count cumulative for multi-room exams (2026-12-30, PR #178: `split_rooms_near` done, soft, on by default; the invigilator limit is left)
+- [x] Solver: soft "split exam rooms in the same building / adjacent" term and invigilator-count cumulative for multi-room exams (2026-12-30, PR #178: `split_rooms_near` done, soft, on by default; the invigilator limit is left) (done 2026-12-30, PR #182)
 - [x] Solver: enumerate several MUSes / smallest MUS (QuickXplain) so the planner sees alternative fixes, not just one conflict set (done 2026-12-26, PR #164)
-- [ ] Solver: benchmark on the real Bahar/Final fixtures through the importers once `services.solver_bridge` builds SolverInput from the DB (≥ 95 % definitive-room reproduction regression)
+- [x] Solver: benchmark on the real Bahar/Final fixtures through the importers once `services.solver_bridge` builds SolverInput from the DB (≥ 95 % definitive-room reproduction regression) (done 2026-12-30, PR #182)
 - [x] Solver: week-level room changes inside one event (an event may switch rooms mid-term) — today one room per event for all its weeks; split events by week pattern upstream (checked in code 2026-12-25: `smartsched/backend/app/solver/weeksplit.py:164`)
 - [x] Solver: `stub.py` (backend fallback) has one line > 120 chars; drop the stub once the API uses `cpsat` by default (replaced by another design 2026-12-25: `smartsched/backend/app/services/solver_bridge.py:46`)
 
@@ -96,12 +96,12 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [x] Backend (integration): `solver_bridge.run_schedule` should call `app.services.studio.build_solver_input_for_run` so child runs (chat apply, diagnosis apply) of studio runs keep the draft's exclusions / pins / built-in switches; optionally `POST /runs {draft_id}` delegating to `studio.generate` (checked in code 2026-12-25: `smartsched/backend/app/services/solver_bridge.py:2304`)
 - [x] Backend: `POST /studio/constraints/preview`, `POST /studio/constraints/copy`, `/presets` CRUD + apply (studio paths; `/constraints/*` is owned by the integration router)
 - [x] Backend: `GET /terms/{id}/studio/classes` (filters faculty/program/year/day/building/mode/status/changed/included/pinned/rule/q), `PUT /studio/meetings/bulk` (enrolment + mode on the section), imported snapshot (lazy, fingerprinted) + `POST /studio/meetings/{id}/revert`
-- [ ] Backend: importers could write the imported snapshot at import time (today it is captured lazily before the first studio edit; edits made elsewhere before that count as imported); exam-request edits/snapshots in the studio class list
+- [x] Backend: importers could write the imported snapshot at import time (today it is captured lazily before the first studio edit; edits made elsewhere before that count as imported); exam-request edits/snapshots in the studio class list (done 2026-12-30, PR #182)
 - [x] Backend: constraint source `UPLOAD` / `BUILTIN` + `constraints.source_ref` column (alembic 0002_studio); `POST /terms/{id}/studio/proposals/accept` stores upload refs there; full catalogue + 14 templates + 2/5/8 weight scale in `GET /studio/meta`
 - [x] Backend (integration): add `source_ref` to `ConstraintOut`; `GET /constraints/kinds` -> `catalog_dict()`; `accept_proposals` (app/ai) could write `source_ref` directly instead of `params._source_ref` (checked in code 2026-12-25: `smartsched/backend/app/schemas/runs.py:213`)
 - [x] Backend: disabling `no_cohort_overlap` per draft is honoured by CP-SAT only (keys sentinel); the greedy stub still checks cohort keys (replaced by another design 2026-12-25: `smartsched/backend/app/services/solver_bridge.py:46`)
 - [x] AI: mount `/terms/{id}/elicit` + `/elicit/accept`; preference-file extraction with per-row `source_ref`; plain-language pre-check text (checked in code 2026-12-25: `smartsched/backend/app/api/v1/chat.py:279`)
-- [ ] Solver: confirm Low/Normal/High = 2/5/8 weight scale; pre-check run-time estimate; `room_reserved_for` kind (2026-12-30, PR #178: `room_reserved_for` done)
+- [x] Solver: confirm Low/Normal/High = 2/5/8 weight scale; pre-check run-time estimate; `room_reserved_for` kind (2026-12-30, PR #178: `room_reserved_for` done) (done 2026-12-30, PR #182)
 - [x] Frontend: `components/studio/*` (rule card, slot chip, source chip, readiness meter, review tray, upload review, step rail); replace generate-view; switch the propose mock to `/terms/{id}/elicit` (checked in code 2026-12-25: `smartsched/frontend/src/components/studio/rule-card.tsx:1`)
 
 ### Phase 5 deploy/devops backlog (devops-engineer, 2026-10-08)
@@ -447,7 +447,7 @@ Wave 1, structured intake (after 04), done 2026-10-15 by the intake agent (no AI
   - [x] I4 commit dry-run diff (`council/dryrun.py`): same writer, flush-only session, rolled back; counts == the real commit's; keep/take conflicts vs studio snapshots; real commits hold the term write lock (TR/EN 409)
   - [x] I5 schedule map -> baseline IMPORT run (`council/baseline.py`): Güz board + list -> one IMPORT run, a week-1 child solve (workers=1) keeps >= 95 % slots / >= 90 % rooms, re-upload in a new job changes 0 rows; D14 natural keys in the general writer
   - [x] Intake memory (owner request): `council/memory.py` on `learned_observations` (subject_type `intake`), covered by the learning resets
-  - [ ] I6 source_ref provenance (records carry file/sheet/row; no source_ref columns yet: needs a migration on the current head)
+  - [x] I6 source_ref provenance (records carry file/sheet/row; no source_ref columns yet: needs a migration on the current head) (done 2026-12-30, PR #182)
   - [x] I7 room-master import UI + diff panel (frontend; the dry-run API is ready) (checked in code 2026-12-25: `smartsched/frontend/src/components/import/room-master-import.tsx:47`)
 Wave 2, AI-assisted intake (council side by the intake agent 2026-10-15; everything model-bound stays behind `ai_allowed` intake/vision, off by default with the KVKK sign-off):
   - [x] A1 AI intake/vision switches (default off) + KVKK sign-off (AI agent: `app/ai/policy.py`; the council asks `ai_allowed`) (checked in code 2026-12-25: `smartsched/backend/app/ai/policy.py:3`)
@@ -574,7 +574,7 @@ New Phase 19 tickets proposed by the persona (report §5):
 - [ ] `.xls` / `.ods` / `.pptx` / `.html` readers (today refused with a "save as" hint)
 - [ ] Day-level calendar (holidays inside a week): calendar records are reported, only full-week holidays could map to `weeks.kind`
 - [x] Course entries of a *general-path* timetable board are reported as observed, not imported: link them to meeting requests as an imported snapshot run (the fast path's `import_weekly_grid` already does this for the university board) (checked in code 2026-12-25: `smartsched/backend/app/council/commit.py:662`)
-- [ ] Accepted reconciler merges are applied to general-path files only; the fast-path importers keep their own normalisation
+- [x] Accepted reconciler merges are applied to general-path files only; the fast-path importers keep their own normalisation (done 2026-12-30, PR #182)
 - [ ] Model vote for the reconciler's ambiguous name clusters and for the planner's term groups (deterministic today)
 - [x] Solver: read `terms.periods_json` for `periods_per_day` when an institution's grid is not the 18-period default (the council stores the grid; the bridge still assumes 18) (replaced by another design 2026-12-25: `smartsched/backend/app/services/period_grid.py:4`)
 - [ ] Ruflo runtime adapter for the council if Ruflo ships an embeddable runtime with safe permission defaults (docs/universal/RESEARCH-2026.md §1.6); today Ruflo is a dev harness only
@@ -799,9 +799,9 @@ Open:
 - Fixed: the real xlsx lists were refused (413) because of 16,375 formatting-only columns; the column cap is now exempt from the full-load check.
 - The intake rows are excluded from the learning priors (one-line filter in learning.recompute_priors, applied by the orchestrator; 15 tests pass).
 - Decision (orchestrator, consistent with "never auto-apply"): a hard rule proposed by the model is written only if the reviewer explicitly sets hardness=hard; a plain accept keeps it soft.
-- [ ] I6 source_ref columns (migration on the current head) + inspector display
+- [x] I6 source_ref columns (migration on the current head) + inspector display (done 2026-12-30, PR #182)
 - [x] Onboarding frontend for rows/decisions, dry-run diff, rerun_queued, remembered items, viewer content=false → design-system agent (owns onboarding) (checked in code 2026-12-25: `smartsched/frontend/src/components/onboarding/rows-panel.tsx:1`)
-- [ ] Weekly boards in csv/ods/xls lose fill colours and comments (document as a limitation)
+- [x] Weekly boards in csv/ods/xls lose fill colours and comments (document as a limitation) (done 2026-12-30, PR #182)
 - [ ] Optionally share importers/detect.py with council shape detection
 
 ### Approval-first bookings + user channels + credential-free login (owner request 2026-10-15 22:15)
@@ -1857,7 +1857,7 @@ The flow scripts are in `docs/testing/flows/`: F-01 to F-13, plus MOBILE.md and 
 - For the approval UI agent:
   - [x] a TR/EN label for `bookings.skip_approval` ("Onaysız doğrudan rezervasyon" / "Book directly without approval")
   - [x] read `group=` from approver links and `data.request_ids`, so one click opens the whole submission
-- [ ] Optional: add `app/cli.py` to the `make type` path list.
+- [x] Optional: add `app/cli.py` to the `make type` path list. (done 2026-12-30, PR #182)
 
 ### Approval-first UI finished (2026-10-16)
 
@@ -3749,7 +3749,7 @@ Ledger `helper-ux-2026-10-17`. Owner: keep every feature, but people used to cla
   done (audit m11: components/helper/sheet-drag.ts useHelperSheetDrag — a 96 × 44 px labelled handle ("Kapat (aşağı sürükleyin)" / "Close (drag down)", helper.handle; Button bare, tabindex −1, touch-none) drags the phone sheet 1:1 through a motion value that is the sheet's y; release past 30 % or a flick > 0.5 px/ms (ui/sheet shouldDismissSheet) closes, focus back to the opener; otherwise springs.sheet snap-back with the release velocity; a tap / SR activation closes like ✕, a drag's trailing click is ignored; will-change only during the gesture. Exits via AnimatePresence custom + helperSheetExit: ✕/Esc dur.base ease.in, drag dur.fast ease.out, desktop dur.fast ease.in (all ≤ 200 ms, < the ≈ 270 ms enter), reduced motion instant (drag 1:1 kept, no spring). Fixed a race: the open-focus rAF no longer pulls focus back while the sheet exits. helper-sheet.tsx, messages tr/en helper.handle; sheet-drag.test.tsx 17; helper + shell + ui sheet vitest 32 files 252 tests, tsc 0, eslint, check-design passed; motion.md §3.21 + helper.md §7 row; e2e/motion-audit.spec.ts "motion audit: helper drag on phones (HX-19)" written, not run (resource rule); hx-19-2026-10-18)
 - [x] HB-21 · backend · threads-only delete (keep notes) and faculty usage as a share of the allowance — with HB-D
   done (DELETE /helper/threads: own threads + messages, notes kept, audited helper.threads_deleted, DECISIONS row event; GET /ai/faculty/usage faculty.share_of_allowance + by_department[].share_of_allowance 0..1, max of token/cost share, null without an allowance; memory.delete_threads, ai_faculty.share_of_allowance; tests/helper/test_hb_21_threads.py 1, tests/ai/test_hb_21_share.py 1; no migration; API.md "HB-D" §4–5; hb-d-2026-10-18)
-- [ ] HB-22 · backend · helper guard: short questions (≤ 3 words) need ≥ 2 known index words or a scheduling word, so "football match" doesn't pass on one shared word; decide whether a bare clock time ("20:00") alone is a scheduling signal — from HB-F 2026-10-18
+- [x] HB-22 · backend · helper guard: short questions (≤ 3 words) need ≥ 2 known index words or a scheduling word, so "football match" doesn't pass on one shared word; decide whether a bare clock time ("20:00") alone is a scheduling signal — from HB-F 2026-10-18 (done 2026-12-30, PR #182)
 - [x] HB-D · ai-engineer · no migration · HX asks: "Bunu hatırla" confirm card, `context` on POST /helper/turn, GET /helper/actions/recent
   done (remember.py: "bunu hatırla: …" → confirm card remember_note, 0 model calls, saved only by POST /actions/confirm (user_button) after the switches, ai_personal consent, length/count/name rules and the note injection guard (guard.check_note), audited helper.action.remember_note (no text), undo via /actions/undo; page_context.py: route checked against features.yaml + visible(), entity read-checked (room/booking/approval_request), one spotlighted page_context block, no permission effect; recent.py + GET /helper/actions/recent?limit=1..20: own invocation rows, TR/EN labels, undoable + undo_token; card schema unchanged; tests/helper/test_hb_d_asks.py 6 + 1 live smoke (skipped without ANTHROPIC_API_KEY); open: e2e on a stack (resource rule); hb-d-2026-10-18)
 - [x] HB-F · ai-engineer · no migration · Re-bench bugs A–E (docs/testing/hb-17-local-bench-2026-10-18.md, "Re-bench after HB-E")

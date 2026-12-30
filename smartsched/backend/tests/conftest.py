@@ -210,6 +210,8 @@ SLOW_TESTS = frozenset(
         "tests/test_planner_level_real.py::test_bahar_week3_is_valid_at_planner_level",
         "tests/test_planner_level_real.py::test_bahar_week3_is_deterministic",
         "tests/test_planner_level_real.py::test_final_is_valid_at_planner_level",
+        "tests/test_planner_level_real.py::test_the_planners_rooms_are_reproduced[bahar_w3]",
+        "tests/test_planner_level_real.py::test_the_planners_rooms_are_reproduced[final]",
         "tests/test_planner_level_real.py::test_fix_button_cases_leave_planner_valid_runs",
         "tests/test_planner_level_real.py::test_bahar_term_is_valid_at_planner_level",
     }

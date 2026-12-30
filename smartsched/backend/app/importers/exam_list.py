@@ -17,7 +17,7 @@ from app.importers import normalize as n
 from app.importers.adopt import is_hand_made, seed_snapshot
 from app.importers.catalog import Catalog
 from app.importers.exam_identity import ExamKeys, facts, match_exams, needs_new_key, rekey_file_rules
-from app.importers.identity import TIME_SHADOW, plain
+from app.importers.identity import TIME_SHADOW, plain, source_ref
 from app.importers.planning_list import _META, _merge, _program_key, conflict_outcome
 from app.importers.preference_rules import TextCell, sync_text_preferences
 from app.importers.report import ImportReport
@@ -323,6 +323,7 @@ async def import_exam_list(
             source_row=r.raw,
             source_key=key,
             source_row_index=r.row,
+            source_ref=source_ref(report.filename, parsed.sheet_name, r.row),
             archived=False,
         )
         if ex is None:
@@ -348,7 +349,10 @@ async def import_exam_list(
                 to_snapshot.append((ex, fields))
             else:
                 changed = _merge(ex, fields, snap, take, conflicts, ctx, choices)
-                snap.values = {**_snapshot_values(fields), **(snap.values or {})}  # partial (AI / precheck) rows grow
+                snap.values = {
+                    **exam_snapshot_values(fields),
+                    **(snap.values or {}),
+                }  # partial (AI / precheck) rows grow
             if changed:
                 report.updated["exam_requests"] += 1
             else:
@@ -365,7 +369,7 @@ async def import_exam_list(
                 snap.values = {**(snap.values or {}), "archived": True}
     await session.flush()
     for ex, values in to_snapshot:
-        session.add(ImportedSnapshot(entity="exam", entity_id=ex.id, values=_snapshot_values(values)))
+        session.add(ImportedSnapshot(entity="exam", entity_id=ex.id, values=exam_snapshot_values(values)))
     for c in conflicts:  # a field edited without a recorded old value has no previous import value to show
         if c.get("previous_import") == _UNKNOWN:
             c["previous_import"] = None
@@ -422,7 +426,7 @@ async def import_exam_list(
 _SNAPSHOT_SKIP = frozenset({*_META, "term_id"})
 
 
-def _snapshot_values(fields: dict[str, Any]) -> dict[str, Any]:
+def exam_snapshot_values(fields: dict[str, Any]) -> dict[str, Any]:
     """The imported content of one exam row as ``imported_snapshots.values`` (times under ``_start_time`` /
     ``_end_time``, as the planning list keeps them)."""
     return {TIME_SHADOW.get(k, k): plain(v) for k, v in fields.items() if k not in _SNAPSHOT_SKIP}
@@ -541,7 +545,7 @@ def _rebuild_snapshot(
     """The import values of a row imported before RF-06: a field an admin edited (``evidence``) has its imported
     value from the audit log; every other field its current value (nothing says it was edited). Values already
     stored (a partial AI / precheck snapshot) win. The merge then keeps the edits and reports conflicts."""
-    file_keys = _snapshot_values(fields).keys()
+    file_keys = exam_snapshot_values(fields).keys()
     edited = {k: v for k, v in evidence.items() if k in file_keys}
     if not edited:  # only columns the file does not carry were edited: the file applies, as before
         return snap

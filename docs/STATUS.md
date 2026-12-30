@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `2b3bf31` (committed 2026-12-30 07:23 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `104abb4` (committed 2026-12-30 07:25 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -267,15 +267,15 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 
 <!-- AUTO:roadmap -->
 
-[`docs/ROADMAP.md`](ROADMAP.md): **731 ticked · 160 open** checkboxes in 105 sections (66 with open items).
+[`docs/ROADMAP.md`](ROADMAP.md): **741 ticked · 150 open** checkboxes in 105 sections (63 with open items).
 
 <details><summary>Per section</summary>
 
 | Section | Ticked | Open |
 |---|---:|---:|
-| Backlog / nice-to-have (reviewers add here) | 17 | 6 |
+| Backlog / nice-to-have (reviewers add here) | 19 | 4 |
 | Backend Phase 1 backlog (backend-engineer, 2026-10-07) | 7 | 3 |
-| Phase 8 Generator Studio backlog (from docs/design/generator-studio.md, 2026-10-08) | 10 | 2 |
+| Phase 8 Generator Studio backlog (from docs/design/generator-studio.md, 2026-10-08) | 12 | 0 |
 | Phase 5 deploy/devops backlog (devops-engineer, 2026-10-08) | 8 | 3 |
 | Phase 3 AI layer backlog (ai-engineer, 2026-10-08) | 10 | 1 |
 | Phase 6 integration backlog (integration-engineer, 2026-10-08) | 9 | 0 |
@@ -297,12 +297,12 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Review follow-ups (docs/review/2026-10-08-backend-ai-studio-review.md + planner… | 10 | 2 |
 | No-placeholder audit follow-ups (docs/review/2026-10-08-no-placeholder-audit.md… | 1 | 2 |
 | Phase 18 part 1 — done 2026-10-08 (backend-engineer, CRBS superset gate) | 8 | 2 |
-| Phase 19 tickets (from docs/review/2026-10-15-phase19-engineering.md §5; full acceptance… | 23 | 1 |
+| Phase 19 tickets (from docs/review/2026-10-15-phase19-engineering.md §5; full acceptance… | 24 | 0 |
 | Motion audit tickets (docs/review/2026-10-15-motion-audit.md; 35 findings, 0 blocker /… | 6 | 3 |
 | Persona test loop (user request 2026-10-15: "user, academician and admin subagents test… | 6 | 2 |
 | Persona test: staff user (docs/testing/2026-10-15-persona-user.md: 0 blocker / 7 major /… | 9 | 0 |
 | Persona test: academician (docs/testing/2026-10-15-persona-academician.md: 0 blocker /… | 14 | 1 |
-| Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal… | 3 | 6 |
+| Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal… | 4 | 5 |
 | Universal merge landed (2026-10-15, d714c5b; both branches at 102eda5) | 2 | 0 |
 | Persona test: admin/coordinator (docs/testing/2026-10-15-persona-admin.md on snapshot… | 24 | 1 |
 | AI backlog finished (2026-10-15) | 2 | 1 |
@@ -312,7 +312,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Security-fix agent finished (71d9f1b + checkpoints) | 5 | 0 |
 | Moderation backend finished (M1–M3, 0024_moderation_indexes; ledger 00eebaf) | 5 | 0 |
 | Backend agent finished (parity PASS 179 / GAP 13 / FAIL 0; full suite green on re-run… | 6 | 1 |
-| Intake agent finished (I1–I5, council gaps, intake memory, commit lock, A2–A4; head… | 1 | 3 |
+| Intake agent finished (I1–I5, council gaps, intake memory, commit lock, A2–A4; head… | 3 | 1 |
 | Approval-first bookings + user channels + credential-free login (owner request… | 13 | 0 |
 | Standing flow loop: test → suggest → build → re-test (owner request 2026-10-15 22:20) | 2 | 0 |
 | Flow loop tickets — round 1 (suggester, 2026-10-16) | 52 | 1 |
@@ -324,7 +324,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Approval-first backend finished (0025_approval_first) | 2 | 0 |
 | Phase 19 UI finished (F1–F4; e2e/phase19.spec.ts 5/5 on the real backend) | 10 | 2 |
 | Flow scripts finished (2026-10-15): gaps to close before round 1 | 11 | 1 |
-| Approval and notification follow-ups finished (2026-10-16) | 5 | 1 |
+| Approval and notification follow-ups finished (2026-10-16) | 6 | 0 |
 | Approval-first UI finished (2026-10-16) | 1 | 0 |
 | Microsoft Entra ID sign-in backend finished (2026-10-16) | 0 | 4 |
 | Notification channels backend finished (2026-10-16) | 1 | 3 |
@@ -370,7 +370,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Charts & telemetry views (owner request 2026-10-17) | 12 | 0 |
 | Real-not-fake & admin editability (owner request 2026-10-17; audit… | 19 | 0 |
 | AI helper: backend, governance, local models (owner request 2026-10-17) | 17 | 3 |
-| AI helper: search, "where is it", generative actions (owner request 2026-10-17) — UX | 11 | 13 |
+| AI helper: search, "where is it", generative actions (owner request 2026-10-17) — UX | 12 | 12 |
 | Sign-in, 2FA and passkeys (owner request 2026-10-18) — UX | 12 | 0 |
 | Sign-in, 2FA and passkeys (owner request 2026-10-18) — backend | 18 | 0 |
 | Bugs seen while recording the launch video (2026-10-18) | 2 | 0 |

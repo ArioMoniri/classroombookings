@@ -243,6 +243,8 @@ class Index:
             phrases = [frozenset(_stems(t)) for t in (e.title.tr, e.title.en, *e.synonyms.tr, *e.synonyms.en)]
             self._docs.append(_Doc(e, tf, sum(tf.values()), [p for p in phrases if p]))
             df.update(set(tf))
+        parts = [[s for s in p if len(s) > 1] for d in self._docs for p in d.phrases]
+        self._names = frozenset(p[0] for p in parts if len(p) == 1)
         self._n = len(entries)
         self._avg = sum(d.length for d in self._docs) / max(self._n, 1)
         self._idf = {t: math.log(1 + (self._n - c + 0.5) / (c + 0.5)) for t, c in df.items()}
@@ -256,6 +258,11 @@ class Index:
         """Whether a (folded) word is in the index vocabulary, by its stem, its surface form or one typo away."""
         s = stem(word)
         return s in self._idf or word in self._idf or (len(s) >= 5 and bool(self._expand(s)))
+
+    def names(self, word: str) -> bool:
+        """Whether one word alone is the title or a synonym of an entry ("profil", "şifre"), not just a word of its
+        steps or of a longer phrase. One-letter parts are left out: "E-posta" is ``posta``."""
+        return stem(word) in self._names
 
     def _expand(self, term: str) -> list[tuple[str, float]]:
         """The index terms a query term stands for: itself, else close spellings and prefixes (typos, cut words)."""

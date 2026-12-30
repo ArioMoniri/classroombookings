@@ -38,6 +38,7 @@ from app.services import room_needs
 from app.services import settings_service as ss
 from app.services import studio as st
 from app.services.diagnosis_fixes import parse_option
+from app.services.run_estimate import run_estimate
 from app.solver import model as sm
 
 #: an exam is offered a split across this many rooms at most by the one-click fix; a larger exam is a planner's decision
@@ -812,7 +813,7 @@ async def run_precheck(session: AsyncSession, draft: StudioDraft) -> dict[str, A
     }
     params = dict(draft.params or {})
     limit = float(params.get("time_limit_s") or await ss.get_value(session, "solver_default_time_limit") or 60)
-    est = st.estimate_seconds(len(inp.events), len(inp.rooms), len(inp.weeks), limit)
+    est = await run_estimate(session, kind=draft.kind, horizon=draft.horizon, n_events=len(inp.events), limit_s=limit)
     n = counts["blocked_classes"]
     if readiness == "ready":
         summary = _t("Hazır: imkânsız bir şey bulunmadı.", "Ready: nothing impossible found.")

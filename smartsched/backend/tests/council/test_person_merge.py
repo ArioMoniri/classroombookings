@@ -226,3 +226,52 @@ async def test_a_renamed_instructor_in_a_reuploaded_planning_list_keeps_one_pers
             ).scalars()
         )
     assert sections <= now
+
+
+HEAD = (
+    "Fakülte;Bölüm/Program;Sınıf;Ders Kodu;Ders Adı;Şube;Öğrenci Sayısı;Dersin Günü;Başlangıç;Bitiş;"
+    "Derslik Talebi;Kesinleşen Derslik;1. Öğretim Elemanı"
+)
+
+
+async def test_two_spellings_in_one_planning_list_become_one_person_when_merged(client):
+    """L577: "same person" said about two spellings inside a file the planning-list importer reads itself."""
+    rows = [
+        f"Fen;Biyoloji;1;TST {100 + i};Ders {i};1;30;{day};09:00;10:40;Derslik;A 10{i};{who}"
+        for i, (day, who) in enumerate(
+            [("Pazartesi", "Zerdali Örnekoğlu"), ("Salı", "Zerdali Örnekoğlu"), ("Çarşamba", "Zerdali Örnekoglo")], 1
+        )
+    ]
+    h = await login(client)
+    job = await upload(client, h, ("liste.csv", "\n".join([HEAD, *rows]).encode()), ai="false")
+    assert job["files"][0]["route"] == "fast:planning-list", job["files"][0]
+    review = (await client.get(f"/api/v1/council/jobs/{job['id']}/review", headers=h)).json()["items"]
+    (it,) = [i for i in review if i["kind"] == "merge"]
+    r = await client.post(
+        f"/api/v1/council/jobs/{job['id']}/review",
+        headers=h,
+        json={"decisions": [{"id": it["id"], "action": "accept"}]},
+    )
+    assert r.status_code == 200, r.text
+    body = {"group": 0, "term": TERM, "allow_pending": True}
+    r = await client.post(f"/api/v1/council/jobs/{job['id']}/commit", headers=h, json=body)
+    assert r.status_code == 200, r.text
+    async with get_session_factory()() as s:
+        people = (await s.execute(select(Instructor.id).where(Instructor.full_name.like("Zerdali%")))).scalars().all()
+        links = (await s.execute(select(SectionInstructor.instructor_id))).scalars().all()
+    assert len(people) == 1 and links == people * 3
+
+
+async def test_a_merged_room_is_written_under_the_other_code_and_only_adds(client):
+    from app.importers.catalog import Catalog, merged_names
+    from app.importers.report import ImportReport
+    from app.models import Room
+
+    async with get_session_factory()() as s:
+        with merged_names(s, rooms={"LABX12": "LAB12"}, people={}):
+            cat = Catalog(s, ImportReport(kind="t"))
+            a = await cat.room("LAB12", capacity=40)
+            b = await cat.room("LABX12", capacity=99, exam_capacity=20, tags=["PC"])
+        assert a is b and (a.capacity, a.exam_capacity, a.tags) == (40, 20, ["PC"])
+        assert (await Catalog(s, ImportReport(kind="t")).room("LABX12", create=False)) is None  # only while open
+        assert (await s.execute(select(func.count()).select_from(Room).where(Room.code == "LABX12"))).scalar_one() == 0

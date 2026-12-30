@@ -38,6 +38,8 @@ DEFAULT_WEIGHTS: dict[str, int] = {
     "max_exams_per_day": 10,
     "day_window": 5,
     "evening_programs_in_buildings": 5,
+    # invigilators needed at one time beyond the known number, per period; the rule exists only with a known number
+    "invigilator_peak": 10,
     # AS-08: opt-in; a season profile sets it (0 = off, the rule is then not even in the model)
     "peak_smoothing": 0,
     # AS-19: on only when the solver chooses exam dates (0 = off, not in the model)

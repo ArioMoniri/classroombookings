@@ -20,7 +20,7 @@ from app.core import db as dbmod
 from app.models import Assignment, ExamRequest, ScheduleRun
 from app.services.planner_check import PlannerCheck, check_run
 from sqlalchemy import select
-from tools.validate_planner import INSTANCES, import_term
+from tools.validate_planner import INSTANCES, import_term, reproduction
 
 #: (term code) -> imported DB; (instance) -> (solved DB, run id); shared by the tests of this module
 _TERMS: dict[str, Path] = {}
@@ -160,6 +160,25 @@ async def test_final_is_valid_at_planner_level(workdir: Path) -> None:
     await dbmod.dispose_engine()
 
 
+async def _assert_reproduced(db: Path, run_id: int) -> None:
+    """At least 95 % of the requests the planning office gave a definitive room sit in exactly that room (set)."""
+    dbmod.configure_engine(f"sqlite+aiosqlite:///{db}")
+    async with dbmod.get_session_factory()() as s:
+        run = await s.get(ScheduleRun, run_id)
+        assert run is not None
+        got = await reproduction(s, run)
+    await dbmod.dispose_engine()
+    exact = got["planner_placed"] * got["repro_exact_pct"] / 100
+    assert got["planner_requests"] > 500 and exact >= 0.95 * got["planner_requests"], got
+
+
+@pytest.mark.parametrize("name", ["bahar_w3", "final"])
+async def test_the_planners_rooms_are_reproduced(workdir: Path, name: str) -> None:
+    """L75. Measured 2026-12-30 (4 workers, seed 0): Bahar week 3 661 / 667 = 99.1 %, Final 646 / 656 = 98.5 %; the
+    whole Bahar term (below) 97.3 %."""
+    await _assert_reproduced(*await _solved(workdir, name))
+
+
 async def test_fix_button_cases_leave_planner_valid_runs(workdir: Path) -> None:
     """B2 (the reviewer's fix cases T1-T4): apply the first four applicable move / release fixes of the
     Bahar week-3 run, each on its own copy, and solve the child run: every applied fix leaves a run that
@@ -222,3 +241,4 @@ async def test_bahar_term_is_valid_at_planner_level(workdir: Path) -> None:
     run, res = await _check(db, run_id)
     _assert_valid(run, res)
     await dbmod.dispose_engine()
+    await _assert_reproduced(db, run_id)

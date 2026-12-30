@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.council import memory, storage
 from app.council import text as tx
+from app.importers.normalize import canon_person_name
 from app.models import CouncilJob, Instructor, LearnedObservation, LearningReset, User
 from app.models.base import utcnow
 from app.services.events import publish_event
@@ -89,7 +90,13 @@ async def _job_info(session: AsyncSession, job: CouncilJob) -> dict[str, Any]:
 
 async def _live_people(session: AsyncSession) -> set[str]:
     """Folded names of the instructors as they are now (after masking or erasure, the old spellings are gone)."""
-    return {tx.fold(n) for n in (await session.execute(select(Instructor.full_name))).scalars() if n}
+    return {_bare(n) for n in (await session.execute(select(Instructor.full_name))).scalars() if n}
+
+
+def _bare(name: str) -> str:
+    """A person's name folded and without the title (a file writes "Dr. A. B.", the instructor row "A. B.")."""
+    person = canon_person_name(name)
+    return tx.fold(person.full_name if person is not None else name)
 
 
 def _col(attribute: str) -> int | None:
@@ -147,8 +154,7 @@ def describe(
         k_tr, k_en = MERGE_KIND.get(mkind, (mkind, mkind))
         m = (info or {}).get("merges", {}).get(r.subject_key) if content else None
         named = m is not None and (
-            mkind != "instructor"
-            or (people is not None and bool({tx.fold(m.get("a") or ""), tx.fold(m.get("b") or "")} & people))
+            mkind != "instructor" or (people is not None and any(_bare(m.get(k) or "") in people for k in ("a", "b")))
         )
         if m is not None and named:
             ctx.update(a=m["a"], b=m["b"])

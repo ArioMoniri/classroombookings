@@ -236,7 +236,8 @@ export type PrecheckItem = z.infer<typeof PrecheckItem>;
 export const Readiness = z.enum(["ready", "needs_look", "blocked"]);
 export type Readiness = z.infer<typeof Readiness>;
 
-export const Estimate = z.object({ low: z.number(), high: z.number(), words: Text2.optional() });
+/** from earlier finished runs like this one; null = too few of them */
+export const Estimate = z.object({ low: z.number().nullable(), high: z.number().nullable(), runs: z.number().optional(), words: Text2.optional() });
 export type Estimate = z.infer<typeof Estimate>;
 
 export const PrecheckGroup = z.object({
