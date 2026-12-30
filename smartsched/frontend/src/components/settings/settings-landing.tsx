@@ -39,6 +39,11 @@ export function markLanded(el: HTMLElement) {
   window.setTimeout(() => el.removeAttribute("data-landed"), MARK_MS);
 }
 
+/** On the page with a size: a card whose section is still empty (or behind SettleGate) cannot be scrolled to. */
+function shown(el: HTMLElement): boolean {
+  return !el.closest("[hidden]") && getComputedStyle(el).display !== "none" && el.getBoundingClientRect().height > 0;
+}
+
 /** Scrolls to, focuses and marks `#id` as soon as it is shown. Returns the function that stops it. */
 export function landOn(id: string): () => void {
   const began = Date.now();
@@ -55,7 +60,7 @@ export function landOn(id: string): () => void {
   const tick = () => {
     const now = Date.now();
     const found = document.getElementById(id);
-    if (!found || found.closest("[hidden]")) {
+    if (!found || !shown(found)) {
       if (now - began > APPEAR_MS) stop();
       return;
     }

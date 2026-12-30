@@ -34,14 +34,20 @@ describe("which card an address names", () => {
 
 describe("landing on the card", () => {
   const scroll = vi.fn();
+  let top = 60;
+  let height = 100;
   beforeEach(() => {
     vi.useFakeTimers();
     scroll.mockClear();
     Element.prototype.scrollIntoView = scroll;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ top, height }) as DOMRect);
+    top = 60;
+    height = 100;
     document.body.innerHTML = '<h2 id="title" tabindex="-1">Google Takvim</h2><div id="gate" hidden><div id="public-schedule">Herkese açık</div></div>';
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     document.body.innerHTML = "";
   });
   const el = () => document.getElementById("public-schedule")!;
@@ -52,6 +58,10 @@ describe("landing on the card", () => {
     pass(500);
     expect(scroll).not.toHaveBeenCalled();
     document.getElementById("gate")!.hidden = false;
+    height = 0; // its section is there, its settings are not
+    pass(200);
+    expect(scroll).not.toHaveBeenCalled();
+    height = 100;
     pass(200);
     expect(scroll).toHaveBeenCalledTimes(1);
     expect(el()).toHaveFocus();
@@ -75,8 +85,6 @@ describe("landing on the card", () => {
   it("follows the card when something above it grows, and opens a folded card", () => {
     document.body.innerHTML = '<details id="import"><summary>Gelişmiş</summary></details>';
     const card = document.getElementById("import") as HTMLDetailsElement;
-    let top = 60;
-    card.getBoundingClientRect = () => ({ top }) as DOMRect;
     landOn("import");
     expect(card.open).toBe(true);
     top = 400;

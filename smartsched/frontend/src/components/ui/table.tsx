@@ -74,7 +74,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
  * surface sets `[--table-surface:…]`.
  */
 const PIN_END =
-  "sticky right-0 z-[2] bg-(--table-surface,var(--mat-regular-solid)) before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-4 before:bg-linear-to-l before:from-(--table-surface,var(--mat-regular-solid)) before:to-transparent"
+  "sticky right-0 z-[2] bg-(--table-surface,var(--mat-regular-solid)) before:pointer-events-none before:absolute before:top-0 before:bottom-px before:right-full before:w-4 before:bg-linear-to-l before:from-(--table-surface,var(--mat-regular-solid)) before:to-transparent"
 
 function TableHead({ pin, className, ...props }: React.ComponentProps<"th"> & { pin?: "end" }) {
   return (
