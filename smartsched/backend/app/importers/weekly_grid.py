@@ -24,6 +24,7 @@ from app.importers.report import ImportReport
 from app.importers.settings import importer_settings
 from app.models import Assignment, Block, ScheduleRun, Week
 from app.services.assignment_links import relink_assignments
+from app.services.planner_check import store_check
 from app.services.week_snapshots import remember_imported_week
 
 
@@ -651,6 +652,9 @@ async def import_weekly_grid(
     for code in sorted({c for e in parsed.entries if e.cell.kind == "COURSE" for c in e.cell.codes}):
         await cat.course(code)
     await cat.finalize_rooms(lecture_side=not exam_workbook)
+    await session.flush()
+    for run in runs.values():
+        await store_check(session, run)
     report.extra.update(
         missing_weeks=missing_weeks,
         carried_forward_weeks=carried,

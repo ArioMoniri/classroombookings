@@ -14,7 +14,8 @@ from datetime import date
 
 import openpyxl
 from app.core.db import get_session_factory
-from app.models import Term, Week
+from app.importers.weekly_grid import import_weekly_grid
+from app.models import ScheduleRun, Term, Week
 from app.models.seasons import SeasonSegment
 from app.services import seasons
 from app.workers import queue as qmod
@@ -225,3 +226,21 @@ async def test_as_18_council_commit_survives_an_after_import_error(client, tmp_p
     assert r.json()["term_code"] == "2026-GUZ"
     assert await _segments("2026-GUZ") == []
     assert any("after_import" in rec.getMessage() for rec in caplog.records)
+
+
+async def test_a_plan_that_comes_from_a_file_carries_its_planner_check(client, tmp_path):
+    """ROADMAP Phase 19 "still open": every run with a timetable says in ``stats.planner_check`` how it stands against
+    the rules, also one no solver wrote (council baseline, weekly grid import)."""
+    h = await login(client)
+    path = _guz_grid_with_vize(tmp_path)
+    r = await _council_commit(client, h, path, "2026-GUZ")
+    assert r.status_code == 200, r.text
+    async with get_session_factory()() as s:
+        await import_weekly_grid(s, path, "2027-GUZ", year=2026)
+    async with get_session_factory()() as s:
+        runs = list((await s.execute(select(ScheduleRun))).scalars())
+        assert {(x.params or {}).get("source") for x in runs} == {"COUNCIL_BASELINE", "GRID_IMPORT"}
+        for run in runs:
+            check = (run.stats or {}).get("planner_check")
+            assert check and check["run_id"] == run.id and check["violations"] == 0, (run.label, check)
+            assert run.hard_score == 100  # an import is not judged by the score, only described

@@ -68,7 +68,7 @@ export function IconPicker({ value, onChange, id }: { value: string | null | und
         role="radio"
         aria-checked={!value}
         onClick={() => onChange(null)}
-        className={cn("h-(--control-h-md) rounded-md px-2 type-footnote", !value ? "bg-tint-soft text-tint-text" : "bg-fill-2 text-label-2 hover:bg-fill-1")}
+        className={cn("h-(--control-h-md) min-w-(--control-h-md) rounded-md px-2 type-footnote", !value ? "bg-tint-soft text-tint-text" : "bg-fill-2 text-label-2 hover:bg-fill-1")}
       >
         {t("crbs.common.none")}
       </BareButton>

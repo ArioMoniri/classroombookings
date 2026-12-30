@@ -159,8 +159,11 @@ function DemandBlock({ termId }: { termId: number }) {
   );
 }
 
-export function shortfallText(c: ShortfallCell, days: readonly string[], t: (k: "adaptive.shortfall.row" | "adaptive.shortfall.all", v?: Record<string, string | number>) => string): string {
-  return t("adaptive.shortfall.row", { day: days[c.day - 1] ?? String(c.day), period: c.period, group: c.group === "*" ? t("adaptive.shortfall.all") : c.group, demand: c.demand, supply: c.supply, short: c.shortfall });
+export function shortfallText(c: ShortfallCell, days: readonly string[], t: (k: "adaptive.shortfall.row" | "adaptive.shortfall.rowSeats" | "adaptive.shortfall.all", v?: Record<string, string | number>) => string): string {
+  const at = { day: days[c.day - 1] ?? String(c.day), period: c.period, group: c.group === "*" ? t("adaptive.shortfall.all") : c.group, short: c.shortfall };
+  // the numbers of the size that runs short: "42 requests, 56 rooms (2 short)" over all sizes contradicted itself
+  if (c.threshold_seats && c.demand_at_threshold != null && c.supply_at_threshold != null) return t("adaptive.shortfall.rowSeats", { ...at, seats: c.threshold_seats, demand: c.demand_at_threshold, supply: c.supply_at_threshold });
+  return t("adaptive.shortfall.row", { ...at, demand: c.demand, supply: c.supply });
 }
 
 function ShortfallBlock({ termId }: { termId: number }) {

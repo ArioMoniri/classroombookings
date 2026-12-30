@@ -945,6 +945,12 @@ async def check_run(
     return check(await load(session, run, assignments, meetings))
 
 
+async def store_check(session: AsyncSession, run: ScheduleRun) -> None:
+    """``stats.planner_check`` of a run an importer has just written (a solved run gets it in ``solver_bridge``, an
+    edited one in the runs API). It describes the plan; the run keeps its own scores."""
+    run.stats = {**(run.stats or {}), "planner_check": (await check_run(session, run)).summary()}
+
+
 __all__ = [
     "CAUSES",
     "CheckData",
@@ -955,4 +961,5 @@ __all__ = [
     "check",
     "check_run",
     "load",
+    "store_check",
 ]

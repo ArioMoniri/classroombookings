@@ -965,11 +965,11 @@ async def finish_authorization(
     if user is None or not user.is_active or not verifier:
         return fail("state")
     conn = await get_connection(session, user_id, provider.name)
+    connected_subject = conn.account_subject if conn is not None else None
+    legacy = None
     if conn is not None and export_scopes and not conn.owned_calendar:
-        # a legacy connection reconnected with fewer permissions: its pushed events go with the old grant first
-        await disconnect(session, conn)
-        await session.commit()
-        conn = None
+        # a legacy connection reconnected with fewer permissions: it stays as it is until the new grant works
+        legacy, conn = conn, None
     is_new = conn is None
     if conn is None:
         conn = CalendarConnection(user_id=user_id, provider=provider.name)
@@ -986,7 +986,9 @@ async def finish_authorization(
             # CAL-07: not the person's institution account -- nothing is stored, the grant is given back
             await session.rollback()
             grant = tokens.refresh_token or tokens.access_token
-            if provider.can_revoke and grant:
+            # the providers know one grant per account: revoking would also end the connection that is in use
+            in_use = connected_subject is not None and connected_subject == info.subject
+            if provider.can_revoke and grant and not in_use:
                 try:
                     await provider.revoke(client, grant)
                 except (ProviderError, httpx.HTTPError):
@@ -1004,6 +1006,8 @@ async def finish_authorization(
             return _panel(base, path, calendar="error", provider=provider.name, reason="account_not_verified",
                           domain=verdict.domain or "")  # fmt: skip
     subject, email = info.subject, info.email
+    if legacy is not None:
+        await disconnect(session, legacy)  # its pushed events go in the background, in this transaction's job
     if not is_new and conn.account_subject and subject and conn.account_subject != subject:
         # another account: the old links point into a calendar we can no longer reach
         await session.execute(delete(CalendarEventLink).where(CalendarEventLink.connection_id == conn.id))
@@ -1138,6 +1142,7 @@ async def _disconnect(
             access_token_enc=conn.access_token_enc,
             refresh_token_enc=conn.refresh_token_enc,
             token_expires_at=conn.token_expires_at,
+            account_subject=conn.account_subject,
         ),
         owned,
         list(targets),
@@ -1258,6 +1263,7 @@ class _Cleanup:
                     "access": self.ghost.access_token_enc,
                     "refresh": self.ghost.refresh_token_enc,
                     "expires": at.isoformat() if at else None,
+                    "subject": self.ghost.account_subject,
                     "owned": self.owned,
                     "items": self.items,
                 }
@@ -1273,6 +1279,7 @@ class _Cleanup:
             access_token_enc=d["access"],
             refresh_token_enc=d["refresh"],
             token_expires_at=datetime.fromisoformat(d["expires"]) if d["expires"] else None,
+            account_subject=d.get("subject"),  # absent in a job of before 2026-12-30
         )
         return cls(PROVIDERS[provider], ghost, d["owned"], [(c, e) for c, e in d["items"]])
 
@@ -1310,11 +1317,13 @@ async def drain_cleanups(now: datetime, limit: int) -> int:
             try:
                 work = _Cleanup.unpack(row.provider, row.payload_enc)
                 cfg = await client_config(session, work.provider)
-                again = select(CalendarConnection.id).where(
+                again = select(CalendarConnection.account_subject).where(
                     CalendarConnection.user_id == work.ghost.user_id, CalendarConnection.provider == row.provider
                 )
-                # connected again since: the providers know one grant per person, a late revoke would end the new one
-                revoke = await session.scalar(again) is None
+                # connected again since: the providers know one grant per account, a late revoke would end the new one.
+                # Another account's grant is given back; an account nobody named counts as the same one.
+                was = work.ghost.account_subject
+                revoke = all(was and now_on and was != now_on for now_on in (await session.scalars(again)).all())
                 await session.commit()  # no transaction stays open while the provider answers
                 budget = worker.LEASE.total_seconds() * 0.8  # ends before another worker may take the row over
                 finished = await asyncio.wait_for(

@@ -178,6 +178,18 @@ test.describe("helper file router: desktop 1440", () => {
     expect(classified).toBe(0);
   });
 
+  test("6c. the exam-list step says a planning list is one, and 'olarak aktar' moves the file over without a new upload", async ({ page }) => {
+    await login(page);
+    await page.goto("/import?kind=exam-list");
+    await page.getByTestId("import-dropzone").locator("..").locator('input[type="file"]').setInputFiles(PLANNING);
+    const other = page.getByTestId("import-switch-kind");
+    await expect(other).toHaveText("Ders planlama listesi olarak aktar", { timeout: 60_000 });
+    await other.click();
+    await expect(page).toHaveURL(/kind=planning-list/);
+    await expect(other).toHaveCount(0);
+    await expect(page.getByTestId("import-start")).toBeEnabled();
+  });
+
   test("6b. /import step 0 → the planning list → the kind is preselected with the detected line", async ({ page }) => {
     await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
     await page.goto("/import");
