@@ -12,6 +12,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
+import { todayIso } from "@/components/timetable/model/dates";
 import { crbs } from "@/lib/api/crbs";
 import { helperApi, helperRefusal, invalidateAfterHelperWrite, trackHelper, type ActionArgs, type TurnContext } from "@/lib/api/helper";
 import { translate, type Locale, type MessageKey } from "@/lib/i18n";
@@ -47,21 +48,71 @@ export function focusEntry(key: string) {
   else run();
 }
 
-/** The booking period a shortcut meant ("10:00", "3. saat") among the room's periods of that day. */
-export async function resolvePeriod(roomId: number, date: string, hints: IntentHints): Promise<number | null> {
+const isoPlus = (iso: string, days: number) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10);
+};
+
+/** The periods of a room on a day; #261: a day outside every term has none, so those of a day that can be booked
+ *  (the start of the current or next term, or the Monday after it) name the clock time the person meant. */
+async function periodsOf(roomId: number, date: string) {
+  const read = async (day: string) => (await crbs.bookings.grid({ display: "room", room_id: roomId, date: day })).periods;
+  try {
+    const periods = await read(date);
+    if (periods.length > 0) return { periods, ofDay: true };
+  } catch {
+    // refused (outside every term, a holiday): the server says so on the card below
+  }
+  const today = todayIso();
+  const { sessions } = await crbs.bookings.context();
+  for (const s of sessions.filter((x) => x.is_selectable && x.end >= today).sort((x, y) => x.start.localeCompare(y.start))) {
+    const first = s.start > today ? s.start : today;
+    const monday = isoPlus(first, (8 - new Date(`${first}T00:00:00Z`).getUTCDay()) % 7);
+    for (const day of new Set([first, monday])) {
+      if (day > s.end) continue;
+      try {
+        const periods = await read(day);
+        if (periods.length > 0) return { periods, ofDay: false };
+      } catch {
+        // the next day
+      }
+    }
+  }
+  return { periods: [], ofDay: false };
+}
+
+/** The booking period a shortcut meant ("10:00", "P3", "3. saat") among the room's periods: its clock time, and its
+ *  id when that day has it. The institution's own name for it ("P3") comes before its place in the day. */
+export async function resolvePeriod(roomId: number, date: string, hints: IntentHints): Promise<{ id: number | null; start: string } | null> {
   if (!hints.time && !hints.period) return null;
   try {
-    const grid = await crbs.bookings.grid({ display: "room", room_id: roomId, date });
-    const periods = [...grid.periods].sort((a, b) => a.time_start.localeCompare(b.time_start));
-    const hit = hints.time ? periods.find((p) => p.time_start.slice(0, 5) === hints.time) : periods[(hints.period ?? 0) - 1];
-    return hit?.id ?? null;
+    const { periods, ofDay } = await periodsOf(roomId, date);
+    const sorted = [...periods].sort((x, y) => x.time_start.localeCompare(y.time_start));
+    const named = new RegExp(`^p?\\s?0?${hints.period}\\b`, "i");
+    const hit = hints.time ? sorted.find((p) => p.time_start.slice(0, 5) === hints.time) : (sorted.find((p) => named.test(p.name)) ?? sorted[(hints.period ?? 0) - 1]);
+    return hit ? { id: ofDay ? hit.id : null, start: hit.time_start.slice(0, 5) } : null;
   } catch {
     return null;
   }
 }
 
+/** #261: the form with the clock time the sentence named; a value that is there stays. */
+function withStart(card: FormCard, start: string | null | undefined): FormCard {
+  if (!start) return card;
+  return { ...card, fields: card.fields.map((f) => (f.name === "start" && !f.value ? { ...f, value: start } : f)) };
+}
+
 /** Refusals of a form's resubmission that belong to one field (HB-E: the clock time of a booking). */
-const FIELD_OF_CODE: Readonly<Record<string, string>> = { time_outside_grid: "start", no_period_at_time: "start" };
+const FIELD_OF_CODE: Readonly<Record<string, string>> = {
+  time_outside_grid: "start",
+  no_period_at_time: "start",
+  // #261: a day that cannot be booked
+  calendar: "date",
+  holiday: "date",
+  no_week: "date",
+  date_range: "date",
+  closed_day: "date",
+};
 
 function formValue(card: FormCard, name: string) {
   return card.fields.find((f) => f.name === name)?.value ?? null;
@@ -105,23 +156,32 @@ export function useHelperRunner(): Runner {
       st.setTurn({ busy: true, error: null });
       try {
         let card = await helperApi.card(action, args);
-        // helper.md A1: a shortcut's clock time / "3. saat" picks the period itself, so a resolved room and day go
+        // helper.md A1: a shortcut's clock time / "P3" / "3. saat" picks the period itself, so a resolved room and day go
         // straight to the confirm card (no form step). HB-E: a clock time goes to the server as `start`.
         const lone = card.type === "form" && card.action === "create_booking" && card.missing?.length === 1 ? card.missing[0] : null;
-        if (card.type === "form" && lone === "start" && opts?.hints?.time) {
-          const room = Number(formValue(card, "room"));
-          const date = String(formValue(card, "date") ?? "");
-          if (room > 0 && date) card = await helperApi.card(action, { ...args, room: String(room), date, start: opts.hints.time });
-        } else if (card.type === "form" && (lone === "period_id" || lone === "start") && opts?.hints) {
-          const room = Number(formValue(card, "room"));
-          const date = String(formValue(card, "date") ?? "");
-          if (room > 0 && date) {
-            const period = await resolvePeriod(room, date, opts.hints);
-            if (period) card = await helperApi.card(action, { ...args, room: String(room), date, period_id: period });
+        let fieldError: CardEntry["fieldError"] = null;
+        if (card.type === "form" && card.action === "create_booking" && opts?.hints) {
+          const form = card;
+          const room = Number(formValue(form, "room"));
+          const date = String(formValue(form, "date") ?? "");
+          const known = room > 0 && (lone === "period_id" || lone === "start") && !!date;
+          const byClock = lone !== "period_id" && !!opts.hints.time;
+          const hit = byClock ? { id: null, start: opts.hints.time! } : room > 0 ? await resolvePeriod(room, date || todayIso(), opts.hints) : null;
+          if (known && hit) {
+            try {
+              card = await helperApi.card(action, { ...args, room: String(room), date, ...(hit.id ? { period_id: hit.id } : { start: hit.start }) });
+            } catch (err) {
+              // #261: a day or an hour that cannot be booked is said at its field, and nothing typed is lost
+              const r = helperRefusal(err);
+              const field = FIELD_OF_CODE[r.code];
+              if (!field || !(r.tr || r.en)) throw err;
+              fieldError = { name: field, text: { tr: r.tr ?? r.en ?? "", en: r.en ?? r.tr ?? "" } };
+            }
           }
+          if (card.type === "form") card = withStart(card, hit?.start);
         }
         if (opts?.replaces) useHelperStore.getState().updateCard(opts.replaces, { phase: "parked" });
-        const key = pushServerCard(card, { hints: opts?.hints, step: card.type === "choice" ? opts?.step ?? 1 : undefined });
+        const key = pushServerCard(card, { hints: opts?.hints, step: card.type === "choice" ? opts?.step ?? 1 : undefined, ...(fieldError ? { fieldError } : {}) });
         if (card.type === "form") trackHelper({ kind: "form_open", action: card.action });
         focusEntry(key);
       } catch (err) {

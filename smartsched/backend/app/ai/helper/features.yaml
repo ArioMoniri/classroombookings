@@ -224,7 +224,7 @@
 
 - id: profile.password
   kind: tab
-  route: /profile
+  route: /profile#password
   title: {tr: Parolayı değiştir, en: Change password}
   path: {tr: [Profil, Parola], en: [Profile, Password]}
   synonyms:
@@ -239,7 +239,7 @@
 
 - id: profile.calendar
   kind: tab
-  route: /profile
+  route: /profile#calendar
   title: {tr: Takvimime ekle, en: Add to my calendar}
   path: {tr: [Profil, Takvim], en: [Profile, Calendar]}
   synonyms:
@@ -302,7 +302,7 @@
 
 - id: profile.helper_memory
   kind: tab
-  route: /profile
+  route: /profile#helper
   title: {tr: "Yardımcı neleri hatırlıyor?", en: What the helper remembers}
   path: {tr: [Profil, Yardımcı], en: [Profile, Helper]}
   synonyms:
@@ -334,7 +334,7 @@
 
 - id: profile.privacy
   kind: tab
-  route: /profile
+  route: /profile#privacy
   title: {tr: Kişisel verilerim (KVKK), en: My personal data (KVKK)}
   path: {tr: [Profil, Gizlilik], en: [Profile, Privacy]}
   synonyms:

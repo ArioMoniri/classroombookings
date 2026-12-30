@@ -116,13 +116,19 @@ async def test_wg_01_new_linked_teacher_is_academician_and_gets_the_sheet(env, c
     body = await get(env, h)
     assert body["audiences"] == ["academician"] and body["primary"] == "academician"
     assert body["show"] == {"kind": "sheet", "key": "sheet", "audiences": ["academician"], "updated": False}
-    assert [c["key"] for c in body["sheet"]["cards"]] == ["quick_reserve", "my_requests", "my_bookings", "calendar"]
-    assert body["sheet"]["cards"][0]["href"] == "/reserve"
+    assert [c["key"] for c in body["sheet"]["cards"]] == [
+        "my_classes",
+        "quick_reserve",
+        "my_requests",
+        "my_bookings",
+        "calendar",
+    ]
+    assert [c["href"] for c in body["sheet"]["cards"][:2]] == ["/my-classes", "/reserve"]
     assert body["name"] == "Ayşe"
     assert [s["anchor"] for s in body["tour"]["steps"]][:2] == ["nav-reserve", "reserve-when"]
     keys = [i["key"] for i in body["checklist"]["items"]]
     assert keys == ["profile", "first_booking", "channel", "calendar", "requests_seen"]
-    assert body["checklist"]["total"] == 5 and body["checklist"]["done"] == 0
+    assert body["checklist"]["total"] == 5 and body["checklist"]["done"] == 1
     assert body["enabled"] == {"sheet": True, "tour": True, "checklist": True, "hints": True}
     # shown once: after the client says it rendered the sheet, nothing is due any more
     await ev(env, h, "sheet", "shown")
@@ -227,7 +233,7 @@ async def test_wg_01_events_are_idempotent_and_refuse_unknown_keys(env, clock): 
     await ev(env, h, "checklist", "item_done", item="requests_seen")
     body = await get(env, h)
     done = {i["key"]: i["done"] for i in body["checklist"]["items"]}
-    assert done["requests_seen"] is True and body["checklist"]["done"] == 1
+    assert done["requests_seen"] is True and body["checklist"]["done"] == 2  # and the profile: a name (#264)
     for payload, code in (
         ({"guide_key": "karşılama", "event": "shown"}, "unknown_guide_key"),
         ({"guide_key": "sheet", "event": "uçtu"}, "unknown_event"),

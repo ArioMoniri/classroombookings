@@ -115,6 +115,10 @@ asyncio_default_fixture_loop_scope = "session"
 testpaths = ["tests"]
 # a test running longer than this dumps every thread's stack (pod run #100 hung twice with no trace)
 faulthandler_timeout = 300
+# every test has its own database file: keep only those of failed tests. Kept until the end, three shards at once
+# filled the server's disk (pod run #280: "No space left on device")
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = 1
 markers = [
   "slow: heavy real-workbook tests (>~15 s); `make check` skips them, `make test-slow` / CI runs them",
 ]

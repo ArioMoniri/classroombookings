@@ -584,7 +584,9 @@ export function MyRequests() {
   const history = useHistory(needFallback ? (me.data?.instructor_id ?? null) : null);
   const week = useMyClassesWeek(null, Boolean(linked && me.data && me.data.default_term_id == null));
   const { options: termOptions, defaultId } = myTermChoices(me.data, history.data, week.data?.term_id);
-  const [pickedTerm, setPickedTerm] = useState<number | null>(null);
+  // #266: a class found in the search opens the page on its term
+  const askedTerm = Number(useSearchParams().get("term")) || null;
+  const [pickedTerm, setPickedTerm] = useState<number | null>(askedTerm);
   const chosenId = pickedTerm !== null && termOptions.some((o) => o.id === pickedTerm) ? pickedTerm : defaultId;
   const term = termOptions.find((o) => o.id === chosenId) ?? (me.data?.current_term ? { id: me.data.current_term.id, code: me.data.current_term.code, name: me.data.current_term.name, hasClasses: false, pending: 0 } : null);
   // never wait for the fallback reads: the table follows the best term known now and re-points if history names a better one

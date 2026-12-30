@@ -9,7 +9,8 @@
 import Link from "next/link";
 import { usePermissions } from "@/lib/api/shell-extra";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { landOnHref } from "@/components/common/hash-landing";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -66,6 +67,10 @@ export function ProfileView() {
   const me = useCrbsMe();
   // mobile-a fix 15: below lg (phones and tablets, where the tab bar shows) the save sits in the details section's sticky bar
   const compact = useIsCompact();
+  // #265: /profile#calendar, also from an e-mail or a reload: the sections above it are still loading
+  useEffect(() => {
+    if (window.location.hash.length > 1) landOnHref(window.location.hash);
+  }, []);
   return (
     <div className="flex max-w-2xl flex-col gap-8">
       <PageTitle title={t("crbs.profile.title")} subtitle={q.data ? [q.data.username ?? q.data.email, q.data.role_name ? roleLabel(t, { code: q.data.role, name: q.data.role_name }) : null].filter(Boolean).join(" · ") : undefined} />
@@ -254,7 +259,7 @@ function PasswordForm({ forced }: { forced: boolean }) {
   const min = refusedMin ?? serverMin;
   const m = useCrbsMutation(() => crbs.auth.changePassword(forced ? current || null : current, next), [["crbs", "me"], ["me"]]);
   return (
-    <section aria-labelledby="pf-pw">
+    <section id="password" aria-labelledby="pf-pw" className="scroll-mt-20">
       <SectionTitle id="pf-pw">{t("crbs.profile.password")}</SectionTitle>
       <Card variant="glass" className="gap-3 px-4">
         {forced ? <Alert tone="warning">{t("crbs.profile.forced")}</Alert> : null}

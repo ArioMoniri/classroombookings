@@ -40,7 +40,7 @@ import hmac
 import json
 import logging
 from collections.abc import Iterable, Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -140,10 +140,12 @@ async def _tz(session: AsyncSession) -> ZoneInfo:
         return ZoneInfo("Europe/Istanbul")
 
 
-def _period_label(fmt: bookings_i18n.Formatter, p: BookingPeriod | None) -> str:
+async def _period_label(session: AsyncSession, fmt: bookings_i18n.Formatter, p: BookingPeriod | None) -> str:
+    """``3. ders 10:10-10:50``: the slot's name as in every other message (:mod:`app.services.slot_labels`)."""
     if p is None:
         return ""
-    return f"{p.name} {fmt.time(p.time_start)}-{fmt.time(p.time_end)}".strip()
+    name = (await slot_labels.load(session)).name(p, fmt.language)
+    return f"{name} {fmt.time(p.time_start)}-{fmt.time(p.time_end)}".strip()
 
 
 def _who(u: User | None) -> str:
@@ -236,7 +238,7 @@ async def send_due_reminders(session: AsyncSession, now: datetime | None = None)
             when=when,
             room=room.display_name,
             date=fmt.long(b.date),
-            period=_period_label(fmt, p),
+            period=await _period_label(session, fmt, p),
             start=fmt.time(p.time_start),
         )
         sent += _delivered_any(out)
@@ -325,7 +327,7 @@ _CHANGE = {
 
 
 async def _describe_change(session: AsyncSession, lang: str, items: Sequence[domain.Item]) -> str:
-    """``saat P3 yerine P4 (11:00-11:50); not "Laboratuvar" oldu`` from the audited before / after snapshots."""
+    """``saat 3. ders yerine 4. ders (11:00-11:50); not "Laboratuvar" oldu`` from the audited snapshots."""
     words = _CHANGE["tr" if lang == "tr" else "en"]
     fmt = await bookings_i18n.formatter(session, lang)
     parts: list[str] = []
@@ -348,12 +350,15 @@ async def _describe_change(session: AsyncSession, lang: str, items: Sequence[dom
             rn = await session.get(Room, new) if new else None
             parts.append(words[field].format(old=ro.display_name if ro else "-", new=rn.display_name if rn else "-"))
         elif field == "date":
-            parts.append(words[field].format(old=_dmy(old), new=_dmy(new)))
+            parts.append(words[field].format(old=_dmy(old, lang), new=_dmy(new, lang)))
         elif field == "period_id":
             po = await session.get(BookingPeriod, old) if old else None
             pn = await session.get(BookingPeriod, new) if new else None
-            new_label = f"{pn.name} ({fmt.time(pn.time_start)}-{fmt.time(pn.time_end)})" if pn else "-"
-            parts.append(words[field].format(old=po.name if po else "-", new=new_label))
+            names = await slot_labels.load(session)
+            times = f"{fmt.time(pn.time_start)}-{fmt.time(pn.time_end)}" if pn else "-"
+            new_name = names.name(pn, fmt.language)
+            old_name = names.name(po, fmt.language) or (fmt.time(po.time_start) if po else "-")
+            parts.append(words[field].format(old=old_name, new=f"{new_name} ({times})" if new_name else times))
         elif field == "user_id":
             u = await session.get(User, new) if new else None
             parts.append(words[field].format(new=_who(u) if u else "-"))
@@ -368,11 +373,14 @@ def _one_line(value: Any) -> str:
     return " ".join(clean(value).split())
 
 
-def _dmy(value: Any) -> str:
+def _dmy(value: Any, lang: str) -> str:
+    from app.services.channels.text import day_label
+
     text = str(value or "")
-    if len(text) >= 10 and text[4] == "-" and text[7] == "-":
-        return f"{text[8:10]}.{text[5:7]}.{text[0:4]}"
-    return text or "-"
+    try:
+        return day_label(date.fromisoformat(text[:10]), lang)
+    except ValueError:
+        return text or "-"
 
 
 async def _series_approvers(session: AsyncSession, series_id: int) -> list[int]:

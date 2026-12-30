@@ -5,7 +5,8 @@
 * Data hits come from the palette's own sources through the person's own rights: bookable rooms they may view (the
   booking grid's rule), and courses, instructors, programmes and sections with the filters of ``/courses`` ...
   (``planning.view``, the guard of those routes). A source the person may not read is **skipped and named**, never
-  fatal and never a 403 for the whole search.
+  fatal and never a 403 for the whole search. Without ``planning.view`` a person still finds what is their own
+  (#266): the classes of the instructor record linked to the account and the booking requests they sent.
 * ``question`` tells the client to put "Yardımcıya sor" first (helper.md §2.3 rule).
 """
 
@@ -22,7 +23,8 @@ from app.ai.guardrails import fold
 from app.ai.helper import cards
 from app.ai.helper.index import get_index
 from app.importers import normalize as n
-from app.models import Course, Instructor, Program, Section
+from app.models import ApprovalRequest, Course, Instructor, Program, Section, SectionInstructor, Term
+from app.models.booking import PENDING
 from app.models.catalog import Room
 from app.services import bookings as bsvc
 from app.services.bookings_perms import Access
@@ -153,6 +155,74 @@ async def _planning(session: AsyncSession, q: str, limit: int, term_id: int | No
     return out
 
 
+async def _own(session: AsyncSession, access: Access, q: str, limit: int) -> dict[str, Any]:
+    """The person's own classes and waiting requests, for people without ``planning.view``. Both queries start from
+    the account (the linked instructor record, ``requested_by``): nobody else's row can match, whatever is typed.
+    A class opens Taleplerim on its term; a class given in several sections or meetings of a term is one hit."""
+    key, name = _key(q), f"%{q}%"
+    if len(key) < 2:
+        return {}
+    code = n.tr_upper(q).replace(" ", "")
+    classes = (
+        await session.execute(
+            # columns, not entities: PostgreSQL has no DISTINCT over a JSON column
+            select(Term.start_date, Course.code, Course.id, Course.display_code, Course.name, Term.id, Term.name)
+            .select_from(Course)
+            .join(Section, Section.course_id == Course.id)
+            .join(Term, Term.id == Section.term_id)
+            .join(SectionInstructor, SectionInstructor.section_id == Section.id)
+            .join(Instructor, Instructor.id == SectionInstructor.instructor_id)
+            .where(
+                Instructor.user_id == access.user_id,
+                Section.archived.is_(False),
+                or_(Course.code.like(f"%{code}%"), Course.name.like(name)),
+            )
+            .distinct()
+            .order_by(Term.start_date.desc(), Course.code)
+            .limit(limit)
+        )
+    ).all()
+    requests = (
+        await session.execute(
+            select(ApprovalRequest, Room)
+            .join(Room, Room.id == ApprovalRequest.room_id)
+            .where(
+                ApprovalRequest.requested_by == access.user_id,
+                ApprovalRequest.status == PENDING,
+                or_(
+                    func.lower(func.replace(Room.code, " ", "")).like(f"%{key}%"),
+                    func.lower(func.replace(Room.display_name, " ", "")).like(f"%{key}%"),
+                ),
+            )
+            .order_by(ApprovalRequest.id.desc())
+            .limit(limit)
+        )
+    ).all()
+    return {
+        "my_classes": [
+            {
+                "kind": "my_class",
+                "id": course_id,
+                "term_id": tid,
+                "label": cards.clean(shown, 32),
+                "sub": cards.txt(" · ".join(x for x in (title, term) if x)).model_dump(),
+                "feature_id": "my_requests",
+            }
+            for _start, _code, course_id, shown, title, tid, term in classes
+        ],
+        "my_requests": [
+            {
+                "kind": "my_request",
+                "id": r.id,
+                "label": cards.clean(room.display_name or room.code, 64),
+                "sub": cards.txt("Talebiniz onay bekliyor", "Your request is waiting for approval").model_dump(),
+                "feature_id": "my_bookings",
+            }
+            for r, room in requests
+        ],
+    }
+
+
 async def search(
     session: AsyncSession,
     access: Access,
@@ -176,6 +246,7 @@ async def search(
         if "planning.view" in access.perms:
             data.update(await _planning(session, q, limit, term_id))
         else:
+            data.update(await _own(session, access, q, limit))
             skipped += [
                 {"source": src, "reason": "forbidden"}
                 for src in ("courses", "instructors", "programs", *(("sections",) if term_id else ()))

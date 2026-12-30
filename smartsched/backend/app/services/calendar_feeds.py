@@ -211,7 +211,14 @@ async def create_token(session: AsyncSession, user: User, label: str | None = No
     if count >= MAX_TOKENS_PER_USER:
         raise OverflowError(f"at most {MAX_TOKENS_PER_USER} calendar links per user; revoke one first")
     token = TOKEN_PREFIX + secrets.token_urlsafe(32)
-    row = CalendarFeedToken(user_id=user.id, token_hash=hash_token(token), hint=token[-4:], label=_clean_label(label))
+    row = CalendarFeedToken(
+        user_id=user.id,
+        token_hash=hash_token(token),
+        hint=token[-4:],
+        label=_clean_label(label),
+        #: the consent the link was made under, for a /my-bookings link (no scope) as for the others
+        consent_id=await active_consent_id(session, user.id),
+    )
     session.add(row)
     await session.flush()
     return row, token
@@ -380,6 +387,13 @@ async def event_view(cache: _Cache, access: Access | None, b: Booking) -> EventV
     )
 
 
+def _block_slot(first: EventView, final: EventView) -> str | None:
+    """``3.-4. ders`` / ``Periods 3-4``: the block's periods in the language its slots are named in (#316)."""
+    a, b = first.booking.start_period, final.booking.end_period
+    lang = "en" if first.slot.startswith("Period") else "tr"
+    return slot_labels.join(first.slot, final.slot, a, b, lang) or None
+
+
 def merge_blocks(views: list[EventView]) -> list[EventView]:
     """A-12: the periods of one submission (same multi-booking, room, date and status, consecutive periods) are one
     VEVENT from the first period's start to the last one's end. The block keeps the first booking's UID; its
@@ -414,9 +428,7 @@ def merge_blocks(views: list[EventView]) -> list[EventView]:
                 period=first.period,
                 start=first.start,
                 end=final.end,
-                summary=_summary(
-                    first.room.display_name, f"{first.slot}–{final.slot}" if first.slot else None, first.note
-                ),
+                summary=_summary(first.room.display_name, _block_slot(first, final), first.note),
                 location=first.location,
                 description="\n".join(notes) or None,
                 status=first.status,
@@ -934,7 +946,6 @@ async def create_subscription(
     await check_scope(session, access, kind, scope_id)
     row, token = await create_token(session, access.user, label)
     row.scope_kind, row.scope_id = kind, scope_id
-    row.consent_id = await active_consent_id(session, access.user_id)
     row.fields = (await cc.fields_setting(session)).as_dict()
     await session.flush()
     return row, token

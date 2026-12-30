@@ -157,7 +157,7 @@ async def test_wg_03_admin_preview_writes_nothing(env, clock):  # type: ignore[n
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["preview"] is True and body["primary"] == "academician"
-    assert body["show"]["kind"] == "sheet" and [c["key"] for c in body["sheet"]["cards"]][0] == "quick_reserve"
+    assert body["show"]["kind"] == "sheet" and [c["key"] for c in body["sheet"]["cards"]][0] == "my_classes"
     r = await env.client.post(f"{W}/events", json={"guide_key": "sheet", "event": "shown"}, headers=env.admin)
     assert r.status_code == 204
     async with dbmod.get_session_factory()() as s:

@@ -5,6 +5,7 @@ import { LayoutGroup, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
+import { landOnHref } from "@/components/common/hash-landing";
 import { StatusBadge } from "@/components/common/status-badge";
 import { runStatusBadge } from "@/components/runs/run-status";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -95,6 +96,7 @@ export function CommandPalette() {
   const go = (href: string) => {
     setOpen(false);
     router.push(href);
+    landOnHref(href);
   };
   const welcomeCommands = useWelcomeCommands();
 

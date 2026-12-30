@@ -237,7 +237,7 @@ async def test_cal_06_microsoft_owned_calendar_and_transaction_ids(env, monkeypa
     # a booking goes into the same owned calendar (my_bookings)
     await env.book(mehmet, "A101", date(2026, 2, 17), "P1")
     await worker.wait_idle()
-    assert any(k[0] == conn.calendar_id and v.get("subject") == "A 101 – P1" for k, v in fake.events.items())
+    assert any(k[0] == conn.calendar_id and v.get("subject") == "A 101 – 1. ders" for k, v in fake.events.items())
     n_events = len(fake.events)
     # the same job again (links lost): transactionId makes Graph return the existing events
     async with dbmod.get_session_factory()() as s:

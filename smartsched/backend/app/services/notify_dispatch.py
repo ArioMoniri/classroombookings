@@ -214,6 +214,8 @@ class Notice:
     kind: str | None = None
     #: set by :func:`dispatch` during the recipient's quiet hours (naive UTC): a channel that rings holds until then
     not_before: datetime | None = None
+    #: only these channels (the person's switches still apply); ``None`` = every channel
+    channels: frozenset[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -539,6 +541,8 @@ async def dispatch(session: AsyncSession, user: User, notice: Notice) -> list[De
             notice = replace(notice, not_before=until)
     out: list[Delivery] = []
     for adapter in list(_CHANNELS):
+        if notice.channels is not None and adapter.name not in notice.channels:
+            continue
         forced = mandatory and adapter.name in MANDATORY_CHANNELS
         if not forced and not prefs.enabled(notice.event, adapter):
             out.append(Delivery(adapter.name, "off"))
