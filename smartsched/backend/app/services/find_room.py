@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.importers import normalize as n
@@ -110,6 +110,7 @@ class FindQuery:
     flex_periods: int = 2
     other_days: bool = False
     limit: int = 50
+    usual: bool = False  # W3E-15: name the caller's usual rooms among the free ones
 
 
 def _reason(tr: str, en: str) -> dict[str, str]:
@@ -267,6 +268,33 @@ def _tags_from_words(words: list[str]) -> set[str]:
         if not any(key in syns or key == tag.lower() for tag, syns in feat.TAG_SYNONYMS.items()):
             out.add(feat.ascii_upper(w.strip()).replace(" ", "_"))
     return out
+
+
+USUAL_ROOMS = 3
+USUAL_DAYS = 365
+USUAL_MIN = 2  # one booking is not a habit
+
+
+async def usual_rooms(session: AsyncSession, access: Access, today: date) -> list[int]:
+    """W3E-15 "Genellikle kullandığınız": the rooms the caller books most, most used first. Read from the caller's own
+    live bookings only (``user_id``, stated here because the RLS policy on ``bookings`` lets every booking-module member
+    read all rows, docs/SECURITY.md §4). A use is a day, so the periods of one session count once; ties go to the room
+    used last. The caller still has to check that a room is visible and free: :func:`find_rooms` does."""
+    if access.user_id is None:
+        return []
+    uses = func.count(func.distinct(Booking.date))
+    q = (
+        select(Booking.room_id)
+        .where(
+            Booking.user_id == access.user_id,
+            Booking.status == BOOKED,
+            Booking.date >= today - timedelta(days=USUAL_DAYS),
+        )
+        .group_by(Booking.room_id)
+        .having(uses >= USUAL_MIN)
+        .order_by(uses.desc(), func.max(Booking.date).desc(), Booking.room_id)
+    )
+    return list((await session.execute(q)).scalars())
 
 
 async def _usual_building(session: AsyncSession, access: Access, today: date) -> str | None:
@@ -751,7 +779,14 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
         )
     for x in results:
         x.pop("pos", None)
-    results = results[: max(1, q.limit)]
+    # W3E-15: the caller's usual rooms that are free for this very search (so visible, big enough, with the features
+    # asked for, and bookable or requestable); they stay in the list even when many rooms fit better
+    usual: list[int] = []
+    if q.usual:
+        ready = {x["room_id"] for x in results if x["status"] in ("free", "requestable") and x["action"] != "none"}
+        usual = [rid for rid in await usual_rooms(session, access, today_) if rid in ready][:USUAL_ROOMS]
+    cut = max(1, q.limit)
+    results = results[:cut] + [x for x in results[cut:] if x["room_id"] in usual]
     by_id = {c.room.id: c.room for c in cands}
     for x in results:
         free_on = [d for d in open_dates if not x.get("per_date")] or [
@@ -791,6 +826,8 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
         "alternatives": alternatives,
         #: FLT #37: the largest rooms that are too small for the head count (capacity descending), for the hint
         "largest": largest,
+        #: W3E-15: up to three of the caller's usual rooms that are free now, most used first (only when asked for)
+        "usual": usual,
         "timing_ms": round((_time.perf_counter() - t0) * 1000, 1),
     }
 

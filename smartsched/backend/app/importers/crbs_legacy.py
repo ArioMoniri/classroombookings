@@ -393,10 +393,19 @@ class _Importer:
             if name in self.perms:
                 granted.setdefault(int(rp["role_id"]), set()).add(name)
         by_name = {n.tr_casefold(r.name): r for r in (await self.s.execute(select(Role))).scalars()}
+        crbs_names = set(self.perm_names.values())
         for row in self.src.rows("auth_roles"):
             rid = int(row["role_id"])
             name = (n.clean_text(row.get("name")) or f"CRBS role {rid}")[:100]
             role = await self._by_legacy(Role, rid) or by_name.get(n.tr_casefold(name))
+            if role is not None and role.code is None and role.legacy_crbs_id is None:
+                # A custom role of this installation that holds permissions CRBS has never heard of (the ready-made
+                # "Bölüm sekreteri" with planning.department) only shares the name: writing CRBS's permissions over it
+                # would change what its people may do. The CRBS role comes in beside it.
+                if any(p.name not in crbs_names for p in role.permissions or []):
+                    taken, name = role.name, f"{name[:93]} (CRBS)"
+                    self.r.warn(f"rol '{taken}' burada farklı yetkilerle var; CRBS'teki rol '{name}' adıyla eklendi")
+                    role = by_name.get(n.tr_casefold(name))
             created = role is None
             if role is None:
                 role = Role(name=name)

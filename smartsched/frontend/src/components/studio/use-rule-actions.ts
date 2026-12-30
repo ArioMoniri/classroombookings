@@ -75,13 +75,16 @@ export function useRuleActions() {
   );
 
   const create = useCallback(
-    async (r: NewRule, label?: string): Promise<number> => {
+    /** `wait: false`: resolves on the save's own answer and reloads the lists behind it, for a caller that says so in a
+     * toast (rules, every class and the summary take seconds on a full term; the confirmation waited for all three). */
+    async (r: NewRule, label?: string, { wait = true }: { wait?: boolean } = {}): Promise<number> => {
       // `reason`: the pin guard's override text for an administrator (round-2 T-R2-30); the API ignores it otherwise
       const body = { term_id: termId, run_id: null, kind: r.kind, params: r.params, hardness: r.hardness, weight: r.weight, source: r.source ?? "ADMIN", nl_text: r.nl_text, enabled: true, ...(r.reason ? { reason: r.reason } : {}) } as const;
-      const created = await api.constraints.create(body);
-      await refresh(["rules", "classes", "summary"]);
-      record(label ?? t("studio.history.ruleAdded"), [{ type: "dropRules", ids: [created.id] }], [{ type: "addRule", id: created.id, body }]);
-      return created.id;
+      const { id } = await api.constraints.create(body);
+      record(label ?? t("studio.history.ruleAdded"), [{ type: "dropRules", ids: [id] }], [{ type: "addRule", id, body }]);
+      const reloaded = refresh(["rules", "classes", "summary"]);
+      if (wait) await reloaded;
+      return id;
     },
     [termId, refresh, record, store, t],
   );
