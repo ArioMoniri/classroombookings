@@ -69,8 +69,8 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [ ] Frontend: requests board (kanban) view, chip editor for free-text room requests, saved views
 - [ ] Frontend: room photo upload (`POST /rooms/{id}/photo`), lightbox, capacity-range filter histogram
 - [x] Frontend: settings/terms editor, user deactivate/reset-password, dirty-state guard, audit history (checked in code 2026-12-25: `smartsched/frontend/src/components/admin/term-weeks-editor.tsx:1`)
-- [ ] Solver: two-stage room-domain restriction (K nearest-capacity rooms first, full domains on fallback) to cut time-to-optimal on 1 300-event runs
-- [ ] Solver: soft "split exam rooms in the same building / adjacent" term and invigilator-count cumulative for multi-room exams
+- [x] Solver: two-stage room-domain restriction (K nearest-capacity rooms first, full domains on fallback) to cut time-to-optimal on 1 300-event runs (done 2026-12-30, PR #178: 12 nearest rooms first, all rooms after)
+- [ ] Solver: soft "split exam rooms in the same building / adjacent" term and invigilator-count cumulative for multi-room exams (2026-12-30, PR #178: `split_rooms_near` done, soft, on by default; the invigilator limit is left)
 - [x] Solver: enumerate several MUSes / smallest MUS (QuickXplain) so the planner sees alternative fixes, not just one conflict set (done 2026-12-26, PR #164)
 - [ ] Solver: benchmark on the real Bahar/Final fixtures through the importers once `services.solver_bridge` builds SolverInput from the DB (≥ 95 % definitive-room reproduction regression)
 - [x] Solver: week-level room changes inside one event (an event may switch rooms mid-term) — today one room per event for all its weeks; split events by week pattern upstream (checked in code 2026-12-25: `smartsched/backend/app/solver/weeksplit.py:164`)
@@ -101,7 +101,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [x] Backend (integration): add `source_ref` to `ConstraintOut`; `GET /constraints/kinds` -> `catalog_dict()`; `accept_proposals` (app/ai) could write `source_ref` directly instead of `params._source_ref` (checked in code 2026-12-25: `smartsched/backend/app/schemas/runs.py:213`)
 - [x] Backend: disabling `no_cohort_overlap` per draft is honoured by CP-SAT only (keys sentinel); the greedy stub still checks cohort keys (replaced by another design 2026-12-25: `smartsched/backend/app/services/solver_bridge.py:46`)
 - [x] AI: mount `/terms/{id}/elicit` + `/elicit/accept`; preference-file extraction with per-row `source_ref`; plain-language pre-check text (checked in code 2026-12-25: `smartsched/backend/app/api/v1/chat.py:279`)
-- [ ] Solver: confirm Low/Normal/High = 2/5/8 weight scale; pre-check run-time estimate; `room_reserved_for` kind
+- [ ] Solver: confirm Low/Normal/High = 2/5/8 weight scale; pre-check run-time estimate; `room_reserved_for` kind (2026-12-30, PR #178: `room_reserved_for` done)
 - [x] Frontend: `components/studio/*` (rule card, slot chip, source chip, readiness meter, review tray, upload review, step rail); replace generate-view; switch the propose mock to `/terms/{id}/elicit` (checked in code 2026-12-25: `smartsched/frontend/src/components/studio/rule-card.tsx:1`)
 
 ### Phase 5 deploy/devops backlog (devops-engineer, 2026-10-08)
@@ -124,7 +124,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [x] Settings default model (decided 2026-10-08: `claude-opus-5-5`): `settings_service.SPECS["anthropic_model"]` defaults to `claude-sonnet-5-5` while the claude-api skill / RESEARCH §4.3 recommend `claude-opus-5-5`; decide and align (AI layer falls back to `claude-opus-5-5` only when the setting is empty)
 - [x] Constraints table: add a `source_ref` JSON column; today upload refs live in `params["_source_ref"]` (studio backend agent) (2026-10-15: column existed since alembic 0002; `app/ai/elicit.py` `accept_proposals` now writes it and moves a legacy `params._source_ref` there; tests/ai/test_elicit_ingest.py::test_xlsx_upload_yields_proposals_and_section_edits_with_refs, ::test_docx_upload_and_accept_endpoint)
 - [x] Chat-created constraints are term-wide (`term_id`) so they carry over to grandchild runs; add a run-scoped option ("only for this run") with inheritance through `parent_run_id` in `build_solver_input` (partly 2026-10-15: `add_constraint.scope` = term | run; run rules live on the child run and are copied to every chat child of it, edits touch the copy; tests/ai/test_run_scope.py. needs decision: should `build_solver_input` (app/services/solver_bridge.py, outside the AI fence) also walk the `parent_run_id` chain for non-chat child runs (POST /runs, studio re-solve), or is inheritance along chat edits enough?) (decided and done 2026-10-15: every child run inherits, see "AI backlog finished") (checked in code 2026-12-25: `smartsched/backend/app/services/solver_bridge.py:1425`)
-- [ ] Week-limited room rules (`room_pin`/`room_forbid` with weeks other than room_closed) are flagged needs_review: the solver applies room rules to all weeks of an event; implement meeting splitting by week pattern ("PHAR 240 moves to A 206 from 23 Feb") (2026-10-15: `room_pin` with weeks was not flagged although the solver ignores its weeks; now every week-limited kind except room_closed is needs_review, tests/ai/test_resolve.py::test_course_code_resolves_to_meeting_ids. needs decision: splitting a planning-list meeting request into week segments changes term data that the next planning-list re-import matches by `source_key`; split the request (and teach the importer to keep the split), or model week-limited room rules in the solver (app/solver, outside the AI fence)?)
+- [x] Week-limited room rules (`room_pin`/`room_forbid` with weeks other than room_closed) are flagged needs_review: the solver applies room rules to all weeks of an event; implement meeting splitting by week pattern ("PHAR 240 moves to A 206 from 23 Feb") (2026-10-15: `room_pin` with weeks was not flagged although the solver ignores its weeks; now every week-limited kind except room_closed is needs_review, tests/ai/test_resolve.py::test_course_code_resolves_to_meeting_ids. needs decision: splitting a planning-list meeting request into week segments changes term data that the next planning-list re-import matches by `source_key`; split the request (and teach the importer to keep the split), or model week-limited room rules in the solver (app/solver, outside the AI fence)?) (done 2026-12-30, PR #178: see L659: week-scoped rules instead of splitting)
 - [x] Moves to another day/period of a fixed-time request are rejected by the validator (`fixed_time` hard); offer "move + update the request" as one op in the diff UI instead of a separate `set_section_field` (2026-10-15 backend: `move_event.update_request` / `MoveOp.update_request` rewrites the meeting request (snapshotted) and is kept only if the move passes the validator, else the request is restored; the diff UI toggle is frontend work; tests/ai/test_move_update_request.py)
 - [x] Exam runs: section edits only touch meeting requests; add exam-request edits (enrolment, room count) and exam-specific chat tools (split across rooms) (2026-10-15: chat tool `set_exam_field` / `ExamEditOp` (exam runs only) sets enrolment and `requested_room_count` = rooms the exam may be split across, snapshot `imported_snapshots.entity='exam'`, applied as a repair; tests/ai/test_exam_edits.py)
 - [x] Streaming chat (SSE) with `eager_input_streaming` + client-side tool-input validation; today `POST /runs/{id}/chat` returns when the loop ends (2026-10-15 backend: `POST /runs/{id}/chat/stream` (SSE text / tool_start / tool / retry / done / error), `AIClient.stream_complete` sets `eager_input_streaming` on every strict tool, `handle_chat(on_event=...)` validates every input (INVALID_JSON result), re-issues unparseable turns at most twice, never acts on max_tokens / refusal turns; tests/ai/test_chat_stream.py, live check tests/ai/test_live_smoke.py::test_live_streamed_chat; the frontend still calls the non-streamed endpoint)
@@ -656,7 +656,7 @@ Done:
 - run-scope chat exclusions
 Decisions taken by the orchestrator (owner may override):
 - [x] Run-scoped chat rules are inherited by every child run of that run (POST /runs with parent_run_id, studio re-solve, moderation re-solve), unless explicitly cleared. Implement in solver_bridge.build_solver_input together with P19-M3. (2026-10-15: `solver_bridge.inherited_run_rules` walks the parent chain nearest first; a chat copy (`source_ref.inherited_from`) is counted once, a disabled copy clears the ancestor's rule, `params.inherit_run_rules: false` clears all; `stats.inherited_run_rules`; tests/test_p19_moderation_bridge.py)
-- [ ] Week-limited room rules are modelled in the solver as a week-scoped room constraint, not by splitting meeting requests (that would fight re-import matching). Ticket for the next solver pass. Until then, the AI marks such rules needs_review.
+- [x] Week-limited room rules are modelled in the solver as a week-scoped room constraint, not by splitting meeting requests (that would fight re-import matching). Ticket for the next solver pass. Until then, the AI marks such rules needs_review. (done 2026-12-30, PR #178: week-scoped in the solver, no `needs_review` any more)
 - [ ] Live red-team measurement (tests/ai/test_redteam.py::test_live_redteam) needs an Anthropic key. It runs only where the admin has stored one; never ask for keys in chat.
 Frontend follow-ups:
 - AI policy screen + status pill → shell/admin sweep
@@ -722,8 +722,8 @@ Frontend follow-ups:
   - Sample suggestion "SYS 19 → A Blok" (5/5 across 2 terms); a run with it accepted reaches hard 100.
   - The daily purge is started in main.py (4191751).
   - Confidence uses a Wilson lower bound with z=1 (z=1.96 could never satisfy the owner's 2-terms/3-repeats rule).
-  - [ ] Soft "prefer weekday" rule kind, so avoided-day priors can propose something.
-  - [ ] Exam-term priors.
+  - [x] Soft "prefer weekday" rule kind, so avoided-day priors can propose something. (done 2026-12-30, PR #178: `day_preference`)
+  - [x] Exam-term priors. (done 2026-12-30, PR #178: exam terms learn from exam terms only)
   - [ ] Persist the priors fingerprint for multi-worker deployments.
   - [x] The P19-02 audit reader hook (learning_extract._planning_audit). (checked in code 2026-12-25: `smartsched/backend/app/services/learning_extract.py:582`)
 - Importer finished:
@@ -734,7 +734,7 @@ Frontend follow-ups:
   - M-13, KVKK counts-only, M-20 detected_kind; the D9 lexicon unified with the council
   Comparison: 0 regressions, hard 100 on all 4; Final matches 274 → 399.
   - [x] Owner decision: exams are never moved. Exams cover any overlapped period; the half rule applies to classes only (sent to the importer). (checked in code 2026-12-25: `smartsched/backend/app/importers/normalize.py:490`)
-  - [ ] Soft "one of these room sets" solver kind.
+  - [x] Soft "one of these room sets" solver kind. (done 2026-12-30, PR #178: `room_sets`)
   - [ ] A "Yazılım" room feature for JASP/JAMOVI.
   - [x] An "import as …" button on wrong-file errors. (checked in code 2026-12-25: `smartsched/frontend/src/components/import/import-wizard.tsx:404`)
   - [x] Adopt a matching MAN section on import.
@@ -759,7 +759,7 @@ Open:
 - Real data (Bahar week 3): raising MAT 112 §1's priority and re-solving in repair mode moved 0 other classes. HEM 236 gave way (lock_clash_priority) and ING 202 §1 gave way (locked_row_kept); hard 100 → 100; the diff is identical on re-run.
 - Decision by the orchestrator (owner may override), Q9: when a coordinator raises a priority, a lower-priority neighbour may become unplaced rather than moved (placed 700 → 699 above). This follows the owner's policy (locks → priority → most classes). It is acceptable because the preview lists every such loss with its reason before anything is published (pin-and-rerun).
 - [x] app/ai/chat.py rebuilds the current placements from stored rows, which gave false clashes (joint lectures, rooms outside the pool) → switch to solver_bridge.solver_assignments_of(run). (done 2026-12-26, PR #164)
-- [ ] A comparable soft score in diffs (re-score with the base run's weights).
+- [x] A comparable soft score in diffs (re-score with the base run's weights). (done 2026-12-30, PR #178: both runs re-scored with the base run's weights)
 - [x] Flexible-start events for meeting_requests.duration_periods; today they get a `flexible_start` diagnosis. (done 2026-12-26, PR #164)
 - [x] A department-scoped role for secretaries (Q11); today planning.view sees all.
 - [ ] Link assignment-audit rows to requests in the moderation history (after P19-02).
@@ -2498,7 +2498,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
 - Lanes A, E and F start next. Lane H waits for the integrity agent's hand-off.
 - [x] **Owner decision R1-S-37:** should a forced edit on the live (published) plan create a draft that needs re-publishing, or stay live with a banner showing the broken rule? The orchestrator recommends a draft: published plans stay 100/100. — decided 2026-10-17 (owner): draft copy. A forced move on the active run clones it into a new draft (services/run_copy.py; api/v1/calendar.py bulk-move + api/v1/runs.py move answer `draft_run_id` / `live_run_id`), the live plan stays as published; the draft publishes through the normal guard (confirm_forced_breaks); the timetable says 'Yayındaki plan değişmedi: taslak #N oluşturuldu' with a link to /runs/N (decisions-2026-10-17)
 - [ ] **Owner decision (integrity hand-off 2026-10-16):** when a planner moves their own LOCKED class to a free room that fits, it is currently treated as re-deciding the lock (a listed manual edit, hard stays 100). The alternative is to count it as a hard break, which makes that move admin-only. The orchestrator recommends keeping the current behaviour: the room fits and every hard rule still holds.
-- [ ] Integrity follow-ups: pins written by programme or text match are caught at pre-check/run time, not refused at write time; root cause of the R1-S-04 17 lost classes not reproduced on fixtures.
+- [ ] Integrity follow-ups: pins written by programme or text match are caught at pre-check/run time, not refused at write time; root cause of the R1-S-04 17 lost classes not reproduced on fixtures. (2026-12-30, PR #178: such pins are refused at write time; the R1-S-04 cause is left)
 
 ### Round 1 integrity fixes (2026-10-16)
 
@@ -2515,7 +2515,7 @@ verdict, score and count now comes from one evaluation, the planner-level check 
 - [x] **R1-M-12**: the Studio kept the server's older copy of a field edited again while its save was in flight (H3 became H6); per-field edit counts keep the newer value (reducer + Playwright check with a delayed save).
 - [x] **R1-S-02**: a hard time window that removes a locked class's only time no longer crashes the static check (500 pre-check, ERROR run); it is a named `no_time`. An ERROR / FAILED run shows no placement totals or soft score.
 - [x] **R1-S-04** (part): a minimal re-solve puts a dropped class back in its published cell when that cell still keeps every hard rule; a remaining loss is marked `base_conflict` when its published cell itself breaks a rule now; the re-solve publish confirm lists every lost class with its cause and needs a tick. The 17 losses of the staff round were not reproduced on the fixtures (see the hand-off).
-- [ ] Follow-up: the pin guard checks `event_ids` pins at write time (an upper bound: all pinned rooms' seats together); pins by programme / match are caught by the pre-check and the run's static check, not refused at write time.
+- [x] Follow-up: the pin guard checks `event_ids` pins at write time (an upper bound: all pinned rooms' seats together); pins by programme / match are caught by the pre-check and the run's static check, not refused at write time. (done 2026-12-30, PR #178: programme, year, instructor and text pins too)
 - [x] Follow-up: the Studio reopens on the term chosen in this browser (localStorage); a fresh browser profile still starts on the term of today's date (R1-M-12 part A). (done 2026-12-30, PR #177.)
 
 ### Wave 3 enhancements (ranked, research 2026-10-17)
