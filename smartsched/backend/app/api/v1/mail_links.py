@@ -50,7 +50,7 @@ _PAGE = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
 body{{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,-apple-system,"Segoe UI",
 Roboto,sans-serif;background:#f2f2f7;color:#1c1c1e}}
 main{{box-sizing:border-box;width:100%;max-width:27rem;padding:2rem 1.5rem}}
-h1{{margin:0 0 .5rem;font-size:1.375rem;line-height:1.3}}p{{margin:0 0 1rem}}.b{{font-weight:600}}
+h1{{margin:0 0 .5rem;font-size:1.375rem;line-height:1.3}}p,form{{margin:0 0 1rem}}.b{{font-weight:600}}
 .s{{color:#55555c;font-size:.9375rem}}
 button{{font:inherit;font-weight:600;min-height:44px;padding:0 1.25rem;border:0;border-radius:12px;
 background:#0a63d1;color:#fff}}
