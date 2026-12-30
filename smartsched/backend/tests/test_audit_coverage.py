@@ -400,6 +400,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "PUT /api/v1/public-schedule/admin/settings": (E, "app.services.public_schedule"),
     # A4 KVKK: notices, consents, data-subject requests, retention (kvkk.* audit actions)
     "POST /api/v1/me/privacy/ack": (E, "app.services.kvkk"),
+    "POST /api/v1/me/privacy/later": (N, "the caller's own reminder; the acknowledgement itself is audited"),
     "POST /api/v1/me/consents/{purpose}": (E, "app.services.kvkk"),
     "DELETE /api/v1/me/consents/{purpose}": (E, "app.services.kvkk"),
     "POST /api/v1/me/data-requests": (E, "app.services.kvkk"),

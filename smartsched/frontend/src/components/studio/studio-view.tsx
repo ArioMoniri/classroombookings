@@ -220,9 +220,9 @@ function ConflictBanner() {
 }
 
 /**
- * < lg the step bar (sticky) and the tab bar (fixed) cover the bottom of the page: while the studio is open the document's
+ * < lg the step bar (sticky; the tab bar is not drawn here) covers the bottom of the page: while the studio is open the document's
  * scroll-padding keeps a focused or scrolled-to control above them (WCAG 2.4.11 focus not obscured). The bottom
- * inset is the step bar's offset (5.25rem) + its height (3.5rem) + a 0.5rem gap.
+ * inset is the step bar's offset (0.75rem) + its height (3.5rem) + a 0.5rem gap.
  */
 function useBarScrollPadding() {
   useEffect(() => {
@@ -230,7 +230,7 @@ function useBarScrollPadding() {
     const mq = window.matchMedia("(max-width: 1023.98px)");
     const before = root.style.scrollPaddingBottom;
     const apply = () => {
-      root.style.scrollPaddingBottom = mq.matches ? "calc(9.25rem + env(safe-area-inset-bottom))" : before;
+      root.style.scrollPaddingBottom = mq.matches ? "calc(4.75rem + env(safe-area-inset-bottom))" : before;
     };
     apply();
     mq.addEventListener("change", apply);
@@ -242,7 +242,7 @@ function useBarScrollPadding() {
 }
 
 /** The bottom bar wrapper: sticky in the flow of <main>, never `fixed` (round-3 #75; asserted by studio-bar.test). */
-export const BOTTOM_BAR_CLASS = "pointer-events-none sticky bottom-[calc(5.25rem+var(--kb-inset,0px)+env(safe-area-inset-bottom))] z-30 mt-4 lg:bottom-3 xl:hidden";
+export const BOTTOM_BAR_CLASS = "pointer-events-none sticky bottom-[calc(0.75rem+var(--kb-inset,0px)+env(safe-area-inset-bottom))] z-30 mt-4 lg:bottom-3 xl:hidden";
 
 function StudioShell({ onKind, onTerm }: { onKind: (k: StudioKind) => void; onTerm: () => void }) {
   const { t } = useI18n();
@@ -439,9 +439,9 @@ function StudioShell({ onKind, onTerm }: { onKind: (k: StudioKind) => void; onTe
       </div>
 
       {/* < xl: bottom bar — Back · summary pill · Next / Generate.
-          Sticky INSIDE main at every width (F-09 mobile; round-3 #75): < lg it rests just above the tab bar (5.25rem +
-          the safe area + the keyboard inset ui/keyboard-clearance writes to --kb-inset), lg–xl 0.75rem above the
-          viewport edge, so it never lies over the sidebar column or the tab bar. Being page content, it sits in its
+          Sticky INSIDE main at every width (F-09 mobile; round-3 #75): it rests 0.75rem above the viewport edge
+          (< lg + the safe area + the keyboard inset ui/keyboard-clearance writes to --kb-inset): the tab bar is not
+          drawn on this route (hasOwnBottomBar), and the room once kept for it left the bar floating over the page. Being page content, it sits in its
           own place once the page is scrolled to the end, so no last row ends under it (axe target-size "partially
           obscured" on /generate at 390, e2e-stabilisation 2026-10-16); scroll-padding (below) keeps keyboard focus
           above it while scrolling. */}

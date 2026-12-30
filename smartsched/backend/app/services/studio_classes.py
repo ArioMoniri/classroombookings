@@ -15,9 +15,12 @@ from __future__ import annotations
 
 import json
 import unicodedata
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import time
+from itertools import batched
+from types import SimpleNamespace
 from typing import Any
 
 from sqlalchemy import select
@@ -36,8 +39,11 @@ from app.importers.identity import (
 )
 from app.importers.normalize import PERIODS, tr_casefold, tr_upper
 from app.models import (
+    Course,
     ExamRequest,
+    Faculty,
     ImportedSnapshot,
+    Instructor,
     MeetingRequest,
     Program,
     Room,
@@ -56,8 +62,6 @@ EXAM_FIELDS = ("enrolment", "requested_room_count")
 
 
 def _would_be(mr: MeetingRequest, w: dict[str, Any]) -> Any:
-    from types import SimpleNamespace
-
     keys = ("start_period", "end_period", "day", "days", "status", "definitive_room_ids")
     return SimpleNamespace(**{k: w.get(k, getattr(mr, k)) for k in keys})
 
@@ -100,18 +104,18 @@ def time_label(start: int | None, end: int | None) -> str | None:
 _plain = plain
 
 
-def section_fp(sec: Section) -> str:
+def section_fp(sec: Any) -> str:
     return section_snapshot_fp(sec.source_row, sec.source_key)
 
 
-def meeting_fp(mr: MeetingRequest) -> str:
+def meeting_fp(mr: Any) -> str:
     return meeting_snapshot_fp(mr.section.source_row, mr.source_key, mr.source_row_index)
 
 
 @dataclass
 class Snapshots:
-    meetings: dict[int, ImportedSnapshot]
-    sections: dict[int, ImportedSnapshot]
+    meetings: dict[int, Any]  # an ImportedSnapshot or its values and fingerprint (_snapshot_rows)
+    sections: dict[int, Any]
 
 
 async def load_snapshots(session: AsyncSession, meetings: Iterable[MeetingRequest]) -> Snapshots:
@@ -137,15 +141,18 @@ async def load_snapshots(session: AsyncSession, meetings: Iterable[MeetingReques
             )
         ).scalars():
             out.sections[s.entity_id] = s
-    # stale snapshots (planning list re-imported with other content) are ignored
-    by_id = {m.id: m for m in mrs}
-    out.meetings = {k: v for k, v in out.meetings.items() if v.fingerprint == meeting_fp(by_id[k])}
-    secs = {m.section_id: m.section for m in mrs}
-    out.sections = {k: v for k, v in out.sections.items() if v.fingerprint == section_fp(secs[k])}
-    return out
+    return _still_valid(out, {m.id: m for m in mrs}, {m.section_id: m.section for m in mrs})
 
 
-def changed_fields(mr: MeetingRequest, snaps: Snapshots) -> list[dict[str, Any]]:
+def _still_valid(snaps: Snapshots, meetings: dict[int, Any], sections: dict[int, Any]) -> Snapshots:
+    """Without the stale snapshots (planning list re-imported with other content)."""
+    return Snapshots(
+        {k: v for k, v in snaps.meetings.items() if v.fingerprint == meeting_fp(meetings[k])},
+        {k: v for k, v in snaps.sections.items() if v.fingerprint == section_fp(sections[k])},
+    )
+
+
+def changed_fields(mr: Any, snaps: Snapshots) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     ss = snaps.sections.get(mr.section_id)
     if ss is not None:
@@ -235,7 +242,87 @@ class ClassFilters:
 
 
 async def _room_codes(session: AsyncSession) -> dict[int, str]:
-    return {r.id: r.display_name for r in (await session.execute(select(Room))).scalars()}
+    return {i: name for i, name in (await session.execute(select(Room.id, Room.display_name))).tuples()}
+
+
+#: what a row of the list shows of a meeting and its section (``_meeting_row`` / ``changed_fields``)
+_MEETING_COLUMNS = tuple(
+    dict.fromkeys(
+        ("id", "section_id", "duration_periods", "source_key", "source_row_index", *MEETING_FIELDS)  # shown + compared
+    )
+)
+_SECTION_COLUMNS = ("id", "program_id", "label", "class_year", "class_years", "enrolment", "mode", "source_key")
+
+
+async def _snapshot_rows(session: AsyncSession, entity: str, ids: Any) -> dict[int, Any]:
+    q = select(ImportedSnapshot.entity_id, ImportedSnapshot.values, ImportedSnapshot.fingerprint).where(
+        ImportedSnapshot.entity == entity, ImportedSnapshot.entity_id.in_(ids)
+    )
+    return {i: SimpleNamespace(values=values, fingerprint=fp) for i, values, fp in await session.execute(q)}
+
+
+async def _list_meetings(session: AsyncSession, term_id: int) -> tuple[list[Any], Snapshots]:
+    """Every class of the term with the attributes a list row reads, and its valid snapshots.
+
+    Plain column rows, not ORM objects: a term has 1,500 classes with 4,500 related objects, and building those took
+    longer than everything else in the request. The imported source row (the largest column) is read only for the
+    few sections that differ from their snapshot, whose fingerprint needs it. Read only: nothing here may be edited."""
+    here = select(Section.id).where(Section.term_id == term_id)
+    courses = {
+        r.id: r
+        for r in await session.execute(
+            select(Course.id, Course.display_code, Course.name).where(
+                Course.id.in_(select(Section.course_id).where(Section.term_id == term_id))
+            )
+        )
+    }
+    faculties = {r.id: r for r in await session.execute(select(Faculty.id, Faculty.name))}
+    programs = {
+        r.id: SimpleNamespace(**r._mapping, faculty=faculties.get(r.faculty_id))
+        for r in await session.execute(select(Program.id, Program.name, Program.faculty_id, Program.is_evening))
+    }
+    teachers: dict[int, list[Any]] = defaultdict(list)
+    for section_id, name in await session.execute(
+        select(SectionInstructor.section_id, Instructor.full_name)
+        .join(Instructor, Instructor.id == SectionInstructor.instructor_id)
+        .where(SectionInstructor.section_id.in_(here))
+        .order_by(SectionInstructor.section_id, SectionInstructor.instructor_id)
+    ):
+        teachers[section_id].append(SimpleNamespace(instructor=SimpleNamespace(full_name=name)))
+    sections = {
+        r.id: SimpleNamespace(
+            **r._mapping,
+            course=courses[r.course_id],
+            program=programs.get(r.program_id),
+            instructors=teachers.get(r.id, []),
+            source_row=None,
+        )
+        for r in await session.execute(
+            select(Section.course_id, *(getattr(Section, c) for c in _SECTION_COLUMNS)).where(
+                Section.term_id == term_id
+            )
+        )
+    }
+    meetings = [
+        SimpleNamespace(**r._mapping, section=sections[r.section_id])
+        for r in await session.execute(
+            select(*(getattr(MeetingRequest, c) for c in _MEETING_COLUMNS))
+            .where(MeetingRequest.section_id.in_(here), MeetingRequest.archived.is_(False))
+            .order_by(MeetingRequest.id)
+        )
+        if r.section_id in sections  # a section imported between the two queries comes with the next read
+    ]
+    by_id = {m.id: m for m in meetings}
+    of_term = select(MeetingRequest.id).where(MeetingRequest.section_id.in_(here))
+    ms, ss = await _snapshot_rows(session, "meeting", of_term), await _snapshot_rows(session, "section", here)
+    # every imported class has a snapshot; whether it is still the file's row matters only where something differs
+    edited = {m.section_id for m in meetings if changed_fields(m, Snapshots(ms, ss))}
+    ms = {k: v for k, v in ms.items() if k in by_id and by_id[k].section_id in edited}
+    ss = {k: v for k, v in ss.items() if k in edited}
+    for part in batched(sorted(edited), 500):
+        for i, row in await session.execute(select(Section.id, Section.source_row).where(Section.id.in_(part))):
+            sections[i].source_row = row
+    return meetings, _still_valid(Snapshots(ms, ss), by_id, sections)
 
 
 async def rule_matches(session: AsyncSession, draft: StudioDraft) -> dict[int, set[int]]:
@@ -263,7 +350,7 @@ async def rule_matches(session: AsyncSession, draft: StudioDraft) -> dict[int, s
 
 
 def _meeting_row(
-    mr: MeetingRequest,
+    mr: Any,  # a MeetingRequest or a row of _list_meetings
     rooms: dict[int, str],
     excluded: set[int],
     pinned: set[int],
@@ -374,9 +461,8 @@ async def class_page(
 ) -> dict[str, Any]:
     if draft.kind == "EXAM":
         return await _exam_page(session, draft, f, limit=limit, offset=offset)
-    meetings = await st.load_meetings(session, draft.term_id)
+    meetings, snaps = await _list_meetings(session, draft.term_id)
     rooms = await _room_codes(session)
-    snaps = await load_snapshots(session, meetings)
     rules = await rule_matches(session, draft)
     if f.rule_id is not None and f.rule_id not in rules:
         if f.rule_id not in await st.rules_in_play(session, draft):

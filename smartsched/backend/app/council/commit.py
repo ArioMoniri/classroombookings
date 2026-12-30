@@ -180,8 +180,11 @@ class Writer:
         periods: list[dict[str, Any]],
         shas: dict[int, str] | None = None,
         on_conflict: str = "keep",
+        joins: dict[str, int] | None = None,
     ) -> None:
         self.s = session
+        #: "same class" answers of the review (:func:`app.importers.adopt.class_key` -> hand-made section id)
+        self.joins = joins or {}
         #: planner edits (studio snapshots) vs the file: keep the planner's value (default) or take the file's
         self.take = on_conflict == "take"
         self.conflicts: list[dict[str, Any]] = []
@@ -524,11 +527,11 @@ class Writer:
                 break
         if section is None:  # typed by hand before the file came: the same class, not a twin (L740)
             if self.hand_made is None:
-                self.hand_made = await HandMadeSections.load(self.s, self.term.id)
-            section = self.hand_made.take(r["course_code"], program.id if program else None, label)
+                self.hand_made = await HandMadeSections.load(self.s, self.term.id, self.joins)
+            section = self.hand_made.take(r["course_code"], program.id if program else None, label, r.get("program"))
             if section is not None:
                 section.source_key = skey
-                section.program_id = program.id if program else None
+                section.program_id = program.id if program else section.program_id
                 self.counts["sections_adopted"] += 1
         mode = r.get("mode") if r.get("mode") in SECTION_MODES else "F2F"
         years = planned.class_years or list(r.get("class_years") or [])
@@ -803,6 +806,7 @@ async def _import_fast(
     year: int,
     week_count: int,
     on_conflict: str,
+    joins: dict[str, int],
 ) -> ImportReport:
     """One fast-path file through its university importer. A csv / tsv / ods / xls / json / xml export of a
     known shape is read from its workbook transcoding (:func:`app.council.formats.workbook_for`)."""
@@ -820,7 +824,7 @@ async def _import_fast(
         from app.importers.planning_list import import_planning_list
 
         return await import_planning_list(
-            session, path, term_code, filename=name, week_count=week_count, on_conflict=on_conflict
+            session, path, term_code, filename=name, week_count=week_count, on_conflict=on_conflict, joins=joins
         )
     from app.importers.exam_list import import_exam_list
 
@@ -897,6 +901,11 @@ async def commit(
         and it.get("file_index") in chosen
         and it.get("existing_id") is not None  # FIX-A: a pair of two new people writes nothing at the first commit
     ]
+    # "Aynı ders mi?" answered yes: the class typed by hand is the file's class (the first answer per class counts)
+    joins: dict[str, int] = {}
+    for it in items:
+        if it["kind"] == "class_match" and concerns(it, chosen) and (it["decision"] or {}).get("action") == "accept":
+            joins.setdefault(it["class_key"], int(it["section_id"]))
     if pending and not allow_pending:
         # T-R2-21 / R2-S-13: counts only - a merge item's title names two people, and a refusal body is no place
         # for names (KVKK); the review list has them for those who may see them
@@ -968,6 +977,7 @@ async def commit(
                 year=year,
                 week_count=week_count,
                 on_conflict=on_conflict,
+                joins=joins,
             )
         d = rep.to_dict()
         reports.append(
@@ -987,7 +997,7 @@ async def commit(
     term = await session.get(Term, tid)
     assert term is not None
     shas = {int(f["index"]): str(f.get("sha256") or "") for f in job.files}
-    writer = Writer(session, term, job.id, periods, shas, on_conflict=on_conflict)
+    writer = Writer(session, term, job.id, periods, shas, on_conflict=on_conflict, joins=joins)
     for m in same:
         if m["kind"] == "room":
             writer.room_alias[room_key(m["b"])] = room_key(m["a"])

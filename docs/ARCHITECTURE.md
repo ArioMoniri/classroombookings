@@ -104,7 +104,7 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 
 <!-- AUTO:migrations -->
 
-52 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0058_channel_transfer`**. A new migration goes on top of it (`alembic heads` must print one line).
+54 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0056_ops_state`**. A new migration goes on top of it (`alembic heads` must print one line).
 
 | # | Revision | Revises | Summary (first line of the docstring) |
 |---:|---|---|---|
@@ -160,6 +160,8 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 | 50 | `0054_room_option_tags` | `0053_user_departments` | One solver tag per option of a choice feature (P19-T5; app/services/room_needs.py) |
 | 51 | `0057_booking_waits` | `0054_room_option_tags` | Waiting list of full booking slots (W3E-23; app/services/booking_waits.py) |
 | 52 | `0058_channel_transfer` | `0057_booking_waits` | Transfer register entry of a notification channel (W3E-04; app/services/transfer_register.py) |
+| 53 | `0055_login_failures` | `0058_channel_transfer` | Failed logins, counted for all workers (app/core/ratelimit.py) |
+| 54 | `0056_ops_state` | `0055_login_failures` | Durable provider cleanup (app/services/calendar_connectors.py) |
 
 <!-- /AUTO:migrations -->
 

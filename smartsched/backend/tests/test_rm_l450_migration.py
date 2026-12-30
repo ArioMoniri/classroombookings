@@ -8,7 +8,7 @@ from alembic import command
 
 from tests.test_crbs_migration import _run
 
-REV, PREV = "0060_request_source_ref", "0058_channel_transfer"
+REV, PREV = "0060_request_source_ref", "0056_ops_state"
 TABLES = ("meeting_requests", "exam_requests")
 
 

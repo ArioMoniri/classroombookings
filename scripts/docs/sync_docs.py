@@ -472,9 +472,10 @@ def parse_parity(text: str) -> Parity:
             continue
         rows.append((cells[0], cells[1], cells[3], cells[4], cells[5].strip("*")))
     counts = Counter(r[4] for r in rows)
-    stated = re.search(r"PASS (\d+) · GAP (\d+).*?FAIL (\d+) · MISSING (\d+)", text)
+    # DIFF (a pass that deliberately differs from CRBS): reports since 2026-12-30
+    stated = re.search(r"PASS (\d+)(?: · DIFF (\d+).*?)? · GAP (\d+).*?FAIL (\d+) · MISSING (\d+)", text)
     if stated:
-        want = dict(zip(("PASS", "GAP", "FAIL", "MISSING"), map(int, stated.groups()), strict=True))
+        want = {k: int(v or 0) for k, v in zip(("PASS", "DIFF", "GAP", "FAIL", "MISSING"), stated.groups(), strict=True)}
         got = {k: counts.get(k, 0) for k in want}
         if want != got:
             raise SyncError(f"{PARITY_REPORT}: the summary line says {want} but the table has {got}")
@@ -484,7 +485,8 @@ def parse_parity(text: str) -> Parity:
 def gen_parity(ctx: Context) -> str:
     p: Parity = ctx.memo("parity", lambda: parse_parity(ctx.read(PARITY_REPORT)))
     c = p.counts
-    out = [f"**CRBS superset gate: {p.result}**: PASS {c['PASS']} · GAP {c['GAP']} · FAIL {c['FAIL']} · "
+    out = [f"**CRBS superset gate: {p.result}**: PASS {c['PASS']} · "
+           f"{f'DIFF {c["DIFF"]} · ' if c['DIFF'] else ''}GAP {c['GAP']} · FAIL {c['FAIL']} · "
            f"MISSING {c['MISSING']} of {len(p.rows)} rows, measured on commit `{p.commit}` ({p.when}) by "
            f"`scripts/parity_check.py`. Full table: {ctx.link(PARITY_REPORT, '`crbs-parity-report.md`')}."]
     if ctx.args.get("gaps") == "yes":

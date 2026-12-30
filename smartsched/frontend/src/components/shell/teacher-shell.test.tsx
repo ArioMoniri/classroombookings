@@ -95,3 +95,19 @@ describe("teacher shell (no planning.view)", () => {
     expect(planningCalls()).toEqual([]);
   }, 30_000);
 });
+
+describe("room for the tab bar", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    nav.pathname = "/bookings";
+  });
+
+  it("the page keeps it only where the tab bar is drawn", () => {
+    stubFetch(PLANNER);
+    const { container, unmount } = renderShell();
+    expect(container.querySelector("#main")!.className).toContain("pb-[calc(6rem+");
+    unmount();
+    nav.pathname = "/generate";
+    expect(renderShell().container.querySelector("#main")!.className).toContain("pb-[calc(0.75rem+");
+  });
+});

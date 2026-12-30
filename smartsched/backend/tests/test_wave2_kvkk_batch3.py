@@ -187,14 +187,13 @@ async def test_withdrawing_calendar_sync_revokes_feeds_and_disconnects_push(env,
     from datetime import timedelta
 
     from app.core.security import encrypt_secret
-    from app.models import CalendarConnection, CalendarEventLink, CalendarFeedToken, User
+    from app.models import CalendarCleanup, CalendarConnection, CalendarEventLink, CalendarFeedToken, User
     from app.models.base import utcnow
     from app.models.integrations import OAuthState
     from app.services import calendar_connectors as conn_svc
     from app.services import calendar_feeds as feeds
 
-    detached: list[str] = []
-    monkeypatch.setattr(conn_svc.worker, "run_detached", lambda fn, key: detached.append(key))
+    monkeypatch.setattr(conn_svc.worker, "kick_after_commit", lambda _session: None)  # the job waits, no network
     uid, ayse = await env.user("ayse.yilmaz@uni.edu.tr", full_name="Ayşe Yılmaz")
     oid, _ = await env.user("ismail.isik@uni.edu.tr", full_name="İsmail Işık")
     async with dbmod.get_session_factory()() as s:
@@ -226,7 +225,10 @@ async def test_withdrawing_calendar_sync_revokes_feeds_and_disconnects_push(env,
     out = await _withdraw(env, ayse, "calendar_sync")
     assert {k: out[k] for k in ZERO} == {**ZERO, "revoked_feeds": 2, "disconnected_calendars": 1}
     assert [e["code"] for e in out["effects"]] == ["feeds_revoked", "calendars_disconnected"]
-    assert detached == [f"integrations:revoke:google:{uid}"]  # events removed + grant revoked at the provider
+    async with dbmod.get_session_factory()() as s:  # events removed + grant revoked at the provider by a durable job
+        job = (await s.execute(select(CalendarCleanup))).scalar_one()
+        assert (job.provider, job.status) == ("google", "PENDING") and "ev1" not in job.payload_enc
+        assert conn_svc._Cleanup.unpack(job.provider, job.payload_enc).items == [("primary", "ev1")]
     assert (await env.client.get(f"/api/v1/calendar/feeds/{token}/mine.ics")).status_code == 404
     async with dbmod.get_session_factory()() as s:
         for model in (CalendarFeedToken, CalendarConnection, OAuthState):
