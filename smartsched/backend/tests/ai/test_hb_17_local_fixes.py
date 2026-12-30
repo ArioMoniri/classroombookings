@@ -37,6 +37,7 @@ from app.services.bookings_perms import load_access
 
 from tests.ai.conftest import text
 from tests.api_fixtures import login
+from tests.transfer_support import allow_transfer
 
 LOCAL = "http://127.0.0.1:11434/v1"
 MODEL = "qwen2.5:14b-instruct"
@@ -295,6 +296,7 @@ async def test_the_first_helper_message_says_what_day_it_is(session, fake_sdk, m
     await session.commit()
     await kvkk.grant(session, u, "ai_personal")
     await ss.set_value(session, "anthropic_api_key", "sk-ant-test-0000")
+    await allow_transfer(session)
     await gw.put_json(
         session, gw.ROUTES_KEY, {"features": {"helper": {"provider": "anthropic", "model": "claude-opus-5-5"}}}
     )
@@ -318,6 +320,7 @@ async def test_a_cjk_drift_answer_is_replaced_by_the_index_answer(session, fake_
     await session.commit()
     await kvkk.grant(session, u, "ai_personal")
     await ss.set_value(session, "anthropic_api_key", "sk-ant-test-0000")
+    await allow_transfer(session)
     await gw.put_json(
         session, gw.ROUTES_KEY, {"features": {"helper": {"provider": "anthropic", "model": "claude-opus-5-5"}}}
     )

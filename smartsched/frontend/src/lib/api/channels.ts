@@ -8,6 +8,7 @@
  */
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { z } from "zod";
+import { Transfer } from "./ai-admin";
 import { request } from "./client";
 
 export const CHANNEL_KINDS = ["webpush", "telegram", "whatsapp", "whatsapp_web", "sms", "teams", "slack"] as const;
@@ -36,6 +37,9 @@ export const ChannelConfig = z.object({
   options: z.record(z.string(), z.unknown()).default({}),
   secrets: z.record(z.string(), z.boolean()).default({}),
   kvkk_signoff: Signoff.nullish(),
+  /** the channel's entry in the KVKK transfer register and its open fields (W3E-04); absent on an older backend */
+  transfer: Transfer.optional(),
+  transfer_missing: z.array(z.string()).default([]),
   missing: z.array(z.string()).default([]),
   updated_at: z.string().nullish(),
   department_targets: z.number().optional(),
@@ -50,6 +54,7 @@ export const ChannelsAdmin = z.object({
   channels: z.array(ChannelConfig),
   public_url: z.string().nullish(),
   telegram_webhook_url: z.string().nullish(),
+  kvkk_mechanisms: z.array(z.string()).default([]),
 });
 export type ChannelsAdmin = z.infer<typeof ChannelsAdmin>;
 
@@ -60,6 +65,8 @@ export interface ChannelConfigIn {
   /** name → value; "" or null clears; omitted keeps */
   secrets?: Record<string, string | null>;
   kvkk_signoff?: { signed: boolean; legal_basis?: string | null; officer?: string | null };
+  /** replaces the stored entry */
+  transfer?: Record<string, string | boolean>;
   risk_ack?: boolean;
 }
 

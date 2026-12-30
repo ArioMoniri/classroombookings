@@ -40,6 +40,7 @@ from app.ai.providers import PROVIDERS, has_credentials
 from app.core.security import decrypt_secret, encrypt_secret, mask_secret
 from app.models import Setting
 from app.services import settings_service as ss
+from app.services import transfer_register
 
 DEFAULT_PROVIDER = "anthropic"
 ROUTES_KEY = "ai.routes"
@@ -48,12 +49,12 @@ GUARD_KEY = "ai.guardrails"
 VOICE_KEY = "ai.voice"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
-#: features whose requests can carry personal data (names in files, chat about people): a provider abroad needs a
-#: KVKK transfer record for them (R-AI-03); the Anthropic intake path keeps its own sign-off (``app/ai/policy.py``)
-#: a voice recording is personal data (KVKK; research 2026-10-17-voice-ai.md §2.5), so ``voice_stt`` is one of them
-#: the helper reads names and booking data through its actions (HB-06), so it is one of them too
-PERSONAL_FEATURES = frozenset({"intake", "vision", "chat", "rules", "booking_nl", "voice_stt", "helper"})
-KVKK_MECHANISMS = ("adequacy", "standard_contract", "binding_rules", "explicit_consent", "incidental", "domestic")
+#: the only calls that cannot carry personal data: a fixed test sentence. Everything else can (names in files, chat
+#: about people, a recording, the typed prompt and the diagnosis texts of ``explain``, the text ``guard`` classifies,
+#: a call nobody declared) and needs a complete entry in the transfer register for every provider that is not local
+#: (R-AI-03, W3E-04). File intake also keeps its own sign-off (``app/ai/policy.py``).
+IMPERSONAL_FEATURES = frozenset({"test"})
+KVKK_MECHANISMS = transfer_register.MECHANISMS
 
 #: per-feature caps (OWASP LLM10 unbounded consumption): applied when the route does not set its own
 DEFAULT_CAPS: dict[str, dict[str, Any]] = {
@@ -289,15 +290,23 @@ async def transfer_record(session: AsyncSession, provider: str) -> dict[str, Any
     return dict(await get_json(session, f"ai.provider.{provider}.transfer", {}))
 
 
-def transfer_ok(provider: str, config: dict[str, Any], record: dict[str, Any], *, local: bool | None = None) -> bool:
-    """Whether personal data may go to ``provider``: a local server (by its resolved addresses; ``local`` when the
-    caller already resolved it off the event loop), or a transfer record with a KVKK mechanism. The historic
-    Anthropic path is governed by the intake sign-off (``app/ai/policy.py``) and stays as it was."""
-    if provider == DEFAULT_PROVIDER:
-        return True
+def carries_personal_data(feature: str) -> bool:
+    return feature not in IMPERSONAL_FEATURES
+
+
+def transfer_missing(
+    provider: str, config: dict[str, Any], record: dict[str, Any], *, local: bool | None = None
+) -> list[str]:
+    """What the provider's register entry still lacks. A local server (by its resolved addresses; ``local`` when the
+    caller already resolved it off the event loop) needs no entry; every other provider does, the default included."""
     if provider == "openai_compatible" and (is_local_url(config.get("base_url")) if local is None else local):
-        return True
-    return bool(record.get("kvkk_mechanism")) and record.get("kvkk_mechanism") != "none"
+        return []
+    return transfer_register.missing(record)
+
+
+def transfer_ok(provider: str, config: dict[str, Any], record: dict[str, Any], *, local: bool | None = None) -> bool:
+    """Whether personal data may go to ``provider``."""
+    return not transfer_missing(provider, config, record, local=local)
 
 
 # ---------------------------------------------------------------------------------------------- routes
@@ -549,7 +558,7 @@ __all__ = [
     "GUARD_KEY",
     "KVKK_MECHANISMS",
     "LIMITS_KEY",
-    "PERSONAL_FEATURES",
+    "IMPERSONAL_FEATURES",
     "ROUTES_KEY",
     "VOICE_KEY",
     "VOICE_LANGUAGES",

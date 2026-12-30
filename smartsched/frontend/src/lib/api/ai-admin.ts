@@ -61,6 +61,8 @@ export const SyncedModel = z.object({
 export type SyncedModel = z.infer<typeof SyncedModel>;
 export const Transfer = z.object({
   region: z.string().nullish(),
+  /** zero data retention: yes / no; absent = not answered */
+  zdr: z.boolean().nullish(),
   retention: z.string().nullish(),
   kvkk_mechanism: z.string().nullish(),
   contract_date: z.string().nullish(),
@@ -91,6 +93,8 @@ export const Provider = z.object({
   last_test: TestResult.partial().default({}),
   transfer: Transfer.default({}),
   transfer_ok: z.boolean(),
+  /** the register fields still open (W3E-04); absent on an older backend */
+  transfer_missing: z.array(z.string()).default([]),
   local: z.boolean().default(false),
   // SSRF guard (docs/SECURITY.md R12): the OpenAI-compatible provider's opt-in for a local server, and its warning
   allow_local: z.boolean().default(false),

@@ -3679,6 +3679,7 @@
       "missing": {
         "enabled": "kapalı",
         "kvkk_signoff": "KVKK onayı",
+        "transfer": "KVKK aktarım kaydı",
         "risk_ack": "risk onayı",
         "bridge_session": "köprü oturumu (QR'ı okutun)",
         "department_targets": "bir bölüm kanalı",
@@ -3758,6 +3759,7 @@
       "targetAdd": "Ekle",
       "targetDelete": "Bölüm kanalını kaldır",
       "kvkkTitle": "KVKK onayı",
+      "transferLead": "Yalnızca bağlantı gönderilse bile numara veya hesap adresi bu sağlayıcıya gider. Kanal, kayıt tamamlanana kadar mesaj göndermez. Bilgileri sağlayıcıyla yaptığınız sözleşmeden siz girersiniz.",
       "kvkkLead": "KVKK sorumlusunun onayı kaydedilene kadar kanal bir şey göndermez. Onayın geri çekilmesi gönderimi hemen durdurur.",
       "kvkkBasisLabel": "Hukuki dayanak",
       "kvkkBasisHint": "Örneğin Kurula bildirilen standart sözleşme ve tarihi.",
@@ -5582,7 +5584,7 @@
       "applied": "Uygulandı; liste güncellendi.", "failed": "Uygulanamadı.",
       "state": {"ok": "tamam", "fail": "eksik", "warn": "uyarı", "info": "bilgi"},
       "who": {"admin": "Yönetici düzeltir.", "kvkk": "Kurumun KVKK kararı; bu ekrandan değiştirilmez.", "server": "Sunucu güncellemesi gerekir.", "person": "Kişi kendi açar."},
-      "gate": {"key": "API anahtarı", "provider": "Sağlayıcı açık", "routes": "Özellikler bir modele yönlü", "helper_enabled": "Yardımcı açık", "helper_mode": "Yardımcı yapay zekâ modunda", "turn": "Yanıt döngüsü", "kvkk_personal": "Kişisel veri rızası (KVKK)", "budget": "Aylık bütçe", "intake": "Dosyadan veri aktarımı"},
+      "gate": {"transfer": "KVKK aktarım kaydı", "key": "API anahtarı", "provider": "Sağlayıcı açık", "routes": "Özellikler bir modele yönlü", "helper_enabled": "Yardımcı açık", "helper_mode": "Yardımcı yapay zekâ modunda", "turn": "Yanıt döngüsü", "kvkk_personal": "Kişisel veri rızası (KVKK)", "budget": "Aylık bütçe", "intake": "Dosyadan veri aktarımı"},
       "action": {"route_helper": "Yardımcıyı yönlendir", "helper_enable": "Yardımcıyı aç", "helper_ai_mode": "Yapay zekâ moduna al", "enable_provider": "Sağlayıcıyı aç"}
     },
     "nav": "Yapay zekâ",
@@ -5684,15 +5686,21 @@
     },
     "transfer": {
       "title": "KVKK aktarım kaydı",
-      "lead": "Kişisel veri içerebilecek istekler (sohbet, kural metni, dosyalar) bu sağlayıcıya ancak aktarım dayanağı kayıtlıysa gönderilir. Yerel sunucular için gerekmez.",
-      "ok": "Kayıtlı",
-      "missing": "Kayıt yok",
+      "lead": "Kişisel veri içerebilecek istekler (sohbet, kural metni, dosyalar) bu sağlayıcıya ancak kayıt tamamsa gönderilir. Bilgileri sağlayıcıyla yaptığınız sözleşmeden siz girersiniz. Yerel sunucular için gerekmez.",
+      "ok": "Tamam",
+      "missing": "Eksik",
       "mechanism": "Aktarım dayanağı (KVKK md. 9)",
       "region": "Verinin işlendiği bölge",
       "retention": "Sağlayıcıdaki saklama süresi",
       "contract_date": "Standart sözleşme tarihi",
       "notification_date": "Kurula bildirim tarihi",
       "note": "Not",
+      "missingList": "Eksik: {list}",
+      "zdr": "Sıfır veri saklama (ZDR)",
+      "zdrNone": "Yanıtlanmadı",
+      "zdrYes": "Evet, sözleşmede var",
+      "zdrNo": "Hayır",
+      "short": {"kvkk_mechanism": "aktarım dayanağı", "region": "bölge", "zdr": "sıfır veri saklama", "retention": "saklama süresi", "contract_date": "sözleşme tarihi", "notification_date": "Kurula bildirim tarihi"},
       "mech": {
         "none": "Seçilmedi",
         "adequacy": "Yeterlilik kararı",
@@ -5724,7 +5732,8 @@
         "modelNotSynced": "Bu model sağlayıcıdan eşitlenmedi.",
         "fallbackSame": "Yedek model ana modelle aynı.",
         "fallbackIncomplete": "Yedek için sağlayıcı ve model birlikte seçilmeli.",
-        "transferMissing": "Bu sağlayıcının KVKK aktarım kaydı yok: kişisel veri içeren istekler reddedilir."
+        "transferMissing": "Bu sağlayıcının KVKK aktarım kaydı eksik: kişisel veri içerebilecek istekler reddedilir.",
+        "fallbackTransferMissing": "Yedek sağlayıcının KVKK aktarım kaydı eksik: yedek kullanılmaz."
       },
       "source": {
         "feature": "Şu an: {provider} · {model} (bu özelliğe özel)",
