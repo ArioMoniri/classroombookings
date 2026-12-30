@@ -37,7 +37,7 @@ export interface DropOptions {
 }
 
 /** The formats the council reads (copy.dropHint, app/council/formats.py), as the file input's `accept` list. */
-export const ACCEPTED_FORMATS = [".xlsx", ".xlsm", ".xls", ".csv", ".tsv", ".ods", ".json", ".xml", ".ics", ".docx", ".pdf", ".txt", ".eml", "image/*"] as const;
+export const ACCEPTED_FORMATS = [".xlsx", ".xlsm", ".xls", ".csv", ".tsv", ".ods", ".html", ".htm", ".json", ".xml", ".ics", ".docx", ".pdf", ".txt", ".eml", "image/*"] as const;
 export const ACCEPT = ACCEPTED_FORMATS.join(",");
 
 function ext(name: string): string {

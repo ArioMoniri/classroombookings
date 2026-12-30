@@ -206,3 +206,17 @@ def ole2_with_stream(name: str) -> bytes:
 
     directory = entry("Root Entry", 5, 1, end) + entry(name, 2, free, end) + bytes(128) * 2
     return bytes(header) + bytes(fat_sector) + directory
+
+
+def html_page(path: Path, *, encoding: str = "cp1254", charset: str = "windows-1254", sheet: int = 0) -> bytes:
+    """A sheet as a student information system exports it: one HTML table, shown values, optional end tags left out."""
+    title, rows = sheets(path)[sheet]
+    body = "\n".join(
+        "<tr>" + "".join(f"<td>{escape(excel_text(v)).replace(chr(10), '<br>') or '&nbsp;'}" for v in r) for r in rows
+    )
+    page = (
+        f'<html><head><meta http-equiv="Content-Type" content="text/html; charset={charset}">'
+        f"<title>Liste</title><style>td {{ color: black }}</style></head><body>"
+        f'<table border="1"><caption>{escape(title)}</caption>{body}</table></body></html>'
+    )
+    return page.encode(encoding, "xmlcharrefreplace")
