@@ -10,6 +10,7 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_COOKIE, COOKIE_MAX_AGE, backendBaseUrl } from "@/lib/server/config";
+import { cookieSecure } from "@/lib/server/cookie-secure";
 import { TRUSTED_COOKIE, type TokenAnswer } from "@/components/auth/mfa-model";
 import { maskIdentifier } from "@/lib/api/auth-security";
 import { settle } from "@/lib/server/mfa-session";
@@ -39,6 +40,7 @@ async function handle(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const jar = await cookies();
   const token = jar.get(AUTH_COOKIE)?.value;
+  const secure = cookieSecure(req.headers);
 
   const headers = new Headers();
   // x-forwarded-for / x-real-ip: the client address nginx wrote ($remote_addr), so the backend's per-address
@@ -80,7 +82,7 @@ async function handle(req: NextRequest, ctx: Ctx): Promise<Response> {
         } catch {
           /* no identifier: no account line */
         }
-        return settle(data, { masked: identifier ? maskIdentifier(identifier) : null, next: null });
+        return settle(data, { masked: identifier ? maskIdentifier(identifier) : null, next: null, secure });
       }
       return NextResponse.json({ detail: "Login response missing token" }, { status: 502 });
     }
@@ -98,7 +100,7 @@ async function handle(req: NextRequest, ctx: Ctx): Promise<Response> {
     const res = NextResponse.json({ user, password_change_required: Boolean(data.password_change_required), ...setup, ...extra });
     // the cookie must not outlive the JWT (backend TokenOut.expires_in, seconds)
     const maxAge = typeof data.expires_in === "number" && data.expires_in > 0 ? Math.floor(data.expires_in) : COOKIE_MAX_AGE;
-    res.cookies.set({ name: AUTH_COOKIE, value: data.access_token, httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge });
+    res.cookies.set({ name: AUTH_COOKIE, value: data.access_token, httpOnly: true, sameSite: "lax", secure, path: "/", maxAge });
     return res;
   }
   if (upstream.ok && req.method === "POST" && (SESSION_AFTER.has(segment) || NESTED_SESSION(segment))) {
@@ -109,7 +111,7 @@ async function handle(req: NextRequest, ctx: Ctx): Promise<Response> {
     if (data?.recovery_codes) extra.recovery_codes = data.recovery_codes;
     if (data?.passkey) extra.passkey = data.passkey;
     if (NESTED_SESSION(segment)) extra.ok = true;
-    return settle(answer, { masked: null, next: null }, extra);
+    return settle(answer, { masked: null, next: null, secure }, extra);
   }
   if (upstream.status === 401 && token) {
     const res = passthrough(upstream);

@@ -153,6 +153,8 @@ services:
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://backend:8000}
       PORT: "3000"
+      # empty: the session cookie is always Secure; "auto": only when the browser came over https (README "TLS")
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
       HOSTNAME: 0.0.0.0
     expose:
       - "3000"
