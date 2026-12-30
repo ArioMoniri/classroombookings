@@ -3,7 +3,7 @@
  * and shared by every lens, the drag checks, the heat and compare. A lens or week switch is a lookup, never a
  * refetch. Week sets are 32-bit masks so overlap tests are a single AND.
  */
-import type { CalendarIndex, IndexAssignment, IndexBlock, IndexBooking, IndexRoom, IndexUnplaced } from "@/lib/api/calendar";
+import type { CalendarIndex, IndexAssignment, IndexBlock, IndexBooking, IndexHoliday, IndexRoom, IndexUnplaced } from "@/lib/api/calendar";
 
 export type WeekMask = number;
 
@@ -78,6 +78,9 @@ export interface CalendarModel {
   byInstructorDay: Map<string, CalEvent[]>;
   byCohortDay: Map<string, CalEvent[]>;
   unplaced: IndexUnplaced[];
+  /** "week:day" → the closed day (ADM-002), and per weekday (1–7) the weeks it is closed in */
+  closed: Map<string, IndexHoliday>;
+  closedByDay: WeekMask[];
 }
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
@@ -163,6 +166,9 @@ export function buildModel(index: CalendarIndex, prev?: CalendarModel | null): C
   const bookings: CalBooking[] = index.bookings.map((bk) => ({ key: `k${bk.id}`, bk, room: bk.room, day: bk.day, sp: bk.sp, ep: bk.ep, mask: bk.week ? maskOf([bk.week]) : 0 }));
   const bookingsByRoomDay = new Map<string, CalBooking[]>();
   for (const b of bookings) push(bookingsByRoomDay, `${b.room}:${b.day}`, b);
+  const closed = new Map((index.holidays ?? []).map((h) => [`${h.week}:${h.day}`, h]));
+  const closedByDay: WeekMask[] = Array.from({ length: 8 }, () => 0);
+  for (const h of closed.values()) closedByDay[h.day] = ((closedByDay[h.day] ?? 0) | maskOf([h.week])) >>> 0;
   return {
     index,
     exam,
@@ -181,7 +187,27 @@ export function buildModel(index: CalendarIndex, prev?: CalendarModel | null): C
     byInstructorDay,
     byCohortDay,
     unplaced: index.unplaced,
+    closed,
+    closedByDay,
   };
+}
+
+/** The holiday on this day of this week, else null. */
+export function closedDay(model: Pick<CalendarModel, "closed">, week: number, day: number): IndexHoliday | null {
+  return model.closed.get(`${week}:${day}`) ?? null;
+}
+
+/** Every week of `mask` is closed on `day`: nothing can be put there. */
+export function allClosed(model: Pick<CalendarModel, "closedByDay">, mask: WeekMask, day: number): boolean {
+  return mask !== 0 && (mask & ~(model.closedByDay[day] ?? 0)) === 0;
+}
+
+/** The weeks a placement really meets: not on a holiday, unless an administrator put it there. Exams stay. */
+export function meetingMask(model: Pick<CalendarModel, "exam" | "closed" | "closedByDay">, e: Pick<CalEvent, "a" | "day" | "mask">): WeekMask {
+  const off = e.mask & (model.closedByDay[e.day] ?? 0);
+  if (model.exam || !off) return e.mask;
+  const kept = maskOf(weeksOfMask(off).filter((w) => closedDay(model, w, e.day)?.kept.includes(e.a.id)));
+  return ((e.mask & ~off) | kept) >>> 0;
 }
 
 /**

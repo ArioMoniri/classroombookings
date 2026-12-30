@@ -20,7 +20,7 @@ import { ordinalWeek } from "@/lib/i18n/turkish";
 import { PERIODS, PERIODS_PER_DAY, dayName, formatDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { FloatingPanel } from "./floating-panel";
-import { checkMove, jointPartners, whenText, type CheckIssue } from "./model/check";
+import { checkMove, holidayIssue, jointPartners, whenText, type CheckIssue } from "./model/check";
 import { dateOf } from "./model/dates";
 import { maskOf, roomCap, seriesMask, weeksOfMask, type CalEvent, type CalendarModel } from "./model/index-model";
 import { BareButton } from "@/components/shell/bare-button";
@@ -392,13 +392,17 @@ export function MovePopover({ model, pending, week, onSave, onCancel }: { model:
     /* eslint-enable react-hooks/set-state-in-effect */
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pkey stands for pending
   }, [pkey, week, model]);
+  // the weeks are chosen here: a holiday that takes all of them stops the move, one that takes a few is named (ADM-002)
+  const holiday = !pending || pending.extra.length || pending.target.day === pending.ev.day ? null : holidayIssue(model, scopeMask(model, pending.ev, scope), pending.target.day);
+  const stopped = holiday?.severity === "hard";
   // auto-save after 4 s when the planner does not interact (calendar.md §9.2)
   useEffect(() => {
-    if (!pending || touched) return;
+    if (!pending || touched || stopped) return;
     const h = setTimeout(() => onSave(scope), 4000);
     return () => clearTimeout(h);
-  }, [pending, touched, scope, onSave]);
+  }, [pending, touched, stopped, scope, onSave]);
   if (!pending) return null;
+  const soft = [...pending.soft.filter((s) => s.code !== "holiday" || pending.extra.length > 0), ...(holiday && !stopped ? [holiday] : [])];
   const from = model.roomById.get(pending.ev.room)?.name ?? "";
   const to = model.roomById.get(pending.target.room);
   return (
@@ -407,7 +411,7 @@ export function MovePopover({ model, pending, week, onSave, onCancel }: { model:
         setTouched(true);
         if (e.key === "Enter" && !(e.target instanceof HTMLSelectElement)) {
           e.preventDefault();
-          onSave(scope);
+          if (!stopped) onSave(scope);
         }
       }}>
         <p id={id} className="type-callout font-semibold">
@@ -418,12 +422,12 @@ export function MovePopover({ model, pending, week, onSave, onCancel }: { model:
           {" → "}
           <span className="text-label-1">{to?.name} {whenText(pending.target.day, pending.target.sp, pending.target.ep)[lang]} · {roomCap(model, to)} {lang === "tr" ? "koltuk" : "seats"}</span>
         </p>
-        <Issues hard={[]} soft={pending.soft} lang={lang} />
+        <Issues hard={holiday && stopped ? [holiday] : []} soft={soft} lang={lang} />
         {pending.extra.length === 0 ? <ScopeRadio model={model} ev={pending.ev} value={scope} onChange={(v) => { setTouched(true); setScope(v); }} day={pending.target.day} /> : null}
         {pending.extra.length === 0 ? <JointToggle model={model} ev={pending.ev} value={scope} onChange={(v) => { setTouched(true); setScope(v); }} /> : null}
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="ghost" size="sm" onClick={onCancel}>{t("calendar.toast.undo")} <kbd className="ml-1 type-caption text-label-3">esc</kbd></Button>
-          <Button size="sm" data-testid="move-confirm" data-autofocus onClick={() => onSave(scope)}>{t("calendar.move.confirm")} <kbd className="ml-1 type-caption opacity-80">↵</kbd></Button>
+          <Button size="sm" data-testid="move-confirm" data-autofocus disabled={stopped} onClick={() => onSave(scope)}>{t("calendar.move.confirm")} <kbd className="ml-1 type-caption opacity-80">↵</kbd></Button>
         </div>
       </div>
     </FloatingPanel>

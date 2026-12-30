@@ -40,7 +40,7 @@ import type { GhostPlacement } from "./model/compare";
 import { GUTTER_W, MIN_CHIP_W, layoutLanes, nowOffset, periodAt, rowTable, spanHeight, visibleRange, type RowTable } from "./model/geometry";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { CalBlock, CalBooking, CalEvent, CalendarModel, WeekMask } from "./model/index-model";
-import { roomCap } from "./model/index-model";
+import { meetingMask, roomCap } from "./model/index-model";
 import { nearestValidStart, snapGhost } from "./model/magnet";
 import { BareButton } from "@/components/shell/bare-button";
 
@@ -55,6 +55,8 @@ export interface GridColumn {
   building?: string;
   today?: boolean;
   tag?: string;
+  /** a holiday: hatched, its classes muted, nothing is created there (ADM-002) */
+  closed?: boolean;
 }
 
 export interface MoveIntent {
@@ -294,7 +296,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
     (ev: CalEvent, col: number, sp: number) => {
       const c = columns[col];
       const span = ev.ep - ev.sp;
-      return { room: c.room ?? ev.room, day: c.day, sp, ep: sp + span };
+      return { room: c.room ?? ev.room, day: c.day, sp, ep: sp + span, open: true };
     },
     [columns],
   );
@@ -306,7 +308,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
   /** the slot is free for a booking / class here (the cells' `data-free`): room columns ask the model, others the chips */
   const freeAt = (col: number, period: number): boolean => {
     const c = columns[col];
-    if (!c) return false;
+    if (!c || c.closed) return false;
     return c.room !== null ? slotFree(model, c.room, c.day, period, period, mask) : !eventAt(col, period);
   };
 
@@ -441,7 +443,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
         const p0 = toContent(pt.x, pt.y);
         const col = Math.floor(p0.x / colW);
         const p = periodAt(rows, p0.y);
-        setCreate({ col, p0: p, p1: p });
+        if (!columns[col]?.closed) setCreate({ col, p0: p, p1: p });
       }
     }
     const cx = e.clientX;
@@ -793,7 +795,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
     return h >= 78 ? 4 : h >= 58 ? 3 : h >= 34 ? 2 : 1;
   };
 
-  const slotState = (c: CheckResult | null): "ok" | "soft" | "hard" => (!c ? "ok" : !c.ok ? "hard" : c.soft.some((s) => s.code === "capacity") ? "soft" : "ok");
+  const slotState = (c: CheckResult | null): "ok" | "soft" | "hard" => (!c ? "ok" : !c.ok ? "hard" : c.soft.some((s) => s.code === "capacity" || s.code === "holiday") ? "soft" : "ok");
   const dragTarget = drag && hover ? targetFor(drag.ev, hover.col, hover.sp) : null;
   const dragSlot = drag && hover ? rectFor(hover.col, hover.sp, hover.sp + drag.span - 1) : null;
   const hintSlot = drag && hover && hint !== null ? rectFor(hover.col, hint, hint + drag.span - 1) : null;
@@ -806,7 +808,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
     if (!c || !tgt) return "";
     if (!c.ok) return `✕ ${c.hard[0]?.text[lang] ?? ""}`;
     const room = model.roomById.get(tgt.room);
-    const soft = c.soft.find((s) => s.code === "capacity");
+    const soft = c.soft.find((s) => s.code === "capacity" || s.code === "holiday");
     if (soft) return `⚠ ${soft.text[lang]}`;
     return `${t("calendar.drag.ok", { room: room?.name ?? "", when: whenText(tgt.day, tgt.sp, tgt.ep)[lang], cap: roomCap(model, room) })} ✓`;
   };
@@ -889,6 +891,10 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
             <div key={i} className="absolute inset-x-0 h-px" style={{ top: y, background: "var(--cal-line)" }} />
           ))}
         </div>
+
+        {columns.slice(c0, c1 + 1).map((c, i) =>
+          c.closed ? <div key={`closed-${c.key}`} aria-hidden className="cal-closed pointer-events-none absolute" data-testid="closed-column" style={{ left: GUTTER_W + (c0 + i) * colW, top: headerH, width: colW, height: rows.total }} /> : null,
+        )}
 
         {/* grid cells for the visible window: roving-focus targets + stable test hooks */}
         {columns.slice(c0, c1 + 1).map((c, i) => {
@@ -982,6 +988,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
                 originDrag={(drag?.aids.includes(ev.a.id) ?? false) || (kbMove?.ev.a.id === ev.a.id) || pendingHere}
                 editable={!readOnly}
                 exam={model.exam}
+                past={columns[ln.col]?.closed && !model.exam && (meetingMask(model, ev) & mask) === 0}
                 compareMoved={props.movedAids?.has(ev.a.id)}
                 tabIndex={-1}
                 onPointerDown={onChipPointerDown}

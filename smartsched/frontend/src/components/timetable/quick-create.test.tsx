@@ -63,6 +63,8 @@ const model = {
   byRoomDay: new Map(),
   blocksByRoomDay: new Map(),
   bookingsByRoomDay: new Map(),
+  closed: new Map(),
+  closedByDay: [0, 0, 0, 0, 0, 0, 0, 0],
 } as unknown as CalendarModel;
 const drag = (ep: number) => ({ column: { day: 2 }, room: 5, sp: 1, ep, anchor: { x: 0, y: 0 }, defaultTab: "booking" }) as unknown as CreateRequest;
 

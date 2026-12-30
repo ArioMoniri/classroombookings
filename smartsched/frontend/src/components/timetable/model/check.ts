@@ -5,7 +5,8 @@
  */
 import { PERIODS, PERIODS_PER_DAY } from "@/lib/time";
 import type { Text2 } from "@/lib/api/calendar";
-import { roomCap, seriesOf, type CalEvent, type CalendarModel, type WeekMask } from "./index-model";
+import { isUnnamedHoliday } from "@/lib/holiday";
+import { allClosed, closedDay, roomCap, seriesOf, weeksOfMask, type CalEvent, type CalendarModel, type WeekMask } from "./index-model";
 import { dayEnd, dayStart, transition, transitionPeriod } from "./periods";
 
 export type Severity = "hard" | "soft";
@@ -24,6 +25,9 @@ export interface MoveTarget {
   ep: number;
   /** weeks the move applies to (mask); defaults to the moving event's weeks */
   mask?: WeekMask;
+  /** a drop: `mask` is the week on screen, but the move starts out with every week of the row (`initialScope`), so a
+   * holiday is a conflict only when it takes all of those */
+  open?: boolean;
 }
 
 export interface CheckResult {
@@ -50,6 +54,19 @@ export function whenText(day: number, sp: number, ep: number): Text2 {
 const overlap = (a0: number, a1: number, b0: number, b1: number) => a0 <= b1 && b0 <= a1;
 
 /**
+ * ADM-002, as `closed_days.move_issue` on the server: a move whose every week is closed on `day` is a conflict; a move
+ * of several weeks goes through and names the dates the class then skips.
+ */
+export function holidayIssue(model: Pick<CalendarModel, "closed" | "closedByDay">, mask: WeekMask, day: number): CheckIssue | null {
+  const hits = weeksOfMask(mask & (model.closedByDay[day] ?? 0)).map((w) => closedDay(model, w, day)!);
+  if (!hits.length) return null;
+  const dates = hits.slice(0, 3).map((h) => `${h.date.split("-").reverse().join(".")}${isUnnamedHoliday(h.name) ? "" : ` (${h.name})`}`).join(", ") + (hits.length > 3 ? ` +${hits.length - 3}` : "");
+  const be = hits.length === 1 ? "is a holiday" : "are holidays";
+  if (allClosed(model, mask, day)) return { code: "holiday", severity: "hard", text: { tr: `${dates} tatil: tatil gününe taşınamaz`, en: `${dates} ${be}: nothing can be moved onto a holiday` } };
+  return { code: "holiday", severity: "soft", text: { tr: `${dates} tatil: bu tarihte ders yapılmaz, öteki haftalar taşınır`, en: `${dates} ${be}: no class then, the other weeks move` } };
+}
+
+/**
  * Check placing the assignment(s) of `moving` (all rooms of one assignment move together to `target.room`
  * for single-room classes) at `target`. `ignore` = assignment ids that move in the same gesture.
  */
@@ -65,6 +82,9 @@ function checkOne(model: CalendarModel, moving: CalEvent, target: MoveTarget, ig
     hard.push({ code: "out_of_range", severity: "hard", text: { tr: `Ders saati ${from}–${to} aralığının dışına taşıyor`, en: `The span leaves the ${from}–${to} day` } });
     return { ok: false, hard, soft, culprits };
   }
+  // another room or hour on the day it already sits on is no move onto the holiday
+  const holiday = target.day === moving.day ? null : holidayIssue(model, target.open ? moving.mask : mask, target.day);
+  if (holiday) (holiday.severity === "hard" ? hard : soft).push(holiday);
   const room = model.roomById.get(target.room);
   if (!room) {
     hard.push({ code: "unknown_room", severity: "hard", text: { tr: "Bilinmeyen derslik", en: "Unknown room" } });
@@ -185,6 +205,7 @@ export function multiSummary(results: CheckResult[]): { total: number; ok: numbe
 
 /** Is a slot free for quick-create (no event, block or booking in the given weeks)? */
 export function slotFree(model: CalendarModel, room: number, day: number, sp: number, ep: number, mask: WeekMask): boolean {
+  if (allClosed(model, mask, day)) return false; // a holiday: nothing is put there
   const key = `${room}:${day}`;
   const hit = <T extends { sp: number; ep: number; mask: WeekMask }>(list: T[] | undefined) => (list ?? []).some((x) => (x.mask & mask) !== 0 && overlap(sp, ep, x.sp, x.ep));
   return !hit(model.byRoomDay.get(key)) && !hit(model.blocksByRoomDay.get(key)) && !hit(model.bookingsByRoomDay.get(key));

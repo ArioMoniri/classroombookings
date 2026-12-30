@@ -43,6 +43,19 @@ describe("DayTimeline: a click on a free slot opens quick-create", () => {
     expect(p.onCreate).toHaveBeenCalledWith(expect.objectContaining({ column: expect.objectContaining({ room: model.rooms[0]!.id, day: 1 }), sp: 2, ep: 2, via: "click" }));
   });
 
+  it("ADM-002: a holiday is hatched and creates nothing", () => {
+    const off = buildModel({ ...fixtureIndex(), holidays: [{ date: "2026-02-16", week: 3, day: 1, name: "Kurucular Günü", kept: [] }] });
+    const onCreate = vi.fn();
+    render(
+      <I18nProvider initialLocale="en">
+        <DayTimeline model={off} rooms={off.rooms} day={1} mask={1 << 2} pxPerMin={PX} events={[]} blocks={[]} bookings={[]} nowMin={null} isToday={false} selection={new Set()} readOnly={false} ariaFor={(e) => e.a.label} label="Monday" onOpen={vi.fn()} onCreate={onCreate} onSelect={vi.fn()} onMove={vi.fn()} onAnnounce={vi.fn()} />
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId("closed-column")).toBeInTheDocument();
+    click(at(0, 2));
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
   it("a busy slot, the room labels, read-only and ⌘-click never create", () => {
     const p = renderTimeline();
     const busyRow = model.rooms.findIndex((r) => r.id === 3);

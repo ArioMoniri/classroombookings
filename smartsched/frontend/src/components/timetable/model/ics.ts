@@ -6,7 +6,7 @@
  */
 import { PERIODS } from "@/lib/time";
 import { dateOf } from "./dates";
-import { weeksOfMask, type CalEvent, type CalendarModel } from "./index-model";
+import { meetingMask, weeksOfMask, type CalEvent, type CalendarModel } from "./index-model";
 
 const TZ_OFFSET_MIN = 180; // Europe/Istanbul, no DST
 
@@ -49,7 +49,7 @@ export function buildIcs(model: CalendarModel, keep: (e: CalEvent) => boolean, o
     const end = PERIODS[e.ep - 1]?.end;
     if (!start || !end) continue;
     const room = model.roomById.get(e.room);
-    for (const w of weeksOfMask(e.mask)) {
+    for (const w of weeksOfMask(meetingMask(model, e))) {
       const date = dateOf(model.index.weeks, w, e.day);
       if (!date) continue;
       lines.push(
