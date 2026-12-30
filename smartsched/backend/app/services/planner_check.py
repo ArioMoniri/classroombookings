@@ -52,6 +52,7 @@ from app.models import (
     ExamRequest,
     Instructor,
     MeetingRequest,
+    Program,
     Room,
     ScheduleRun,
     Section,
@@ -165,6 +166,8 @@ class CheckData:
     policy: str = "lock_first"
     #: (week, weekday) of the dated holidays the run planned around: no class meets then (``stats.holiday_dates``)
     closed: frozenset[tuple[int, int]] = frozenset()
+    #: programme key of the cohorts -> its name, for the sentence of a cohort clash
+    programs: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -645,6 +648,8 @@ def check(data: CheckData) -> PlannerCheck:
     for (kind, k), items in sorted(by_key.items()):
         if len(items) < 2:
             continue
+        prog, colon, year = k.rpartition(":Y")
+        who = f"{data.programs.get(prog, prog)}{colon}{year}" if kind == "cohort" else k
         items.sort(key=lambda x: (x.day, x.start, x.id))
         for a, b in combinations(items, 2):
             ha, hb = head(a.req), head(b.req)
@@ -664,7 +669,7 @@ def check(data: CheckData) -> PlannerCheck:
                 for x, r in ((a, ra), (b, rb))
             )
             msg = (
-                f"{kind} '{k}': {ra.label} day {a.day} P{a.start}-P{a.end} vs {rb.label} day {b.day} "
+                f"{kind} '{who}': {ra.label} day {a.day} P{a.start}-P{a.end} vs {rb.label} day {b.day} "
                 f"P{b.start}-P{b.end}"
             )
             ca, rep = imported_cause(a, b)
@@ -737,6 +742,34 @@ def _cohorts(program: str | None, years: Iterable[Any]) -> frozenset[str]:
     return frozenset(out)
 
 
+def rows_of(assignments: Iterable[Assignment], *, exam: bool) -> list[Row]:
+    """The placements of ``assignments``. An imported board's cells are linked to their requests since #29
+    (``assignment_links``): read one placement per request, day and week set, the way a solver row is written, so a
+    request locked to several rooms whose cells are all on the board is not reported once per room."""
+    rows = []
+    for a in merge_board_cells(assignments):
+        if a.archived:
+            continue
+        rid = a.exam_request_id if exam else a.meeting_request_id
+        if rid is None:
+            continue
+        rows.append(
+            Row(
+                id=int(a.id or 0),
+                req=int(rid),
+                day=int(a.day),
+                start=int(a.start_period),
+                end=int(a.end_period),
+                date=a.date,
+                weeks=_weeks_of(a),
+                rooms=tuple(int(x) for x in a.room_ids or []),
+                origin=str(a.origin or "SOLVER"),
+                is_locked=bool(a.is_locked),
+            )
+        )
+    return rows
+
+
 async def load(
     session: AsyncSession,
     run: ScheduleRun,
@@ -770,6 +803,7 @@ async def load(
         for r in room_rows
     }
     reqs: dict[int, Req] = {}
+    programs = {str(k): str(v) for k, v in await session.execute(select(Program.canonical_name, Program.name))}
     if exam:
         q = (
             select(ExamRequest)
@@ -875,30 +909,7 @@ async def load(
                 )
             ).scalars()
         )
-    rows = []
-    # an imported board's cells are linked to their requests since #29 (``assignment_links``): read one
-    # placement per request, day and week set, the way a solver row is written, so a request locked to several
-    # rooms whose cells are all on the board is not reported once per room
-    for a in merge_board_cells(assignments):
-        if a.archived:
-            continue
-        rid = a.exam_request_id if exam else a.meeting_request_id
-        if rid is None:
-            continue
-        rows.append(
-            Row(
-                id=int(a.id or 0),
-                req=int(rid),
-                day=int(a.day),
-                start=int(a.start_period),
-                end=int(a.end_period),
-                date=a.date,
-                weeks=_weeks_of(a),
-                rooms=tuple(int(x) for x in a.room_ids or []),
-                origin=str(a.origin or "SOLVER"),
-                is_locked=bool(a.is_locked),
-            )
-        )
+    rows = rows_of(assignments, exam=exam)
     for row in rows:  # an exam sits in the week the run chose for it
         r = reqs.get(row.req)
         if r is not None and r.dates and row.date in r.dates:
@@ -937,6 +948,7 @@ async def load(
         fixed_waiver=bool(run_mode(params, "fixed_conflicts_as_warnings")),
         policy=str((stats.get("relaxation_policy") or {}).get("policy") or "lock_first"),
         closed=frozenset(closed),
+        programs=programs,
     )
 
 

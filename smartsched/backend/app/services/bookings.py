@@ -90,6 +90,13 @@ def _conflict(code: str, message: str, **data: Any) -> BookingError:
 #: ("Bu saat az önce doldu.", ``components/helper/__fixtures__/cards.json``, docs/design/v3/helper.md); the helper's
 #: refusal (``app/ai/helper/actions/writes.refusal``) prefers these over its own fallback "Bu saat dolu."
 SLOT_TAKEN = {"message_tr": "Bu saat az önce doldu.", "message_en": "This slot was just taken."}
+#: FL-R18-ADM-004: a booking that still waits for an approver is not cancelled, its request is withdrawn
+WAITS_FOR_APPROVAL = {
+    "message_tr": "Bu rezervasyon onay bekliyor, henüz iptal edilecek bir rezervasyon yok. Onaylanana kadar talebi "
+    "geri çekebilirsiniz.",
+    "message_en": "This booking waits for approval, so there is nothing to cancel yet. You can withdraw the request "
+    "until it is approved.",
+}
 SLOT_HELD = {
     "timetable": {
         "message_tr": "Bu saatte yayımlanmış ders programında ders var.",
@@ -1462,10 +1469,12 @@ async def cancel(
         raise BookingError(404, "not_found", "booking not found")
     room = await session.get(Room, b.room_id)
     assert room is not None
-    if b.status != BOOKED:
+    if b.status not in (BOOKED, PENDING):
         raise _conflict("already_cancelled", "the booking is already cancelled")
     if not await can_cancel(session, access, b, room):
         raise _forbid("not_cancelable", "you may not cancel this booking")
+    if b.status == PENDING:
+        raise _conflict("pending_approval", WAITS_FOR_APPROVAL["message_en"], **WAITS_FOR_APPROVAL)
     if scope != "one" and not b.series_id:
         raise BookingError(422, "scope", "only recurring bookings can be cancelled with scope future/all")
     if scope == "one":
@@ -1571,10 +1580,12 @@ async def cancel_many(
             skipped.append({"id": bid, "reason": "not_found"})
             continue
         room = await session.get(Room, b.room_id)
-        if b.status != BOOKED:
+        if b.status not in (BOOKED, PENDING):
             skipped.append({"id": bid, "reason": "already_cancelled"})
         elif room is None or not await can_cancel(session, access, b, room):
             skipped.append({"id": bid, "reason": "not_cancelable"})
+        elif b.status == PENDING:
+            skipped.append({"id": bid, "reason": "pending_approval"})
         else:
             before = snap(b)
             done += await _cancel_rows(session, access, [b], reason)

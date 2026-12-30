@@ -237,6 +237,9 @@ class MoveItemIn(BaseModel):
     start_period: int | None = None
     end_period: int | None = None
     room_ids: list[int] | None = None
+    #: ``room_ids`` comes from a picker that names one room (a column of the board, a line of the room list). A room the
+    #: class already sits in then means "stay": the class keeps every room it holds (FL-R18-ADM-001)
+    keep_rooms: bool = False
     scope: MoveScope = "all"
     week: int | None = None
     #: move the other groups of the same joint lecture along, in the same action (one undo token)
@@ -258,6 +261,7 @@ class MovePreviewIn(BaseModel):
     start_period: int | None = None
     end_period: int | None = None
     room_ids: list[int] | None = None
+    keep_rooms: bool = False
     scope: MoveScope = "all"
     week: int | None = None
     together: bool = False

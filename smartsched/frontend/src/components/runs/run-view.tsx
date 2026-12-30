@@ -44,7 +44,7 @@ import { ResolveRunButton } from "./resolve-run";
 import { isBaselineRun } from "@/lib/api/council";
 import { PublishRunButton } from "./publish-run";
 import { chatPrefill, publishRequested } from "@/lib/handover";
-import { BROKEN_RULE_TR, brokenText, exceptionsShown, headlineOf, problemCount, runIssueCounts, runOutcome, runTruth, summaryExtras, verdictExceptions, waiverOf, type RunOutcome, type RunTruth, type VerdictException } from "./run-truth";
+import { BROKEN_RULE_TR, brokenText, exceptionsShown, headlineOf, problemCount, tabProblemCount, runIssueCounts, runOutcome, runTruth, summaryExtras, verdictExceptions, waiverOf, type RunOutcome, type RunTruth, type VerdictException } from "./run-truth";
 import { useCalendarIndex } from "@/lib/api/calendar";
 import { serverDate } from "@/lib/server-time";
 
@@ -150,7 +150,7 @@ export function Verdict({ r, headline, exceptions = [], truth = null, outcome }:
     return (
       <p className="flex items-start gap-2 type-title-3 text-label-1" data-testid="run-verdict" data-state="imported">
         <Info className="mt-0.5 size-5 shrink-0 stroke-[2] text-label-2" aria-hidden />
-        <span>{t("glass.report.importedNoSolver")}</span>
+        <span>{t(r.kind === "EXAM" ? "glass.report.importedNoSolverExam" : "glass.report.importedNoSolver")}</span>
       </p>
     );
   if (truth && truth.verdict !== "none" && WITH_TIMETABLE.has(r.status)) return <TruthVerdict truth={truth} exam={r.kind === "EXAM"} />;
@@ -163,7 +163,7 @@ export function Verdict({ r, headline, exceptions = [], truth = null, outcome }:
       <div className="flex items-start gap-2 text-status-warning-fg" data-testid="run-verdict" data-state="exceptions">
         <AlertTriangle className="mt-1 size-5 shrink-0 stroke-[2]" aria-hidden />
         <div>
-          <p className="type-title-3">{partial ? t("glass.report.partialHeld", { placed: n(partial.placed), total: n(partial.total) }) : t("glass.report.heldWithExceptions")}</p>
+          <p className="type-title-3">{partial ? t("glass.report.partialHeld", { placed: n(partial.placed), total: n(partial.total) }) : t(r.kind === "EXAM" ? "glass.report.heldWithExceptionsExam" : "glass.report.heldWithExceptions")}</p>
           <ul className="mt-1 list-disc pl-5 type-callout text-label-1" data-testid="verdict-exceptions">
             {exceptions.map((e) => (
               <li key={e.key} data-key={e.key}>{t(`glass.report.exc.${e.key}`, { n: n(e.n), rules: (e.rules ?? []).map(ruleName).join(", ") })}</li>
@@ -184,7 +184,7 @@ export function Verdict({ r, headline, exceptions = [], truth = null, outcome }:
     return (
       <p className="flex items-start gap-2 type-title-3 text-status-feasible-fg" data-testid="run-verdict" data-state="complete">
         <CheckCircle2 className="mt-0.5 size-5 shrink-0 stroke-[2]" aria-hidden />
-        <span>{isImportBoard(r) ? t("glass.report.importedBoard") : t("glass.report.allPlaced")}</span>
+        <span>{isImportBoard(r) ? t(r.kind === "EXAM" ? "glass.report.importedBoardExam" : "glass.report.importedBoard") : t(r.kind === "EXAM" ? "glass.report.allPlacedExam" : "glass.report.allPlaced")}</span>
       </p>
     );
   return (
@@ -298,6 +298,7 @@ export function RunView({ id }: { id: number }) {
   // the truth lists ('398 kabul edilmiş istisna' -> Sorun 398); the data notes are a labelled second line. Without a
   // truth (an imported board, an old run) the data notes stay the count
   const problems = truth ? problemCount(truth) : dataNotes;
+  const tabCount = tabProblemCount(truth, problems, hasTimetable || isImportBoard(r) ? unplaced : 0);
   // the report tab waits for the summary and the data checks together (each one changes which cards show)
   const reportPending = reportable && (summary.isPending || issues.isPending);
   const exceptions = verdictExceptions({
@@ -411,7 +412,7 @@ export function RunView({ id }: { id: number }) {
                     {partial ? (
                       <p className="mt-1 type-callout text-label-2" data-testid="partial-hint">
                         {/* "every placed class keeps every rule" only when the truth says so (round-1 R1-M-04) */}
-                        {(truth ? truth.verdict === "clean" : !exceptions.length) ? t("glass.report.partialHint", { n: n(unplaced) }) : t("glass.report.partialHintUnplaced", { n: n(unplaced) })}
+                        {(truth ? truth.verdict === "clean" : !exceptions.length) ? t(r.kind === "EXAM" ? "glass.report.partialHintExam" : "glass.report.partialHint", { n: n(unplaced) }) : t(r.kind === "EXAM" ? "glass.report.partialHintUnplacedExam" : "glass.report.partialHintUnplaced", { n: n(unplaced) })}
                       </p>
                     ) : null}
                     <MissingWeeks runId={r.id} stats={r.stats_detail ?? r.stats} />
@@ -469,7 +470,7 @@ export function RunView({ id }: { id: number }) {
               <div className="max-w-full overflow-x-auto [scrollbar-width:none] pointer-coarse:-my-1.5 pointer-coarse:py-1.5" data-testid="run-tabs-scroller">
               <TabsList>
                 <TabsTrigger value="report" data-testid="tab-report">
-                  {t("glass.report.problemsTab")} <span className="text-label-3 tabular-nums">{n(problems)}</span>
+                  {t("glass.report.problemsTab")} <span className="text-label-3 tabular-nums">{n(tabCount)}</span>
                 </TabsTrigger>
                 <TabsTrigger value="grid" data-testid="tab-grid">{t("runs.grid")}</TabsTrigger>
                 <TabsTrigger value="constraints">
@@ -493,7 +494,7 @@ export function RunView({ id }: { id: number }) {
                   <Card>
                     <CardContent className="type-callout text-label-2" data-testid="no-problems-no-timetable">{t("glass.report.noProblemsNoTimetable")}</CardContent>
                   </Card>
-                ) : problems === 0 && dataNotes === 0 && (hasTimetable || isImportBoard(r)) ? (
+                ) : tabCount === 0 && dataNotes === 0 && (hasTimetable || isImportBoard(r)) ? (
                   <Card>
                     <CardContent className="flex items-center gap-2 type-callout text-status-feasible-fg">
                       <CheckCircle2 className="size-4" aria-hidden /> {t("runs.noDiagnosis")}

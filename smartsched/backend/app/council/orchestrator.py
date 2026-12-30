@@ -467,7 +467,12 @@ async def cross_steps(ctx: Ctx) -> None:
         for f in files:
             rend = ctx.rendered.get(f["index"])
             meta.append(
-                {"index": f["index"], "filename": f["filename"], "sheets": [g.name for g in rend.grids] if rend else []}
+                {
+                    "index": f["index"],
+                    "filename": f["filename"],
+                    "sheets": [g.name for g in rend.grids] if rend else [],
+                    "unread": planner.unread(f, records.get(f["index"], [])),
+                }
             )
         plan_out = planner.plan(meta, records, _axis_slots(structures, records), lang=ctx.lang)
         # FIX-A: a group whose term exists under another key ("2026-GUZ" for the planner's "2026-2027-GUZ")

@@ -13,6 +13,7 @@ import { useMe, useRuns } from "@/lib/api/hooks";
 import type { ScheduleRun } from "@/lib/api/schemas";
 import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { runName } from "@/lib/run-name";
 import { isBaselineRun } from "@/lib/api/council";
 import dynamic from "next/dynamic";
 
@@ -90,7 +91,7 @@ export function RunsList() {
         minSize: 72,
         grow: 1,
         maxSize: 320,
-        text: (r) => (isBaselineRun(r) ? t("baseline.listName", { id: r.id }) : isImportBoard(r) ? t("glass.dashboard.importedBoard", { id: r.id }) : [`#${r.id}`, r.label?.trim()].filter(Boolean).join(" · ")) + (r.parent_run_id ? `  ${t("glass.report.childOf", { id: r.parent_run_id })}` : ""),
+        text: (r) => (isBaselineRun(r) ? t("baseline.listName", { id: r.id }) : isImportBoard(r) ? t("glass.dashboard.importedBoard", { id: r.id }) : [`#${r.id}`, runName(r.label, t)].filter(Boolean).join(" · ")) + (r.parent_run_id ? `  ${t("glass.report.childOf", { id: r.parent_run_id })}` : ""),
         sortValue: (r) => r.id,
         cell: (r) => (
           <span className="flex min-w-0 items-baseline gap-1.5">
@@ -98,7 +99,7 @@ export function RunsList() {
               {isBaselineRun(r) ? t("baseline.listName", { id: r.id }) : isImportBoard(r) ? t("glass.dashboard.importedBoard", { id: r.id }) : `#${r.id}`}
             </Link>
             {/* the planner's own name for the run (ScheduleRun.label); an import board already names its file */}
-            {!isImportBoard(r) && r.label?.trim() ? <span className="truncate type-callout text-label-2" data-testid="run-label">{r.label.trim()}</span> : null}
+            {!isImportBoard(r) && r.label?.trim() ? <span className="truncate type-callout text-label-2" data-testid="run-label">{runName(r.label, t)}</span> : null}
             {r.parent_run_id ? <span className="truncate type-footnote text-label-3">{t("glass.report.childOf", { id: r.parent_run_id })}</span> : null}
             {/* PER-F06 (M-30): the published run is marked in the list */}
             {r.is_active ? <span className="shrink-0 rounded-full bg-status-feasible px-1.5 type-caption font-medium text-status-feasible-fg" data-testid="run-published">{t("runs.publish.published")}</span> : null}

@@ -4,9 +4,9 @@
  * TR/EN sentences), so the preview and the committed result agree.
  */
 import { PERIODS, PERIODS_PER_DAY } from "@/lib/time";
-import type { Text2 } from "@/lib/api/calendar";
+import type { IndexRoom, Text2 } from "@/lib/api/calendar";
 import { isUnnamedHoliday } from "@/lib/holiday";
-import { allClosed, closedDay, roomCap, seriesOf, weeksOfMask, type CalEvent, type CalendarModel, type WeekMask } from "./index-model";
+import { allClosed, closedDay, roomCap, roomsFor, seriesOf, weeksOfMask, type CalEvent, type CalendarModel, type WeekMask } from "./index-model";
 import { dayEnd, dayStart, transition, transitionPeriod } from "./periods";
 
 export type Severity = "hard" | "soft";
@@ -74,9 +74,23 @@ export function holidayIssue(model: Pick<CalendarModel, "closed" | "closedByDay"
 }
 
 /**
- * Check placing the assignment(s) of `moving` (all rooms of one assignment move together to `target.room`
- * for single-room classes) at `target`. `ignore` = assignment ids that move in the same gesture.
+ * The rooms a class sits in after a move to `room`, as the server resolves `keep_rooms` (#396): one of its own rooms
+ * means that it keeps them all, another room takes the whole class.
  */
+export function keptRooms(a: { rooms: readonly number[] }, room: number): readonly number[] {
+  return a.rooms.includes(room) ? a.rooms : [room];
+}
+
+/** The rooms the exam's other board rows hold at the target time (an imported exam board has a row per room): they stay
+ * where they are and seat their share of the students. */
+function roomsBeside(model: CalendarModel, moving: CalEvent, target: MoveTarget, mask: WeekMask, self: ReadonlySet<number>, own: readonly number[]): number[] {
+  const { ex } = moving.a;
+  if (!model.exam || !ex) return [];
+  const rows = model.events.filter((o) => o.a.ex === ex && !self.has(o.a.id) && o.day === target.day && (o.mask & mask) !== 0 && overlap(target.sp, target.ep, o.sp, o.ep));
+  return [...new Set(rows.flatMap((o) => o.a.rooms))].filter((r) => !own.includes(r));
+}
+
+/** Check placing the assignment(s) of `moving` at `target`. `ignore` = assignment ids that move in the same gesture. */
 function checkOne(model: CalendarModel, moving: CalEvent, target: MoveTarget, ignore: ReadonlySet<number>, size: number): CheckResult {
   const hard: CheckIssue[] = [];
   const soft: CheckIssue[] = [];
@@ -94,34 +108,17 @@ function checkOne(model: CalendarModel, moving: CalEvent, target: MoveTarget, ig
   if (holiday) (holiday.severity === "hard" ? hard : soft).push(holiday);
   // FL-R14-ADM-001: the university sets the time of an exam; only its room changes without force and a reason
   if (model.exam && !a.open_time && (target.day !== moving.day || target.sp !== moving.sp || target.ep !== moving.ep)) hard.push({ code: EXAM_TIME, severity: "hard", text: EXAM_TIME_TEXT });
-  const room = model.roomById.get(target.room);
-  if (!room) {
+  const rooms = keptRooms(a, target.room).map((id) => model.roomById.get(id)).filter((r): r is IndexRoom => !!r);
+  if (!model.roomById.has(target.room)) {
     hard.push({ code: "unknown_room", severity: "hard", text: { tr: "Bilinmeyen derslik", en: "Unknown room" } });
     return { ok: false, hard, soft, culprits };
   }
-  const code = room.name;
-  if (!room.bookable) hard.push({ code: "not_bookable", severity: "hard", text: { tr: `${code} kullanıma kapalı`, en: `${code} is not bookable` } });
-  if (room.tags.includes("TIP") && !a.rooms.includes(room.id) && !a.tags.includes("TIP")) {
-    soft.push({ code: "tip", severity: "soft", text: { tr: `${code} TIP dersliği (tıp eğitimine ayrılmış)`, en: `${code} is a TIP room (reserved for medical teaching)` } });
-  }
-  if (a.needs_pc && !room.tags.includes("PC")) {
-    hard.push({ code: "pc", severity: "hard", text: { tr: `Bu ders bilgisayar laboratuvarı istiyor; ${code} PC dersliği değil`, en: `This class needs a computer lab; ${code} is not a PC room` } });
-  }
-  for (const b of model.blocksByRoomDay.get(`${room.id}:${target.day}`) ?? []) {
-    if ((b.mask & mask) === 0 || !overlap(target.sp, target.ep, b.sp, b.ep)) continue;
-    const w = whenText(target.day, b.sp, b.ep);
-    hard.push({ code: "block", severity: "hard", withKey: b.key, text: { tr: `${code} önceden dolu: ${b.b.label} (${w.tr})`, en: `${code} is pre-occupied: ${b.b.label} (${w.en})` } });
-    culprits.push(b.key);
-    break;
-  }
-  for (const bk of model.bookingsByRoomDay.get(`${room.id}:${target.day}`) ?? []) {
-    if ((bk.mask & mask) === 0 || !overlap(target.sp, target.ep, bk.sp, bk.ep)) continue;
-    hard.push({ code: "booking", severity: "hard", withKey: bk.key, text: { tr: `${code} rezerve edilmiş: ${bk.bk.title}`, en: `${code} is booked: ${bk.bk.title}` } });
-    culprits.push(bk.key);
-    break;
-  }
-  const cap = roomCap(model, room);
+  for (const room of rooms) checkRoom(room);
+  const beside = roomsBeside(model, moving, target, mask, self, rooms.map((r) => r.id)).map((id) => model.roomById.get(id)).filter((r): r is IndexRoom => !!r);
+  const seating = [...rooms, ...beside];
+  const cap = seating.reduce((n, r) => n + roomCap(model, r), 0);
   if (size && cap < size) {
+    const code = seating.map((r) => r.name).join(" + ");
     soft.push({
       code: "capacity",
       severity: "soft",
@@ -130,19 +127,60 @@ function checkOne(model: CalendarModel, moving: CalEvent, target: MoveTarget, ig
         : { tr: `${code}: ${cap} koltuk, bu ders ${size} öğrenci`, en: `${code}: ${cap} seats, this class has ${size} students` },
     });
   }
-  let seatLoad = 0;
-  for (const o of model.byRoomDay.get(`${room.id}:${target.day}`) ?? []) {
-    if (self.has(o.a.id) || (o.mask & mask) === 0 || !overlap(target.sp, target.ep, o.sp, o.ep)) continue;
-    if (model.exam) {
-      seatLoad += o.a.size;
-      continue;
+  const overlapped = new Set<number>();
+  for (const room of rooms) checkOccupied(room);
+
+  function checkRoom(room: IndexRoom) {
+    const code = room.name;
+    if (!room.bookable) hard.push({ code: "not_bookable", severity: "hard", text: { tr: `${code} kullanıma kapalı`, en: `${code} is not bookable` } });
+    if (room.tags.includes("TIP") && !a.rooms.includes(room.id) && !a.tags.includes("TIP")) {
+      soft.push({ code: "tip", severity: "soft", text: { tr: `${code} TIP dersliği (tıp eğitimine ayrılmış)`, en: `${code} is a TIP room (reserved for medical teaching)` } });
     }
-    const w = whenText(o.day, o.sp, o.ep);
-    hard.push({ code: "room_overlap", severity: "hard", withKey: o.key, withAid: o.a.id, text: { tr: `${o.a.label} ile çakışıyor (${code} ${w.tr})`, en: `Clashes with ${o.a.label} (${code} ${w.en})` } });
-    culprits.push(o.key);
+    if (a.needs_pc && !room.tags.includes("PC")) {
+      hard.push({ code: "pc", severity: "hard", text: { tr: `Bu ders bilgisayar laboratuvarı istiyor; ${code} PC dersliği değil`, en: `This class needs a computer lab; ${code} is not a PC room` } });
+    }
+    for (const b of model.blocksByRoomDay.get(`${room.id}:${target.day}`) ?? []) {
+      if ((b.mask & mask) === 0 || !overlap(target.sp, target.ep, b.sp, b.ep)) continue;
+      const w = whenText(target.day, b.sp, b.ep);
+      hard.push({ code: "block", severity: "hard", withKey: b.key, text: { tr: `${code} önceden dolu: ${b.b.label} (${w.tr})`, en: `${code} is pre-occupied: ${b.b.label} (${w.en})` } });
+      culprits.push(b.key);
+      break;
+    }
+    for (const bk of model.bookingsByRoomDay.get(`${room.id}:${target.day}`) ?? []) {
+      if ((bk.mask & mask) === 0 || !overlap(target.sp, target.ep, bk.sp, bk.ep)) continue;
+      hard.push({ code: "booking", severity: "hard", withKey: bk.key, text: { tr: `${code} rezerve edilmiş: ${bk.bk.title}`, en: `${code} is booked: ${bk.bk.title}` } });
+      culprits.push(bk.key);
+      break;
+    }
   }
-  if (model.exam && seatLoad && seatLoad + a.size > cap) {
-    hard.push({ code: "seats", severity: "hard", text: { tr: `${code} sınav kapasitesi aşılıyor: ${seatLoad + a.size} > ${cap}`, en: `${code} exam seats exceeded: ${seatLoad + a.size} > ${cap}` } });
+
+  function checkOccupied(room: IndexRoom) {
+    const code = room.name;
+    let seatLoad = 0;
+    const seen = new Set<number>(); // one exam counts once in a room, however many rows it has there
+    for (const o of model.byRoomDay.get(`${room.id}:${target.day}`) ?? []) {
+      if (self.has(o.a.id) || (o.mask & mask) === 0 || !overlap(target.sp, target.ep, o.sp, o.ep)) continue;
+      if (model.exam) {
+        if (a.ex && o.a.ex === a.ex) continue; // the exam's own other cells take no seat from it
+        if (seen.has(o.a.ex ?? -o.a.id)) continue;
+        seen.add(o.a.ex ?? -o.a.id);
+        // an exam in several rooms fills them by their seats, as the server counts it
+        const held = roomsFor(model, o).reduce((n, id) => n + roomCap(model, model.roomById.get(id)), 0);
+        seatLoad += held ? o.a.size * (roomCap(model, room) / held) : o.a.size;
+        continue;
+      }
+      if (overlapped.has(o.a.id)) continue; // said once for a class that shares two rooms
+      overlapped.add(o.a.id);
+      const w = whenText(o.day, o.sp, o.ep);
+      hard.push({ code: "room_overlap", severity: "hard", withKey: o.key, withAid: o.a.id, text: { tr: `${o.a.label} ile çakışıyor (${code} ${w.tr})`, en: `Clashes with ${o.a.label} (${code} ${w.en})` } });
+      culprits.push(o.key);
+    }
+    const seats = roomCap(model, room);
+    const load = Math.round(seatLoad);
+    const own = seating.length > 1 && cap ? Math.round((a.size * seats) / cap) : a.size;
+    if (model.exam && load && load + own > seats) {
+      hard.push({ code: "seats", severity: "hard", text: { tr: `${code} sınav kapasitesi aşılıyor: ${load + own} > ${seats}`, en: `${code} exam seats exceeded: ${load + own} > ${seats}` } });
+    }
   }
   const seen = new Set<number>();
   a.instr_ids.forEach((iid, i) => {

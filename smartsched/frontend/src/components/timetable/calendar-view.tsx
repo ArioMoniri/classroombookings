@@ -35,7 +35,7 @@ import { MonthHeat, TermHeat } from "./heat-lenses";
 import { EventMenu, eventIn, useEventMenu } from "./event-menu";
 import { MobileCalendar } from "./mobile-calendar";
 import { TimetableNoAccess } from "./no-access";
-import { MoveDialog, MovePopover, scopedRoomName, type PendingMove, type ScopeValue } from "./move-dialog";
+import { MoveDialog, MovePopover, moveTargetText, type PendingMove, type ScopeValue } from "./move-dialog";
 import { BrokenRulesBanner } from "@/components/runs/broken-banner";
 import { ConflictBanner } from "@/components/conflicts/conflict-banner";
 import { QuickCreate, type CreateRequest } from "./quick-create";
@@ -357,11 +357,10 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   // ------------------------------------------------------------------ move / resize / create flows
   const commit = useCallback(
     async (ev: CalEvent, target: { room: number; day: number; sp: number; ep: number }, scope: ScopeValue, extra: PendingMove["extra"] = [], forceReason?: string) => {
-      // the toast names the weeks a scoped move touched (round-3 #67: "PHAR 240 §1 → B 406, 3. hafta taşındı")
-      const roomName = model ? scopedRoomName(model, target.room, scope, t, locale) : "";
+      const roomName = model ? moveTargetText(model, ev, target, scope, t, locale) : "";
       const items = [
-        { aid: ev.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: ev.a.rooms.length > 1 && target.room === ev.room ? ev.a.rooms : [target.room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week, together: !scope.alone },
-        ...extra.map((x) => ({ aid: x.ev.a.id, day: x.target.day, start_period: x.target.sp, end_period: x.target.ep, room_ids: [x.target.room], scope: "all" as const, together: true })),
+        { aid: ev.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: [target.room], keep_rooms: true, scope: scope.scope, week: scope.scope === "all" ? null : scope.week, together: !scope.alone },
+        ...extra.map((x) => ({ aid: x.ev.a.id, day: x.target.day, start_period: x.target.sp, end_period: x.target.ep, room_ids: [x.target.room], keep_rooms: true, scope: "all" as const, together: true })),
       ];
       const res = forceReason ? await actions.move(items, ev.a.label, roomName, true, forceReason) : await actions.move(items, ev.a.label, roomName);
       if (res.applied) {
@@ -369,6 +368,10 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
         // so the new row ids from the server come first, the old id second, the label last
         const ids = [...(res.result?.assignments ?? []).map((a) => a.id), ev.a.id];
         const label = ev.a.label;
+        // FL-R19-ACA-002: a move of one week (or from a week on) splits the row; the panel follows the moved weeks,
+        // not the row that kept the old room and the other weeks
+        const moved = (res.result?.assignments ?? []).find((a) => a.id !== ev.a.id && a.mr === ev.a.mr && a.ex === ev.a.ex && a.day === target.day && a.sp === target.sp && a.rooms.includes(target.room) && (scope.scope === "all" || a.weeks.includes(scope.week)));
+        if (moved && !res.draftRunId) setSelection((s) => (s.has(ev.a.id) ? new Set([...s].map((id) => (id === ev.a.id ? moved.id : id))) : s));
         window.setTimeout(() => {
           const chips = [...document.querySelectorAll<HTMLElement>('[data-testid="calendar-event"]')];
           const chip = ids.map((id) => chips.find((c) => Number(c.dataset.assignmentId) === id)).find(Boolean) ?? chips.find((c) => (c.textContent ?? "").includes(label));
@@ -383,6 +386,8 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   const onMove = useCallback(
     (m: MoveIntent) => {
       if (!model) return;
+      // dropped on the other room of the same class at the same hour: it is there already
+      if (!m.extra.length && m.ev.a.rooms.includes(m.target.room) && m.target.day === m.ev.day && m.target.sp === m.ev.sp && m.target.ep === m.ev.ep) return;
       if (!m.check.ok) {
         const reason = m.check.hard[0]?.text[lang] ?? "";
         setAnnounce(t("calendar.move.cannot", { reason }));

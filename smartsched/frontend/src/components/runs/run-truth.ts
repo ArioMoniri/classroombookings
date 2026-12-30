@@ -98,6 +98,7 @@ export interface TruthBroken {
   message: string;
   /** the same sentence in Turkish (round-2 T-R2-30, R2-M-18: 'A102 · 3. hafta Pzt P1: …'); older stored truths: null */
   message_tr: string | null;
+  message_en?: string | null;
   request_ids: number[];
   explained: boolean;
   reason: string | null;
@@ -167,6 +168,7 @@ export function truthOf(raw: unknown): RunTruth | null {
       rule: str(b.rule) ?? "",
       message: str(b.message) ?? "",
       message_tr: str(b.message_tr),
+      message_en: str(b.message_en),
       request_ids: Array.isArray(b.request_ids) ? b.request_ids.map(Number).filter(Number.isFinite) : [],
       explained: b.explained === true,
       reason: str(b.reason),
@@ -211,10 +213,16 @@ export function problemCount(truth: RunTruth): number {
   return truth.broken_count + exceptionsShown(truth).total;
 }
 
+/** FL-R18-ADM-006: the "Sorunlar" tab lists what was not placed first, so its count has it too (it said 0 over 94 exams
+ * without a room). Without a truth the data notes may name the same classes, so the larger number counts. */
+export function tabProblemCount(truth: RunTruth | null, problems: number, unplaced: number): number {
+  return truth ? problems + unplaced : Math.max(problems, unplaced);
+}
+
 /** A broken rule's sentence in the UI language (round-2 T-R2-30, R2-M-18): the Turkish one when the backend sent it.
  * Round-3 #69: the planner check's "… placed in B203 in week(s) [1]" kept an English " in " before the Turkish week. */
-export function brokenText(b: { message: string; message_tr?: string | null }, tr: boolean): string {
-  if (!tr) return b.message;
+export function brokenText(b: { message: string; message_tr?: string | null; message_en?: string | null }, tr: boolean): string {
+  if (!tr) return b.message_en ?? b.message;
   return (b.message_tr ?? b.message).replace(/ in (?=\d+\. hafta|\d+\.,? )/g, ", ").replace(/ in (?=[^ ]+ · \d+\. hafta)/g, ", ");
 }
 

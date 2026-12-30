@@ -24,7 +24,8 @@ import { usePermissions } from "@/lib/permissions";
 import { useI18n } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { ACTION_PREFIX_ENTITY, ACTION_PREFIXES, ACTION_SENTENCES, ARCHIVED_KINDS, archivedCounts, type AuditFilterForm, auditQuery, auditReason, auditSubject, auditTail, bookingTail, canUndo, codedValue, dedupeOptions, diffRows, diffValueText, emptyAuditFilters, ENTITY_ALIASES, ENTITY_TYPES, fieldLabel, isErasedAccount, isProgramUndo, undoBlockers, undoReasons } from "./audit-model";
+import { ACTION_PREFIX_ENTITY, ACTION_PREFIXES, ACTION_SENTENCES, ARCHIVED_KINDS, archivedCounts, type AuditFilterForm, auditQuery, auditReason, auditSubject, auditTail, bookingTail, canUndo, codedValue, dedupeOptions, diffRows, diffValueText, emptyAuditFilters, ENTITY_ALIASES, ENTITY_TYPES, fieldLabel, isErasedAccount, isProgramUndo, requestTail, undoBlockers, undoReasons } from "./audit-model";
+import { settingKeyOf, settingName } from "./setting-names";
 import { BareButton } from "@/components/shell/bare-button";
 import { focusAfter } from "@/components/bookings/focus-after";
 import { DateField } from "@/components/ui/date-field";
@@ -391,8 +392,9 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
   const rows = open ? diffRows(e) : [];
   const words = { yes: t("wave1.audit.yes"), no: t("wave1.audit.no") };
   const panel = `audit-${e.id}`;
-  const shown = (field: string, v: unknown) => codedValue(field, v, t) ?? diffValueText(field, v, e.refs, words, fmt);
-  const tail = helperTail(e, t) ?? bookingTail(e, fmt.short) ?? auditTail(e);
+  const shown = (field: string, v: unknown) => (field === "key" && setting && typeof v === "string" ? settingName(v, t) : null) ?? codedValue(field, v, t) ?? diffValueText(field, v, e.refs, words, fmt);
+  const setting = settingKeyOf(e);
+  const tail = helperTail(e, t) ?? bookingTail(e, fmt.short) ?? requestTail(e, fmt.short) ?? (setting ? settingName(setting, t) : auditTail(e));
   return (
     <li
       className="not-last:edge-hairline-b focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)"
@@ -465,6 +467,7 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
           {/* for a support request: the code the export and the API use, named, after the readable part (#236) */}
           <p className="mt-2 type-caption text-label-3">
             {t("wave1.audit.code")}: <span className="font-mono" data-testid={`audit-action-${e.id}`}>{e.action}</span>
+            {setting ? <> · <span className="font-mono">{setting}</span></> : null}
           </p>
           {e.request_id || e.ip_hash ? (
             <p className="type-caption text-label-3">

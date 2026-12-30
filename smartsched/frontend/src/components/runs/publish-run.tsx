@@ -74,7 +74,7 @@ export function forcedBreaksOf(e: unknown): { breaks: { rule: string; message: s
   if (b?.code !== "forced_breaks") return null;
   const list = Array.isArray(b.breaks) ? b.breaks.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : [];
   return {
-    breaks: list.map((x) => ({ rule: String(x.rule ?? ""), message: String(x.message ?? ""), reason: typeof x.reason === "string" ? x.reason : null })),
+    breaks: list.map((x) => ({ rule: String(x.rule ?? ""), message: brokenText({ message: String(x.message ?? ""), message_tr: typeof x.message_tr === "string" ? x.message_tr : null, message_en: typeof x.message_en === "string" ? x.message_en : null }, pageIsTurkish()), reason: typeof x.reason === "string" ? x.reason : null })),
     message: String((pageIsTurkish() ? b.message_tr : b.message_en) ?? b.message ?? ""),
   };
 }
@@ -94,6 +94,7 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
   const [scopeOk, setScopeOk] = useState(false);
   const [forcedOk, setForcedOk] = useState(false);
   const tr = locale === "tr";
+  const exam = run.kind === "EXAM"; // FL-R18-ADM-006: a run of exams speaks of exams
   const publish = useMutation({
     mutationFn: (o: { scope: boolean; forced: boolean }) => api.runs.activate(run.id, { confirmScopeReduction: o.scope, confirmForcedBreaks: o.forced }),
     onSuccess: () => {
@@ -187,11 +188,11 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
           </DialogHeader>
           <ul className="list-disc space-y-1 pl-5 type-callout text-label-1">
             <li>{published !== null ? t("runs.publish.replaces", { id: published }) : t("runs.publish.first")}</li>
-            {partial ? <li className="text-status-warning-fg">{t("runs.publish.partial", { placed: n(partial.placed), total: n(partial.total), missing: n(partial.total - partial.placed) })}</li> : null}
+            {partial ? <li className="text-status-warning-fg">{t(exam ? "runs.publish.partialExam" : "runs.publish.partial", { placed: n(partial.placed), total: n(partial.total), missing: n(partial.total - partial.placed) })}</li> : null}
             {truth?.verdict === "exceptions"
               ? truth.exceptions.map((e) => (
                   <li key={e.cause} className="text-status-warning-fg">
-                    {tr ? e.label.tr : e.label.en} · {n(e.classes)} {tr ? "ders" : "classes"}
+                    {tr ? e.label.tr : e.label.en} · {n(e.classes)} {tr ? (exam ? "sınav" : "ders") : exam ? "exams" : "classes"}
                   </li>
                 ))
               : null}
@@ -224,7 +225,7 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
           {partial ? (
             <div className="grid gap-2 rounded-xl bg-status-warning px-3 py-2" data-testid="publish-partial">
               <p className="type-callout font-medium text-status-warning-fg">
-                {tr ? `Yerleşmeyen ${n(partial.total - partial.placed)} ders yayımlanan programda olmayacak:` : `${n(partial.total - partial.placed)} unplaced classes will not be in the published timetable:`}
+                {tr ? `Yerleşmeyen ${n(partial.total - partial.placed)} ${exam ? "sınav" : "ders"} yayımlanan programda olmayacak:` : `${n(partial.total - partial.placed)} unplaced ${exam ? "exams" : "classes"} will not be in the published timetable:`}
               </p>
               {unplaced.length ? (
                 <ul className="max-h-32 overflow-y-auto pl-4 type-footnote text-label-1 [list-style:disc]" data-testid="publish-partial-list">
@@ -233,7 +234,7 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
               ) : null}
               <label className="flex min-h-11 items-center gap-2 type-callout text-label-1 pointer-fine:min-h-0">
                 <Checkbox checked={partialOk} onCheckedChange={(v) => setPartialOk(Boolean(v))} data-testid="publish-partial-ack" />
-                {tr ? "Eksik derslerle yayımlamayı onaylıyorum" : "I confirm publishing without these classes"}
+                {tr ? `Eksik ${exam ? "sınavlarla" : "derslerle"} yayımlamayı onaylıyorum` : `I confirm publishing without these ${exam ? "exams" : "classes"}`}
               </label>
             </div>
           ) : null}
@@ -243,7 +244,7 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
               <ul className="list-disc pl-5 type-footnote text-label-1">
                 {forcedList.slice(0, 10).map((b, i) => (
                   <li key={`${b.rule}-${i}`}>
-                    {(tr ? BROKEN_RULE_TR[b.rule] : null) ?? b.rule}: {b.message}
+                    {(tr ? BROKEN_RULE_TR[b.rule] : null) ?? b.rule.replace(/_/g, " ")}: {b.message}
                     {b.reason ? ` · “${b.reason}”` : ""}
                   </li>
                 ))}

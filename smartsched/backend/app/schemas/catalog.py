@@ -3,8 +3,9 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
+from app.schemas import messages
 from app.schemas.common import ORMModel
 from app.schemas.names import BuildingCode, BuildingName, OptionalRoomName, OptionalTermName, RoomCode, TermCode
 
@@ -179,6 +180,13 @@ class RoomUpdate(BaseModel):
     notes: str | None = None
     room_group: str | None = Field(default=None, max_length=64)
     custom_fields: dict[str, Any] | None = None
+
+    @field_validator("capacity", "exam_capacity", "tags", "is_bookable", "custom_fields")
+    @classmethod
+    def _not_empty(cls, v: Any, info: ValidationInfo) -> Any:
+        """FL-R19-NAI-003: leaving a field out keeps it; an explicit ``null`` in a column that always has a value
+        was a 500."""
+        return messages.never_empty(v, str(info.field_name))
 
 
 class RoomOut(ORMModel):

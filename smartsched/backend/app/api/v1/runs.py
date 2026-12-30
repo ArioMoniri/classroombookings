@@ -341,7 +341,11 @@ async def forced_breaks(db: AsyncSession, run: ScheduleRun) -> list[dict[str, An
     if not publish_guard.overrides(run):
         return []
     integ = publish_guard.integrity(await check_run(db, run), run)
-    return [b for b in publish_guard.broken_rules(integ, run) if b.get("explained")]
+    return [
+        {**b, "message_tr": run_truth.message_tr(b["message"]), "message_en": run_truth.message_en(b["message"])}
+        for b in publish_guard.broken_rules(integ, run)
+        if b.get("explained")
+    ]
 
 
 class ActivateIn(BaseModel):
@@ -379,7 +383,8 @@ async def activate_run(
     blockers = await publish_blockers(db, run)
     if blockers:
         issues_tr = [error_texts.turkish(b) or run_truth.message_tr(b.partition(": ")[2] or b) for b in blockers]
-        detail = {"message": "run cannot be published", "issues": blockers, "issues_tr": issues_tr}
+        issues = [run_truth.message_en(b) for b in blockers]
+        detail = {"message": "run cannot be published", "issues": issues, "issues_tr": issues_tr}
         raise HTTPException(409, {**detail, "message_tr": "Bu çalıştırma yayımlanamaz."})
     if run.is_active:
         return ActivateOut(**(await runs_out(db, [run]))[0].model_dump())
@@ -869,12 +874,12 @@ async def _holiday_conflict(db: AsyncSession, run: ScheduleRun, weeks: list[int]
 async def _capacity_conflict(
     db: AsyncSession, run: ScheduleRun, a: Assignment, room_ids: list[int]
 ) -> list[dict[str, Any]]:
-    """Persona M-09: a lecture moved into rooms that cannot seat it breaks a hard rule. Keeping the rooms the class
-    already has stays allowed (the planner's own room is an accepted, reported exception)."""
+    """Persona M-09: a lecture moved into rooms that cannot seat it breaks a hard rule. Keeping every room the
+    class already has stays allowed (the planner's own room is an accepted, reported exception)."""
     from app.services import calendar_views as cv
     from app.services import pin_guard
 
-    if not room_ids or set(room_ids) <= {int(r) for r in a.room_ids or []}:
+    if not room_ids or set(room_ids) == {int(r) for r in a.room_ids or []}:
         return []
     ctx = await cv.load_run_context(db, run)
     size = ctx.size_of(a)

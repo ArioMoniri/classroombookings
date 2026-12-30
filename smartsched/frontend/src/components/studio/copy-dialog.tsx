@@ -12,6 +12,7 @@ import { useRuns, useTerms } from "@/lib/api/hooks";
 import type { CopyItem, CopyResult } from "@/lib/api/studio-schemas";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { runName } from "@/lib/run-name";
 import { formatDate } from "@/lib/time";
 import { fallbackSentence, plainRuleText } from "./rule-helpers";
 import { renumber } from "./studio-history";
@@ -48,7 +49,7 @@ function CopyBody({ onClose, initialRunId }: { onClose: () => void; initialRunId
   const options = useMemo(() => {
     const rs = (runs.data ?? []).filter((r) => r.status === "FEASIBLE" || r.status === "OPTIMAL" || r.status === "TIMEOUT" || r.status === "FEASIBLE_PARTIAL").slice(0, 8);
     return [
-      ...rs.map((r) => ({ value: `run:${r.id}`, label: [t("studio.copy.fromRun", { id: r.id, term: r.term_code, date: formatDate(r.created_at, locale) }), r.label?.trim()].filter(Boolean).join(" · ") })),
+      ...rs.map((r) => ({ value: `run:${r.id}`, label: [t("studio.copy.fromRun", { id: r.id, term: r.term_code, date: formatDate(r.created_at, locale) }), runName(r.label, t)].filter(Boolean).join(" · ") })),
       ...(terms.data ?? []).filter((x) => x.id !== termId).map((x) => ({ value: `term:${x.id}`, label: t("studio.copy.fromTerm", { term: x.name }) })),
     ];
   }, [runs.data, terms.data, termId, t, locale]);

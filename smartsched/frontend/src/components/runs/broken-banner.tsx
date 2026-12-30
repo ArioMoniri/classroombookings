@@ -21,6 +21,7 @@ export function BrokenRulesBanner({ runId, className, compact = false }: { runId
   const truth = truthOf((run.data?.stats_detail ?? run.data?.stats)?.truth);
   if (!run.data || !truth || truth.verdict !== "broken") return null;
   const tr = locale === "tr";
+  const exam = run.data.kind === "EXAM";
   const published = run.data.is_active;
   const groups = brokenGroups(truth.broken, tr).slice(0, 3);
   const ruleName = (rule: string) => (tr ? BROKEN_RULE_TR[rule] : null) ?? rule.replace(/_/g, " ");
@@ -55,7 +56,7 @@ export function BrokenRulesBanner({ runId, className, compact = false }: { runId
           const first = truth.broken.find((b) => b.rule === g.rule);
           return (
             <li key={g.rule} data-rule={g.rule}>
-              {ruleName(g.rule)} · {n(g.classes)} {tr ? "ders" : g.classes === 1 ? "class" : "classes"}
+              {ruleName(g.rule)} · {n(g.classes)} {tr ? (exam ? "sınav" : "ders") : `${exam ? "exam" : "class"}${g.classes === 1 ? "" : exam ? "s" : "es"}`}
               {g.example ? `, ${tr ? "ör." : "e.g."} ${g.example}` : ""}
               {first?.explained && first.reason ? ` · ${tr ? "gerekçe" : "reason"}: “${first.reason}”${first.by_name ? ` (${first.by_name})` : ""}` : ""}
             </li>

@@ -40,6 +40,28 @@ def coded(code: str, tr: str | None, en: str) -> PydanticCustomError:
     return PydanticCustomError(code, "{message_en}", ctx)
 
 
+#: what a room always has, in words (FL-R19-NAI-003)
+_ROOM_FIELDS: dict[str, tuple[str, str]] = {
+    "capacity": ("Dersliğin kapasitesi", "The room's capacity"),
+    "exam_capacity": ("Dersliğin sınav kapasitesi", "The room's exam capacity"),
+    "tags": ("Dersliğin özellikleri", "The room's features"),
+    "is_bookable": ("Dersliğin rezervasyona açık olup olmadığı", "Whether the room can be booked"),
+    "custom_fields": ("Dersliğin ek alanları", "The room's extra fields"),
+}
+
+
+def never_empty(value: Any, field: str) -> Any:
+    """An explicit ``null`` for a room field that always has a value: 422 with a plain sentence."""
+    if value is None:
+        tr, en = _ROOM_FIELDS[field]
+        raise coded(
+            "required",
+            f"{tr} boş bırakılamaz. Değiştirmek istemiyorsanız bu alanı göndermeyin.",
+            f"{en} cannot be empty. Leave the field out to keep it as it is.",
+        )
+    return value
+
+
 def validated[T](
     fn: Callable[[Any], T], value: Any, *, code: str = "invalid", tr_by_text: dict[str, str] | None = None
 ) -> T:

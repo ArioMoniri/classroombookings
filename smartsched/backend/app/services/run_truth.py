@@ -33,7 +33,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import ScheduleRun
-from app.services.tr_grammar import exam_words
+from app.services.tr_grammar import exam_words, week_list
 
 #: statuses with a stored timetable the verdict talks about
 WITH_TIMETABLE = frozenset({"OPTIMAL", "FEASIBLE", "FEASIBLE_PARTIAL", "TIMEOUT"})
@@ -111,6 +111,8 @@ _PHRASES: tuple[tuple[str, str], ...] = (
     (": no enrolment in the data", ": veride öğrenci sayısı yok"),
     ("placed in the medicine (TIP) room", "TIP dersliğine yerleşti:"),
     ("needs a PC room, placed in", "PC derslik ister; yerleştiği derslik"),
+    ("exam seats", "sınav yeri"),
+    ("students for", "öğrenci,"),
     ("students in the planner's", "öğrenci, planlayıcının seçtiği"),
     ("students in", "öğrenci,"),
     ("outside its weeks", "dersin haftaları dışında"),
@@ -127,11 +129,42 @@ _PHRASES: tuple[tuple[str, str], ...] = (
 )
 
 
+DAY_EN_SHORT = {1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat", 7: "Sun"}
+_COHORT = re.compile(r"\bcohort '(?P<program>[^']+):Y(?P<year>\d+)'")
+_INSTRUCTOR_ID = re.compile(r"\binstructor '\d+'")
+
+
+def _title(name: str) -> str:
+    """A programme's key as its name: a finding stored before the name was kept has the lower-case key."""
+    words = name.split()
+    if name != name.lower():
+        return name
+    return " ".join(w if w in ("ve", "ile") else ("İ" if w[0] == "i" else w[0].upper()) + w[1:] for w in words)
+
+
+def _people(message: str, lang: str) -> str:
+    """FL-R18-ADM-002: who clashes, in words: "Fizyoterapi ve Rehabilitasyon 2. sınıf" for the key
+    ``cohort 'fizyoterapi ve rehabilitasyon:Y2'``; an instructor's internal number says nothing."""
+    tr = lang == "tr"
+    s = _COHORT.sub(lambda m: _title(m["program"]) + (f" {m['year']}. sınıf" if tr else f" year {m['year']}"), message)
+    return _INSTRUCTOR_ID.sub("aynı öğretim elemanı" if tr else "the same instructor", s)
+
+
+def message_en(message: str) -> str:
+    """The English reading of the same sentence: weeks, days and people in words, no list brackets or keys."""
+    s = _people(message, "en")
+    s = re.sub(r"\bweek\(s\) \[([\d, ]+)\]", lambda m: week_list([int(x) for x in m[1].split(",")], "en"), s)
+    s = re.sub(r"\bday (\d)\b", lambda m: DAY_EN_SHORT.get(int(m[1]), m[1]), s)
+    return re.sub(
+        r"\b(requested|placed) (\d) (P\d+)", lambda m: f"{m[1]} {DAY_EN_SHORT.get(int(m[2]), m[2])} {m[3]}", s
+    )
+
+
 def message_tr(message: str) -> str:
     """The Turkish reading of a planner-level finding's English sentence (R2-M-18: 'A102 week 3 day 1 P1: PHAR 240
     §1, PHAR 474 §1' reached the Turkish banner and report). Word-level: the sentences are built from a handful of
     patterns in ``planner_check``; whatever is not a known phrase (codes, labels, periods) is kept."""
-    s = message
+    s = _people(message, "tr")
     cell = re.match(r"^(?P<code>.+?) week (?P<w>\d+) day (?P<d>\d) (?P<rest>P\d+.*)$", s)
     if cell and ": " in cell.group("rest"):
         d = DAY_TR_SHORT.get(int(cell.group("d")), cell.group("d"))
@@ -324,7 +357,14 @@ def build(run: ScheduleRun, check: Any, *, status: str | None = None) -> dict[st
         placed_i = check.requests_placed
         total_i = check.requests_total
     # R2-M-18: every broken-rule sentence in Turkish too (the English one stays for the API / audit)
-    broken = [{**b, "message_tr": message_tr(str(b.get("message") or ""))} for b in broken]
+    broken = [
+        {
+            **b,
+            "message_tr": message_tr(str(b.get("message") or "")),
+            "message_en": message_en(str(b.get("message") or "")),
+        }
+        for b in broken
+    ]
     unplaced_list = _unplaced_list(check, stats)
     silent = {int(r) for f in check.findings if f.rule == "unplaced" and not f.reported for r in f.request_ids}
     out = {
@@ -366,4 +406,4 @@ async def run_truth(
     return build(run, check, status=status)
 
 
-__all__ = ["CAUSE_LABELS", "WITH_TIMETABLE", "build", "edited", "headline", "message_tr", "run_truth"]
+__all__ = ["CAUSE_LABELS", "WITH_TIMETABLE", "build", "edited", "headline", "message_en", "message_tr", "run_truth"]

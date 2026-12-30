@@ -24,6 +24,11 @@ export function useFieldRefusals<F extends string>(ids: Record<F, string>) {
     if (first) document.getElementById(ids[first])?.focus();
     return mine.length > 0 && mine.length === issues.length;
   };
+  /** What the form itself refuses: the sentence under the field, and the focus in it. */
+  const say = (field: F, text: string) => {
+    setAt({ [field]: text } as Partial<Record<F, string>>);
+    document.getElementById(ids[field])?.focus();
+  };
   /** the person is correcting it: the old sentence goes */
   const clear = useCallback(() => setAt((now) => (Object.keys(now).length ? {} : now)), []);
   const input = (field: F) => ({
@@ -31,5 +36,5 @@ export function useFieldRefusals<F extends string>(ids: Record<F, string>) {
     "aria-invalid": at[field] ? (true as const) : undefined,
     "aria-describedby": at[field] ? `${ids[field]}-error` : undefined,
   });
-  return { at, take, clear, input };
+  return { at, take, say, clear, input };
 }

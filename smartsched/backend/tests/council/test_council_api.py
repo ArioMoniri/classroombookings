@@ -209,7 +209,9 @@ async def test_image_without_key_is_explained_and_sse_streams(client):
     # #342: the file's own message says what is missing, the step adds only why
     assert "AI is off" in f["steps"][0]["message"] and "needs the AI model" not in f["steps"][0]["message"]
     review = (await client.get(f"/api/v1/council/jobs/{job['id']}/review", headers=h)).json()
-    assert any(it["kind"] == "file" for it in review["items"])
+    # FL-R19-ADM-004: nobody read the file, so nothing waits for an approval: no term "TERM" at 30 %, no second note
+    assert review["items"] == [] and review["blocking"] == 0
+    assert (await client.get(f"/api/v1/council/jobs/{job['id']}", headers=h)).json()["plan"]["groups"] == []
     async with client.stream("GET", f"/api/v1/council/jobs/{job['id']}/events", headers=h) as resp:
         assert resp.headers["content-type"].startswith("text/event-stream")
         body = "".join([chunk async for chunk in resp.aiter_text()])

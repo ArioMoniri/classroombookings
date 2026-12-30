@@ -14,6 +14,7 @@ import { useConflictSummary } from "@/lib/api/booking-conflicts";
 import { usePermissions } from "@/lib/api/shell-extra";
 import { errorText, wave1Error } from "@/lib/api/wave1";
 import { useI18n } from "@/lib/i18n/provider";
+import { runName } from "@/lib/run-name";
 import { bannerText } from "./conflict-banner";
 
 export function ConflictsIndex() {
@@ -49,7 +50,7 @@ export function ConflictsIndex() {
             <li key={r.run_id}>
               <Card className="flex-row flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
-                  <p className="type-headline text-label-1">{r.label || `#${r.run_id}`}</p>
+                  <p className="type-headline text-label-1">{runName(r.label, t) || `#${r.run_id}`}</p>
                   <p className="type-callout text-label-2">{bannerText(locale === "tr" ? r.message_tr : r.message_en)}</p>
                 </div>
                 <Button size="sm" render={<Link href={`/bookings/conflicts/${r.run_id}`} />} nativeButton={false}>

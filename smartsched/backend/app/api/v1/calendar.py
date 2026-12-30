@@ -135,6 +135,7 @@ async def run_free_rooms(
     run = await _run(db, run_id)
     ctx = await cv.load_run_context(db, run)
     exclude: set[int] = set()
+    base = None
     meeting = None
     size = min_capacity
     week_list = _week_list(weeks)
@@ -159,6 +160,7 @@ async def run_free_rooms(
         exclude=exclude,
         meeting=meeting,
         tags=[t for t in (tags or "").split(",") if t],
+        base=base,
     )
 
 
@@ -260,6 +262,7 @@ async def _bulk(db: DB, user: object, run: ScheduleRun, body: BulkMoveIn) -> Bul
                 p.target_sp,
                 p.target_ep,
                 tuple(p.target_rooms),
+                lambda w, d=p.target_day: cv.date_for(ctx.term, w, d, ctx.weeks),
             )
             for p in plans
         ],
