@@ -23,7 +23,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { crbs, crbsError, useCrbsMe, useCrbsMutation, type FeedTokenCreated } from "@/lib/api/crbs";
+import { crbs, crbsError, useCrbsMe, useCrbsMutation, type FeedTokenCreated, type SyncStatus } from "@/lib/api/crbs";
 import { useI18n } from "@/lib/i18n/provider";
 import { Alert, ConfirmDialog, Loading, SelectField } from "@/components/admin/kit";
 import { CalendarConsentStep, ConsentRefusal, consentRefusal, needsCalendarConsent } from "@/components/privacy/calendar-consent";
@@ -86,14 +86,18 @@ export function CalendarSyncPanel({ roomId, departmentId }: { roomId?: number | 
   const uid = me.data?.id;
   const status = useQuery({ queryKey: SYNC_KEY, queryFn: crbs.calendar.sync, retry: false, staleTime: 30_000 });
   const options = useQuery({ queryKey: ["crbs", "calendar-options"], queryFn: crbs.calendar.options, retry: false, staleTime: 5 * 60_000 });
-  const link = useStoredLink(uid);
+  const stored = useStoredLink(uid);
+  // #213: Profil › Takvim can renew or remove this link; a stored copy that is no longer listed does not work any more
+  const link = stored && status.data?.feeds.tokens.some((x) => x.hint === stored.hint) ? stored : null;
+  const [advanced, setAdvanced] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [room, setRoom] = useState<number | null>(roomId ?? null);
   const [dept, setDept] = useState<number | null>(departmentId ?? me.data?.department_id ?? null);
   useConnectResult();
 
-  const onLink = (made: FeedTokenCreated) => {
+  const onLink = (made: FeedTokenCreated, only = false) => {
     if (uid) writeLink(uid, made);
+    qc.setQueryData<SyncStatus>(SYNC_KEY, (old) => old && { ...old, feeds: { ...old.feeds, tokens: [...(only ? [] : old.feeds.tokens), { id: made.id, label: made.label, hint: made.hint }] } });
     void qc.invalidateQueries({ queryKey: SYNC_KEY });
   };
   const create = useCrbsMutation(() => crbs.calendar.createToken("SmartSched"));
@@ -123,9 +127,24 @@ export function CalendarSyncPanel({ roomId, departmentId }: { roomId?: number | 
   const needsConsent = needsCalendarConsent(s);
   const doCreate = () => {
     setRefusal(null);
-    create.mutate(undefined, { onSuccess: onLink, onError: fail });
+    create.mutate(undefined, {
+      onSuccess: (made) => {
+        onLink(made);
+        // the pressed button is gone: the new link has the focus, as after a reset (#216)
+        focusAfter(['[data-testid="sync-url-mine"]']);
+      },
+      onError: (e) => {
+        fail(e);
+        focusAfter(['[data-testid="sync-create"]']);
+      },
+    });
   };
   const startCreate = () => (needsConsent ? setAsk("create") : doCreate());
+  // #217: leaving the question without a reset goes back to the button that asked it, inside the open "Gelişmiş"
+  const closeConfirm = (open: boolean) => {
+    setConfirm(open);
+    if (!open) focusAfter(['[data-testid="sync-reset"]']);
+  };
   const startReset = () => {
     setRefusal(null);
     if (needsConsent) setAsk("reset");
@@ -146,7 +165,7 @@ export function CalendarSyncPanel({ roomId, departmentId }: { roomId?: number | 
             {rooms.length ? (
               <FeedRow
                 id="room"
-                title={t("reserve.sync.room", { name: roomName })}
+                title={roomName ? t("reserve.sync.room", { name: roomName }) : t("reserve.sync.roomTitle")}
                 url={roomPick ? absolute(link.urls.room.replace("{id}", String(roomPick))) : ""}
                 name={roomName}
                 picker={
@@ -164,7 +183,7 @@ export function CalendarSyncPanel({ roomId, departmentId }: { roomId?: number | 
             {departments.length ? (
               <FeedRow
                 id="department"
-                title={t("reserve.sync.department", { name: deptName })}
+                title={deptName ? t("reserve.sync.department", { name: deptName }) : t("reserve.sync.departmentTitle")}
                 url={deptPick ? absolute(link.urls.department.replace("{id}", String(deptPick))) : ""}
                 name={deptName}
                 picker={
@@ -206,7 +225,7 @@ export function CalendarSyncPanel({ roomId, departmentId }: { roomId?: number | 
               {s.feeds.tokens.length ? (
                 // HX12B-F03: resetting breaks every subscribed calendar: not this page's primary, behind "Gelişmiş" (the
                 // confirm names the effect)
-                <details className="group w-full rounded-xl" open={ask === "reset" || confirm || undefined} data-testid="sync-advanced">
+                <details className="group w-full rounded-xl" open={advanced} onToggle={(e) => setAdvanced(e.currentTarget.open)} data-testid="sync-advanced">
                   <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg py-1 type-callout text-label-2 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) pointer-coarse:min-h-11">
                     <ChevronDown className="size-4 transition-transform duration-(--dur-fast) group-open:rotate-180" aria-hidden />
                     {t("reserve.sync.advanced")}
@@ -241,7 +260,7 @@ export function CalendarSyncPanel({ roomId, departmentId }: { roomId?: number | 
       {s?.enabled && configured.length ? <Connectors connectors={configured} needsConsent={needsConsent} /> : null}
       <ConfirmDialog
         open={confirm}
-        onOpenChange={setConfirm}
+        onOpenChange={closeConfirm}
         title={t("reserve.sync.resetTitle")}
         description={t("reserve.sync.resetBody")}
         confirmLabel={t("reserve.sync.reset")}
@@ -249,7 +268,7 @@ export function CalendarSyncPanel({ roomId, departmentId }: { roomId?: number | 
         onConfirm={() =>
           reset.mutate(undefined, {
             onSuccess: (made) => {
-              onLink(made);
+              onLink(made, true);
               setConfirm(false);
               // say what happened and put focus on the new link (persona U-22)
               toast.success(t("wave1.sync.resetDone"));

@@ -9,12 +9,12 @@ vi.mock("@/components/charts/chart-lazy", () => ({
   ),
 }));
 
-const state = vi.hoisted(() => ({ can: true, stats: null as unknown, error: null as unknown, ctxLoading: false, sessions: [{ id: 3, name: "2026 Bahar", is_current: true }] as { id: number; name: string; is_current: boolean }[] }));
+const state = vi.hoisted(() => ({ can: true, stats: null as unknown, error: null as unknown, ctxLoading: false, asked: [] as unknown[], currentTermId: undefined as number | undefined, sessions: [{ id: 3, name: "2026 Bahar", is_current: true }] as { id: number; name: string; is_current: boolean }[] }));
 vi.mock("@/lib/permissions", async (orig) => ({ ...(await orig<typeof import("@/lib/permissions")>()), usePermissions: () => ({ can: (p: string) => state.can && p === "system.export_bookings", loading: false, perms: [] }) }));
-vi.mock("@/lib/api/crbs", async (orig) => ({ ...(await orig<typeof import("@/lib/api/crbs")>()), useBookingContext: () => ({ data: { sessions: state.sessions }, isLoading: state.ctxLoading, isSuccess: !state.ctxLoading }) }));
+vi.mock("@/lib/api/crbs", async (orig) => ({ ...(await orig<typeof import("@/lib/api/crbs")>()), useBookingContext: () => ({ data: { sessions: state.sessions, current_term_id: state.currentTermId }, isLoading: state.ctxLoading, isSuccess: !state.ctxLoading }) }));
 vi.mock("@/lib/api/stats", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/stats")>()),
-  useWeeklyBookingStats: () => ({ data: state.stats ?? undefined, error: state.error, isError: !!state.error, isLoading: false, refetch: vi.fn() }),
+  useWeeklyBookingStats: (id: unknown) => (state.asked.push(id), { data: state.stats ?? undefined, error: state.error, isError: !!state.error, isLoading: false, refetch: vi.fn() }),
 }));
 
 import { BookingWeekly } from "./booking-weekly";
@@ -25,6 +25,8 @@ beforeEach(() => {
   state.can = true;
   state.error = null;
   state.ctxLoading = false;
+  state.asked = [];
+  state.currentTermId = undefined;
   state.sessions = [{ id: 3, name: "2026 Bahar", is_current: true }];
   state.stats = { term_id: 3, from: "2026-03-01", to: "2026-06-01", today: "2026-03-04", weeks: [wk(1, 120), wk(2, 210, { exam: true }), wk(3, 40, { partial: true })] };
 });
@@ -65,6 +67,13 @@ describe("CH-07 Bu dönem charts on /admin", { timeout: 20_000 }, () => {
     state.error = new HttpError(403, "Bu işlem için yetkiniz yok.", { code: "forbidden", message: "Forbidden", message_tr: "Bu işlem için yetkiniz yok." });
     render(<BookingWeekly />);
     expect(screen.getAllByText("Grafik yüklenemedi").length).toBeGreaterThan(0);
+  });
+
+  it("#214: between two terms the charts are of the term the rest of the app shows", () => {
+    state.sessions = [{ id: 3, name: "2026 Bahar", is_current: false }, { id: 4, name: "2026 Güz", is_current: false }];
+    state.currentTermId = 4;
+    render(<BookingWeekly />);
+    expect(state.asked.at(-1)).toBe(4);
   });
 
   it("no current term: the empty reason says so", () => {
