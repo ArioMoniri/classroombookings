@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `8f526c5` (committed 2026-12-30 08:31 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `6163721` (committed 2026-12-30 08:55 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -267,7 +267,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 
 <!-- AUTO:roadmap -->
 
-[`docs/ROADMAP.md`](ROADMAP.md): **759 ticked · 132 open** checkboxes in 105 sections (58 with open items).
+[`docs/ROADMAP.md`](ROADMAP.md): **779 ticked · 112 open** checkboxes in 105 sections (55 with open items).
 
 <details><summary>Per section</summary>
 
@@ -370,14 +370,14 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Charts & telemetry views (owner request 2026-10-17) | 12 | 0 |
 | Real-not-fake & admin editability (owner request 2026-10-17; audit… | 19 | 0 |
 | AI helper: backend, governance, local models (owner request 2026-10-17) | 17 | 3 |
-| AI helper: search, "where is it", generative actions (owner request 2026-10-17) — UX | 12 | 12 |
+| AI helper: search, "where is it", generative actions (owner request 2026-10-17) — UX | 22 | 2 |
 | Sign-in, 2FA and passkeys (owner request 2026-10-18) — UX | 12 | 0 |
 | Sign-in, 2FA and passkeys (owner request 2026-10-18) — backend | 18 | 0 |
 | Bugs seen while recording the launch video (2026-10-18) | 2 | 0 |
-| FIX-B (e2e results 2026-10-18: phone layout stability, reflow, settings M-05, hydration… | 6 | 2 |
+| FIX-B (e2e results 2026-10-18: phone layout stability, reflow, settings M-05, hydration… | 8 | 0 |
 | FIX-A: e2e results 2026-10-18 backend fixes (fix-a-2026-10-18) | 5 | 0 |
-| FIX-C: e2e results 2026-10-18 bundle, charts, welcome and voice fixes (fix-c-2026-10-18) | 1 | 7 |
-| HB-23 · Helper file router (owner 2026-10-18) | 2 | 1 |
+| FIX-C: e2e results 2026-10-18 bundle, charts, welcome and voice fixes (fix-c-2026-10-18) | 8 | 0 |
+| HB-23 · Helper file router (owner 2026-10-18) | 3 | 0 |
 
 </details>
 

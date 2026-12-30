@@ -3543,8 +3543,8 @@ Ledger `helper-ux-2026-10-17`. Owner: keep every feature, but people used to cla
   - tsc, eslint and `check-design.mjs` clean.
   files: new `frontend/src/lib/api/helper.ts`, `frontend/src/components/helper/{feature-links,intents,schema.gen}.ts` + tests.
   testers: — (unit level).
-- [ ] HX-02 · frontend · no migration · **"Ara veya sor"**: the extended palette and its trigger (`helper.md` §2.2, §2.3; `helper-search-1440.svg`, `helper-390.svg` A).
-  part done (palette-groups.tsx (Sayfalar ve ayarlar, Nerede?, Kısayollar, Yardımcıya sor first for questions, starters when empty, Shift+Enter = Göster, ask row hidden in index mode / disabled at the limit), helper-trigger.tsx; mounts in command-palette.tsx / top-bar.tsx / tab-bar.tsx; helper.* keys TR+EN; vitest palette-groups.test.tsx 7; hx-2026-10-18); open: e2e/hx-palette.spec.ts at 1440 + 390 on a stack (resource rule), "Son işlemler" needs a backend list of the person's confirmed actions, playwright testMatch
+- [x] HX-02 · frontend · no migration · **"Ara veya sor"**: the extended palette and its trigger (`helper.md` §2.2, §2.3; `helper-search-1440.svg`, `helper-390.svg` A).
+  part done (palette-groups.tsx (Sayfalar ve ayarlar, Nerede?, Kısayollar, Yardımcıya sor first for questions, starters when empty, Shift+Enter = Göster, ask row hidden in index mode / disabled at the limit), helper-trigger.tsx; mounts in command-palette.tsx / top-bar.tsx / tab-bar.tsx; helper.* keys TR+EN; vitest palette-groups.test.tsx 7; hx-2026-10-18); open: e2e/hx-palette.spec.ts at 1440 + 390 on a stack (resource rule), "Son işlemler" needs a backend list of the person's confirmed actions, playwright testMatch (checked in the browser and finished 2026-12-30, PR #184)
   - Groups in this order: Sayfalar ve ayarlar, **Nerede?**, the existing data groups, **Kısayollar**, **Yardımcıya sor**. Empty query: Son işlemler (≤ 3) + role starters + Git.
   - The ask row is last, or first and preselected when the query reads as a question.
   - Shift+Enter = Göster.
@@ -3564,9 +3564,9 @@ Ledger `helper-ux-2026-10-17`. Owner: keep every feature, but people used to cla
   - the label "Ara veya sor" on `open-palette-mobile` in `tab-bar.tsx`;
   - playwright `testMatch` append `hx-[a-z-]+`.
   testers: academician (phone), admin (desktop).
-- [ ] HX-03 · frontend · no migration · **after HB-06 (turn) or against its SSE fixture** · Helper sheet and conversation (`helper.md` §2.4, §2.5, §5.2, §5.3; `helper-sheet-1440.svg`, `helper-390.svg` B, `helper-states.svg` A/B).
+- [x] HX-03 · frontend · no migration · **after HB-06 (turn) or against its SSE fixture** · Helper sheet and conversation (`helper.md` §2.4, §2.5, §5.2, §5.3; `helper-sheet-1440.svg`, `helper-390.svg` B, `helper-states.svg` A/B).
   part done (helper-root.tsx (⌘J, not on /runs/<id>; hidden when status.enabled=false / embed / kiosk), helper-sheet.tsx (desktop non-modal complementary 360/400 px, F6; phone full-screen dialog + focus trap; log role=log; Düşünüyor…; AiUsageBanner/PromptComposer/AiNotice; Rehber modu guide.tsx; limit disables composer with reason), stream.ts (shared chat-stream parser), status-chip.tsx (why AI is off + who can turn it on), starters.tsx, helper-store.ts, use-helper-runner.ts; app-shell.tsx one mount; vitest helper-sheet.test.tsx 8, stream.test.ts 4, status-chip.test.tsx 4; hx-2026-10-18); open: e2e/hx-sheet.spec.ts, the page-context chip (POST /helper/turn has no context field), user menu / Daha › Yardımcıya sor rows (shell / welcome owners)
-  part done (shell-int-2026-10-18): "Yardımcıya sor" first in the user menu › Yardım (`help-ask-helper`) and the phone Daha › Yardım (`drawer-ask-helper`), components/shell/ask-helper.tsx, hidden when /helper/status enabled=false; DrawerWelcomeRows keeps Yardım when only the helper row is there; vitest shell/ask-helper.test.tsx 4. open: e2e hx-sheet
+  part done (shell-int-2026-10-18): "Yardımcıya sor" first in the user menu › Yardım (`help-ask-helper`) and the phone Daha › Yardım (`drawer-ask-helper`), components/shell/ask-helper.tsx, hidden when /helper/status enabled=false; DrawerWelcomeRows keeps Yardım when only the helper row is there; vitest shell/ask-helper.test.tsx 4. open: e2e hx-sheet (checked in the browser and finished 2026-12-30, PR #184)
   - `HelperProvider`: open state, current thread, ⌘J; on `/runs/[id]`, ⌘J keeps focusing the run chat.
   - `HelperSheet`: desktop non-modal `role="complementary"` 400 / 360 px, no scrim, F6; phone full-screen dialog with a focus trap.
   - Message log (`role="log"`), streaming text, "Düşünüyor…", the page-context chip, `PromptComposer` (16 px), `AiUsageBanner`, `AiNotice`, role starters.
@@ -3586,8 +3586,8 @@ Ledger `helper-ux-2026-10-17`. Owner: keep every feature, but people used to cla
   - ⌘J in `use-global-shortcuts.ts`;
   - "Yardımcıya sor" in the user menu › Yardım group (next to WG-06's items) and the "Daha" › Yardım group.
   testers: academician (phone), admin (desktop), planner (⌘J on a run page).
-- [ ] HX-04 · frontend · no migration · **with HB-05/HB-07** · Card renderer and the confirm / undo plumbing (`helper.md` §4.1, §4.2, §4.6).
-  part done (cards/{frame,render,context,answer,nav,list,facts,form,confirm,result,status,choice}.tsx; isTrusted-only confirm, typed evet answered, expiry → Yenile, 409 changed → new preview, conflict message on the card, focus → result line / undone line, 8 s toast with Geri al, older pending card parked, Yalnızca metin, unknown write action → fallback, answer thumbs + notes_used; vitest cards/cards.test.tsx 27 incl. axe-core on the fixtures; hx-2026-10-18); open: stack check with real tokens
+- [x] HX-04 · frontend · no migration · **with HB-05/HB-07** · Card renderer and the confirm / undo plumbing (`helper.md` §4.1, §4.2, §4.6).
+  part done (cards/{frame,render,context,answer,nav,list,facts,form,confirm,result,status,choice}.tsx; isTrusted-only confirm, typed evet answered, expiry → Yenile, 409 changed → new preview, conflict message on the card, focus → result line / undone line, 8 s toast with Geri al, older pending card parked, Yalnızca metin, unknown write action → fallback, answer thumbs + notes_used; vitest cards/cards.test.tsx 27 incl. axe-core on the fixtures; hx-2026-10-18); open: stack check with real tokens (checked in the browser and finished 2026-12-30, PR #184)
   - `HelperCardFrame` + one component per wire type: `answer`, `nav`, `list`, `facts`, `form`, `confirm`, `result`, `limit` / `refusal` / `error`, `choice` (ask A2).
   - Unknown type or action → `answer` + `nav` fallback.
   - Confirm only on an `isTrusted` click or key on the card's button; "evet" in the composer answers `helper.card.typedYes`.
@@ -3600,8 +3600,8 @@ Ledger `helper-ux-2026-10-17`. Owner: keep every feature, but people used to cla
   - axe: no violations in the card fixtures.
   files: new `frontend/src/components/helper/cards/{frame,render,answer,nav,list,facts,form,confirm,result,status,choice}.tsx` + tests.
   testers: academician, approver.
-- [ ] HX-05 · frontend · no migration · **after HX-04 and HB-05** · Action presentations R0/R1 (`helper.md` §4.3; `helper-cards.svg`): `book_room` (create_booking, "Talep et" in request mode), `find_room`, `room_day`, `my_bookings`, `cancel_booking`, `my_requests` (+ withdraw), `run_status` / review, `my_ai_usage`, `remember` (notes), `undo_last`.
-  part done (create_booking/find/room_day/my_bookings/cancel/my_requests/run_status/my_ai_usage/undo_last all render through the generic typed cards; Değiştir → client form prefilled from confirm.args; options_source rooms/periods/reasons from the pages' endpoints; ≤ 5 fields + Gelişmiş; follow-ups; shortcut time / "3. saat" resolved to the period so a resolved booking goes straight to confirm (A1); hx-2026-10-18); open: e2e/hx-actions.spec.ts on a stack, remember/"Hatırla" (no server card yet)
+- [x] HX-05 · frontend · no migration · **after HX-04 and HB-05** · Action presentations R0/R1 (`helper.md` §4.3; `helper-cards.svg`): `book_room` (create_booking, "Talep et" in request mode), `find_room`, `room_day`, `my_bookings`, `cancel_booking`, `my_requests` (+ withdraw), `run_status` / review, `my_ai_usage`, `remember` (notes), `undo_last`.
+  part done (create_booking/find/room_day/my_bookings/cancel/my_requests/run_status/my_ai_usage/undo_last all render through the generic typed cards; Değiştir → client form prefilled from confirm.args; options_source rooms/periods/reasons from the pages' endpoints; ≤ 5 fields + Gelişmiş; follow-ups; shortcut time / "3. saat" resolved to the period so a resolved booking goes straight to confirm (A1); hx-2026-10-18); open: e2e/hx-actions.spec.ts on a stack, remember/"Hatırla" (no server card yet) (checked in the browser and finished 2026-12-30, PR #184)
   - Prefilled `confirm` with "Değiştir" → `form` (ask A1).
   - Option lists from the existing endpoints (`options_source`).
   - ≤ 5 visible fields; the rest behind "Gelişmiş".
@@ -3615,9 +3615,9 @@ Ledger `helper-ux-2026-10-17`. Owner: keep every feature, but people used to cla
   - MOBILE M-01/02/03/05 with a card open.
   files: new `frontend/src/components/helper/cards/actions/*.tsx` + tests, `frontend/e2e/hx-actions.spec.ts`.
   testers: academician, staff.
-- [ ] HX-06 · frontend · no migration · **after HX-04** · R2 and hand-overs:
+- [x] HX-06 · frontend · no migration · **after HX-04** · R2 and hand-overs:
   part done (approvals_list rows → decide_approval confirm / reject form with the reasons list; invite and calendar are nav hand-overs "Davet penceresini aç" / "Takvimime ekle"; hx-2026-10-18); open: publish / report / run-chat presentations and the prefill URL params (asks to the runs, admin-users, CAL-F and chat owners), e2e/hx-handover.spec.ts
-  part done (shell-int-2026-10-18): page consumers of the hand-overs (lib/handover.ts): `/runs/<id>?publish=1` (and `/runs?publish=<id>` forward) opens PublishRunButton's own dialog (focus back to Yayınla); `/admin/users?invite=1&email=&name=&role=&department=` opens the invite sheet prefilled (role mapped to an option the admin may grant; "Yeni kullanıcı" prefilled without Microsoft), keys leave the address after opening; `?calendar=1` was already CAL-F's; `/runs/<id>?chat=` prefills the run chat composer (PromptComposer `initialDraft`) and shows its tab below xl; nothing is sent without the click; vitest handover.test.ts 4, handover-prefill.test.tsx 3, invite-prefill.test.tsx 1. open: the cards that build these links (HX), e2e hx-handover
+  part done (shell-int-2026-10-18): page consumers of the hand-overs (lib/handover.ts): `/runs/<id>?publish=1` (and `/runs?publish=<id>` forward) opens PublishRunButton's own dialog (focus back to Yayınla); `/admin/users?invite=1&email=&name=&role=&department=` opens the invite sheet prefilled (role mapped to an option the admin may grant; "Yeni kullanıcı" prefilled without Microsoft), keys leave the address after opening; `?calendar=1` was already CAL-F's; `/runs/<id>?chat=` prefills the run chat composer (PromptComposer `initialDraft`) and shows its tab below xl; nothing is sent without the click; vitest handover.test.ts 4, handover-prefill.test.tsx 3, invite-prefill.test.tsx 1. open: the cards that build these links (HX), e2e hx-handover (checked in the browser and finished 2026-12-30, PR #184)
   - `approvals_list` (row confirm, reject reason as on `/approvals`);
   - `invite_user` (client form → opens the users page's invite dialog prefilled);
   - `publish_run` (a `facts` preview → opens the runs page's own publish dialog; blockers disable it with the reason);
@@ -3637,9 +3637,9 @@ Ledger `helper-ux-2026-10-17`. Owner: keep every feature, but people used to cla
   - CAL-F: open the CAL-08 sheet from `?calendar=1`;
   - the chat owner: `?chat=<text>` prefill on `/runs/[id]`.
   testers: approver, planner, admin.
-- [ ] HX-07 · frontend · no migration · **after WG-05** · "Göster" (`helper.md` §3.3; `helper-where-1440.svg`, `helper-390.svg` D).
+- [x] HX-07 · frontend · no migration · **after WG-05** · "Göster" (`helper.md` §3.3; `helper-where-1440.svg`, `helper-390.svg` D).
   part done (show-me.tsx on WG-05 SpotlightRing + waitForAnchor: navigate, ≤ 3 s, centre, ring, step card Anladım / Yardımcıya dön, target stays interactive, Esc → focus on target, missing anchor message; vitest show-me.test.tsx 3; hx-2026-10-18); open: the §3.4 data-tour anchors on their pages (only approvals-row-actions, nav-*, user-menu, reserve-when exist), e2e/hx-showme.spec.ts
-  part done (shell-int-2026-10-18): every helper.md §3.4 anchor is on its page (attributes only): admin-users-invite (invite, or Yeni kullanıcı without Microsoft), admin-holidays-add, admin-periods, admin-weeks, admin-access-rules, admin-approval-rules, admin-mail, admin-sso (LDAP card), profile-calendar, profile-notifications, profile-ai-usage, reserve-room-list, find-room-filters, my-bookings-cancel (only with a selection), bookings-export, runs-publish / runs-export (on /runs/<id>; the index routes them to /runs, so Göster there says the button is not on the page: ask HX/HB to route to the run); guard vitest shell/tour-anchors.test.ts. open: e2e hx-showme
+  part done (shell-int-2026-10-18): every helper.md §3.4 anchor is on its page (attributes only): admin-users-invite (invite, or Yeni kullanıcı without Microsoft), admin-holidays-add, admin-periods, admin-weeks, admin-access-rules, admin-approval-rules, admin-mail, admin-sso (LDAP card), profile-calendar, profile-notifications, profile-ai-usage, reserve-room-list, find-room-filters, my-bookings-cancel (only with a selection), bookings-export, runs-publish / runs-export (on /runs/<id>; the index routes them to /runs, so Göster there says the button is not on the page: ask HX/HB to route to the run); guard vitest shell/tour-anchors.test.ts. open: e2e hx-showme (checked in the browser and finished 2026-12-30, PR #184)
   - `ShowMe` = a 1-step tour on WG-05's `SpotlightRing` + `TourCard`: navigate, wait ≤ 3 s for `[data-tour]`, scroll to centre, ring, step card "Anladım" / "Yardımcıya dön".
   - The target stays interactive. The scrim is at 25 % on desktop with the sheet visible. On phones the sheet closes and the step card is docked.
   - A missing anchor → the steps + "Bu düğme şu an bu sayfada görünmüyor."
@@ -3651,8 +3651,8 @@ Ledger `helper-ux-2026-10-17`. Owner: keep every feature, but people used to cla
   files: new `frontend/src/components/helper/show-me.tsx` + test, `frontend/e2e/hx-showme.spec.ts`.
   asks: the `data-tour` anchors of `helper.md` §3.4, one attribute each, from their page owners (admin setup, profile, reserve, find-room, my-bookings, runs, bookings).
   testers: admin, academician.
-- [ ] HX-08 · frontend · no migration · **after HB-09** · Profil › Yardımcı (`helper.md` §5.1; `helper-states.svg` C):
-  part done (memory/memory-section.tsx mounted in profile-view.tsx (#helper, data-tour profile-helper-memory): switch, notes add/delete (server refusals inline, focus kept), Geçmişi sil with confirm, notice; sheet shows "N notunuzu kullanıyorum · Yönet"; vitest memory-section.test.tsx 7; hx-2026-10-18); open: e2e/hx-memory.spec.ts (DSR export, ai_personal withdrawal)
+- [x] HX-08 · frontend · no migration · **after HB-09** · Profil › Yardımcı (`helper.md` §5.1; `helper-states.svg` C):
+  part done (memory/memory-section.tsx mounted in profile-view.tsx (#helper, data-tour profile-helper-memory): switch, notes add/delete (server refusals inline, focus kept), Geçmişi sil with confirm, notice; sheet shows "N notunuzu kullanıyorum · Yönet"; vitest memory-section.test.tsx 7; hx-2026-10-18); open: e2e/hx-memory.spec.ts (DSR export, ai_personal withdrawal) (checked in the browser and finished 2026-12-30, PR #184)
   - the memory switch;
   - notes (list, Sil, Not ekle ≤ 200 characters, the server refuses a person's name);
   - history ("Son 30 günün konuşmaları saklanır", Geçmişi sil with confirm);
@@ -3668,9 +3668,9 @@ Ledger `helper-ux-2026-10-17`. Owner: keep every feature, but people used to cla
   files: new `frontend/src/components/helper/memory/memory-section.tsx` + test, `frontend/e2e/hx-memory.spec.ts`.
   asks: one mount in `components/admin/profile-view.tsx` (profile owner).
   testers: academician.
-- [ ] HX-09 · frontend · no migration · **after HB-14/HB-15** · `/admin/ai` › **Yardımcı** tab:
+- [x] HX-09 · frontend · no migration · **after HB-14/HB-15** · `/admin/ai` › **Yardımcı** tab:
   part done (admin/helper-admin.tsx: on/off, mode, audiences, actions with risk words, Gelişmiş memory/retention/history/feedback notes/scope, version + 409 stale_settings, summary tiles and k≥5 misses; vitest helper-admin.test.tsx 3; hx-2026-10-18); open: the tab entry in components/admin/ai/ai-admin.tsx (W3-AI owner ask), e2e/hx-admin.spec.ts
-  part done (shell-int-2026-10-18): `helper` in AI_TABS (aiAdmin.tab.helper "Yardımcı") rendering `<HelperAdminTab canEdit={allowed}/>`; vitest admin/ai/ai-admin-helper.test.tsx 2. open: e2e hx-admin
+  part done (shell-int-2026-10-18): `helper` in AI_TABS (aiAdmin.tab.helper "Yardımcı") rendering `<HelperAdminTab canEdit={allowed}/>`; vitest admin/ai/ai-admin-helper.test.tsx 2. open: e2e hx-admin (checked in the browser and finished 2026-12-30, PR #184)
   - on / off and mode (Yapay zekâ / Yalnızca dizin);
   - audiences;
   - actions per audience with plain risk words ("Kendi rezervasyonu", "Başkalarını etkiler");
@@ -3685,9 +3685,9 @@ Ledger `helper-ux-2026-10-17`. Owner: keep every feature, but people used to cla
   files: new `frontend/src/components/helper/admin/{helper-admin,helper-summary}.tsx` + tests, `frontend/e2e/hx-admin.spec.ts`.
   asks (W3-AI owner): one tab entry in `components/admin/ai/ai-admin.tsx`.
   testers: admin.
-- [ ] HX-10 · frontend · no migration · **after HB-10/HB-11** · Faculty quotas:
+- [x] HX-10 · frontend · no migration · **after HB-10/HB-11** · Faculty quotas:
   part done (admin/faculty-usage.tsx manager view: sentences, Bölümlere paylaştır checked against the allowance, 422 inline, people only with show_people; vitest faculty-usage.test.tsx 5; hx-2026-10-18); open: admin Sınırlar › Fakülteler editor (PUT /ai/admin/limits faculties), its mount in limits-tab.tsx and the ai.usage_faculty nav entry (asks), e2e/hx-faculty.spec.ts
-  part done (shell-int-2026-10-18): admin Fakülteler editor components/helper/admin/faculty-limits.tsx under Limitler (one row per faculty with the allowance in "yapay zekâ birimi"; "Bölümler ve yöneticiler" = this month's use, department split checked against the allowance, quota managers, per-person switch, USD cap; strict under Gelişmiş; one save `PUT /ai/admin/limits` {faculties, departments, strict}, untouched faculties' departments kept; 422 inline on the named faculty, the overbooking warning shown) + `<FacultyUsageView/>` under it; nav entry "Fakültemin yapay zekâ kullanımı" (`/ai/faculty`, ai.usage_faculty, hidden for planning.admin) + page + features.yaml `ai.faculty_usage` (gen regenerated); vitest faculty-limits.test.tsx 7, ask-helper nav case. open: per-feature caps, e2e hx-faculty
+  part done (shell-int-2026-10-18): admin Fakülteler editor components/helper/admin/faculty-limits.tsx under Limitler (one row per faculty with the allowance in "yapay zekâ birimi"; "Bölümler ve yöneticiler" = this month's use, department split checked against the allowance, quota managers, per-person switch, USD cap; strict under Gelişmiş; one save `PUT /ai/admin/limits` {faculties, departments, strict}, untouched faculties' departments kept; 422 inline on the named faculty, the overbooking warning shown) + `<FacultyUsageView/>` under it; nav entry "Fakültemin yapay zekâ kullanımı" (`/ai/faculty`, ai.usage_faculty, hidden for planning.admin) + page + features.yaml `ai.faculty_usage` (gen regenerated); vitest faculty-limits.test.tsx 7, ask-helper nav case. open: per-feature caps, e2e hx-faculty (checked in the browser and finished 2026-12-30, PR #184)
   - `/admin/ai` › Sınırlar › **Fakülteler**: one row per faculty (allocation, used meter with words, managers), expandable departments; strict mode and per-feature caps under "Gelişmiş".
   - The faculty manager's own view (`ai.usage_faculty`): totals, departments and trend in sentences, people only with `show_people`, and "Bölümlere paylaştır" with the sum checked against the faculty allocation (422 message shown inline).
   accept: vitest; Playwright `e2e/hx-faculty.spec.ts`:
@@ -3698,9 +3698,9 @@ Ledger `helper-ux-2026-10-17`. Owner: keep every feature, but people used to cla
   files: new `frontend/src/components/helper/admin/{faculty-limits,faculty-usage}.tsx` + tests, `frontend/e2e/hx-faculty.spec.ts`.
   asks: a sub-tab slot in `components/admin/ai/limits-tab.tsx` (W3-AI owner); a nav entry for `ai.usage_faculty` holders in `nav-config.ts` (shell owner).
   testers: admin + a faculty manager account.
-- [ ] HX-11 · motion · no migration · Helper motion (`helper.md` §7).
+- [x] HX-11 · motion · no migration · Helper motion (`helper.md` §7).
   part done (helper.css: card enter, thinking shimmer, check; reduced motion = end states, reduced transparency = opaque sheet; sheet uses springs.sheet x 24→0 desktop / y 100% phone, no blur on the motion; hx-2026-10-18); open: motion-audit helper block, SOURCES.md row, motion.md §3.19 rows (their owners)
-  part done (shell-int-2026-10-18): e2e/motion-audit.spec.ts "motion audit: helper" block (sheet open ⌘J / close Esc, palette › Nerede? › Shift+Enter ring, blur ≤ 3, reduced motion end state; written, not run), components/ui/SOURCES.md row for helper.css (re-implemented free recipes), docs/design/v2/motion.md §3.21. open: run the audit
+  part done (shell-int-2026-10-18): e2e/motion-audit.spec.ts "motion audit: helper" block (sheet open ⌘J / close Esc, palette › Nerede? › Shift+Enter ring, blur ≤ 3, reduced motion end state; written, not run), components/ui/SOURCES.md row for helper.css (re-implemented free recipes), docs/design/v2/motion.md §3.21. open: run the audit (checked in the browser and finished 2026-12-30, PR #184)
   - Sheet open (desktop: `sheet` spring, x 24 → 0, no blur; phone: pattern 4), thinking (pattern 17), streaming chunk fade (pattern 16), card enter, confirm → success check, toast, pending-card collapse, Göster ring, status-chip word swap.
   - Free transitions.dev recipes only (panel-reveal, thinking-states / shimmer-text, streaming-text, skeleton-reveal, success-check, text-states-swap, toast, tooltip), re-implemented on our tokens, ≤ 300 ms.
   - Reduced motion = end states / ≤ 100 ms fades; reduced transparency = opaque.
@@ -4147,10 +4147,10 @@ rule: no stack, no next build, no Playwright); every item below waits for its E2
   dashboard QuietNumbers/hero title keep their rows and words while loading; Entegrasyonlar tab behind one
   placeholder until its 4 settings answers are in; invigilation board-run notice comes with the panel; PageHeader adds
   no gap for a fixed page-actions capsule below lg. Tests: fix-b-2026-10-18.test.tsx. open: E2E CLS re-measure)
-- [ ] F-RF2-1 (major) /settings?tab=general M-05. part done (settings/dirty-capsule.tsx: a changed card's save row
+- [x] F-RF2-1 (major) /settings?tab=general M-05. part done (settings/dirty-capsule.tsx: a changed card's save row
   (mail-notices-save, security-contact-save) becomes the page-actions capsule above the tab bar, named after the
   card, same element (focus kept), two changed cards stack; MOBILE.md §3 /settings row names the pattern; test in
-  fix-b-2026-10-18.test.tsx. open: E2E M-05 after one change)
+  fix-b-2026-10-18.test.tsx. open: E2E M-05 after one change) (checked in the browser and finished 2026-12-30, PR #184)
 - [x] F-RF2-2 intermittent #418 on /my-bookings?series=1. part done (page wrapped in HydrationGate: the view read (checked in code 2026-12-25: `docs/testing/perf/2026-12-23-perf-round-1.md:16`)
   queries the shell had already answered plus the deep link, so its first client render differed from the server's.
   open: E2E repeat of $E/probe-418.mjs ×5 with no #418)
@@ -4162,8 +4162,8 @@ rule: no stack, no next build, no Playwright); every item below waits for its E2
   nav.tab.myBookings "Benim", nav.tab.myRequests "Talepler"; planner tab-only nav.tab.dashboard/timetable (EN
   "Overview"/"Schedule"); shell-r1/r2 and mobile-a-shell tests updated. open: E2E M-09 at 320 and 390, TR and EN)
 - [x] F-MB-2 column-tag 10 px. part done (time-grid column tag `type-footnote` 12 px at every pointer; test. open: E2E 768) (checked in code 2026-12-25: `smartsched/frontend/src/components/timetable/time-grid.tsx:841`)
-- [ ] RF-M #5 phone lens menu stays open after "Ay". part done (closeOnClick on the three radio items in
-  mobile-calendar.tsx; rendered test: closes, focus back on the menu button. open: E2E phone /timetable)
+- [x] RF-M #5 phone lens menu stays open after "Ay". part done (closeOnClick on the three radio items in
+  mobile-calendar.tsx; rendered test: closes, focus back on the menu button. open: E2E phone /timetable) (checked in the browser and finished 2026-12-30, PR #184)
 - [x] AUX-10 LoAF 55-70 ms while typing on /login. part done (signin-hero.tsx: createHeroDriver steps whole 30 fps (checked in code 2026-12-25: `smartsched/frontend/src/components/auth/signin-hero.tsx:82`)
   frames from elapsed time and draws nothing of the hero in a frame after keydown/beforeinput/input/pointerdown or
   while isInputPending(); the pass still ends at 4.67 s; SignInHero memoised, player props stable; signin-hero tests
@@ -4220,39 +4220,39 @@ before and after (resource rule: no stack, no Playwright); each item waits for i
   668.0 → 420.9, root layout entry files max 14.2 kB (sum 76.8), the tr chunk 128 kB loads beside it; table in the
   FIX-C PROGRESS row. Tests: lib/i18n/lazy-messages.test.tsx 5, shell/lazy-shell.test.tsx 5, lib/api/client-root.test.ts 3.
   open: E2E first paint/hydration in tr and en, language switch, helper ⌘J, palette ⌘K, welcome sheet)
-- [ ] F-CH-2 keyboard scrub at 390 touch showed an empty tooltip. part done (the 390 run focused the plot ~50 ms after
+- [x] F-CH-2 keyboard scrub at 390 touch showed an empty tooltip. part done (the 390 run focused the plot ~50 ms after
   the lazy chart chunk arrived, so the key had no chart API; chart-keyboard.ts shows the focused bucket once the API
   is ready, chart-api.ts retries showTip for up to 60 frames while the instance has no size; chart-scrub.test.tsx 7
-  (real engine at 350×200 and 900×240, through the card, re-push, the early-key race). open: e2e/charts-a11y.spec.ts 390)
-- [ ] F-CH-3 axis labels 10 px. part done (chart-tokens AXIS_FONT_PX = 12 (type-footnote) in the three vendored
-  EvilCharts forms, ticks and axis names; chart-axis-type.test.tsx 4. open: M-03 at 390 on /dashboard, /admin/ai, /admin/ops)
-- [ ] F-CH-4 AI usage 3 + "Diğer" instead of 5 + total. part done (ai-model: the five busiest features of the range
+  (real engine at 350×200 and 900×240, through the card, re-push, the early-key race). open: e2e/charts-a11y.spec.ts 390) (checked in the browser and finished 2026-12-30, PR #184)
+- [x] F-CH-3 axis labels 10 px. part done (chart-tokens AXIS_FONT_PX = 12 (type-footnote) in the three vendored
+  EvilCharts forms, ticks and axis names; chart-axis-type.test.tsx 4. open: M-03 at 390 on /dashboard, /admin/ai, /admin/ops) (checked in the browser and finished 2026-12-30, PR #184)
+- [x] F-CH-4 AI usage 3 + "Diğer" instead of 5 + total. part done (ai-model: the five busiest features of the range
   are named (any feature: booking_nl, voice_stt, guard…), the rest fold into Diğer (`foldOther`), colour follows the
-  feature, a feature without one takes the first free cat colour; ai-model/usage-chart tests +4. open: E2E CSV header)
-- [ ] F-WG-1 (major for WG-08) re-show after a text edit without "Güncellendi". part done (the sheet's own `shown`
+  feature, a feature without one takes the first free cat colour; ai-model/usage-chart tests +4. open: E2E CSV header) (checked in the browser and finished 2026-12-30, PR #184)
+- [x] F-WG-1 (major for WG-08) re-show after a text edit without "Güncellendi". part done (the sheet's own `shown`
   event made the refetched state say updated:false while the sheet was open; the badge is now decided when the sheet
   opens (SheetRequest.updated); welcome-provider.test.tsx +1. open: e2e/wg-admin.spec.ts:67 ×3; the one run without a
-  re-show is not explained at unit level, see the ask to WG-B in the FIX-C report)
-- [ ] F-VO-1 English provider text in the Turkish failure sentence. part done (admin/ai/provider-failure.ts maps the
+  re-show is not explained at unit level, see the ask to WG-B in the FIX-C report) (checked in the browser and finished 2026-12-30, PR #184)
+- [x] F-VO-1 English provider text in the Turkish failure sentence. part done (admin/ai/provider-failure.ts maps the
   backend ProviderError texts to 14 codes, `aiAdmin.provider.failure.*` TR/EN; providers tab (test line, connection
-  test, voice test); provider-failure.test.ts 17, ai-voice.test.tsx updated. open: e2e/vo-admin.spec.ts item 1)
-- [ ] F-VO-2 (major for VO-08) spoken injection: 200 + stream error, box emptied. part done (backend
+  test, voice test); provider-failure.test.ts 17, ai-voice.test.tsx updated. open: e2e/vo-admin.spec.ts item 1) (checked in the browser and finished 2026-12-30, PR #184)
+- [x] F-VO-2 (major for VO-08) spoken injection: 200 + stream error, box emptied. part done (backend
   app/api/v1/chat.py: /runs/{id}/chat/stream waits up to 2 s for its first event; a 4xx refusal before anything
   streamed is the HTTP answer (422 prompt_injection_*, 429 limits, JSON detail as POST /chat), later failures stay
   typed `error` events; tests/ai/test_chat_stream_guard.py 3 (contract changed from 200+event), test_vo_03 spoken
   injection → 422. Frontend: chat-stream keeps the error body, chat-panel shows the refusal in the user's words without
-  the non-streaming retry and puts the text back (PromptComposer `restore`); chat-panel.test.tsx +2. open: vo-mounts test 3)
-- [ ] F-VO-3 flaky "Sesle girildi" chip. part done (the chip went on any input event without the voice flag; it now
+  the non-streaming retry and puts the text back (PromptComposer `restore`); chat-panel.test.tsx +2. open: vo-mounts test 3) (checked in the browser and finished 2026-12-30, PR #184)
+- [x] F-VO-3 flaky "Sesle girildi" chip. part done (the chip went on any input event without the voice flag; it now
   stays while the box holds the text as the voice left it and goes on a real change; mic-button.test.tsx +1.
-  open: vo-mounts test 1 ×4 on fresh stacks)
+  open: vo-mounts test 1 ×4 on fresh stacks) (checked in the browser and finished 2026-12-30, PR #184)
 
 ### HB-23 · Helper file router (owner 2026-10-18)
 - [x] HB-23a design spec: docs/design/v3/helper-file-router.md (drop any file → what it is + one in-flight primary button routing with the file and prefill; role-aware; no model needed; KVKK: nothing stored until confirm)
   done (spec docs/design/v3/helper-file-router.md: inventory of existing classifiers incl. fixture measurements, deterministic pipeline + agreement rule, role/permission route table, states + TR/EN copy, new `file` card type, /helper/files/{classify,route,handoff} + encrypted 10-min owner-bound upload token, target-page upload_token fields, motion rows, a11y, acceptance + pytest/vitest/E2E/UX/design-review plan, 9 open questions; design only, no app code; hb23-design-2026-10-18)
 - [x] HB-23b backend: POST /helper/files/classify (deterministic, reuses council/importers), short-lived owner-bound upload token, target pages accept it
   done (app/ai/helper/files.py classifier from detect_kind + detect_shape + structure.analyze + users header + CRBS/ICS sniffs, agreement rule, role routes, name-free evidence with allow-listed sheet titles; encrypted session-bound single-use 10-min stage (AES-256-GCM, HKDF, HELPER_FILE_STAGE); api/v1/helper_files.py classify/route/handoff/DELETE/examples; upload_token on /imports/*, /council/jobs, /users/import (checked first, consumed last); FileCard wire type + snapshot + schema.gen.ts; file_term on bytes; COLUMN_LABELS; header-only templates; features.yaml helper.files; KVKK review C1/C2/C4/C5 + minors 6–16; tests/helper/test_file_router.py; spec §6.5a; hb23b-2026-10-18)
-- [ ] HB-23c frontend: drop target in the helper sheet (desktop + phone), /import, /onboarding, empty states; card states per spec
+- [x] HB-23c frontend: drop target in the helper sheet (desktop + phone), /import, /onboarding, empty states; card states per spec
   part done (file card detected/unknown/needs_planner + ambiguous radiogroup chooser + "Başka bir tür seç" + refused/error/expired + several-files card (decision 16: File objects in memory, no stage); 📎 in composer and Rehber modu, paste, sheet drop target, admin/planner file starter; page edge target mounted once in app-shell (fine pointer, hidden on kiosk/embed/public/setup/login/welcome); hand-over slot in sessionStorage, token never in a URL; /import `term`+`year` params + handed-file row + upload_token + 410/expiry; onboarding/file-drop handed rows + upload_tokens; users-admin `?import=1` + handed row; KVKK C3 privacy copy; condition 10 sign-out/401 clear; motion.md §3.22; files lib/api/helper-files.ts, components/helper/{file-router,file-handoff,file-drop,file-session,page-file-target,handed-file-row}.ts(x), cards/file.tsx; vitest 6 new files, 60 tests, + regression 451 green; e2e/helper-file-router.spec.ts written, not run; hb23c-2026-10-18)
   open: /import step-0 classify zone and the pre-upload wrong-kind check (§8.4); onboarding "Tür" kind label + hint line; empty-state links; features.yaml `helper.files` + palette "dosya" row; layoutId tint move on chooser pick; phone "≤ 3 labels +n" evidence; schema.gen.ts `file` type once the backend snapshot has it; privacy notice v+1 line (admin publish); stack checks 1440/390 (E2E TO RUN)
   part done 2 (orchestrator decisions: several-files card own privacy line (files stay on the device), sign-out closes the sheet and empties the thread; proposed notice paragraph TR/EN in docs/kvkk/helper-file-stage.md; /import step-0 "Türünü bilmiyor musunuz?" zone (clear importer answer → kind + term + file row + detection line, else the helper's card), wrong-kind check before upload with the probe's token (no second upload), onboarding "Tür" kind label + "İçe aktar ekranından da" hint for handed files, empty-state links on /admin/users (only the admin), /admin/rooms (no rooms), fresh /dashboard, palette "dosya"/"file" Kısayollar row → sheet + picker, chooser tint layoutId move, phone ≤ 3 labels +n evidence; vitest 8 files / 81 tests, regression 68 files / 481 green; hb23c-2026-10-18)
-  open: stack checks 1440/390 (E2E TO RUN); schema.gen.ts `file` after the backend snapshot; owner: publish notice v+1; onboarding kind label for the person's own (non-handed) files is not shown on purpose (nothing is sent before Start)
+  open: stack checks 1440/390 (E2E TO RUN); schema.gen.ts `file` after the backend snapshot; owner: publish notice v+1; onboarding kind label for the person's own (non-handed) files is not shown on purpose (nothing is sent before Start) (checked in the browser and finished 2026-12-30, PR #184)
