@@ -35,6 +35,7 @@ from app.importers.identity import (
     plain,
     section_snapshot_fp,
     section_snapshot_values,
+    source_ref,
     time_sort_key,
 )
 from app.importers.preference_rules import RoomMate, TextCell, same_room_rules, sync_text_preferences
@@ -569,6 +570,7 @@ async def import_planning_list(
             notes=" | ".join(p for p in (_join_notes(r), merged_note) if p) or None,
             source_key=mkey,
             source_row_index=r.row,
+            source_ref=source_ref(report.filename, parsed.sheet_name, r.row),
             archived=False,
         )
         mr = existing_meetings.get(mkey)
@@ -743,7 +745,7 @@ def _typed(m: MeetingRequest) -> bool:
 
 
 #: columns written by every import that are bookkeeping, not content (a change alone is "unchanged")
-_META = frozenset({"source_key", "source_row_index", "parse_warnings", "section_id", "source_row"})
+_META = frozenset({"source_key", "source_row_index", "parse_warnings", "section_id", "source_row", "source_ref"})
 
 
 def _group_of(key: str) -> frozenset[str]:

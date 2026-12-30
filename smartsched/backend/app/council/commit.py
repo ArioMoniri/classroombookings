@@ -56,7 +56,7 @@ from app.council.review import build_items, decisions, effective_plan
 from app.importers.adopt import HandMadeSections, is_hand_made
 from app.importers.catalog import Catalog, merged_names
 from app.importers.exam_list import exam_snapshot_values
-from app.importers.identity import meeting_identity, meeting_snapshot_fp, occurrences, plain, time_sort_key
+from app.importers.identity import meeting_identity, meeting_snapshot_fp, occurrences, plain, source_ref, time_sort_key
 from app.importers.normalize import PERIODS, non_person_reason, parse_section_label, parse_weeks
 from app.importers.planning_list import _META, _merge, keep_imported_values
 from app.importers.report import ImportReport
@@ -473,7 +473,11 @@ class Writer:
             if k in ("source_key", "section_id", "parse_warnings"):
                 continue
             cur = getattr(mr, k)
-            if k in ("source_row_index", "archived"):  # bookkeeping; an archived row the file lists comes back
+            if k in (
+                "source_row_index",
+                "source_ref",
+                "archived",
+            ):  # bookkeeping; an archived row the file lists comes back
                 out[k] = v
             elif k in ("start_period", "end_period"):
                 # a pair: both or neither (a row with one end snapped and the other unknown is no gap to fill)
@@ -598,6 +602,7 @@ class Writer:
             notes=r.get("notes"),
             source_key=planned.key,
             source_row_index=r["source"].get("row"),
+            source_ref=source_ref(r["source"].get("file"), r["source"].get("sheet"), r["source"].get("row")),
             archived=False,
         )
         # the row under its natural key (either path's), else under a key this writer used before (re-keyed)
@@ -665,6 +670,7 @@ class Writer:
                 "E", r["course_code"], program.canonical_name if program else "", r.get("date"), r.get("start")
             ),
             source_row_index=r["source"].get("row"),
+            source_ref=source_ref(r["source"].get("file"), r["source"].get("sheet"), r["source"].get("row")),
             archived=False,
         )
         ex = await self.find(ExamRequest, fields["source_key"], self.key(fi, i))

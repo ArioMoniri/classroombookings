@@ -1697,6 +1697,26 @@ def _sheet_of(job: ImportJob | None) -> str | None:
     return str(sheet) if sheet else None
 
 
+def _where_read(req: Any, job: ImportJob | None, sheet: str | None) -> dict[str, Any]:
+    """File, sheet and row of a request: what its import wrote on it, else (imported before 0060) the last import
+    job's; the job, whose workbook the panel offers, only when it is that file."""
+    name = _job_file_name(job)
+    if ref := req.source_ref:
+        same = job is not None and name == ref.get("file")
+        return {
+            "import_job_id": job.id if job is not None and same else None,
+            "file_name": ref.get("file"),
+            "sheet": ref.get("sheet"),
+            "row": ref.get("row"),
+        }
+    return {
+        "import_job_id": job.id if job is not None else None,
+        "file_name": name,
+        "sheet": _sheet_of(job) or sheet,
+        "row": req.source_row_index,
+    }
+
+
 def _int_or_none(v: Any) -> int | None:
     try:
         return int(str(v).strip())
@@ -2006,10 +2026,7 @@ async def _meeting_rows(
                 changed=changed,
                 provenance=ClassProvenance(
                     kind="planning-list",
-                    import_job_id=job.id if job else None,
-                    file_name=_job_file_name(job),
-                    sheet=_sheet_of(job) or "Sayfa1",
-                    row=mr.source_row_index,
+                    **_where_read(mr, job, "Sayfa1"),
                     source_key=mr.source_key,
                 ),
                 updated_at=_iso(getattr(mr, "updated_at", None)),
@@ -2168,10 +2185,7 @@ async def _exam_rows(
                 changed=changed,
                 provenance=ClassProvenance(
                     kind="exam-list",
-                    import_job_id=job.id if job else None,
-                    file_name=_job_file_name(job),
-                    sheet=_sheet_of(job),
-                    row=ex.source_row_index,
+                    **_where_read(ex, job, None),
                     source_key=ex.source_key,
                 ),
                 updated_at=_iso(getattr(ex, "updated_at", None)),

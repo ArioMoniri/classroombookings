@@ -60,6 +60,15 @@ def fingerprint(*parts: Any) -> str:
     return hashlib.sha1(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()
 
 
+def source_ref(file: str | None, sheet: str | None, row: int | None) -> dict[str, Any]:
+    """``source_ref`` of an imported class or exam. A csv, tsv, txt or json file has no sheets, whatever it was read
+    through."""
+    name = (file or "").rsplit("/", 1)[-1] or None
+    if name and name.lower().endswith((".csv", ".tsv", ".txt", ".json")):
+        sheet = None
+    return {"file": name, "sheet": sheet, "row": row}
+
+
 def section_snapshot_fp(source_row: Any, source_key: str | None) -> str:
     return fingerprint(source_row, source_key)
 

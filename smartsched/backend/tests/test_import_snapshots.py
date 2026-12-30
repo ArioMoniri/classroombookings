@@ -8,10 +8,12 @@ from pathlib import Path
 import pytest
 from app.core import db as dbmod
 from app.importers.exam_list import import_exam_list
+from app.importers.identity import source_ref
 from app.importers.planning_list import import_planning_list
 from app.models import Base, ExamRequest, ImportedSnapshot, MeetingRequest, Section, Term, User
 from app.services import studio as st
 from app.services import studio_classes as sc
+from app.services.calendar_views import classes
 from openpyxl import Workbook
 from sqlalchemy import select
 
@@ -107,6 +109,24 @@ async def test_a_planning_list_import_keeps_the_imported_values(session, tmp_pat
     assert (await _list(s, "COURSE"))["counts"]["changed"] == 1
     assert len((await s.execute(select(ImportedSnapshot))).scalars().all()) == 4
     assert (await s.get(Section, sec.id)).enrolment == 35
+
+
+async def test_a_class_and_an_exam_know_the_file_sheet_and_row_they_came_from(session, tmp_path):
+    """L450: ``source_ref`` follows the last import and is what the class panel shows."""
+    s = session
+    path = book(tmp_path / "liste.xlsx", PLAN, lesson("TST 101", 30), lesson("TST 102", 40))
+    await import_planning_list(s, path, "T1")
+    await import_planning_list(s, path, "T1", filename="yeni/liste-2.xlsx")
+    rows = (await s.execute(select(MeetingRequest.source_ref).order_by(MeetingRequest.id))).scalars().all()
+    assert rows == [{"file": "liste-2.xlsx", "sheet": "Liste", "row": r} for r in (2, 3)]
+    out = await classes(s, (await s.execute(select(Term))).scalar_one())
+    shown = [(c.provenance.file_name, c.provenance.sheet, c.provenance.row) for c in out.items]
+    assert sorted(shown) == [("liste-2.xlsx", "Liste", 2), ("liste-2.xlsx", "Liste", 3)]
+
+    await import_exam_list(s, book(tmp_path / "sinav.xlsx", EXAM, sitting("TST 101", 60)), "F1")
+    ref = (await s.execute(select(ExamRequest.source_ref))).scalar_one()
+    assert ref == {"file": "sinav.xlsx", "sheet": "Liste", "row": 2}
+    assert source_ref("a/b.CSV", "Sayfa1", 4) == {"file": "b.CSV", "sheet": None, "row": 4}
 
 
 async def test_the_class_list_shows_and_reverts_a_changed_exam(session, tmp_path):

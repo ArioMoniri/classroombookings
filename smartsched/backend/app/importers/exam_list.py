@@ -17,7 +17,7 @@ from app.importers import normalize as n
 from app.importers.adopt import is_hand_made, seed_snapshot
 from app.importers.catalog import Catalog
 from app.importers.exam_identity import ExamKeys, facts, match_exams, needs_new_key, rekey_file_rules
-from app.importers.identity import TIME_SHADOW, plain
+from app.importers.identity import TIME_SHADOW, plain, source_ref
 from app.importers.planning_list import _META, _merge, _program_key, conflict_outcome
 from app.importers.preference_rules import TextCell, sync_text_preferences
 from app.importers.report import ImportReport
@@ -323,6 +323,7 @@ async def import_exam_list(
             source_row=r.raw,
             source_key=key,
             source_row_index=r.row,
+            source_ref=source_ref(report.filename, parsed.sheet_name, r.row),
             archived=False,
         )
         if ex is None:
