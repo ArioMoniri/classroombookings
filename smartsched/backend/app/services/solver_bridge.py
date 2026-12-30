@@ -36,6 +36,7 @@ from app.models import (
     Week,
 )
 from app.services import exam_windows, room_needs, seasons
+from app.services.assignment_links import merge_board_cells
 from app.services.calendar import date_for, week_index_for_date
 from app.solver import model as sm
 from app.solver.datewindow import has_windows, settle, solve_dates
@@ -1457,6 +1458,8 @@ async def build_solver_input(session: AsyncSession, run: ScheduleRun) -> tuple[s
                 )
             ).scalars()
         )
+        if exam:
+            parent_rows = merge_board_cells(parent_rows)  # an imported board: the exam in all of its rooms and periods
         # a week-segmented parent stores one row per room set: the row covering most weeks stands for the
         # event (a manual move collapses them into one row anyway); a member's locked (moved) row wins
         parent_rows.sort(key=lambda a: (not a.is_locked, -len(a.weeks or []), a.id))

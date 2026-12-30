@@ -14,23 +14,25 @@ same shape:
 * ``stats.event_members``: the joint lectures, as the solver stores them (one class in the grid, seats added up);
 * **diagnosis**: every request the board does not place in all of its weeks is named with its reason
   (:data:`REASONS`), so ``planner_check`` never finds a class that is neither placed nor explained;
-* ``stats.planner_check`` of the result."""
+* ``stats.planner_check`` of the result.
+
+:mod:`app.services.board_exams` does the same for an exam board, with its own matching rule and reasons."""
 
 from __future__ import annotations
 
 import logging
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.importers import normalize as n
-from app.models import Assignment, MeetingRequest, ScheduleRun, Section
+from app.models import Assignment, ExamRequest, MeetingRequest, ScheduleRun, Section
 
 log = logging.getLogger("smartsched.board_requests")
 
@@ -78,6 +80,24 @@ def cell_id(a: Assignment) -> int:
     return int(str(a.source_key).split(":")[1]) if is_partner(a) else int(a.id)
 
 
+def unique_cells(rows: Iterable[Assignment]) -> list[Assignment]:
+    """``rows`` with each cell of an imported board once. Its partner rows repeat the cell for the other programmes of a
+    joint lecture or exam: one class in the room, and one line in a list of what the rooms hold. A row without the
+    board's text (a solver row) is never dropped."""
+    seen: set[tuple[Any, ...]] = set()
+    out: list[Assignment] = []
+    for a in rows:
+        codes = tuple(str(c) for c in a.course_codes or [])
+        if a.label:
+            where = (a.day, a.date, a.start_period, a.end_period, tuple(int(r) for r in a.room_ids or []))
+            key = (a.run_id, a.label, codes, tuple(sorted(_weeks(a))), *where)
+            if key in seen:
+                continue
+            seen.add(key)
+        out.append(a)
+    return out
+
+
 def _ints(values: Iterable[Any] | None) -> set[int]:
     return {int(v) for v in values or []}
 
@@ -113,7 +133,7 @@ async def _requests(session: AsyncSession, term_id: int) -> dict[int, MeetingReq
     return {int(m.id): m for m in (await session.execute(q)).scalars()}
 
 
-async def _run_rows(session: AsyncSession, run: ScheduleRun) -> list[Assignment]:
+async def run_rows(session: AsyncSession, run: ScheduleRun) -> list[Assignment]:
     q = select(Assignment).where(Assignment.run_id == run.id).order_by(Assignment.id)
     return list((await session.execute(q)).scalars())
 
@@ -146,7 +166,7 @@ async def half_shown_joint_lectures(session: AsyncSession, run: ScheduleRun) -> 
     from app.services.solver_bridge import joint_requests
 
     requests = await _requests(session, run.term_id)
-    rows = [a for a in await _run_rows(session, run) if not a.archived]
+    rows = [a for a in await run_rows(session, run) if not a.archived]
     groups = joint_requests(requests.values())
     missing: dict[int, set[int]] = defaultdict(set)
     head = {rid: g[0] for g in groups for rid in g}
@@ -169,26 +189,23 @@ _COPIED = ("run_id", "week", "weeks", "day", "date", "start_period", "end_period
            "tags", "notes", "is_locked")  # fmt: skip
 
 
-async def _sync_partners(
-    session: AsyncSession, run: ScheduleRun, requests: dict[int, MeetingRequest], groups: list[list[int]]
+async def write_partners(
+    session: AsyncSession, rows: list[Assignment], wanted: dict[str, tuple[Assignment, int]], column: str
 ) -> int:
-    rows = await _run_rows(session, run)
-    cells = [a for a in rows if is_cell(a) and not a.archived and a.origin == "IMPORT"]
+    """Make the partner rows of a board exactly ``wanted`` (``source_key`` -> cell, request id in ``column``) and return
+    how many were added. ``rows``: every row of the run, archived ones too. Flushes."""
     partners = {str(a.source_key): a for a in rows if is_partner(a)}
-    live_cells = {int(a.id) for a in cells}
-    wanted = {f"{PARTNER}{a.id}:{rid}": (a, rid) for a, rid in _missing_partners(cells, requests, groups)}
+    live_cells = {int(a.id) for a in rows if is_cell(a) and not a.archived and a.origin == "IMPORT"}
     added = 0
     for key, (cell, rid) in wanted.items():
         row = partners.get(key)
         if row is None:
-            row = Assignment(source_key=key, meeting_request_id=rid, origin="IMPORT")
+            row = Assignment(source_key=key, origin="IMPORT")
             session.add(row)
             added += 1
         elif not row.archived and row.origin != "IMPORT":
             continue  # moved by hand since: a new import of the list leaves it where it was put
-        values = {c: getattr(cell, c) for c in _COPIED} | {
-            "meeting_request_id": rid, "origin": "IMPORT", "archived": False
-        }  # fmt: skip
+        values = {c: getattr(cell, c) for c in _COPIED} | {column: rid, "origin": "IMPORT", "archived": False}
         for k, v in values.items():
             if getattr(row, k) != v:
                 setattr(row, k, v)
@@ -198,6 +215,15 @@ async def _sync_partners(
             row.archived = True
     await session.flush()
     return added
+
+
+async def _sync_partners(
+    session: AsyncSession, run: ScheduleRun, requests: dict[int, MeetingRequest], groups: list[list[int]]
+) -> int:
+    rows = await run_rows(session, run)
+    cells = [a for a in rows if is_cell(a) and not a.archived and a.origin == "IMPORT"]
+    wanted = {f"{PARTNER}{a.id}:{rid}": (a, rid) for a, rid in _missing_partners(cells, requests, groups)}
+    return await write_partners(session, rows, wanted, "meeting_request_id")
 
 
 def _reason(mr: MeetingRequest, placed: bool, cells: dict[str, list[Assignment]]) -> str:
@@ -211,78 +237,136 @@ def _reason(mr: MeetingRequest, placed: bool, cells: dict[str, list[Assignment]]
     return "board_group_unclear" if same else "board_other_time"
 
 
-async def sync_board(session: AsyncSession, run: ScheduleRun) -> int:
-    """Complete the board run ``run`` (see the module docstring) and return the number of rows added. Repeating it
-    changes nothing. Flushes, never commits."""
+async def explain(
+    session: AsyncSession,
+    run: ScheduleRun,
+    *,
+    members: list[list[int]],
+    reasons: dict[str, tuple[str, str]],
+    reason_of: Callable[[int, bool], str],
+    done: dict[str, int],
+    also: dict[str, list[int]] | None = None,
+) -> None:
+    """Store what the board run ``run`` holds: the joint requests (``members``), one diagnosis per reason with the
+    requests it does not place in all of their weeks (``reason_of(request id, placed in some)``; ``also``: requests the
+    check leaves out, by reason), the planner's check of the result, and the mark ``done``. Flushes."""
     from app.services import planner_check
-    from app.services.solver_bridge import joint_requests
 
-    requests = await _requests(session, run.term_id)
-    groups = joint_requests(requests.values())
-    added = await _sync_partners(session, run, requests, groups)
-    run.stats = {
-        **(run.stats or {}),
-        "event_members": {str(g[0]): list(g) for g in groups},
-        STATS_KEY: VERSION,
-    }
-    kept = [d for d in run.diagnosis or [] if not (isinstance(d, dict) and d.get("code") in REASONS)]
-    run.diagnosis = kept
+    run.stats = {**(run.stats or {}), "event_members": {str(g[0]): list(g) for g in members}, **done}
+    run.diagnosis = [d for d in run.diagnosis or [] if not (isinstance(d, dict) and d.get("code") in reasons)]
     data = await planner_check.load(session, run)
     placed = {r.req for r in data.rows}
-    cells: dict[str, list[Assignment]] = defaultdict(list)
-    for a in await _run_rows(session, run):
-        if is_cell(a) and not a.archived:
-            for c in a.course_codes or []:
-                cells[n.course_key(str(c))].append(a)
-    by_reason: dict[str, list[int]] = defaultdict(list)
+    by_reason: dict[str, list[int]] = defaultdict(list, {k: list(v) for k, v in (also or {}).items()})
     for f in planner_check.check(data).findings:
         if f.rule == "unplaced":
             for rid in f.request_ids:
-                by_reason[_reason(requests[rid], rid in placed, cells)].append(rid)
+                by_reason[reason_of(rid, rid in placed)].append(rid)
+    labels = {rid: r.label for rid, r in data.reqs.items()}
+    if also:
+        ids = [i for v in also.values() for i in v if i not in labels]
+        q = select(ExamRequest.id, ExamRequest.course_code).where(ExamRequest.id.in_(ids))
+        labels |= {int(i): str(c) for i, c in (await session.execute(q)).all()}
     found = [
         {
             "code": code,
             "severity": "error",
             "event_ids": sorted(by_reason[code]),
-            "event_labels": [data.reqs[r].label for r in sorted(by_reason[code])],
+            "event_labels": [labels[r] for r in sorted(by_reason[code])],
             "constraint_kinds": [],
             "message": text[1],
             "text": {"tr": text[0], "en": text[1]},
             "suggestions": [],
             "params": {"count": len(by_reason[code])},
         }
-        for code, text in REASONS.items()
+        for code, text in reasons.items()
         if by_reason.get(code)
     ]
-    run.diagnosis = [*kept, *found]
+    run.diagnosis = [*run.diagnosis, *found]
     check = planner_check.check(replace(data, diagnoses=[d for d in run.diagnosis if isinstance(d, dict)]))
-    run.stats = {**(run.stats or {}), "planner_check": check.summary()}
+    run.stats = {**run.stats, "planner_check": check.summary()}
     await session.flush()
+
+
+async def sync_board(session: AsyncSession, run: ScheduleRun) -> int:
+    """Complete the board run ``run`` (see the module docstring) and return the number of rows added. Repeating it
+    changes nothing. Flushes, never commits."""
+    from app.services.solver_bridge import joint_requests
+
+    requests = await _requests(session, run.term_id)
+    groups = joint_requests(requests.values())
+    added = await _sync_partners(session, run, requests, groups)
+    cells: dict[str, list[Assignment]] = defaultdict(list)
+    for a in await run_rows(session, run):
+        if is_cell(a) and not a.archived:
+            for c in a.course_codes or []:
+                cells[n.course_key(str(c))].append(a)
+    await explain(
+        session,
+        run,
+        members=groups,
+        reasons=REASONS,
+        reason_of=lambda rid, placed: _reason(requests[rid], placed, cells),
+        done={STATS_KEY: VERSION},
+    )
     return added
 
 
-async def complete_boards(session: AsyncSession) -> int:
-    """Start-up: boards imported before :data:`VERSION` get their partner rows and reasons (returns the rows added).
-    Does nothing on the next start."""
+async def _complete(session: AsyncSession, run_id: int) -> int | None:
+    """Bring one board to the current version; ``None``: another process did it first. The run's row is locked, so two
+    processes of one start do the work one after the other and the second finds it done."""
+    from app.services import board_exams
     from app.services.assignment_links import relink_assignments
+
+    q = select(ScheduleRun).where(ScheduleRun.id == run_id).with_for_update(key_share=True)
+    run = (await session.execute(q.execution_options(populate_existing=True))).scalar_one_or_none()
+    if run is None or not _outdated(run):
+        return None
+    if run.kind == "EXAM":
+        return (await board_exams.sync_board(session, run)).partners
+    added = (await relink_assignments(session, run.term_id, run_ids=[run.id])).partners
+    if _outdated(run):  # a board without a cell
+        await sync_board(session, run)
+    return added
+
+
+def _outdated(run: ScheduleRun) -> bool:
+    from app.services import board_exams
     from app.services.board_publish import is_grid_import
 
-    before = 0
-    try:
-        q = select(ScheduleRun).where(ScheduleRun.kind == "COURSE").order_by(ScheduleRun.id)
-        runs = [r for r in (await session.execute(q)).scalars() if is_grid_import(r)]
-        todo = [r for r in runs if (r.stats or {}).get(STATS_KEY) != VERSION]
-        for run in todo:
-            before += (await relink_assignments(session, run.term_id, run_ids=[run.id])).partners
-            if (run.stats or {}).get(STATS_KEY) != VERSION:  # a board without a cell
-                await sync_board(session, run)
-        await session.commit()
-    except IntegrityError:  # another process of the same start wrote them first
-        await session.rollback()
-        return 0
-    if before:
-        log.info("added %d rows for the other programmes of joint lectures to imported boards", before)
-    return before
+    key, version = (board_exams.STATS_KEY, board_exams.VERSION) if run.kind == "EXAM" else (STATS_KEY, VERSION)
+    return is_grid_import(run) and (run.stats or {}).get(key) != version
 
 
-__all__ = ["REASONS", "cell_id", "complete_boards", "half_shown_joint_lectures", "is_cell", "is_partner", "sync_board"]
+async def complete_boards(session: AsyncSession) -> int:
+    """Start-up: boards imported before :data:`VERSION` (exam boards: ``board_exams.VERSION``) get their partner
+    rows and reasons (returns the rows added). One commit per board. Does nothing on the next start."""
+    runs = (await session.execute(select(ScheduleRun).order_by(ScheduleRun.id))).scalars().all()
+    todo = [int(r.id) for r in runs if _outdated(r)]
+    await session.commit()
+    added = 0
+    for run_id in todo:
+        try:
+            added += await _complete(session, run_id) or 0
+            await session.commit()
+        except (IntegrityError, OperationalError) as exc:
+            # another process of the same start is writing the board (SQLite has one writer), or the next start does it
+            await session.rollback()
+            log.warning("board %d was not completed at start-up: %s", run_id, type(exc).__name__)
+    if added:
+        log.info("added %d rows for the other requests in the cells of imported boards", added)
+    return added
+
+
+__all__ = [
+    "REASONS",
+    "cell_id",
+    "complete_boards",
+    "explain",
+    "half_shown_joint_lectures",
+    "is_cell",
+    "is_partner",
+    "run_rows",
+    "sync_board",
+    "unique_cells",
+    "write_partners",
+]

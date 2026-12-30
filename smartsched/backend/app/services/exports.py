@@ -21,6 +21,7 @@ from app.core.export_safety import ics_text, safe_writer, workbook_bytes
 from app.importers.normalize import PERIODS
 from app.importers.weekly_grid import LEGEND_SHEET, UNPLACED_SHEET
 from app.models import Assignment, Room, ScheduleRun, Term, Week
+from app.services.board_requests import unique_cells
 from app.services.bookings_i18n import MONTHS
 from app.services.calendar import date_for, day_label, period_times
 from app.services.grid import assignment_labels, build_grid, grid_source
@@ -40,7 +41,8 @@ async def _rows(session: AsyncSession, run: ScheduleRun) -> list[dict[str, Any]]
         .scalars()
         .all()
     )
-    labels = await assignment_labels(session, list(assignments))
+    assignments = unique_cells(assignments)  # an imported board: each cell once, not once per programme
+    labels = await assignment_labels(session, assignments)
     rooms = {r.id: r for r in (await session.execute(select(Room))).scalars()}
     out = []
     for a in assignments:
@@ -148,6 +150,7 @@ async def export_crbs(session: AsyncSession, run: ScheduleRun) -> str:
             )
         ).scalars()
     )
+    assignments = unique_cells(assignments)
     labels = await assignment_labels(session, assignments)
     stamp = (
         (run.finished_at or run.created_at).strftime("%Y-%m-%d %H:%M:%S") if (run.finished_at or run.created_at) else ""

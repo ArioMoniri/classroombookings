@@ -57,6 +57,6 @@ describe("planner-facing run report", () => {
   });
 
   it("a class the imported board has no place for is an unplaced class (FL-R13-ADM-002)", () => {
-    for (const code of ["board_no_cell", "board_other_time", "board_group_unclear", "board_weeks_missing"]) expect(sectionOf({ code, message: "x", severity: "high" })).toBe("unplaced");
+    for (const code of ["board_no_cell", "board_other_time", "board_group_unclear", "board_weeks_missing", "board_exam_no_cell", "board_exam_other_date", "board_exam_other_time", "board_exam_group_unclear", "board_exam_no_time"]) expect(sectionOf({ code, message: "x", severity: "high" })).toBe("unplaced");
   });
 });

@@ -24,6 +24,7 @@ from app.importers.report import ImportReport
 from app.importers.settings import importer_settings
 from app.importers.xlsx import iter_sheet_rows, map_headers, row_dict, sheet_title
 from app.models import AuditEvent, ExamRequest, ImportedSnapshot, ImportJob
+from app.services.board_exams import relink_exams
 
 HEADER_SPEC: dict[str, list[str]] = {
     "faculty": ["fakülte"],
@@ -418,6 +419,9 @@ async def import_exam_list(
     report.extra["non_room_venues"] = venue_rows
     report.extra["merge_groups"] = len(merge_groups)
     report.extra["merged_rows"] = sum(c for c in merge_groups.values() if c > 1)
+    # #329: the cells of an exam board, imported before or after this list
+    await session.flush()
+    report.extra["relinked_exams"] = (await relink_exams(session, term.id)).as_dict()
     await session.commit()
     return report
 

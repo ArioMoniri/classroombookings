@@ -80,6 +80,9 @@ class RunOut(ORMModel):
     placed: int | None = None
     events_total: int | None = None
     partial: bool = False
+    #: exam runs: a placement is linked to an exam of the list, so invigilators can be planned on the run. An imported
+    #: board gets the links once its exam list is there (#329); ``None``: not an exam run
+    exam_links: bool | None = None
 
 
 class RunCreated(BaseModel):

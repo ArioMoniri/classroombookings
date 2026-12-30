@@ -43,11 +43,13 @@ export function allInstructorsParams(parent: PlanParams | null | undefined): Pla
 }
 
 /**
- * An imported board offered as an exam run (grid import: `params.source` GRID_IMPORT, no solver stats, no prompt):
- * its rows carry no exam link, so an invigilation plan on it has no room session to staff (R1-S-14). Shown with
- * "sınav bağlantısı yok" and never picked by default while a solved exam run exists.
+ * An imported board (grid import: `params.source` GRID_IMPORT, no solver stats, no prompt) whose rows carry no exam
+ * link, so an invigilation plan on it has no room session to staff (R1-S-14). Shown with "sınav bağlantısı yok" and never
+ * picked by default while another exam run exists. A board whose rows the server linked to the exam list
+ * (`exam_links`, #329) is an exam run like any other.
  */
-export function isBoardRun(r: Pick<ScheduleRun, "params" | "label"> & { stats?: ScheduleRun["stats"]; prompt_text?: string | null; diagnosis?: unknown[] }): boolean {
+export function isBoardRun(r: Pick<ScheduleRun, "params" | "label" | "exam_links"> & { stats?: ScheduleRun["stats"]; prompt_text?: string | null; diagnosis?: unknown[] }): boolean {
+  if (r.exam_links) return false;
   const src = (r.params as { source?: unknown } | undefined)?.source;
   // a re-solve of the board takes its params over, the source with them, but its rows come from the solver
   if (src === "GRID_IMPORT" || src === "COUNCIL_BASELINE") return r.stats?.solver === undefined && r.stats?.events === undefined;
@@ -56,11 +58,11 @@ export function isBoardRun(r: Pick<ScheduleRun, "params" | "label"> & { stats?: 
 }
 
 /**
- * The exam runs an imported board's notice offers instead (owner report 2026-11-02): solved runs whose rows link to
- * the exam list (not boards), the board's own term first and newest first inside each term. `sameTerm` empty = the term
+ * The exam runs an imported board's notice offers instead (owner report 2026-11-02): runs whose rows link to
+ * the exam list (not unlinked boards), the board's own term first and newest first inside each term. `sameTerm` empty = the term
  * has none yet, so the notice offers Oluştur › Sınav for that term.
  */
-export function linkedExamRuns<R extends Pick<ScheduleRun, "id" | "term_id" | "params" | "label"> & { stats?: ScheduleRun["stats"]; prompt_text?: string | null; diagnosis?: unknown[] }>(exams: readonly R[], board: Pick<ScheduleRun, "id" | "term_id">, limit = 5): { sameTerm: R[]; others: R[] } {
+export function linkedExamRuns<R extends Pick<ScheduleRun, "id" | "term_id" | "params" | "label" | "exam_links"> & { stats?: ScheduleRun["stats"]; prompt_text?: string | null; diagnosis?: unknown[] }>(exams: readonly R[], board: Pick<ScheduleRun, "id" | "term_id">, limit = 5): { sameTerm: R[]; others: R[] } {
   const linked = exams.filter((r) => r.id !== board.id && !isBoardRun(r)).sort((a, b) => b.id - a.id);
   const sameTerm = linked.filter((r) => r.term_id === board.term_id);
   return { sameTerm: sameTerm.slice(0, limit), others: linked.filter((r) => r.term_id !== board.term_id).slice(0, Math.max(0, limit - sameTerm.length)) };

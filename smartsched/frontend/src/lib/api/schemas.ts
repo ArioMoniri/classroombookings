@@ -370,6 +370,8 @@ export const ScheduleRun = z.object({
   stats_detail: z.record(z.string(), z.unknown()).optional(),
   /** the published timetable of its term + kind */
   is_active: z.boolean().optional(),
+  /** exam runs: a placement is linked to an exam of the list, so invigilators can be planned (#329); absent on older servers */
+  exam_links: z.boolean().nullish(),
   objective_breakdown: z.record(z.string(), z.number()).default({}),
   diagnosis: z.array(Diagnosis).default([]),
   parent_run_id: z.number().nullable(),

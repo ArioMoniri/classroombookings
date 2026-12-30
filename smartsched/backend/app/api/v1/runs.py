@@ -179,7 +179,19 @@ def placement(run: ScheduleRun) -> tuple[int | None, int | None, bool]:
 async def runs_out(db: AsyncSession, runs: list[ScheduleRun]) -> list[RunOut]:
     codes = await _term_codes(db, runs)
     # a term's runs carry thousands of diagnoses, each suggestion of which is parsed: not on the event loop
-    return await asyncio.to_thread(lambda: [run_out(r, codes) for r in runs])
+    out = await asyncio.to_thread(lambda: [run_out(r, codes) for r in runs])
+    linked = await _runs_with_exams(db, [r.id for r in runs if r.kind == "EXAM"])
+    return [r.model_copy(update={"exam_links": r.id in linked}) if r.kind == "EXAM" else r for r in out]
+
+
+async def _runs_with_exams(db: AsyncSession, run_ids: list[int]) -> set[int]:
+    """The runs of ``run_ids`` with a placement of an exam of the list."""
+    if not run_ids:
+        return set()
+    row = select(Assignment.id).where(
+        Assignment.run_id == ScheduleRun.id, Assignment.archived.is_(False), Assignment.exam_request_id.is_not(None)
+    )
+    return set((await db.execute(select(ScheduleRun.id).where(ScheduleRun.id.in_(run_ids), row.exists()))).scalars())
 
 
 @router.get("", response_model=list[RunOut])

@@ -67,6 +67,7 @@ from app.schemas.ai import (
     UsageOut,
 )
 from app.schemas.runs import USABLE_STATUSES
+from app.services.assignment_links import merge_board_cells
 from app.services.grid import assignment_labels
 from app.services.solver_bridge import persist_result
 from app.solver import model as sm
@@ -836,7 +837,8 @@ def _rows_of_event(rows: list[Assignment], pool: set[int], event: sm.Event) -> l
     """Placements of one event read from its stored rows (moved by hand, or a run without stored solver placements):
     the requests of a joint lecture / exam group are one placement, rooms outside the solver's pool are left out."""
     out: list[sm.Assignment] = []
-    for a in rows:
+    # the cells of an exam on an imported board (one per room and period) are one placement
+    for a in merge_board_cells(rows) if event.kind == "exam" else rows:
         weeks = frozenset(int(w) for w in (a.weeks or ([a.week] if a.week else []))) or event.weeks
         rooms = tuple(int(r) for r in a.room_ids or [] if int(r) in pool) if event.needs_room else ()
         new = sm.Assignment(event.id, a.day, a.start_period, a.end_period, rooms, weeks, a.date)

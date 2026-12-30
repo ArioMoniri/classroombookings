@@ -104,6 +104,14 @@ describe("pool (round-1 T-R1-42)", () => {
     // an older backend without params.source: the board shape (no solver stats, no prompt, grid label)
     expect(isBoardRun({ params: { time_limit_s: 60, seed: 0, workers: 8, stability: true, weights: {} }, label: "Grid import: guz.xlsx", stats: { progress: 100 }, prompt_text: null, diagnosis: [] } as never)).toBe(true);
   });
+
+  it("a board whose rows are linked to the exam list is an exam run like any other (#329)", () => {
+    const board = { params: { source: "GRID_IMPORT" }, label: "Grid import: final.xlsx", stats: { progress: 100 } };
+    expect(isBoardRun({ ...board, exam_links: true } as never)).toBe(false);
+    expect(isBoardRun({ ...board, exam_links: false } as never)).toBe(true);
+    // a solver run without a placed exam is no imported board
+    expect(isBoardRun({ params: {}, label: "Final", stats: { solver: "cpsat", events: 3 }, exam_links: false } as never)).toBe(false);
+  });
 });
 
 // owner report 2026-11-02: the imported-board notice offers the exam runs that link the exam list

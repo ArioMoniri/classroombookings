@@ -513,6 +513,7 @@ def check(data: CheckData) -> PlannerCheck:
         # every (week, day, period): the exams sitting in pooled rooms must fit the rooms' exam seats
         cells: dict[tuple[int, int, int], dict[int, set[int]]] = defaultdict(lambda: defaultdict(set))
         cell_members: dict[tuple[int, int, int], dict[int, set[int]]] = defaultdict(lambda: defaultdict(set))
+        cell_rows: dict[tuple[int, int, int], dict[int, list[Row]]] = defaultdict(lambda: defaultdict(list))
         for a in rows:
             prs = pooled(a.rooms)
             if not prs:
@@ -521,6 +522,7 @@ def check(data: CheckData) -> PlannerCheck:
                 for p in range(a.start, a.end + 1):
                     cells[(w, a.day, p)][head(a.req)].update(prs)
                     cell_members[(w, a.day, p)][head(a.req)].add(a.req)
+                    cell_rows[(w, a.day, p)][head(a.req)].append(a)
         seen_sets: set[tuple[int, ...]] = set()
         seen_trusted: set[tuple[int, frozenset[int]]] = set()
         for cell, by_head in sorted(cells.items()):
@@ -543,12 +545,14 @@ def check(data: CheckData) -> PlannerCheck:
                         if ckey_h not in seen_trusted:
                             seen_trusted.add(ckey_h)
                             rids_h = sorted(cell_members[cell][h])
+                            ca, rep = imported_cause(*cell_rows[cell][h])
                             add(
                                 "capacity",
                                 rids_h,
                                 f"{', '.join(label(x) for x in rids_h[:4])}: {need_h} students in the planner's "
                                 f"{', '.join(code(r) for r in sorted(rooms_h))} ({seats_h} exam seats)",
-                                "D1",
+                                ca or "D1",
+                                rep,
                             )
                         need_h = seats_h
                     groups[h] = (need_h, rooms_h)
@@ -568,7 +572,8 @@ def check(data: CheckData) -> PlannerCheck:
                     f"({', '.join(label(x) for x in rids[:6])})"
                 )
                 ok = all(trusted_rooms(group(h), frozenset(groups[h][1])) for h in comp)
-                add("capacity", rids, msg, "D1" if ok else None)
+                ca, rep = imported_cause(*(a for h in comp for a in cell_rows[cell][h]))
+                add("capacity", rids, msg, ca or ("D1" if ok else None), rep)  # the board's own (too small) rooms
     else:
         seen_cap: set[tuple[int, frozenset[int], frozenset[int]]] = set()
         present: dict[tuple[int, int, int, int], list[Row]] = defaultdict(list)

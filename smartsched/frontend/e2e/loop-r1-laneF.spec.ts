@@ -11,7 +11,8 @@
  *  3. T-R1-41 phone: a profile's suggestion card has a full-width 44 px "Kabul et" and 44 px Reddet / Ertele.
  *  4. T-R1-42 (lane F2): on the Final exam solver run (POST /runs kind EXAM, as docs/testing/flows/rounds
  *     round-1-staff R1-S-14 did) a plan with the defaults finds the exam list's people among the masked instructor
- *     rows (pool line "eşleşen N", duties assigned), the imported Final board is offered as "sınav bağlantısı yok",
+ *     rows (pool line "eşleşen N", duties assigned), the imported Final board is offered as "sınav bağlantısı yok" only
+ *     while its rows are not linked to the exam list (#329: they are, once both files are imported),
  *     and a plan whose pool is empty says why in Turkish and offers the one-tap "Tüm eğitmenlerle yeniden çalıştır".
  *  5. T-R1-39 part 2 (lane F2): the /moderation header of Güz with the imported board published reads a match
  *     rate above 0 % (board cells matched to the requests by course, day and period).
@@ -28,7 +29,7 @@ test.skip(!REAL, SKIP_REASON);
 const GUZ = process.env.E2E_LANEF_TERM ?? "2026-GUZ";
 const FINAL = process.env.E2E_LANEF_FINAL ?? "2026-FINAL";
 
-type RunRow = { id: number; term_id: number; kind: string; status: string; params: { source?: string }; label: string | null };
+type RunRow = { id: number; term_id: number; kind: string; status: string; params: { source?: string }; label: string | null; exam_links?: boolean | null };
 type Plan = { id: number; status: string; exam_run_id: number; params: Record<string, unknown>; counts: { required: number | null; filled: number | null; people: number | null }; pool: { instructor_pool: string; exam_people: number; matched: number; ambiguous: number; unmatched: number; size: number } | null; diagnosis: { code: string; severity: string; text: { tr: string }; suggestions?: { code: string; text: { tr: string } }[] }[]; headline: { tr: string } | null };
 const DONE = /^(OPTIMAL|FEASIBLE|INFEASIBLE|FAILED|ERROR)$/;
 
@@ -127,7 +128,7 @@ test.describe("desktop 1440", () => {
 test.describe("desktop 1440 · lane F2", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("T-R1-42: the default pool finds the exam list's people on the masked Final data; the board is marked", async ({ page }) => {
+  test("T-R1-42: the default pool finds the exam list's people on the masked Final data; a board without exam links is marked", async ({ page }) => {
     test.setTimeout(420_000);
     await login(page);
     const { term, solved, board } = await finalRuns(page);
@@ -136,9 +137,12 @@ test.describe("desktop 1440 · lane F2", () => {
     const select = page.getByTestId("invig-run");
     await expect(select).toHaveValue(String(solved.id));
     if (board) {
-      await expect(select.locator(`option[value="${board.id}"]`)).toContainText("sınav bağlantısı yok");
+      const offered = select.locator(`option[value="${board.id}"]`);
+      const notice = page.getByTestId("invig-board-run");
+      await (board.exam_links ? expect(offered).not.toContainText("sınav bağlantısı yok") : expect(offered).toContainText("sınav bağlantısı yok"));
       await page.goto(`/exams/invigilation?run=${board.id}`);
-      await expect(page.getByTestId("invig-board-run")).toContainText("içe aktarılan bir pano");
+      await expect(page.locator("#invig-panel-plans")).toBeVisible();
+      await (board.exam_links ? expect(notice).toHaveCount(0) : expect(notice).toContainText("içe aktarılan bir pano"));
       await page.goto(`/exams/invigilation?run=${solved.id}`);
     }
     // a plan with the defaults (the "Sınavlarda adı geçen eğitmenler" pool), as R1-S-14 step 2 ran it

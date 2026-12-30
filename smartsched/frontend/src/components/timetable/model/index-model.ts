@@ -91,6 +91,16 @@ export function roomCap(model: Pick<CalendarModel, "exam">, room: IndexRoom | un
   return model.exam ? room.exam_capacity || room.capacity : room.capacity;
 }
 
+/**
+ * The seats an event's students have. An imported exam board has one row per room, so an exam in several rooms has more
+ * seats than the room of the row; the server sends the sum of them all in `cap` (#329: 58 students in two rooms of 30
+ * read "58/30").
+ */
+export function seatsFor(model: Pick<CalendarModel, "exam" | "roomById">, e: Pick<CalEvent, "a" | "room">): number {
+  const own = roomCap(model, model.roomById.get(e.room));
+  return model.exam ? Math.max(own, e.a.cap ?? 0) : own;
+}
+
 /** The rooms' own seats and exam seats, summed (a multi-room exam): the inspector shows both (owner report 2026-11-02). */
 export function roomSeats(model: Pick<CalendarModel, "roomById">, ids: readonly number[]): { capacity: number; exam: number } {
   let capacity = 0;

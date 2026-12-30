@@ -14,9 +14,11 @@ same course cover the same slot (two sections on the same day) the one that name
 then the one whose weeks include the cell's week, then the lowest id, so a re-run gives the same answer. The other
 programmes of a joint lecture get rows of their own right after (:mod:`app.services.board_requests`).
 
-The readers that judge a placement per request (``planner_check``, ``moderation``) get the linked cells through
-:func:`merge_board_cells`: one transient row per request, day and week set (rooms joined, the period range
-spanned), the shape a solver row has. Before the link existed those readers skipped the board's rows.
+The cells of an exam board are matched by date instead, by :mod:`app.services.board_exams`.
+
+The readers that judge a placement per request (``planner_check``, ``moderation``, ``invigilation``) get the linked
+cells through :func:`merge_board_cells`: one transient row per request (class or exam), day and week set (rooms joined,
+the period range spanned), the shape a solver row has. Before the link existed those readers skipped the board's rows.
 """
 
 from __future__ import annotations
@@ -83,13 +85,15 @@ def merge_board_cells(rows: Iterable[Assignment]) -> list[Assignment]:
     the lowest cell id. Unlinked cells, and solver / manual / AI rows (one row per placement already), pass through
     in their place. Reading a merged row is the same as reading a solver row: a request locked to nine rooms whose
     nine one-room cells are on the board is *placed in those nine rooms*, not nine times in one."""
-    groups: dict[tuple[int, int | None, Any, frozenset[int]], list[Assignment]] = {}
+    groups: dict[tuple[str, int, int | None, Any, frozenset[int]], list[Assignment]] = {}
     out: list[Assignment] = []
     for a in rows:
-        if str(a.origin or "") not in IMPORT_ORIGINS or a.meeting_request_id is None or a.day is None:
+        request = a.meeting_request_id if a.meeting_request_id is not None else a.exam_request_id
+        if str(a.origin or "") not in IMPORT_ORIGINS or request is None or a.day is None:
             out.append(a)
             continue
-        key = (int(a.meeting_request_id), int(a.day), a.date, _week_set(a))
+        kind = "m" if a.meeting_request_id is not None else "e"
+        key = (kind, int(request), int(a.day), a.date, _week_set(a))
         if key in groups:
             groups[key].append(a)
         else:

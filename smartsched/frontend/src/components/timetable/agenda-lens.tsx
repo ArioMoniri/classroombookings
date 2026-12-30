@@ -14,7 +14,7 @@ import { chipVars } from "./event-chip";
 import { spanText } from "./model/check";
 import { dayTitle } from "./model/dates";
 import { periodEndMin, periodStartMin } from "./model/geometry";
-import { seated, type CalEvent, type CalendarModel } from "./model/index-model";
+import { seated, seatsFor, type CalEvent, type CalendarModel } from "./model/index-model";
 import { BareButton } from "@/components/shell/bare-button";
 
 type Item =
@@ -144,7 +144,7 @@ function AgendaImpl(p: AgendaProps) {
                   </span>
                   {p.compact ? (
                     <span className="truncate type-footnote text-label-2 tabular-nums">
-                      {room?.name ?? "—"} · {spanText(ev.sp, ev.ep)} · {seated(ev.a)}/{room ? (p.model.exam ? room.exam_capacity : room.capacity) : "—"}
+                      {room?.name ?? "—"} · {spanText(ev.sp, ev.ep)} · {seated(ev.a)}/{room ? seatsFor(p.model, ev) : "—"}
                       {ev.conflict ? ` · ▲ ${t("calendar.state.conflict").toLocaleLowerCase(locale)}` : ""}
                     </span>
                   ) : null}
