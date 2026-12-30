@@ -41,6 +41,7 @@ import { DatePicker } from "./date-picker";
 import { groupStorageKey, isPastDay, isSelectable, mayBookStarted, rememberedGroup, restrictedRooms, slotKey, timetableMissing, type SlotTone } from "./grid-model";
 import { MultiBookDialog } from "./multi-book-dialog";
 import { GridRefused } from "./grid-refused";
+import { OutsideTermPicker, outsideTerm } from "./outside-term";
 import { RoomInfoSheet, useNow, type RoomContext } from "./room-info-sheet";
 import { todayIso } from "@/components/timetable/model/dates";
 import { CalendarSyncPanel } from "./calendar-sync";
@@ -380,13 +381,17 @@ export function BookingsView() {
     goDate(d);
     focusAfter(["#free-title", '[data-testid="booking-grid"] button[data-tone="available"]'], 50, 5000);
   };
+  // a day outside every term has no grid and no neighbours of its own: the bar leads to the terms around it
+  const refusedDay = query.date ?? dates.data?.today ?? todayIso();
+  const outside = !g && grid.isError ? outsideTerm(sessions, refusedDay) : null;
+  const refusedPicker = { day: refusedDay, sessions, today: dates.data?.today, fmt, onGo: (to: { date: string; term: number }) => setParams(to, "push") };
   const navPrev = (
-    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.prevDay") : t("crbs.toolbar.prevWeek")} disabled={!g?.nav.prev} onClick={() => goDate(g?.nav.prev)} data-testid="nav-prev">
+    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.prevDay") : t("crbs.toolbar.prevWeek")} disabled={!g?.nav.prev && !outside?.prev} onClick={() => (outside?.prev ? setParams({ ...outside.prev }, "push") : goDate(g?.nav.prev))} data-testid="nav-prev">
       <ChevronLeft />
     </ToolbarButton>
   );
   const navNext = (
-    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.nextDay") : t("crbs.toolbar.nextWeek")} disabled={!g?.nav.next} onClick={() => goDate(g?.nav.next)} data-testid="nav-next">
+    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.nextDay") : t("crbs.toolbar.nextWeek")} disabled={!g?.nav.next && !outside?.next} onClick={() => (outside?.next ? setParams({ ...outside.next }, "push") : goDate(g?.nav.next))} data-testid="nav-next">
       <ChevronRight />
     </ToolbarButton>
   );
@@ -602,7 +607,7 @@ export function BookingsView() {
             {g ? (
               <DatePicker {...datePickerProps(g)} compact onToday={goToday} className="flex-1" />
             ) : grid.isError ? (
-              <span className="flex-1" />
+              <div className="flex min-w-0 flex-1"><OutsideTermPicker {...refusedPicker} compact className="flex-1" /></div>
             ) : (
               <Skeleton className="h-(--control-h-md) min-w-0 flex-1 rounded-full" data-testid="date-picker-loading" />
             )}
@@ -619,7 +624,7 @@ export function BookingsView() {
             {lensControl()}
             <div className="flex items-center gap-1">
               {navPrev}
-              {g ? <DatePicker {...datePickerProps(g)} size="sm" onToday={goToday} /> : grid.isError ? null : <Skeleton className="h-(--control-h-sm) w-48 rounded-full" data-testid="date-picker-loading" />}
+              {g ? <DatePicker {...datePickerProps(g)} size="sm" onToday={goToday} /> : grid.isError ? <OutsideTermPicker {...refusedPicker} size="sm" /> : <Skeleton className="h-(--control-h-sm) w-48 rounded-full" data-testid="date-picker-loading" />}
               {navNext}
             </div>
             {display === "room" ? <label className="flex min-w-40 items-center gap-2">{roomPicker()}</label> : null}
@@ -743,7 +748,7 @@ export function BookingsView() {
         </Alert>
       ) : null}
       {/* #152: a day outside the term is refused (409): the way back, since there is no grid to navigate from */}
-      {grid.isError ? <GridRefused error={grid.error} day={query.date ?? dates.data?.today ?? todayIso()} sessions={sessions} formatDate={fmt.short} onGo={(to) => setParams(to)} /> : null}
+      {grid.isError ? <GridRefused error={grid.error} day={refusedDay} sessions={sessions} formatDate={fmt.short} onGo={(to) => setParams(to)} /> : null}
 
       <HiddenPeriodsChip count={hiddenCount} revealed={revealHidden} onToggle={toggleHidden} />
       <div aria-busy={grid.isFetching} data-stale={stale ? "true" : undefined} className="relative transition-opacity duration-(--dur-fast) data-[stale=true]:opacity-60" data-testid="booking-grid-wrap">
@@ -791,7 +796,7 @@ export function BookingsView() {
         ) : null}
       </div>
 
-      {lens === "grid" ? <Legend approvalFirst={approvalFirst} /> : null}
+      {lens === "grid" && !grid.isError ? <Legend approvalFirst={approvalFirst} /> : null}
 
       {/* below lg it stands above the tab bar, in the place of the page actions */}
       {multi && (compact || selected.size > 0) ? (
