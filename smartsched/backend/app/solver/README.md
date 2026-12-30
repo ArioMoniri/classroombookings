@@ -161,7 +161,9 @@ choose among the rest, with the weights the bridge sets for these runs only:
 
 `invigilator_peak` (10) belongs to every exam run of a term with an invigilator plan: one unit per period and per
 invigilator needed beyond the people in that plan's pool, counted with its staffing rule.  A term without a plan has no
-such rule; a shortage is reported and never keeps an exam out.
+such rule; a shortage is reported and never keeps an exam out.  In a large period a step of its own moves exams off the
+hours that lack invigilators (blank Final, 612 open exams, 60 s, one worker: at most 25 at once without the rule, 20 with
+a limit of 20).
 
 `settle` fixes the chosen dates for everything that reads or edits the finished run.
 
