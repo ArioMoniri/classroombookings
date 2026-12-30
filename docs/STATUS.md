@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `aa441dc` (committed 2026-12-30 06:28 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `104abb4` (committed 2026-12-30 07:25 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -186,7 +186,7 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 
 <!-- AUTO:agents check=no -->
 
-680 agents in [`docs/agents/registry.json`](agents/registry.json): running 11 · finished 651 · stopped 11 · superseded 7.
+681 agents in [`docs/agents/registry.json`](agents/registry.json): running 11 · finished 652 · stopped 11 · superseded 7.
 
 | Running ledger | Agent type | Started (UTC) |
 |---|---|---|
@@ -267,7 +267,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 
 <!-- AUTO:roadmap -->
 
-[`docs/ROADMAP.md`](ROADMAP.md): **731 ticked · 159 open** checkboxes in 105 sections (66 with open items).
+[`docs/ROADMAP.md`](ROADMAP.md): **731 ticked · 160 open** checkboxes in 105 sections (66 with open items).
 
 <details><summary>Per section</summary>
 
@@ -331,7 +331,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Shell / admin sweep finished (2026-10-16); dedicated UI agents launched | 3 | 2 |
 | Phase 19 backend gaps finished (2026-10-16); Phase 19 UI follow-up launched | 1 | 2 |
 | Design-system overhaul finished (2026-10-16) | 3 | 3 |
-| Importer and comparison follow-ups finished (2026-10-16) | 2 | 2 |
+| Importer and comparison follow-ups finished (2026-10-16) | 2 | 3 |
 | Phase 19 UI follow-up finished (2026-10-16) | 4 | 0 |
 | Identity frontend finished (2026-10-16) | 3 | 4 |
 | README media finished (2026-10-16) | 4 | 1 |
