@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterAll, afterEach } from "vitest";
 
 // waitFor / findBy give up after 1 s by default, which a busy machine exceeds while the page is still working.
 // A passing assertion still returns at once; only a real failure waits longer.
@@ -8,6 +8,26 @@ configure({ asyncUtilTimeout: 3_000 });
 
 afterEach(() => {
   cleanup();
+});
+
+// A timer that outlives its test file fires after jsdom is gone ("window is not defined") and fails the whole run,
+// although every test passed; whether it does depends on how fast the machine is. What is left is cleared at the end
+// (registered first, so it runs after the file's own afterAll hooks).
+const left = new Set<ReturnType<typeof setTimeout>>();
+function track(name: "setTimeout" | "setInterval") {
+  const real = globalThis[name] as (...args: unknown[]) => ReturnType<typeof setTimeout>;
+  const tracked = (...args: unknown[]) => {
+    const id = real(...args);
+    left.add(id);
+    return id;
+  };
+  Object.assign(globalThis, { [name]: Object.defineProperties(tracked, Object.getOwnPropertyDescriptors(real)) });
+}
+track("setTimeout");
+track("setInterval");
+afterAll(() => {
+  for (const id of left) clearTimeout(id);
+  left.clear();
 });
 
 // jsdom lacks these browser APIs used by Radix/base-ui and the grid.
