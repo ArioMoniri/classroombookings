@@ -743,6 +743,16 @@ export const AccessCheck = z.object({
   from_acl: z.array(z.string()),
   effective: z.record(z.string(), z.record(z.string(), z.boolean())),
   room_bookable: z.boolean(),
+  /** the role in both languages (#239) */
+  role_label: z.object({ tr: z.string(), en: z.string() }).nullish(),
+  /** can this person book this room once, now: the checks a booking makes, in one answer */
+  verdict: z
+    .object({
+      answer: z.enum(["yes", "approval", "no"]),
+      reason: z.string(),
+      rule: z.string().nullish(),
+    })
+    .nullish(),
 });
 export type AccessCheck = z.infer<typeof AccessCheck>;
 
