@@ -264,3 +264,11 @@ describe("#276 a closed day reached by its address", () => {
     expect(screen.getByText("Önce bir gün seçin.")).toBeInTheDocument();
   });
 });
+
+it("#322: the date field is announced with the label people see", async () => {
+  today = "2026-10-21";
+  const user = mount();
+  await screen.findByTestId("qr-days");
+  await user.click(await screen.findByTestId("qr-date-open"));
+  expect(await screen.findByTestId("qr-date")).toHaveAccessibleName("Başka bir tarih");
+});

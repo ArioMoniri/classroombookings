@@ -23,6 +23,7 @@ import { FeatureHintPopover } from "./hints/feature-hint";
 import { buildChecklist, buildSheet, buildSteps } from "./model";
 import { samePath } from "./tour/steps";
 import { WelcomeSheet, type SheetAction } from "./welcome-sheet";
+import { landOnHref } from "@/components/common/hash-landing";
 import { autoBudgetFree, focusPageHeading, otherDialogOpen, spendAutoBudget, useWelcomeStore } from "./welcome-store";
 
 /** the tour runner and react-joyride: their own chunk, fetched when a tour starts */
@@ -149,7 +150,8 @@ function WelcomeHost() {
         post("completed");
         if (preview) return;
         router.push(a.card.href);
-        focusPageHeading(3000, { afterNavigation: true });
+        // #265: "Takvimime ekle" goes to a section of Profil: land on it, not on the page's title
+        if (!landOnHref(a.card.href, { onMissing: () => focusPageHeading() })) focusPageHeading(3000, { afterNavigation: true });
         return;
     }
   };

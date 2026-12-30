@@ -14,7 +14,7 @@ import { BareButton } from "./bare-button";
 import { TINT_ONLY_OVER_CONTENT, useTintOnlyChrome } from "./blur-budget";
 import { useUiStore } from "@/stores/ui";
 import { usePermissions } from "@/lib/api/shell-extra";
-import { currentHref, navTestId, useInstructorLinked, useNavBadges } from "./sidebar";
+import { currentHref, navTestId, useInstructorLink, useNavBadges } from "./sidebar";
 import { SETUP_PERMISSIONS } from "@/lib/permissions";
 import { tourAnchorFor } from "@/components/welcome";
 
@@ -104,11 +104,14 @@ export function TabBar() {
   const tintOnly = useTintOnlyChrome();
   const morph = reduce ? { duration: 0 } : springs.glassMorph;
   const { can, perms } = usePermissions();
-  const linked = useInstructorLinked();
+  const { linked, asking } = useInstructorLink();
   const tabs = tabsFor(can, { linked });
-  const activeHref = currentHref(pathname, search, tabs.map((tab) => tab.href));
+  // #321: Derslerim or Takvim, whichever the account has: until that is known the column stays empty instead of showing
+  // a tab that changes under the finger
+  const unknown = (tab: Tab) => asking && tab.href === T.myClasses.href;
+  const activeHref = currentHref(pathname, search, tabs.filter((tab) => !unknown(tab)).map((tab) => tab.href));
   // on a page that is not a tab (Profil, Boş derslik bul, Kurulum…) "Diğer" is the current item (MOBILE.md M-09)
-  const moreActive = !activeHref;
+  const moreActive = !activeHref && !(tabs.some(unknown) && currentHref(pathname, search, [T.myClasses.href, T.calendar.href]));
 
   const item = (key: string, label: string, icon: ReactNode, active: boolean, extra: { href?: string; onClick?: () => void; count?: number; badge?: Tab["badge"]; testId?: string }) => {
     // the badge comes after the label in the DOM (MOBILE.md M-09: innerText starts with the label, T-R1-06);
@@ -164,7 +167,14 @@ export function TabBar() {
       <LayoutGroup id="tab-bar">
         <nav aria-label={t("glass.shell.tabs")} data-glass="chrome" className={cn("glass-chrome [--mat-chrome:var(--mat-thick)] pointer-events-auto min-w-0 flex-1 rounded-full p-1 sm:max-w-md sm:flex-none [@media(max-height:500px)]:p-0", tintOnly && TINT_ONLY_OVER_CONTENT)}>
           <ul className="grid grid-flow-col auto-cols-[minmax(0,1fr)] items-center gap-0.5 @min-[18rem]:auto-cols-[minmax(max-content,1fr)]">
-            {tabs.map((tab) => item(tab.href, t(tab.labelKey), <tab.icon />, tab.href === activeHref, { href: tab.href, count: tab.badge ? badges[tab.badge] : undefined, badge: tab.badge, testId: `tab-${navTestId(tab.href)}` }))}
+            {tabs.map((tab) => unknown(tab) ? (
+              <li key="linked" aria-hidden className="flex min-w-0 list-none" data-testid="tab-pending">
+                <span className={ITEM}>
+                  <span className="size-5 rounded-full bg-fill-3" />
+                  <span className="h-2 w-8 rounded-full bg-fill-3" />
+                </span>
+              </li>
+            ) : item(tab.href, t(tab.labelKey), <tab.icon />, tab.href === activeHref, { href: tab.href, count: tab.badge ? badges[tab.badge] : undefined, badge: tab.badge, testId: `tab-${navTestId(tab.href)}` }))}
             {item("more", t("glass.shell.more"), <MoreHorizontal />, moreActive, { onClick: () => setDrawerOpen(true), testId: "open-drawer" })}
           </ul>
         </nav>

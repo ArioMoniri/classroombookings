@@ -8,7 +8,7 @@
  *     never "undo of #<id>". On a phone "Geri al" is a 44 px button inside the card.
  *  2. T-R2-33 (R2-M-18): a duplicate feature name is a Turkish 409 (API and the dialog); a room photo that is no
  *     image is refused in Turkish with no English tail (API and the sheet); /admin/settings in Turkish shows no
- *     English sentence: the English CHANGELOG sits in a closed <details lang="en">.
+ *     English sentence: the release notes are in Turkish (#269).
  *  3. T-R2-32 (F-11 S04 / S01 / S05, F-05 S00, M-02 / M-07): the limited admin's role editor has a reason under
  *     every disabled box; the user form says a missing role next to the field; a room created as "T 1xx" is
  *     listed as "T 1xx"; re-picking the same instructor writes no audit row; at 390 touch /admin/roles,
@@ -246,17 +246,14 @@ test("2b. T-R2-33: a non-image room photo is refused in Turkish with no English 
   await page.keyboard.press("Escape");
 });
 
-test("2c. T-R2-33: /admin/settings in Turkish shows no English sentence; the changelog is a closed English detail", async ({ page }) => {
+test("2c. T-R2-33, #269: /admin/settings in Turkish shows no English sentence; the release notes are in Turkish", async ({ page }) => {
   await login(page);
   await page.goto("/admin/settings");
-  await expect(page.getByTestId("news-english")).toBeVisible();
-  expect(await page.getByTestId("news-english").evaluate((d) => (d as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.getByTestId("news-english").locator('[lang="en"]')).toBeHidden(); // the English list is not rendered until asked
+  // the server keeps the notes in both languages: the closed English detail is only for an older server
+  await expect(page.getByText("Herkes", { exact: true }).first()).toBeVisible();
+  await expect(page.getByTestId("news-english")).toHaveCount(0);
   const words = await englishWords(page);
   expect(words, `English UI words on /admin/settings: ${words.join(", ")}`).toEqual([]);
-  // opened on request, the English list is marked as English
-  await page.getByTestId("news-english").locator("summary").click();
-  await expect(page.getByTestId("news-english").locator('[lang="en"]')).toBeVisible();
 });
 
 test("3a. T-R2-32 F-11 S04: the limited admin sees a reason under every disabled permission", async ({ browser }) => {

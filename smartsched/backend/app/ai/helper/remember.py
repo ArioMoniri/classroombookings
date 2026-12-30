@@ -35,6 +35,8 @@ from app.services.bookings_perms import Access
 
 ACTION = "remember_note"
 FEATURE = "profile.helper_memory"
+#: where the ``ai_personal`` consent is given: the row under a ``consent_missing`` refusal (#271)
+CONSENT_FEATURE = "profile.privacy"
 SUMMARY = ("Bunu hatırla", "Remember this")
 #: "bunu hatırla:", "şunu hatırla -", "hatırla:", "aklında tut:", "remember:", "remember this:", "remember that …"
 _TR = r"(?:(?:bunu|şunu|sunu)\s+)?(?:hat[ıi]rla|akl[ıi]nda\s+tut)\s*[:\-–—]"
@@ -95,20 +97,20 @@ def _refusal(code: str, tr: str, en: str, fallback: list[s.NavCard]) -> dict[str
     return cards.dump(cards.status(kind, code, tr, en, fallback, action=ACTION))
 
 
-async def _memory_nav(access: Access) -> list[s.NavCard]:
+async def _nav(access: Access, feature_id: str = FEATURE) -> list[s.NavCard]:
     from app.ai.helper.index import get_index, visible
 
-    entry = next((e for e in get_index().entries if e.id == FEATURE), None)
+    entry = next((e for e in get_index().entries if e.id == feature_id), None)
     return [cards.nav(entry)] if entry is not None and visible(entry, access.perms) else []
 
 
 async def card(session: AsyncSession, access: Access, text: str) -> dict[str, Any]:
     """The ``confirm`` card for "bunu hatırla: ``text``", or a ``refusal`` card naming the rule (with the
-    Profil › Yardımcı row). Writes nothing."""
+    Profil › Yardımcı row, or Profil › Gizlilik for a missing consent). Writes nothing."""
     from app.ai.helper import confirm as cf
     from app.ai.helper import guard, memory
 
-    fallback = await _memory_nav(access)
+    fallback = await _nav(access)
     verdict = guard.check_note(text)
     if not verdict.allowed:
         code = re.sub(r"[^a-z_]", "", (verdict.code or "refused").lower())[:48] or "refused"
@@ -116,6 +118,8 @@ async def card(session: AsyncSession, access: Access, text: str) -> dict[str, An
     try:
         clean, _ = await memory.check_note(session, access.user, text, require_consent=True)
     except ActionRefused as exc:
+        if exc.code == "consent_missing":
+            fallback = await _nav(access, CONSENT_FEATURE)
         return _refusal(exc.code, exc.tr, exc.en, fallback)
     args = {"text": clean}
     token, exp = cf.confirm_token(access.user_id, ACTION, args, cf.digest({"action": ACTION, **args}), utcnow())

@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { crbs, crbsError, crbsKeys, useBookingContext, useBookingDates, useBookingGrid, type FindOut, type Grid, type GridPeriod, type GridQuery, type RoomInfo } from "@/lib/api/crbs";
+import { productName } from "@/lib/i18n/product-names";
 import { useI18n } from "@/lib/i18n/provider";
 import { Alert, Loading, SelectField } from "@/components/admin/kit";
 import { EntityIcon } from "@/components/admin/icons";
@@ -92,7 +93,7 @@ export function RoomInfoSheet({
 }
 
 function RoomBody({ r, context, fmt, onReserve }: { r: RoomInfo; context?: RoomContext; fmt?: DateFormatter; onReserve?: (target: BookTarget) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [photo, setPhoto] = useState(false);
   const today = useBookingDates({}).data?.today;
   const date = context?.date ?? today;
@@ -102,9 +103,9 @@ function RoomBody({ r, context, fmt, onReserve }: { r: RoomInfo; context?: RoomC
   const facts: [string, string][] = [
     [t("reserve.room.capacity"), r.capacity ? t("crbs.grid.seats", { n: r.capacity }) : ""],
     [t("reserve.room.examCapacity"), r.exam_capacity ? t("crbs.grid.seats", { n: r.exam_capacity }) : ""],
-    [t("reserve.room.building"), r.building ?? ""],
+    [t("reserve.room.building"), productName(r.building ?? "", locale)],
     [t("reserve.room.floor"), r.floor ?? ""],
-    [t("reserve.room.group"), r.group ?? ""],
+    [t("reserve.room.group"), productName(r.group ?? "", locale)],
     [t("crbs.rooms.location"), r.location ?? ""],
     [t("crbs.rooms.owner"), r.owner ?? ""],
   ];
@@ -115,7 +116,7 @@ function RoomBody({ r, context, fmt, onReserve }: { r: RoomInfo; context?: RoomC
           <EntityIcon name={r.icon} className="size-5" />
           {r.name}
         </SheetTitle>
-        <SheetDescription>{[r.group, r.capacity ? t("crbs.grid.seats", { n: r.capacity }) : null].filter(Boolean).join(" · ")}</SheetDescription>
+        <SheetDescription>{[r.group ? productName(r.group, locale) : null, r.capacity ? t("crbs.grid.seats", { n: r.capacity }) : null].filter(Boolean).join(" · ")}</SheetDescription>
       </SheetHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-5">
         {r.photo_url ? (
@@ -368,14 +369,14 @@ function OtherRooms({ room, date, context, fmt, onReserve }: { room: RoomInfo; d
 }
 
 function AltRow({ a, time, onReserve }: { a: Alternative; time: string; onReserve?: (target: BookTarget) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const seats = a.room.capacity ?? a.info?.capacity;
   const fit = a.spare === null ? t("reserve.alt.unknownSize") : a.spare === 0 ? t("reserve.alt.exact") : t("reserve.alt.spare", { n: a.spare });
   return (
     <li className="flex items-center gap-3 px-3 py-2 not-last:edge-hairline-b" data-testid={`alt-room-${a.room.code}`}>
       <div className="min-w-0 flex-1">
         <p className="type-callout font-medium text-label-1">{a.room.name}</p>
-        <p className="truncate type-footnote text-label-2">{[seats ? t("crbs.grid.seats", { n: seats }) : null, a.info?.building ?? a.info?.group, ...(a.info?.tags ?? []), fit].filter(Boolean).join(" · ")}</p>
+        <p className="truncate type-footnote text-label-2">{[seats ? t("crbs.grid.seats", { n: seats }) : null, productName(a.info?.building ?? a.info?.group ?? "", locale), ...(a.info?.tags ?? []).map((x) => productName(x, locale)), fit].filter(Boolean).join(" · ")}</p>
       </div>
       {onReserve ? (
         <Button size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={() => onReserve({ slot: a.slots[0]!, grid: a.grid, span: a.slots })} aria-label={t("reserve.alt.reserveRoom", { room: a.room.name, time })} data-testid={`alt-reserve-${a.room.code}`}>

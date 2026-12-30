@@ -24,7 +24,7 @@ import { usePermissions } from "@/lib/permissions";
 import { useI18n } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { ACTION_PREFIX_ENTITY, ACTION_PREFIXES, ACTION_SENTENCES, ARCHIVED_KINDS, archivedCounts, auditQuery, auditReason, auditSubject, auditTail, canUndo, dedupeOptions, diffRows, diffValueText, emptyAuditFilters, ENTITY_ALIASES, ENTITY_TYPES, fieldLabel, isProgramUndo, undoBlockers, undoReasons, type AuditFilterForm, isErasedAccount } from "./audit-model";
+import { ACTION_PREFIX_ENTITY, ACTION_PREFIXES, ACTION_SENTENCES, ARCHIVED_KINDS, archivedCounts, type AuditFilterForm, auditQuery, auditReason, auditSubject, auditTail, bookingTail, canUndo, codedValue, dedupeOptions, diffRows, diffValueText, emptyAuditFilters, ENTITY_ALIASES, ENTITY_TYPES, fieldLabel, isErasedAccount, isProgramUndo, undoBlockers, undoReasons } from "./audit-model";
 import { BareButton } from "@/components/shell/bare-button";
 import { focusAfter } from "@/components/bookings/focus-after";
 import { DateField } from "@/components/ui/date-field";
@@ -330,6 +330,7 @@ const ENTITY_KEYS: Record<string, MessageKey> = {
   suggestion: "wave1.audit.e.suggestion",
   helper_action: "wave1.audit.e.helper_action",
   helper_thread: "wave1.audit.e.helper_thread",
+  helper_note: "wave1.audit.e.helper_note",
 };
 
 const VERBS = ["create", "update", "delete", "cancel", "move", "approve", "reject", "decide", "undo", "activate", "withdraw", "import", "policy", "login", "logout", "lock", "unlock", "restore", "archive", "features", "expire", "request", "requested", "approved", "rejected", "withdrawn", "expired", "step", "detect", "resolve", "commit", "deleted", "disabled", "secret"] as const;
@@ -360,7 +361,7 @@ const HELPER_ACTIONS = ["create_booking", "cancel_my_booking", "withdraw_my_requ
  * number; never the raw code ("bad_token · #unknown"). `null` for any other record (the generic tail applies).
  */
 export function helperTail(e: Pick<AuditEvent, "action" | "entity_type" | "entity_id" | "after" | "before">, t: ReturnType<typeof useI18n>["t"]): string | null {
-  if (e.entity_type !== "helper_action" && e.entity_type !== "helper_thread") return null;
+  if (e.entity_type !== "helper_action" && e.entity_type !== "helper_thread" && e.entity_type !== "helper_note") return null;
   const id = e.entity_id ?? "";
   if ((HELPER_ACTIONS as readonly string[]).includes(id)) return t(`wave1.audit.helper.action.${id}` as MessageKey);
   return /^\d+$/.test(id) && e.entity_type === "helper_action" ? `#${id}` : "";
@@ -380,6 +381,8 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
   const rows = open ? diffRows(e) : [];
   const words = { yes: t("wave1.audit.yes"), no: t("wave1.audit.no") };
   const panel = `audit-${e.id}`;
+  const shown = (field: string, v: unknown) => codedValue(field, v, t) ?? diffValueText(field, v, e.refs, words, fmt);
+  const tail = helperTail(e, t) ?? bookingTail(e, fmt.short) ?? auditTail(e);
   return (
     <li
       className="not-last:edge-hairline-b focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)"
@@ -387,7 +390,7 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
       data-action={e.action}
       data-audit-id={e.id}
       tabIndex={-1}
-      aria-label={`${auditSentence(e.action, e.entity_type, t, e.after)} ${helperTail(e, t) ?? auditTail(e)}`.trim()}
+      aria-label={`${auditSentence(e.action, e.entity_type, t, e.after)} ${tail}`.trim()}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
         <BareButton
@@ -401,7 +404,7 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
             <span className="flex flex-wrap items-baseline gap-x-2">
               {/* UI/UX review §3: a domain sentence ("Derslik özelliği eklendi · #2"), the raw key in the details */}
               <span className="type-callout font-semibold text-label-1" data-testid={`audit-summary-${e.id}`}>{auditSentence(e.action, e.entity_type, t, e.after)}</span>
-              <span className="type-footnote text-label-2 tabular-nums">{helperTail(e, t) ?? auditTail(e)}</span>
+              <span className="type-footnote text-label-2 tabular-nums">{tail}</span>
               {e.undone ? <span className="type-caption font-medium text-label-3">{t("wave1.audit.undone")}</span> : null}
               {e.undo_of ? <span className="type-caption font-medium text-label-3">{t("wave1.audit.undoOf", { id: e.undo_of })}</span> : null}
             </span>
@@ -437,11 +440,11 @@ function EventRow({ event: e, onUndo }: { event: AuditEvent; onUndo: () => void 
                     <TableRow key={r.field} data-changed={r.changed || undefined}>
                       {/* BUG-02: the field's label ("Derslik"), and names for the ids this viewer may see (e.refs) */}
                       <TableCell className="pl-3 type-footnote text-label-2">{fieldLabel(r.field, t)}</TableCell>
-                      <TableCell className={cn("max-w-64 truncate type-footnote", r.changed ? "text-status-infeasible-fg line-through decoration-1" : "text-label-2")} title={diffValueText(r.field, r.before, e.refs, words, fmt)}>
-                        {diffValueText(r.field, r.before, e.refs, words, fmt)}
+                      <TableCell className={cn("max-w-64 truncate type-footnote", r.changed ? "text-status-infeasible-fg line-through decoration-1" : "text-label-2")} title={shown(r.field, r.before)}>
+                        {shown(r.field, r.before)}
                       </TableCell>
-                      <TableCell className={cn("max-w-64 truncate pr-3 type-footnote", r.changed ? "font-medium text-status-feasible-fg" : "text-label-2")} title={diffValueText(r.field, r.after, e.refs, words, fmt)}>
-                        {diffValueText(r.field, r.after, e.refs, words, fmt)}
+                      <TableCell className={cn("max-w-64 truncate pr-3 type-footnote", r.changed ? "font-medium text-status-feasible-fg" : "text-label-2")} title={shown(r.field, r.after)}>
+                        {shown(r.field, r.after)}
                       </TableCell>
                     </TableRow>
                   ))}

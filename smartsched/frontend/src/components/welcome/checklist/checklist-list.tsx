@@ -10,6 +10,7 @@ import { Check, ChevronRight } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { landOnHref } from "@/components/common/hash-landing";
 import { Button } from "@/components/ui/button";
 import { type WelcomeState, useWelcomeCache, useWelcomeEvent } from "@/lib/api/welcome";
 import { useI18n } from "@/lib/i18n/provider";
@@ -105,7 +106,10 @@ export function ChecklistRows({ model, onNavigate, phone }: { model: ChecklistMo
       <li key={i.key} className="flex items-center gap-1 not-last:edge-hairline-b" data-testid={`checklist-item-${i.key}`} data-done={i.done}>
         <Link
           href={i.href}
-          onClick={onNavigate}
+          onClick={() => {
+            onNavigate?.();
+            landOnHref(i.href);
+          }}
           aria-label={`${title}, ${state}`}
           className={cn("flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 outline-hidden hover:bg-fill-3 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-(--focus)", phone ? "min-h-16" : "min-h-[52px]")}
         >

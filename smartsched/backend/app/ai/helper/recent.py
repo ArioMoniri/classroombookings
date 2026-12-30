@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.helper import cards, schema
 from app.models.base import utcnow
+from app.models.booking import PENDING
 from app.models.helper import HelperActionInvocation, HelperNote
 from app.services.bookings_perms import Access
 
@@ -33,13 +34,27 @@ DONE_LABELS: dict[str, tuple[str, str]] = {
     "undo_last_helper_action": ("Geri alındı", "Undone"),
     "remember_note": ("Not kaydedildi", "Note saved"),
 }
+#: a booking made as a request (#263): what became of it, by the request's status
+REQUEST_LABELS: dict[str, tuple[str, str]] = {
+    "PENDING": ("Talep gönderildi", "Request sent"),
+    "APPROVED": ("Talebiniz onaylandı", "Request approved"),
+    "REJECTED": ("Talebiniz reddedildi", "Request declined"),
+    "WITHDRAWN": ("Talep geri çekildi", "Request withdrawn"),
+    "EXPIRED": ("Talebin süresi doldu", "Request expired"),
+    "CANCELLED": ("Talep iptal edildi", "Request cancelled"),
+}
+WAITING = ("Onay bekliyor", "Waiting for approval")
 FEATURES = {"booking": "my_bookings", "approval_request": "requests", "note": "profile.helper_memory"}
 #: the booking status a click leaves (undo is offered only while it still holds)
 _LEFT = {"create_booking": ("BOOKED", "PENDING"), "cancel_my_booking": ("CANCELLED",)}
 
 
-async def _booking(session: AsyncSession, booking_id: int) -> tuple[str | None, datetime | None, str | None]:
-    """(label, start as naive UTC, status) of one of the person's bookings."""
+Pair = tuple[str, str]
+
+
+async def _booking(session: AsyncSession, booking_id: int) -> tuple[Pair | None, datetime | None, str | None]:
+    """(label TR / EN, start as naive UTC, status) of one of the person's bookings."""
+    from app.ai.helper.actions.common import short_day
     from app.models import Booking, BookingPeriod
     from app.models.catalog import Room
     from app.services import bookings as bsvc
@@ -49,21 +64,31 @@ async def _booking(session: AsyncSession, booking_id: int) -> tuple[str | None, 
         return None, None, None
     room = await session.get(Room, b.room_id)
     period = await session.get(BookingPeriod, b.period_id)
-    label = f"{room.display_name if room else ''} · {b.date:%d.%m.%Y}"
+    clock = f" {period.time_start:%H:%M}" if period is not None else ""
+    name = room.display_name if room else ""
+    tr, en = (f"{name} · {day}{clock}".strip(" ·") for day in short_day(b.date))
     start_local = datetime.combine(b.date, period.time_start if period else datetime.min.time())
-    if period is not None:
-        label += f" {period.time_start:%H:%M}"
     start = utcnow() + (start_local - await bsvc.now_local(session))
-    return label.strip(" ·"), start, b.status
+    return (tr, en), start, b.status
 
 
-async def _request(session: AsyncSession, request_id: int) -> str | None:
+async def _asked(session: AsyncSession, booking_id: int, user_id: int) -> str | None:
+    """The status of the person's own request behind a booking (a room that needs approval), or ``None``."""
+    from app.models import ApprovalRequest
+
+    q = select(ApprovalRequest.status).where(
+        ApprovalRequest.booking_id == booking_id, ApprovalRequest.requested_by == user_id
+    )
+    return (await session.execute(q.order_by(ApprovalRequest.id.desc()).limit(1))).scalar_one_or_none()
+
+
+async def _request(session: AsyncSession, request_id: int) -> Pair | None:
     from app.models import ApprovalRequest
     from app.models.catalog import Room
 
     req = await session.get(ApprovalRequest, request_id)
     room = await session.get(Room, req.room_id) if req is not None else None
-    return room.display_name if room is not None else None
+    return (room.display_name, room.display_name) if room is not None else None
 
 
 async def recent(session: AsyncSession, access: Access, limit: int = 5) -> list[dict[str, Any]]:
@@ -90,11 +115,16 @@ async def recent(session: AsyncSession, access: Access, limit: int = 5) -> list[
     out: list[dict[str, Any]] = []
     for inv in rows:
         tr, en = DONE_LABELS.get(inv.action, (inv.action, inv.action))
-        detail: str | None = None
+        detail: Pair | None = None
+        state: Pair | None = None
         until: datetime | None = None
         possible = inv.status == "done" and inv.undo_of is None and inv.done_at is not None
         if inv.entity_type == "booking" and inv.entity_id is not None:
             detail, start, status = await _booking(session, inv.entity_id)
+            asked = await _asked(session, inv.entity_id, access.user_id) if inv.action == "create_booking" else None
+            if asked is not None and inv.status == "done":
+                tr, en = REQUEST_LABELS.get(asked, (tr, en))
+                state = WAITING if asked == PENDING else None
             possible = possible and inv.undo_event_id is not None and status in _LEFT.get(inv.action, ())
             if possible and inv.done_at is not None and start is not None:
                 until = min(inv.done_at + cf.UNDO_TTL, start)
@@ -104,14 +134,14 @@ async def recent(session: AsyncSession, access: Access, limit: int = 5) -> list[
         elif inv.entity_type == "note" and inv.entity_id is not None:
             note = await session.get(HelperNote, inv.entity_id)
             mine = note is not None and note.user_id == access.user_id
-            detail = note.text if mine and note is not None else None
+            detail = (note.text, note.text) if mine and note is not None else None
             if possible and mine and inv.done_at is not None:
                 until = inv.done_at + cf.UNDO_TTL
         else:
             possible = False
         undoable = bool(possible and until is not None and until > now)
         if detail:
-            tr, en = f"{tr}: {detail}", f"{en}: {detail}"
+            tr, en = f"{tr}: {detail[0]}", f"{en}: {detail[1]}"
         feature = FEATURES.get(inv.entity_type or "")
         row: dict[str, Any] = {
             "id": inv.id,
@@ -124,6 +154,8 @@ async def recent(session: AsyncSession, access: Access, limit: int = 5) -> list[
             "status": inv.status,
             "undoable": undoable,
         }
+        if state is not None:  # the words next to the time instead of "Yapıldı"
+            row["state"] = {"tr": state[0], "en": state[1]}
         if undoable and until is not None:
             row["undo_token"] = cf.undo_token(access.user_id, inv.id, until)
             row["undo_expires_at"] = schema.utc_iso(until)

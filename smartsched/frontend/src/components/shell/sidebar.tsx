@@ -53,6 +53,11 @@ const LinkedOnly = z.object({ linked: z.boolean() });
  * Asked only for someone who may book and has no planning rights (the planners' shell never calls it).
  */
 export function useInstructorLinked(): boolean | undefined {
+  return useInstructorLink().linked;
+}
+
+/** #321: with `asking` while the answer is on its way (an error is an answer: Derslerim stays). */
+export function useInstructorLink(): { linked: boolean | undefined; asking: boolean } {
   const { can, perms } = usePermissions();
   const ask = !!perms && can(["book_single.create", "book_recur.create"]) && !can("planning.view");
   const q = useQuery({
@@ -61,7 +66,7 @@ export function useInstructorLinked(): boolean | undefined {
     enabled: ask,
     staleTime: 5 * 60_000,
   });
-  return ask ? q.data?.linked : undefined;
+  return { linked: ask ? q.data?.linked : undefined, asking: ask && q.isPending };
 }
 
 /**

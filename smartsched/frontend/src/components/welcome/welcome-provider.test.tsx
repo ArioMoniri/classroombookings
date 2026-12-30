@@ -150,6 +150,20 @@ describe("WelcomeProvider", () => {
     expect(nav.push).toHaveBeenCalledWith("/my-bookings");
   });
 
+  it("#265: 'Takvimime ekle' lands on the calendar section, not on the page's title", async () => {
+    const section = document.createElement("main");
+    section.innerHTML = '<h1>Profil</h1><section id="calendar" aria-labelledby="pf-calendar-export"><h2 id="pf-calendar-export">Takvim</h2></section>';
+    const target = section.querySelector<HTMLElement>("#calendar")!;
+    target.scrollIntoView = vi.fn();
+    renderWelcome(<WelcomeProvider />);
+    fireEvent.click(await screen.findByTestId("welcome-card-calendar", {}, { timeout: 3000 }));
+    expect(nav.push).toHaveBeenCalledWith("/profile#calendar");
+    document.body.appendChild(section);
+    await waitFor(() => expect(document.activeElement?.id).toBe("pf-calendar-export"), { timeout: 3000 });
+    expect(target.scrollIntoView).toHaveBeenCalled();
+    section.remove();
+  });
+
   it("an admin preview writes no events", async () => {
     api.state = makeState({ show: null });
     renderWelcome(<WelcomeProvider />);

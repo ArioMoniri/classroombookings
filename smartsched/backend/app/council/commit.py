@@ -58,16 +58,18 @@ from app.importers.catalog import Catalog, merged_names
 from app.importers.exam_list import exam_snapshot_values
 from app.importers.identity import meeting_identity, meeting_snapshot_fp, occurrences, plain, source_ref, time_sort_key
 from app.importers.normalize import PERIODS, non_person_reason, parse_section_label, parse_weeks
-from app.importers.planning_list import _META, _merge, keep_imported_values
+from app.importers.planning_list import _META, _merge, _program_key, keep_imported_values
 from app.importers.report import ImportReport
 from app.models import (
     Block,
     Building,
+    CatalogAlias,
     CouncilJob,
     ExamRequest,
     ImportedSnapshot,
     Instructor,
     MeetingRequest,
+    Program,
     Room,
     Section,
     SectionInstructor,
@@ -210,6 +212,9 @@ class Writer:
         self.created: set[int] = set()
         #: the term's hand-made sections, read when a record has no section yet
         self.hand_made: HandMadeSections | None = None
+        #: the keys of the term's sections before the general-path records, and the names each programme had
+        self.section_keys: set[str] | None = None
+        self.program_names: dict[int, list[str]] = {}
 
     def key(self, fi: int, i: int) -> str:
         """The key rows had before natural keys (job / file sha + record index): looked up to re-key them."""
@@ -383,11 +388,30 @@ class Writer:
 
     async def section_key(self, r: dict[str, Any]) -> str:
         """``course|programme canonical|label``: the planning-list importer's section key, so both paths share
-        the term's sections (and, through :func:`meeting_identity`, its meeting requests)."""
+        the term's sections (and, through :func:`meeting_identity`, its meeting requests). A section keeps the key
+        of its first import when its programme is renamed or merged into another (#359), so the file's own spelling
+        and the programme's earlier names are tried before a new key is made."""
         faculty = await self.cat.faculty(r.get("faculty"))
         program = await self.cat.program(r.get("program"), faculty)
         label = _section(r.get("section")) or None
-        return f"{r['course_code']}|{program.canonical_name if program else ''}|{label or ''}"
+        if program is None:
+            return f"{r['course_code']}||{label or ''}"
+        if self.section_keys is None:
+            q = select(Section.source_key).where(Section.term_id == self.term.id)
+            self.section_keys = set((await self.s.execute(q)).scalars())
+        for name in await self.names_of(program, r.get("program")):
+            if (key := f"{r['course_code']}|{name}|{label or ''}") in self.section_keys:
+                return key
+        return f"{r['course_code']}|{program.canonical_name}|{label or ''}"
+
+    async def names_of(self, program: Program, text: Any) -> list[str]:
+        """The canonical names ``program`` may be known by in a key: the file's, its own, its earlier ones."""
+        if program.id not in self.program_names:
+            q = select(CatalogAlias.alias).where(CatalogAlias.entity == "program", CatalogAlias.target_id == program.id)
+            self.program_names[program.id] = sorted((await self.s.execute(q)).scalars())
+        return list(
+            dict.fromkeys([_program_key(text, program), program.canonical_name, *self.program_names[program.id]])
+        )
 
     async def plan_meetings(
         self, records: list[tuple[int, int, dict[str, Any]]]
@@ -678,7 +702,12 @@ class Writer:
             source_ref=source_ref(r["source"].get("file"), r["source"].get("sheet"), r["source"].get("row")),
             archived=False,
         )
-        ex = await self.find(ExamRequest, fields["source_key"], self.key(fi, i))
+        earlier = [
+            self.natural("E", r["course_code"], name, r.get("date"), r.get("start"))
+            for name in (await self.names_of(program, r.get("program")) if program else [])
+            if program and name != program.canonical_name
+        ]
+        ex = await self.find(ExamRequest, fields["source_key"], *earlier, self.key(fi, i))
         if ex is None:
             ex = ExamRequest(**fields)
             self.s.add(ex)

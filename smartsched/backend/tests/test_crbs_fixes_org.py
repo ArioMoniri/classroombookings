@@ -210,7 +210,7 @@ async def test_missing2_emails_use_overrides_and_date_patterns(env):  # noqa: F8
         for o in (await c.get("/api/v1/booking-admin/outbox", headers=env.admin)).json()
         if o["kind"] == "booking_created"
     )
-    assert mail["subject"] == "Rezervasyon: A 101, Sal 17 Şub P1"
+    assert mail["subject"] == "Rezervasyon: A 101, Sal 17 Şub 1. ders"
     assert "Salı 17 Şubat 2026" in mail["body"] and "08:30" in mail["body"] and "A 101" in mail["body"]
 
 

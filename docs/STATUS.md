@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `b955b53` (committed 2026-12-30 11:10 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `cfc96c4` (committed 2026-12-30 20:07 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -268,7 +268,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 
 <!-- AUTO:roadmap -->
 
-[`docs/ROADMAP.md`](ROADMAP.md): **808 ticked · 85 open** checkboxes in 105 sections (46 with open items).
+[`docs/ROADMAP.md`](ROADMAP.md): **810 ticked · 83 open** checkboxes in 105 sections (45 with open items).
 
 <details><summary>Per section</summary>
 
@@ -342,7 +342,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Planning analytics backend finished (2026-10-16); analytics UI launched | 4 | 1 |
 | Design migration and phone sweep finished (2026-10-16) | 4 | 0 |
 | Bookings wave-2 backend finished (2026-10-16); wave-2 + KVKK UI launched | 1 | 1 |
-| Backend test isolation finished (2026-10-16) | 1 | 1 |
+| Backend test isolation finished (2026-10-16) | 2 | 0 |
 | Planning analytics UI finished (2026-10-16) | 5 | 0 |
 | Backend asks batch 2 finished (2026-10-16) | 5 | 0 |
 | Batch-2 endpoints UI finished (2026-10-16) | 2 | 0 |
@@ -355,7 +355,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Batch 4 finished (2026-10-16) | 5 | 2 |
 | Flow loop round 1: academician and admin reports in (2026-10-16) | 2 | 2 |
 | Round 1 integrity fixes (2026-10-16) | 12 | 0 |
-| Wave 3 enhancements (ranked, research 2026-10-17) | 17 | 9 |
+| Wave 3 enhancements (ranked, research 2026-10-17) | 18 | 8 |
 | Wave 3 — W3-SEC (2026-10-17) | 11 | 0 |
 | Wave 3b (owner request 2026-10-17 ~20:15 UTC): identity, e-mail and integration setup | 4 | 0 |
 | Wave 3 — W3-OPS (2026-10-17) | 8 | 0 |

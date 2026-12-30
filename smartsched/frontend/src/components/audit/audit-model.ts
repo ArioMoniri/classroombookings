@@ -4,6 +4,7 @@
  */
 import type { AuditEvent } from "@/lib/api/wave1";
 import type { MessageKey } from "@/lib/i18n";
+import { systemReasonText } from "@/components/bookings/cancel-reason";
 
 export const ENTITY_TYPES = [
   "booking",
@@ -64,6 +65,7 @@ export const ENTITY_TYPES = [
   // HB18-F06: what the helper did ("Yardımcı işlemi") and its chat history
   "helper_action",
   "helper_thread",
+  "helper_note",
 ] as const;
 
 /** A row's label is the same for the two spellings the backend uses for one record kind. */
@@ -84,6 +86,7 @@ export const ACTION_SENTENCES: Record<string, string> = {
   "helper.action.remember_note.undo": "helper_note_undo",
   "helper.confirm_rejected": "helper_rejected",
   "helper.threads_deleted": "helper_threads_deleted",
+  "helper.notes_deleted": "helper_notes_deleted",
   "kvkk.dsr_refuse": "kvkk_dsr_refuse",
   "kvkk.dsr_complete": "kvkk_dsr_complete",
   "kvkk.dsr_download": "kvkk_dsr_download",
@@ -106,6 +109,7 @@ export const ACTION_SENTENCES: Record<string, string> = {
   "channels.vapid": "channels_vapid",
   "channels.bridge_connect": "channels_bridge_connect",
   "channels.bridge_logout": "channels_bridge_logout",
+  "department.merge": "department_merge",
   "channels.department_target": "channels_target",
   "channels.department_target_delete": "channels_target_delete",
   "channel.link": "channel_link",
@@ -185,7 +189,47 @@ export function auditReason(reason: string | null | undefined, t: (key: MessageK
   if (id !== null) return t("wave1.audit.reasonUndoOf", { id });
   const series = /^replaced_by_series:(\d+)$/.exec(reason);
   if (series) return t("crbs.cancel.replacedBySeries", { id: Number(series[1]) });
-  return reason;
+  return systemReasonText(reason, t) ?? reason;
+}
+
+/** #317: the state of a booking or request as people read it, never its code (`BOOKED` → "Rezerve"). */
+const STATE_KEYS: Record<string, MessageKey> = {
+  BOOKED: "crbs.status.booked",
+  CANCELLED: "crbs.status.cancelled",
+  PENDING: "wave1.approvals.status.PENDING",
+  APPROVED: "wave1.approvals.status.APPROVED",
+  REJECTED: "wave1.approvals.status.REJECTED",
+  EXPIRED: "wave1.approvals.status.EXPIRED",
+  WITHDRAWN: "wave1.approvals.status.WITHDRAWN",
+};
+const REASON_KEYS: Record<string, MessageKey> = {
+  room_unavailable: "approvals.reasons.room_unavailable",
+  room_closed: "approvals.reasons.room_closed",
+  capacity: "approvals.reasons.capacity",
+  policy: "approvals.reasons.policy",
+  other: "approvals.reasons.other",
+  slot_taken: "approvals.reasons.slot_taken",
+};
+
+/** A coded value of the before/after table in the UI language; null when the field holds no code we know. */
+export function codedValue(field: string, v: unknown, t: (key: MessageKey, vars?: Record<string, string | number>) => string): string | null {
+  if (typeof v !== "string") return null;
+  if (field === "status" && STATE_KEYS[v]) return t(STATE_KEYS[v]);
+  if (field === "reason_code" && REASON_KEYS[v]) return t(REASON_KEYS[v]);
+  if (field === "cancel_reason" || field === "note" || field === "reason") {
+    const text = auditReason(v, t);
+    return text === v ? null : text;
+  }
+  return null;
+}
+
+/** #318: a booking's row names its room, day and period ("A 102 · 19.02.2026 · P1 · #7"); null without them. */
+export function bookingTail(e: Pick<AuditEvent, "after" | "before" | "entity_id" | "entity_type" | "refs">, day: (iso: string) => string): string | null {
+  if (e.entity_type !== "booking") return null;
+  const snap = { ...e.before, ...e.after };
+  const room = e.refs?.room_id?.[String(snap.room_id)];
+  if (!room || typeof snap.date !== "string") return null;
+  return [room, day(snap.date), e.refs?.period_id?.[String(snap.period_id)], e.entity_id ? `#${e.entity_id}` : null].filter(Boolean).join(" · ");
 }
 
 export function auditTail(e: Pick<AuditEvent, "after" | "before" | "entity_id" | "entity_type">): string {
@@ -594,6 +638,24 @@ export const AUDIT_FIELD_KEYS: Record<string, MessageKey> = {
   weight: "wave1.audit.f.weight",
   wish: "wave1.audit.f.wish",
   write_through: "wave1.audit.f.write_through",
+  merged_name: "wave1.audit.f.merged_name",
+  merged_id: "wave1.audit.f.merged_id",
+  moved_records: "wave1.audit.f.moved_records",
+  moved_classes: "wave1.audit.f.moved_classes",
+  moved_requests: "wave1.audit.f.moved_requests",
+  moved_exams: "wave1.audit.f.moved_exams",
+  moved_people: "wave1.audit.f.moved_people",
+  moved_memberships: "wave1.audit.f.moved_memberships",
+  moved_bookings: "wave1.audit.f.moved_bookings",
+  moved_series: "wave1.audit.f.moved_series",
+  moved_room_permissions: "wave1.audit.f.moved_room_permissions",
+  moved_channels: "wave1.audit.f.moved_channels",
+  moved_priorities: "wave1.audit.f.moved_priorities",
+  moved_calendar_links: "wave1.audit.f.moved_calendar_links",
+  moved_habits: "wave1.audit.f.moved_habits",
+  moved_rules: "wave1.audit.f.moved_rules",
+  moved_wishes: "wave1.audit.f.moved_wishes",
+  moved_settings: "wave1.audit.f.moved_settings",
 };
 
 /** A field's label; a field without one reads as plain words ("max_active_bookings" → "Max active bookings"), never a key. */
