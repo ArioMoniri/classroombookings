@@ -135,7 +135,7 @@ function classFields(choice: Pick<ScopeChoice, "kind" | "fields">, adminFields?:
   // CAL-13: a duty never carries the other invigilators' names, whatever the class setting says
   if (choice.kind === "my_duties") known.delete("co_instructors");
   if (choice.fields?.length) return choice.fields.filter((f): f is FieldKey => known.has(f));
-  if (choice.kind === "my_bookings") return ["booking_title", "room", "time"];
+  if (choice.kind === "my_bookings") return ["booking_title", "room", "time", "department"];
   const on = (k: string, dflt: boolean) => (adminFields && k in adminFields ? !!adminFields[k] : dflt);
   const out: FieldKey[] = ["code"];
   if (on("title", false)) out.push("title");

@@ -90,6 +90,36 @@ export function parseSetupHref(href: string): { tab: HubTab; setup: string | nul
   return { tab: tabOf(q.get("area") ?? q.get("tab")), setup: q.get("setup") };
 }
 
+/**
+ * An area's own setup address: its sheet as a whole, without one card. The backend gives this key to the one card it
+ * sends for an area whose state it cannot read (`PLACEHOLDER`, app/api/v1/integrations.py); while the area answers,
+ * its cards have other keys (`calendar.google`), but the address stays valid: the settings search and the old
+ * `/settings?tab=integrations` use it (FL-R8-ADM-001, #237). The AI area has a page of its own and no sheet.
+ */
+export const AREA_SETUP: Record<Exclude<AreaKey, "ai">, string> = {
+  identity: "identity.providers",
+  email: "email.smtp",
+  calendar: "calendar.push",
+  channels: "channels.all",
+  automation: "automation.webhooks",
+};
+
+export type SetupTarget = { kind: "none" } | { kind: "card"; card: ConnectorCard } | { kind: "area"; area: AreaKey } | { kind: "guided" } | { kind: "missing" };
+
+/**
+ * What `?setup=` opens: a card (by its key, or by the area's short name as in `?area=identity&setup=entra`), an area's
+ * sheet (`AREA_SETUP`), the guided webhook setup, or nothing the page knows (`missing`: a removed provider).
+ */
+export function resolveSetup(setup: string | null, tab: HubTab, cards: readonly ConnectorCard[]): SetupTarget {
+  if (!setup) return { kind: "none" };
+  const card = cards.find((c) => c.key === setup) ?? (tab !== "all" ? cards.find((c) => c.key === `${tab}.${setup}`) : undefined) ?? cards.find((c) => c.key.endsWith(`.${setup}`));
+  if (card) return { kind: "card", card };
+  const area = (Object.keys(AREA_SETUP) as (keyof typeof AREA_SETUP)[]).find((a) => AREA_SETUP[a] === setup || (a === tab && AREA_SETUP[a] === `${tab}.${setup}`));
+  if (area) return { kind: "area", area };
+  if (setup === "automation.connect" || platformOfCard(setup)) return { kind: "guided" };
+  return { kind: "missing" };
+}
+
 export function galleryHref(tab: HubTab, setup?: string | null): string {
   const params = new URLSearchParams();
   if (tab !== "all") params.set("area", tab);

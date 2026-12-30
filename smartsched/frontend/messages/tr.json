@@ -3585,12 +3585,17 @@
         "switchHint": "Kapalıyken takvim akışları yanıt vermez ve hiçbir takvime aktarım yapılmaz.",
         "noticeTitle": "Takvim eşitleme açılsın mı?",
         "readFirst": "Açmadan önce aşağıdaki bildirimi okuyun.",
-        "notice": "Açıldığında rezervasyonların tarih, saat, derslik ve not bilgileri kullanıcıların bağladığı takvimlere (Google Takvim, Microsoft 365; sunucuları yurt dışındadır) ve kişisel abonelik akışlarına gönderilir. Bu, kişisel verilerin yurt dışına aktarımıdır. Kapatıldığında akışlar hemen durur.",
+        "notice": "Açıldığında kişilerin rezervasyonları (tarih, saat, derslik, bölüm ve rezervasyonun notu) ile dersleri ve sınav görevleri (not olmadan), bağladıkları takvimlere (Google Takvim, Microsoft 365; sunucuları yurt dışındadır) ve kişisel abonelik akışlarına gönderilir. Bu, kişisel verilerin yurt dışına aktarımıdır. Kapatıldığında akışlar hemen durur.",
         "legalBefore": "Hukuki dayanak: KVKK md. 9 (7499 sayılı Kanun ile değişik; yurt dışına aktarım). Onay kaydı adınızla ve tarihle saklanır ve denetim kaydına yazılır.",
         "ack": "Bildirimi okudum; kurum adına KVKK onayını veriyorum.",
         "enable": "Aç ve onayı kaydet",
         "savedOn": "Takvim eşitleme açıldı; onay kaydedildi.",
         "savedOff": "Takvim eşitleme kapatıldı.",
+        "offTitle": "Takvim eşitleme kapatılsın mı?",
+        "offBody": "Kişilerin takvim abonelik bağlantıları hemen çalışmaz olur; Google ve Microsoft 365 takvimlerine gönderim de durur.",
+        "offKept": "Bağlantılar silinmez: eşitlemeyi yeniden açtığınızda aynı bağlantılar çalışır. Google ve Microsoft 365 takvimlerine daha önce gönderilen etkinlikler orada kalır, ama güncellenmez.",
+        "offCount": "Şu an {links} abonelik bağlantısı ve {accounts} bağlı takvim hesabı var.",
+        "offConfirm": "Kapat",
         "signedOn": "{who}, {date} tarihinde açtı ve KVKK onayını verdi.",
         "signedOff": "{who}, {date} tarihinde kapattı.",
         "legal": "Hukuki dayanak: {basis}",
@@ -4425,7 +4430,9 @@
         "exams_without_room": "Salonu olmayan sınavlar",
         "exams_without_date": "Tarihi olmayan sınavlar",
         "pool_empty": "Havuz boş",
-        "load_imbalance": "Adil payın üstünde yük"
+        "load_imbalance": "Adil payın üstünde yük",
+        "pool_match": "Eğitmen listesinde bulunamayan kişiler",
+        "other": "Diğer bulgu"
       }
     },
     "posts": {
@@ -4932,7 +4939,7 @@
   "privacy": {
     "calendarConsent": {
       "title": "Takvim eşitleme için rızanız gerekiyor",
-      "body": "Özel takvim bağlantısı ya da Google / Microsoft bağlantısı, rezervasyonlarınızı (başlık, derslik, tarih ve saat) seçtiğiniz takvim uygulamasıyla paylaşır. Bunun hukuki dayanağı açık rızanızdır (KVKK).",
+      "body": "Özel takvim bağlantısı ya da Google / Microsoft bağlantısı, rezervasyonlarınızı (rezervasyonun notu, derslik, bölüm, tarih ve saat) seçtiğiniz takvim uygulamasıyla paylaşır. Bunun hukuki dayanağı açık rızanızdır (KVKK).",
       "withdraw": "Rızanızı istediğiniz zaman geri alabilirsiniz; bağlantılarınız o an çalışmaz olur ve bağlı takvimlerin bağlantısı kesilir.",
       "grant": "Rıza ver ve devam et",
       "cancel": "Şimdi değil"
@@ -6489,12 +6496,13 @@
         "department": "Bölüm adı",
         "co_instructors": "Diğer öğretim elemanlarının adları",
         "link": "SmartSched bağlantısı",
-        "booking_title": "Rezervasyon başlığı",
+        "booking_title": "Rezervasyonun notu (etkinliğin başlığı ve açıklaması)",
         "duty": "Ders kodu, sınav saati ve derslik"
       },
       "never": "Öğrenci bilgisi, not ve diğer öğretim elemanlarının adları gönderilmez.",
       "neverWithCo": "Öğrenci bilgisi ve notlar gönderilmez.",
       "neverDuties": "Öğrenci bilgisi, not ve diğer gözetmenlerin adları gönderilmez.",
+      "noteSent": "Takvimde görünmesini istemediğiniz bir bilgi varsa onu rezervasyonun notuna yazmayın.",
       "sample": "Örnek etkinlik",
       "sampleNone": "Bu dönemde henüz yaklaşan etkinlik yok; yayımlandıklarında eklenir.",
       "section": "Şube",
@@ -6592,7 +6600,7 @@
       },
       "rulePermissionHint": "Bu yetki Yönetim › Roller ve izinler'den verilir.",
       "fields": "Gönderilen bilgiler",
-      "fieldsHint": "Ders kodu, şube, derslik, gün ve saat her zaman gönderilir. Öğrenci bilgisi ve notlar hiçbir zaman gönderilmez.",
+      "fieldsHint": "Ders etkinliklerinde ders kodu, şube, derslik, gün ve saat her zaman yer alır. Ders ve sınav görevi etkinliklerinde öğrenci bilgisi ve not yer almaz. Rezervasyon etkinliklerinde rezervasyonun notu başlıkta ve açıklamada yer alır.",
       "field": {
         "title": "Ders adı",
         "department": "Bölüm adı",

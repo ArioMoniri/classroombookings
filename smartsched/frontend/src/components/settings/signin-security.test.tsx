@@ -81,6 +81,23 @@ describe("SigninSecuritySettings", () => {
     expect(toasts.success).toHaveBeenCalledWith("Giriş güvenliği kaydedildi.");
   });
 
+  it("#245: after a save, with and without the confirm, the focus is on the card's title, never on <body>", async () => {
+    wrap(<SigninSecuritySettings />);
+    fireEvent.click(await screen.findByTestId("policy-passwordless"));
+    const save = screen.getByTestId("policy-save");
+    save.focus();
+    fireEvent.click(save);
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId("policy-title")).toHaveFocus());
+    expect(screen.getByTestId("policy-title")).toHaveAccessibleName("Giriş güvenliği");
+    fireEvent.click(screen.getByTestId("policy-required"));
+    screen.getByTestId("policy-save").focus();
+    fireEvent.click(screen.getByTestId("policy-save"));
+    fireEvent.click(await screen.findByTestId("policy-confirm-save"));
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    await waitFor(() => expect(screen.getByTestId("policy-title")).toHaveFocus());
+  });
+
   it("Kapalı confirms with 'askıya alınacak (silinmez)'; 'İsteğe bağlı kalsın' keeps optional and saves nothing", async () => {
     wrap(<SigninSecuritySettings />);
     fireEvent.click(await screen.findByTestId("policy-off"));

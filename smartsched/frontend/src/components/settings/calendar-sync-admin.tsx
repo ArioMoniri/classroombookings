@@ -10,6 +10,7 @@
  *   `integrations.calendar_sync` audit row; the record stays visible (E-8). Turning it off needs no
  *   acknowledgement and writes a new record (`enabled: false`); token feeds answer 404 from then on.
  * - The legal basis the backend stores (an English constant) reads in the user's language.
+ * - Turning it off asks first and says what happens to the links people already have (#244).
  * The outgoing webhooks switch lives in WebhooksAdmin, with the endpoints it governs.
  * CAL-09 (2026-10-17): the calendar-export settings block (components/calendar-export/admin-settings.tsx) sits under
  * the sign-off; it renders only the settings the backend answers with. Export and props unchanged (W3-HUB embeds it).
@@ -26,6 +27,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { ResponsiveDialog } from "@/components/approvals/responsive-dialog";
 import { ExportScopeSettings } from "@/components/calendar-export/admin-settings";
+import { ConfirmDialog } from "@/components/admin/kit";
+import { useExportAdminSettings } from "@/lib/api/calendar-export";
 import { useIntegrationSettings, useSaveIntegrationSettings, type CalendarSignoff } from "@/lib/api/approval-first";
 import { errorText, wave1Error } from "@/lib/api/wave1";
 import { useI18n } from "@/lib/i18n/provider";
@@ -51,11 +54,26 @@ export function SignoffRecord({ signoff }: { signoff: CalendarSignoff }) {
   );
 }
 
+/** What switching the sync off does to the links people already have (#244); the integrations page asks with it too. */
+export function CalendarOffText() {
+  const { t } = useI18n();
+  const st = useExportAdminSettings().data?.status;
+  const sum = (m: Record<string, number>) => Object.values(m).reduce((a, b) => a + b, 0);
+  return (
+    <span className="grid gap-2" data-testid="calendar-off-text">
+      <span>{t("notifications.admin.calendar.offBody")}</span>
+      <span>{t("notifications.admin.calendar.offKept")}</span>
+      {st ? <span>{t("notifications.admin.calendar.offCount", { links: sum(st.links), accounts: sum(st.connections) })}</span> : null}
+    </span>
+  );
+}
+
 export function CalendarSyncAdmin() {
   const { t, locale } = useI18n();
   const q = useIntegrationSettings();
   const save = useSaveIntegrationSettings();
   const [asking, setAsking] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [ack, setAck] = useState(false);
   const ackId = useId();
   const ackRef = useRef<HTMLInputElement>(null);
@@ -68,8 +86,19 @@ export function CalendarSyncAdmin() {
       setAsking(true);
       return;
     }
-    save.mutate({ calendar_sync_enabled: false }, { onSuccess: () => toast.success(t("notifications.admin.calendar.savedOff")), onError: fail });
+    setLeaving(true); // #244: every link people have stops at once, so say so and ask
   };
+  const switchOff = () =>
+    save.mutate(
+      { calendar_sync_enabled: false },
+      {
+        onSuccess: () => {
+          setLeaving(false);
+          toast.success(t("notifications.admin.calendar.savedOff"));
+        },
+        onError: fail,
+      },
+    );
   const confirm = () => {
     if (!ack) return;
     save.mutate(
@@ -129,6 +158,17 @@ export function CalendarSyncAdmin() {
         {/* CAL-09: scopes, who may export a department, the field allow-list, the horizon and the status counts */}
         <ExportScopeSettings />
       </CardContent>
+
+      <ConfirmDialog
+        open={leaving}
+        onOpenChange={(o) => !save.isPending && setLeaving(o)}
+        title={t("notifications.admin.calendar.offTitle")}
+        description={<CalendarOffText />}
+        confirmLabel={t("notifications.admin.calendar.offConfirm")}
+        destructive
+        busy={save.isPending}
+        onConfirm={switchOff}
+      />
 
       <ResponsiveDialog
         open={asking}
