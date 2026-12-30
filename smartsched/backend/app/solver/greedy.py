@@ -225,15 +225,29 @@ def _pick_rooms(
             (r for r in allowed if free[r] > 0),
             key=lambda r: (0 if prev and r in prev.room_ids else 1, prefs.get(r, len(prefs)), -free[r], r),
         )
-        chosen: list[int] = []
-        total = 0
-        for r in order:
-            if len(chosen) >= e.max_rooms or total >= e.size:
-                break
-            chosen.append(r)
-            total += free[r]
-        if total < e.size or len(chosen) < max(1, e.min_rooms):
+
+        def first_that_seat(rooms: list[int]) -> list[int] | None:
+            chosen: list[int] = []
+            total = 0
+            for r in rooms:
+                if len(chosen) >= e.max_rooms or total >= e.size:
+                    break
+                chosen.append(r)
+                total += free[r]
+            return None if total < e.size or len(chosen) < max(1, e.min_rooms) else chosen
+
+        chosen = first_that_seat(order)
+        if chosen is None:
             return None
+        asked = bool(prefs or (prev and prev.room_ids))
+        used = {rooms_by_id[r].building for r in chosen}
+        if len(used) > 1 and not asked and base_weight(weights or {}, "split_rooms_near") > 0:
+            # split_rooms_near: the same number of rooms inside one building, when there is such a set
+            for building in sorted({rooms_by_id[r].building for r in order}):
+                inside = first_that_seat([r for r in order if rooms_by_id[r].building == building])
+                if inside is not None and len(inside) <= len(chosen):
+                    chosen = inside
+                    break
         return chosen, _fill(e.size, [(r, free[r]) for r in chosen])
     free_rooms = [rooms_by_id[r] for r in allowed if occ.room_free(r, t, e.weeks)]
     if locked:
