@@ -127,10 +127,10 @@ export function AuditView() {
         )}
       </Field>
       <Field label={t("wave1.find.from")} htmlFor="au-from" error={badDate("from")}>
-        <DateField key={`from-${round}`} id="au-from" value={draft.from} onChange={(v) => set("from", v)} onRefused={(why) => refuseDate("from", why)} aria-describedby={badDates.from ? "au-from-error" : undefined} />
+        <DateField key={`from-${round}`} id="au-from" value={draft.from} onChange={(v) => set("from", v)} onRefused={(why) => refuseDate("from", why)} showRefusal={false} aria-describedby={badDates.from ? "au-from-error" : undefined} />
       </Field>
       <Field label={t("wave1.find.to")} htmlFor="au-to" error={badDate("to")}>
-        <DateField key={`to-${round}`} id="au-to" value={draft.to} min={draft.from || undefined} onChange={(v) => set("to", v)} onRefused={(why) => refuseDate("to", why)} aria-describedby={badDates.to ? "au-to-error" : undefined} />
+        <DateField key={`to-${round}`} id="au-to" value={draft.to} min={draft.from || undefined} onChange={(v) => set("to", v)} onRefused={(why) => refuseDate("to", why)} showRefusal={false} aria-describedby={badDates.to ? "au-to-error" : undefined} />
       </Field>
       <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-6">
         <Button type="submit" data-testid="audit-apply">
