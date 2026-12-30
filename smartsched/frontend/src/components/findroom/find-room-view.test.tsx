@@ -64,7 +64,7 @@ const row = (code: string, name: string, room_id: number, capacity: number, stat
 });
 const ok = (results: unknown[], extra: Record<string, unknown> = {}) => ({
   term_id: 4, slots: [{ date: "2027-02-04", start_period: 7, end_period: 8 }], closed_dates: [], results, alternatives: [],
-  summary: { rooms: results.length, free: results.filter((r) => (r as { status: string }).status === "free").length, dates: 1, open_dates: 1, text_tr: `${results.length} boş oda · 1/1 tarih açık`, text_en: "x" }, ...extra,
+  summary: { rooms: results.length, free: results.filter((r) => (r as { status: string }).status === "free").length, dates: 1, open_dates: 1, text_tr: `${results.length} boş derslik · 1/1 tarih açık`, text_en: "x" }, ...extra,
 });
 
 function mount(locale: "tr" | "en" = "tr") {
@@ -176,7 +176,7 @@ describe("#33 the term of a dated search", () => {
     const body = api.search.mock.calls[0]![0] as Record<string, unknown>;
     expect(body.date).toBe("2027-02-04");
     expect("term_id" in body).toBe(false);
-    expect(await screen.findByTestId("fr-summary")).toHaveTextContent("boş oda");
+    expect(await screen.findByTestId("fr-summary")).toHaveTextContent("boş derslik");
   });
 
   it("a 409 calendar marks the date field with the server's sentence (no toast, sentence case)", async () => {

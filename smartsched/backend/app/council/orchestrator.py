@@ -203,6 +203,13 @@ async def make_ctx(job: CouncilJob) -> Ctx:
             else:
                 try:
                     client = await get_client(s, model=model)
+                    gateway = getattr(client, "gateway", None)
+                    if gateway is not None and not gateway.may_send("intake", client.provider):
+                        client = None
+                        note = (
+                            "the AI provider's KVKK transfer record is incomplete (AI > Providers); "
+                            "deterministic path only"
+                        )
                     vision = await ai_allowed(s, "vision")
                 except AIConfigError:
                     note = "no Anthropic API key configured: deterministic path only (heuristic mapping + importers)"

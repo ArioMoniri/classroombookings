@@ -50,7 +50,7 @@ async function token(identifier: string, password: string): Promise<string> {
 }
 async function newRoom(tag: string): Promise<{ id: number; name: string }> {
   const no = 100 + ((Date.now() + tag.length * 7) % 900);
-  const room = await api<{ id: number; display_name: string }>("POST", "/rooms", { code: `LB2 ${tag}${no}`, display_name: `LB2 ${tag}${no}`, capacity: 60 });
+  const room = await api<{ id: number; display_name: string }>("POST", "/rooms", { create_building: true, code: `LB2 ${tag}${no}`, display_name: `LB2 ${tag}${no}`, capacity: 60 });
   await api("PUT", `/room-admin/rooms/${room.id}`, { room_group_id: ctx.groupId, is_bookable: true });
   return { id: room.id, name: room.display_name };
 }

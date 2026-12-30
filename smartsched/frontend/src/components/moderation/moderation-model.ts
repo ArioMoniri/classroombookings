@@ -72,7 +72,7 @@ export function placeText(p: Pick<Place, "day" | "start_period" | "end_period" |
   if (!p) return "—";
   const day = dayName(p.day, locale, "short");
   const span = `P${p.start_period}${p.end_period !== p.start_period ? `–P${p.end_period}` : ""}`;
-  const rooms = p.rooms.length ? p.rooms.join(" + ") : locale === "tr" ? "oda yok" : "no room";
+  const rooms = p.rooms.length ? p.rooms.join(" + ") : locale === "tr" ? "derslik yok" : "no room";
   return `${day} ${span} ${p.time ?? periodRangeLabel(p.start_period, p.end_period)} · ${rooms}`;
 }
 
@@ -80,7 +80,7 @@ export function requestedText(m: Pick<Matching, "requested" | "definitive">, loc
   const r = m.requested;
   const days = r.day ? [r.day] : r.days;
   const when = days.length && r.start_period !== null ? `${days.map((d) => dayName(d, locale, "short")).join("/")} P${r.start_period}${r.end_period !== null && r.end_period !== r.start_period ? `–P${r.end_period}` : ""}` : locale === "tr" ? "saat yok" : "no time";
-  const where = r.rooms.length ? r.rooms.join(" / ") : r.room_text ?? (r.building ? `${r.building} ${locale === "tr" ? "blok" : "block"}` : r.tags.length ? r.tags.join(", ") : locale === "tr" ? "oda fark etmez" : "any room");
+  const where = r.rooms.length ? r.rooms.join(" / ") : r.room_text ?? (r.building ? `${r.building} ${locale === "tr" ? "blok" : "block"}` : r.tags.length ? r.tags.join(", ") : locale === "tr" ? "derslik fark etmez" : "any room");
   return `${when} · ${where}`;
 }
 

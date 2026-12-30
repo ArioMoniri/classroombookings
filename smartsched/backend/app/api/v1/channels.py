@@ -3,7 +3,8 @@
 Administrator (``setup.settings``)::
 
     GET    /channels/admin                                   every channel: switch, configured, missing, sign-off
-    PUT    /channels/admin/{kind}                            switch / credentials / options / content mode / sign-off
+    PUT    /channels/admin/{kind}                            switch / credentials / options / content mode / sign-off /
+                                                             transfer register entry
     POST   /channels/admin/webpush/vapid                     generate the VAPID key pair (once; rotate=true renews)
     POST   /channels/admin/telegram/setup                    getMe + setWebhook (webhook mode) / deleteWebhook (poll)
     GET    /channels/admin/departments                       department -> Teams / Slack targets (host only)
@@ -44,6 +45,7 @@ from app.schemas.channels import ChannelConfigIn, CodeIn, DepartmentTargetIn, Ph
 from app.services import audit
 from app.services.channels import bridge, config, links, outbox, targets, transport
 from app.services.channels.config import ConfigError
+from app.services.transfer_register import MECHANISMS
 
 router = APIRouter(tags=["channels"])
 SettingsAdmin = Annotated[User, Depends(require_permission("setup.settings"))]
@@ -65,6 +67,7 @@ async def admin_list(db: DB, _: SettingsAdmin) -> dict[str, Any]:
     base, _src = await public_base(db)
     return {
         "channels": [config.public(await config.load(db, k)) for k in config.KINDS],
+        "kvkk_mechanisms": list(MECHANISMS),
         "public_url": base,
         "telegram_webhook_url": f"{base}/api/v1/channels/telegram/webhook" if base else None,
     }

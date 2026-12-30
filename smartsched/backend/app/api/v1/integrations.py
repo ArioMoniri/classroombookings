@@ -445,6 +445,7 @@ CHANNEL_SUMMARY: dict[str, tuple[str, str]] = {
 MISSING_TR = {
     "enabled": "kanal kapalı",
     "kvkk_signoff": "KVKK onayı yok",
+    "transfer": "KVKK aktarım kaydı tamamlanmadı",
     "risk_ack": "risk onayı yok",
     "bridge_session": "köprü oturumu açık değil",
     "department_targets": "bölüm kanalı eşlenmedi",
@@ -452,6 +453,7 @@ MISSING_TR = {
 MISSING_EN = {
     "enabled": "the channel is off",
     "kvkk_signoff": "no KVKK sign-off",
+    "transfer": "the KVKK transfer record is incomplete",
     "risk_ack": "no risk acknowledgement",
     "bridge_session": "the bridge session is not open",
     "department_targets": "no department channel mapped",

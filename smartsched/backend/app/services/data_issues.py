@@ -262,7 +262,7 @@ GROUPS: tuple[GroupSpec, ...] = (
         "Havuz dışı - Outside pool",
         "Derslik havuzu dışındaki derslikler",
         "Rooms outside the pool",
-        "Derslik kapasitesi bilinmiyor / rezerve edilemez; oda listesine kapasiteyle ekleyin.",
+        "Derslik kapasitesi bilinmiyor / rezerve edilemez; derslik listesine kapasiteyle ekleyin.",
         "The room has no known capacity / is not bookable; add it with a capacity to the room master.",
     ),
     GroupSpec(
@@ -277,10 +277,10 @@ GROUPS: tuple[GroupSpec, ...] = (
     GroupSpec(
         "peak_pressure",
         "Yoğun saat - Peak pressure",
-        "Yoğun saatlerde uygun oda sıkışıklığı",
+        "Yoğun saatlerde uygun derslik sıkışıklığı",
         "Peak cells short of suitable rooms",
-        "Sabit saatli talepler bu saatte uygun odaların çoğunu istiyor; esnek saatli bir dersi kaydırın ya da "
-        "oda açın.",
+        "Sabit saatli talepler bu saatte uygun dersliklerin çoğunu istiyor; esnek saatli bir dersi kaydırın ya da "
+        "derslik açın.",
         "Fixed-time requests alone need most suitable rooms at this time; move a flexible class or free a room.",
     ),
     GroupSpec(
@@ -297,8 +297,8 @@ GROUPS: tuple[GroupSpec, ...] = (
         "Sınav çakışması - Exam overlap",
         "Sınavla çakışan dersler",
         "Classes that meet an exam's room",
-        "Yayımlanmış bir sınav bu dersin odasını aynı gün ve saatte kullanıyor; dersi başka odaya alın ya da sınav "
-        "tarihini değiştirin.",
+        "Yayımlanmış bir sınav bu dersin dersliğini aynı gün ve saatte kullanıyor; dersi başka dersliğe alın ya da "
+        "sınav tarihini değiştirin.",
         "A published exam uses this class's room on the same day and time; move the class or the exam date.",
     ),
     # classes that lose a date to a dated holiday inside a lecture week (roadmap: partial-week holidays)

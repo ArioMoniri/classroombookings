@@ -885,6 +885,9 @@
     },
     "check": {
       "scopeDraft": "Applied to this draft only; the term's data is unchanged.",
+      "everyone": "For everyone too",
+      "everyoneAsk": "The term's data changes for {n, plural, one {# class} other {# classes}}; every draft sees it.",
+      "everyoneDo": "Write to the term's data",
       "scopeTerm": "Saved to the term's data (every draft sees it).",
       "fixStale": "The draft changed meanwhile, so the list was checked again. Pick the fix again if it is still needed.",
       "applying": "Applying…",
@@ -942,8 +945,7 @@
       "generateAnyway": "Generate anyway"
     },
     "estimate": {
-      "none": "not enough earlier runs of this size",
-      "under": "under a minute",
+      "under": "under a minute", "none": "not enough earlier runs of this size",
       "aboutOne": "about a minute",
       "about": "about {n} minutes",
       "atMost": "(at most {n})"
@@ -1023,6 +1025,7 @@
       "must": "Must",
       "try": "Try to",
       "weeks": "Weeks",
+      "examPill": "{n, plural, one {# exam} other {# exams}} ({r, plural, one {# request} other {# requests}})",
       "pill": "{n, plural, one {# class} other {# classes}}",
       "shortcut": "Ctrl/⌘ + Enter",
       "h": {
@@ -1782,6 +1785,7 @@
       "fromBuildingsAsk": "Create one group per building?",
       "fromBuildingsBody": "Rooms without a group go into their building's group: {list}. Rooms that already have a group stay where they are.",
       "fromBuildingsNothing": "No room with a building is missing a group; nothing would change.",
+      "createBoth": "Add the block and the room",
       "fromBuildingsYes": "Create the groups",
       "fromBuildingsDone": "{n} group(s) created or filled",
       "newGroup": "New group",
@@ -2852,9 +2856,6 @@
     "forceGeneral": "Read every file with the council (skip the fast path for known formats)",
     "start": "Analyse {count} file(s)",
     "progress": "Council progress",
-    "pending": "waiting",
-    "tokens": "{count} tokens",
-    "crossFiles": "Across all files",
     "aiLlm": "AI council",
     "aiHeuristic": "Deterministic (no AI)",
     "review": "Review",
@@ -3518,6 +3519,7 @@
   },
   "notifications": {
     "prefs": {
+      "digest": "Digest", "digestHint": "Your bookings and the notices you have not read in one message at 08:00, in the app and by e-mail. The weekly one comes on Mondays.", "digestOff": "Off", "digestDaily": "Every day", "digestWeekly": "Once a week",
       "quiet": "Quiet hours", "quietHint": "During these hours no e-mail and no message to your linked channels is sent; they follow when the hours end. In-app notifications show at once. Urgent messages (system alerts, booking reminders, security notices) do not wait.", "quietOn": "Use quiet hours", "quietStart": "From", "quietEnd": "To",
       "title": "Notifications",
       "lead": "Choose which events reach you on which channel. Every change is saved at once.",
@@ -3693,6 +3695,7 @@
       "missing": {
         "enabled": "switched off",
         "kvkk_signoff": "KVKK sign-off",
+        "transfer": "KVKK transfer record",
         "risk_ack": "risk acknowledgement",
         "bridge_session": "bridge session (scan the QR)",
         "department_targets": "a department channel",
@@ -3772,6 +3775,7 @@
       "targetAdd": "Add",
       "targetDelete": "Remove department channel",
       "kvkkTitle": "KVKK sign-off",
+      "transferLead": "Even a message with only a link gives this provider the phone number or account address. The channel sends nothing until the record is complete. You fill it in from your agreement with the provider.",
       "kvkkLead": "The channel sends nothing until the KVKK officer's sign-off is recorded. Withdrawing it stops sending at once.",
       "kvkkBasisLabel": "Legal basis",
       "kvkkBasisHint": "For example the standard contract notified to the Board, with its date.",
@@ -5596,7 +5600,7 @@
       "applied": "Applied; the list is refreshed.", "failed": "Could not be applied.",
       "state": {"ok": "ok", "fail": "missing", "warn": "warning", "info": "note"},
       "who": {"admin": "An administrator fixes this.", "kvkk": "The institution's KVKK decision; not changed from this screen.", "server": "Needs a server update.", "person": "The person switches it on."},
-      "gate": {"key": "API key", "provider": "Provider on", "routes": "Features routed to a model", "helper_enabled": "Helper on", "helper_mode": "Helper in AI mode", "turn": "Turn loop", "kvkk_personal": "Personal-data consent (KVKK)", "budget": "Monthly budget", "intake": "File intake"},
+      "gate": {"transfer": "KVKK transfer record", "key": "API key", "provider": "Provider on", "routes": "Features routed to a model", "helper_enabled": "Helper on", "helper_mode": "Helper in AI mode", "turn": "Turn loop", "kvkk_personal": "Personal-data consent (KVKK)", "budget": "Monthly budget", "intake": "File intake"},
       "action": {"route_helper": "Route the helper", "helper_enable": "Switch the helper on", "helper_ai_mode": "Put it in AI mode", "enable_provider": "Switch the provider on"}
     },
     "nav": "AI",
@@ -5698,15 +5702,21 @@
     },
     "transfer": {
       "title": "KVKK transfer record",
-      "lead": "Requests that can carry personal data (chat, rule text, files) go to this provider only with a recorded transfer basis. Not needed for local servers.",
-      "ok": "Recorded",
-      "missing": "Not recorded",
+      "lead": "Requests that can carry personal data (chat, rule text, files) go to this provider only with a complete record. You fill it in from your agreement with the provider. Not needed for local servers.",
+      "ok": "Complete",
+      "missing": "Incomplete",
       "mechanism": "Transfer basis (KVKK Art. 9)",
       "region": "Processing region",
       "retention": "Retention at the provider",
       "contract_date": "Standard contract date",
       "notification_date": "Notification date to the Board",
       "note": "Note",
+      "missingList": "Missing: {list}",
+      "zdr": "Zero data retention (ZDR)",
+      "zdrNone": "Not answered",
+      "zdrYes": "Yes, in the agreement",
+      "zdrNo": "No",
+      "short": {"kvkk_mechanism": "transfer basis", "region": "region", "zdr": "zero data retention", "retention": "retention period", "contract_date": "contract date", "notification_date": "date the Board was notified"},
       "mech": {
         "none": "Not chosen",
         "adequacy": "Adequacy decision",
@@ -5738,7 +5748,8 @@
         "modelNotSynced": "This model was not synced from the provider.",
         "fallbackSame": "The fallback is the same as the main model.",
         "fallbackIncomplete": "Choose both a provider and a model for the fallback.",
-        "transferMissing": "This provider has no KVKK transfer record: requests with personal data are refused."
+        "transferMissing": "This provider's KVKK transfer record is incomplete: requests that may carry personal data are refused.",
+        "fallbackTransferMissing": "The fallback provider's KVKK transfer record is incomplete: the fallback is not used."
       },
       "source": {
         "feature": "Now: {provider} · {model} (set for this feature)",
@@ -7555,7 +7566,6 @@
     },
     "gaps": {
       "title": "Known gaps",
-      "dayView": "In the timetable's day timeline you cannot move between classes with the keyboard. The same classes open with the keyboard in the week view and on the All classes page.",
       "files": "Exported Excel, PDF and calendar files have not been checked for accessibility.",
       "screenReader": "The whole interface has not been tested with screen readers; your reports help us find problems."
     },

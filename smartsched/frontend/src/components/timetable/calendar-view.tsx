@@ -49,7 +49,7 @@ import { BAND_H, MINUTE_PX_STEPS, ROOM_COL, ROOM_HEADER_H, STRIP_SLOT_STEPS, cla
 import { computeHeat, weeklyMean, type HeatMetric } from "./model/heat";
 import { blocksOf, bookingsOf, eventsOf, roomCap, roomSeats, termLongBlocks, type CalEvent, type CalendarModel } from "./model/index-model";
 import { useUndoStore } from "./model/undo-store";
-import { useActiveTerm } from "@/components/shell/term-switcher";
+import { useActiveTerm, useFollowRunTerm } from "@/components/shell/term-switcher";
 import { useUiStore } from "@/stores/ui";
 import { useRememberedWeek, useWorkspaceUser } from "@/components/shell/workspace";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -152,11 +152,14 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   // switching the term in the shell drops a run of the previous term (and its week / selection)
   const shellTermId = useActiveTerm().term?.id ?? null;
   const [seenTerm, setSeenTerm] = useState(shellTermId);
+  const data = useCalendarData(fixedRun ?? vs.run);
+  const followsLink = !embedded && !fixedRun && vs.run !== null && data.run?.id === vs.run;
+  useFollowRunTerm(followsLink ? vs.run : null, data.run?.term_id);
   if (shellTermId !== seenTerm) {
     setSeenTerm(shellTermId);
-    if (seenTerm !== null && !embedded && !fixedRun) setVs((s) => ({ ...s, run: null, week: null, day: 0, sel: null, compare: null }));
+    // unless the shell just followed the linked run (M-31)
+    if (seenTerm !== null && !embedded && !fixedRun && !(followsLink && data.run?.term_id === shellTermId)) setVs((s) => ({ ...s, run: null, week: null, day: 0, sel: null, compare: null }));
   }
-  const data = useCalendarData(fixedRun ?? vs.run);
   const model = data.model;
   const runId = data.runId;
   const setUndoRun = useUndoStore((s) => s.setRun);
@@ -830,7 +833,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       const cur = todayPos?.day === day ? (periodAtMinute(now.minutes) ?? 0) : 0;
       const busyNow = new Set(evs.filter((e) => e.sp <= cur && cur <= e.ep).map((e) => e.room));
       const list = filters.freeNow ? [...rooms].sort((a, b) => Number(busyNow.has(a.id)) - Number(busyNow.has(b.id))) : rooms;
-      return <DayTimeline model={model} rooms={list} day={day} mask={mask} pxPerMin={MINUTE_PX_STEPS[vs.zoom - 1]} events={evs} blocks={blocksOf(model, week, day).filter((b) => roomSet.has(b.room))} bookings={bookingsOf(model, week, day).filter((b) => roomSet.has(b.room))} nowMin={now.minutes} isToday={isTodayWeek && todayPos?.day === day} selection={selection} readOnly={readOnly} onSelect={onSelect} onOpen={onOpen} onMove={onMove} onCreate={onCreate} onAnnounce={setAnnounce} ariaFor={ariaFor} label={t("calendar.timelineLabel", { day: dayName(day, locale) })} />;
+      return <DayTimeline model={model} rooms={list} day={day} mask={mask} pxPerMin={MINUTE_PX_STEPS[vs.zoom - 1]} events={evs} blocks={blocksOf(model, week, day).filter((b) => roomSet.has(b.room))} bookings={bookingsOf(model, week, day).filter((b) => roomSet.has(b.room))} nowMin={now.minutes} isToday={isTodayWeek && todayPos?.day === day} selection={selection} readOnly={readOnly} onSelect={onSelect} onOpen={onOpen} onMove={onMove} onCreate={onCreate} onMenu={openMenu} onAnnounce={setAnnounce} ariaFor={ariaFor} label={t("calendar.timelineLabel", { day: dayName(day, locale) })} />;
     }
     if (vs.lens === "month") return <MonthHeat model={model} heat={heat} metric={metric} onMetric={setMetric} unplacedByDay={unplacedByDay} todayIso={now.iso} onPick={(w, d) => update({ lens: "board", board: "day", week: w, day: d })} compareOn={!!compare} month={monthValue} onMonth={setMonth} />;
     if (vs.lens === "term") return <TermHeat model={model} heat={heat} metric={metric} onMetric={setMetric} unplacedByDay={unplacedByDay} todayIso={now.iso} onPick={(w, d) => update({ lens: "board", board: "day", week: w, day: d })} compareOn={!!compare} brush={brush} onBrush={setBrush} currentWeek={week} />;

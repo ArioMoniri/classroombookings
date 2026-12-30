@@ -70,7 +70,7 @@
     "enabled": false,
     "kind": "room_preference",
     "kind_label": {
-     "tr": "Oda tercihi",
+     "tr": "Derslik tercihi",
      "en": "Room preference"
     },
     "submission": "22c0ae4e7605",
@@ -103,7 +103,7 @@
     },
     "rank": "below_department",
     "text": {
-     "tr": "PTL 102 §1: oda tercihi C 301",
+     "tr": "PTL 102 §1: derslik tercihi C 301",
      "en": "PTL 102 §1: room preference C 301"
     },
     "note": "Deney düzeneği C blokta",

@@ -126,7 +126,7 @@ KINDS: dict[str, KindSpec] = {
         ),
         _K(
             "room_owner_booking",
-            "Sorumlu olunan odaya rezervasyon",
+            "Sorumlu olunan dersliğe rezervasyon",
             "Booking in a room you look after",
             "Derslik sorumlusu",
             "The room owner",
@@ -215,6 +215,15 @@ KINDS: dict[str, KindSpec] = {
             "The booking's owner",
             placeholders=("name", "when", "what"),
             path="/bookings/mine",
+        ),
+        _K(
+            "notification_digest",
+            "Günlük ya da haftalık özet",
+            "Daily or weekly digest",
+            "Özeti açan kişi",
+            "The person who switched the digest on",
+            placeholders=("bookings", "unread", "items"),
+            path="/my-bookings",
         ),
         _K(
             "waitlist_offer",
@@ -483,6 +492,7 @@ _DESIGN: dict[str, dict[str, object]] = {
     "booking_cancelled": {"enums": ("cause",)},
     "booking_reminder": {"enums": ("when",), "placeholders": ("name", "room", "date", "period", "start")},
     "waitlist_offer": {"enums": ("action",)},
+    "notification_digest": {"enums": ("every",)},
     # RF-11: ``by=self`` when the owner made the series; ``to=approver`` for the approver who approved it
     "series_created": {"enums": ("by",), "placeholders": ("who", "room", "pattern", "count", "series_id", "items")},
     "series_changed": {"enums": ("to",), "placeholders": ("who", "room", "series_id", "change", "items")},

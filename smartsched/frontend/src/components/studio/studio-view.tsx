@@ -27,6 +27,7 @@ import { GenerateButton, GenerateStep } from "./generate-step";
 import { PresetMenu } from "./presets";
 import { RulesStep } from "./rules-step";
 import { ScopeStep } from "./scope-step";
+import { FixForEveryone } from "./fix-for-everyone";
 import { StudioProvider, useStudio, useStudioStore } from "./studio-context";
 import { SummaryPanel } from "./summary-panel";
 import type { BuilderPrefill } from "./template-gallery";
@@ -322,6 +323,7 @@ function StudioShell({ onKind, onTerm }: { onKind: (k: StudioKind) => void; onTe
 
   return (
     <div className="mx-auto w-full max-w-[1600px] pb-24 xl:pb-0" data-testid="generate">
+      <FixForEveryone />
       <PageHeader title={t("studio.title")} subtitle={t("studio.subtitle")} actions={<SaveStatus />} />
 
       <div className="mb-3 space-y-2">
@@ -479,11 +481,11 @@ function StudioShell({ onKind, onTerm }: { onKind: (k: StudioKind) => void; onTe
 
 function SummaryPill() {
   const { t } = useI18n();
-  const { summary } = useStudio();
+  const { summary, summaryData, kind } = useStudio();
   const word = summary.readiness === "ready" ? `${t("studio.check.ready")} ✓` : summary.readiness === "blocked" ? t("studio.check.blocked") : summary.readiness === "needs_look" ? t("studio.check.needsLook") : summary.readiness === "checking" ? t("studio.check.checking") : "";
   return (
     <>
-      {t("studio.summary.pill", { n: summary.classesIn })}
+      {kind === "EXAM" && summaryData ? t("studio.summary.examPill", { n: summaryData.counts.events, r: summary.classesIn }) : t("studio.summary.pill", { n: summary.classesIn })}
       {word ? ` · ${word}` : ""}
     </>
   );

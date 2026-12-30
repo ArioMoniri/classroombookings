@@ -38,6 +38,8 @@ export const Term = z.object({
   end_date: z.string(),
   week_count: z.number(),
   is_active: z.boolean(),
+  /** the term this person last planned (their newest Studio draft or run), known to the server */
+  is_last_worked: z.boolean().optional(),
 });
 export type Term = z.infer<typeof Term>;
 

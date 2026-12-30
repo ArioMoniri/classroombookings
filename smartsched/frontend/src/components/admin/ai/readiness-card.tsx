@@ -28,7 +28,7 @@ const ICON = {
   info: { Icon: Info, cls: "text-label-3" },
 } as const;
 
-const KNOWN = new Set(["key", "provider", "routes", "helper_enabled", "helper_mode", "turn", "kvkk_personal", "budget", "intake"]);
+const KNOWN = new Set(["key", "provider", "transfer", "routes", "helper_enabled", "helper_mode", "turn", "kvkk_personal", "budget", "intake"]);
 const WHO = new Set(["admin", "kvkk", "server", "person"]);
 
 /** The tab of /admin/ai a link points at, so the card switches tabs in place instead of reloading the page. */

@@ -268,7 +268,7 @@ async def test_notice_destination_names_what_is_configured(client):
     r = await client.get(url + "chat", headers=ht)
     assert r.status_code == 200 and r.json() == {"feature": "chat", "primary": None, "fallback": None}
     async with get_session_factory()() as s:
-        await store_key(s)
+        await store_key(s, transfer=False)
     d = (await client.get(url + "chat", headers=ht)).json()
     assert d["primary"]["provider"] == "anthropic" and d["primary"]["region"] is None  # nothing recorded: no guess
     async with get_session_factory()() as s:

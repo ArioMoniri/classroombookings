@@ -127,7 +127,7 @@ test.beforeAll(async () => {
 
   // our own room in the A group: no timetable, so it is free all week, and the approval rule touches nothing else
   const no = 100 + (Date.now() % 900);
-  const made = await api<{ id: number; code: string; display_name: string }>("POST", "/rooms", { code: `W ${no}`, display_name: `E2E Onay Salonu ${STAMP}`, capacity: 120 });
+  const made = await api<{ id: number; code: string; display_name: string }>("POST", "/rooms", { create_building: true, code: `W ${no}`, display_name: `E2E Onay Salonu ${STAMP}`, capacity: 120 });
   await api("PUT", `/room-admin/rooms/${made.id}`, { room_group_id: ctx.groupA, is_bookable: true });
   ctx.room = { id: made.id, code: made.code, name: made.display_name };
 

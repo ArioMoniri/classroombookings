@@ -10,7 +10,7 @@ import { useI18n } from "@/lib/i18n/provider";
 
 const WORKS = ["keyboard", "screenReader", "contrast", "motion", "touch", "charts", "language"] as const;
 export const DRAGS = ["move", "resize", "create", "select", "weeks", "span", "paint", "sort", "columns", "swipe", "sheet", "file", "voice", "slider"] as const;
-const GAPS = ["dayView", "files", "screenReader"] as const;
+const GAPS = ["files", "screenReader"] as const;
 
 const H2 = "type-title-3 text-label-1";
 const LINK = "inline-flex min-h-11 items-center type-callout text-tint-text underline underline-offset-4 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)";

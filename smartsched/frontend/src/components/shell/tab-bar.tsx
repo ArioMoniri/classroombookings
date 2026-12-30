@@ -45,8 +45,8 @@ const T = {
 
 /**
  * The four tabs for a user (§3.2): planners Özet · Rezervasyon · Talepler · Çizelge; academicians Rezerve et ·
- * Taleplerim · Derslerim (Takvim when not linked) · Oda bul; approvers without planning rights Rezerve et · Onaylar ·
- * Taleplerim · Oda bul. Anyone else (a users-only admin) fills from the bookings grid, Rezervasyonlarım, Oda bul,
+ * Taleplerim · Derslerim (Takvim when not linked) · Derslik bul; approvers without planning rights Rezerve et · Onaylar ·
+ * Taleplerim · Derslik bul. Anyone else (a users-only admin) fills from the bookings grid, Rezervasyonlarım, Derslik bul,
  * Kurulum and Profil. Each tab needs its page's permission; one href appears once.
  */
 export function tabsFor(can: Can, opts: { linked?: boolean } = {}): Tab[] {

@@ -6,6 +6,8 @@ A channel sends only when **all** of these hold (:attr:`ChannelConfig.missing` i
 * the institution's sender credentials are complete (no demo or placeholder sender ships with the product);
 * the KVKK officer's sign-off is recorded (who, user id, when, legal basis; :func:`kvkk_signed`, the same rule as
   calendar sync's ``calendar_sync_signoff``): every channel transfers data abroad (KVKK Art. 9 after Law 7499);
+* the channel's entry in the transfer register is complete (:mod:`app.services.transfer_register`): even a message
+  with only a link reaches the provider with the person's number, chat or device address;
 * WhatsApp Web bridge only: the administrator acknowledged the terms-of-service / ban risk, the operator set
   ``WHATSAPP_BRIDGE_URL`` and the bridge session is logged in (QR scanned once in Settings).
 
@@ -30,11 +32,13 @@ from app.importers import normalize as n
 from app.models import User
 from app.models.base import utcnow
 from app.models.channels import NotifyChannelConfig
-from app.services import audit
+from app.services import audit, transfer_register
 from app.services.bookings_settings import kvkk_signed
 
 CONTENT_MODES = ("full", "link_only")
 BRIDGE_ENV = "WHATSAPP_BRIDGE_URL"
+#: what a ``channels.config`` audit row holds (never a secret value)
+AUDITED = ("enabled", "enabled_requested", "content_mode", "secrets", "options", "transfer")
 
 
 class ConfigError(Exception):
@@ -151,6 +155,7 @@ class ChannelConfig:
     options: dict[str, Any] = field(default_factory=dict)
     signoff: dict[str, Any] | None = None
     risk_ack: dict[str, Any] | None = None
+    transfer: dict[str, Any] | None = None  # the entry in the transfer register
     targets: int = 0  # department targets (teams / slack)
     updated_at: Any = None
 
@@ -197,6 +202,8 @@ class ChannelConfig:
         out += self.credential_gaps()
         if not kvkk_signed(self.signoff):
             out.append("kvkk_signoff")
+        if transfer_register.missing(self.transfer):
+            out.append("transfer")
         if self.kind == "whatsapp_web":
             if not _acknowledged(self.risk_ack):
                 out.append("risk_ack")
@@ -256,6 +263,7 @@ async def load(session: AsyncSession, kind: str) -> ChannelConfig:
         options=dict(row.options or {}),
         signoff=row.kvkk_signoff,
         risk_ack=row.risk_ack,
+        transfer=row.transfer,
         targets=targets,
         updated_at=row.updated_at,
     )
@@ -286,6 +294,7 @@ async def save(session: AsyncSession, cfg: ChannelConfig, actor: User | None) ->
     row.options = dict(cfg.options)
     row.kvkk_signoff = cfg.signoff
     row.risk_ack = cfg.risk_ack
+    row.transfer = cfg.transfer
     row.updated_by = actor.id if actor is not None else None
     row.updated_at = utcnow()
     await session.flush()
@@ -306,6 +315,8 @@ def public(cfg: ChannelConfig) -> dict[str, Any]:
         "options": {k: v for k, v in cfg.options.items() if k != "poll_offset"},
         "secrets": {k: bool(cfg.secrets.get(k)) for k in (*spec.secrets, *spec.server_secrets)},
         "kvkk_signoff": cfg.signoff,
+        "transfer": cfg.transfer or {},
+        "transfer_missing": transfer_register.missing(cfg.transfer),
         "missing": cfg.missing,
         "updated_at": cfg.updated_at.isoformat() if cfg.updated_at else None,
     }
@@ -510,6 +521,13 @@ async def update(session: AsyncSession, kind: str, body: dict[str, Any], admin: 
             after={"signed": kvkk_signed(cfg.signoff), "legal_basis": (cfg.signoff or {}).get("legal_basis")},
             actor=admin,
         )
+    if body.get("transfer") is not None:
+        t = transfer_register.TransferIn.model_validate(body["transfer"])
+        if not transfer_register.known_mechanism(t.kvkk_mechanism):
+            raise ConfigError(
+                "invalid_mechanism", "Invalid KVKK transfer mechanism.", "Geçersiz KVKK aktarım dayanağı."
+            )
+        cfg.transfer = transfer_register.entry(t, admin.id)
     if body.get("risk_ack") is not None:
         if kind != "whatsapp_web":
             raise ConfigError(
@@ -527,8 +545,8 @@ async def update(session: AsyncSession, kind: str, body: dict[str, Any], admin: 
         "channels.config",
         "notify_channel",
         kind,
-        before={k: before[k] for k in ("enabled", "enabled_requested", "content_mode", "secrets", "options")},
-        after={k: after[k] for k in ("enabled", "enabled_requested", "content_mode", "secrets", "options")},
+        before={k: before[k] for k in AUDITED},
+        after={k: after[k] for k in AUDITED},
         actor=admin,
     )
     return cfg

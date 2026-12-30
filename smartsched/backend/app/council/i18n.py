@@ -175,6 +175,7 @@ _r(
     r"no Anthropic API key configured: deterministic path only \(heuristic mapping \+ importers\)",
     "Yapay zekâ anahtarı tanımlı değil; yalnız kural tabanlı okuma",
 )
+_r(r"(?P<n>\d+) columns are formatted, (?P<m>\d+) are used", "{n} biçimli sütun, {m} kullanılan")
 _r(
     r"a CSV board has no fill colours or cell comments; if yours uses them, upload the \.xlsx file",
     "CSV çizelgesinde hücre rengi ve açıklama bulunmaz; sizinkinde varsa .xlsx dosyasını yükleyin",

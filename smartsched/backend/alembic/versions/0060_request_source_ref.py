@@ -4,7 +4,7 @@ Written by every import. Rows imported before keep ``NULL``: the class panel the
 until now. Additive, no backfill.
 
 Revision ID: 0060_request_source_ref
-Revises: 0057_booking_waits
+Revises: 0058_channel_transfer
 Create Date: 2026-12-30 07:00:00
 
 """
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 
 
 revision = "0060_request_source_ref"
-down_revision = "0057_booking_waits"
+down_revision = "0058_channel_transfer"
 branch_labels = None
 depends_on = None
 

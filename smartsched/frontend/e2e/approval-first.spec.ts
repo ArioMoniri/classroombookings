@@ -7,7 +7,7 @@
  *    screen labels bookings.skip_approval in Turkish.
  * 2. A teacher's two-period submission; the approver opens it from the bell's link (`?request=&group=`), the
  *    reject dialog refuses an empty reason, then rejects both periods with a code and a text; the teacher reads
- *    "Reddedildi" and "Gerekçe: Oda uygun değil: …" in Taleplerim.
+ *    "Reddedildi" and "Gerekçe: Derslik uygun değil: …" in Taleplerim.
  * 3. Withdraw with a confirmation; the approver finds it under "Karara bağlanan" as "Geri çekildi" (M-34).
  * 4. Settings › Entegrasyonlar: calendar sync needs the KVKK acknowledgement and shows the sign-off, its legal
  *    basis in Turkish (M-40).
@@ -158,7 +158,7 @@ test.beforeAll(async () => {
   const rooms = await api<{ id: number; code: string; room_group_id: number | null }[]>("GET", "/room-admin/rooms");
   ctx.groupA = rooms.find((r) => r.code === "A101")!.room_group_id!;
   const no = 100 + (Date.now() % 900);
-  const room = await api<{ id: number; display_name: string }>("POST", "/rooms", { code: `AF ${no}`, display_name: `E2E Onay Dersliği ${STAMP}`, capacity: 60 });
+  const room = await api<{ id: number; display_name: string }>("POST", "/rooms", { create_building: true, code: `AF ${no}`, display_name: `E2E Onay Dersliği ${STAMP}`, capacity: 60 });
   await api("PUT", `/room-admin/rooms/${room.id}`, { room_group_id: ctx.groupA, is_bookable: true });
   ctx.room = { id: room.id, name: room.display_name };
 
@@ -231,7 +231,7 @@ test("approval-first 2. a two-period submission opens from the approver link and
   await expect(dialog.getByTestId("reject-text-error")).toBeVisible();
   for (const id of ids) expect((await api<Req>("GET", `/approvals/${id}`)).status).toBe("PENDING");
   // the real decision
-  await dialog.getByText("Oda uygun değil", { exact: true }).click();
+  await dialog.getByText("Derslik uygun değil", { exact: true }).click();
   await dialog.getByTestId("reject-text").fill("Bu saatte bölüm sınavı var.");
   await dialog.getByTestId("reject-confirm").click();
   // #31: the notice names the room, the span and the number of periods
@@ -252,8 +252,8 @@ test("approval-first 2. a two-period submission opens from the approver link and
     .or(teacher.getByTestId("my-request-group").filter({ has: teacher.locator(`[data-request-id="${ids[0]}"]`) }))
     .first();
   await expect(row).toContainText("Reddedildi");
-  await expect(row.getByTestId("request-reason").first()).toContainText("Gerekçe: Oda uygun değil: Bu saatte bölüm sınavı var.");
-  for (const id of ids) await expect(row.locator(`[data-request-id="${id}"]`).getByTestId("request-timeline")).toContainText("Oda uygun değil: Bu saatte bölüm sınavı var.");
+  await expect(row.getByTestId("request-reason").first()).toContainText("Gerekçe: Derslik uygun değil: Bu saatte bölüm sınavı var.");
+  for (const id of ids) await expect(row.locator(`[data-request-id="${id}"]`).getByTestId("request-timeline")).toContainText("Derslik uygun değil: Bu saatte bölüm sınavı var.");
   await teacher.context().close();
 });
 
@@ -378,9 +378,9 @@ test("approval-first 7. Profile › Bildirimler saves an event × channel switch
   await page.goto("/profile#notifications");
   const panel = page.getByTestId("notification-prefs");
   await expect(panel.getByTestId("prefs-matrix-approvals")).toBeVisible({ timeout: 30_000 });
-  // T-R1-05: approver-only events ("Onayımı bekleyen yeni oda talepleri") are hidden from a teacher without approvals.decide
+  // T-R1-05: approver-only events ("Onayımı bekleyen yeni derslik talepleri") are hidden from a teacher without approvals.decide
   for (const label of ["Onaylar", "Rezervasyonlar", "Talebim onaylandı", "Talebim reddedildi (gerekçesiyle)", "Talebimin süresi doldu", "Uygulama içi", "E-posta"]) await expect(panel).toContainText(label);
-  await expect(panel).not.toContainText("Onayımı bekleyen yeni oda talepleri");
+  await expect(panel).not.toContainText("Onayımı bekleyen yeni derslik talepleri");
   const cell = panel.getByTestId("pref-approval.approved-email");
   await expect(cell).toHaveAttribute("aria-checked", "true");
   await cell.click();

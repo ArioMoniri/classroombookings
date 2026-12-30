@@ -104,7 +104,7 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 
 <!-- AUTO:migrations -->
 
-51 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0057_booking_waits`**. A new migration goes on top of it (`alembic heads` must print one line).
+52 migrations in [`alembic/versions`](../smartsched/backend/alembic/versions); single head **`0058_channel_transfer`**. A new migration goes on top of it (`alembic heads` must print one line).
 
 | # | Revision | Revises | Summary (first line of the docstring) |
 |---:|---|---|---|
@@ -159,6 +159,7 @@ Generated from `smartsched/backend/alembic/versions` by `scripts/docs/sync_docs.
 | 49 | `0053_user_departments` | `0052_import_undo` | Further departments of an account (academician needs Q11; app/services/department_scope.py) |
 | 50 | `0054_room_option_tags` | `0053_user_departments` | One solver tag per option of a choice feature (P19-T5; app/services/room_needs.py) |
 | 51 | `0057_booking_waits` | `0054_room_option_tags` | Waiting list of full booking slots (W3E-23; app/services/booking_waits.py) |
+| 52 | `0058_channel_transfer` | `0057_booking_waits` | Transfer register entry of a notification channel (W3E-04; app/services/transfer_register.py) |
 
 <!-- /AUTO:migrations -->
 

@@ -149,18 +149,18 @@ async def validate(session: AsyncSession, data: dict[str, Any]) -> dict[str, Any
     if scope == "room":
         rid = data.get("scope_id")
         if rid is None or await session.get(Room, int(rid)) is None:
-            raise PolicyError("scope_id", "room not found", "oda bulunamadı")
+            raise PolicyError("scope_id", "room not found", "derslik bulunamadı")
         out["scope_id"] = int(rid)
     elif scope == "room_group":
         gid = data.get("scope_id")
         if gid is None or await session.get(RoomGroup, int(gid)) is None:
-            raise PolicyError("scope_id", "room group not found", "oda grubu bulunamadı")
+            raise PolicyError("scope_id", "room group not found", "derslik grubu bulunamadı")
         out["scope_id"] = int(gid)
     elif scope == "tag":
         tag = n.tr_upper(n.clean_text(data.get("tag")) or "") if data.get("tag") else ""
         if not tag:
             raise PolicyError(
-                "tag", "a room-type rule needs a tag (e.g. TIP, PC)", "oda türü kuralı için etiket gerekli"
+                "tag", "a room-type rule needs a tag (e.g. TIP, PC)", "derslik türü kuralı için etiket gerekli"
             )
         out["tag"] = tag[:32]
     if data.get("term_id") is not None:
@@ -269,7 +269,7 @@ def describe(p: BookingPolicy) -> dict[str, list[str]]:
         tr.append(f"En fazla {p.max_advance_days} gün sonrası için")
         en.append(f"At most {p.max_advance_days} day(s) ahead")
     if p.max_duration_minutes:
-        tr.append(f"Aynı odada art arda en fazla {p.max_duration_minutes} dakika")
+        tr.append(f"Aynı derslikte art arda en fazla {p.max_duration_minutes} dakika")
         en.append(f"At most {p.max_duration_minutes} minutes back to back in one room")
     if p.max_active_bookings is not None:
         tr.append(f"Kişi başına en fazla {p.max_active_bookings} etkin rezervasyon")
@@ -342,7 +342,7 @@ async def set_exam_settings(session: AsyncSession, data: dict[str, Any]) -> dict
         found = set((await session.execute(select(Room.id).where(Room.id.in_(ids)))).scalars())
         missing = [i for i in ids if i not in found]
         if missing:
-            raise PolicyError("room_ids", f"rooms not found: {missing}", f"bulunamayan odalar: {missing}")
+            raise PolicyError("room_ids", f"rooms not found: {missing}", f"bulunamayan derslikler: {missing}")
     from_tt = bool(data.get("from_exam_timetable", cur["from_exam_timetable"]))
     await set_group(
         session,
@@ -1030,7 +1030,7 @@ async def _dynamic_for(
                     Violation(
                         "max_duration",
                         p.effect,
-                        f"Aynı odada art arda en fazla {p.max_duration_minutes} dakika rezervasyon yapılabilir; bu "
+                        f"Aynı derslikte art arda en fazla {p.max_duration_minutes} dakika rezervasyon yapılabilir; bu "
                         f"rezervasyonla {_hm(block_s)}-{_hm(block_e)} ({minutes} dakika) olur",
                         f"At most {p.max_duration_minutes} minutes back to back in one room; with this booking it "
                         f"would be {_hm(block_s)}-{_hm(block_e)} ({minutes} minutes)",
@@ -1051,8 +1051,8 @@ async def _dynamic_for(
                         Violation(
                             "buffer",
                             p.effect,
-                            f"Bu odada iki rezervasyon arasında en az {p.buffer_minutes} dakika olmalı (hazırlık ve "
-                            f"toplama); {_hm(per.time_start)}-{_hm(per.time_end)} rezervasyonuna {close[0]} dakika "
+                            f"Bu derslikte iki rezervasyon arasında en az {p.buffer_minutes} dakika olmalı (hazırlık "
+                            f"ve toplama); {_hm(per.time_start)}-{_hm(per.time_end)} rezervasyonuna {close[0]} dakika "
                             "kalıyor",
                             f"This room needs at least {p.buffer_minutes} minutes between bookings (setup and "
                             f"teardown); the booking at {_hm(per.time_start)}-{_hm(per.time_end)} is {close[0]} "
@@ -1249,7 +1249,7 @@ async def approval_state(session: AsyncSession, access: Access, room: Room, term
         en = "Goes to the approvers: Booking approval is set to «Every request first»; it is booked once approved."
     else:
         source = "approver"
-        tr = "Onaylayıcılara gider: bu odada yalnız talep oluşturabilirsiniz; onaylanınca rezerve edilir."
+        tr = "Onaylayıcılara gider: bu derslikte yalnız talep oluşturabilirsiniz; onaylanınca rezerve edilir."
         en = "Goes to the approvers: you may only request this room; it is booked once approved."
     return {
         "mode": rules.mode,

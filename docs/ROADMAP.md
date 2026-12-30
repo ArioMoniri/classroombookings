@@ -69,8 +69,8 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [ ] Frontend: requests board (kanban) view, chip editor for free-text room requests, saved views
 - [ ] Frontend: room photo upload (`POST /rooms/{id}/photo`), lightbox, capacity-range filter histogram
 - [x] Frontend: settings/terms editor, user deactivate/reset-password, dirty-state guard, audit history (checked in code 2026-12-25: `smartsched/frontend/src/components/admin/term-weeks-editor.tsx:1`)
-- [ ] Solver: two-stage room-domain restriction (K nearest-capacity rooms first, full domains on fallback) to cut time-to-optimal on 1 300-event runs
-- [ ] Solver: soft "split exam rooms in the same building / adjacent" term and invigilator-count cumulative for multi-room exams
+- [x] Solver: two-stage room-domain restriction (K nearest-capacity rooms first, full domains on fallback) to cut time-to-optimal on 1 300-event runs (done 2026-12-30, PR #178: 12 nearest rooms first, all rooms after)
+- [ ] Solver: soft "split exam rooms in the same building / adjacent" term and invigilator-count cumulative for multi-room exams (2026-12-30, PR #178: `split_rooms_near` done, soft, on by default; the invigilator limit is left)
 - [x] Solver: enumerate several MUSes / smallest MUS (QuickXplain) so the planner sees alternative fixes, not just one conflict set (done 2026-12-26, PR #164)
 - [ ] Solver: benchmark on the real Bahar/Final fixtures through the importers once `services.solver_bridge` builds SolverInput from the DB (≥ 95 % definitive-room reproduction regression)
 - [x] Solver: week-level room changes inside one event (an event may switch rooms mid-term) — today one room per event for all its weeks; split events by week pattern upstream (checked in code 2026-12-25: `smartsched/backend/app/solver/weeksplit.py:164`)
@@ -101,7 +101,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [x] Backend (integration): add `source_ref` to `ConstraintOut`; `GET /constraints/kinds` -> `catalog_dict()`; `accept_proposals` (app/ai) could write `source_ref` directly instead of `params._source_ref` (checked in code 2026-12-25: `smartsched/backend/app/schemas/runs.py:213`)
 - [x] Backend: disabling `no_cohort_overlap` per draft is honoured by CP-SAT only (keys sentinel); the greedy stub still checks cohort keys (replaced by another design 2026-12-25: `smartsched/backend/app/services/solver_bridge.py:46`)
 - [x] AI: mount `/terms/{id}/elicit` + `/elicit/accept`; preference-file extraction with per-row `source_ref`; plain-language pre-check text (checked in code 2026-12-25: `smartsched/backend/app/api/v1/chat.py:279`)
-- [ ] Solver: confirm Low/Normal/High = 2/5/8 weight scale; pre-check run-time estimate; `room_reserved_for` kind
+- [ ] Solver: confirm Low/Normal/High = 2/5/8 weight scale; pre-check run-time estimate; `room_reserved_for` kind (2026-12-30, PR #178: `room_reserved_for` done)
 - [x] Frontend: `components/studio/*` (rule card, slot chip, source chip, readiness meter, review tray, upload review, step rail); replace generate-view; switch the propose mock to `/terms/{id}/elicit` (checked in code 2026-12-25: `smartsched/frontend/src/components/studio/rule-card.tsx:1`)
 
 ### Phase 5 deploy/devops backlog (devops-engineer, 2026-10-08)
@@ -124,7 +124,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [x] Settings default model (decided 2026-10-08: `claude-opus-5-5`): `settings_service.SPECS["anthropic_model"]` defaults to `claude-sonnet-5-5` while the claude-api skill / RESEARCH §4.3 recommend `claude-opus-5-5`; decide and align (AI layer falls back to `claude-opus-5-5` only when the setting is empty)
 - [x] Constraints table: add a `source_ref` JSON column; today upload refs live in `params["_source_ref"]` (studio backend agent) (2026-10-15: column existed since alembic 0002; `app/ai/elicit.py` `accept_proposals` now writes it and moves a legacy `params._source_ref` there; tests/ai/test_elicit_ingest.py::test_xlsx_upload_yields_proposals_and_section_edits_with_refs, ::test_docx_upload_and_accept_endpoint)
 - [x] Chat-created constraints are term-wide (`term_id`) so they carry over to grandchild runs; add a run-scoped option ("only for this run") with inheritance through `parent_run_id` in `build_solver_input` (partly 2026-10-15: `add_constraint.scope` = term | run; run rules live on the child run and are copied to every chat child of it, edits touch the copy; tests/ai/test_run_scope.py. needs decision: should `build_solver_input` (app/services/solver_bridge.py, outside the AI fence) also walk the `parent_run_id` chain for non-chat child runs (POST /runs, studio re-solve), or is inheritance along chat edits enough?) (decided and done 2026-10-15: every child run inherits, see "AI backlog finished") (checked in code 2026-12-25: `smartsched/backend/app/services/solver_bridge.py:1425`)
-- [ ] Week-limited room rules (`room_pin`/`room_forbid` with weeks other than room_closed) are flagged needs_review: the solver applies room rules to all weeks of an event; implement meeting splitting by week pattern ("PHAR 240 moves to A 206 from 23 Feb") (2026-10-15: `room_pin` with weeks was not flagged although the solver ignores its weeks; now every week-limited kind except room_closed is needs_review, tests/ai/test_resolve.py::test_course_code_resolves_to_meeting_ids. needs decision: splitting a planning-list meeting request into week segments changes term data that the next planning-list re-import matches by `source_key`; split the request (and teach the importer to keep the split), or model week-limited room rules in the solver (app/solver, outside the AI fence)?)
+- [x] Week-limited room rules (`room_pin`/`room_forbid` with weeks other than room_closed) are flagged needs_review: the solver applies room rules to all weeks of an event; implement meeting splitting by week pattern ("PHAR 240 moves to A 206 from 23 Feb") (2026-10-15: `room_pin` with weeks was not flagged although the solver ignores its weeks; now every week-limited kind except room_closed is needs_review, tests/ai/test_resolve.py::test_course_code_resolves_to_meeting_ids. needs decision: splitting a planning-list meeting request into week segments changes term data that the next planning-list re-import matches by `source_key`; split the request (and teach the importer to keep the split), or model week-limited room rules in the solver (app/solver, outside the AI fence)?) (done 2026-12-30, PR #178: see L659: week-scoped rules instead of splitting)
 - [x] Moves to another day/period of a fixed-time request are rejected by the validator (`fixed_time` hard); offer "move + update the request" as one op in the diff UI instead of a separate `set_section_field` (2026-10-15 backend: `move_event.update_request` / `MoveOp.update_request` rewrites the meeting request (snapshotted) and is kept only if the move passes the validator, else the request is restored; the diff UI toggle is frontend work; tests/ai/test_move_update_request.py)
 - [x] Exam runs: section edits only touch meeting requests; add exam-request edits (enrolment, room count) and exam-specific chat tools (split across rooms) (2026-10-15: chat tool `set_exam_field` / `ExamEditOp` (exam runs only) sets enrolment and `requested_room_count` = rooms the exam may be split across, snapshot `imported_snapshots.entity='exam'`, applied as a repair; tests/ai/test_exam_edits.py)
 - [x] Streaming chat (SSE) with `eager_input_streaming` + client-side tool-input validation; today `POST /runs/{id}/chat` returns when the loop ends (2026-10-15 backend: `POST /runs/{id}/chat/stream` (SSE text / tool_start / tool / retry / done / error), `AIClient.stream_complete` sets `eager_input_streaming` on every strict tool, `handle_chat(on_event=...)` validates every input (INVALID_JSON result), re-issues unparseable turns at most twice, never acts on max_tokens / refusal turns; tests/ai/test_chat_stream.py, live check tests/ai/test_live_smoke.py::test_live_streamed_chat; the frontend still calls the non-streamed endpoint)
@@ -178,7 +178,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [ ] Provenance panel: show 2 context rows and the header for Excel (needs `context_rows` from the backend); shows the excerpt only today. (still open 2026-10-15: blocked on the backend — no `context_rows` in any studio schema)
 - [x] Classes: Weeks inline editor, "Paste a column from Excel" (method h), bulk "Pin to room…" / "Set preferred building…" / Export, row ⋯ menu "Make a rule from this row", exam-kind columns (date, rooms needed, venue request). (done 2026-12-26, PR #163: weeks editor, pasted column, pin and building in bulk. Left: bulk export, rule from a row, exam-kind columns) (done 2026-12-30, PR #174)
 - [ ] Studio run status via SSE `GET /runs/{id}/events` (1 s polling of `GET /runs/{id}` today), "Must-rules broken" is not reported by the backend while running. (still open 2026-10-15: blocked on the backend — no `GET /runs/{id}/events` route)
-- [ ] Undo after reload: the stack is in memory; revert-to-imported covers class edits only.
+- [x] Undo after reload: the stack is in memory; revert-to-imported covers class edits only. (done 2026-12-30, PR #177.)
 - [ ] Global sidebar auto-collapse on /generate below 1440 px (navigation-shell §3.1) — not done to avoid overriding the persisted user choice.
 - [x] Export draft as JSON (advanced). (fixed 2026-10-15: advanced-only sidebar action, `{schema: smartsched.studio-draft/1, exported_at, draft}`; `components/studio/draft-export.ts`, test, 4b61a1b)
 - [ ] Contract fixtures for the studio routes recorded from the real backend (`src/lib/api/__fixtures__/real/studio_*.json`) so `contract.test.ts` catches drift.
@@ -264,7 +264,7 @@ Backend wave C part 1 (2026-10-08, backend-engineer; API contract docs/product/w
 
 - [x] P10 typed room features: catalogue (BOOLEAN/NUMBER/SELECT/MULTISELECT/TEXT, filterable, public, icon, unit, solver_tag, category), per-room values, `GET /rooms/facets`, impact preview + confirm for solver tags, adopt the existing PC/TIP tags (alembic 0012 does it on upgrade), template on request, bulk CSV (cp1254, `;`); solver contract unchanged (`rooms.tags` mirror). Frontend: facet editor, bulk grid, feature chips.
 - [x] T1 find a room: `POST /rooms/find` (dates / range / weekday in weeks, Turkish clock times or periods, duration or sliding window, headcount, features, tags, buildings, text), ranked by waste + feature surplus + preferred building with TR/EN reasons, partial per-date results, closed dates, alternatives (±periods, other days, near misses), ACL-aware, 30/min per user; `GET /rooms/find/recent`. Frontend: "Boş derslik bul" sheet, room-details "other available rooms".
-- [ ] A3 notification hub (prefs, push, Teams/Slack, digest, quiet hours) — not in part 1; approvals use the e-mail outbox + the new `inapp_notifications` table (`GET /me/notifications`). (quiet hours done 2026-12-26, PR #159)
+- [x] A3 notification hub (prefs, push, Teams/Slack, digest, quiet hours) — not in part 1; approvals use the e-mail outbox + the new `inapp_notifications` table (`GET /me/notifications`). (quiet hours done 2026-12-26, PR #159) (done 2026-12-30, PR #179: daily or weekly digest, off by default; quiet hours on every channel; Teams and Slack through the existing channel)
 - [x] P7 audit log: append-only `audit_events` (DB triggers), explicit events through `app/services/events.publish_event` (shared with calendar sync/webhooks) + flush hook for administration tables, secrets redacted, /24 network HMAC, `GET /audit` (+ CSV), undo of booking create / series create / move / cancel with the "no later change" and 24 h-or-before-start rules. Frontend: Geçmiş tab, admin audit page, undo toast.
 - [x] P1 approvals: rules per room / room group / room type (TIP, PC ...), designated administrator approvers (`approves_for` on user create/edit, `PUT /approvals/approvers/{id}`), multi-step, PENDING requests (202), optional tentative hold, lead time in working days, expiry, approve / reject / reject with a suggestion / approve in another room / series subset, competing requests rejected, e-mail + in-app notifications, everything audited; CRBS default = no rule. Frontend: "Talep et" sheet, approver inbox (A/D/R), rule editor under room groups, shell bell.
 - [x] Follow-ups: periodic sweeper for expiry/holds (today lazy + `POST /approvals/sweep`), Postgres concurrency test for competing approvals, OpenAPI-walking audit coverage test, TR/EN approval texts into bookings_i18n (13 languages), P2 conflict resolver, P8 policies, V2 public view, A4 KVKK retention of audit rows. (2026-10-15: periodic sweeper verified (app/workers/approvals_sweeper.py, started in app/main.py lifespan; tests/test_approvals_sweeper.py); Postgres competing approvals done (tests/test_postgres_concurrency.py::test_competing_requests_only_one_is_approved); OpenAPI audit coverage done (tests/test_audit_coverage.py, 191 routes, 13 frozen gaps = studio + presets, importer agent). Open: approval texts as admin-overridable bookings_i18n keys (TR + EN per the 2026-10-15 language decision), P2, P8, V2, A4) (checked in code 2026-12-25: `smartsched/backend/app/workers/approvals_sweeper.py:19`)
@@ -290,7 +290,7 @@ Backend wave C part 1 (2026-10-08, backend-engineer; API contract docs/product/w
 - [x] Request-level edits in the inspector (enrolment, preferred rooms via `PUT /requests/meetings/{id}`) and per-entry undo in History.
 - [x] `.ics` export per subject (room, instructor, cohort) from the calendar. (fixed 2026-10-15: "Export .ics" on the calendar header for a room / instructor / cohort subject, one VEVENT per dated occurrence (Istanbul time as UTC); `timetable/model/ics.ts`, ics.test.ts)
 - [ ] Strict motion audit on a quiet or GPU machine (`MOTION_STRICT=1`), record the device baseline in docs/design/v2/motion.md. (still open 2026-10-15: this container has no GPU)
-- [ ] /classes inspector overlay covers the Classes/Exams toggle at 1280–1599 px; rooms filter bar wraps at 1440 px. (classes part fixed 2026-10-15: the title row pads 412 px while the floating inspector is open (5ec34b1); the rooms filter-bar wrap at 1440 px is the rooms owner's)
+- [x] /classes inspector overlay covers the Classes/Exams toggle at 1280–1599 px; rooms filter bar wraps at 1440 px. (classes part fixed 2026-10-15: the title row pads 412 px while the floating inspector is open (5ec34b1); the rooms filter-bar wrap at 1440 px is the rooms owner's) (done 2026-12-30, PR #177.)
 
 ### Planner comparison follow-ups (docs/testing/2026-10-08-schedule-vs-planner.md)
 
@@ -488,7 +488,7 @@ Defaults adopted (owner may override):
   - It uses motion's useReducedMotion, which ignores the in-app switch; use the app's useReduce().
   - The accepted proposal does not travel into the rule list (layoutId).
   - It has no size limit above 40 items.
-- [ ] T6: onboarding progress. Replace the per-agent spinners with one progress row, add a live region, and keep focus while busy.
+- [x] T6: onboarding progress. Replace the per-agent spinners with one progress row, add a live region, and keep focus while busy. (done 2026-12-30, PR #177.)
 - [ ] T7–T12: the minor items in the audit doc.
 - [ ] T13: the e2e reduced-transparency assertion reads `backgroundColor`, which is always transparent for gradient glass. Fix the spec, and the same check in .claude/skills/motion_designer/references/audit.md, then run `check_snippets.py` and expect PASS.
 - [ ] Re-run audit §1 for the features admin, approvals, audit viewer, find-room and onboarding once they land.
@@ -578,7 +578,7 @@ New Phase 19 tickets proposed by the persona (report §5):
 - [ ] Model vote for the reconciler's ambiguous name clusters and for the planner's term groups (deterministic today)
 - [x] Solver: read `terms.periods_json` for `periods_per_day` when an institution's grid is not the 18-period default (the council stores the grid; the bridge still assumes 18) (replaced by another design 2026-12-25: `smartsched/backend/app/services/period_grid.py:4`)
 - [ ] Ruflo runtime adapter for the council if Ruflo ships an embeddable runtime with safe permission defaults (docs/universal/RESEARCH-2026.md §1.6); today Ruflo is a dev harness only
-- [ ] Onboarding UI: restyle with the redesign branch; virtualise long review lists; per-file record browser (`GET /council/jobs/{id}/records`)
+- [x] Onboarding UI: restyle with the redesign branch; virtualise long review lists; per-file record browser (`GET /council/jobs/{id}/records`) (done 2026-12-30, PR #177. Rows of a file open through `/rows?file=`.)
 
 ### Universal merge landed (2026-10-15, d714c5b; both branches at 102eda5)
 - [x] claude/smartsched-universal merged into gracious, then universal fast-forwarded. Migration 0020_council is the single head. The council is hardened: D2 (safe_files caps + isolation), D7 (admin council_ai_enabled, default off, with a KVKK notice), D13 (raw rows need planning.edit) and D14 (sha-keyed dedupe), plus one council.commit audit event per commit and no MSW mocks.
@@ -638,7 +638,7 @@ Languages (correction; P18-LANG was ticked too early):
 The 30 minors are in the report §3, for the shell/bookings/admin sweep.
 Shell/bookings/admin sweep 2026-10-15 (minors in scope, verified on HEAD first):
 - [x] M-14/M-25 CRBS upgrade with dry run; M-20 wrong-file "import as" offer; M-22 drop-zone statuses localised; M-24 room master (diff, apply); M-35 rules warn when nobody is designated (the approver field is on the edit form already); M-36 Turkish leaks (error boundary, audit entity names, wave-1 permission groups and names; sheet "Close" was already fixed); M-39 setup copy, own password hint, focus on the first invalid field; M-43 room tabs scroll on phones (main bottom padding was already there); M-44 ⌘K lists every permitted setup section; M-45 focus rings (U-01 sweep); M-46 photo upload toast; M-48 unsaved-settings guard.
-- [ ] Still open in scope: M-21 (warning dedupe is backend; the "first 500 of N" note needs warnings_count in the job summary), M-31 (term switcher following the opened run), M-34 (withdrawn requests are not in the approver's inbox: backend inbox filter), M-37 (hydration: verified absent by the studio sweep), M-38 (verified: limited admins land on /bookings, Çizelge hidden), M-40 (webhooks / calendar-sync admin screens), M-46 capacity edit in Setup → Rooms and the building-create confirm.
+- [ ] Still open in scope: M-21 (warning dedupe is backend; the "first 500 of N" note needs warnings_count in the job summary), M-31 (term switcher following the opened run), M-34 (withdrawn requests are not in the approver's inbox: backend inbox filter), M-37 (hydration: verified absent by the studio sweep), M-38 (verified: limited admins land on /bookings, Çizelge hidden), M-40 (webhooks / calendar-sync admin screens), M-46 capacity edit in Setup → Rooms and the building-create confirm. (M-31 and M-46 done 2026-12-30, PR #177; M-21 and M-34 left)
 - [x] User persona: U-08 Esc closes the book sheet in one press (verified, e2e regression), U-09 page titles per locale, U-13 palette rooms for room.view, U-16 44 px controls on touch, U-18 roving focus without grid re-render, U-20 neutral login subtitle, U-24 span live region.
 
 
@@ -656,7 +656,7 @@ Done:
 - run-scope chat exclusions
 Decisions taken by the orchestrator (owner may override):
 - [x] Run-scoped chat rules are inherited by every child run of that run (POST /runs with parent_run_id, studio re-solve, moderation re-solve), unless explicitly cleared. Implement in solver_bridge.build_solver_input together with P19-M3. (2026-10-15: `solver_bridge.inherited_run_rules` walks the parent chain nearest first; a chat copy (`source_ref.inherited_from`) is counted once, a disabled copy clears the ancestor's rule, `params.inherit_run_rules: false` clears all; `stats.inherited_run_rules`; tests/test_p19_moderation_bridge.py)
-- [ ] Week-limited room rules are modelled in the solver as a week-scoped room constraint, not by splitting meeting requests (that would fight re-import matching). Ticket for the next solver pass. Until then, the AI marks such rules needs_review.
+- [x] Week-limited room rules are modelled in the solver as a week-scoped room constraint, not by splitting meeting requests (that would fight re-import matching). Ticket for the next solver pass. Until then, the AI marks such rules needs_review. (done 2026-12-30, PR #178: week-scoped in the solver, no `needs_review` any more)
 - [ ] Live red-team measurement (tests/ai/test_redteam.py::test_live_redteam) needs an Anthropic key. It runs only where the admin has stored one; never ask for keys in chat.
 Frontend follow-ups:
 - AI policy screen + status pill → shell/admin sweep
@@ -722,8 +722,8 @@ Frontend follow-ups:
   - Sample suggestion "SYS 19 → A Blok" (5/5 across 2 terms); a run with it accepted reaches hard 100.
   - The daily purge is started in main.py (4191751).
   - Confidence uses a Wilson lower bound with z=1 (z=1.96 could never satisfy the owner's 2-terms/3-repeats rule).
-  - [ ] Soft "prefer weekday" rule kind, so avoided-day priors can propose something.
-  - [ ] Exam-term priors.
+  - [x] Soft "prefer weekday" rule kind, so avoided-day priors can propose something. (done 2026-12-30, PR #178: `day_preference`)
+  - [x] Exam-term priors. (done 2026-12-30, PR #178: exam terms learn from exam terms only)
   - [ ] Persist the priors fingerprint for multi-worker deployments.
   - [x] The P19-02 audit reader hook (learning_extract._planning_audit). (checked in code 2026-12-25: `smartsched/backend/app/services/learning_extract.py:582`)
 - Importer finished:
@@ -734,7 +734,7 @@ Frontend follow-ups:
   - M-13, KVKK counts-only, M-20 detected_kind; the D9 lexicon unified with the council
   Comparison: 0 regressions, hard 100 on all 4; Final matches 274 → 399.
   - [x] Owner decision: exams are never moved. Exams cover any overlapped period; the half rule applies to classes only (sent to the importer). (checked in code 2026-12-25: `smartsched/backend/app/importers/normalize.py:490`)
-  - [ ] Soft "one of these room sets" solver kind.
+  - [x] Soft "one of these room sets" solver kind. (done 2026-12-30, PR #178: `room_sets`)
   - [ ] A "Yazılım" room feature for JASP/JAMOVI.
   - [x] An "import as …" button on wrong-file errors. (checked in code 2026-12-25: `smartsched/frontend/src/components/import/import-wizard.tsx:404`)
   - [x] Adopt a matching MAN section on import.
@@ -759,7 +759,7 @@ Open:
 - Real data (Bahar week 3): raising MAT 112 §1's priority and re-solving in repair mode moved 0 other classes. HEM 236 gave way (lock_clash_priority) and ING 202 §1 gave way (locked_row_kept); hard 100 → 100; the diff is identical on re-run.
 - Decision by the orchestrator (owner may override), Q9: when a coordinator raises a priority, a lower-priority neighbour may become unplaced rather than moved (placed 700 → 699 above). This follows the owner's policy (locks → priority → most classes). It is acceptable because the preview lists every such loss with its reason before anything is published (pin-and-rerun).
 - [x] app/ai/chat.py rebuilds the current placements from stored rows, which gave false clashes (joint lectures, rooms outside the pool) → switch to solver_bridge.solver_assignments_of(run). (done 2026-12-26, PR #164)
-- [ ] A comparable soft score in diffs (re-score with the base run's weights).
+- [x] A comparable soft score in diffs (re-score with the base run's weights). (done 2026-12-30, PR #178: both runs re-scored with the base run's weights)
 - [x] Flexible-start events for meeting_requests.duration_periods; today they get a `flexible_start` diagnosis. (done 2026-12-26, PR #164)
 - [x] A department-scoped role for secretaries (Q11); today planning.view sees all.
 - [ ] Link assignment-audit rows to requests in the moderation history (after P19-02).
@@ -2105,7 +2105,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
 - [x] `import-generate`: its captions drift up to 8 s ahead of the screen under container load. Record it on the pod, or sync captions to UI events. (replaced by another design 2026-12-25: `docs/recording/RECORDLY.md:126`)
 - [x] `onboarding` is 14.6 s; trim it to 12 s or less. (replaced by another design 2026-12-25: `docs/images/recordings/clips.json:63`)
 - [x] Product bug: `/onboarding` refused the real Bahar and Güz planning lists ("16376 columns, limit 1024"). Fixed in fa49c06: the sheet caps count the last cell that holds a value, not style-only cells out to XFD. The same fix applies to `.xls`. Bahar reads 1 524 rows and Güz 1 036, matching the CLI. More than 1 024 real data columns is still refused with 413.
-- [ ] Intake detail: show "declares N formatted columns, M used" (`styled_cols` vs `cols`). Use the measured used width in the `.xls`/`.xlsx` render instead of the first-80-rows rule.
+- [x] Intake detail: show "declares N formatted columns, M used" (`styled_cols` vs `cols`). Use the measured used width in the `.xls`/`.xlsx` render instead of the first-80-rows rule. (done 2026-12-30, PR #177.)
 
 ### Remaining features: builders launched (2026-10-16 03:35)
 
@@ -2375,7 +2375,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
   - /runs/[id]: the tabs scroll in their own row; this fixed an M-01 overflow.
   - SegmentedControl fallback recovery fix.
   - Probe over 42 routes: 323 → 22 offenders. Most of the rest belong to other agents and were already fixed in later commits.
-- [ ] On tablets the session calendar still drag-paints with `touch-none`, so the page can't scroll with a finger there.
+- [x] On tablets the session calendar still drag-paints with `touch-none`, so the page can't scroll with a finger there. (done 2026-12-30, PR #177.)
 - [x] Probe note for the testers: disabled buttons are counted as offenders. (checked in code 2026-12-25: `docs/testing/flows/MOBILE.md:134`)
 - The remaining-UIs agent is running: the schedule-map baseline, intake memory management, the intake e2e, Google/M365 push settings, and the relaxation policy last.
 
@@ -2498,7 +2498,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
 - Lanes A, E and F start next. Lane H waits for the integrity agent's hand-off.
 - [x] **Owner decision R1-S-37:** should a forced edit on the live (published) plan create a draft that needs re-publishing, or stay live with a banner showing the broken rule? The orchestrator recommends a draft: published plans stay 100/100. — decided 2026-10-17 (owner): draft copy. A forced move on the active run clones it into a new draft (services/run_copy.py; api/v1/calendar.py bulk-move + api/v1/runs.py move answer `draft_run_id` / `live_run_id`), the live plan stays as published; the draft publishes through the normal guard (confirm_forced_breaks); the timetable says 'Yayındaki plan değişmedi: taslak #N oluşturuldu' with a link to /runs/N (decisions-2026-10-17)
 - [ ] **Owner decision (integrity hand-off 2026-10-16):** when a planner moves their own LOCKED class to a free room that fits, it is currently treated as re-deciding the lock (a listed manual edit, hard stays 100). The alternative is to count it as a hard break, which makes that move admin-only. The orchestrator recommends keeping the current behaviour: the room fits and every hard rule still holds.
-- [ ] Integrity follow-ups: pins written by programme or text match are caught at pre-check/run time, not refused at write time; root cause of the R1-S-04 17 lost classes not reproduced on fixtures.
+- [ ] Integrity follow-ups: pins written by programme or text match are caught at pre-check/run time, not refused at write time; root cause of the R1-S-04 17 lost classes not reproduced on fixtures. (2026-12-30, PR #178: such pins are refused at write time; the R1-S-04 cause is left)
 
 ### Round 1 integrity fixes (2026-10-16)
 
@@ -2515,15 +2515,15 @@ verdict, score and count now comes from one evaluation, the planner-level check 
 - [x] **R1-M-12**: the Studio kept the server's older copy of a field edited again while its save was in flight (H3 became H6); per-field edit counts keep the newer value (reducer + Playwright check with a delayed save).
 - [x] **R1-S-02**: a hard time window that removes a locked class's only time no longer crashes the static check (500 pre-check, ERROR run); it is a named `no_time`. An ERROR / FAILED run shows no placement totals or soft score.
 - [x] **R1-S-04** (part): a minimal re-solve puts a dropped class back in its published cell when that cell still keeps every hard rule; a remaining loss is marked `base_conflict` when its published cell itself breaks a rule now; the re-solve publish confirm lists every lost class with its cause and needs a tick. The 17 losses of the staff round were not reproduced on the fixtures (see the hand-off).
-- [ ] Follow-up: the pin guard checks `event_ids` pins at write time (an upper bound: all pinned rooms' seats together); pins by programme / match are caught by the pre-check and the run's static check, not refused at write time.
-- [ ] Follow-up: the Studio reopens on the term chosen in this browser (localStorage); a fresh browser profile still starts on the term of today's date (R1-M-12 part A).
+- [x] Follow-up: the pin guard checks `event_ids` pins at write time (an upper bound: all pinned rooms' seats together); pins by programme / match are caught by the pre-check and the run's static check, not refused at write time. (done 2026-12-30, PR #178: programme, year, instructor and text pins too)
+- [x] Follow-up: the Studio reopens on the term chosen in this browser (localStorage); a fresh browser profile still starts on the term of today's date (R1-M-12 part A). (done 2026-12-30, PR #177.)
 
 ### Wave 3 enhancements (ranked, research 2026-10-17)
 Ledger `wave3-res-2026-10-17`. Source, evidence and scoring (value × fit × 4 ÷ effort): [docs/research/2026-10-17-state-of-the-art.md](research/2026-10-17-state-of-the-art.md) §6. Requirements for the lanes: R-AI-01…12 (§2.2), R-OPS-01…10 (§3.3).
 - [x] W3E-01 · 18.0 · W3-AI · AI transparency notice on every AI surface (provider, region, TR/EN) + "Yapay zekâ kullanımım" on Profil (done 2026-12-26, PR #165)
 - [x] W3E-02 · 15.0 · W3-SLOT · One-tap quick reserve "Şimdi boş / sıradaki boş" with the admin slot-display preset and one confirm (checked in code 2026-12-25: `smartsched/frontend/src/components/quick-reserve/today-strip.tsx:49`)
-- [ ] W3E-03 · 15.0 · W3-DES → UI · WCAG 2.2 AA pass for Presidential Circular 2025/10 (universities, deadline passed June 2026): accessibility statement, single-pointer path for every drag, pre-filled repeat entries, audit export (partly 2026-12-26, PR #165: /accessibility and the length of a class without dragging; keyboard access to the day timeline and a screen reader check follow)
-- [ ] W3E-04 · 15.0 · W3-AI + KVKK · Cross-border transfer register per AI provider and channel (region, ZDR, Art. 9 mechanism, standard-contract and 5-business-day notification dates); AI calls with personal data refused without it
+- [ ] W3E-03 · 15.0 · W3-DES → UI · WCAG 2.2 AA pass for Presidential Circular 2025/10 (universities, deadline passed June 2026): accessibility statement, single-pointer path for every drag, pre-filled repeat entries, audit export (partly 2026-12-26, PR #165: /accessibility and the length of a class without dragging; keyboard access to the day timeline and a screen reader check follow) (day timeline by keyboard done 2026-12-30, PR #177; the check with a real screen reader is left)
+- [x] W3E-04 · 15.0 · W3-AI + KVKK · Cross-border transfer register per AI provider and channel (region, ZDR, Art. 9 mechanism, standard-contract and 5-business-day notification dates); AI calls with personal data refused without it (done 2026-12-30, PR #179: one entry per AI provider and messaging channel, default provider included; the legal fields are filled in by the KVKK officer)
 - [ ] W3E-05 · 14.4 · W3-SEC / W3-AI · AI dependency supply-chain hardening: hash-pinned SDKs, no in-process gateway library (LiteLLM PyPI compromise 2026-03), SBOM in pod CI, rotation runbook (done 2026-12-26, PR #159: SBOM script and rotation runbook. Left: run the SBOM in pod CI)
   part done (hash-pinned SDKs: every backend dependency incl. anthropic, boto3, httpx is installed with --require-hashes in the image and pod CI (F13 above); no in-process gateway library was already true (SECURITY.md supply chain); sweep2-2026-10-18). open: SBOM in pod CI, key rotation runbook
 - [x] W3E-06 · 12.0 · W3-OPS · Built-in error tracking (`error_events`: fingerprint, release, request-id link, client-error endpoint, status workflow) (checked in code 2026-12-25: `smartsched/backend/app/api/v1/ops.py:575`)
@@ -2607,7 +2607,7 @@ R-AI-01…10 (docs/research/2026-10-17-state-of-the-art.md §2.2) folded in wher
   done (run chat: `app/ai/chat.py` `_history` now returns the last 10 turns as ONE `<untrusted source="chat_history">` block ("User: … / Assistant: …", a stored `</untrusted>` cannot close it, `guardrails.spotlight`) placed before the live message in the single user turn, so no earlier turn is a live user/assistant turn; first message unchanged; tests/ai/test_sweep2_chat_spotlight.py 2 (1 failed before) + chat, chat_stream, chat_stream_guard, review_chat, w3_ai_guardrails, w3_ai_gateway 101 passed; ruff/format/mypy clean; booking notes reach no model message in the run chat (checked: chat.py only copies `notes` into child runs; helper cards clean database text, HB lanes); sweep2-2026-10-18)
 - [x] MOBILE M-05 (save actions in the page-actions capsule) on Limitler / Modeller — the save buttons are inline at the end of the form.
   done (`ai-limits-save` and `ai-routes-save` wrapped in `data-slot="page-actions"` + `pageActionsCapsule` (fixed above the tab bar below lg, inline on desktop); the "fix the routes first" hint stays in the form; sweep2-leftovers.test.tsx + ai-admin.test.tsx (rendered: the save's closest capsule); stack check queued (E2E TO RUN); sweep2-2026-10-18)
-- [ ] The near-limit banner inside the chat panel, rules box and upload step (component `AiUsageBanner` ready; those surfaces belong to other lanes).
+- [x] The near-limit banner inside the chat panel, rules box and upload step (component `AiUsageBanner` ready; those surfaces belong to other lanes). (checked 2026-12-30: mounted in `studio/write-it.tsx`.)
 
 ### Wave 3b — W3-MAIL (2026-10-17)
 
