@@ -178,7 +178,7 @@ Turkish or English, and publishes it — deployable with one command and scalabl
 - [ ] Provenance panel: show 2 context rows and the header for Excel (needs `context_rows` from the backend); shows the excerpt only today. (still open 2026-10-15: blocked on the backend — no `context_rows` in any studio schema)
 - [x] Classes: Weeks inline editor, "Paste a column from Excel" (method h), bulk "Pin to room…" / "Set preferred building…" / Export, row ⋯ menu "Make a rule from this row", exam-kind columns (date, rooms needed, venue request). (done 2026-12-26, PR #163: weeks editor, pasted column, pin and building in bulk. Left: bulk export, rule from a row, exam-kind columns) (done 2026-12-30, PR #174)
 - [ ] Studio run status via SSE `GET /runs/{id}/events` (1 s polling of `GET /runs/{id}` today), "Must-rules broken" is not reported by the backend while running. (still open 2026-10-15: blocked on the backend — no `GET /runs/{id}/events` route)
-- [ ] Undo after reload: the stack is in memory; revert-to-imported covers class edits only.
+- [x] Undo after reload: the stack is in memory; revert-to-imported covers class edits only. (done 2026-12-30, PR #177.)
 - [ ] Global sidebar auto-collapse on /generate below 1440 px (navigation-shell §3.1) — not done to avoid overriding the persisted user choice.
 - [x] Export draft as JSON (advanced). (fixed 2026-10-15: advanced-only sidebar action, `{schema: smartsched.studio-draft/1, exported_at, draft}`; `components/studio/draft-export.ts`, test, 4b61a1b)
 - [ ] Contract fixtures for the studio routes recorded from the real backend (`src/lib/api/__fixtures__/real/studio_*.json`) so `contract.test.ts` catches drift.
@@ -290,7 +290,7 @@ Backend wave C part 1 (2026-10-08, backend-engineer; API contract docs/product/w
 - [x] Request-level edits in the inspector (enrolment, preferred rooms via `PUT /requests/meetings/{id}`) and per-entry undo in History.
 - [x] `.ics` export per subject (room, instructor, cohort) from the calendar. (fixed 2026-10-15: "Export .ics" on the calendar header for a room / instructor / cohort subject, one VEVENT per dated occurrence (Istanbul time as UTC); `timetable/model/ics.ts`, ics.test.ts)
 - [ ] Strict motion audit on a quiet or GPU machine (`MOTION_STRICT=1`), record the device baseline in docs/design/v2/motion.md. (still open 2026-10-15: this container has no GPU)
-- [ ] /classes inspector overlay covers the Classes/Exams toggle at 1280–1599 px; rooms filter bar wraps at 1440 px. (classes part fixed 2026-10-15: the title row pads 412 px while the floating inspector is open (5ec34b1); the rooms filter-bar wrap at 1440 px is the rooms owner's)
+- [x] /classes inspector overlay covers the Classes/Exams toggle at 1280–1599 px; rooms filter bar wraps at 1440 px. (classes part fixed 2026-10-15: the title row pads 412 px while the floating inspector is open (5ec34b1); the rooms filter-bar wrap at 1440 px is the rooms owner's) (done 2026-12-30, PR #177.)
 
 ### Planner comparison follow-ups (docs/testing/2026-10-08-schedule-vs-planner.md)
 
@@ -488,7 +488,7 @@ Defaults adopted (owner may override):
   - It uses motion's useReducedMotion, which ignores the in-app switch; use the app's useReduce().
   - The accepted proposal does not travel into the rule list (layoutId).
   - It has no size limit above 40 items.
-- [ ] T6: onboarding progress. Replace the per-agent spinners with one progress row, add a live region, and keep focus while busy.
+- [x] T6: onboarding progress. Replace the per-agent spinners with one progress row, add a live region, and keep focus while busy. (done 2026-12-30, PR #177.)
 - [ ] T7–T12: the minor items in the audit doc.
 - [ ] T13: the e2e reduced-transparency assertion reads `backgroundColor`, which is always transparent for gradient glass. Fix the spec, and the same check in .claude/skills/motion_designer/references/audit.md, then run `check_snippets.py` and expect PASS.
 - [ ] Re-run audit §1 for the features admin, approvals, audit viewer, find-room and onboarding once they land.
@@ -578,7 +578,7 @@ New Phase 19 tickets proposed by the persona (report §5):
 - [ ] Model vote for the reconciler's ambiguous name clusters and for the planner's term groups (deterministic today)
 - [x] Solver: read `terms.periods_json` for `periods_per_day` when an institution's grid is not the 18-period default (the council stores the grid; the bridge still assumes 18) (replaced by another design 2026-12-25: `smartsched/backend/app/services/period_grid.py:4`)
 - [ ] Ruflo runtime adapter for the council if Ruflo ships an embeddable runtime with safe permission defaults (docs/universal/RESEARCH-2026.md §1.6); today Ruflo is a dev harness only
-- [ ] Onboarding UI: restyle with the redesign branch; virtualise long review lists; per-file record browser (`GET /council/jobs/{id}/records`)
+- [x] Onboarding UI: restyle with the redesign branch; virtualise long review lists; per-file record browser (`GET /council/jobs/{id}/records`) (done 2026-12-30, PR #177. Rows of a file open through `/rows?file=`.)
 
 ### Universal merge landed (2026-10-15, d714c5b; both branches at 102eda5)
 - [x] claude/smartsched-universal merged into gracious, then universal fast-forwarded. Migration 0020_council is the single head. The council is hardened: D2 (safe_files caps + isolation), D7 (admin council_ai_enabled, default off, with a KVKK notice), D13 (raw rows need planning.edit) and D14 (sha-keyed dedupe), plus one council.commit audit event per commit and no MSW mocks.
@@ -638,7 +638,7 @@ Languages (correction; P18-LANG was ticked too early):
 The 30 minors are in the report §3, for the shell/bookings/admin sweep.
 Shell/bookings/admin sweep 2026-10-15 (minors in scope, verified on HEAD first):
 - [x] M-14/M-25 CRBS upgrade with dry run; M-20 wrong-file "import as" offer; M-22 drop-zone statuses localised; M-24 room master (diff, apply); M-35 rules warn when nobody is designated (the approver field is on the edit form already); M-36 Turkish leaks (error boundary, audit entity names, wave-1 permission groups and names; sheet "Close" was already fixed); M-39 setup copy, own password hint, focus on the first invalid field; M-43 room tabs scroll on phones (main bottom padding was already there); M-44 ⌘K lists every permitted setup section; M-45 focus rings (U-01 sweep); M-46 photo upload toast; M-48 unsaved-settings guard.
-- [ ] Still open in scope: M-21 (warning dedupe is backend; the "first 500 of N" note needs warnings_count in the job summary), M-31 (term switcher following the opened run), M-34 (withdrawn requests are not in the approver's inbox: backend inbox filter), M-37 (hydration: verified absent by the studio sweep), M-38 (verified: limited admins land on /bookings, Çizelge hidden), M-40 (webhooks / calendar-sync admin screens), M-46 capacity edit in Setup → Rooms and the building-create confirm.
+- [ ] Still open in scope: M-21 (warning dedupe is backend; the "first 500 of N" note needs warnings_count in the job summary), M-31 (term switcher following the opened run), M-34 (withdrawn requests are not in the approver's inbox: backend inbox filter), M-37 (hydration: verified absent by the studio sweep), M-38 (verified: limited admins land on /bookings, Çizelge hidden), M-40 (webhooks / calendar-sync admin screens), M-46 capacity edit in Setup → Rooms and the building-create confirm. (M-31 and M-46 done 2026-12-30, PR #177; M-21 and M-34 left)
 - [x] User persona: U-08 Esc closes the book sheet in one press (verified, e2e regression), U-09 page titles per locale, U-13 palette rooms for room.view, U-16 44 px controls on touch, U-18 roving focus without grid re-render, U-20 neutral login subtitle, U-24 span live region.
 
 
@@ -2105,7 +2105,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
 - [x] `import-generate`: its captions drift up to 8 s ahead of the screen under container load. Record it on the pod, or sync captions to UI events. (replaced by another design 2026-12-25: `docs/recording/RECORDLY.md:126`)
 - [x] `onboarding` is 14.6 s; trim it to 12 s or less. (replaced by another design 2026-12-25: `docs/images/recordings/clips.json:63`)
 - [x] Product bug: `/onboarding` refused the real Bahar and Güz planning lists ("16376 columns, limit 1024"). Fixed in fa49c06: the sheet caps count the last cell that holds a value, not style-only cells out to XFD. The same fix applies to `.xls`. Bahar reads 1 524 rows and Güz 1 036, matching the CLI. More than 1 024 real data columns is still refused with 413.
-- [ ] Intake detail: show "declares N formatted columns, M used" (`styled_cols` vs `cols`). Use the measured used width in the `.xls`/`.xlsx` render instead of the first-80-rows rule.
+- [x] Intake detail: show "declares N formatted columns, M used" (`styled_cols` vs `cols`). Use the measured used width in the `.xls`/`.xlsx` render instead of the first-80-rows rule. (done 2026-12-30, PR #177.)
 
 ### Remaining features: builders launched (2026-10-16 03:35)
 
@@ -2375,7 +2375,7 @@ request from the admin panel; wishes are never applied by themselves; 390 px; TR
   - /runs/[id]: the tabs scroll in their own row; this fixed an M-01 overflow.
   - SegmentedControl fallback recovery fix.
   - Probe over 42 routes: 323 → 22 offenders. Most of the rest belong to other agents and were already fixed in later commits.
-- [ ] On tablets the session calendar still drag-paints with `touch-none`, so the page can't scroll with a finger there.
+- [x] On tablets the session calendar still drag-paints with `touch-none`, so the page can't scroll with a finger there. (done 2026-12-30, PR #177.)
 - [x] Probe note for the testers: disabled buttons are counted as offenders. (checked in code 2026-12-25: `docs/testing/flows/MOBILE.md:134`)
 - The remaining-UIs agent is running: the schedule-map baseline, intake memory management, the intake e2e, Google/M365 push settings, and the relaxation policy last.
 
@@ -2516,13 +2516,13 @@ verdict, score and count now comes from one evaluation, the planner-level check 
 - [x] **R1-S-02**: a hard time window that removes a locked class's only time no longer crashes the static check (500 pre-check, ERROR run); it is a named `no_time`. An ERROR / FAILED run shows no placement totals or soft score.
 - [x] **R1-S-04** (part): a minimal re-solve puts a dropped class back in its published cell when that cell still keeps every hard rule; a remaining loss is marked `base_conflict` when its published cell itself breaks a rule now; the re-solve publish confirm lists every lost class with its cause and needs a tick. The 17 losses of the staff round were not reproduced on the fixtures (see the hand-off).
 - [ ] Follow-up: the pin guard checks `event_ids` pins at write time (an upper bound: all pinned rooms' seats together); pins by programme / match are caught by the pre-check and the run's static check, not refused at write time.
-- [ ] Follow-up: the Studio reopens on the term chosen in this browser (localStorage); a fresh browser profile still starts on the term of today's date (R1-M-12 part A).
+- [x] Follow-up: the Studio reopens on the term chosen in this browser (localStorage); a fresh browser profile still starts on the term of today's date (R1-M-12 part A). (done 2026-12-30, PR #177.)
 
 ### Wave 3 enhancements (ranked, research 2026-10-17)
 Ledger `wave3-res-2026-10-17`. Source, evidence and scoring (value × fit × 4 ÷ effort): [docs/research/2026-10-17-state-of-the-art.md](research/2026-10-17-state-of-the-art.md) §6. Requirements for the lanes: R-AI-01…12 (§2.2), R-OPS-01…10 (§3.3).
 - [x] W3E-01 · 18.0 · W3-AI · AI transparency notice on every AI surface (provider, region, TR/EN) + "Yapay zekâ kullanımım" on Profil (done 2026-12-26, PR #165)
 - [x] W3E-02 · 15.0 · W3-SLOT · One-tap quick reserve "Şimdi boş / sıradaki boş" with the admin slot-display preset and one confirm (checked in code 2026-12-25: `smartsched/frontend/src/components/quick-reserve/today-strip.tsx:49`)
-- [ ] W3E-03 · 15.0 · W3-DES → UI · WCAG 2.2 AA pass for Presidential Circular 2025/10 (universities, deadline passed June 2026): accessibility statement, single-pointer path for every drag, pre-filled repeat entries, audit export (partly 2026-12-26, PR #165: /accessibility and the length of a class without dragging; keyboard access to the day timeline and a screen reader check follow)
+- [ ] W3E-03 · 15.0 · W3-DES → UI · WCAG 2.2 AA pass for Presidential Circular 2025/10 (universities, deadline passed June 2026): accessibility statement, single-pointer path for every drag, pre-filled repeat entries, audit export (partly 2026-12-26, PR #165: /accessibility and the length of a class without dragging; keyboard access to the day timeline and a screen reader check follow) (day timeline by keyboard done 2026-12-30, PR #177; the check with a real screen reader is left)
 - [ ] W3E-04 · 15.0 · W3-AI + KVKK · Cross-border transfer register per AI provider and channel (region, ZDR, Art. 9 mechanism, standard-contract and 5-business-day notification dates); AI calls with personal data refused without it
 - [ ] W3E-05 · 14.4 · W3-SEC / W3-AI · AI dependency supply-chain hardening: hash-pinned SDKs, no in-process gateway library (LiteLLM PyPI compromise 2026-03), SBOM in pod CI, rotation runbook (done 2026-12-26, PR #159: SBOM script and rotation runbook. Left: run the SBOM in pod CI)
   part done (hash-pinned SDKs: every backend dependency incl. anthropic, boto3, httpx is installed with --require-hashes in the image and pod CI (F13 above); no in-process gateway library was already true (SECURITY.md supply chain); sweep2-2026-10-18). open: SBOM in pod CI, key rotation runbook
@@ -2607,7 +2607,7 @@ R-AI-01…10 (docs/research/2026-10-17-state-of-the-art.md §2.2) folded in wher
   done (run chat: `app/ai/chat.py` `_history` now returns the last 10 turns as ONE `<untrusted source="chat_history">` block ("User: … / Assistant: …", a stored `</untrusted>` cannot close it, `guardrails.spotlight`) placed before the live message in the single user turn, so no earlier turn is a live user/assistant turn; first message unchanged; tests/ai/test_sweep2_chat_spotlight.py 2 (1 failed before) + chat, chat_stream, chat_stream_guard, review_chat, w3_ai_guardrails, w3_ai_gateway 101 passed; ruff/format/mypy clean; booking notes reach no model message in the run chat (checked: chat.py only copies `notes` into child runs; helper cards clean database text, HB lanes); sweep2-2026-10-18)
 - [x] MOBILE M-05 (save actions in the page-actions capsule) on Limitler / Modeller — the save buttons are inline at the end of the form.
   done (`ai-limits-save` and `ai-routes-save` wrapped in `data-slot="page-actions"` + `pageActionsCapsule` (fixed above the tab bar below lg, inline on desktop); the "fix the routes first" hint stays in the form; sweep2-leftovers.test.tsx + ai-admin.test.tsx (rendered: the save's closest capsule); stack check queued (E2E TO RUN); sweep2-2026-10-18)
-- [ ] The near-limit banner inside the chat panel, rules box and upload step (component `AiUsageBanner` ready; those surfaces belong to other lanes).
+- [x] The near-limit banner inside the chat panel, rules box and upload step (component `AiUsageBanner` ready; those surfaces belong to other lanes). (checked 2026-12-30: mounted in `studio/write-it.tsx`.)
 
 ### Wave 3b — W3-MAIL (2026-10-17)
 

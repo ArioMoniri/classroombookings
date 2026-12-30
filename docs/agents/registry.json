@@ -6762,8 +6762,8 @@
       "ledger": "Roadmap lane: language, access, small UI",
       "resumed": false,
       "status": "finished",
-      "finished_at": "2026-12-26 09:24",
-      "left_off": "RM-UI is finished: https://github.com/ArioMoniri/classroombookings/pull/165, head 529c0966. GitHub reports it mergeable and clean. It includes the base up to 9ea606fb and claude/followups-6 (#167). Three newer base commits (docs, helper index, pre-push check) are not in it and merge without conflict. Worktree removed, branch kept. No migration. **Done (roadmap lines)** - L197: every backend refusa…"
+      "finished_at": "2026-12-30 05:20",
+      "left_off": "PR #177: https://github.com/ArioMoniri/classroombookings/pull/177 (claude/rm-ui-2, head f5bda6d3, base merged, mergeable, label stream/design). Worktree removed, branch kept. **Finished roadmap lines:** the known gap in 2525, 641, 2519, 181, 491, 581, 2108, 2378, 293, and the \"oda\" texts. 320 is finished except for exams. - **2525:** the day timeline works by keyboard; its sentence is off /accessi…"
     },
     {
       "id": "a93ac14156045b66a",
@@ -7172,6 +7172,14 @@
       "status": "finished",
       "finished_at": "2026-12-30 04:18",
       "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (senior Python backend engineer) of the SmartSched project (FastAPI backend, Next.js frontend, OR-Tools solver) in `/home/user/classroombookings`. The first lane RM-DATA (PR #174, branch claude/rm-data, e37f9102) is finished and handed back. **Current lane: RM-OPS** (coordinator's latest message, verbatim): \"Next lane RM-OPS: new branch cl…"
+    },
+    {
+      "id": "ae986bce0a4caa577",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 05:07",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a sub-agent (lane **E2E-LOCAL**, slug `e2e-green`), launched by a coordinator session (\"main\"). Overall job: make the pod's Playwright gates e2e-real-1/2/3 green (they block the deploy); decide per failure: product regression (fix product + unit test), stale expectation (update spec, naming the PR), or environment. **Never skip, weaken or delete a ch…"
     }
   ]
 }
