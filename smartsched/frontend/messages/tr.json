@@ -3479,7 +3479,9 @@
       "banner": "{inviter} sizi SmartSched'e davet etti.",
       "bannerNoInviter": "SmartSched'e davet edildiniz.",
       "details": "Rol: {role} · Davet edilen adres: {masked} · {n} gün geçerli",
-      "detailsNoRole": "Davet edilen adres: {masked} · {n} gün geçerli"
+      "detailsNoRole": "Davet edilen adres: {masked} · {n} gün geçerli",
+      "title": "Davetinizi kabul edin",
+      "haveAccount": "Parolanız zaten var mı?"
     },
     "footer": {
       "kvkk": "KVKK Aydınlatma Metni",
