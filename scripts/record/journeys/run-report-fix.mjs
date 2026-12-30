@@ -21,10 +21,13 @@ export default {
     await rec.step(tr(ctx, "The run report explains what could not be placed, and why", "Çalıştırma raporu neyin neden yerleşmediğini açıklar"), async () => {
       const tab = page.getByTestId("tab-report");
       if (await tab.isVisible().catch(() => false)) await rec.click(tab);
-      await rec.frame(page.getByTestId("diagnosis-card").first(), { dwell: 1800 });
+      await rec.frame(page.getByTestId("diagnosis-card").or(page.getByTestId("unplaced-row")).first(), { dwell: 1800 });
     }, { clip: "run-report-fix" });
     await rec.step(tr(ctx, "Pick a suggestion and apply it", "Bir öneri seçip uygulayın"), async () => {
-      const card = page.getByTestId("diagnosis-card").filter({ has: page.getByTestId("diagnosis-apply") }).first();
+      // a class without a place keeps its fix in its own row of the list
+      const row = page.getByTestId("unplaced-row").first();
+      if (await row.isVisible().catch(() => false)) await rec.click(row);
+      const card = page.locator("[data-testid=diagnosis-card], [data-testid=unplaced-detail]").filter({ has: page.getByTestId("diagnosis-apply") }).first();
       const option = card.getByTestId("diagnosis-fix-option").first();
       if (await option.isVisible().catch(() => false)) await rec.click(option);
       await rec.click(card.getByTestId("diagnosis-apply"));

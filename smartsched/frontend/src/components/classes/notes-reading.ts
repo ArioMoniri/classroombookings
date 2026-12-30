@@ -55,3 +55,12 @@ export function unparsedFromIssues(groups: readonly IssueGroupLike[] | undefined
     .filter((i) => Array.isArray(i.request_ids) && (i.request_ids as unknown[]).includes(requestId))
     .map((i) => ({ text: String(i.params?.text ?? ""), reason: String(i.params?.reason ?? "") }));
 }
+
+/** Data notes the importers wrote in both languages, "TR / EN" in one line, for a reader of one of them (FL-R14-ADM friction). */
+const TWO_LANGUAGES: readonly { rx: RegExp; tr: string; en: string }[] = [
+  { rx: /Alternatif derslikler \/ room alternatives:/g, tr: "Alternatif derslikler:", en: "Room alternatives:" },
+  { rx: /Derslik dışı mekân \((.*?)\): derslik gerekmez \/ not a classroom, no room needed/g, tr: "Derslik dışı mekân ($1): derslik gerekmez", en: "Not a classroom ($1): no room needed" },
+];
+export function noteIn(text: string, locale: string): string {
+  return TWO_LANGUAGES.reduce((s, x) => s.replace(x.rx, locale === "tr" ? x.tr : x.en), text);
+}

@@ -74,7 +74,7 @@ test("real backend: login → dashboard → classes → rooms → studio run →
   await page.goto(`/runs/${runId}`);
   await expect(page.getByTestId("run-view")).toBeVisible();
   await expect(page.getByTestId("run-verdict")).toBeVisible({ timeout: 30_000 });
-  if (run.status !== "FEASIBLE" && run.status !== "OPTIMAL") await expect(page.getByTestId("diagnosis-card").first()).toBeVisible({ timeout: 30_000 });
+  if (run.status !== "FEASIBLE" && run.status !== "OPTIMAL") await expect(page.getByTestId("diagnosis-card").or(page.getByTestId("unplaced-row")).first()).toBeVisible({ timeout: 30_000 });
 
   // ---- the imported board on the calendar: week 3 has the planner's classes
   await page.goto(`/timetable?run=${boardRun()}&week=3`);

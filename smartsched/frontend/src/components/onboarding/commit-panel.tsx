@@ -180,7 +180,7 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
             {diffLabel}
           </Button>
           {/* ⑤ Kaydet */}
-          <BusyButton variant={diffLeads ? "outline" : "default"} className="pointer-coarse:min-h-11" busy={busy || diffBusy} busyLabel={diffBusy ? c.commitPreparing : t("onboarding.commitButton")} data-testid="onboarding-commit-button" data-primary={diffLeads ? undefined : "true"} disabled={disabled || diffBusy} onClick={() => void askWrite()}>
+          <BusyButton variant={diffLeads ? "outline" : "default"} className="pointer-coarse:min-h-11" busy={busy || diffBusy} busyLabel={diffBusy ? c.commitPreparing : t("busy.writing")} data-testid="onboarding-commit-button" data-primary={diffLeads ? undefined : "true"} disabled={disabled || diffBusy} onClick={() => void askWrite()}>
             {t("onboarding.commitButton")}
           </BusyButton>
         </div>
@@ -258,7 +258,7 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
         {!result ? (
           <div className="fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-full p-1.5 pl-4 glass-chrome [--mat-chrome-filter:none] [--mat-chrome:var(--mat-chrome-solid)] lg:hidden" data-testid="onboarding-commit-capsule">
             <span className="min-w-0 truncate type-callout text-label-1" aria-live="polite">{blocking ? c.capsulePending(blocking) : c.capsuleReady}</span>
-            <BusyButton busy={busy || diffBusy} busyLabel={diffBusy ? c.commitPreparing : t("onboarding.commitButton")} className="min-h-11" data-testid="onboarding-commit-capsule-button" data-action={diffLeads ? "diff" : "write"} disabled={disabled || diffBusy} onClick={() => void (diffLeads ? runDiff() : askWrite())}>
+            <BusyButton busy={busy || diffBusy} busyLabel={diffBusy ? c.commitPreparing : t("busy.writing")} className="min-h-11" data-testid="onboarding-commit-capsule-button" data-action={diffLeads ? "diff" : "write"} disabled={disabled || diffBusy} onClick={() => void (diffLeads ? runDiff() : askWrite())}>
               {diffLeads ? diffLabel : t("onboarding.commitButton")}
             </BusyButton>
           </div>
@@ -282,7 +282,7 @@ export function CommitPanel({ job, blocking, busy, result, onCommit }: { job: Co
               <Button variant="outline" disabled={busy} onClick={() => setConfirming(false)}>{c.cancel}</Button>
               <BusyButton
                 busy={busy}
-                busyLabel={c.commitWrite}
+                busyLabel={t("busy.writing")}
                 data-testid="onboarding-commit-confirm-button"
                 onClick={() => {
                   setConfirming(false);

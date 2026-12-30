@@ -63,6 +63,8 @@ export const ProfileList = z.object({
   defaults: z.record(z.string(), z.number()).default({}),
   seasons: z.array(Labelled).default([]),
   period_kinds: z.array(Labelled).default([]),
+  /** the rooms a booking limit can name: all, a room type, a building (absent = a server without the list) */
+  scopes: z.array(Labelled).optional(),
   /** AS20-F09: the caller may approve (activate / revert / retire); a planner drafts only (absent = an admin's list) */
   can_activate: z.boolean().optional(),
 });
@@ -113,6 +115,7 @@ export interface ProfileIn {
   name_en: string;
   applies_to: AppliesTo[];
   solver_weights?: Record<string, number>;
+  booking_overlays?: Record<string, unknown>[];
   peak_threshold_pct?: number;
   explanation?: { tr: string; en: string };
 }

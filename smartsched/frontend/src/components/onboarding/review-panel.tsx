@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { focusAfter } from "@/components/bookings/focus-after";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Badge } from "@/components/ui/badge";
-import { BusyGlyph } from "@/components/ui/busy-label";
+import { BusyButton, BusyGlyph } from "@/components/ui/busy-label";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -169,7 +169,14 @@ export function ReviewPanel({ review, busy, onDecide }: { review: ReviewOut; bus
     setSeenSaved(review.saved);
     if (review.saved) setSaved(review.saved);
   }
+  const decideOne = (d: DecisionIn) => {
+    setAll(false);
+    onDecide([d]);
+  };
+  // only the pressed button says "Onaylanıyor…"; while one row is decided this one waits with its own words
+  const [all, setAll] = useState(false);
   const acceptAll = () => {
+    setAll(true);
     onDecide(acceptable.map((it) => ({ id: it.id, action: "accept" })));
     focusAfter(["[data-testid='onboarding-review'] [data-open] button[data-action='accept']", "[data-testid='onboarding-diff-button']"], 0);
   };
@@ -185,9 +192,9 @@ export function ReviewPanel({ review, busy, onDecide }: { review: ReviewOut; bus
               {t("onboarding.blocking", { count: open.length })}
             </Badge>
             {acceptable.length ? (
-              <Button size="sm" className="pointer-coarse:min-h-11" disabled={busy} onClick={acceptAll} data-testid="review-accept-all">
+              <BusyButton size="sm" className="pointer-coarse:min-h-11" busy={busy} busyLabel={all ? t("busy.approving") : t("onboarding.acceptAll")} onClick={acceptAll} data-testid="review-accept-all">
                 {t("onboarding.acceptAll")}
-              </Button>
+              </BusyButton>
             ) : null}
           </span>
         </CardTitle>
@@ -221,13 +228,13 @@ export function ReviewPanel({ review, busy, onDecide }: { review: ReviewOut; bus
             {/* a long list renders the items near the viewport; it used to stop at 100 and hide the rest (L581) */}
             {items.length > VIRTUAL_MIN ? (
               <VirtualRuleList items={items} domIdOf={idOf} estimate={72}>
-                {(it) => <ItemRow item={it} busy={busy} onDecide={(d) => onDecide([d])} />}
+                {(it) => <ItemRow item={it} busy={busy} onDecide={decideOne} />}
               </VirtualRuleList>
             ) : (
               <ul className="divide-y">
                 {items.map((it) => (
                   <li key={it.id}>
-                    <ItemRow item={it} busy={busy} onDecide={(d) => onDecide([d])} />
+                    <ItemRow item={it} busy={busy} onDecide={decideOne} />
                   </li>
                 ))}
               </ul>

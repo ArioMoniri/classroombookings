@@ -347,13 +347,22 @@ class AdviceApplyIn(BaseModel):
     request_ids: list[int] = Field(min_length=1, max_length=200)
     date: dt.date
     start_period: int = Field(ge=1, le=30)
+    #: the university set the time of an exam: another one needs both (``app/services/exam_time.py``)
+    force: bool = False
+    reason: str | None = Field(default=None, max_length=1000)
 
 
 @router.post("/forecast/exams/advice/apply", response_model=None)
 async def forecast_exams_advice_apply(body: AdviceApplyIn, db: DB, user: Planner) -> dict[str, Any]:
     """AS20-F04 "Uygula": move the exam rows of one advisor suggestion (planning.edit; audited per row). The answer
-    carries ``undo``, the same body with the old date and start, for the undo toast."""
+    carries ``undo``, the same body with the old date and start, for the undo toast. Like every forced move it takes
+    an administrator (``planning.admin``) and a written reason."""
+    from app.api.v1.runs import FORCE_ADMIN_ONLY
     from app.services import exam_advisor
+    from app.services.bookings_perms import load_access
+
+    if body.force and "planning.admin" not in (await load_access(db, user)).perms:
+        raise HTTPException(403, dict(FORCE_ADMIN_ONLY))
 
     try:
         return await exam_advisor.apply_to_requests(
@@ -363,6 +372,8 @@ async def forecast_exams_advice_apply(body: AdviceApplyIn, db: DB, user: Planner
             new_date=body.date,
             start_period=body.start_period,
             actor=user,
+            force=body.force,
+            reason=body.reason,
         )
     except exam_advisor.ApplyError as exc:
         raise HTTPException(exc.status, exc.detail()) from exc
