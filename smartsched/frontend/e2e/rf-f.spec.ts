@@ -67,6 +67,8 @@ test("Dönem haftaları: kind per week, 'Elle değiştirildi', duplicate refused
   await page.goto("/admin/weeks");
   const weeks = page.getByTestId("term-weeks");
   await expect(weeks).toBeVisible();
+  // a holiday week over bookings of other specs asks first (#374)
+  await page.addLocatorHandler(page.getByRole("button", { name: "Yine de kaydet" }), (save) => save.click());
   await page.getByLabel("14. hafta türü").selectOption({ label: "Tatil" });
   await expect(page.getByTestId("term-week-14")).toContainText("Elle değiştirildi");
   await page.reload();

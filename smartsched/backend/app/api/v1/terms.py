@@ -21,6 +21,7 @@ from app.schemas.catalog import (
     parse_week_kind,
 )
 from app.schemas.messages import Refusal, problem
+from app.services import closed_days
 from app.services.term_weeks import add_missing_weeks, weeks_without_sheet
 from app.services.week_snapshots import matches_import
 
@@ -222,6 +223,7 @@ async def replace_weeks(term_id: int, body: list[WeekIn], db: DB, _: Planner) ->
         term.week_count = (
             max(w.index for w in body if w.kind != "EXAM") if any(w.kind != "EXAM" for w in body) else term.week_count
         )
+    await closed_days.changed(db)
     await db.commit()
     return await _weeks_out(db, term_id)
 
@@ -250,6 +252,7 @@ async def patch_week(term_id: int, index: int, body: WeekPatch, db: DB, _: Plann
     if changed:
         # E2EA2-F06: back to the file's values -> no longer edited (the board import updates it again)
         row.edited = (await matches_import(db, row)) is not True
+        await closed_days.changed(db)
     await db.commit()
     return (await _weeks_out(db, term_id, index))[0]
 

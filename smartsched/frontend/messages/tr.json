@@ -7816,5 +7816,22 @@
       "body": "Kurumunuzun SmartSched yöneticisine hangi sayfada ne yapmak istediğinizi yazın. Yöneticiniz aynı işi sizin için yapabilir ve sorunu geliştirme ekibine iletebilir.",
       "website": "{org} web sitesi"
     }
+  },
+  "closedDays": {
+    "noClasses": "Bu gün ders yapılmaz; dersler, telafi planlamak için çizelgede görünür.",
+    "noClassesShort": "ders yapılmaz",
+    "classOff": "{name}, bu tarihte ders yok",
+    "noCreate": "{name}. Bu güne ders ya da rezervasyon eklenemez.",
+    "askTitle": "Bu tarihlerde {n} rezervasyon var",
+    "askBody": "Kaydederseniz rezervasyonlar iptal edilmez. Rezervasyon çakışmaları sayfasında listelenir ve sahiplerine kapalı güne denk geldiği gösterilir.",
+    "askSave": "Yine de kaydet",
+    "request": "Onay bekliyor",
+    "more": "{n} rezervasyon daha",
+    "mine": "Kapalı güne denk geliyor ({why})",
+    "sectionTitle": "Kapalı güne denk gelen rezervasyonlar",
+    "sectionLead": "{n} rezervasyonun günü sonradan kapatıldı. Kendiliğinden iptal edilmez; taşımak ya da iptal etmek için rezervasyonu açın.",
+    "termEnded": "Dönem {date} tarihinde bitti ({term}).",
+    "termNotStarted": "Dönem {date} tarihinde başlıyor ({term}).",
+    "dayOff": "Ders yok"
   }
 }

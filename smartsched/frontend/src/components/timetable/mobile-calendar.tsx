@@ -20,7 +20,8 @@ import { EventMenu, eventIn, useEventMenu } from "./event-menu";
 import { MonthHeat, TermHeat } from "./heat-lenses";
 import { MoveDialog, scopedRoomName } from "./move-dialog";
 import { TimeGrid, type GridColumn } from "./time-grid";
-import { eventsOf, blocksOf, roomCap, roomSeats, seated, type CalEvent, type CalendarModel } from "./model/index-model";
+import { closedDay, eventsOf, blocksOf, roomCap, roomSeats, seated, type CalEvent, type CalendarModel } from "./model/index-model";
+import { holidayLine } from "@/lib/holiday";
 import type { HeatMetric, HeatValue } from "./model/heat";
 import { rowHeightFor } from "./model/geometry";
 import type { Lens, Subject } from "./model/view-state";
@@ -106,7 +107,7 @@ export function MobileCalendar(p: MobileCalendarProps) {
   };
 
   const room = p.subject?.kind === "room" ? Number(p.subject.id) : null;
-  const columns: GridColumn[] = [{ key: `d${p.day}`, room, day: p.day, label: dayName(p.day, locale, "short"), ariaLabel: dayName(p.day, locale) }];
+  const columns: GridColumn[] = [{ key: `d${p.day}`, room, day: p.day, label: dayName(p.day, locale, "short"), ariaLabel: dayName(p.day, locale), closed: !!closedDay(p.model, p.week, p.day) }];
 
   return (
     <div className="cal-canvas -mx-4 -mt-4 flex min-h-[calc(100dvh-7rem)] flex-col" data-testid="calendar-mobile">
@@ -147,10 +148,11 @@ export function MobileCalendar(p: MobileCalendarProps) {
               const occ = p.heat.get(`${p.week}:${d}`)?.occupancy ?? 0;
               const selected = d === p.day;
               const today = iso === p.now.iso;
+              const holiday = closedDay(p.model, p.week, d);
               return (
-                <BareButton key={d} role="tab" aria-selected={selected} onClick={() => p.onDay(d)} className="flex min-h-11 flex-col items-center gap-0.5 py-1" aria-label={`${dayName(d, locale)} ${iso ?? ""}`}>
+                <BareButton key={d} role="tab" aria-selected={selected} onClick={() => p.onDay(d)} className="flex min-h-11 flex-col items-center gap-0.5 py-1" aria-label={`${dayName(d, locale)} ${iso ?? ""}${holiday ? `, ${holidayLine(holiday.name, t)}` : ""}`} data-holiday={holiday ? "true" : undefined}>
                   <span className="type-caption font-semibold text-label-3">{dayName(d, locale, "short").slice(0, 1)}</span>
-                  <span className={cn("flex size-9 items-center justify-center rounded-full type-headline tabular-nums", selected && "bg-label-1 font-semibold text-(--cal-canvas)", !selected && today && "font-semibold text-[var(--now-strong)]")}>{iso ? Number(iso.slice(8)) : ""}</span>
+                  <span className={cn("flex size-9 items-center justify-center rounded-full type-headline tabular-nums", holiday && "line-through decoration-1", selected && "bg-label-1 font-semibold text-(--cal-canvas)", !selected && today && "font-semibold text-[var(--now-strong)]")}>{iso ? Number(iso.slice(8)) : ""}</span>
                   <span aria-hidden className={cn("size-1 rounded-full", occ > 0.75 ? "bg-label-1" : occ > 0.4 ? "bg-label-2" : occ > 0 ? "bg-label-4" : "bg-transparent")} />
                 </BareButton>
               );

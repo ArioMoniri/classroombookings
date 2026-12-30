@@ -23,6 +23,8 @@ import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { formatDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { addDays } from "@/components/bookings/date-format";
+import { useClosedDayQuestion } from "./holiday-impact";
 import { Field, Loading } from "./kit";
 
 const kindKey = (k: string): MessageKey | null => ((TERM_WEEK_KINDS as readonly string[]).includes(k) ? (`rf.weeks.kind.${k}` as MessageKey) : null);
@@ -87,6 +89,8 @@ function useWeeksWrite(termId: number) {
   return (next: (list: TermWeek[]) => TermWeek[]) => {
     qc.setQueryData<TermWeek[]>(termWeeksKey(termId), (list) => next(list ?? []));
     void qc.invalidateQueries({ queryKey: ["weeks", termId], predicate: (q) => q.queryKey[2] !== "admin" });
+    // a week that opens or closes changes the calendar, the booking days and what falls on a closed day
+    for (const queryKey of [["calendar-index"], ["calendar-heat"], ["me", "classes"], ["crbs", "grid"], ["crbs", "dates"], ["crbs", "mine"], ["crbs", "conflicts"]]) void qc.invalidateQueries({ queryKey });
   };
 }
 
@@ -95,12 +99,15 @@ function WeekRow({ termId, week }: { termId: number; week: TermWeek }) {
   const write = useWeeksWrite(termId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const question = useClosedDayQuestion();
   const id = useId();
   const change = async (kind: string) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
+      // ADM-001: a week that becomes a holiday says which bookings it covers first
+      if (kind === "HOLIDAY" && week.start_date && !(await question.ask({ termId, start: week.start_date, end: addDays(week.start_date, 6) }))) return;
       const out = await termWeeksApi.patch(termId, week.index, { kind });
       write((list) => list.map((w) => (w.index === out.index ? out : w)));
       const k = kindKey(out.kind);
@@ -145,6 +152,7 @@ function WeekRow({ termId, week }: { termId: number; week: TermWeek }) {
           {error}
         </p>
       ) : null}
+      {question.dialog}
     </li>
   );
 }
@@ -159,6 +167,7 @@ function AddWeek({ termId, weeks }: { termId: number; weeks: TermWeek[] }) {
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; atIndex: boolean } | null>(null);
+  const question = useClosedDayQuestion();
   const id = useId();
   const num = Number(index);
   const valid = Number.isInteger(num) && num >= 1 && num <= 60;
@@ -166,6 +175,7 @@ function AddWeek({ termId, weeks }: { termId: number; weeks: TermWeek[] }) {
     setBusy(true);
     setError(null);
     try {
+      if (kind === "HOLIDAY" && start && !(await question.ask({ termId, start, end: addDays(start, 6) }))) return;
       // the whole calendar with the new week; the server refuses a number that is already taken
       const body = [...weeks.map((w) => ({ index: w.index, start_date: w.start_date, kind: w.kind, label: w.label })), { index: num, start_date: start || null, kind, label: label.trim() || null }];
       const out = await termWeeksApi.replace(termId, body);
@@ -228,6 +238,7 @@ function AddWeek({ termId, weeks }: { termId: number; weeks: TermWeek[] }) {
           </BusyLabel>
         </Button>
       </div>
+      {question.dialog}
     </form>
   );
 }

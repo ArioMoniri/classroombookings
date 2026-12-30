@@ -15,6 +15,7 @@ import { bookingErrorMessage } from "@/components/bookings/booking-errors";
 import { todayIso } from "@/components/timetable/model/dates";
 import { defaultTerm } from "./default-term";
 import { Alert, ConfirmDialog, Field, Loading, PageTitle, SectionTitle, SelectField } from "./kit";
+import { useClosedDayQuestion } from "./holiday-impact";
 import { useErrorToast } from "./admin-gate";
 import { DateField } from "@/components/ui/date-field";
 
@@ -24,7 +25,7 @@ export function holidayDays(h: Pick<Holiday, "date_start" | "date_end">): number
   return Number.isFinite(ms) ? Math.max(1, Math.round(ms / 86_400_000) + 1) : 1;
 }
 
-const KEYS = [["crbs", "holidays"], ["crbs", "grid"], ["crbs", "dates"], ["crbs", "sessions"], ["crbs", "session-dates"]];
+const KEYS = [["crbs", "holidays"], ["crbs", "conflicts"], ["crbs", "mine"], ["calendar-index"], ["calendar-heat"], ["me", "classes"], ["crbs", "grid"], ["crbs", "dates"], ["crbs", "sessions"], ["crbs", "session-dates"]];
 
 export function HolidaysAdmin() {
   const { t } = useI18n();
@@ -44,7 +45,11 @@ export function HolidaysAdmin() {
   const [editing, setEditing] = useState<Holiday | null>(null);
   const toastError = useErrorToast();
   const keys = KEYS;
-  const add = useCrbsMutation(() => crbs.holidays.create({ term_id: termId ?? 0, name: name.trim(), date_start: start, date_end: end || start }), keys);
+  const question = useClosedDayQuestion();
+  const add = useCrbsMutation(async () => {
+    if (!(await question.ask({ termId: termId ?? 0, start, end: end || start }))) return null;
+    return crbs.holidays.create({ term_id: termId ?? 0, name: name.trim(), date_start: start, date_end: end || start });
+  }, keys);
   const del = useCrbsMutation((h: Holiday) => crbs.holidays.remove(h.id), keys);
   return (
     <div className="flex flex-col gap-5">
@@ -97,7 +102,8 @@ export function HolidaysAdmin() {
             e.preventDefault();
             setError(null);
             add.mutate(undefined, {
-              onSuccess: () => {
+              onSuccess: (saved) => {
+                if (!saved) return; // the question was answered with "Vazgeç"
                 toast.success(t("crbs.common.saved"));
                 setName("");
                 setStart("");
@@ -124,6 +130,7 @@ export function HolidaysAdmin() {
         </form>
         {error ? <Alert tone="error" className="mt-3">{error}</Alert> : null}
       </section>
+      {question.dialog}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="sm:max-w-md" data-testid="holiday-dialog">
           {editing ? <HolidayForm key={editing.id} holiday={editing} term={term} onClose={() => setEditing(null)} /> : null}
@@ -149,14 +156,19 @@ function HolidayForm({ holiday, term, onClose }: { holiday: Holiday; term: Sessi
   const [start, setStart] = useState(holiday.date_start);
   const [end, setEnd] = useState(holiday.date_end);
   const [error, setError] = useState<string | null>(null);
-  const save = useCrbsMutation(() => crbs.holidays.update(holiday.id, { name: name.trim(), date_start: start, date_end: end || start }), KEYS);
+  const question = useClosedDayQuestion();
+  const save = useCrbsMutation(async () => {
+    const moved = start !== holiday.date_start || (end || start) !== holiday.date_end;
+    if (moved && !(await question.ask({ termId: holiday.term_id, start, end: end || start }))) return null;
+    return crbs.holidays.update(holiday.id, { name: name.trim(), date_start: start, date_end: end || start });
+  }, KEYS);
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         setError(null);
-        save.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), onClose()), onError: (err) => setError(bookingErrorMessage(crbsError(err), t)) });
+        save.mutate(undefined, { onSuccess: (saved) => { if (saved) { toast.success(t("crbs.common.saved")); onClose(); } }, onError: (err) => setError(bookingErrorMessage(crbsError(err), t)) });
       }}
     >
       <DialogHeader>
@@ -185,6 +197,7 @@ function HolidayForm({ holiday, term, onClose }: { holiday: Holiday; term: Sessi
           {t("crbs.common.save")}</BusyLabel>
         </Button>
       </DialogFooter>
+      {question.dialog}
     </form>
   );
 }

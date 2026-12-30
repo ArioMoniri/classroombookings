@@ -76,6 +76,7 @@ from app.schemas.calendar import (
     IndexBlock,
     IndexBooking,
     IndexFaculty,
+    IndexHoliday,
     IndexRoom,
     IndexRun,
     IndexUnplaced,
@@ -91,7 +92,7 @@ from app.schemas.calendar import (
     Text2,
     UndoToken,
 )
-from app.services import exam_seats, exam_time
+from app.services import closed_days, exam_seats, exam_time
 from app.services.calendar import date_for, term_monday, week_index_for_date
 from app.services.grid import assignment_weeks, enrich_assignments
 from app.services.term_weeks import weeks_without_sheet
@@ -242,10 +243,13 @@ class RunContext:
     bookings: list[Booking] = field(default_factory=list)
     #: published-board (IMPORT) rows carry course codes, not request ids: assignment id -> matched request id
     board_mr: dict[int, int] = field(default_factory=dict)
+    #: (week, weekday) -> (date, name) of the term's holidays and closed weeks (ADM-002)
+    closed: dict[tuple[int, int], tuple[date, str]] = field(default_factory=dict)
     _by_day: dict[int, list[Assignment]] | None = None
     _blocks_by_room: dict[int, list[Block]] | None = None
     _joint: dict[tuple[Any, ...], list[Assignment]] | None = None
     _head_of: dict[int, int] | None = None
+    _forced: set[tuple[int, int, int]] | None = None
 
     def _joint_keys(self, a: Assignment) -> list[tuple[Any, ...]]:
         """The groups in which ``a`` may be one lecture with other rows: same day and same rooms, and either one
@@ -316,6 +320,15 @@ class RunContext:
     def weeks_of(self, a: Assignment) -> list[int]:
         w = sorted(assignment_weeks(a))
         return w or self.all_weeks()
+
+    def meeting_weeks(self, a: Assignment) -> list[int]:
+        """The weeks ``a`` really meets: not on a holiday, unless an administrator put it there. Exams stay."""
+        weeks = self.weeks_of(a)
+        if self.exam or not self.closed:
+            return weeks
+        if self._forced is None:
+            self._forced = closed_days.forced_slots(self.run)
+        return [w for w in weeks if (w, a.day) not in self.closed or (a.id, w, a.day) in self._forced]
 
     def meeting_of(self, a: Assignment) -> MeetingFacts | None:
         mid = a.meeting_request_id or self.board_mr.get(a.id)
@@ -431,6 +444,7 @@ async def load_run_context(session: AsyncSession, run: ScheduleRun, *, with_book
         (await session.execute(select(Block).where(Block.term_id == term.id, Block.archived.is_(False)))).scalars()
     )
     ctx = RunContext(run=run, term=term, weeks=weeks, rooms=rooms, rows=rows, blocks=blocks)
+    ctx.closed = await closed_days.closed_slots(session, term, weeks)
     ctx.meetings = await load_meeting_facts(session, {a.meeting_request_id for a in rows if a.meeting_request_id}, None)
     ex_ids = {a.exam_request_id for a in rows if a.exam_request_id}
     if ex_ids:
@@ -549,6 +563,20 @@ def _booking_title(b: Booking, users: dict[int, User]) -> tuple[str, str | None]
     return (b.notes or "Rezervasyon"), name
 
 
+def _holiday_name(name: str) -> str:
+    return "" if closed_days.is_generic(name) else name
+
+
+def _index_holidays(ctx: RunContext) -> list[IndexHoliday]:
+    kept: dict[tuple[int, int], list[int]] = defaultdict(list)
+    for aid, w, d in sorted(closed_days.forced_slots(ctx.run)):
+        kept[(w, d)].append(aid)
+    return [
+        IndexHoliday(date=dt.isoformat(), week=w, day=d, name=_holiday_name(name), kept=kept.get((w, d), []))
+        for (w, d), (dt, name) in sorted(ctx.closed.items())
+    ]
+
+
 async def calendar_index(session: AsyncSession, run: ScheduleRun) -> CalendarIndexOut:
     ctx = await load_run_context(session, run)
     assignments = await compact_rows(session, ctx, ctx.rows)
@@ -663,6 +691,7 @@ async def calendar_index(session: AsyncSession, run: ScheduleRun) -> CalendarInd
             )
             for w in ctx.weeks
         ],
+        holidays=_index_holidays(ctx),
         periods=[{"index": p.index, "start": f"{p.start:%H:%M}", "end": f"{p.end:%H:%M}"} for p in PERIODS],
         faculties=await _faculties(session),
         assignments=assignments,
@@ -689,7 +718,7 @@ def _occupancy_sets(ctx: RunContext, room_id: int | None = None) -> tuple[Cells,
         rids = [r for r in ints(a.room_ids) if r in bookable and (room_id is None or r == room_id)]
         if not rids:
             continue
-        for w in ctx.weeks_of(a):
+        for w in ctx.meeting_weeks(a):
             key = (w, a.day)
             for r in rids:
                 for p in range(max(1, a.start_period), min(N_PERIODS, a.end_period) + 1):
@@ -705,6 +734,8 @@ def _occupancy_sets(ctx: RunContext, room_id: int | None = None) -> tuple[Cells,
             wi = week_index_for_date(ctx.term, b.date, ctx.weeks)
             bweeks = [wi] if wi else []
         for w in bweeks or ctx.all_weeks():
+            if (w, bday) in ctx.closed:
+                continue
             for p in range(max(1, b.start_period), min(N_PERIODS, b.end_period) + 1):
                 blk[(w, bday)].add((b.room_id, p))
     return occ, blk
@@ -728,7 +759,7 @@ async def heat(
         if room_id is not None and room_id not in ints(a.room_ids):
             continue
         if enrich[a.id].is_conflict:
-            for w in ctx.weeks_of(a):
+            for w in ctx.meeting_weeks(a):
                 conflicts[(w, a.day)] += 1
     bookable = [r for r in ctx.rooms.values() if r.is_bookable and (room_id is None or r.id == room_id)]
     by_building: dict[str, set[int]] = defaultdict(set)
@@ -750,6 +781,7 @@ async def heat(
             week=w,
             day=d,
             date=_iso(dt),
+            holiday=_holiday_name(ctx.closed[(w, d)][1]) if (w, d) in ctx.closed else None,
             occupied=len(o),
             blocked=len(b),
             capacity=slots,
@@ -830,6 +862,8 @@ class Candidate:
     exam_id: int | None = None
     #: rows of one joint lecture moving together share this key: they sit in one room at one time on purpose
     joint: int | None = None
+    #: the day does not change (another room or hour): nothing is moved onto a holiday it already sits on
+    same_day: bool = False
     #: an exam that would leave the day or hour the university set (FL-R14-ADM-001)
     retimed: bool = False
 
@@ -861,6 +895,9 @@ def check_candidate(
             )
         )
         return hard, soft
+    holiday = None if c.same_day else closed_days.move_issue(ctx.closed, c.weeks, c.day)
+    if holiday is not None:
+        (hard if holiday.severity == "hard" else soft).append(holiday)
     if c.retimed:
         hard.append(Issue(code=exam_time.CODE, severity="hard", text=_t(exam_time.MESSAGE_TR, exam_time.MESSAGE_EN)))
     if not c.rooms:
@@ -1298,6 +1335,7 @@ def plan_moves(ctx: RunContext, items: list[MoveItemIn]) -> list[PlannedMove]:
             current_rooms=ints(base.room_ids),
             exam_id=base.exam_request_id,
             joint=joint_of.get(base.id),
+            same_day=all(m.day == day for m, _ in parts),
             retimed=any(exam_time.changes(ctx.run, m, day, sp, ep) for m, _ in parts),
         )
         plans.append(

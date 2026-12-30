@@ -18,7 +18,7 @@ import type { IndexRoom } from "@/lib/api/calendar";
 import { chipVars } from "./event-chip";
 import { checkMove, slotFree, spanText, whenText, type CheckResult } from "./model/check";
 import { dayEndMin, dayStartMin, minuteX, periodEndMin, periodStartMin, visibleRange } from "./model/geometry";
-import type { CalBlock, CalBooking, CalEvent, CalendarModel, WeekMask } from "./model/index-model";
+import { allClosed, meetingMask, type CalBlock, type CalBooking, type CalEvent, type CalendarModel, type WeekMask } from "./model/index-model";
 import { pullFactor } from "./model/magnet";
 import type { CreateIntent, GridColumn, MoveIntent } from "./time-grid";
 
@@ -131,6 +131,8 @@ function DayTimelineImpl(p: DayTimelineProps) {
     const r = el.getBoundingClientRect();
     return { x: cx - r.left + el.scrollLeft, y: cy - r.top + el.scrollTop - HEAD_H };
   };
+  // a holiday: nothing is created on it (ADM-002)
+  const closed = allClosed(p.model, p.mask, p.day);
   const target = (ev: CalEvent, row: number, sp: number) => ({ room: p.rooms[row]?.id ?? ev.room, day: p.day, sp, ep: sp + (ev.ep - ev.sp) });
 
   const onDown = (e: ReactPointerEvent<HTMLDivElement>, ev: CalEvent | null) => {
@@ -158,7 +160,7 @@ function DayTimelineImpl(p: DayTimelineProps) {
       } else {
         const row = Math.floor(c0.y / ROW_H);
         const per = periodAtX(c0.x - LABEL_W, p.pxPerMin);
-        setCreate({ row, p0: per, p1: per });
+        if (!closed) setCreate({ row, p0: per, p1: per });
       }
     }
     if (drag) {
@@ -392,6 +394,7 @@ function DayTimelineImpl(p: DayTimelineProps) {
           ))}
           {nowX !== null ? <div className="absolute inset-y-0" style={{ left: LABEL_W, width: nowX - LABEL_W, background: "var(--cal-past)" }} /> : null}
         </div>
+        {closed ? <div aria-hidden className="cal-closed pointer-events-none absolute" data-testid="closed-column" style={{ left: LABEL_W, top: HEAD_H, width: width - LABEL_W, height: p.rooms.length * ROW_H }} /> : null}
         {p.rooms.slice(r0, r1 + 1).map((room, i) => {
           const row = r0 + i;
           const top = HEAD_H + row * ROW_H;
@@ -437,7 +440,7 @@ function DayTimelineImpl(p: DayTimelineProps) {
                     data-selected={p.selection.has(ev.a.id) ? "true" : undefined}
                     data-conflict={ev.conflict ? "true" : undefined}
                     data-locked={ev.a.locked ? "true" : undefined}
-                    data-past={past ? "true" : undefined}
+                    data-past={past || (closed && !p.model.exam && (meetingMask(p.model, ev) & p.mask) === 0) ? "true" : undefined}
                     data-origin-drag={shown?.ev.key === ev.key ? "true" : undefined}
                     data-culprit={shown?.check?.culprits.includes(ev.key) ? "true" : undefined}
                     aria-label={p.ariaFor(ev)}

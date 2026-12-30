@@ -4,7 +4,7 @@
  * aggregate `GET /runs/{id}/heat` (pre-occupied blocks count as occupied).
  */
 import { PERIODS_PER_DAY } from "@/lib/time";
-import type { CalEvent, CalendarModel } from "./index-model";
+import { closedDay, meetingMask, type CalEvent, type CalendarModel } from "./index-model";
 
 export type HeatMetric = "occupancy" | "conflicts" | "unplaced" | "changes";
 
@@ -51,8 +51,9 @@ export function computeHeat(model: CalendarModel, opts: HeatOptions = {}): Map<s
   };
   for (const e of model.events) {
     if (!roomSet.has(e.room) || (opts.keep && !opts.keep(e))) continue;
+    const mask = meetingMask(model, e);
     for (const w of model.weeks) {
-      if (!(e.mask & (1 << (w - 1)))) continue;
+      if (!(mask & (1 << (w - 1)))) continue;
       const k = `${w}:${e.day}`;
       const s = cell(occ, k);
       for (let p = e.sp; p <= e.ep; p++) s.add(e.room * 32 + p);
@@ -63,7 +64,7 @@ export function computeHeat(model: CalendarModel, opts: HeatOptions = {}): Map<s
   for (const b of model.blocks) {
     if (!roomSet.has(b.room)) continue;
     for (const w of model.weeks) {
-      if (!(b.mask & (1 << (w - 1)))) continue;
+      if (!(b.mask & (1 << (w - 1))) || closedDay(model, w, b.day)) continue;
       const s = cell(blk, `${w}:${b.day}`);
       for (let p = b.sp; p <= b.ep; p++) s.add(b.room * 32 + p);
     }

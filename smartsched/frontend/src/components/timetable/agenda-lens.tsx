@@ -9,6 +9,7 @@ import { AlertTriangle, Lock } from "lucide-react";
 import { memo, useMemo, useRef } from "react";
 import { PERIODS, usePeriodGridVersion } from "@/lib/time";
 import { useI18n } from "@/lib/i18n/provider";
+import { holidayLine } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 import { chipVars } from "./event-chip";
 import { spanText } from "./model/check";
@@ -89,6 +90,8 @@ function AgendaImpl(p: AgendaProps) {
 
   if (!items.length) return <p className="cal-canvas h-full px-6 py-8 type-callout text-label-2">{p.emptyLabel}</p>;
 
+  // ADM-002: the day of a holiday carries its name (the phone list has the note above it)
+  const holidayOn = (date: string | null) => (date ? (p.model.index.holidays ?? []).find((h) => h.date === date) : undefined);
   const activeDay = (() => {
     const first = v.getVirtualItems()[0]?.index ?? 0;
     for (let i = first; i >= 0; i--) {
@@ -113,6 +116,7 @@ function AgendaImpl(p: AgendaProps) {
             return (
               <h3 key={it.key} style={style} className="flex items-center px-4 type-callout font-semibold capitalize">
                 {it.date ? dayTitle(it.date, locale) : ""}
+                {holidayOn(it.date) ? <span className="ml-2 font-normal normal-case text-label-2" data-testid="agenda-holiday">{holidayLine(holidayOn(it.date)!.name, t)} · {t("closedDays.noClassesShort")}</span> : null}
               </h3>
             );
           if (it.kind === "section")

@@ -119,6 +119,10 @@ export const IndexUnplaced = z.object({
 });
 export type IndexUnplaced = z.infer<typeof IndexUnplaced>;
 
+/** ADM-002: a closed day of the term (a holiday, a day of a holiday week); `name` is empty when nobody named it */
+export const IndexHoliday = z.object({ date: z.string(), week: z.number(), day: z.number(), name: z.string().default(""), /** classes an administrator put there on purpose: they do meet */ kept: z.array(z.number()).default([]) });
+export type IndexHoliday = z.infer<typeof IndexHoliday>;
+
 export const CalendarIndex = z.object({
   run: z.object({
     id: z.number(),
@@ -133,6 +137,7 @@ export const CalendarIndex = z.object({
   }),
   rooms: z.array(IndexRoom),
   weeks: z.array(IndexWeek),
+  holidays: z.array(IndexHoliday).optional(),
   periods: z.array(z.object({ index: z.number(), start: z.string(), end: z.string() })),
   faculties: z.array(z.object({ id: z.number(), name: z.string(), slot: z.number() })),
   assignments: z.array(IndexAssignment),

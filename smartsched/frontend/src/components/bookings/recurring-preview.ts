@@ -5,10 +5,19 @@
  * order are created, the rest are skipped with `recur_max_instances`).
  */
 import type { InstanceAction, RecurInstance, RecurPlan } from "@/lib/api/crbs";
+import { isUnnamedHoliday } from "@/lib/holiday";
 
 export interface HolidayDay {
   date: string;
   name: string;
+  termWeek?: number | null;
+  /** closed for another reason than a holiday (a week without a timetable), in both languages */
+  why?: { tr: string; en: string } | null;
+}
+
+/** ADM-005: the dates the server left out of the series, each with its reason; null from a server that does not say. */
+export function skippedDays(plan: RecurPlan): HolidayDay[] | null {
+  return plan.skipped?.map((s) => ({ date: s.date, name: s.name ?? "", termWeek: s.term_week ?? null, why: s.reason === "holiday" ? null : (s.label ?? null) })) ?? null;
 }
 
 export interface PreviewState {
@@ -78,7 +87,7 @@ export interface PreviewRow {
   kind: RowKind;
   date: string;
   termWeek: number | null;
-  /** free | booked | timetable | block | holiday */
+  /** free | booked | timetable | block | holiday | closed */
   status: string;
   action: InstanceAction | null;
   actions: InstanceAction[];
@@ -89,6 +98,7 @@ export interface PreviewRow {
   /** the last re-check found this date changed and dropped the user's choice (T-R2-09) */
   reset: boolean;
   instance: RecurInstance | null;
+  why?: HolidayDay["why"];
 }
 
 export interface PreviewSummary {
@@ -131,7 +141,7 @@ export function summarise(state: PreviewState): PreviewSummary {
   const instanceDates = new Set(rows.map((r) => r.date));
   for (const h of state.holidays) {
     if (instanceDates.has(h.date)) continue;
-    rows.push({ kind: "holiday", date: h.date, termWeek: null, status: "holiday", action: null, actions: [], heldLabel: h.name, cut: false, reset: false, instance: null });
+    rows.push({ kind: "holiday", date: h.date, termWeek: h.termWeek ?? null, status: h.why ? "closed" : "holiday", action: null, actions: [], heldLabel: isUnnamedHoliday(h.name) ? null : h.name, cut: false, reset: false, instance: null, why: h.why });
   }
   rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const inst = rows.filter((r) => r.kind === "instance");

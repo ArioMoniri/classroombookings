@@ -721,6 +721,8 @@ async def move_assignment(run_id: int, aid: int, body: MoveIn, db: DB, user: Pla
         conflicts += [{"kind": "seats", "message": r} for r in seat]
     else:
         conflicts += await _capacity_conflict(db, run, a, room_ids)
+    if day != a.day or not set(weeks) <= {int(w) for w in (a.weeks or ([a.week] if a.week else []))}:
+        conflicts += await _holiday_conflict(db, run, weeks, day)
     conflicts = await _conflict_messages(db, conflicts)
     if exam_time.changes(run, a, day, sp, ep):  # FL-R14-ADM-001: the university set this time
         conflicts.insert(
@@ -830,6 +832,23 @@ async def move_assignment(run_id: int, aid: int, body: MoveIn, db: DB, user: Pla
         status=run.status,
         violations=[f.as_dict() for f in check.violations[:50]],
     )
+
+
+async def _holiday_conflict(db: AsyncSession, run: ScheduleRun, weeks: list[int], day: int) -> list[dict[str, Any]]:
+    """ADM-002: nothing is moved onto a holiday or into a closed week, as in the bulk move. A move of several weeks of
+    which only some are closed goes through: the class does not meet on those dates."""
+    from app.models import Week
+    from app.services import closed_days
+
+    term = await db.get(Term, run.term_id)
+    if term is None:
+        return []
+    rows = list((await db.execute(select(Week).where(Week.term_id == term.id).order_by(Week.index))).scalars())
+    asked = weeks or [w.index for w in rows] or list(range(1, (term.week_count or 14) + 1))
+    issue = closed_days.move_issue(await closed_days.closed_slots(db, term, rows), asked, day)
+    if issue is None or issue.severity != "hard":
+        return []
+    return [{"kind": issue.code, "message": issue.text.tr, "message_tr": issue.text.tr, "message_en": issue.text.en}]
 
 
 async def _capacity_conflict(

@@ -10,6 +10,7 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { DateInfo, TimetableWeek } from "@/lib/api/crbs";
+import { holidayLine, holidayName, isUnnamedHoliday } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n/provider";
 import { monthsBetween } from "@/components/admin/date-painter";
@@ -123,7 +124,7 @@ export function DatePicker({ value, onChange, dates, weeks, termStart, termEnd, 
                 const inTerm = day >= termStart && day <= termEnd && enabled?.(day) !== false;
                 const week = d?.timetable_week_id != null ? weekById.get(d.timetable_week_id) : undefined;
                 const selected = day === value;
-                const desc = [fmt.long(day), week ? t("crbs.picker.week", { name: week.name }) : null, d?.holiday ? t("crbs.picker.holiday", { name: d.holiday }) : null, d && !d.open && !d.holiday ? (closedLabel(d, locale) ?? t("crbs.picker.closed")) : null]
+                const desc = [fmt.long(day), week ? t("crbs.picker.week", { name: week.name }) : null, d?.holiday ? (isUnnamedHoliday(d.holiday) ? holidayLine(null, t) : t("crbs.picker.holiday", { name: d.holiday })) : null, d && !d.open && !d.holiday ? (closedLabel(d, locale) ?? t("crbs.picker.closed")) : null]
                   .filter(Boolean)
                   .join(", ");
                 return (
@@ -133,7 +134,7 @@ export function DatePicker({ value, onChange, dates, weeks, termStart, termEnd, 
                       tabIndex={day === cursor ? 0 : -1}
                       disabled={!inTerm}
                       aria-label={desc}
-                      title={d?.holiday ?? week?.name ?? undefined}
+                      title={(d?.holiday ? holidayName(d.holiday, t) : week?.name) ?? undefined}
                       onClick={() => pick(day)}
                       onFocus={() => setCursor(day)}
                       className={cn(

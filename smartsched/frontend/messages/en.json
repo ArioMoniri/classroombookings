@@ -7817,5 +7817,22 @@
       "body": "Write to your organisation's SmartSched administrator and say which page you were on and what you wanted to do. They can do the task for you and pass the problem on to the development team.",
       "website": "{org} website"
     }
+  },
+  "closedDays": {
+    "noClasses": "No classes are held on this day; they stay on the timetable so that you can plan make-ups.",
+    "noClassesShort": "no classes",
+    "classOff": "{name}, no class on this date",
+    "noCreate": "{name}. No class or booking can be added on this day.",
+    "askTitle": "{n, plural, one {# booking falls on these dates} other {# bookings fall on these dates}}",
+    "askBody": "Saving does not cancel them. They are listed on the Booking conflicts page and their owners see that the day is closed.",
+    "askSave": "Save anyway",
+    "request": "Waiting for approval",
+    "more": "{n, plural, one {# more booking} other {# more bookings}}",
+    "mine": "Falls on a closed day ({why})",
+    "sectionTitle": "Bookings on a closed day",
+    "sectionLead": "{n, plural, one {The day of # booking was closed later. It is} other {The days of # bookings were closed later. They are}} not cancelled automatically; open a booking to move or cancel it.",
+    "termEnded": "The term ended on {date} ({term}).",
+    "termNotStarted": "The term starts on {date} ({term}).",
+    "dayOff": "No classes"
   }
 }

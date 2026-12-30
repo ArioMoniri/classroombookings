@@ -222,6 +222,10 @@
   background: radial-gradient(circle, var(--label-4) 0.6px, transparent 0.8px) 0 0 / 6px 6px, var(--fill-3);
   color: var(--label-3);
 }
+.cal-closed {
+  background: repeating-linear-gradient(45deg, transparent 0 7px, var(--cal-line-strong) 7px 8px);
+  opacity: 0.6;
+}
 .cal-heat[data-holiday="true"] {
   background: repeating-linear-gradient(45deg, transparent 0 5px, var(--cal-line-strong) 5px 6px), var(--heat-0);
 }

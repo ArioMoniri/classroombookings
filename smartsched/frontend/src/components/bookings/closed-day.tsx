@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { useI18n } from "@/lib/i18n/provider";
 import type { DateInfo, Grid } from "@/lib/api/crbs";
+import { holidayLine } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 
 const CLOSED_REASONS = new Set(["holiday", "closed"]);
@@ -69,7 +70,7 @@ export function ClosedDayNotice({ next, long, onGo, holiday = null, reason = nul
       title={t("reserve.free.closedDay")}
       action={next ? <ClosedDayNextButton next={next} long={long} onGo={onGo} /> : null}
     >
-      {holiday ? <span data-testid="grid-closed-day-holiday">{t("crbs.slot.reason.holiday", { name: holiday })}</span> : reason ? <span data-testid="grid-closed-day-reason">{reason}</span> : null}
+      {holiday ? <span data-testid="grid-closed-day-holiday">{holidayLine(holiday, t)}</span> : reason ? <span data-testid="grid-closed-day-reason">{reason}</span> : null}
     </Alert>
   );
 }

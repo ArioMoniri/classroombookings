@@ -14,7 +14,6 @@ from app.importers import normalize as n
 from app.models import (
     BookingPeriod,
     BookingSchedule,
-    Holiday,
     Term,
     TermBookingSettings,
     TermDate,
@@ -245,17 +244,9 @@ async def resolve_term(
 
 async def holidays_by_date(session: AsyncSession, info: TermInfo) -> dict[date, str]:
     """Dates closed for bookings: ``holidays`` rows, plus whole calendar weeks marked HOLIDAY."""
-    out: dict[date, str] = {}
-    for h in (await session.execute(select(Holiday).where(Holiday.term_id == info.term.id))).scalars():
-        d = h.date_start
-        while d <= h.date_end:
-            out[d] = h.name
-            d += timedelta(days=1)
-    for w in info.weeks:
-        if w.kind == "HOLIDAY" and w.start_date:
-            for i in range(7):
-                out.setdefault(w.start_date + timedelta(days=i), w.label or "Tatil")
-    return out
+    from app.services.closed_days import closed_dates
+
+    return await closed_dates(session, info.term, info.weeks)
 
 
 async def week_map(session: AsyncSession, term_id: int) -> dict[date, int | None]:
@@ -318,6 +309,16 @@ async def recurring_dates(session: AsyncSession, info: TermInfo, anchor: date) -
         for x in infos.values()
         if x.holiday is None and x.reason in (None,) and x.timetable_week_id == anchor_info.timetable_week_id
     ]
+
+
+async def recurring_gaps(session: AsyncSession, info: TermInfo, anchor: date) -> list[DateInfo]:
+    """The dates :func:`recurring_dates` leaves out because nothing can be booked then: a holiday, a day of a closed
+    week, a date without a timetable week. The other timetable week of an A/B term is not a gap of the series."""
+    first = info.start + timedelta(days=(anchor.isoweekday() - info.start.isoweekday()) % 7)
+    days = [first + timedelta(days=7 * i) for i in range(max(0, (info.end - first).days // 7 + 1))]
+    infos = await date_infos(session, info, [*days, anchor])
+    own = infos[anchor].timetable_week_id
+    return [x for d in days if not (x := infos[d]).open and x.timetable_week_id in (None, own)]
 
 
 async def timetable_week(session: AsyncSession, week_id: int | None) -> TimetableWeek | None:

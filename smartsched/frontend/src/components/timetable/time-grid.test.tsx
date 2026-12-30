@@ -9,14 +9,14 @@ const model = buildModel(fixtureIndex([assignment({ id: 9, label: "MAT 101 §2",
 const columns: GridColumn[] = model.rooms.map((r) => ({ key: `r${r.id}`, room: r.id, day: 1, label: r.name, ariaLabel: r.name }));
 const colIndex = new Map(columns.map((c, i) => [c.room, i]));
 
-function renderGrid({ readOnly = false }: { readOnly?: boolean } = {}) {
+function renderGrid({ readOnly = false, closed = false }: { readOnly?: boolean; closed?: boolean } = {}) {
   const props = { onOpen: vi.fn(), onCreate: vi.fn(), onSelect: vi.fn(), onMove: vi.fn(), onAnnounce: vi.fn(), onMenu: vi.fn() };
   render(
     <I18nProvider initialLocale="en">
       <TimeGrid
         model={model}
         mask={model.allMask}
-        columns={columns}
+        columns={closed ? columns.map((c) => ({ ...c, closed })) : columns}
         colW={160}
         rowH={32}
         events={eventsOf(model, 1, 1)}
@@ -95,6 +95,17 @@ describe("TimeGrid: a click on a free slot's + opens quick-create", () => {
     click(0, 2);
     expect(p.onCreate).toHaveBeenCalledTimes(1);
     expect(p.onCreate).toHaveBeenCalledWith(expect.objectContaining({ column: expect.objectContaining({ room: columns[0].room, day: 1 }), sp: 2, ep: 2, via: "click" }));
+  });
+
+  it("ADM-002: a holiday column is hatched and creates nothing", () => {
+    const p = renderGrid({ closed: true });
+    expect(screen.getAllByTestId("closed-column").length).toBeGreaterThan(0);
+    click(0, 2);
+    const grid = screen.getByTestId("time-grid");
+    fireEvent.pointerDown(grid, { button: 0, pointerId: 1, ...at(0, 2) });
+    fireEvent.pointerMove(grid, { pointerId: 1, ...at(0, 4) });
+    fireEvent.pointerUp(grid, { button: 0, pointerId: 1, ...at(0, 4) });
+    expect(p.onCreate).not.toHaveBeenCalled();
   });
 
   it("a busy slot only clears the selection", () => {
