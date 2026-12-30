@@ -77,7 +77,9 @@ The stack smoke test of the Actions workflow is replaced by the real deploy plus
   queued (not running) predecessors; their status becomes `error: superseded`.
 - **Restart-safe**: state lives in `/var/lib/smartsched-ci/ci.sqlite3` (WAL). A run left `running` by a
   killed worker is requeued once (`PODCI_MAX_ATTEMPTS`, default 2), then marked `error`. Leftover
-  containers and networks (label `smartsched-ci.run`) are removed when a worker starts.
+  containers and networks (label `smartsched-ci.run`) are removed when a worker starts. Every run also starts by
+  removing the containers earlier runs left, by name only (`podci-*`, `smartsched-ci-*`), never its own and never one
+  of a compose project (the live stack).
 - **Deploy only when safe**: all blocking gates green and the commit descends from the deployed one
   (`git merge-base --is-ancestor` in the mirror; no deployed-sha yet = first deploy), even when a newer commit is
   already queued (that one deploys when it is green). An older commit never replaces a newer deploy; after a

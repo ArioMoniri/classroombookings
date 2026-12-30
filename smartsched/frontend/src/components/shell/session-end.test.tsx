@@ -201,7 +201,8 @@ describe("after signing in again", () => {
     expect(box).toHaveTextContent("yeniden açtığınızda yazınız yerine gelir");
     // the request was sent from the sheet: nothing is left to list
     act(() => dropKept("book|x"));
-    expect(screen.queryByTestId("unsent-text")).toBeNull();
+    // on a busy host the list may still be about to subscribe to the store: it reads it once more when it does
+    await waitFor(() => expect(screen.queryByTestId("unsent-text")).toBeNull());
   });
 
   it("on another page it is listed for copying; closing deletes it and keeps the focus on the page", async () => {

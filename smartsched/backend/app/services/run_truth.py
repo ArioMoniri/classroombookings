@@ -111,6 +111,8 @@ _PHRASES: tuple[tuple[str, str], ...] = (
     (": no enrolment in the data", ": veride öğrenci sayısı yok"),
     ("placed in the medicine (TIP) room", "TIP dersliğine yerleşti:"),
     ("needs a PC room, placed in", "PC derslik ister; yerleştiği derslik"),
+    ("exam seats", "sınav yeri"),
+    ("students for", "öğrenci,"),
     ("students in the planner's", "öğrenci, planlayıcının seçtiği"),
     ("students in", "öğrenci,"),
     ("outside its weeks", "dersin haftaları dışında"),

@@ -22,7 +22,7 @@
     tr: [rezervasyon, booking, rezervasyon yap, salon ayır, oda ayır, derslik ayır, haftalık rezervasyon tablosu, boş saat, rezervasyon takvimi, ayırma, sınıf ayır, amfi ayır, lab ayır, tablo]
     en: [bookings, book a room, booking grid, reserve a room, weekly booking table, free slot, crbs bookings, room schedule]
   steps:
-    tr: ["Sol menüden Rezervasyonlar'ı açın.", "Haftayı ve salonu seçin.", "Boş bir saate tıklayıp rezerve edin."]
+    tr: ["Sol menüden Rezervasyonlar'ı açın.", "Haftayı ve dersliği seçin.", "Boş bir saate tıklayıp rezerve edin."]
     en: ["Open Bookings in the side menu.", "Pick the week and the room.", "Click a free slot and book it."]
   anchor: nav-bookings
   permission: []
@@ -38,7 +38,7 @@
     tr: [hızlı ayır, hemen rezerve et, çabuk rezervasyon, tek tıkla rezervasyon, şimdi salon lazım, yarın için salon ayır]
     en: [quick booking, book now, fast reserve, one click booking, i need a room now]
   steps:
-    tr: ["Rezervasyonlar › Hızlı rezervasyon'u açın.", "Zamanı seçin.", "Listeden bir salon seçip rezerve edin."]
+    tr: ["Rezervasyonlar › Hızlı rezervasyon'u açın.", "Zamanı seçin.", "Listeden bir derslik seçip rezerve edin."]
     en: ["Open Bookings › Quick reserve.", "Choose the time.", "Pick a room from the list and book it."]
   anchor: nav-reserve
   permission: [book_single.create]
@@ -48,13 +48,13 @@
 - id: reserve.rooms
   kind: control
   route: /reserve
-  title: {tr: Hızlı rezervasyondaki salon listesi, en: Room list in quick reserve}
-  path: {tr: [Rezervasyonlar, Hızlı rezervasyon, Salon listesi], en: [Bookings, Quick reserve, Room list]}
+  title: {tr: Hızlı rezervasyondaki derslik listesi, en: Room list in quick reserve}
+  path: {tr: [Rezervasyonlar, Hızlı rezervasyon, Derslik listesi], en: [Bookings, Quick reserve, Room list]}
   synonyms:
     tr: [uygun salonlar listesi, boş salonlar, müsait salonlar]
     en: [available rooms list, rooms free now]
   steps:
-    tr: ["Hızlı rezervasyon'da zamanı seçin.", "Uygun salonlar listede görünür."]
+    tr: ["Hızlı rezervasyon'da zamanı seçin.", "Uygun derslikler listede görünür."]
     en: ["Choose the time in Quick reserve.", "The available rooms appear in the list."]
   anchor: reserve-room-list
   permission: [book_single.create]
@@ -809,7 +809,7 @@
     tr: [izin, erişim, access, kim ayırabilir, salon erişimi, erişim kuralları, salon izinleri, kim rezerve edebilir]
     en: [who can book, room access, access rules, room permissions, access control]
   steps:
-    tr: ["Kurulum › Erişim denetimi'ni açın.", "Salonu ve kişiyi seçin."]
+    tr: ["Kurulum › Erişim denetimi'ni açın.", "Dersliği ve kişiyi seçin."]
     en: ["Open Setup › Access checker.", "Choose the room and the person."]
   anchor: admin-access-rules
   permission: [setup.rooms_acl, setup.users]

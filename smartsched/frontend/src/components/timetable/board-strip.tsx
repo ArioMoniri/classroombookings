@@ -15,6 +15,7 @@ import type { CalBlock, CalEvent, CalendarModel } from "./model/index-model";
 import { visibleRange } from "./model/geometry";
 import type { IndexRoom } from "@/lib/api/calendar";
 import { BareButton } from "@/components/shell/bare-button";
+import { OnGrid } from "./on-grid";
 
 const LABEL_W = 96;
 const HEAD_H = 44;
@@ -141,27 +142,28 @@ function BoardStripImpl(p: BoardStripProps) {
                 const bw = w(ev.day, ev.sp, ev.ep);
                 const showCode = p.slotW >= 14 && bw > 30;
                 return (
-                  <BareButton
-                    key={ev.key}
-                    className="cal-chip"
-                    data-testid="calendar-event"
-                    data-assignment-id={ev.a.id}
-                    data-selected={p.selection.has(ev.a.id) ? "true" : undefined}
-                    data-conflict={ev.conflict ? "true" : undefined}
-                    data-locked={ev.a.locked ? "true" : undefined}
-                    aria-label={p.ariaFor(ev)}
-                    title={`${ev.a.label} · ${room.name}`}
-                    style={{ ...chipVars(ev.a.slot), left: x(ev.day, ev.sp), width: bw, top: 2, height: p.rowH - 4, padding: showCode ? "0 4px 0 7px" : 0, justifyContent: "center" }}
-                    onClick={(e) => {
-                      if (e.metaKey || e.ctrlKey) p.onSelect(ev.a.id, "toggle");
-                      else {
-                        p.onSelect(ev.a.id, "replace");
-                        p.onOpen(ev);
-                      }
-                    }}
-                  >
-                    {showCode ? <span className="cal-code truncate type-caption">{ev.a.code ?? ev.a.label}</span> : null}
-                  </BareButton>
+                  <OnGrid key={ev.key}>
+                    <BareButton
+                      className="cal-chip"
+                      data-testid="calendar-event"
+                      data-assignment-id={ev.a.id}
+                      data-selected={p.selection.has(ev.a.id) ? "true" : undefined}
+                      data-conflict={ev.conflict ? "true" : undefined}
+                      data-locked={ev.a.locked ? "true" : undefined}
+                      aria-label={p.ariaFor(ev)}
+                      title={`${ev.a.label} · ${room.name}`}
+                      style={{ ...chipVars(ev.a.slot), left: x(ev.day, ev.sp), width: bw, top: 2, height: p.rowH - 4, padding: showCode ? "0 4px 0 7px" : 0, justifyContent: "center" }}
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey) p.onSelect(ev.a.id, "toggle");
+                        else {
+                          p.onSelect(ev.a.id, "replace");
+                          p.onOpen(ev);
+                        }
+                      }}
+                    >
+                      {showCode ? <span className="cal-code truncate type-caption">{ev.a.code ?? ev.a.label}</span> : null}
+                    </BareButton>
+                  </OnGrid>
                 );
               })}
             </div>
