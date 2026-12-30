@@ -58,6 +58,21 @@ const wrap = (ui: React.ReactNode) =>
     </QueryClientProvider>,
   );
 
+describe("2FA mark below 1024 px (#247)", () => {
+  it("shows under the name where the sign-in method column is hidden; nothing for a person without 2FA", async () => {
+    const OTHER = { ...USER, id: 8, username: "mk", email: "mk@ornek.edu.tr", displayname: "M. K." };
+    routes["/api/v1/users/search"] = () => res(200, { items: [USER, OTHER], total: 2, limit: 25, offset: 0 });
+    routes["/api/v1/auth/sso/admin/user-status"] = () => res(200, { "7": { status: "none", auth_methods: ["local"], mfa_state: "on", mfa_grace_until: null }, "8": { status: "none", auth_methods: ["local"], mfa_state: "off", mfa_grace_until: null } });
+    wrap(<UsersAdmin />);
+    const mark = await screen.findByTestId("user-mfa-inline"); // one row only
+    expect(mark).toHaveTextContent("2FA");
+    expect(mark.className).toContain("lg:hidden");
+    // the same mark in the column shows from lg up, so the row never has two
+    const column = screen.getAllByTestId("mfa-tag").find((x) => !mark.contains(x))!;
+    expect(column.closest("td")?.className).toContain("hidden lg:table-cell");
+  });
+});
+
 describe("2FA filter on the server (RF-B users mfa_state)", () => {
   it("sends mfa_state to GET /users/search, so the filter covers every page, and starts at the first page", async () => {
     const OTHER = { ...USER, id: 8, username: "mehmet", email: "mehmet@ornek.edu.tr", displayname: "Mehmet Kaya" };

@@ -111,6 +111,23 @@ describe("TermSelect: Yeni dönem oluştur…", () => {
     await waitFor(() => expect(screen.queryByTestId("term-create-dialog")).toBeNull());
   });
 
+  it("#243: an end before the start shows the reason, tied to the field, and it goes away with a right date", async () => {
+    perms.list = ["planning.edit"];
+    const { select } = renderSelect();
+    fireEvent.change(select, { target: { value: NEW_TERM_VALUE } });
+    const put = (id: string, v: string) => {
+      const el = screen.getByTestId(id);
+      fireEvent.change(el, { target: { value: v } });
+      fireEvent.blur(el);
+    };
+    put("term-create-start", "21.09.2027");
+    put("term-create-end", "01.09.2027");
+    expect(screen.getByRole("alert")).toHaveTextContent("Bitiş");
+    expect(screen.getByTestId("term-create-end")).toHaveAccessibleDescription(screen.getByRole("alert").textContent!);
+    put("term-create-end", "27.12.2027");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("says so when the code is taken (409)", async () => {
     perms.list = ["planning.edit"];
     const { HttpError } = await import("@/lib/api/client");

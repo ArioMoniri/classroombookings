@@ -364,7 +364,7 @@ def render(
         why = S["layout.footer.legal"]
     else:
         why = _fill_strict(S.get(keys["why"]), values) or S["layout.footer.reason"]
-    prefs_url = safe_url("/profile?tab=notifications", base_url) if k.footer == "switchable" else None
+    prefs_url = safe_url("/profile#notifications", base_url) if k.footer == "switchable" else None
     kvkk_url = safe_url(brand.kvkk_url or "", base_url) if brand.kvkk_url else None
     auto = (
         _fill(S["layout.footer.reply_to"], {"reply_to": brand.reply_to})
