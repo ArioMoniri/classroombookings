@@ -103,7 +103,7 @@ Breadcrumb = route segments resolved to labels (`Runs › #42 · Bahar W3 › Ch
 - Screen readers: toasts render into `aria-live="polite"`; errors `aria-live="assertive"`.
 
 ### 3.8 Global keyboard map (document in `?` sheet, Slite #8)
-`⌘K` palette · `⌘B` sidebar · `g d / g i / g r / g g / g t / g s` go to Dashboard/Import/Requests/Generate/Timetable/Settings (vim-style two-key, 800 ms window) · `?` shortcuts sheet · `Esc` close topmost layer · `t` theme · `l` language (only when focus not in editable).
+`⌘K` palette · `⌘B` sidebar · `g d / g i / g r / g g / g t / g s` go to Dashboard/Import/Requests/Generate/Timetable/Settings (vim-style two-key, 800 ms window) · `?` shortcuts sheet · `Esc` close topmost layer · single-key shortcuts (`g …`, `?`, the pages' own letters) act only when focus is not in an editable field and no dialog, sheet, menu or list is open; a switch in the `?` sheet turns them off for the browser (WCAG 2.1.4). Theme and language have no key: account menu and palette (FL-R19-NAI-001).
 
 ### 3.9 States
 | State | Behaviour |

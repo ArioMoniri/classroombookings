@@ -124,8 +124,8 @@ articles.
 
 - **Matching:** the existing Turkish-aware `fold()` (İ/ı, diacritics, spaces), plus synonyms and CRBS words (§3.2),
   plus typo tolerance of one edit for words of 5 or more letters. No AI is used for ranking.
-- **No hits:** "“{q}” için sonuç yok." The ask row is still offered. If AI is off: "Yardımcı şu an kapalı. Yazımı
-  kontrol edin ya da Yardım › Turu yeniden başlat'ı deneyin."
+- **No hits:** "“{q}” için sonuç yok." The ask row is still offered. If AI is off: "Yazımı kontrol edin ya da
+  daha kısa bir ifade deneyin: bir sayfa adı, bir derslik (A 206) ya da kendi dersinizin kodu."
 - **Size:** at most 6 rows per group and 24 rows in total. The footer stays as today.
 
 ### 2.4 Helper sheet: desktop (`helper-sheet-1440.svg`)

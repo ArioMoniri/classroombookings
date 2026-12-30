@@ -15,6 +15,7 @@ import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { landOnHref } from "@/components/common/hash-landing";
+import { focusPageHeading } from "@/components/welcome/welcome-store";
 import { Button } from "@/components/ui/button";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { helperApi, helperRefusal, invalidateAfterHelperWrite, RECENT_LIMIT, useHelperRecent, type RecentAction } from "@/lib/api/helper";
@@ -173,7 +174,7 @@ export function RecentPaletteGroup() {
     useUiStore.getState().setPaletteOpen(false);
     if (href) {
       router.push(href);
-      landOnHref(href);
+      if (!landOnHref(href)) focusPageHeading(8000, { afterNavigation: true });
     } else requestAnimationFrame(() => useHelperStore.getState().openSheet());
   };
   // the palette keeps its keyboard model: after "Geri al" the focus goes back to its field

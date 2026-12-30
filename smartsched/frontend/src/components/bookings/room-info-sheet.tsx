@@ -140,7 +140,7 @@ function RoomBody({ r, context, fmt, onReserve }: { r: RoomInfo; context?: RoomC
               <dd className="flex flex-wrap gap-1">
                 {r.tags.filter((x) => !x.includes(":")).map((tag) => (
                   <span key={tag} className="rounded-xs bg-fill-2 px-1.5 py-0.5 type-footnote font-medium text-label-1">
-                    {tag}
+                    {["TIP", "PC", "LAB", "AMPHI"].includes(tag) ? t(`rooms.tag.${tag as "TIP"}`) : tag}
                   </span>
                 ))}
               </dd>

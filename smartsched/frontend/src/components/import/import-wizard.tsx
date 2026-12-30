@@ -5,6 +5,7 @@ import { Check, ChevronRight, Database, FileSpreadsheet, Grid3x3, ListChecks, Wa
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { focusWhenSettled } from "@/lib/focus-when-settled";
 import { PageHeader } from "@/components/common/page-header";
 import { TermSelect } from "@/components/common/term-create";
 import { useActiveTerm } from "@/components/shell/term-switcher";
@@ -144,6 +145,15 @@ export function ImportWizard() {
     focusZone();
   };
 
+  // FL-R19-ADM-001: the list of kinds goes with the pressed row (once the address has changed); the heading of the step it
+  // leads to takes the focus
+  const kindPressed = useRef(false);
+  useEffect(() => {
+    if (!kind || !kindPressed.current) return;
+    kindPressed.current = false;
+    focusWhenSettled(() => document.getElementById("import-kind-title"));
+  }, [kind]);
+
   const chooseKindReset = () => {
     setFlow("upload");
     router.replace("/import");
@@ -158,6 +168,7 @@ export function ImportWizard() {
     setFlow("upload");
     setSuggested(null);
     router.replace(`/import?kind=${k}`);
+    kindPressed.current = true;
   };
 
   /** a preview from the history that was never applied */
@@ -373,7 +384,7 @@ export function ImportWizard() {
 
       {step === 1 && kind && !reviewed ? (
         <Card className="max-w-3xl">
-          <CardHeader><CardTitle>{t(KINDS.find((k) => k.kind === kind)?.label ?? "import.title")}</CardTitle></CardHeader>
+          <CardHeader><CardTitle><h2 id="import-kind-title" tabIndex={-1} className="outline-hidden">{t(KINDS.find((k) => k.kind === kind)?.label ?? "import.title")}</h2></CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-1.5 sm:max-w-xs">
               <Label htmlFor="term">{t("import.term")}</Label>

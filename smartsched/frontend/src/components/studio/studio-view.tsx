@@ -4,7 +4,7 @@ import { AlertTriangle, Check, ChevronLeft, ChevronRight, CloudOff, FileDown, Re
 import { motion } from "motion/react";
 import { springs, useReduce } from "@/lib/motion";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/common/page-header";
@@ -19,6 +19,7 @@ import { sk } from "@/lib/api/studio-hooks";
 import { STUDIO_STEPS, type StudioKind, type StudioStep } from "@/lib/api/studio-schemas";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { singleKeysBlocked } from "@/lib/single-keys";
 import { cn } from "@/lib/utils";
 import { CheckStep } from "./check-step";
 import { downloadJson, draftExport, draftFileName } from "./draft-export";
@@ -43,11 +44,14 @@ export function StudioView() {
   const router = useRouter();
   const pathname = usePathname();
   const kind: StudioKind = params.get("kind") === "EXAM" ? "EXAM" : "COURSE";
+  // FL-R19-ADM-001: another term or kind mounts the studio anew; the field one changed takes the focus back once it is there
+  const keepFocusRef = useRef<string | null>(null);
   const setKind = (k: StudioKind) => {
     const next = new URLSearchParams(params.toString());
     if (k === "EXAM") next.set("kind", "EXAM");
     else next.delete("kind");
     next.set("step", "scope"); // chosen on the first step, like the term below
+    keepFocusRef.current = '[data-testid="scope-kind"] [aria-checked="true"], select[data-testid="scope-kind"], [data-testid="scope-kind"] select';
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   };
   // Another term has its own draft, which remembers its own step: without this, choosing a term on the first step moved
@@ -55,6 +59,7 @@ export function StudioView() {
   const stayOnScope = () => {
     const next = new URLSearchParams(params.toString());
     next.set("step", "scope");
+    keepFocusRef.current = "#scope-term";
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   };
   if (!term)
@@ -67,7 +72,7 @@ export function StudioView() {
   return (
     <StudioProvider key={`${term.id}:${kind}`} termId={term.id} kind={kind} term={term}>
       <GenerateProvider>
-        <StudioShell onKind={setKind} onTerm={stayOnScope} />
+        <StudioShell onKind={setKind} onTerm={stayOnScope} keepFocusRef={keepFocusRef} />
       </GenerateProvider>
     </StudioProvider>
   );
@@ -245,7 +250,7 @@ function useBarScrollPadding() {
 /** The bottom bar wrapper: sticky in the flow of <main>, never `fixed` (round-3 #75; asserted by studio-bar.test). */
 export const BOTTOM_BAR_CLASS = "pointer-events-none sticky bottom-[calc(0.75rem+var(--kb-inset,0px)+env(safe-area-inset-bottom))] z-30 mt-4 lg:bottom-3 xl:hidden";
 
-function StudioShell({ onKind, onTerm }: { onKind: (k: StudioKind) => void; onTerm: () => void }) {
+function StudioShell({ onKind, onTerm, keepFocusRef }: { onKind: (k: StudioKind) => void; onTerm: () => void; keepFocusRef: RefObject<string | null> }) {
   const { t } = useI18n();
   const reduce = useReduce();
   const { step, goStep, advanced, setAdvanced, store, state } = useStudio();
@@ -292,6 +297,7 @@ function StudioShell({ onKind, onTerm }: { onKind: (k: StudioKind) => void; onTe
         void (e.shiftKey ? store.getState().redo() : store.getState().undo()).then((label) => label && toast(t(e.shiftKey ? "studio.redone" : "studio.undone", { label })));
         return;
       }
+      if (singleKeysBlocked(e)) return;
       if (!mod && !e.altKey && e.key === "[" && index > 0) goStep(STUDIO_STEPS[index - 1]);
       if (!mod && !e.altKey && e.key === "]" && index < STUDIO_STEPS.length - 1) goStep(STUDIO_STEPS[index + 1]);
     };
@@ -300,6 +306,12 @@ function StudioShell({ onKind, onTerm }: { onKind: (k: StudioKind) => void; onTe
   }, [goStep, generate, setAdvanced, advanced, store, index, t]);
 
   const loading = state.server === null;
+  useEffect(() => {
+    if (loading || !keepFocusRef.current) return;
+    const field = document.querySelector<HTMLElement>(keepFocusRef.current);
+    keepFocusRef.current = null;
+    if (field && (document.activeElement === null || document.activeElement === document.body)) field.focus();
+  }, [loading, keepFocusRef]);
   const body = loading ? (
     <div className="space-y-3">
       <Skeleton className="h-10 w-full" />

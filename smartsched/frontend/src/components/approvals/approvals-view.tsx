@@ -44,6 +44,7 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { useReduce } from "@/lib/motion";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
+import { useUiStore } from "@/stores/ui";
 import { conflictAlternatives, groupInbox, groupSpan, isOpen, openDates, periodCodes, pickAsked, requestSlots, rivalRows, type DecideAlternative } from "./approvals-model";
 import { OtherRooms } from "./other-rooms";
 import { RejectDialog, type RejectReason } from "./reject-dialog";
@@ -79,6 +80,7 @@ export function ApprovalsView() {
   const asked = askedRequest;
   const [openId, setOpenId] = useState<number | null>(askedRequest);
   // a shortcut pressed on a list row, run by the drawer once the request is loaded (T-R1-18)
+  const singleKeys = useUiStore((s) => s.singleKeys); // the shortcuts window's switch (WCAG 2.1.4)
   const [pendingKey, setPendingKey] = useState<"a" | "d" | "r" | null>(null);
   // a later notification click on the same page changes ?request= / ?group=. A group link is resolved once the
   // inbox answered: the submission's first open period (the link's own request may be decided already).
@@ -127,7 +129,7 @@ export function ApprovalsView() {
           ]}
         />
         {/* HX12B-F16: the keys only when there is something to decide (never on an empty inbox; already hidden on touch) */}
-        {box === "open" && entries.length ? (
+        {box === "open" && entries.length && singleKeys ? (
           <p className="hidden items-center gap-2 type-footnote text-label-3 md:flex pointer-coarse:hidden">
             <KbdHint keys={["A"]} /> {t("wave1.approvals.approve")} <KbdHint keys={["D"]} /> {t("wave1.approvals.reject")} <KbdHint keys={["R"]} /> {t("wave1.approvals.otherRoom")}
           </p>
@@ -166,7 +168,7 @@ export function ApprovalsView() {
                   onClick={() => setOpenId(r.id)}
                   onKeyDown={(e) => {
                     // T-R1-18 (R1-M-23): the legend's A / D / R work on a focused row too (they open the request)
-                    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || !isOpen(r)) return;
+                    if (!singleKeys || e.metaKey || e.ctrlKey || e.altKey || e.repeat || !isOpen(r)) return;
                     const k = e.key.toLowerCase();
                     if (k !== "a" && k !== "d" && k !== "r") return;
                     e.preventDefault();
@@ -399,7 +401,7 @@ function RequestDetail({ id, ready, onSwitch, onDone, group, pendingKey }: { id:
   // T-R1-18 (R1-M-23): A / D / R act on the open request wherever the focus is in the drawer (its "Kapat" too) or
   // still on the page behind it, except in a text field and while the reject dialog is open
   const onKey = useEffectEvent((e: globalThis.KeyboardEvent) => {
-    if (!open || rejecting || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if (!open || rejecting || !useUiStore.getState().singleKeys || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
     const el = e.target as HTMLElement | null;
     if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
     if (el?.closest('[role="alertdialog"], [data-testid="reject-dialog"]')) return;

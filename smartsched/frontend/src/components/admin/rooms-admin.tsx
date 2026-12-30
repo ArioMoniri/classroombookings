@@ -12,7 +12,8 @@ import { HelperFileLink } from "@/components/helper/file-link";
 import { Building2, ImageUp, Maximize2, Pencil, Plus, ShieldQuestion, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { focusWhenSettled } from "@/lib/focus-when-settled";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -324,6 +325,21 @@ function RoomsTab() {
     [rooms.data, group, q],
   );
   const sortable = group !== "all" && group !== "none" && !q;
+  // FL-R19-ADM-001: the deleted room's row goes with its button; the next row (its edit button, so that one Enter too many
+  // deletes nothing), else "Yeni derslik", takes the focus once the list is without it
+  const [gone, setGone] = useState<{ id: number; next: string } | null>(null);
+  const left = !!gone && !!rooms.data && !rooms.data.some((r) => r.id === gone.id);
+  useEffect(() => {
+    if (!left || !gone) return;
+    const now = document.activeElement;
+    if (now && now !== document.body && !now.closest('[role="alertdialog"]')) return;
+    focusWhenSettled(() => document.querySelector<HTMLElement>(`[data-testid="${gone.next}"]`));
+  }, [left, gone]);
+  const deleted = (room: AdminRoom) => {
+    const i = filtered.findIndex((r) => r.id === room.id);
+    const next = filtered[i + 1] ?? filtered[i - 1];
+    setGone({ id: room.id, next: next ? `room-edit-${next.code}` : "room-new" });
+  };
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-2 sm:grid-cols-[1fr_220px_auto]">
@@ -381,7 +397,7 @@ function RoomsTab() {
           {creating ? <RoomCreateForm groups={groups.data ?? []} defaultGroup={group !== "all" && group !== "none" ? group : ""} onClose={closeCreate} /> : null}
         </DialogContent>
       </Dialog>
-      <DeleteRoomDialog room={deleting} onClose={() => setDeleting(null)} />
+      <DeleteRoomDialog room={deleting} onClose={() => setDeleting(null)} onDeleted={deleted} />
     </div>
   );
 }
@@ -476,7 +492,7 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
 }
 
 /** CRBS `room.delete.warning`; the backend refuses while bookings exist (their history stays), so say why. */
-function DeleteRoomDialog({ room, onClose }: { room: AdminRoom | null; onClose: () => void }) {
+function DeleteRoomDialog({ room, onClose, onDeleted }: { room: AdminRoom | null; onClose: () => void; onDeleted: (room: AdminRoom) => void }) {
   const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
   const del = useCrbsMutation((id: number) => crbsAdmin.rooms.remove(id), ROOM_KEYS);
@@ -492,7 +508,7 @@ function DeleteRoomDialog({ room, onClose }: { room: AdminRoom | null; onClose: 
       onConfirm={() =>
         room &&
         del.mutate(room.id, {
-          onSuccess: () => (toast.success(t("crbs.common.deleted")), setError(null), onClose()),
+          onSuccess: () => (toast.success(t("crbs.common.deleted")), setError(null), onDeleted(room), onClose()),
           onError: (err) => {
             const ce = crbsError(err);
             setError(

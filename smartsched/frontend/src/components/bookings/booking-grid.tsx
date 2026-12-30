@@ -15,13 +15,13 @@ import { Ban, CalendarClock, CalendarOff, CalendarX, Check, GraduationCap, Histo
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import type { Grid, GridSlot } from "@/lib/api/crbs";
 import { BareButton } from "@/components/shell/bare-button";
-import { holidayName } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 import { useI18n, useT } from "@/lib/i18n/provider";
 import { bookVerbKey, violationText } from "@/lib/api/booking-policies";
 import type { MessageKey } from "@/lib/i18n";
 import { crosshairCss, isPastDay, isSelectable, layoutGrid, moveFocus, restrictedRooms, slotKey, slotText, slotTone, type AxisItem, type SlotTone } from "./grid-model";
 import { EntityIcon } from "@/components/admin/icons";
+import { dayNote } from "./closed-day";
 import type { DateFormatter } from "./date-format";
 import { clampSpan, departmentColor, type DepartmentLens } from "./reserve-model";
 import { blockCount, DEFAULT_SLOT_DISPLAY, periodHeight, periodWidth, slotLabel, type SlotDisplay } from "./slot-display";
@@ -191,10 +191,10 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
         const l = slotLabel(item.period, slotDisplay, labelFormat);
         return { title: l.primary, sub: l.secondary, a11y: l.a11y };
       }
-      if (item.kind === "date" && item.date) return { title: fmt.weekday(item.date.date), sub: item.date.holiday ? holidayName(item.date.holiday, t) : null };
+      if (item.kind === "date" && item.date) return { title: fmt.weekday(item.date.date), sub: dayNote(item.date, locale, t) };
       return { title: "", sub: null };
     },
-    [fmt, t, slotDisplay, labelFormat],
+    [fmt, t, locale, slotDisplay, labelFormat],
   );
 
   /** why a cell cannot be booked, or the full text of a booking (hint overlay + accessible name) */
@@ -469,7 +469,7 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
               </th>
               {layout.cols.map((col) => {
                 const h = header(col);
-                const closed = col.kind === "date" && col.date && !col.date.open;
+                const closed = col.kind === "date" && col.date && (!col.date.open || !!h.sub);
                 return (
                   <th
                     key={col.key}
@@ -566,7 +566,12 @@ function HeaderLabel({ item, title, sub, icon, onRoomInfo, note }: { item: AxisI
         <EntityIcon name={icon} />
         {title}
       </span>
-      {sub ? <span className="block truncate font-normal text-label-3 tabular-nums">{sub}</span> : null}
+      {/* a day's reason ("Kapalı: Bakım") takes two lines before it is cut; the whole of it is in every cell's name */}
+      {sub ? (
+        <span className={cn("font-normal tabular-nums", item.kind === "date" ? "line-clamp-2 text-label-2 wrap-anywhere whitespace-normal" : "block truncate text-label-3")} title={item.kind === "date" ? sub : undefined}>
+          {sub}
+        </span>
+      ) : null}
       {/* R1 #11 (M-11): the restriction is visible text in the header, not only the cells' hover hint */}
       {note ? (
         // #279: one short line (whose room it is); the sentence is the button's name and hint, so it never stretches the row

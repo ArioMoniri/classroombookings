@@ -1,5 +1,5 @@
 /** FIX-E (round 4, 2026-10-18): the majors of HX-12b, personas, AUX-12, CAL-10 and WG-10 that unit tests can hold. */
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
@@ -210,6 +210,28 @@ describe("WG10-F02: welcome focus never stays on <body>", () => {
     );
     await new Promise((r) => setTimeout(r, 200));
     expect(document.activeElement).toBe(screen.getByTestId("tour-next"));
+  });
+  it("FL-R19-ACA-004: the heading waits for the palette to leave, takes the focus back once, and never from a person who went on", async () => {
+    const { focusPageHeading } = await import("./welcome/welcome-store");
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    document.body.insertAdjacentHTML("beforeend", '<div id="x"><button>opener</button><div aria-modal="true"></div><main><h1>Taleplerim</h1></main></div>');
+    const root = document.getElementById("x")!;
+    const opener = root.querySelector("button")!;
+    focusPageHeading(3000, { afterNavigation: true });
+    root.querySelector("main")!.innerHTML = "<h1>Derslerim</h1>";
+    await wait(200);
+    expect(document.body).toHaveFocus();
+    root.querySelector("[aria-modal]")!.remove();
+    await wait(120);
+    expect(document.activeElement?.textContent).toBe("Derslerim");
+    opener.focus(); // the palette gives the focus back
+    await wait(120);
+    expect(document.activeElement?.textContent).toBe("Derslerim");
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    opener.focus();
+    await wait(200);
+    expect(opener).toHaveFocus();
+    root.remove();
   });
   it("after a card's navigation the new page's h1 gets focus, not the old one", async () => {
     const { focusPageHeading } = await import("./welcome/welcome-store");

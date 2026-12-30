@@ -36,6 +36,8 @@ import type { MessageKey } from "@/lib/i18n";
 import { pct } from "@/lib/i18n/turkish";
 import { springs, tween, useReduce } from "@/lib/motion";
 import { usePermissions } from "@/lib/permissions";
+import { singleKeysBlocked } from "@/lib/single-keys";
+import { focusPageHeading } from "@/components/welcome/welcome-store";
 import { cn } from "@/lib/utils";
 import { useHydrated } from "@/lib/use-hydrated";
 import { ClassesTab } from "./classes-tab";
@@ -134,6 +136,11 @@ function CoordinatorConsole({ canEdit }: { canEdit: boolean }) {
   const { t, locale, n } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const router = useRouter();
+  // FL-R19-ADM-001: the row leaves with this page; the person's name takes the focus
+  const openPerson = (id: number) => {
+    router.push(`/moderation/people/${id}`);
+    focusPageHeading(8000, { afterNavigation: true });
+  };
   const params = useSearchParams();
   const reduce = useReduce();
   const mobile = useTouchList();
@@ -170,7 +177,7 @@ function CoordinatorConsole({ canEdit }: { canEdit: boolean }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || singleKeysBlocked(e)) return;
       if (/^[1-5]$/.test(e.key)) {
         e.preventDefault();
         setTab(TABS[Number(e.key) - 1]!);
@@ -364,7 +371,7 @@ function CoordinatorConsole({ canEdit }: { canEdit: boolean }) {
           columns={personCols}
           getId={(p) => p.id}
           caption={t("moderation.caption.people", { shown: n(rows.length), total: n(people.data.total) })}
-          onOpen={(p) => router.push(`/moderation/people/${p.id}`)}
+          onOpen={(p) => openPerson(p.id)}
           mobile={mobile}
           card={(p) => (
             <div className="flex flex-col gap-0.5 rounded-xl border border-hairline bg-card p-3">
@@ -458,7 +465,7 @@ function CoordinatorConsole({ canEdit }: { canEdit: boolean }) {
               return true;
             }
             if (key === "Enter" && e.shiftKey && m.instructors[0]) {
-              router.push(`/moderation/people/${m.instructors[0].id}`);
+              openPerson(m.instructors[0].id);
               return true;
             }
             return false;

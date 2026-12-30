@@ -18,6 +18,19 @@ afterEach(() => {
 });
 
 describe("RoomInfoSheet on a day outside the term", () => {
+  it("FL-R19-ACA-006: a tag reads as words, not as its code", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(new URL(String(url), "http://localhost").pathname.endsWith("/bookings/rooms/5") ? { ...room, tags: ["TIP", "X9"] } : []), { headers: { "Content-Type": "application/json" } })));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <I18nProvider initialLocale="tr">
+          <RoomInfoSheet roomId={5} onOpenChange={() => undefined} fmt={dateFormatter(undefined, "tr")} />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Tıp (TIP)")).toBeInTheDocument();
+    expect(screen.getByText("X9")).toBeInTheDocument();
+  });
+
   it("shows the refusal once and no 'no other room is free'", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       const p = new URL(String(url), "http://localhost").pathname;

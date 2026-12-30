@@ -91,7 +91,7 @@ export function PersonProfile({ instructorId }: { instructorId: number }) {
         </Button>
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h1 className="type-large-title" data-testid="profile-name">{[ins.title, ins.name].filter(Boolean).join(" ")}</h1>
+            <h1 tabIndex={-1} className="type-large-title outline-hidden" data-testid="profile-name">{[ins.title, ins.name].filter(Boolean).join(" ")}</h1>
             <p className="type-callout text-label-2">{t("moderation.profile.terms", { n: n(terms.length) })}</p>
           </div>
           {streak >= 2 ? (

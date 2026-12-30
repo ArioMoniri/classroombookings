@@ -23,7 +23,6 @@ import { useMemo, useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BusyLabel, busyProps } from "@/components/ui/busy-label";
-import { Chip } from "@/components/ui/chip";
 import { NoteBack } from "@/components/common/note-back";
 import { useShake } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -38,6 +37,7 @@ import { PolicyWhy } from "@/components/policies/policy-why";
 import { violationText } from "@/lib/api/booking-policies";
 import { bookingErrorMessage } from "./booking-errors";
 import type { DateFormatter } from "./date-format";
+import { ChipToggleGroup } from "./chip-toggle-group";
 import { isSelectable, slotKey, timetableMissing } from "./grid-model";
 import { holidaysOnWeekday, initialPreview, instancesPayload, previewReducer, skippedDays, summarise } from "./recurring-preview";
 import { RecurringPreviewTable } from "./recurring-preview-table";
@@ -338,17 +338,24 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
         {run.length > 1 && chipsOpen ? (
           <fieldset className="flex flex-col gap-2" id="book-periods" data-testid="book-periods">
             <legend className="mb-1 type-subheadline font-medium text-label-1">{t("reserve.book.periods")}</legend>
-            <div className="flex flex-wrap gap-1.5">
-              {run.map((s, i) => {
+            <ChipToggleGroup
+              className="flex flex-wrap gap-1.5"
+              chipClassName="min-h-11 sm:min-h-0"
+              onToggle={(i) => setRange((r) => toggleRange(r, i))}
+              items={run.map((s, i) => {
                 const p = periods.get(s.period_id);
-                return (
-                  <Chip key={s.period_id} size="md" selected={i >= range.lo && i <= range.hi} onSelectedChange={() => setRange((r) => toggleRange(r, i))} className="min-h-11 sm:min-h-0" data-period-id={s.period_id}>
-                    {p?.name}
-                    <span className="font-normal text-label-3 tabular-nums">{p ? fmt.time(p.time_start) : ""}</span>
-                  </Chip>
-                );
+                return {
+                  id: s.period_id,
+                  selected: i >= range.lo && i <= range.hi,
+                  label: (
+                    <>
+                      {p?.name}
+                      <span className="font-normal text-label-3 tabular-nums">{p ? fmt.time(p.time_start) : ""}</span>
+                    </>
+                  ),
+                };
               })}
-            </div>
+            />
             {/* T-R2-16 (R2-A-07): the helper promises what the submit does: a request under approval-first */}
             <p className="type-footnote text-label-3">{t(asks ? "reserve.book.periodsHintRequest" : "reserve.book.periodsHint")}</p>
           </fieldset>

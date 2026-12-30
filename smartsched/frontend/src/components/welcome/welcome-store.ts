@@ -86,24 +86,40 @@ export function otherDialogOpen(): boolean {
   return !!document.querySelector('[role="dialog"][aria-modal="true"]:not([data-welcome]), [role="alertdialog"]:not([data-welcome]), [data-helper-sheet]');
 }
 
-/** Focus the page's heading (focus never falls to <body> after an action). Retries while a route renders. */
+/**
+ * Focus the page's heading (focus never falls to <body> after an action). Retries while a route renders.
+ * `afterNavigation`: the heading of the page that comes, once no modal is in the way, held for a moment (the closing
+ * palette gives the focus back to what opened it); the person's first key, press or scroll ends it.
+ */
 export function focusPageHeading(timeoutMs = 2000, opts: { afterNavigation?: boolean } = {}): void {
   if (typeof window === "undefined") return;
   const started = performance.now();
   // WG10-F02: after router.push the old page's h1 is still there for a moment; focusing it (then it unmounts) left
   // focus on <body>. Wait for a different heading, and take the old one only when the time is up (same page).
   const before = opts.afterNavigation ? document.querySelector<HTMLElement>("main h1") : null;
+  let moved = false;
+  let focusedAt: number | null = null;
+  const events = ["pointerdown", "keydown", "wheel"] as const;
+  const onMove = () => {
+    moved = true;
+    for (const e of events) window.removeEventListener(e, onMove, true);
+  };
+  // from the next task on: the press that opened the page is not the person moving on
+  if (opts.afterNavigation) window.setTimeout(() => events.forEach((e) => window.addEventListener(e, onMove, { capture: true, passive: true })), 0);
   const tick = () => {
-    if (typeof document === "undefined") return; // the page (or a test's jsdom) is gone
+    if (typeof document === "undefined" || moved) return; // the page (or a test's jsdom) is gone, or the person went on
     const found = document.querySelector<HTMLElement>("main h1") ?? document.querySelector<HTMLElement>("#main");
     const waiting = !!before && (found === before || !found?.matches("h1")) && performance.now() - started < timeoutMs;
-    const h = waiting ? null : found;
+    const h = waiting || (opts.afterNavigation && document.querySelector('[aria-modal="true"]')) ? null : found;
     if (h) {
       if (!h.hasAttribute("tabindex")) h.setAttribute("tabindex", "-1");
       h.focus({ preventScroll: false });
-      if (document.activeElement === h) return;
+      if (document.activeElement === h && !opts.afterNavigation) return;
+      focusedAt ??= performance.now();
+      if (opts.afterNavigation && performance.now() - focusedAt > 600) return onMove();
     }
     if (performance.now() - started < timeoutMs) window.setTimeout(tick, 80);
+    else onMove();
   };
   window.setTimeout(tick, 0);
 }

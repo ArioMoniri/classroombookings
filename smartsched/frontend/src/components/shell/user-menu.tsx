@@ -1,6 +1,6 @@
 "use client";
 
-import { Keyboard, LogOut, SlidersHorizontal, UserRound } from "lucide-react";
+import { Keyboard, Languages, LogOut, Monitor, SlidersHorizontal, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,9 @@ import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui";
 import { HelpMenuGroup } from "@/components/welcome";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useNextLanguage } from "./account-locale-toggle";
 import { AskHelperMenuItem } from "./ask-helper";
+import { useCycleTheme } from "./theme-toggle";
 import { useSignOut } from "./use-sign-out";
 
 export function initials(name: string | null | undefined, email: string): string {
@@ -32,6 +34,8 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
   const me = useMeFull();
   const { t } = useI18n();
   const router = useRouter();
+  const cycleTheme = useCycleTheme();
+  const language = useNextLanguage();
   const setShortcutsOpen = useUiStore((s) => s.setShortcutsOpen);
   const hydrated = useHydrated();
   const user = hydrated ? me.data : undefined;
@@ -99,6 +103,13 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
               <Keyboard /> {t("shortcuts.title")}
             </DropdownMenuItem>
           )}
+          {/* FL-R19-NAI-001: theme and language have no key of their own any more */}
+          <DropdownMenuItem onClick={cycleTheme} data-testid="user-menu-theme">
+            <Monitor /> {t("palette.toggleTheme")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={language.change} data-testid="user-menu-language">
+            <Languages /> <span className="min-w-0 flex-1 truncate">{t("palette.toggleLang")}</span> <span className="text-label-3">{language.name}</span>
+          </DropdownMenuItem>
         </DropdownMenuGroup>
         {/* WG-06: Yardım (Turu yeniden başlat, Başlarken listesi, Yenilikler); HX-03: "Yardımcıya sor" first */}
         {/* "Yenilikler" is the header's own button (with the unread dot), so the menu does not list it twice */}

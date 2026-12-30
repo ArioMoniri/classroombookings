@@ -21,6 +21,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { springs, tween, useReduce } from "@/lib/motion";
 import { dayName } from "@/lib/time";
+import { singleKeysBlocked } from "@/lib/single-keys";
 import { cn } from "@/lib/utils";
 import { coarseHitArea } from "@/components/ui/hit-area";
 import { ChangedMark, DayTimeCell, ModeCell, PinCell, RoomsCell, StudentsCell, WeeksCell, dayTimeLabel } from "./class-cells";
@@ -401,7 +402,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
     const onKey = (e: globalThis.KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
-      if (e.key === "/") {
+      if (e.key === "/" && !singleKeysBlocked(e)) {
         e.preventDefault();
         search.current?.focus();
       }

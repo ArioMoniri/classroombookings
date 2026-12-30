@@ -260,7 +260,7 @@ export function CrbsUpgrade({ onStep, onBack }: { onStep: (s: FlowStep) => void;
   return (
     <Card className="max-w-3xl" data-testid="crbs-upgrade">
       <CardHeader>
-        <CardTitle>{t("importFlows.crbs.title")}</CardTitle>
+        <CardTitle><h2 id="import-kind-title" tabIndex={-1} className="outline-hidden">{t("importFlows.crbs.title")}</h2></CardTitle>
         <p className="type-callout text-label-2">{t("importFlows.crbs.lead")}</p>
       </CardHeader>
       <CardContent className="space-y-4">

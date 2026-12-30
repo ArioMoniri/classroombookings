@@ -52,6 +52,7 @@ import { computeHeat, weeklyMean, type HeatMetric } from "./model/heat";
 import { blocksOf, bookingsOf, closedDay, eventsOf, meetingMask, isConflictReason, roomCap, roomSeats, seated, subjectWeek, termLongBlocks, type CalEvent, type CalendarModel, roomsFor, seatsFor } from "./model/index-model";
 import { useUndoStore } from "./model/undo-store";
 import { useActiveTerm, useFollowRunTerm } from "@/components/shell/term-switcher";
+import { singleKeysBlocked } from "@/lib/single-keys";
 import { useUiStore } from "@/stores/ui";
 import { useRememberedWeek, useWorkspaceUser } from "@/components/shell/workspace";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -571,7 +572,11 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
         }
         return;
       }
-      if (e.key === "?") return void setShortcuts(true);
+      if (singleKeysBlocked(e)) return;
+      if (e.key === "?") {
+        e.preventDefault(); // this list, not the shell's as well
+        return void setShortcuts(true);
+      }
       if (e.code === "BracketRight" || e.code === "BracketLeft") {
         e.preventDefault();
         const dir = e.code === "BracketRight" ? 1 : -1;

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { useI18n } from "@/lib/i18n/provider";
 import type { DateInfo, Grid } from "@/lib/api/crbs";
-import { holidayLine } from "@/lib/holiday";
+import { holidayLine, holidayName } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 
 const CLOSED_REASONS = new Set(["holiday", "closed"]);
@@ -59,6 +59,15 @@ export function ClosedDayNextButton({ next, long, onGo, size = "sm", className }
 /** Why the day is closed, in the reader's language ("Kapalı: Bakım"); null when the server gave no reason. */
 export function closedLabel(d: Pick<DateInfo, "closed"> | undefined | null, locale: string): string | null {
   return d?.closed ? (locale === "tr" ? d.closed.tr : d.closed.en) : null;
+}
+
+/**
+ * #276: what a day's header in the room's week says: the holiday, or why it is closed (a blackout, a rule). An
+ * unpublished week is not closed (#59).
+ */
+export function dayNote(d: DateInfo, locale: string, t: ReturnType<typeof useI18n>["t"]): string | null {
+  if (d.holiday) return holidayName(d.holiday, t);
+  return d.closed && d.closed.reason !== "no_week" ? closedLabel(d, locale) : null;
 }
 
 export function ClosedDayNotice({ next, long, onGo, holiday = null, reason = null, title }: { /** another heading: the day itself, or that it is over */ title?: string;  /** null: no next open day, or the button is in the page capsule (below lg) */ next: string | null; long: (day: string) => string; onGo: (day: string) => void; /** #89: the holiday's name ("Tatil: Ulusal Egemenlik ve Çocuk Bayramı") */ holiday?: string | null; /** #276: why it is closed otherwise (`closedLabel`) */ reason?: string | null }) {

@@ -1,12 +1,12 @@
 /** #202: with no exam (or class) to plan the Generate button is disabled and says why; ⌘↵ starts nothing. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 import tr from "../../../messages/tr.json";
 
-const h = vi.hoisted(() => ({ classesIn: 0, precheck: vi.fn(async () => null), toast: vi.fn() }));
+const h = vi.hoisted(() => ({ classesIn: 0, precheck: vi.fn(async (): Promise<unknown> => null), toast: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: Object.assign(h.toast, { success: vi.fn(), error: vi.fn() }) }));
 vi.mock("@/lib/api/endpoints", () => ({ api: { studio: { generate: vi.fn(async () => ({ run_id: 1 })) } } }));
@@ -55,6 +55,16 @@ describe("Generate with nothing to plan", () => {
     expect(screen.getByTestId("studio-generate")).toBeEnabled();
     await userEvent.click(screen.getByTestId("studio-generate"));
     expect(h.precheck).toHaveBeenCalled();
+  });
+
+  it("FL-R19-ADM-003: blocked: the safe answer has the focus, a second Enter does not start the run", async () => {
+    h.classesIn = 3;
+    h.precheck.mockResolvedValueOnce({ readiness: "blocked", counts: { blocked_classes: 2 }, items: [] });
+    mount();
+    screen.getByTestId("studio-generate").focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(screen.getByTestId("blocked-confirm-confirm")).toHaveFocus());
+    expect(screen.getByTestId("blocked-confirm-confirm")).toHaveTextContent("Önce düzelt");
   });
 
   it("no message names the old menu path", () => {

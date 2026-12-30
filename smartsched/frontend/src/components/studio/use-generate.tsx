@@ -99,6 +99,7 @@ export function GenerateProvider({ children }: { children: ReactNode }) {
         onConfirm={() => goStep("check")}
         onCancel={() => void start()}
         testId="blocked-confirm"
+        safeConfirm
       />
     </Ctx.Provider>
   );

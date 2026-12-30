@@ -153,14 +153,14 @@ describe("HX-18 m7: the palette's empty state", () => {
     renderHelper(<HelperPaletteEmpty query="tatli" loading={false} />);
     const none = screen.getByTestId("palette-none");
     expect(none).toHaveTextContent("“tatli” için sonuç yok.");
-    await waitFor(() => expect(none).toHaveTextContent("Yardımcı şu an kapalı."));
+    await waitFor(() => expect(none).toHaveTextContent("Yazımı kontrol edin"));
   });
 
   it("with AI on, only the no-hits line", async () => {
     const st = vi.spyOn(helperApi, "status").mockResolvedValue(status());
     renderHelper(<HelperPaletteEmpty query="tatli" loading={false} />);
     await waitFor(() => expect(st).toHaveBeenCalled());
-    expect(screen.getByTestId("palette-none")).not.toHaveTextContent("Yardımcı şu an kapalı.");
+    expect(screen.getByTestId("palette-none")).not.toHaveTextContent("Yazımı kontrol edin");
   });
 
   it("while searching, the searching line", () => {
@@ -177,3 +177,8 @@ describe("HX-18 m7: the palette's empty state", () => {
   });
 });
 
+
+it("FL-R19-ACA-006 (#380): a shortcut's day is day first in English", async () => {
+  const { dayLabel } = await import("./shortcut-label");
+  expect(dayLabel("2027-02-04", "en", (k) => k, new Date(2026, 11, 30))).toBe("Thursday 4 February");
+});

@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useCommandState } from "cmdk";
 import { landOnHref } from "@/components/common/hash-landing";
+import { focusPageHeading } from "@/components/welcome/welcome-store";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { KbdHint } from "@/components/ui/kbd-hint";
 import { helperApi, trackHelper, useHelperActions, useHelperSearch, type DataHit } from "@/lib/api/helper";
@@ -78,7 +79,7 @@ function usePaletteActions() {
       if (show && (n.anchor ?? featureById(n.feature_id)?.anchor)) useHelperStore.getState().startShowMe(n.feature_id, false);
       else {
         router.push(href);
-        landOnHref(href);
+        if (!landOnHref(href)) focusPageHeading(8000, { afterNavigation: true });
       }
     },
     ask: (q: string) => {
@@ -303,7 +304,7 @@ export function HelperPaletteBottom({ query }: { query: string }) {
 
 /**
  * HX-18 m7 (helper.md §2.3, §9 rule 14): the palette's empty state. No hits: "“…” için sonuç yok." and, when the
- * helper runs in index mode (AI off), the next step ("Yardımcı şu an kapalı. Yazımı kontrol edin …"). The shell's
+ * helper runs in index mode (AI off), what to try next for a search ("Yazımı kontrol edin …"; FL-R18-ACA-004: it named the tour). The shell's
  * `<CommandEmpty>` renders it.
  */
 export function HelperPaletteEmpty({ query, loading }: { query: string; loading: boolean }) {
