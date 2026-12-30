@@ -383,7 +383,7 @@ export function errorText(e: unknown, lang: "tr" | "en"): string {
   if (!(e instanceof HttpError)) return e instanceof Error ? e.message : String(e);
   const raw = e.detail as unknown;
   const body = raw && typeof raw === "object" && !Array.isArray(raw) && "detail" in (raw as Record<string, unknown>) ? (raw as Record<string, unknown>).detail : raw;
-  if (typeof body === "string" && body) return body;
+  if (typeof body === "string" && body) return lang === "tr" ? (e.messageTr ?? e.message) : body;
   if (body && typeof body === "object" && !Array.isArray(body)) {
     const b = body as Record<string, unknown>;
     const text = typeof b[lang] === "string" ? (b[lang] as string) : typeof b.tr === "string" ? (b.tr as string) : typeof b.en === "string" ? (b.en as string) : null;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { makeChartFormat } from "@/components/charts/chart-format";
 import { translate, type MessageKey, type Vars } from "@/lib/i18n";
 import { emptyAuditFilters } from "./audit-model";
-import { auditDailySummary, dailyRows, filterToDay } from "./audit-daily-model";
+import { auditDailySummary, dailyRows, filterToDay, istanbulToday } from "./audit-daily-model";
 
 const t = (k: MessageKey, v?: Vars) => translate("tr", k, v);
 const f = makeChartFormat("tr");
@@ -28,5 +28,10 @@ describe("CH-10 audit events per day model", () => {
   it("a column click filters the list to that one day and keeps the other filters", () => {
     const next = filterToDay({ ...emptyAuditFilters, entityType: "booking", from: "2026-09-01" }, "2026-10-13");
     expect(next).toEqual({ ...emptyAuditFilters, entityType: "booking", from: "2026-10-13", to: "2026-10-13" });
+  });
+
+  it("today is the Istanbul day, whatever zone the browser is in", () => {
+    expect(istanbulToday(new Date("2026-12-25T22:30:00Z"))).toBe("2026-12-26");
+    expect(istanbulToday(new Date("2026-12-25T20:30:00Z"))).toBe("2026-12-25");
   });
 });

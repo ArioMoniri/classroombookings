@@ -5,7 +5,7 @@
  * jsdom: the DOM and the request bodies, not the layout (the 390 px probe measures the boxes).
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "@/lib/api/client";
@@ -51,6 +51,12 @@ vi.mock("@/lib/api/wave1", async (orig) => ({
   wave1: { find: { search: (q: unknown) => api.search(q) } },
 }));
 
+vi.mock("./find-room-model", async (orig) => {
+  const real = await orig<typeof import("./find-room-model")>();
+  return { ...real, buildingLabel: vi.fn(real.buildingLabel) };
+});
+
+import { buildingLabel } from "./find-room-model";
 import { FindRoomView } from "./find-room-view";
 
 const row = (code: string, name: string, room_id: number, capacity: number, status: string, action = "book") => ({
@@ -256,12 +262,72 @@ describe("#37 a head count above every room", () => {
   });
 });
 
+describe("#129 the server's own list of the largest rooms", () => {
+  it("shows it although the search left every too_small row out of the results", async () => {
+    const big = (code: string, name: string, room_id: number, capacity: number) => ({ room_id, code, name, building: "A", capacity, exam_capacity: 0, tags: [], status: "too_small", reason: { tr: `${capacity} kişilik`, en: `${capacity} seats` } });
+    api.search.mockResolvedValue(ok([], { largest: [big("A204", "A 204", 11, 156), big("C201", "C 201", 12, 126)] }));
+    const user = mount();
+    await pickBaharDate();
+    fireEvent.change(screen.getByTestId("fr-headcount"), { target: { value: "200" } });
+    await user.click(screen.getByTestId("fr-search"));
+    const rows = within(await screen.findByTestId("fr-largest")).getAllByRole("listitem");
+    expect(rows.map((r) => r.getAttribute("data-testid"))).toEqual(["fr-room-A204", "fr-room-C201"]);
+    expect(rows[0]).toHaveTextContent("156 kişilik");
+  });
+});
+
 describe("#91 the room link is a 44 × 44 target on touch (MOBILE.md M-02)", () => {
   it("carries the coarse-pointer min width as well as the min height; the text stays left-aligned", async () => {
     const { ROOM_LINK_CLASS } = await import("./find-room-view");
     expect(ROOM_LINK_CLASS).toContain("pointer-coarse:min-h-11");
     expect(ROOM_LINK_CLASS).toContain("pointer-coarse:min-w-11");
     expect(ROOM_LINK_CLASS).not.toContain("justify-center");
+  });
+});
+
+describe("motion audit T2 / T3: searching again and typing with results on screen", () => {
+  const many = (n: number) => ok(Array.from({ length: n }, (_, i) => row(`A${200 + i}`, `A ${200 + i}`, 200 + i, 40, i % 3 ? "free" : "busy", i % 3 ? "book" : "none")));
+
+  it("dims the old rooms while the next search runs, then shows the new ones undimmed", async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    api.search.mockResolvedValueOnce(ok([row("A201", "A 201", 201, 40, "free")])).mockImplementationOnce(() => new Promise((res) => (answer = res)));
+    const user = mount();
+    await user.click(screen.getByTestId("fr-search"));
+    expect(await screen.findByTestId("fr-room-A201")).toBeInTheDocument();
+    expect(screen.getByTestId("fr-results-wrap")).not.toHaveAttribute("data-stale");
+    await user.click(screen.getByTestId("fr-search"));
+    await waitFor(() => expect(screen.getByTestId("fr-results-wrap")).toHaveAttribute("data-stale", "true"));
+    expect(screen.getByTestId("fr-room-A201")).toBeInTheDocument();
+    act(() => answer(ok([row("A202", "A 202", 202, 40, "free")])));
+    expect(await screen.findByTestId("fr-room-A202")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("fr-results-wrap")).not.toHaveAttribute("data-stale"));
+  });
+
+  it("typing in the form does not render the rooms again, and the fit stays that of the search", async () => {
+    api.search.mockResolvedValue(many(60));
+    const user = mount();
+    await user.type(screen.getByTestId("fr-headcount"), "30");
+    await user.click(screen.getByTestId("fr-search"));
+    await screen.findByTestId("fr-room-A201");
+    const rows = vi.mocked(buildingLabel);
+    rows.mockClear();
+    const before = screen.getByTestId("fr-room-A201").textContent;
+    await user.type(screen.getByTestId("fr-headcount"), "55");
+    // the building chips of the form use the same label; the rows' labels do not run
+    expect(rows.mock.calls.length).toBeLessThan(60);
+    expect(screen.getByTestId("fr-room-A201").textContent).toBe(before);
+  });
+
+  it("renders the folded rooms only when they are opened", async () => {
+    api.search.mockResolvedValue(many(6));
+    const user = mount();
+    await user.click(screen.getByTestId("fr-search"));
+    await screen.findByTestId("fr-room-A201");
+    expect(screen.queryByTestId("fr-room-A200")).toBeNull();
+    const fold = screen.getByTestId<HTMLDetailsElement>("fr-others");
+    fold.open = true;
+    fireEvent(fold, new Event("toggle"));
+    expect(await screen.findByTestId("fr-room-A200")).toBeInTheDocument();
   });
 });
 
@@ -275,6 +341,10 @@ describe("L242 what holds a busy room", () => {
     fireEvent.change(date, { target: { value: locale === "tr" ? "04.02.2027" : "2027-02-04" } });
     fireEvent.blur(date);
     await user.click(screen.getByTestId("fr-search"));
+    // rooms that cannot be booked are folded, and rendered once the fold is opened
+    const fold = await screen.findByTestId<HTMLDetailsElement>("fr-others");
+    fold.open = true;
+    fireEvent(fold, new Event("toggle"));
     const card = await screen.findByTestId("fr-room-A105");
     expect(card).toHaveTextContent(word);
     if (locale === "en") expect(card).not.toHaveTextContent("Rezervasyon");

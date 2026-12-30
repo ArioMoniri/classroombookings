@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models import ExamRequest, MeetingRequest, Room, Section
+from app.services.planning_audit import capacity_override_suffix
 from app.services.tr_grammar import dative
 
 REASON_MIN = 3
@@ -162,6 +163,7 @@ async def check(
     term_id: int | None,
     may_override: bool,
     reason: str | None,
+    lang: str = "tr",
 ) -> tuple[dict[str, Any] | None, str | None]:
     """``(refusal, None)`` when the pin is impossible and not overridden; ``(None, override_text)`` when a planning
     administrator keeps it with a reason; ``(None, None)`` when it fits."""
@@ -169,8 +171,8 @@ async def check(
     if not found:
         return None, None
     if may_override and valid_reason(reason):
-        what = "; ".join(f"{s.label}: {s.en}" for s in found[:5])
-        return None, f"{(reason or '').strip()} (override: {what})"
+        what = "; ".join(f"{s.label}: {s.tr if lang == 'tr' else s.en}" for s in found[:5])
+        return None, f"{(reason or '').strip()} ({capacity_override_suffix(what, lang)})"
     return refusal(found, overridable=True), None
 
 

@@ -114,6 +114,7 @@ export function ProposalDiff({ runId, proposal }: { runId: number; proposal: Cha
           onApply={(keys) => void apply(keys)}
           labels={{
             hint: t("glass.chat.diffHint"),
+            include: t("glass.chat.colInclude"),
             summary: (_r, a) => t("glass.chat.diffSummary", { n: n(a) }),
             apply: (c) => t("glass.chat.applyN", { n: n(c) }),
             applied: (c) => t("glass.chat.appliedN", { n: n(c) }),
@@ -300,7 +301,7 @@ export function ChatPanel({ runId, className, prefill = null }: { runId: number;
       });
       if (last.error) {
         const e = last.error;
-        toast.error(t("glass.chat.sendFailed"), { description: (lang === "tr" ? e.messageTr : e.messageEn) ?? e.detail });
+        toast.error(t("glass.chat.sendFailed"), { description: lang === "tr" ? e.messageTr : (e.messageEn ?? e.detail) });
         keepText(msg);
       }
       await qc.invalidateQueries({ queryKey: qk.chat(runId) });
@@ -313,7 +314,7 @@ export function ChatPanel({ runId, className, prefill = null }: { runId: number;
         const e = streamReducer(INITIAL_STREAM, { event: "error", data: { status: err.status, detail: (err.detail as { detail?: unknown } | undefined)?.detail ?? err.message } }).error!;
         const nc = notConfiguredOf(err.detail);
         if (nc) setNotConfigured(nc);
-        toast.error(nc ? t("glass.chat.notConfigured") : t("glass.chat.sendFailed"), { description: (lang === "tr" ? e.messageTr : e.messageEn) ?? e.detail });
+        toast.error(nc ? t("glass.chat.notConfigured") : t("glass.chat.sendFailed"), { description: lang === "tr" ? (e.messageTr ?? err.messageTr ?? undefined) : (e.messageEn ?? e.detail) });
         keepText(msg);
         return;
       }
@@ -385,12 +386,13 @@ export function ChatPanel({ runId, className, prefill = null }: { runId: number;
           placeholder={t("chat.placeholder")}
           label={t("chat.placeholder")}
           sendLabel={t("chat.send")}
+          suggestionsLabel={t("glass.chat.suggestions")}
           suggestions={messages.length === 0 && !noKey ? STARTERS[pairLang(locale)] : undefined}
           leading={<MicButton target="chat" disabled={noKey || send.isPending || streaming} />}
           initialDraft={prefill ?? ""}
           restore={restore}
         />
-        <AiNotice className="mt-2" />
+        <AiNotice feature="chat" className="mt-2" />
       </div>
     </section>
   );

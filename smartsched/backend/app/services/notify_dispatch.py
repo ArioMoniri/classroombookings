@@ -107,6 +107,11 @@ EVENTS: dict[str, tuple[str, str]] = {
         "Rezervasyonum yayınlanan programa göre değişti",
         "My booking changed to fit a published timetable",
     ),
+    # W3E-20: a published timetable took the room of a booking (app.services.booking_conflicts.detect)
+    "booking.displaced": (
+        "Rezervasyonum yayınlanan programla çakıştı",
+        "My booking clashes with a published timetable",
+    ),
     # P19-T2 "Tercih ekle": the coordinator's decision on an academician's own preference
     # (app.services.teacher_preferences.decide; a rejection carries the coordinator's reason)
     "preference.accepted": ("Ders tercihim kabul edildi", "My class preference was accepted"),

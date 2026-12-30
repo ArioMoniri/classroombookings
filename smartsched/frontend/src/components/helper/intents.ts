@@ -54,7 +54,7 @@ function validDate(y: number, m: number, d: number): Date | null {
   return out.getFullYear() === y && out.getMonth() === m - 1 && out.getDate() === d ? out : null;
 }
 
-const MONTHS: Record<string, number> = {
+export const MONTHS: Readonly<Record<string, number>> = {
   ocak: 1, subat: 2, mart: 3, nisan: 4, mayis: 5, haziran: 6, temmuz: 7, agustos: 8, eylul: 9, ekim: 10, kasim: 11, aralik: 12,
   january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
   jan: 1, feb: 2, mar: 3, apr: 4, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
@@ -62,7 +62,7 @@ const MONTHS: Record<string, number> = {
 const MONTH_RE = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join("|");
 
 /** Sunday = 0, as Date.getDay(); longer names first so "cumartesi" is not read as "cuma". */
-const WEEKDAYS: [string, number][] = [
+export const WEEKDAYS: readonly (readonly [string, number])[] = [
   ["pazartesi", 1], ["cumartesi", 6], ["carsamba", 3], ["persembe", 4], ["pazar", 0], ["sali", 2], ["cuma", 5],
   ["monday", 1], ["tuesday", 2], ["wednesday", 3], ["thursday", 4], ["friday", 5], ["saturday", 6], ["sunday", 0],
 ];
@@ -159,7 +159,7 @@ export function parseTime(text: string): TimeFound {
 }
 
 /** Short words that look like the letters of a room code ("at 10", "on 12"): never a room. */
-const NOT_ROOM = new Set(["at", "on", "in", "of", "by", "to", "da", "de", "te", "ta", "ve", "or", "is", "am", "pm", "no", "ne", "mi", "mu", "bu", "su", "o", "ya", "ye"]);
+export const NOT_ROOM: ReadonlySet<string> = new Set(["at", "on", "in", "of", "by", "to", "da", "de", "te", "ta", "ve", "or", "is", "am", "pm", "no", "ne", "mi", "mu", "bu", "su", "o", "ya", "ye"]);
 
 function readRoom(s: string): Found<string> | null {
   const re = /(^|[\s,(])([a-z]{1,2})\s?-?\s?(\d{2,4})(?:'[a-z]*|[a-z]{0,3})?(?=$|[\s,.?!)])/g;

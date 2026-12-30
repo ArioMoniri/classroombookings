@@ -56,7 +56,7 @@ function refusalText(e: unknown, t: ReturnType<typeof useI18n>["t"], locale: str
   }
   if (w.code === "department_not_allowed" && !(locale === "tr" ? w.messageTr : null)) return t("calendarExport.reason.department_not_allowed");
   // a coded refusal carries its own sentence (API.md: message_tr first, never the code)
-  if (w.code && (w.messageTr || typeof w.data.message_en === "string")) return locale === "tr" ? (w.messageTr ?? String(w.data.message_en)) : String(w.data.message_en ?? w.message);
+  if (w.code && (w.messageTr || typeof w.data.message_en === "string")) return locale === "tr" ? (w.messageTr ?? w.message) : String(w.data.message_en ?? w.message);
   return t("calendarExport.failed", { message: backendText(e, locale) });
 }
 

@@ -30,6 +30,7 @@ import { bookingCapabilities } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n/provider";
 import { Field, Loading, PageTitle, SectionTitle, SelectField } from "@/components/admin/kit";
+import { DisplacedBookings } from "@/components/conflicts/displaced";
 import { MyRequests } from "@/components/approvals/my-requests";
 import { MyStats } from "@/components/profile/my-stats";
 import { useMyRequests } from "@/lib/api/wave1";
@@ -145,6 +146,8 @@ export function MyBookingsView() {
       />
       {/* CH-11: etkin / bu dönem / açık talep tiles + "3 / 5 aktif rezervasyon hakkı kullanıldı" (no chart library) */}
       <MyStats />
+
+      <DisplacedBookings />
 
       <MyRequests fmt={fmt} />
 
@@ -362,12 +365,12 @@ function BookingList({
  *  a refusal (403 before the permission lands, 404 before the backend deploys) shows the server's sentence, never a
  *  fake success or a JSON page. 44 px on touch (M-02). */
 function OwnExportButton() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
   const run = async () => {
     setBusy(true);
     try {
-      await downloadCsv(exportCsvUrl({ mine: true }), "rezervasyonlarim.csv");
+      await downloadCsv(exportCsvUrl({ mine: true, lang: locale === "tr" ? "tr" : "en" }), "rezervasyonlarim.csv");
     } catch (e) {
       toast.error(bookingErrorMessage(crbsError(e), t));
     } finally {

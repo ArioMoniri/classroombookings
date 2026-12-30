@@ -306,6 +306,11 @@ async def test_search_and_grid_hide_tip_rooms_from_other_faculties(env, tmp_path
     open_slots = [s for s in grid["slots"] if s["status"] == "available"]
     assert open_slots == []
     assert any(s.get("reason") == "permissions" for s in grid["slots"])
+    # #11: the grid names the faculty the room is reserved for; a room without an owner carries none
+    assert [r["owner_faculty"] for r in grid["rooms"]] == ["Tıp Fakültesi"]
+    params = {"display": "room", "date": MON.isoformat(), "room_id": env.rooms["A206"]}
+    open_room = (await env.client.get("/api/v1/bookings/grid", params=params, headers=other_user)).json()
+    assert [r["owner_faculty"] for r in open_room["rooms"]] == [None]
 
 
 # ------------------------------------------------------------------------------------------------- item 3

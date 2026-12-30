@@ -168,7 +168,7 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
         <>
           <AiUsageBanner />
           <FileDrop busy={busy} onStart={start} />
-          <AiNotice />
+          <AiNotice feature="intake" />
         </>
       ) : null}
       {jobId === null && recent.data?.length ? (

@@ -31,7 +31,7 @@ const SHAPE_PREFIX = /^Invalid response for /;
  * server's state is the truth then: callers refresh and show the outcome, never zod's text.
  */
 export function isResponseShapeError(e: unknown): boolean {
-  return e instanceof HttpError && e.status === 500 && SHAPE_PREFIX.test(e.message);
+  return e instanceof HttpError && e.status === 500 && SHAPE_PREFIX.test(e.raw);
 }
 
 /** What a person reads for such a shape failure: the request went through, the page refreshed itself. */
@@ -62,15 +62,17 @@ export function serverMessage(e: unknown, locale: string, strict = false): strin
   if (isResponseShapeError(e)) return responseShapeText(locale);
   const b = refusalBody(e);
   const tr = b?.message_tr ?? b?.tr;
-  if (strict && locale === "tr") return typeof tr === "string" && tr.trim() ? tr : null;
+  // L197: a Turkish page never shows the backend's English sentence; the caller has its own line for "nothing said"
+  if (strict && locale === "tr") return typeof tr === "string" && tr.trim() ? tr : e instanceof HttpError ? e.messageTr : null;
   if (b) {
     const en = b.message_en ?? b.en ?? b.message;
-    const pick = locale === "tr" ? (tr ?? en) : (en ?? tr);
+    const pick = locale === "tr" ? (tr ?? (e as HttpError).messageTr ?? (e as HttpError).message) : (en ?? tr);
     if (typeof pick === "string" && pick.trim()) return pick;
     const issues = Array.isArray(b.issues) ? b.issues.map(String).filter(Boolean) : [];
     if (issues.length) return issues.slice(0, 3).join(" · ");
   }
   if (e instanceof HttpError) {
+    if (locale === "tr") return e.messageTr;
     const d = rec(e.detail);
     if (typeof d?.detail === "string") return d.detail;
     if (typeof e.detail === "string") return e.detail;
