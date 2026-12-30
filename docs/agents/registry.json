@@ -6559,7 +6559,9 @@
       "goal": "You are lane E2E-LOCAL: make the pod's Playwright gates (e2e-real-1/2/3) green. Read /tmp/claude-0/s/763982244560/scratchpad/BRIEF.md first (slug e2e-green, branch claude/e2e-green, base origin/claude/gracious-cerf-w1598m, now c871cf41). The pod's logs are behind an admin login we do not have, so re…",
       "ledger": "E2E lane: fix shard failures",
       "resumed": false,
-      "status": "running"
+      "status": "finished",
+      "finished_at": "2026-12-30 04:16",
+      "left_off": "E2E-LOCAL is finished, but `loop-r2-laneE:253` and `shell-admin-sweep:31` may stay red on the pod: I did not find their cause. - **To merge:** I pushed one docs-only commit to PR #176 after your merge, `b34d7836`. It adds `docs/testing/e2e-queue/results-2026-12-25.md`; please take it into the next push. - **Product fixes (#176):** audit list height on phones (`loop-r1-laneE:219`), sign-out ending …"
     },
     {
       "id": "a97882b3932021621",
@@ -7154,6 +7156,22 @@
       "status": "finished",
       "finished_at": "2026-12-30 04:14",
       "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent: lane **RM-SOLVE** of SmartSched (operations-research engineer, CP-SAT). My caller is the coordinator agent; a final report goes ONLY through `SubagentHandback({message: ...})` as the very last step (it ends the run; the coordinator may then send a new message). Two lanes are finished and merged (PR #164, PR #173). **The current lane is RM…"
+    },
+    {
+      "id": "ae63d8e76f77e72cf",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 04:16",
+      "left_off": "Keep real names for now"
+    },
+    {
+      "id": "a69ce9be78e2ff0f9",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 04:18",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (senior Python backend engineer) of the SmartSched project (FastAPI backend, Next.js frontend, OR-Tools solver) in `/home/user/classroombookings`. The first lane RM-DATA (PR #174, branch claude/rm-data, e37f9102) is finished and handed back. **Current lane: RM-OPS** (coordinator's latest message, verbatim): \"Next lane RM-OPS: new branch cl…"
     }
   ]
 }
