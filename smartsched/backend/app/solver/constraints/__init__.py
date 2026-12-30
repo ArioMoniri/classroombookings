@@ -47,6 +47,7 @@ from app.solver.constraints import (
     same_room_across_weeks,
     same_room_group,
     seat_peak,
+    split_rooms_near,
     stability,
 )
 from app.solver.context import ModelContext
@@ -68,6 +69,8 @@ class Handler:
     may_harden: bool = True  # hard=True accepted (False: always soft; a hard request is kept soft and reported)
     #: implicit default only when the kind's base weight is > 0 (an opt-in rule: weight 0 = not in the model)
     off_at_zero_weight: bool = False
+    #: rules without a selector add up (the default keeps the highest weight) instead of replacing each other
+    additive: bool = False
 
 
 HANDLERS: dict[str, Handler] = {
@@ -151,6 +154,16 @@ HANDLERS: dict[str, Handler] = {
             )
             for m in (exam_spread, seat_peak)
         ),
+        Handler(
+            "split_rooms_near",
+            split_rooms_near.apply,
+            split_rooms_near.score,
+            implicit=True,
+            default_hard=False,
+            may_harden=False,
+            off_at_zero_weight=True,
+            additive=True,
+        ),
     )
 }
 
@@ -178,6 +191,10 @@ def effective_constraints(inp: SolverInput) -> tuple[list[Constraint], list[str]
             warnings.append(f"constraint kind '{c.kind}' (id={c.id}) cannot be hard; kept soft")
             c = Constraint(c.kind, c.params, False, c.weight, c.id)
         if h.implicit and not _common.is_targeted(c):
+            if h.additive:
+                old = configured.get(c.kind)
+                configured[c.kind] = c if old is None or c.weight > old.weight else old
+                continue
             if c.kind in configured:
                 warnings.append(f"duplicate default configuration for '{c.kind}' (id={c.id}); last one wins")
             configured[c.kind] = c

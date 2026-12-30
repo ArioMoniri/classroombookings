@@ -28,6 +28,7 @@ export const TEMPLATES = [
   { id: "evening_in_buildings", topic: "programmes", kind: "evening_programs_in_buildings", title: t("İkinci öğretim belirli bloklarda", "Evening programmes in buildings"), sentence: t("İkinci öğretim {buildings} bloklarında", "Evening programmes in buildings {buildings}"), fields: [f("buildings", "buildings", undefined, true)], default_hardness: "soft", default_weight: W.normal },
   { id: "no_small_in_big", topic: "rooms", kind: "min_capacity_waste", title: t("Küçük sınıfları büyük amfiye koyma", "Don't put small classes in big halls"), sentence: t("Küçük sınıfları büyük amfiye koyma", "Don't put small classes in big halls"), fields: [f("unit", "number", undefined, false, { min: 1, max: 100, advanced: true, default: 10 })], default_hardness: "soft", default_weight: W.low },
   { id: "exam_gap", topic: "exams", kind: "exam_gap", title: t("Sınavlar arasında boşluk", "Gap between exams"), sentence: t("Aynı sınıfın sınavları arasında en az {n} ders saati", "Exams: at least {n} periods between exams of {applies_to}"), fields: [f("n", "number", "min_periods", true, { min: 0, max: 6 }), APPLIES_TO], default_hardness: "hard", default_weight: W.normal },
+  { id: "split_rooms_near", topic: "exams", kind: "split_rooms_near", title: t("Bölünen sınavın salonları yakın olsun", "Keep a split exam's rooms close"), sentence: t("Bölünen sınavın salonları aynı binada olsun [; {buildings} komşu sayılsın]", "Rooms of a split exam in one building [; {buildings} count as neighbours]"), fields: [f("buildings", "buildings")], default_hardness: "soft", default_weight: W.normal, note: t("Zaten düşük ağırlıkla uygulanır; bu kural komşu blokları tanıtır ve ağırlığı artırır.", "Already followed with a low weight; this rule names neighbouring buildings and raises the weight.") },
   { id: "max_exams_per_day", topic: "exams", kind: "max_exams_per_day", title: t("Günlük sınav sınırı", "Exams per day"), sentence: t("{applies_to} için günde en fazla {n} sınav", "Exams: at most {n} exams per day for {applies_to}"), fields: [f("n", "number", "n", true, { min: 1, max: 6 }), APPLIES_TO], default_hardness: "hard", default_weight: W.normal },
 ];
 
@@ -41,7 +42,7 @@ export const BUILTIN_TEXT: Record<string, { tr: string; en: string }> = {
 };
 
 const ONLY_HARD = new Set(["room_closed"]);
-const ONLY_SOFT = new Set(["room_sets", "day_preference"]);
+const ONLY_SOFT = new Set(["room_sets", "day_preference", "split_rooms_near"]);
 const CATALOG_TITLES: Record<string, { tr: string; en: string }> = {
   building_preference: t("Bina tercihi", "Building preference"),
   day_window: t("Gün penceresi", "Day window"),
@@ -60,6 +61,7 @@ const CATALOG_TITLES: Record<string, { tr: string; en: string }> = {
   room_reserved_for: t("Yalnızca belirli derslere ayrılmış derslik", "Rooms reserved for some classes"),
   room_sets: t("İki derslik grubundan biri", "One of two room sets"),
   day_preference: t("Gün tercihi", "Preferred weekdays"),
+  split_rooms_near: t("Bölünen sınavın salonları yakın olsun", "Rooms of a split exam close together"),
 };
 
 export function catalogTitle(kind: string) {

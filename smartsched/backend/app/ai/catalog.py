@@ -467,6 +467,25 @@ _SPECS: list[KindSpec] = [
         allowed_hardness=("soft",),
     ),
     KindSpec(
+        "split_rooms_near",
+        {"tr": "Bölünen sınavın salonları yakın olsun", "en": "Rooms of a split exam close together"},
+        {
+            "tr": "Birden çok salona bölünen sınavın salonları aynı binada ya da 'buildings' listesindeki komşu "
+            "binalarda olsun (varsayılan ağırlık 5).",
+            "en": "The rooms of an exam split over several rooms are in one building, or in the neighbouring buildings "
+            "listed in 'buildings' (default weight 5).",
+        },
+        {"buildings": _arr(_s("string"), description="buildings that stand next to each other")},
+        [
+            {
+                "nl": "Bölünen sınavlarda A ve B blok komşu sayılsın",
+                "params": {"buildings": ["A", "B"]},
+                "hardness": "soft",
+            }
+        ],
+        allowed_hardness=("soft",),
+    ),
+    KindSpec(
         "peak_smoothing",
         {"tr": "Yoğun saatleri yumuşat", "en": "Smooth peak hours"},
         {
@@ -1019,6 +1038,7 @@ MODEL_FIELDS_BY_KIND: dict[str, str] = {
     "room_reserved_for": "room_codes; selector = who may use them (everybody else is kept out)",
     "room_sets": "room_codes = first set, other_room_codes = second set ('A 101 + A 106 or B 202 + B 203')",
     "day_preference": "days = the wanted weekdays ('not on Friday' = the other weekdays)",
+    "split_rooms_near": "buildings = neighbouring buildings (optional); exams split over several rooms",
     "peak_smoothing": "selector only (threshold and weight come from the season profile)",
     "exam_spread": "no fields (runs that choose exam dates)",
     "seat_peak": "no fields (runs that choose exam dates)",

@@ -22,6 +22,7 @@ DEFAULT_WEIGHTS: dict[str, int] = {
     "building_preference": 5,
     "room_sets": 10,
     "day_preference": 5,
+    "split_rooms_near": 5,
     # accepted learned suggestions (Phase 19, ``Constraint.params["learned"]``) rank below the explicit wishes
     # of this term (policy default Q7: learned 5 < explicit 10)
     "learned_room_preference": 5,

@@ -1,4 +1,4 @@
-"""``room_reserved_for``, ``room_sets`` and ``day_preference``: feasible, infeasible with the rule named, soft weight,
+"""``room_reserved_for``, ``room_sets``, ``day_preference`` and ``split_rooms_near``: feasible, infeasible with the rule named, soft weight,
 and the solver's own penalty equal to the scorer's."""
 
 from __future__ import annotations
@@ -83,7 +83,8 @@ def _exam_sets(weight: int = 1, **kw):  # type: ignore[no-untyped-def]
     )
     exam = event(1, size=50, kind="exam", day=1, start=1, max_rooms=2, share_room=True, label="MBG 224")
     rule = Constraint("room_sets", {"event_ids": [1], "room_ids": [1, 2], "other_room_ids": [3, 4]}, False, weight, 9)
-    return make_input(rooms, (exam,), constraints=(rule,), **kw)
+    alone = {"split_rooms_near": 0}  # the default about buildings would decide the same choice
+    return make_input(rooms, (exam,), constraints=(rule,), weights=alone, **kw)
 
 
 def test_units_count_rooms_outside_the_better_set() -> None:
@@ -173,3 +174,54 @@ def test_catalogue_refuses_rules_that_mean_nothing() -> None:
         ("room_sets", {"event_ids": [1], "room_ids": [1], "other_room_ids": [2]}, "hard"),
     ):
         assert validate_params(kind, params, hardness), (kind, params)
+
+
+# --------------------------------------------------------------------------- split_rooms_near
+
+
+def _split_exam(*rules: Constraint, **kw):  # type: ignore[no-untyped-def]
+    """An exam of 50 over two rooms.  Fewest empty seats: A1 + D1 (50); inside one building: A1 + A2 (70); B1 is
+    between the two (60)."""
+    rooms = (
+        room(1, "A1", 25, exam_capacity=25),
+        room(2, "A2", 45, exam_capacity=45),
+        room(3, "D1", 25, exam_capacity=25),
+        room(4, "B1", 35, exam_capacity=35),
+    )
+    exam = event(1, size=50, kind="exam", day=1, start=1, max_rooms=2, share_room=True, label="MBG 224", **kw)
+    return make_input(rooms, (exam,), constraints=rules)
+
+
+def _near(*buildings: str, weight: int = 1) -> Constraint:
+    return Constraint("split_rooms_near", {"buildings": list(buildings)}, False, weight, 5)
+
+
+def test_a_split_exam_stays_in_one_building_or_in_neighbouring_ones() -> None:
+    off = solve(replace(_split_exam(), weights={"split_rooms_near": 0}))
+    assert set(assigned(off.assignments, 1).room_ids) == {1, 3} and "split_rooms_near" not in off.objective_breakdown
+    for inp, want in (
+        (_split_exam(), {1, 2}),  # on by default
+        (_split_exam(_near("A", "B")), {1, 4}),
+        (_split_exam(_near("A", "D"), _near("A", "B")), {1, 3}),  # two neighbour rules add up
+    ):
+        res = solve(inp)
+        assert set(assigned(res.assignments, 1).room_ids) == want and res.hard_score == 100
+        assert "split_rooms_near" not in res.objective_breakdown and not res.stats.get("warnings")
+        _agree(res)
+
+
+def test_a_far_split_costs_its_pair_and_is_explained() -> None:
+    inp = _split_exam()
+    ev = evaluate(inp, [Assignment(1, 1, 1, 2, (1, 3), frozenset(range(1, 15)))])
+    assert ev.penalties["split_rooms_near"] == 5 and ev.hard_score() == 100
+    assert "buildings A and D" in next(v.message for v in ev.violations if v.kind == "split_rooms_near")
+    # no other choice: placed all the same, never a reason to leave the exam out
+    res = solve(replace(inp, rooms=(inp.rooms[0], inp.rooms[2])))
+    assert set(assigned(res.assignments, 1).room_ids) == {1, 3} and res.objective_breakdown["split_rooms_near"] == 5
+    _agree(res)
+
+
+def test_locked_exams_and_classes_are_left_alone() -> None:
+    lock = Assignment(1, 1, 1, 2, (1, 3), frozenset(range(1, 15)))
+    res = solve(_split_exam(locked=lock))
+    assert assigned(res.assignments, 1).room_ids == (1, 3) and "split_rooms_near" not in res.objective_breakdown

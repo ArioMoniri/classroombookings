@@ -237,7 +237,7 @@ Constraint kinds (v1): `capacity`, `no_room_overlap`, `no_cohort_overlap`, `no_i
 `same_room_across_weeks`, `same_room_group`, `min_capacity_waste`, `exam_gap(cohort, min_periods)`,
 `max_exams_per_day(cohort, n)`, `stability`, `room_closed(room, day, periods, weeks)`,
 `day_window(program, allowed periods)`, `evening_programs_in_buildings(list)`, `room_reserved_for(selector, room_ids)`,
-`room_sets(room_ids, other_room_ids)` and `day_preference(days)` (both always soft).  Opt-in soft kinds (weight 0 = off):
+`room_sets(room_ids, other_room_ids)`, `day_preference(days)` and `split_rooms_near(buildings)` (all three always soft; the last is on by default).  Opt-in soft kinds (weight 0 = off):
 `peak_smoothing`, and `exam_spread` / `seat_peak` for runs that choose exam dates (`schedule_exam_dates`).
 
 ## API surface (`/api/v1`, JSON, JWT bearer)

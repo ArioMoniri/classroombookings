@@ -540,6 +540,9 @@ def resolve_proposal(ctx: TermContext, raw: dict[str, Any]) -> ProposedConstrain
             entities.extend(more)
             if any(e.resolved_id is not None for e in more):
                 params["other_room_ids"] = [e.resolved_id for e in more if e.resolved_id is not None]
+    elif kind == "split_rooms_near":
+        if buildings:
+            params["buildings"] = buildings
     elif kind == "day_preference":
         if days:
             params["days"] = days

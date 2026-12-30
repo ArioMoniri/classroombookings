@@ -166,3 +166,5 @@ async def test_reserved_rooms_room_sets_and_weekdays_resolve(session, seed):
     p = resolve_proposal(ctx, proposal("day_preference", "soft", params=empty_params(days=[1, 2, 3, 4])))
     assert p.status == "ok" and p.params == {"days": [1, 2, 3, 4]}
     assert resolve_proposal(ctx, proposal("day_preference", "soft")).status != "ok"
+    p = resolve_proposal(ctx, proposal("split_rooms_near", "soft", params=empty_params(buildings=["A", "B"])))
+    assert p.status == "ok" and p.params == {"buildings": ["A", "B"]}

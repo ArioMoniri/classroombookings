@@ -286,6 +286,23 @@ TEMPLATES: list[dict[str, Any]] = [
         "default_weight": WEIGHT_SCALE["normal"],
     },
     {
+        "id": "split_rooms_near",
+        "topic": "exams",
+        "kind": "split_rooms_near",
+        "title": _t("Bölünen sınavın salonları yakın olsun", "Keep a split exam's rooms close"),
+        "sentence": _t(
+            "Bölünen sınavın salonları aynı binada olsun [; {buildings} komşu sayılsın]",
+            "Rooms of a split exam in one building [; {buildings} count as neighbours]",
+        ),
+        "fields": [_field("buildings", "buildings")],
+        "default_hardness": "soft",
+        "default_weight": WEIGHT_SCALE["normal"],
+        "note": _t(
+            "Zaten düşük ağırlıkla uygulanır; bu kural komşu blokları tanıtır ve ağırlığı artırır.",
+            "Already followed with a low weight; this rule names neighbouring buildings and raises the weight.",
+        ),
+    },
+    {
         "id": "max_exams_per_day",
         "topic": "exams",
         "kind": "max_exams_per_day",

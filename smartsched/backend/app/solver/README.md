@@ -115,7 +115,8 @@ Weighted sum of penalty terms. `weight = base_weight(name) × Constraint.weight`
 learned < explicit), `stability_room` 20,
 `stability_time` 30, `exam_gap` 10, `max_exams_per_day` 10, `day_window` 5,
 `evening_programs_in_buildings` 5, `room_sets` 10 per room outside the better set, `day_preference` 5
-(`learned_day_preference` 2), `peak_smoothing`, `exam_spread` and `seat_peak` 0 = off (see below), and 20–50 for the *softened*
+(`learned_day_preference` 2), `split_rooms_near` 5 per pair of buildings that are not neighbours (the rooms of a split
+exam; planners name neighbouring buildings with `buildings` rules), `peak_smoothing`, `exam_spread` and `seat_peak` 0 = off (see below), and 20–50 for the *softened*
 structural rules). The reported
 `objective_breakdown` and both scores are computed by `scoring.evaluate` on the extracted
 assignments, never read back from CP-SAT, so `solve()` and `validate()` agree by construction
