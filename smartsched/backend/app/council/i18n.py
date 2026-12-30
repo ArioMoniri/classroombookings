@@ -94,7 +94,17 @@ PRECHECK_TR: dict[str, str] = {
     "locked_overlap": "kilitli dersler çakışıyor",
     "pigeonhole": "yeterli derslik ya da saat yok",
     "no_room": "uygun derslik yok",
+    "bad_time": "gün ya da saat çizelgede yok",
+    "no_time": "uygun saat yok",
+    "out_of_horizon": "haftaları planlanan dönemin dışında",
+    "all_blocked": "uygun derslikler dolu",
+    "input_conflict": "listedeki sabit dersler çakışıyor",
+    "trusted_lock_tags": "kilitli dersin dersliğinde istenen özellik yok",
+    "lock_accessibility": "kilitli derslik erişilebilir değil",
+    "locked_ineligible": "kilitli derslik derse uygun değil",
+    "locked_blocked": "kilitli ders dolu bir saatte",
 }
+DAY_TR = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
 TERM_KIND_TR: dict[str, str] = {"REGULAR": "normal dönem", "SUMMER": "yaz okulu", "FINAL": "final", "BUT": "bütünleme"}
 #: app/council/structure.py KIND_LABELS in Turkish
 KIND_LABEL_TR: dict[str, str] = {
@@ -290,6 +300,24 @@ _r(
 _r(
     r"solver pre-check \((?P<code>[\w:]+)\): (?P<n>\d+) finding\(s\); e\.g\. .*",
     lambda m: f"Çözücü ön denetimi ({PRECHECK_TR.get(m['code'], m['code'])}): {m['n']} bulgu",
+)
+_CLASH = re.compile(r"(?P<room>[^;]+?) day (?P<d>[1-7]): (?P<a>[^;]+?) vs (?P<b>[^;]+)")
+_r(
+    r"(?P<n>\d+) pair\(s\) of requests hold the same room at overlapping times in the source files; e\.g\. (?P<ex>.*)",
+    lambda m: (
+        f"Kaynak dosyalarda {m['n']} ders çifti aynı derslikte aynı saatlere yazılmış; örnek: "
+        + _CLASH.sub(lambda c: f"{c['room']} {DAY_TR[int(c['d']) - 1]}: {c['a']} ile {c['b']}", m["ex"])
+    ),
+)
+_r(r"(?P<n>\d+) exam\(s\) are on a Saturday or Sunday", "{n} sınav cumartesi ya da pazar gününde")
+_r(
+    r"room (?P<room>.+?): room lists disagree on capacity \[(?P<v>[^\]]*)\]; using (?P<c>\d+)",
+    "{room} dersliğinin kapasitesi derslik listelerinde farklı yazılmış ({v}); {c} alındı",
+)
+_r(
+    r"the model judge found (?P<n>\d+) of (?P<t>\d+) sampled records disagreeing with their source row "
+    r"\(e\.g\. \w+: (?P<why>.*)\)",
+    "model denetimi, bakılan {t} kayıttan {n} tanesinin dosyadaki satırıyla uyuşmadığını buldu (örnek: {why})",
 )
 _r(r"solver static check could not run \((?P<e>\w+)\)", "çözücü ön denetimi çalışamadı ({e})")
 # --- importer notes (stored on the request rows; app/importers/normalize.py) --------------------------------
