@@ -94,6 +94,24 @@ async def test_a_fallback_without_an_entry_is_not_used(session, fake_sdk):
     assert fake_sdk.calls == []
 
 
+async def test_the_file_council_reads_locally_while_the_entry_is_open(session, fake_sdk, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.council import orchestrator
+
+    async def allowed(*_a):  # type: ignore[no-untyped-def]
+        return True
+
+    monkeypatch.setattr(orchestrator, "ai_allowed", allowed)
+    job = SimpleNamespace(id=1, mode="general", lang="tr", year_hint=None, settings={"ai": True})
+    await store_key(session, transfer=False)
+    await session.commit()
+    ctx = await orchestrator.make_ctx(job)  # type: ignore[arg-type]
+    assert ctx.client is None and "transfer record is incomplete" in ctx.ai_note
+    await allow_transfer(session)
+    assert (await orchestrator.make_ctx(job)).client is not None  # type: ignore[arg-type]
+
+
 async def test_the_readiness_list_names_the_gap(session):
     await store_key(session, transfer=False)
     await session.commit()
