@@ -74,7 +74,8 @@
       "miniMonth": "Mis"
     },
     "move": {
-      "day": "Dydd"
+      "day": "Dydd",
+      "onlyWeek": "Wythnos"
     },
     "scrubber": "Wythnos"
   },
