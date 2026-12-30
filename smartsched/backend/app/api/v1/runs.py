@@ -733,7 +733,7 @@ async def move_assignment(run_id: int, aid: int, body: MoveIn, db: DB, user: Pla
         reasons = (await enrich_assignments(db, run, [preview]))[a.id].conflict_reasons
         seat = [r for r in reasons if r.startswith("seats:") or r.startswith("capacity:")]
         conflicts = [c for c in conflicts if c.get("kind") != "assignment"]
-        held = (await db.execute(select(Room).where(Room.id.in_(room_ids)))).scalars() if room_ids else []
+        held = (await db.execute(select(Room).where(Room.id.in_(room_ids)))).scalars().all()
         names = {r.code: r.display_name for r in held}
         for reason in seat:
             said = exam_seats.reason_sentence(reason, lambda code: names.get(code, code))

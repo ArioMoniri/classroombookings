@@ -2199,11 +2199,10 @@ def _reason_issue(
             text=_t(f"{cap} koltuk < {size} öğrenci", f"{cap} seats < {size} students"),
         )
     if reason.startswith("seats:"):
-        said = exam_seats.reason_sentence(
+        named = exam_seats.reason_sentence(
             reason, lambda c: next((r.display_name for r in rooms.values() if r.code == c), c)
-        )
-        said = said or {"tr": "Sınav kapasitesi aşılıyor", "en": "Exam seats exceeded"}
-        return Issue(code="seats", severity="hard", text=_t(said["tr"], said["en"]))
+        ) or {"tr": "Sınav kapasitesi aşılıyor", "en": "Exam seats exceeded"}
+        return Issue(code="seats", severity="hard", text=_t(named["tr"], named["en"]))
     if reason.startswith("room overlap:"):
         body = reason.split(":", 1)[1].strip()
         room = body.split(" with ")[0]
