@@ -7,6 +7,7 @@
  * audit #4; `POST/DELETE /rooms` accept setup.rooms); later capacity changes stay on /rooms (the room master).
  * `?tab=rooms&new=1` (⌘K "New room") opens the create form.
  */
+import { useFieldRefusals } from "@/components/admin/field-refusals";
 import { HelperFileLink } from "@/components/helper/file-link";
 import { Building2, ImageUp, Maximize2, Pencil, Plus, ShieldQuestion, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -55,7 +56,7 @@ import { bookingErrorMessage } from "@/components/bookings/booking-errors";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
 import { Alert, ConfirmDialog, Field, Loading, PageTitle, SelectField, pageActionsCapsule } from "./kit";
 import { useErrorToast } from "./admin-gate";
-import { roomTitle } from "./rooms-model";
+import { roomCodeLabel, roomTitle } from "./rooms-model";
 import { problemText } from "@/lib/api/error-text";
 import { catalogApi } from "@/lib/api/catalog-admin";
 import { EntityIcon, IconPicker } from "./icons";
@@ -237,23 +238,25 @@ function GroupForm({ group, rooms, onClose }: { group: RoomGroup | null; rooms: 
   const [members, setMembers] = useState<Set<number>>(new Set(group?.room_ids ?? []));
   const [q, setQ] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const refused = useFieldRefusals({ name: "grp-name" });
   const body = { name: name.trim(), description: description.trim() || null, room_ids: [...members] };
   const save = useCrbsMutation(() => (group ? crbs.roomAdmin.updateGroup(group.id, body) : crbs.roomAdmin.createGroup(body)), [["crbs", "room-groups"], ["crbs", "admin-rooms"], ["crbs", "context"], ["crbs", "grid"]]);
   const shown = rooms.filter((r) => !q || fold(`${r.code} ${r.display_name}`).includes(fold(q)));
   return (
     <form
       className="flex flex-col gap-3"
+      onInput={refused.clear}
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), onClose()), onError: (err) => setError(bookingErrorMessage(crbsError(err), t)) });
+        save.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), onClose()), onError: (err) => setError(refused.take(err) ? null : bookingErrorMessage(crbsError(err), t)) });
       }}
     >
       <DialogHeader>
         <DialogTitle>{group ? group.name : t("crbs.rooms.newGroup")}</DialogTitle>
         <DialogDescription>{t("crbs.rooms.membersHint")}</DialogDescription>
       </DialogHeader>
-      <Field label={t("crbs.common.name")} htmlFor="grp-name">
-        <Input id="grp-name" required maxLength={32} value={name} onChange={(e) => setName(e.target.value)} />
+      <Field label={t("crbs.common.name")} htmlFor="grp-name" error={refused.at.name}>
+        <Input {...refused.input("name")} required value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       <Field label={t("crbs.common.description")} htmlFor="grp-desc">
         <Input id="grp-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -287,7 +290,7 @@ function GroupForm({ group, rooms, onClose }: { group: RoomGroup | null; rooms: 
         <Button type="button" variant="ghost" onClick={onClose}>
           {t("crbs.common.cancel")}
         </Button>
-        <Button type="submit" disabled={!name.trim() || save.isPending}>
+        <Button type="submit" disabled={!name.trim()} busy={save.isPending}>
           {t("crbs.common.save")}
         </Button>
       </DialogFooter>
@@ -390,6 +393,8 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
   const { t, locale } = useI18n();
   const [f, setF] = useState({ code: "", display_name: "", room_group_id: defaultGroup, capacity: "", exam_capacity: "", is_bookable: true });
   const [error, setError] = useState<string | null>(null);
+  // no maxLength on the code and the name: a pasted text that is too long is said, not cut without a word
+  const refused = useFieldRefusals({ code: "rm-new-code", display_name: "rm-new-name" });
   // M-46: a code of a block that is not listed also adds the block; the server's sentence says so, the next press does it
   const [newBlock, setNewBlock] = useState<string | null>(null);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
@@ -404,6 +409,7 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
   return (
     <form
       className="flex flex-col gap-3"
+      onInput={refused.clear}
       onSubmit={(e) => {
         e.preventDefault();
         setError(null);
@@ -412,6 +418,7 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
           onError: (err) => {
             const ce = crbsError(err);
             if (ce.code === "building_missing") setNewBlock(errorText(wave1Error(err), locale));
+            else if (refused.take(err)) return;
             else setError(ce.status === 409 ? t("admingaps.rooms.codeTaken", { code: f.code.trim() }) : bookingErrorMessage(ce, t));
           },
         });
@@ -422,11 +429,11 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
         <DialogDescription>{t("admingaps.rooms.newHint")}</DialogDescription>
       </DialogHeader>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t("admingaps.rooms.code")} htmlFor="rm-new-code" hint={t("admingaps.rooms.codeHint")}>
-          <Input id="rm-new-code" required maxLength={32} autoComplete="off" placeholder="A 101" value={f.code} onChange={(e) => set("code", e.target.value)} data-testid="room-new-code" />
+        <Field label={t("admingaps.rooms.code")} htmlFor="rm-new-code" hint={t("admingaps.rooms.codeHint")} error={refused.at.code}>
+          <Input {...refused.input("code")} required autoComplete="off" placeholder="A 101" value={f.code} onChange={(e) => set("code", e.target.value)} data-testid="room-new-code" />
         </Field>
-        <Field label={t("crbs.rooms.displayName")} htmlFor="rm-new-name" hint={t("admingaps.rooms.nameHint")}>
-          <Input id="rm-new-name" maxLength={64} value={f.display_name} onChange={(e) => set("display_name", e.target.value)} data-testid="room-new-name" />
+        <Field label={t("crbs.rooms.displayName")} htmlFor="rm-new-name" hint={t("admingaps.rooms.nameHint")} error={refused.at.display_name}>
+          <Input {...refused.input("display_name")} value={f.display_name} onChange={(e) => set("display_name", e.target.value)} data-testid="room-new-name" />
         </Field>
         <Field label={t("crbs.export.group")} htmlFor="rm-new-group" hint={t("crbs.rooms.groupHint")}>
           <SelectField id="rm-new-group" value={f.room_group_id} onChange={(e) => set("room_group_id", e.target.value)} data-testid="room-new-group">
@@ -509,25 +516,32 @@ function DeleteRoomDialog({ room, onClose }: { room: AdminRoom | null; onClose: 
 function RoomRow({ room: r, onEdit, onDelete }: { room: AdminRoom; onEdit: () => void; onDelete: () => void }) {
   const { t } = useI18n();
   const { can } = usePermissions();
+  const title = roomTitle(r);
+  const code = roomCodeLabel(r.code);
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="flex min-w-0 items-center gap-2">
+    // FL-R17-ADM-005: beside three 44 px buttons a phone has some 140 px for the text: the code stays in one piece, the
+    // seats and the group take lines of their own, and "Rezerve edilemez" goes under the row
+    <div className="flex items-center justify-between gap-3 max-sm:flex-wrap max-sm:gap-y-1.5">
+      <span className="flex min-w-0 items-center gap-2 max-sm:flex-1 max-sm:basis-0">
         <EntityIcon name={r.icon} />
         <span className="min-w-0">
           <span className="block type-headline text-label-1" data-testid={`room-title-${r.code}`}>
             {/* T-R1-34: "T 101 · Test dersliği": the code as the backend shows it, then the room's own name */}
-            {roomTitle(r)}
-            <span className="ml-2 type-footnote font-normal text-label-3">{t("crbs.grid.seats", { n: r.capacity })}</span>
+            <span className="whitespace-nowrap">{code}</span>
+            {title.slice(code.length)}
+            <span className="ml-2 type-footnote font-normal whitespace-nowrap text-label-3 max-sm:ml-0 max-sm:block">{t("crbs.grid.seats", { n: r.capacity })}</span>
           </span>
-          <span className="block truncate type-footnote text-label-2">{[r.room_group ?? t("crbs.rooms.noGroup"), r.location, r.owner_name ? t("crbs.detail.owner", { name: r.owner_name }) : null].filter(Boolean).join(" · ")}</span>
+          <span className="block type-footnote text-label-2 sm:truncate" data-testid={`room-sub-${r.code}`}>{[r.room_group ?? t("crbs.rooms.noGroup"), r.location, r.owner_name ? t("crbs.detail.owner", { name: r.owner_name }) : null].filter(Boolean).join(" · ")}</span>
         </span>
       </span>
-      <span className="flex shrink-0 items-center gap-2">
-        {!r.is_bookable ? (
+      {!r.is_bookable ? (
+        <span className="shrink-0 max-sm:order-last max-sm:basis-full">
           <Badge variant="secondary" tone="preoccupied">
             {t("crbs.rooms.notBookable")}
           </Badge>
-        ) : null}
+        </span>
+      ) : null}
+      <span className="flex shrink-0 items-center gap-2 max-sm:gap-1">
         {can(["setup.rooms_acl", "setup.users"]) ? (
           <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" render={<Link href={`/admin/access?room=${r.id}`} />} nativeButton={false} aria-label={t("admingaps.access.checkRoom", { name: r.display_name })} data-testid={`room-check-access-${r.code}`}>
             <ShieldQuestion />
@@ -576,6 +590,7 @@ function RoomForm({ room, onClose }: { room: AdminRoom; onClose: () => void }) {
     notes: room.notes ?? "",
     is_bookable: room.is_bookable,
   });
+  const refused = useFieldRefusals({ display_name: "rm-name" });
   const [fieldDraft, setFieldDraft] = useState<Record<string, unknown>>({});
   const [error, setError] = useState<string | null>(null);
   const keys = [["crbs", "admin-rooms"], ["crbs", "room-groups"], ["crbs", "grid"], ["crbs", "context"], ["crbs", "room-fields", room.id]];
@@ -614,9 +629,9 @@ function RoomForm({ room, onClose }: { room: AdminRoom; onClose: () => void }) {
           {[room.room_group, t("crbs.grid.seats", { n: room.capacity })].filter(Boolean).join(" · ")}
         </p>
       </SheetHeader>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pb-4">
-        <Field label={t("crbs.rooms.displayName")} htmlFor="rm-name">
-          <Input id="rm-name" maxLength={64} value={f.display_name} onChange={(e) => set("display_name", e.target.value)} />
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pb-4" onInput={refused.clear}>
+        <Field label={t("crbs.rooms.displayName")} htmlFor="rm-name" error={refused.at.display_name}>
+          <Input {...refused.input("display_name")} value={f.display_name} onChange={(e) => set("display_name", e.target.value)} />
         </Field>
         <Field label={t("admingaps.rooms.capacity")} htmlFor="rm-capacity" hint={t("crbs.rooms.capacityHint")}>
           <Input id="rm-capacity" type="number" min={0} inputMode="numeric" value={f.capacity} onChange={(e) => set("capacity", e.target.value)} data-testid="room-capacity" />
@@ -740,7 +755,7 @@ function RoomForm({ room, onClose }: { room: AdminRoom; onClose: () => void }) {
         <Button
           busy={save.isPending}
           data-testid="room-save"
-          onClick={() => save.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), onClose()), onError: (e) => setError(bookingErrorMessage(crbsError(e), t)) })}>
+          onClick={() => save.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), onClose()), onError: (e) => setError(refused.take(e) ? null : bookingErrorMessage(crbsError(e), t)) })}>
           <BusyLabel busy={save.isPending} label={t("busy.saving")}>
           {t("crbs.common.save")}</BusyLabel>
         </Button>
@@ -889,21 +904,23 @@ function FieldForm({ field, onClose }: { field: CustomField | null; onClose: () 
   const [type, setType] = useState<CustomField["type"]>(field?.type ?? "TEXT");
   const [options, setOptions] = useState((field?.options ?? []).map((o) => o.value).join("\n"));
   const [error, setError] = useState<string | null>(null);
+  const refused = useFieldRefusals({ name: "fld-name" });
   const body = { name: name.trim(), type, options: options.split("\n").map((s) => s.trim()).filter(Boolean) };
   const save = useCrbsMutation(() => (field ? crbs.roomAdmin.updateField(field.id, body) : crbs.roomAdmin.createField(body)), [["crbs", "fields"], ["crbs", "room-fields"]]);
   return (
     <form
       className="flex flex-col gap-3"
+      onInput={refused.clear}
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), onClose()), onError: (err) => setError(bookingErrorMessage(crbsError(err), t)) });
+        save.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), onClose()), onError: (err) => setError(refused.take(err) ? null : bookingErrorMessage(crbsError(err), t)) });
       }}
     >
       <DialogHeader>
         <DialogTitle>{field ? field.name : t("crbs.fields.new")}</DialogTitle>
       </DialogHeader>
-      <Field label={t("crbs.common.name")} htmlFor="fld-name">
-        <Input id="fld-name" required maxLength={64} value={name} onChange={(e) => setName(e.target.value)} />
+      <Field label={t("crbs.common.name")} htmlFor="fld-name" error={refused.at.name}>
+        <Input {...refused.input("name")} required value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       <Field label={t("crbs.fields.type")} htmlFor="fld-type">
         <SelectField id="fld-type" value={type} onChange={(e) => setType(e.target.value as CustomField["type"])}>
@@ -922,7 +939,7 @@ function FieldForm({ field, onClose }: { field: CustomField | null; onClose: () 
         <Button type="button" variant="ghost" onClick={onClose}>
           {t("crbs.common.cancel")}
         </Button>
-        <Button type="submit" disabled={!name.trim() || (type === "SELECT" && !body.options.length) || save.isPending}>
+        <Button type="submit" disabled={!name.trim() || (type === "SELECT" && !body.options.length)} busy={save.isPending}>
           {t("crbs.common.save")}
         </Button>
       </DialogFooter>
@@ -1071,7 +1088,7 @@ function AclAdd({ entityType, entityId }: { entityType: "room" | "room_group"; e
           ))}
       </div>
       <div>
-        <Button disabled={!ctxId || !perms.length || add.isPending} onClick={() => add.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), setCtxId("")), onError: toastError })} data-testid="acl-add">
+        <Button disabled={!ctxId || !perms.length} busy={add.isPending} onClick={() => add.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), setCtxId("")), onError: toastError })} data-testid="acl-add">
           <Plus aria-hidden />
           {t("crbs.acl.add")}
         </Button>

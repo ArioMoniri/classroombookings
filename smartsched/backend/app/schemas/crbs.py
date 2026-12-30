@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_va
 from app.importers import normalize as n
 from app.schemas import messages
 from app.schemas.common import ORMModel
+from app.schemas.names import ANY_NAME, DepartmentName, FeatureName, GroupName, OptionalRoomName, clean_name
 
 LimitInt = int | None
 
@@ -20,10 +21,7 @@ def _clean(v: str | None) -> str | None:
 
 
 def _required_clean(v: str) -> str:
-    text = n.clean_text(v)
-    if not text:
-        raise ValueError("must not be empty")
-    return text
+    return messages.validated(lambda x: clean_name(x, ANY_NAME), v)
 
 
 # --- roles -----------------------------------------------------------------------------------------
@@ -97,25 +95,15 @@ class ConstraintsIO(BaseModel):
 
 
 class DepartmentIn(BaseModel):
-    name: str = Field(max_length=255)
+    name: DepartmentName
     description: str | None = Field(default=None, max_length=255)
     icon: str | None = Field(default=None, max_length=255)
-
-    @field_validator("name")
-    @classmethod
-    def _req_name(cls, v: str) -> str:
-        return _required_clean(v)
 
 
 class DepartmentUpdate(BaseModel):
-    name: str | None = Field(default=None, max_length=255)
+    name: DepartmentName | None = None
     description: str | None = Field(default=None, max_length=255)
     icon: str | None = Field(default=None, max_length=255)
-
-    @field_validator("name")
-    @classmethod
-    def _name(cls, v: str | None) -> str | None:
-        return _required_clean(v) if v is not None else None
 
 
 class DepartmentOut(ORMModel):
@@ -169,18 +157,13 @@ class HolidayOut(ORMModel):
 
 
 class RoomGroupIn(BaseModel):
-    name: str = Field(max_length=32)
+    name: GroupName
     description: str | None = None
     room_ids: list[int] | None = None
 
-    @field_validator("name")
-    @classmethod
-    def _req_name(cls, v: str) -> str:
-        return _required_clean(v)
-
 
 class RoomGroupUpdate(BaseModel):
-    name: str | None = Field(default=None, max_length=32)
+    name: GroupName | None = None
     description: str | None = None
     room_ids: list[int] | None = None
 
@@ -207,7 +190,7 @@ class RoomBookingUpdate(BaseModel):
     icon: str | None = Field(default=None, max_length=255)
     notes: str | None = Field(default=None, max_length=255)
     is_bookable: bool | None = None
-    display_name: str | None = Field(default=None, max_length=64)
+    display_name: OptionalRoomName = None
     #: owner report 2026-11-02: exam seating ("Sınav kapasitesi") is edited next to the capacity
     exam_capacity: int | None = None
     #: owner report 2026-11-02 item 2: the faculty that alone may book the room (null = every faculty)
@@ -251,14 +234,9 @@ class RoomAdminOut(BaseModel):
 
 
 class CustomFieldIn(BaseModel):
-    name: str = Field(max_length=64)
+    name: FeatureName
     type: Literal["TEXT", "CHECKBOX", "SELECT"]
     options: list[str] = Field(default_factory=list)
-
-    @field_validator("name")
-    @classmethod
-    def _req_name(cls, v: str) -> str:
-        return _required_clean(v)
 
     @model_validator(mode="after")
     def _opts(self) -> CustomFieldIn:

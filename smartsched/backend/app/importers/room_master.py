@@ -50,6 +50,7 @@ from app.importers.catalog import Catalog
 from app.importers.report import ImportReport
 from app.models.booking import BOOKED, PENDING, Booking, BookingSlot
 from app.models.catalog import Room
+from app.schemas.names import BUILDING_CODE, clean_name, tidy
 from app.services.rooms_features import keep_option_tags
 
 COLUMNS = (
@@ -138,6 +139,10 @@ def parse_room_master(text: str) -> tuple[list[dict[str, Any]], list[str]]:
             errors.append(f"line {i}: cannot read room code {raw.get('code')!r}")
             continue
         try:
+            floor = (raw.get("floor") or "").strip() or None
+            if floor and len(floor) > 8:
+                raise ValueError(f"floor {floor[:20]!r} is longer than 8 characters")
+            building = tidy(raw.get("building")).upper()
             rows.append(
                 {
                     "line": i,
@@ -145,8 +150,8 @@ def parse_room_master(text: str) -> tuple[list[dict[str, Any]], list[str]]:
                     "capacity": _int(raw.get("capacity")),
                     "exam_capacity": _int(raw.get("exam_capacity")),
                     "tags": _tags(raw.get("tags")),
-                    "building": (raw.get("building") or "").strip().upper() or None,
-                    "floor": (raw.get("floor") or "").strip() or None,
+                    "building": clean_name(building, BUILDING_CODE) if building else None,
+                    "floor": floor,
                     "retire": n.tr_casefold(raw.get("bookable") or "").strip() in _RETIRED,
                     "bookable": None
                     if n.tr_casefold(raw.get("bookable") or "").strip() in _RETIRED

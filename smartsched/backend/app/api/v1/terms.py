@@ -109,6 +109,8 @@ async def update_term(
     term = await _get(db, term_id)
     data = body.model_dump(exclude_unset=True)
     for k, v in data.items():
+        if k == "name" and not v:
+            v = term.code
         setattr(term, k, v)
     if body.is_active:
         for other in (await db.execute(select(Term).where(Term.id != term.id, Term.is_active.is_(True)))).scalars():
