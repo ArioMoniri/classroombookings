@@ -150,7 +150,8 @@ describe("class contracts on touch (jsdom has no layout)", () => {
     const a = src("audit/audit-view.tsx");
     // #43 reopened (FL-R4-ADM-015, PR #108): no timer any more; an effect focuses the row in the commit that shows
     // the re-read list, with the page's focus fallback when the row is gone
-    expect(a).not.toContain("focusAfter(");
+    // (the only timer is "load more", whose button leaves with the last page: #209)
+    expect(a.split("\n").filter((l) => l.includes("focusAfter("))).toEqual([expect.stringContaining("if (first) focusAfter(")]);
     expect(a).toContain('document.querySelector<HTMLElement>(`[data-audit-id="${p.id}"]`) ?? document.querySelector<HTMLElement>("[data-focus-fallback]")');
     expect(a).toContain("if (!p || log.isFetching || log.dataUpdatedAt <= p.at) return;");
     expect(a).toContain("data-audit-id={e.id}");
