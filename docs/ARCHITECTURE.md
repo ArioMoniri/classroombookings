@@ -214,6 +214,7 @@ class SolverInput:
     # (trusted locks, then Event.priority, then most requests/weeks) or "most_classes_first"; bridge: run param
     # relaxation_policy > settings key term.<id>.relaxation_policy > lock_first
     relaxation_policy: Literal["lock_first","most_classes_first"] = "lock_first"
+    calendar: bool = False                # days are calendar days of an exam period (set by app/solver/datewindow.py)
 @dataclass(frozen=True)
 class Assignment:   event_id: int; day: int; start: int; end: int; room_ids: tuple[int, ...]; weeks: frozenset[int]; date: date | None = None
 @dataclass
@@ -259,7 +260,7 @@ Constraint kinds (v1): `capacity`, `no_room_overlap`, `no_cohort_overlap`, `no_i
 | `GET /runs/{id}/grid?week=` | room × period matrix for the UI |
 | `GET /analytics/compare?a=&b=[&format=csv&part=]` | scenario comparison of two runs of one term and kind: scores, per-class moves, instructor load / gaps, room deltas, rule-by-rule soft penalties (`services/scenario_compare.py`) |
 | `GET /analytics/heatmap/rooms`, `GET /analytics/heatmap/instructors` | utilisation heatmaps of a run or the live board (published runs + blocks + bookings) by building / room type / capacity band / room; instructor load (`services/utilisation.py`); JSON or CSV |
-| `GET /analytics/utilisation?term_id=[&format=csv]` | term report: open, booked, used and empty room hours per building and room (planned use; attendance is not recorded) |
+| `GET /analytics/utilisation?term_id=[&format=csv]` | term report: open, booked, used and empty room hours, seat fill and the busiest hour per building and room (planned use; attendance is not recorded) |
 | `/invigilation/pool*`, `/invigilation/plans*` | invigilator assignment for exam runs: staff pool, CP-SAT plans (run, view, lock, reassign, fill a short post by hand `POST …/duties`, re-run, publish), candidates (target post only, `check_post`, off the event loop), plan `progress {phase, pct}` stored by the queue job, startup sweep of plans of a dead process, roster / load CSV (`services/invigilation.py`, `solver/invigilation.py`) |
 | `GET /health`, `GET /metrics` | ops |
 | `POST /auth/logout` | revokes every token of the user (token version) |

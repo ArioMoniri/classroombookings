@@ -38,6 +38,9 @@ from app.services import studio as st
 from app.services.diagnosis_fixes import parse_option
 from app.solver import model as sm
 
+#: an exam is offered a split across this many rooms at most by the one-click fix; a larger exam is a planner's decision
+SPLIT_FIX_ROOMS = 6
+
 DAYS = {
     "tr": ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"],
     "en": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
@@ -341,6 +344,35 @@ def _from_diagnosis(ctx: _Ctx, d: sm.Diagnosis) -> dict[str, Any]:
             rf = _rooms_fix(ctx, e, unlock=False)
             if rf and not rules:
                 fixes.append(rf)
+        elif reason == "capacity" and prm.get("split_seats") is not None:
+            group = "capacity"
+            seats, n_rooms, need = int(prm["split_seats"]), int(prm["max_rooms"]), prm.get("rooms_needed")
+            message = _t(
+                f"{lab}: {e.size} öğrenci var; en fazla {n_rooms} derslik kullanabiliyor, bunlar birlikte en çok "
+                f"{seats} kişi alıyor.",
+                f"{lab}: {e.size} students; it may use at most {n_rooms} rooms, which seat {seats} together at most.",
+            )
+            if ctx.exam and need and int(need) <= SPLIT_FIX_ROOMS:
+                fixes.append(
+                    _fix(
+                        "split",
+                        f"{lab} sınavı en fazla {need} salona bölünebilsin",
+                        f"Let the {lab} exam split across up to {need} rooms",
+                        "exam_update",
+                        {"request_ids": ctx.requests(e.id), "patch": {"requested_room_count": int(need)}},
+                    )
+                )
+        elif reason == "locked_blocked":
+            group = "no_room"
+            names = ", ".join(ctx.show(str(x)) for x in prm.get("locked_blocked") or [])
+            message = _t(
+                f"{lab} {names} dersliğine kilitli ama bu derslik o saatte kapalı.",
+                f"{lab} is locked to {names}, but that room is blocked at its time.",
+            )
+            rf = _rooms_fix(ctx, e, unlock=True)
+            if rf:
+                fixes.append(rf)
+            fixes.append(_unlock_fix(ctx, e.id))
         elif reason == "capacity" and prm.get("largest_room"):
             group = "capacity"
             cap, best = int(prm["largest_capacity"]), ctx.show(str(prm["largest_room"]))
