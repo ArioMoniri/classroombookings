@@ -242,6 +242,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "PUT /api/v1/moderation/sections/{section_id}/priority": (E, "app.services.moderation"),
     "PUT /api/v1/moderation/requests/{request_id}/priority": (E, "app.services.moderation"),
     "POST /api/v1/terms/{term_id}/moderation/resolve": (E, "app.services.moderation"),
+    "POST /api/v1/moderation/priorities/bulk": (E, "app.services.moderation"),
     "PUT /api/v1/moderation/matchings/{request_id}": (E, "app.services.moderation"),
     # P19 backend gaps: person / programme priority (person.priority, program.priority with the term)
     "PUT /api/v1/moderation/people/{instructor_id}/priority": (E, "app.services.moderation"),

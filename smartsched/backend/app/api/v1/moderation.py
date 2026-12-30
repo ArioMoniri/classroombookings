@@ -24,6 +24,7 @@ from app.core import rls
 from app.core.db import get_session_factory
 from app.models import ScheduleRun, Term
 from app.schemas.moderation import (
+    BulkPriorityIn,
     MatchingActionIn,
     PreferenceDecisionIn,
     PriorityIn,
@@ -314,6 +315,16 @@ async def put_request_priority(request_id: int, body: PriorityIn, db: DB, user: 
     """A request's priority override (``null``: the section's priority applies; audited)."""
     try:
         return await mod.set_request_priority(db, request_id, body.priority, user, body.note)
+    except mod.ModerationError as exc:
+        raise _raise(exc) from exc
+
+
+@router.post("/moderation/priorities/bulk")
+async def post_bulk_priority(body: BulkPriorityIn, db: DB, user: Planner) -> dict[str, Any]:
+    """The priority override of several requests in one step: all or none, each change audited. ``previous`` in the
+    answer has the shape of ``items``: posting it back undoes the step."""
+    try:
+        return await mod.set_request_priorities(db, {i.request_id: i.priority for i in body.items}, user, body.note)
     except mod.ModerationError as exc:
         raise _raise(exc) from exc
 

@@ -37,6 +37,7 @@ import { useUndoStore } from "@/components/timetable/model/undo-store";
 import { defaultRun, usableRuns, useTermContext } from "@/components/timetable/use-calendar-data";
 import { runOptionLabel } from "@/components/timetable/model/run-label";
 import { BulkMoveDialog } from "./bulk-move-dialog";
+import { BulkPriority } from "./bulk-priority";
 import { ClassCards } from "./class-cards";
 import { COLUMN_LABEL, ClassTable, type EditCommit } from "./class-table";
 import { ALL_COLUMNS, SYSTEM_VIEWS, applyFilters, defaultView, normalizeView, parsePastedColumn, parseTokens, sameView, systemPredicate, type SystemView, type ViewState } from "./classes-model";
@@ -532,6 +533,7 @@ export function ClassesPage() {
               {!readOnly ? <Button size="sm" variant="ghost" onClick={() => lockSelection(true)}><Lock aria-hidden />{t("classes.bulk.lock")}</Button> : null}
               {!readOnly ? <Button size="sm" variant="ghost" onClick={() => lockSelection(false)}><LockOpen aria-hidden />{t("classes.bulk.unlock")}</Button> : null}
               {!readOnly ? <Button size="sm" variant="ghost" onClick={() => setMoveOpen(true)}><MoveRight aria-hidden />{t("classes.bulk.move")}</Button> : null}
+              {!readOnly && kind === "meetings" ? <BulkPriority ids={selectedRows.map((r) => r.id)} /> : null}
               <Button size="sm" variant="ghost" onClick={() => {
                 const first = selectedRows.find((r) => r.placement);
                 if (first?.placement) router.push(`/timetable?lens=board&day=${first.placement.day}&sel=${first.placement.assignment_ids[0]}${runId ? `&run=${runId}` : ""}`);

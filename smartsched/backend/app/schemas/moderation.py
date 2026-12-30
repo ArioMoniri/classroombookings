@@ -15,6 +15,19 @@ class PriorityIn(BaseModel):
     note: str | None = Field(default=None, max_length=500)
 
 
+class PriorityItem(BaseModel):
+    request_id: int
+    #: as in :class:`PriorityIn`; ``null``: the section's priority applies again
+    priority: int | str | None = None
+
+
+class BulkPriorityIn(BaseModel):
+    """One value per request, so the answer's ``previous`` sent back is the undo."""
+
+    items: list[PriorityItem] = Field(min_length=1, max_length=2000)
+    note: str | None = Field(default=None, max_length=500)
+
+
 class SubjectPriorityIn(PriorityIn):
     """A person's or a programme's priority for one term (P19-P-04); ``null`` / ``normal`` clears it."""
 
