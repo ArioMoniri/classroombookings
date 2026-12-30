@@ -168,3 +168,14 @@ async def test_reserved_rooms_room_sets_and_weekdays_resolve(session, seed):
     assert resolve_proposal(ctx, proposal("day_preference", "soft")).status != "ok"
     p = resolve_proposal(ctx, proposal("split_rooms_near", "soft", params=empty_params(buildings=["A", "B"])))
     assert p.status == "ok" and p.params == {"buildings": ["A", "B"]}
+
+
+async def test_a_preset_carries_both_room_sets_by_name(session, seed):
+    from app.services.studio_rules import from_portable, to_portable
+
+    params = {"room_ids": [seed.rooms["A204"]], "other_room_ids": [seed.rooms["A206"]], "kinds": ["exam"]}
+    named = await to_portable(session, params)
+    assert (named["room_codes"], named["other_room_codes"]) == (["A204"], ["A206"]) and "other_room_ids" not in named
+    assert await from_portable(session, seed.term_id, named) == (params, [])
+    _params, problems = await from_portable(session, seed.term_id, {**named, "other_room_codes": ["Z999"]})
+    assert problems == ["room Z999 not found"]
