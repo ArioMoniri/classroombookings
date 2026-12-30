@@ -215,10 +215,10 @@ describe("dashboard heat cells (phones)", () => {
     expect(days.map((d) => d.textContent)).toEqual(["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"]);
     await userEvent.click(days[1]);
     const links = within(screen.getByRole("list")).getAllByRole("link");
-    expect(links.map((l) => l.getAttribute("aria-label"))).toEqual(["C · Salı · 90%", "A · Salı · 40%", "B · Salı · 20%"]);
+    expect(links.map((l) => l.getAttribute("aria-label"))).toEqual(["C · Salı · %90", "A · Salı · %40", "B · Salı · %20"]);
     expect(links[0]).toHaveAttribute("href", "/timetable?day=2&building=C");
     expect(links[0]).toHaveClass("pointer-coarse:min-h-11");
-    expect(links[0]).toHaveTextContent("90%");
+    expect(links[0]).toHaveTextContent("%90");
   });
 
   it("keeps the heatmap from 640 px", () => {

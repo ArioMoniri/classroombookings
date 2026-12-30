@@ -82,7 +82,8 @@ describe("breadcrumb on touch (#292, M-02)", () => {
     const s = ALL_SETUP_SECTIONS.find((x) => x.href === "/admin/rooms")!;
     wrap(<SectionRail current={s} pages={[s]} pathname="/admin/rooms" />);
     for (const nav of screen.getAllByTestId("admin-crumb")) {
-      expect(nav).toHaveClass("pointer-coarse:-my-3.5");
+      // glisse last pass: no further than the top bar above and the select below, which took 8 of the 44 px
+      expect(nav).toHaveClass("pointer-coarse:-mt-3", "pointer-coarse:-mb-2");
       for (const a of nav.querySelectorAll("a")) expect(a).toHaveClass("pointer-coarse:min-h-11");
     }
   });

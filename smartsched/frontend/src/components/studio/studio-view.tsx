@@ -343,14 +343,15 @@ function StudioShell({ onKind, onTerm, keepFocusRef }: { onKind: (k: StudioKind)
         <ConflictBanner />
       </div>
 
-      {/* < md: segmented progress + "2/5 · Classes" */}
+      {/* < md: segmented progress + "2/5 · Classes", which is the step's visible title there: the heading below said it a
+          second time (glisse last pass, 2026-12), so on a phone it stays for screen readers only */}
       <div className="mb-3 md:hidden" data-testid="mobile-progress">
         <div className="grid grid-cols-5 gap-1" aria-hidden>
           {STUDIO_STEPS.map((s, i) => (
             <span key={s} className={cn("h-1.5 rounded-full", i <= index ? "bg-tint" : "bg-fill-2")} />
           ))}
         </div>
-        <p className="mt-1.5 text-sm font-medium">
+        <p className="mt-2 type-title-3 text-label-1" aria-hidden>
           {t("studio.nav.stepOf", { n: index + 1, total: STUDIO_STEPS.length })} · {t(STEP_KEY[step])}
         </p>
       </div>
@@ -415,7 +416,7 @@ function StudioShell({ onKind, onTerm, keepFocusRef }: { onKind: (k: StudioKind)
 
         <section aria-labelledby="studio-step-title" className="min-w-0">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 id="studio-step-title" className="mr-auto type-title-2 text-label-1">
+            <h2 id="studio-step-title" className="mr-auto type-title-2 text-label-1 max-md:sr-only">
               {index + 1} · {t(STEP_KEY[step])}
             </h2>
             <div className="flex flex-wrap items-center gap-2 xl:hidden">
