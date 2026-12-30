@@ -17,7 +17,9 @@ def _row(rid: int, *, exam: bool = False, **kw: Any) -> Assignment:
 
 
 def _change(a: Assignment, b: Assignment) -> dict[str, Any]:
-    (moved,) = _classify([1], {1: "X 101"}, {1: [a]}, {1: [b]}, {})["moved"]
+    # another class held all term in both plans: both speak about every week (weeks only one plan has are not compared)
+    term = _row(9, weeks=list(range(1, 15)), meeting_request_id=2)
+    (moved,) = _classify([1, 2], {1: "X 101", 2: "X 102"}, {1: [a], 2: [term]}, {1: [b], 2: [term]}, {})["moved"]
     return moved
 
 

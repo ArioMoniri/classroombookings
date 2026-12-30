@@ -123,7 +123,7 @@ async def test_the_plan_and_the_feeds_of_the_term_do_not_change(engine, parsed_g
             assert run is not None and again is not None and board is not None
             inp, members = await build_solver_input(s, run)
             resolve, _ = await build_solver_input(s, again)
-            assert resolve.previous
+            assert any(len(p.weeks) == 14 for p in resolve.previous)  # the board's class goes on in weeks 3-14
             stats = {k: v for k, v in run.stats.items() if k != "timing"}
             await store_check(s, board)
             scores = (board.hard_score, board.soft_score, board.stats["planner_check"])
