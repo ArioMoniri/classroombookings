@@ -13,8 +13,10 @@ from collections import Counter
 from datetime import date, timedelta
 
 from app.core import db as dbmod
-from app.models import Assignment, AuditEvent, Booking, InAppNotification, NotificationOutbox, ScheduleRun
+from app.models import Assignment, AuditEvent, Booking, InAppNotification, NotificationOutbox, ScheduleRun, Term
 from app.models.conflicts import BookingConflict
+from app.services import bookings as bsvc
+from app.services.bookings_calendar import term_info
 from sqlalchemy import func, select, update
 
 from tests.crbs_env import env  # noqa: F401
@@ -265,3 +267,18 @@ async def test_auto_suggestions_and_admin_override(env):  # noqa: F811
     # re-scan finds nothing new
     r = await env.client.post(f"{C}/{env.run_id}/detect", headers=env.planner)
     assert r.status_code == 200 and r.json()["new"] == 0
+
+
+async def test_the_timetable_of_a_batch_is_what_one_read_per_day_gives(env):  # noqa: F811
+    """``apply`` reads the timetable of its rooms once for all its dates instead of once per booking."""
+    async with dbmod.get_session_factory()() as s:
+        term = await s.get(Term, env.term_id)
+        info = await term_info(s, term)
+        first, last = info.start - timedelta(days=9), info.start + timedelta(days=16)
+        together = await bsvc.timetable_occupancy(s, None, first, last, day_by_day=True)
+        single = {}
+        for n in range((last - first).days + 1):
+            d = first + timedelta(days=n)
+            single |= await bsvc.timetable_occupancy(s, None, d, d)
+    assert {k: v for k, v in together.items() if v} == {k: v for k, v in single.items() if v}
+    assert len(single) > 20

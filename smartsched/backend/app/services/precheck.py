@@ -21,6 +21,7 @@ computed on: after any other edit of the classes, rooms, rules or holidays it do
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import re
 import time
@@ -803,15 +804,19 @@ async def run_precheck(session: AsyncSession, draft: StudioDraft) -> dict[str, A
         din, {r.id: r for r in inp.rooms}, instructors, display, {r.id: r.display_name for r in all_rooms}, names
     )
     items: list[dict[str, Any]] = []
-    if inp.events:
+
+    def check() -> list[Any]:
         if has_windows(inp):  # exams with a date window: checked on the calendar they may use
             cal_inp, cal = to_calendar(inp)
-            found = [diagnosis_back(cal, d) for d in static_check(prepare(cal_inp))]
-        else:
-            found = static_check(prepare(inp))
-        items = [_from_diagnosis(ctx, d) for d in found]
+            return [diagnosis_back(cal, d) for d in static_check(prepare(cal_inp))]
+        found: list[Any] = static_check(prepare(inp))
+        return found
+
+    if inp.events:
+        # every time and room option of the term's events: not on the event loop
+        items = [_from_diagnosis(ctx, d) for d in await asyncio.to_thread(check)]
     rows = {r.id: r for r in await st.term_rules(session, draft.term_id)}
-    items += _rule_items(ctx, rows)
+    items += await asyncio.to_thread(_rule_items, ctx, rows)
     items += _utilisation(ctx)
     order = {"error": 0, "warning": 1, "info": 2}
     items.sort(key=lambda it: (order.get(it["severity"], 3), it["group"], it["event_ids"][:1]))

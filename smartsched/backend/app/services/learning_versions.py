@@ -223,6 +223,11 @@ async def record_version(
             select(func.count()).where(LearnedObservation.reset_id.is_(None), LearnedObservation.term_id == term_id)
         )
     ).scalar_one()
+
+    def compare() -> tuple[str, dict[str, Any]]:
+        return checksum(rows), diff(old, rows)
+
+    digest, changes = await asyncio.to_thread(compare)  # some 10 000 priors as JSON
     v = LearningVersion(
         term_id=term_id,
         number=(prev.number + 1) if prev is not None else 1,
@@ -231,8 +236,8 @@ async def record_version(
         observations=int(n_obs or 0),
         priors=len(rows),
         suggestible=sum(1 for r in rows if r.get("suggestible")),
-        checksum=checksum(rows),
-        diff=diff(old, rows),
+        checksum=digest,
+        diff=changes,
         restored_from=restored_from,
         created_at=utcnow(),
     )

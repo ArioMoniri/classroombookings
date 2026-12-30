@@ -1219,6 +1219,22 @@ _NON_PERSON_ORG = (
     "derslek", "fakülte", "fakültesi", "yüksekokul", "yüksekokulu", "enstitü", "enstitüsü", "rektörlük",
     "dekanlık", "müdürlüğü", "koordinatörlüğü", "danışmanları", "merkezi", "birimi", "department", "faculty",
 )  # fmt: skip
+
+
+def _any_phrase(phrases: Iterable[str]) -> re.Pattern[str]:
+    """One pattern for "any of these phrases as whole words" (:func:`has_phrase` of each, on a folded text)."""
+    return re.compile(rf"(?<!\w)(?:{'|'.join(re.escape(tr_fold(p)) for p in phrases)})(?!\w)")
+
+
+#: compiled once: a term's name check runs these 56 phrases over every instructor
+_NON_PERSON = tuple(
+    (reason, _any_phrase(phrases))
+    for reason, phrases in (
+        ("mode", _NON_PERSON_MODE),
+        ("placeholder", _NON_PERSON_PLACEHOLDER),
+        ("department", _NON_PERSON_ORG),
+    )
+)
 #: words of a sentence (a section note pasted into the column), never of a name
 _SENTENCE_WORDS = frozenset(
     tr_fold(w) for w in ("ve", "ile", "için", "lütfen", "bu", "ders", "dersi", "tüm", "olarak", "the", "and", "for")
@@ -1235,12 +1251,9 @@ def non_person_reason(value: Any) -> str | None:
     if not text:
         return None
     folded = tr_fold(text)
-    if any(has_phrase(folded, tr_fold(p)) for p in _NON_PERSON_MODE):
-        return "mode"
-    if any(has_phrase(folded, tr_fold(p)) for p in _NON_PERSON_PLACEHOLDER):
-        return "placeholder"
-    if any(has_phrase(folded, tr_fold(p)) for p in _NON_PERSON_ORG):
-        return "department"
+    for reason, phrases in _NON_PERSON:
+        if phrases.search(folded):
+            return reason
     titles, words = _title_and_rest(text)
     if (
         words

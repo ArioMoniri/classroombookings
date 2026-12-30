@@ -41,6 +41,7 @@ dated up to it is not learned again for the reset's scope, even after the purge 
 
 from __future__ import annotations
 
+import asyncio
 import itertools
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
@@ -321,15 +322,25 @@ async def _load(session: AsyncSession) -> _Ctx:
         ctx.rooms[room.id] = room
         if room.building_id in codes:
             ctx.building[room.id] = n.tr_upper(codes[room.building_id]).strip()
-    for ins in (await session.execute(select(Instructor))).scalars():
-        if ins.user_id is not None:
-            ctx.instructor_user[ins.id] = ins.user_id
-            ctx.user_instructor[ins.user_id] = ins.id
+    not_person: set[int] = set()  # "Yabancı Diller", "Yüz yüze" ...
+    for iid, uid, name in (
+        await session.execute(select(Instructor.id, Instructor.user_id, Instructor.full_name).order_by(Instructor.id))
+    ).all():
+        if uid is not None:
+            ctx.instructor_user[iid] = uid
+            ctx.user_instructor[uid] = iid
+        if n.non_person_reason(name) is not None:
+            not_person.add(iid)
     people: dict[int, list[int]] = defaultdict(list)
-    names = {i.id: i.full_name for i in (await session.execute(select(Instructor))).scalars()}
-    for si in (await session.execute(select(SectionInstructor).where(SectionInstructor.role == "PRIMARY"))).scalars():
-        if n.non_person_reason(names.get(si.instructor_id)) is None:  # "Yabancı Diller", "Yüz yüze" ...
-            people[si.section_id].append(si.instructor_id)
+    for sid, iid in (
+        await session.execute(
+            select(SectionInstructor.section_id, SectionInstructor.instructor_id).where(
+                SectionInstructor.role == "PRIMARY"
+            )
+        )
+    ).all():
+        if iid not in not_person:
+            people[sid].append(iid)
     q = (
         select(MeetingRequest, Section, Course.display_code)
         .join(Section, Section.id == MeetingRequest.section_id)
@@ -707,7 +718,12 @@ async def extract(session: AsyncSession) -> Report:
     """Run every extractor and insert the observations not stored yet. Idempotent: a re-run adds 0 rows."""
     rep = Report()
     ctx = await _load(session)
-    candidates: list[Obs] = [*_definitive(ctx, rep), *_requests(ctx, rep), *_exam_rooms(ctx, rep)]
+
+    def from_lists() -> list[Obs]:
+        return [*_definitive(ctx, rep), *_requests(ctx, rep), *_exam_rooms(ctx, rep)]
+
+    # every request of every term, twice over: not on the event loop
+    candidates = await asyncio.to_thread(from_lists)
     candidates += await _corrections(session, ctx, rep)
     audited, covered = await _planning_audit(session, ctx, rep)
     candidates += await _assignments(session, ctx, rep, skip_moves=covered)

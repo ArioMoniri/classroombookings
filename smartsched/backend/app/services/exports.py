@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 from datetime import UTC, date, datetime, timedelta
@@ -11,16 +12,18 @@ from fastapi import HTTPException
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.cell_range import CellRange, MultiCellRange
+from openpyxl.worksheet.worksheet import Worksheet
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.export_safety import ics_text, neutralize_workbook, safe_writer
+from app.core.export_safety import ics_text, safe_writer, workbook_bytes
 from app.importers.normalize import PERIODS
 from app.importers.weekly_grid import LEGEND_SHEET, UNPLACED_SHEET
 from app.models import Assignment, Room, ScheduleRun, Term, Week
 from app.services.bookings_i18n import MONTHS
 from app.services.calendar import date_for, day_label, period_times
-from app.services.grid import assignment_labels, build_grid
+from app.services.grid import assignment_labels, build_grid, grid_source
 
 
 async def _rows(session: AsyncSession, run: ScheduleRun) -> list[dict[str, Any]]:
@@ -372,6 +375,81 @@ async def _term_weeks(session: AsyncSession, term_id: int) -> list[Week]:
     return list((await session.execute(select(Week).where(Week.term_id == term_id))).scalars())
 
 
+class _Merges:
+    """Merged ranges of one sheet that are known not to overlap. openpyxl compares every new range with all the
+    earlier ones (800 per week sheet: a third of the export's time), so each is merged on an empty list."""
+
+    def __init__(self, ws: Worksheet) -> None:
+        self.ws = ws
+        self.done: list[CellRange] = []
+
+    def add(self, row: int, col: int, end_row: int, end_col: int) -> None:
+        self.ws.merge_cells(start_row=row, start_column=col, end_row=end_row, end_column=end_col)
+        self.done += self.ws.merged_cells.ranges
+        self.ws.merged_cells = MultiCellRange()
+
+    def close(self) -> None:
+        self.ws.merged_cells = MultiCellRange(self.done)
+
+
+def _week_sheet(
+    wb: Workbook, run: ScheduleRun, term: Term, wk: int, grid: dict[str, Any], used_fills: set[str]
+) -> None:
+    """One week of the board; the fills it uses are added to ``used_fills`` (the legend names them)."""
+    bold = Font(bold=True)
+    center = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    ws = wb.create_sheet(title=week_sheet_name(date_for(term, wk, 1), wk))
+    merges = _Merges(ws)
+    ws.cell(1, 1, term.code).font = bold
+    col = 2
+    rooms_per_day = len(grid["days"][0]["rooms"]) if grid["days"] else 0
+    for day in grid["days"]:
+        if rooms_per_day == 0:
+            break
+        label = f"{day['date']} {day['label']}" if day["date"] else day["label"]
+        ws.cell(1, col, label).font = bold
+        ws.cell(1, col).alignment = center
+        if rooms_per_day > 1:
+            merges.add(1, col, 1, col + rooms_per_day - 1)
+        for i, room in enumerate(day["rooms"]):
+            c = col + i
+            cap = room["exam_capacity"] if run.kind == "EXAM" and room["exam_capacity"] else room["capacity"]
+            tags = "\n" + " ".join(room["tags"]) if room["tags"] else ""
+            ws.cell(2, c, f"{room['display_name']}\n({cap}){tags}").alignment = center
+            ws.cell(2, c).font = bold
+            ws.column_dimensions[get_column_letter(c)].width = 11
+            cells = room["cells"]
+            p = 0
+            while p < len(cells):
+                cell = cells[p]
+                if cell is None or not cell["head"]:
+                    p += 1
+                    continue
+                r0 = 3 + cell["start_period"] - 1
+                r1 = 3 + cell["end_period"] - 1
+                xc = ws.cell(r0, c, cell["label"])
+                xc.alignment = center
+                fill = None
+                if cell["kind"] == "block":
+                    fill = _FILLS["block"]
+                elif cell.get("locked"):
+                    fill = _FILLS["locked"]
+                for t in cell.get("tags") or []:
+                    fill = _FILLS.get(str(t), fill)
+                if fill:
+                    xc.fill = PatternFill("solid", fgColor=fill)
+                    used_fills.add(fill)
+                if r1 > r0:
+                    merges.add(r0, c, r1, c)
+                p = cell["end_period"]  # the next lesson of the room starts below: no two ranges overlap
+        col += rooms_per_day
+    merges.close()
+    for i, per in enumerate(PERIODS):
+        ws.cell(3 + i, 1, f"{per.start:%H:%M}-{per.end:%H:%M}").font = bold
+    ws.column_dimensions["A"].width = 13
+    ws.freeze_panes = "B3"
+
+
 async def export_xlsx(session: AsyncSession, run: ScheduleRun, weeks: list[int] | None = None) -> bytes:
     """One sheet per week laid out like the planner's board: day labels merged over the rooms, room
     headers with capacity, 18 time-slot rows, vertically merged multi-period lessons. A legend sheet and the
@@ -398,62 +476,12 @@ async def export_xlsx(session: AsyncSession, run: ScheduleRun, weeks: list[int] 
         weeks = found or [1]
     wb = Workbook()
     wb.remove(wb.active)
-    bold = Font(bold=True)
-    center = Alignment(horizontal="center", vertical="center", wrap_text=True)
     used_fills: set[str] = set()
+    source = await grid_source(session, run, every_week=len(weeks) > 1)
     for wk in weeks:
-        grid = await build_grid(session, run, wk)
-        ws = wb.create_sheet(title=week_sheet_name(date_for(term, wk, 1), wk))
-        ws.cell(1, 1, term.code).font = bold
-        col = 2
-        rooms_per_day = len(grid["days"][0]["rooms"]) if grid["days"] else 0
-        for day in grid["days"]:
-            if rooms_per_day == 0:
-                break
-            label = f"{day['date']} {day['label']}" if day["date"] else day["label"]
-            ws.cell(1, col, label).font = bold
-            ws.cell(1, col).alignment = center
-            if rooms_per_day > 1:
-                ws.merge_cells(start_row=1, start_column=col, end_row=1, end_column=col + rooms_per_day - 1)
-            for i, room in enumerate(day["rooms"]):
-                c = col + i
-                cap = room["exam_capacity"] if run.kind == "EXAM" and room["exam_capacity"] else room["capacity"]
-                tags = "\n" + " ".join(room["tags"]) if room["tags"] else ""
-                ws.cell(2, c, f"{room['display_name']}\n({cap}){tags}").alignment = center
-                ws.cell(2, c).font = bold
-                ws.column_dimensions[get_column_letter(c)].width = 11
-                cells = room["cells"]
-                p = 0
-                while p < len(cells):
-                    cell = cells[p]
-                    if cell is None or not cell["head"]:
-                        p += 1
-                        continue
-                    r0 = 3 + cell["start_period"] - 1
-                    r1 = 3 + cell["end_period"] - 1
-                    xc = ws.cell(r0, c, cell["label"])
-                    xc.alignment = center
-                    fill = None
-                    if cell["kind"] == "block":
-                        fill = _FILLS["block"]
-                    elif cell.get("locked"):
-                        fill = _FILLS["locked"]
-                    for t in cell.get("tags") or []:
-                        fill = _FILLS.get(str(t), fill)
-                    if fill:
-                        xc.fill = PatternFill("solid", fgColor=fill)
-                        used_fills.add(fill)
-                    if r1 > r0:
-                        ws.merge_cells(start_row=r0, start_column=c, end_row=r1, end_column=c)
-                    p = cell["end_period"]
-            col += rooms_per_day
-        for i, per in enumerate(PERIODS):
-            ws.cell(3 + i, 1, f"{per.start:%H:%M}-{per.end:%H:%M}").font = bold
-        ws.column_dimensions["A"].width = 13
-        ws.freeze_panes = "B3"
+        grid = await build_grid(session, run, wk, source=source)
+        # a term is 14 sheets of about 3000 styled cells: written and saved off the event loop
+        await asyncio.to_thread(_week_sheet, wb, run, term, wk, grid, used_fills)
     _legend_sheet(wb, run, term, used_fills)
     await _unplaced_sheet(wb, session, run, asked)
-    buf = io.BytesIO()
-    neutralize_workbook(wb)  # review M8: formula-like text becomes plain text
-    wb.save(buf)
-    return buf.getvalue()
+    return await asyncio.to_thread(workbook_bytes, wb)

@@ -29,6 +29,7 @@ A plan belongs to its run: once another run of the same term and kind is publish
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import logging
 from collections import defaultdict
@@ -47,7 +48,7 @@ from app.models.conflicts import IGNORED, OPEN, RESOLVED, BookingConflict
 from app.services import audit
 from app.services import bookings as bsvc
 from app.services import notify_dispatch as nd
-from app.services.bookings_calendar import CalendarError, date_infos, term_info
+from app.services.bookings_calendar import CalendarError, applied_schedule, date_infos, term_info
 from app.services.bookings_perms import Access
 from app.services.events import DomainEvent, publish_event, subscribe
 
@@ -718,6 +719,61 @@ def _same(res: dict[str, Any] | None, item: dict[str, Any]) -> bool:
     return bool(res) and all(res.get(k) == item.get(k) for k in ("action", "option_id", "scope"))  # type: ignore[union-attr]
 
 
+class _Batch:
+    """What a batch of decisions reads again and again, read once: its conflicts, bookings, their owners and rooms
+    (kept alive here, so ``session.get`` finds them), the terms, and the timetable of the rooms it moves to."""
+
+    def __init__(self) -> None:
+        self._kept: list[Any] = []
+        self._terms: dict[int, Any] = {}
+        self._rooms: set[int] = set()
+        self._first: date | None = None
+        self._last: date | None = None
+        self._timetable: bsvc.Occ | None = None
+
+    async def load(self, session: AsyncSession, items: list[dict[str, Any]]) -> None:
+        ids = {int(i["conflict_id"]) for i in items if i.get("conflict_id") is not None}
+        conflicts = list((await session.execute(select(BookingConflict).where(BookingConflict.id.in_(ids)))).scalars())
+        wanted = {c.booking_id for c in conflicts}
+        bookings = list((await session.execute(select(Booking).where(Booking.id.in_(wanted)))).scalars())
+        dates = {b.date for b in bookings}
+        self._rooms = {b.room_id for b in bookings}
+        for i in items:
+            kind, _, val = str(i.get("option_id") or "").partition(":")
+            with contextlib.suppress(ValueError):  # an invalid option is reported by the caller
+                if kind == "room":
+                    self._rooms.add(int(val))
+                elif kind == "day":
+                    dates.add(date.fromisoformat(val))
+        if dates:
+            self._first, self._last = min(dates), max(dates)
+        owners = {u for b in bookings for u in (b.user_id, b.created_by) if u}
+        rooms = (await session.execute(select(Room).where(Room.id.in_(self._rooms)))).scalars()
+        users = (await session.execute(select(User).where(User.id.in_(owners)))).scalars()
+        self._kept = [*conflicts, *bookings, *rooms, *users]
+
+    async def term(self, session: AsyncSession, term_id: int) -> Any:
+        if term_id not in self._terms:
+            term = await session.get(Term, term_id)
+            self._terms[term_id] = await term_info(session, term) if term else None
+        return self._terms[term_id]
+
+    async def keep(self, session: AsyncSession, info: Any, room: Room) -> None:
+        """The room's booking schedule with its periods stays loaded for the next decision."""
+        self._kept.append(await applied_schedule(session, info, room))
+
+    async def taken(self, session: AsyncSession, room_id: int, d: date, s: int, e: int, exclude: set[int]) -> bool:
+        """:func:`bookings.find_conflict` with the timetable read once for the whole batch."""
+        first, last = self._first, self._last
+        if first is None or last is None or room_id not in self._rooms or not first <= d <= last:
+            return await bsvc.find_conflict(session, room_id, d, s, e, exclude=exclude) is not None
+        if self._timetable is None:
+            self._timetable = await bsvc.timetable_occupancy(session, self._rooms, first, last, day_by_day=True)
+        booked = await bsvc.booking_occupancy(session, {room_id}, d, d, exclude)
+        held = [*booked.get((room_id, d), []), *self._timetable.get((room_id, d), [])]
+        return any(h.overlaps(s, e) for h in held)
+
+
 async def apply(
     session: AsyncSession,
     access: Access,
@@ -736,6 +792,8 @@ async def apply(
     planned: list[dict[str, Any]] = []
     claimed: set[tuple[int, date, int]] = set()
     touched: set[int] = set()
+    batch = _Batch()
+    await batch.load(session, items)
     for item in items:
         cid = item.get("conflict_id")
         action = item.get("action")
@@ -791,8 +849,7 @@ async def apply(
             if f"move_{kind}" != action or not val:
                 problems.append(_problem(c.id, "option", "seçenek işlemle uyuşmuyor", "option does not fit action"))
                 continue
-            bterm = await session.get(Term, b.term_id)
-            info = await term_info(session, bterm) if bterm else None
+            info = await batch.term(session, b.term_id)
             bad = False
             for t in targets:
                 new_room_id, new_date, s, e = t.room_id, t.date, t.start_period, t.end_period
@@ -816,6 +873,8 @@ async def apply(
                     bad = True
                     problems.append(_problem(c.id, "room", "derslik rezerve edilemez", "room cannot be booked"))
                     break
+                if info:
+                    await batch.keep(session, info, room)
                 pid = await _span_period(session, info, room, new_date, s, e) if info else None
                 if pid is None:
                     bad = True
@@ -828,9 +887,8 @@ async def apply(
                         )
                     )
                     break
-                held = await bsvc.find_conflict(session, room.id, new_date, s, e, exclude={x.id for x in targets})
-                taken = any((room.id, new_date, p) in claimed for p in range(s, e + 1))
-                if held is not None or taken:
+                held = await batch.taken(session, room.id, new_date, s, e, {x.id for x in targets})
+                if held or any((room.id, new_date, p) in claimed for p in range(s, e + 1)):
                     bad = True
                     problems.append(
                         _problem(

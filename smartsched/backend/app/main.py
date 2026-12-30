@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import logging
 import os
 from collections.abc import AsyncIterator
@@ -102,6 +103,18 @@ async def init_database(url: str, environment: str) -> str:
     return "legacy"
 
 
+def relax_gc() -> None:
+    """Fewer passes of the cyclic garbage collector over objects that are not garbage.
+
+    One read of a term's classes builds tens of thousands of ORM rows. With Python's default (a pass every 700 new
+    objects) the collector walked all of them, and every imported module, again and again: half of the CPU time of the
+    matchings page and pauses of 0.2 to 0.4 s in which no request moved. The modules are set aside once here (they are
+    never garbage) and a pass comes every 10 000 objects; reference counting still frees everything else at once."""
+    gc.collect()
+    gc.freeze()
+    gc.set_threshold(10_000, 10, 10)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
@@ -152,6 +165,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
         kvkk.start_purge_job()  # A4: daily KVKK retention (enabled policies only; every policy ships disabled)
         period_grid.start_refresh_job()  # RF-09: a grid changed through another worker reaches this one
+    relax_gc()
     log.info("SmartSched backend ready (%s, %s)", settings.environment, settings.database_url.split("@")[-1])
     yield
     await approvals_sweeper.stop()

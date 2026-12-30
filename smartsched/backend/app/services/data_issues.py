@@ -16,7 +16,6 @@ listed on its own.
 from __future__ import annotations
 
 import asyncio
-import io
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -30,7 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.export_safety import neutralize_workbook
+from app.core.export_safety import workbook_bytes
 from app.models import (
     Assignment,
     ExamRequest,
@@ -2580,10 +2579,7 @@ def to_xlsx(report: dict[str, Any]) -> bytes:
         widths = [6, 10, 60, 60, 50] + [10, 12, 8, 30, 30, 8, 10, 22, 12, 10, 12, 10, 22, 30, 12, 10]
         for i, w in enumerate(widths[: len(headers)], start=1):
             ws.column_dimensions[get_column_letter(i)].width = w
-    buf = io.BytesIO()
-    neutralize_workbook(wb)  # review M8
-    wb.save(buf)
-    return buf.getvalue()
+    return workbook_bytes(wb)  # review M8
 
 
 __all__ = ["GROUPS", "build_data_issues", "classify", "data_issues_report", "message_tr", "to_xlsx", "unplaced_rows"]

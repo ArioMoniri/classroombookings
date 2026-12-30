@@ -4,6 +4,7 @@ with Turkish / English columns.  See ``app/services/data_issues.py``."""
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Response
@@ -32,7 +33,7 @@ async def run_data_issues(
     report = await data_issues_report(db, run.id)
     if format == "xlsx":
         return Response(
-            to_xlsx(report),
+            await asyncio.to_thread(to_xlsx, report),
             media_type=XLSX,
             headers={"Content-Disposition": f'attachment; filename="smartsched-run{run.id}-data-issues.xlsx"'},
         )

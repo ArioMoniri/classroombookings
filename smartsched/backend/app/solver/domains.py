@@ -341,12 +341,20 @@ def build_domains(inp: SolverInput, soft_structural: Iterable[str] = ()) -> Doma
         blocks_by_room=blocks_by_room,
         soft=soft,
     )
+    # the events a block can touch: those that may use its room and have a time on its day (or no time at all)
+    touched: dict[tuple[int, int | None], list[EventDomain]] = defaultdict(list)
+    for dom in by_event.values():
+        days: set[int | None] = {t.day for t in dom.times} or {None}
+        for room_id in dom.rooms:
+            for day in days:
+                touched[(room_id, day)].append(dom)
     for room_id, blocks in list(blocks_by_room.items()):
         if room_id not in rooms_by_id:
             continue
         for block in blocks:
-            for dom in by_event.values():
-                _prune_block(dom, block, inp)
+            for day in (block.day, None):
+                for dom in touched.get((room_id, day), ()):
+                    _prune_block(dom, block, inp)
     return doms
 
 
