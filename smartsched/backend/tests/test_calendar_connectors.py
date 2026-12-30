@@ -193,7 +193,7 @@ async def test_google_choose_calendar_moves_events_and_duplicate_ids_are_idempot
     other = (await env.book(teacher, "A101", TUE, "P1")).json()
     fake.events[(cals[1]["id"], f"smartsched{conn.id}p{other['id']}")] = {"summary": "eski"}
     await worker.wait_idle()
-    assert fake.events[(cals[1]["id"], f"smartsched{conn.id}p{other['id']}")]["summary"] == "A 101 – P1"
+    assert fake.events[(cals[1]["id"], f"smartsched{conn.id}p{other['id']}")]["summary"] == "A 101 – 1. ders"
 
 
 async def test_microsoft_refreshes_tokens_retries_with_backoff_and_needs_reauth(env, monkeypatch):  # noqa: F811
