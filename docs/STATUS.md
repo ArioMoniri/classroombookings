@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `6163721` (committed 2026-12-30 08:55 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `a707aa9` (committed 2026-12-30 09:38 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -186,7 +186,7 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 
 <!-- AUTO:agents check=no -->
 
-681 agents in [`docs/agents/registry.json`](agents/registry.json): running 11 · finished 652 · stopped 11 · superseded 7.
+682 agents in [`docs/agents/registry.json`](agents/registry.json): running 11 · finished 653 · stopped 11 · superseded 7.
 
 | Running ledger | Agent type | Started (UTC) |
 |---|---|---|
@@ -267,7 +267,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 
 <!-- AUTO:roadmap -->
 
-[`docs/ROADMAP.md`](ROADMAP.md): **779 ticked · 112 open** checkboxes in 105 sections (55 with open items).
+[`docs/ROADMAP.md`](ROADMAP.md): **788 ticked · 105 open** checkboxes in 105 sections (54 with open items).
 
 <details><summary>Per section</summary>
 
@@ -331,7 +331,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Shell / admin sweep finished (2026-10-16); dedicated UI agents launched | 4 | 1 |
 | Phase 19 backend gaps finished (2026-10-16); Phase 19 UI follow-up launched | 1 | 2 |
 | Design-system overhaul finished (2026-10-16) | 3 | 3 |
-| Importer and comparison follow-ups finished (2026-10-16) | 2 | 3 |
+| Importer and comparison follow-ups finished (2026-10-16) | 4 | 3 |
 | Phase 19 UI follow-up finished (2026-10-16) | 4 | 0 |
 | Identity frontend finished (2026-10-16) | 5 | 2 |
 | README media finished (2026-10-16) | 4 | 1 |
@@ -364,9 +364,9 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Wave 3b — W3-HUB (2026-10-17) | 6 | 0 |
 | Calendar export & sync for academicians (owner request 2026-10-17) | 12 | 1 |
 | Wave 3b — W3-IDP identity providers (2026-10-17) | 6 | 0 |
-| Welcome guide per role (owner request 2026-10-17) | 8 | 3 |
-| Adaptive scheduling, seasons and predictions (owner request 2026-10-17) | 18 | 3 |
-| Voice for AI features (owner request 2026-10-17) | 7 | 6 |
+| Welcome guide per role (owner request 2026-10-17) | 10 | 1 |
+| Adaptive scheduling, seasons and predictions (owner request 2026-10-17) | 21 | 0 |
+| Voice for AI features (owner request 2026-10-17) | 9 | 4 |
 | Charts & telemetry views (owner request 2026-10-17) | 12 | 0 |
 | Real-not-fake & admin editability (owner request 2026-10-17; audit… | 19 | 0 |
 | AI helper: backend, governance, local models (owner request 2026-10-17) | 17 | 3 |
