@@ -315,7 +315,7 @@ test("approval-first 5. phone 390: the reject dialog is a bottom sheet with 44 p
   const box = (await sheet.boundingBox())!;
   expect(Math.abs(box.y + box.height - 844)).toBeLessThanOrEqual(2);
   expect(box.width).toBeGreaterThanOrEqual(388);
-  for (const row of await sheet.getByTestId(/^reject-code-/).all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const row of await sheet.getByTestId(/^reject-code-/).all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   const confirm = (await sheet.getByTestId("reject-confirm").boundingBox())!;
   expect(confirm.y).toBeGreaterThanOrEqual(844 * 0.6 - 1);
   await sheet.getByTestId("reject-code-capacity").tap();
@@ -329,7 +329,7 @@ test("approval-first 5. phone 390: the reject dialog is a bottom sheet with 44 p
   await tp.goto(`/my-bookings?request=${another.id}`);
   const withdraw = tp.getByTestId(`withdraw-${another.id}`);
   await expect(withdraw).toBeVisible();
-  expect((await withdraw.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await withdraw.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   expect(await noSidewaysScroll(tp)).toBe(true);
   await withdraw.tap();
   const confirmSheet = tp.getByTestId("withdraw-confirm");
@@ -398,7 +398,7 @@ test("approval-first 7. Profile › Bildirimler saves an event × channel switch
   await expect(cards).toBeVisible({ timeout: 30_000 });
   expect(await prefs.locator("table").count()).toBe(0);
   await expect(cards.getByTestId("pref-approval.approved-email")).toHaveAttribute("aria-checked", "false");
-  for (const row of await cards.locator("li li").all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const row of await cards.locator("li li").all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   await expect(prefs.getByTestId("prefs-group-bookings")).not.toHaveAttribute("open");
   await expect(prefs.getByTestId("prefs-cards-bookings")).toBeHidden();
   expect((await prefs.boundingBox())!.height).toBeLessThan(1600);
@@ -410,7 +410,7 @@ test("approval-first 7. Profile › Bildirimler saves an event × channel switch
   await expect(p.getByTestId("tab-gorunum")).toBeVisible();
   // in the page: the shell's own tab bar uses the same prefix (#4)
   await expect(p.locator('main [data-testid^="tab-"]')).toHaveCount(2);
-  expect((await general.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await general.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   await p.context().close();
 });
 

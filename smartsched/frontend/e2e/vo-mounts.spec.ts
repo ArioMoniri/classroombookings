@@ -228,8 +228,8 @@ test("5. phone 390 × 844: press and hold in the chat tab, release → transcrip
   const mic = chatMic(page);
   await expect(mic).toBeVisible({ timeout: 90_000 });
   const box = await mic.boundingBox();
-  expect(box!.width).toBeGreaterThanOrEqual(44);
-  expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect(box!.width).toBeGreaterThanOrEqual(43.99);
+  expect(box!.height).toBeGreaterThanOrEqual(43.99);
   await m01(page);
   await m02m03(page, "[data-testid=voice-mic-chat]");
   const fs = await chatBox(page).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));

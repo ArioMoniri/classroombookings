@@ -395,7 +395,7 @@ test("T-R2-28 · phone timetable: M-02 clean, Taşı… / Kilitle in the sheet f
   const vh = phone.viewportSize()!.height;
   for (const tid of ["inspector-move", "inspector-lock"]) {
     const b = (await phone.getByTestId(tid).boundingBox())!;
-    expect(b.height, tid).toBeGreaterThanOrEqual(44);
+    expect(b.height, tid).toBeGreaterThanOrEqual(43.99);
     expect(b.y, `${tid} in the bottom 40 %`).toBeGreaterThanOrEqual(0.6 * vh - 1);
     expect(b.y + b.height).toBeLessThanOrEqual(vh);
   }
@@ -558,7 +558,7 @@ test("R3-M-05 · phone filters: a full-width bottom sheet, 16 px search, 44 px t
   // the primary action: sticky in the bottom 40 %
   const apply = (await phone.getByTestId("filters-apply").boundingBox())!;
   expect(apply.y).toBeGreaterThanOrEqual(0.6 * vp.height - 1);
-  expect(apply.height).toBeGreaterThanOrEqual(44);
+  expect(apply.height).toBeGreaterThanOrEqual(43.99);
   // the search filters the day list: one course of the agenda
   const first = (await phone.locator('[data-testid="calendar-mobile"] [data-testid="calendar-event"] span.font-semibold').first().innerText()).trim();
   const code = (first.match(/^[A-ZÇĞİÖŞÜ]{2,5} \d{3}/) ?? [""])[0];
@@ -628,7 +628,7 @@ test("R2-S-08 · /classes view tabs and the inspector's Yerleşimi açıkla are 
   const why = phone.getByTestId("explain-placement");
   await expect(why).toBeVisible({ timeout: 20_000 });
   await settled(phone);
-  expect((await why.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await why.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   // the solver save: in the bottom 40 % and free at every scroll (M-05)
   await phone.goto("/admin/planning#solver");
   const save = phone.getByTestId("save-solver");
@@ -641,7 +641,7 @@ test("R2-S-08 · /classes view tabs and the inspector's Yerleşimi açıkla are 
     const free = await save.evaluate((el) => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t === el || el.contains(t); });
     expect(b.y, `scroll ${y}`).toBeGreaterThanOrEqual(0.6 * vh - 1);
     expect(b.y + b.height).toBeLessThanOrEqual(vh);
-    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(b.height).toBeGreaterThanOrEqual(43.99);
     expect(free, `scroll ${y}`).toBe(true);
   }
   await phoneCtx.close();

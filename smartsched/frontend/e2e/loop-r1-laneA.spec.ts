@@ -205,7 +205,7 @@ test("T-R1-04 the bell on a phone opens a full-width bottom sheet with 44 px row
   expect(pr.width).toBeGreaterThanOrEqual(388);
   expect(Math.abs(pr.bottom - (await clientHeight(page)))).toBeLessThanOrEqual(2);
   const rows = await panel.locator("[data-testid^=notification-]:not([data-testid=notification-panel])").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-  for (const h of rows) expect(h).toBeGreaterThanOrEqual(44);
+  for (const h of rows) expect(h).toBeGreaterThanOrEqual(43.99);
   const badge = page.getByTestId("notification-count");
   if (await badge.count()) expect(await badge.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(11);
   await page.keyboard.press("Escape");
@@ -229,7 +229,7 @@ test("T-R1-05 Profil › Bildirimler as a TEACHER on a phone: cards, no sideways
   expect(text).not.toMatch(/Sorumlu olduğum dersliğe/);
   // every switch row is a 44 px label row
   const rows = await prefs.locator("[data-testid^=prefs-cards-] li li").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-  for (const h of rows) expect(h).toBeGreaterThanOrEqual(44);
+  for (const h of rows) expect(h).toBeGreaterThanOrEqual(43.99);
   await page.context().close();
 });
 

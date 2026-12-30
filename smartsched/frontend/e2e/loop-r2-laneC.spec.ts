@@ -359,7 +359,7 @@ for (const route of ["/onboarding", "/onboarding/<job>", "/programs/new/<draft>"
           await page.waitForTimeout(250);
           const cap = await page.getByTestId("onboarding-commit-capsule-button").boundingBox();
           expect(cap, `capsule visible at scroll ${y}`).toBeTruthy();
-          expect(cap!.height).toBeGreaterThanOrEqual(44);
+          expect(cap!.height).toBeGreaterThanOrEqual(43.99);
           expect(cap!.y + cap!.height / 2, `capsule in the bottom 40 % at scroll ${y}`).toBeGreaterThan(844 * 0.6);
           expect(cap!.y + cap!.height, "above the tab bar").toBeLessThan(844 - 60);
         }

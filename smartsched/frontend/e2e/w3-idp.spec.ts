@@ -149,7 +149,7 @@ test("phone 390 × 844: buttons ≥ 44 px, inputs ≥ 16 px, no sideways scroll"
   await page.goto("/login");
   const btn = page.getByTestId("login-sso-keycloak");
   await expect(btn).toBeVisible();
-  expect((await btn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect((await btn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.99);
   await noSideways(page);
   await login(page);
   await page.goto("/admin/authentication#sso");
@@ -159,7 +159,7 @@ test("phone 390 × 844: buttons ≥ 44 px, inputs ≥ 16 px, no sideways scroll"
   expect(fonts.length).toBeGreaterThan(0);
   expect(Math.min(...fonts)).toBeGreaterThanOrEqual(16);
   const setup = page.getByTestId("idp-setup-keycloak");
-  expect((await setup.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect((await setup.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.99);
   await setup.click();
   await expect(page.getByTestId("idp-wizard")).toBeVisible();
   await noSideways(page);

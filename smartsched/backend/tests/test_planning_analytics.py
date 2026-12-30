@@ -104,9 +104,9 @@ async def test_compare_bahar_room_closed_scenario(bahar):
     for it in d["classes"]["moved"] + d["classes"]["only_in_b"]:
         if it["b"]["day"] == 3:
             assert closed not in it["b"]["room_ids"], it
+    for it in d["classes"]["moved"]:  # a class only one run placed has no kind of change (a slow machine finds one)
         assert it["change"] in ("time", "room", "time_room", "weeks", "split")
         assert it["change_text"]["tr"] and it["change_text"]["en"]
-    for it in d["classes"]["moved"]:
         assert (it["a"]["day"], it["a"]["start_period"], tuple(it["a"]["room_ids"])) != (
             it["b"]["day"],
             it["b"]["start_period"],
