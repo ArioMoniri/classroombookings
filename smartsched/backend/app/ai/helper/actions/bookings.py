@@ -209,7 +209,7 @@ async def room_day_schedule(ctx: Ctx, args: RoomDayArgs) -> s.CardBase:
             use_room_groups=org["use_room_groups"],
         )
     except CalendarError as exc:
-        raise ActionRefused(409, "calendar", str(exc), str(exc)) from exc
+        raise ActionRefused(409, "calendar", exc.message_tr or str(exc), exc.message_en or str(exc)) from exc
     periods = {p["id"]: p for p in grid["periods"]}
     rows = []
     for slot in grid["slots"]:

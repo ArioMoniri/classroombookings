@@ -80,10 +80,10 @@ export function spendAutoBudget(what: string): void {
   }
 }
 
-/** Another modal dialog, sheet or alert is open (the guide never auto-shows over one, spec §6.2). */
+/** Another modal dialog, sheet or alert is open, or the helper beside the page (the guide never auto-shows over one, spec §6.2). */
 export function otherDialogOpen(): boolean {
   if (typeof document === "undefined") return false;
-  return !!document.querySelector('[role="dialog"][aria-modal="true"]:not([data-welcome]), [role="alertdialog"]:not([data-welcome])');
+  return !!document.querySelector('[role="dialog"][aria-modal="true"]:not([data-welcome]), [role="alertdialog"]:not([data-welcome]), [data-helper-sheet]');
 }
 
 /** Focus the page's heading (focus never falls to <body> after an action). Retries while a route renders. */

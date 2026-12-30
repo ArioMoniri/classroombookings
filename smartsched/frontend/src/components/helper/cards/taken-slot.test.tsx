@@ -113,5 +113,9 @@ describe("a slot taken before the click (HB18-F03)", () => {
     const cardCall = await takenCard();
     fireEvent.click(screen.getByTestId("helper-card-other-time"));
     await waitFor(() => expect(cardCall).toHaveBeenCalledWith("find_free_rooms", { date: "2026-10-19" }));
+    // the lost proposal folds up, and does not say that it still waits
+    await waitFor(() => expect(screen.getAllByTestId("helper-card-confirm-create_booking")[0]!).toHaveAttribute("data-phase", "parked"));
+    expect(screen.getAllByTestId("helper-card-confirm-create_booking")[0]!).toHaveTextContent("Bu saat az önce doldu.");
+    expect(screen.getAllByTestId("helper-card-confirm-create_booking")[0]!).not.toHaveTextContent("bekliyor");
   });
 });

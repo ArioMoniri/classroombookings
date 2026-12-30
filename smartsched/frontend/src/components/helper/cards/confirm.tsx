@@ -47,7 +47,7 @@ export function ConfirmView({ card, entry }: { card: ConfirmCard; entry: CardEnt
     return (
       <p data-testid={testId} data-phase="parked" className="flex items-center gap-2 rounded-(--radius-md) bg-fill-3 px-4 py-2 type-callout text-label-2 edge-hairline">
         <Clock aria-hidden className="size-4 shrink-0" />
-        {t("helper.card.pending", { title })}
+        {entry.taken ? `${title} · ${t("helper.card.taken")}` : t("helper.card.pending", { title })}
         {timedOut ? ` · ${t("helper.card.stale")}` : null}
       </p>
     );

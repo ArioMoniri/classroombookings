@@ -116,6 +116,8 @@ describe("EmailSettingsPanel", () => {
 
   it("fills the Microsoft 365 preset, shows the console steps and saves only what changed, never the masked secret", async () => {
     mount();
+    // a choice draws its own light surface: the filled button's blue under dark text could not be read (2026-12-30)
+    for (const card of await screen.findAllByRole("radio")) expect(card.getAttribute("data-press")).toBe("none");
     fireEvent.click(await screen.findByTestId("mail-preset-microsoft365_oauth2"));
     expect(screen.getByTestId("mail-preset-microsoft365_oauth2").getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByTestId("mail-next"));

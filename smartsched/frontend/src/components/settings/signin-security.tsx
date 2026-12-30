@@ -29,6 +29,7 @@ import { MFA_ROLES, useMfaPolicy, useMfaStatus, useSaveMfaPolicy, type MfaPolicy
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
+import { useDirtyCapsule } from "@/components/settings/dirty-capsule";
 import { shortDate } from "@/components/profile/security/format";
 import "@/components/auth/auth.css";
 
@@ -92,6 +93,7 @@ function PolicyEditor({ saved, counts }: { saved: PolicyForm; counts: { required
   const ids = { mfa: useId(), help: useId(), roles: useId(), grace: useId(), pk: useId(), pkHelp: useId(), pwless: useId(), remember: useId(), adv: useId() };
   const diff = useMemo(() => policyDiff(saved, form), [saved, form]);
   const dirty = Object.keys(diff).length > 0;
+  const capsule = useDirtyCapsule(dirty);
   const required = form.mfa_policy === "required_for_roles";
   const set = <K extends keyof PolicyForm>(k: K, v: PolicyForm[K]) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -267,20 +269,21 @@ function PolicyEditor({ saved, counts }: { saved: PolicyForm; counts: { required
           {t("auth.policy.ssoNote")}
         </p>
 
-        {/* phones (MOBILE M-05): the save is a capsule above the tab bar; the card keeps room for it */}
-        <div className="flex items-center justify-end gap-3 max-sm:pointer-events-none max-sm:fixed max-sm:inset-x-0 max-sm:bottom-[calc(5.25rem+env(safe-area-inset-bottom))] max-sm:z-30 max-sm:px-4" data-testid="policy-save-row">
+        {/* phones (MOBILE M-05): with unsaved changes the save is a page-actions capsule named after the card; it was always
+            there, over the save of another changed card (F-RF2-1, 2026-12-30) */}
+        <div className="flex items-center justify-end gap-3" data-testid="policy-save-row">
           {dirty ? (
-            <span className="type-footnote text-label-2 max-sm:sr-only" aria-live="polite">
+            <span className="type-footnote text-label-2 max-lg:sr-only" aria-live="polite">
               {t("auth.policy.unsaved")}
             </span>
           ) : null}
-          <div className="max-sm:pointer-events-auto max-sm:rounded-full max-sm:bg-(--mat-thick-solid) max-sm:p-1 max-sm:shadow-elev-3 max-sm:edge-hairline">
-            <BusyButton type="button" shape="rect" className="pointer-coarse:h-11 max-sm:rounded-full max-sm:px-6" busy={save.isPending} busyLabel={t("busy.saving")} disabled={!dirty} onClick={onSave} data-testid="policy-save">
+          <div {...capsule.props}>
+            {dirty ? <span className="min-w-0 truncate pl-2 type-callout text-label-1 lg:hidden">{t("auth.policy.title")}</span> : null}
+            <BusyButton type="button" shape="rect" className="pointer-coarse:h-11 max-lg:rounded-full max-lg:px-6" busy={save.isPending} busyLabel={t("busy.saving")} disabled={!dirty} onClick={onSave} data-testid="policy-save">
               {t("auth.policy.save")}
             </BusyButton>
           </div>
         </div>
-        <div aria-hidden className="h-14 sm:hidden" />
       </CardContent>
 
       <Dialog open={ask !== null} onOpenChange={(o) => (!o ? setAsk(null) : undefined)}>
