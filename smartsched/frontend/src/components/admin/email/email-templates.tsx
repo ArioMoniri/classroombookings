@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { Alert, Field, Loading } from "@/components/admin/kit";
 import { Badge } from "@/components/ui/badge";
 import { BusyLabel } from "@/components/ui/busy-label";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -40,11 +40,11 @@ export function EmailTemplates() {
               const changed = !!(tpl.overrides.tr.subject || tpl.overrides.tr.intro || tpl.overrides.en.subject || tpl.overrides.en.intro);
               return (
                 <li key={tpl.kind} className="not-last:edge-hairline-b">
-                  <Button
+                  <BareButton
                     onClick={() => setKind(tpl.kind)}
                     aria-current={tpl.kind === kind ? "true" : undefined}
                     data-testid={`mail-tpl-${tpl.kind}`}
-                    className={cn("h-auto whitespace-normal rounded-none flex min-h-11 w-full flex-col items-start gap-0.5 px-4 py-2 text-left", tpl.kind === kind ? "bg-tint-soft" : "hover:bg-fill-2")}
+                    className={cn("flex min-h-11 w-full flex-col items-start gap-0.5 px-4 py-2 text-left", tpl.kind === kind ? "bg-tint-soft" : "hover:bg-fill-2")}
                   >
                     <span className="type-headline text-label-1">{locale === "tr" ? tpl.label_tr : tpl.label_en}</span>
                     <span className="flex flex-wrap items-center gap-1.5 type-footnote text-label-3">
@@ -54,7 +54,7 @@ export function EmailTemplates() {
                       </Badge>
                       {changed ? <Badge variant="secondary" tone="tint">{t("email.tpl.changed")}</Badge> : null}
                     </span>
-                  </Button>
+                  </BareButton>
                 </li>
               );
             })}
