@@ -114,7 +114,7 @@ DATA_CLASSES: dict[str, dict[str, Any]] = {
         "kept": "hesap silme talebine ya da kurumdan ayrılışa kadar",
     },
     "booking": {
-        "tr": "Rezervasyonlar ve seriler: kimin adına, oda, tarih, notlar",
+        "tr": "Rezervasyonlar ve seriler: kimin adına, derslik, tarih, notlar",
         "en": "Bookings and series: for whom, room, date, notes",
         "tables": ["bookings", "booking_series", "booking_waits", "approval_requests", "approval_decisions"],
         "legal_basis": "KVKK m.5/2(c), (f) meşru menfaat (derslik kullanımının planlanması)",

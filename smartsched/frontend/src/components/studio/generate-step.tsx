@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import type { MessageKey } from "@/lib/i18n";
+import { pairLang, type MessageKey } from "@/lib/i18n";
 import { useSettingsPeek } from "@/lib/api/studio-hooks";
 import { useI18n } from "@/lib/i18n/provider";
 import { PolicyPicker } from "@/components/runs/relaxation";
@@ -24,9 +24,10 @@ const WEIGHT_KINDS = ["room_preference", "building_preference", "min_capacity_wa
 /** The plain-language "What will happen" paragraph (TR/EN), built from the live summary. */
 export function useHumanSummary(): string {
   const { t, locale } = useI18n();
-  const { summary } = useStudio();
+  const { summary, summaryData, kind } = useStudio();
   const est = useEstimateText();
   if (!summary.ready || summary.rooms === null) return "";
+  if (kind === "EXAM" && summaryData) return summaryData.human_summary[pairLang(locale)]; // "N sınav (M talep)"
   const parts = [
     summary.weeks.length === 1
       ? t("glass.studio.placeOneWeek", { n: summary.classesIn, rooms: summary.rooms, w: summary.weeks[0] ?? 0 })

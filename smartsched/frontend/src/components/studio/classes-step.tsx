@@ -90,7 +90,7 @@ function RowMenu({ row, onMakeRule, onRevert }: { row: ClassRow; onMakeRule: () 
 export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) => void }) {
   const { t, n, locale } = useI18n();
   const params = useSearchParams();
-  const { classes, classesLoading, classesError, rowState, dispatch, store, local, rooms, sentence, rules, meta, refresh, kind, termWeeks } = useStudio();
+  const { classes, classesLoading, classesError, rowState, dispatch, local, rooms, sentence, rules, meta, refresh, kind, termWeeks, record } = useStudio();
   const exam = kind === "EXAM";
   const edits = useClassEdit();
   const needs = useRoomNeeds(!exam).data ?? NO_NEEDS;
@@ -133,13 +133,13 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
     const was = ids.filter((i) => !rowState.excluded.has(i));
     if (!was.length) return;
     dispatch({ type: "exclude", ids: was });
-    store.getState().record({ label, undo: () => dispatch({ type: "include", ids: was }), redo: () => dispatch({ type: "exclude", ids: was }) });
+    record(label, [{ type: "include", ids: was }], [{ type: "exclude", ids: was }]);
   };
   const include = (ids: number[], label: string) => {
     const was = ids.filter((i) => rowState.excluded.has(i));
     if (!was.length) return;
     dispatch({ type: "include", ids: was });
-    store.getState().record({ label, undo: () => dispatch({ type: "exclude", ids: was }), redo: () => dispatch({ type: "include", ids: was }) });
+    record(label, [{ type: "exclude", ids: was }], [{ type: "include", ids: was }]);
   };
   const toggleIn = (r: ClassRow) => (rowState.excluded.has(r.id) ? include([r.id], t("studio.history.putBack")) : exclude([r.id], t("studio.history.leftOut")));
   const onlyThese = () => {
@@ -147,27 +147,27 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
     const before = local.excluded;
     const next = rows.filter((r) => !keep.has(r.id)).map((r) => r.id);
     dispatch({ type: "setExcluded", ids: next });
-    store.getState().record({ label: t("studio.history.onlyThese"), undo: () => dispatch({ type: "setExcluded", ids: before }), redo: () => dispatch({ type: "setExcluded", ids: next }) });
+    record(t("studio.history.onlyThese"), [{ type: "setExcluded", ids: before }], [{ type: "setExcluded", ids: next }]);
   };
   const pin = (p: Pin) => {
     const prev = pinByEvent.get(p.event_id);
     dispatch({ type: "setPin", pin: p });
-    store.getState().record({ label: t("studio.history.pinned"), undo: () => (prev ? dispatch({ type: "setPin", pin: prev }) : dispatch({ type: "unpin", eventId: p.event_id })), redo: () => dispatch({ type: "setPin", pin: p }) });
+    record(t("studio.history.pinned"), [prev ? { type: "setPin", pin: prev } : { type: "unpin", eventId: p.event_id }], [{ type: "setPin", pin: p }]);
     setPinOpen(null);
   };
   /** the selected classes in one room, as one undo step; a pinned time stays */
   const pinAll = (roomId: number) => {
     const prev = sel.map((r) => ({ id: r.id, pin: pinByEvent.get(r.id) }));
     const next: Pin[] = prev.map(({ id, pin: p }) => ({ event_id: id, day: p?.day ?? null, start_period: p?.start_period ?? null, room_ids: [roomId] }));
-    const redo = () => next.forEach((p) => dispatch({ type: "setPin", pin: p }));
-    redo();
-    store.getState().record({ label: t("studio.classes.change.done", { n: next.length }), undo: () => prev.forEach(({ id, pin: p }) => dispatch(p ? { type: "setPin", pin: p } : { type: "unpin", eventId: id })), redo });
+    const redo = next.map((p) => ({ type: "setPin" as const, pin: p }));
+    redo.forEach(dispatch);
+    record(t("studio.classes.change.done", { n: next.length }), prev.map(({ id, pin: p }) => (p ? { type: "setPin" as const, pin: p } : { type: "unpin" as const, eventId: id })), redo);
   };
   const unpin = (id: number) => {
     const prev = pinByEvent.get(id);
     if (!prev) return;
     dispatch({ type: "unpin", eventId: id });
-    store.getState().record({ label: t("studio.pin.removed"), undo: () => dispatch({ type: "setPin", pin: prev }), redo: () => dispatch({ type: "unpin", eventId: id }) });
+    record(t("studio.pin.removed"), [{ type: "setPin", pin: prev }], [{ type: "unpin", eventId: id }]);
     setPinOpen(null);
   };
   const save = (r: ClassRow, patch: MeetingPatch) => void edits.edit([r], patch);

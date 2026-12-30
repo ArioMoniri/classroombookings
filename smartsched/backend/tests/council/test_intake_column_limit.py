@@ -156,6 +156,24 @@ async def test_styles_out_to_xfd_with_30_data_columns_are_accepted(client):
     assert f["status"] == "DONE", (f["status"], f["message"])
 
 
+def test_the_file_says_how_many_formatted_columns_are_used_and_reads_a_late_column():
+    """L2108: "N formatted, M used"; the width is the measured one, so a column first filled at row 90 is read."""
+    import openpyxl
+    from app.council import i18n
+
+    note = "16384 columns are formatted, 30 are used"
+    assert note in formats.render(_styled_to_xfd(), "styled_xfd.xlsx").warnings
+    assert i18n.localize(note, "tr") == "16384 biçimli sütun, 30 kullanılan"
+    wb = openpyxl.Workbook()
+    for r in range(1, 100):
+        wb.active.cell(r, 1, f"Ders {r}")
+    wb.active.cell(90, 5, "Not")
+    buf = io.BytesIO()
+    wb.save(buf)
+    rendered = formats.render(buf.getvalue(), "late.xlsx")
+    assert rendered.grids[0].cells[89][4] == "Not" and rendered.warnings == []
+
+
 async def test_more_than_1024_real_data_columns_are_still_refused(client):
     data = _wide_data()
     for body in (data, _wide_data(refs=False)):  # implicit positions (no r attribute) are measured too

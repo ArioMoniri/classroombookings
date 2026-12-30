@@ -220,7 +220,7 @@ def check_proposal(p: ProposedConstraint, source: str | None = None) -> list[str
 async def verify_ids(session: AsyncSession, term_id: int | None, params: dict[str, Any]) -> list[str]:
     """Every room / event id in ``params`` must exist (and belong to the term)."""
     issues: list[str] = []
-    room_ids = [int(r) for r in params.get("room_ids") or []]
+    room_ids = [int(r) for key in catalog.ROOM_LIST_PARAMS for r in params.get(key) or []]
     if params.get("room_id") is not None:
         room_ids.append(int(params["room_id"]))
     if room_ids:

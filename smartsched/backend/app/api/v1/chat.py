@@ -262,6 +262,10 @@ async def post_explain(run_id: int, body: ExplainIn, db: DB, _: Planner) -> Expl
     except (AIRefusal, AIUpstreamError):
         log.warning("explain: model unavailable; template rendering used")
         return await explain_run(db, run_id, body.lang, client=None)
+    except AIGuardError as exc:  # no complete transfer entry: nothing was sent, the template needs no provider
+        if exc.code != "ai_transfer_basis_missing":
+            raise
+        return await explain_run(db, run_id, body.lang, client=None)
 
 
 # ------------------------------------------------------------------ elicitation

@@ -4,7 +4,7 @@
  * programme with no file to import. The landing lists "Taslaklarım" (server drafts, resumable on any device,
  * "kaldığınız yer: Kohortlar") and "Oluşturulanlar" (committed programmes, with their 30-day undo). A draft is
  * a vertical rail of the eight server steps (✓ / ⚠ n / ✕ n / –) with the autosave line, the step content and a
- * preview column; on phones a compact "6/8 · Odalar" stepper that opens the step list as a bottom sheet, and a
+ * preview column; on phones a compact "6/8 · Derslikler" stepper that opens the step list as a bottom sheet, and a
  * floating Geri / Devam capsule. Nothing touches the term until the last step commits the draft.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -434,8 +434,8 @@ function WizardBody({ initial }: { initial: DraftOut }) {
           <motion.div key={step} initial={reduce ? { opacity: 0 } : { opacity: 0, x: 8 * dir }} animate={{ opacity: 1, x: 0 }} transition={reduce ? tween.reduced : springs.smooth}>
             {body}
           </motion.div>
-          {/* footer: inline on desktop; a floating capsule above the tab bar on phones (M-05, M-06) */}
-          <div className="flex justify-between gap-2 border-t border-hairline pt-3 max-lg:sticky max-lg:bottom-[calc(5.25rem+env(safe-area-inset-bottom))] max-lg:z-20 max-lg:rounded-full max-lg:border-0 max-lg:glass-chrome max-lg:[--mat-chrome-filter:none] max-lg:[--mat-chrome:var(--mat-chrome-solid)] max-lg:p-1.5" data-testid="wizard-footer">
+          {/* footer: inline on desktop; a floating capsule at the bottom edge on phones, where the tab bar is not drawn (M-05, M-06) */}
+          <div className="flex justify-between gap-2 border-t border-hairline pt-3 max-lg:sticky max-lg:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] max-lg:z-20 max-lg:rounded-full max-lg:border-0 max-lg:glass-chrome max-lg:[--mat-chrome-filter:none] max-lg:[--mat-chrome:var(--mat-chrome-solid)] max-lg:p-1.5" data-testid="wizard-footer">
             <Button variant="ghost" onClick={back} disabled={step === "program"} data-testid="wizard-back"><ChevronLeft aria-hidden />{t("common.back")}</Button>
             {step !== "generate" ? <Button onClick={() => void next()} data-testid="wizard-next">{t("common.next")}<ChevronRight aria-hidden /></Button> : null}
           </div>

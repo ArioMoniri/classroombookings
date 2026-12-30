@@ -46,21 +46,21 @@ export function defaultRowFilter(counts: { state: Record<string, number> } | und
   return (counts?.state.pending ?? 0) > 0 ? "pending" : "all";
 }
 
-export function RowsPanel({ jobId, onChanged }: { jobId: number; onChanged: () => void }) {
+export function RowsPanel({ jobId, file = null, onAllFiles, onChanged }: { jobId: number; /** only this file's rows (its counts were pressed in the progress table); mount again per file */ file?: { index: number; filename: string } | null; onAllFiles?: () => void; onChanged: () => void }) {
   const { n, locale } = useI18n();
   const c = useOnboardingCopy();
   const qc = useQueryClient();
   // the counts come with every page; this one-row read answers them before the first page is asked for, so the
   // panel opens on the right filter and knows whether the job has rows at all
   const counts = useQuery({ queryKey: [...rowsKey(jobId), "counts"], queryFn: () => councilApi.rows(jobId, { limit: 1 }) });
-  const [picked, setPicked] = useState<RowFilter | null>(null);
+  const [picked, setPicked] = useState<RowFilter | null>(file ? "all" : null);
   const filter: RowFilter | null = picked ?? (counts.data ? defaultRowFilter(counts.data.counts) : null);
   const [qInput, setQInput] = useState("");
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
   const rows = useQuery({
-    queryKey: [...rowsKey(jobId), "page", filter, q, offset],
-    queryFn: () => councilApi.rows(jobId, { ...(filter && filter !== "all" ? { state: filter } : {}), ...(q ? { q } : {}), offset, limit: ROWS_PAGE }),
+    queryKey: [...rowsKey(jobId), "page", file?.index ?? null, filter, q, offset],
+    queryFn: () => councilApi.rows(jobId, { ...(filter && filter !== "all" ? { state: filter } : {}), ...(q ? { q } : {}), ...(file ? { file: file.index } : {}), offset, limit: ROWS_PAGE }),
     enabled: filter !== null,
     placeholderData: (prev) => prev,
   });
@@ -101,14 +101,23 @@ export function RowsPanel({ jobId, onChanged }: { jobId: number; onChanged: () =
   const from = total ? offset + 1 : 0;
   const to = Math.min(offset + ROWS_PAGE, total);
   return (
-    <Card data-testid="onboarding-rows">
+    <Card data-testid="onboarding-rows" tabIndex={-1} className="outline-hidden">
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
           {c.rowsAllTitle}
-          <span className="type-callout font-normal text-label-2 tnum" data-testid="rows-total">{c.rowsCount(n(counts.data.counts.total))}</span>
+          <span className="type-callout font-normal text-label-2 tnum" data-testid="rows-total">{c.rowsCount(n(file ? total : counts.data.counts.total))}</span>
           {pending ? <span className="type-callout font-normal text-status-warning-fg tnum" data-testid="rows-pending">{c.rowsPending(pending)}</span> : null}
         </CardTitle>
-        <p className="type-callout text-label-2">{c.rowsAllHint}</p>
+        {file ? (
+          <p className="flex min-w-0 items-center gap-2 type-callout text-label-1" data-testid="rows-file">
+            <span className="min-w-0 truncate">{file.filename}</span>
+            <Button size="sm" variant="outline" className="shrink-0 pointer-coarse:min-h-11" onClick={onAllFiles}>
+              {c.rowsAllFiles}
+            </Button>
+          </p>
+        ) : (
+          <p className="type-callout text-label-2">{c.rowsAllHint}</p>
+        )}
       </CardHeader>
       <CardContent className="grid gap-3">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={c.rowFilter} data-testid="rows-filter">
@@ -116,7 +125,7 @@ export function RowsPanel({ jobId, onChanged }: { jobId: number; onChanged: () =
             .filter((s) => s === "all" || s === "pending" || s === "ready" || s === "rejected" || (byState[s] ?? 0) > 0)
             .map((s) => (
               <Button key={s} size="sm" variant={filter === s ? "secondary" : "ghost"} className="pointer-coarse:min-h-11" aria-pressed={filter === s} onClick={() => pickFilter(s)} data-testid={`rows-filter-${s}`}>
-                {c.rowState[s]} <span className="text-label-2 tnum">{n(s === "all" ? counts.data.counts.total : (byState[s] ?? 0))}</span>
+                {c.rowState[s]} {/* the counts are the whole job's */ file ? null : <span className="text-label-2 tnum">{n(s === "all" ? counts.data.counts.total : (byState[s] ?? 0))}</span>}
               </Button>
             ))}
         </div>

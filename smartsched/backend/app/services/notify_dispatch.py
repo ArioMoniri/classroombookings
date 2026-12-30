@@ -38,6 +38,12 @@ raised inside them lands in the app at once, but its e-mail and its messages to 
 queued for the end of the quiet hours (``Notice.not_before``). :data:`URGENT` events and mandatory ones go out as
 always, and so does a post in a department channel, which belongs to nobody's night.
 
+Digest
+------
+``Preferences.digest`` (``off`` by default, ``daily``, ``weekly``) asks for one summary in the app and by e-mail
+(:mod:`app.services.notify_digest`, event :data:`DIGEST_EVENT`). The choice is its only switch, so the event is not in
+the matrix.
+
 Extension point: a third channel
 --------------------------------
 An external integration provider (chosen after the research in docs/product/2026-10-15-integrations-options.md) is
@@ -87,7 +93,7 @@ PREFS_KEY = "notification_prefs"  # settings row user.<id>.notification_prefs (J
 
 #: event -> (Turkish label, English label) as shown in the preferences screen
 EVENTS: dict[str, tuple[str, str]] = {
-    "approval.requested": ("Onayımı bekleyen yeni oda talepleri", "New room requests awaiting my approval"),
+    "approval.requested": ("Onayımı bekleyen yeni derslik talepleri", "New room requests awaiting my approval"),
     "approval.approved": ("Talebim onaylandı", "My request was approved"),
     "approval.rejected": ("Talebim reddedildi (gerekçesiyle)", "My request was declined (with the reason)"),
     "approval.withdrawn": (
@@ -98,7 +104,7 @@ EVENTS: dict[str, tuple[str, str]] = {
     # the CRBS booking e-mails (app.services.bookings_notify), same templates and outbox kinds as before
     "booking.created": ("Biri benim adıma rezervasyon yaptı", "Someone booked a room for me"),
     "booking.cancelled": ("Rezervasyonum iptal edildi", "My booking was cancelled"),
-    "room_owner.booking": ("Sorumlu olduğum odaya rezervasyon yapıldı", "A room I look after was booked"),
+    "room_owner.booking": ("Sorumlu olduğum dersliğe rezervasyon yapıldı", "A room I look after was booked"),
     # Phase 19 publish digest (owner decision: in-app + one e-mail digest per affected academician;
     # app.services.moderation.publish_digest, POST /runs/{id}/activate {"notify_people": true})
     "timetable.published": ("Yayınlanan planda derslerim değişti", "My classes changed in a published timetable"),
@@ -158,6 +164,8 @@ MANDATORY: dict[str, tuple[str, str]] = {
     ),
 }
 MANDATORY_CHANNELS = ("in_app", "email")
+DIGEST_EVENT = "digest.periodic"
+DIGESTS = ("off", "daily", "weekly")
 #: sent during quiet hours too: a system alert is acted on now, a reminder is worthless after its booking
 URGENT = frozenset({"ops.alert", "booking.reminder"})
 
@@ -358,11 +366,13 @@ def _clock(value: Any) -> str | None:
 @dataclass
 class Preferences:
     """``channels``: a master switch per channel (off = off for every event); ``events``: event -> channel -> on.
-    Anything not chosen: the channel's ``default_enabled``. ``quiet``: the quiet hours, off by default."""
+    Anything not chosen: the channel's ``default_enabled``. ``quiet``: the quiet hours, off by default. ``digest``:
+    one of :data:`DIGESTS`."""
 
     channels: dict[str, bool] = field(default_factory=dict)
     events: dict[str, dict[str, bool]] = field(default_factory=dict)
     quiet: QuietHours = field(default_factory=QuietHours)
+    digest: str = "off"
 
     @classmethod
     def parse(cls, raw: str | None) -> Preferences:
@@ -377,10 +387,13 @@ class Preferences:
         for ev, per in (data.get("events") or {}).items():
             if isinstance(per, dict):
                 events[str(ev)] = {str(k): bool(v) for k, v in per.items() if isinstance(v, bool)}
-        return cls(chans, events, QuietHours.parse(data.get("quiet")))
+        digest = data.get("digest") if data.get("digest") in DIGESTS else "off"
+        return cls(chans, events, QuietHours.parse(data.get("quiet")), str(digest))
 
     def dump(self) -> str:
-        data = {"channels": self.channels, "events": self.events, "quiet": self.quiet.dump()}
+        data: dict[str, Any] = {"channels": self.channels, "events": self.events, "quiet": self.quiet.dump()}
+        if self.digest != "off":
+            data["digest"] = self.digest
         return json.dumps(data, ensure_ascii=False, sort_keys=True)
 
     def channel_on(self, adapter: ChannelAdapter) -> bool:
@@ -403,6 +416,7 @@ async def update_preferences(
     channels_in: Mapping[str, bool] | None = None,
     events_in: Mapping[str, Mapping[str, bool]] | None = None,
     quiet_in: Mapping[str, Any] | None = None,
+    digest_in: str | None = None,
 ) -> Preferences:
     """Merge the given switches into the stored preferences (what is not named keeps its value)."""
     names = {a.name for a in _CHANNELS}
@@ -439,6 +453,11 @@ async def update_preferences(
                 "Sessiz saatler için birbirinden farklı bir başlangıç ve bitiş saati girin (ör. 22.00 ve 07.00)",
             )
         prefs.quiet = QuietHours(bool(wanted["enabled"]), start, end)
+    if digest_in is not None and digest_in != prefs.digest:
+        from app.services import notify_digest
+
+        prefs.digest = digest_in
+        await notify_digest.chosen(session, user_id, digest_in)
     await set_user_value(session, user_id, PREFS_KEY, prefs.dump())
     return prefs
 
@@ -447,6 +466,7 @@ async def preferences_out(session: AsyncSession, user: User) -> dict[str, Any]:
     prefs = await load_preferences(session, user.id)
     return {
         "quiet": prefs.quiet.dump(),
+        "digest": prefs.digest,
         "channels": [
             {
                 "name": a.name,
@@ -495,7 +515,7 @@ async def _delivered(session: AsyncSession, key: str, user_id: int, name: str) -
 
 async def dispatch(session: AsyncSession, user: User, notice: Notice) -> list[Delivery]:
     """Fan ``notice`` out to ``user``'s channels, at most once per (``notice.key``, user, channel)."""
-    if notice.event not in EVENTS and notice.event not in MANDATORY:
+    if notice.event not in EVENTS and notice.event not in MANDATORY and notice.event != DIGEST_EVENT:
         raise ValueError(f"unknown notification event {notice.event!r}")
     mandatory = notice.mandatory or is_mandatory(notice.event)
     prefs = await load_preferences(session, user.id)

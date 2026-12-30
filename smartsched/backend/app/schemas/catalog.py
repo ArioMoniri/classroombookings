@@ -65,6 +65,8 @@ class TermOut(ORMModel):
     periods_json: list[Any] | None
     is_active: bool
     is_current: bool = False  # the term the app should open (app/services/terms.py)
+    #: the term the caller last planned (their newest Studio draft or run): a new browser opens there
+    is_last_worked: bool = False
 
 
 #: kinds of a term week (``weeks.kind``) and the Turkish words admins type for them (RF-09)
@@ -153,6 +155,8 @@ class BuildingOut(ORMModel):
 
 
 class RoomIn(BaseModel):
+    #: M-46: a code of an unknown block creates that building too, only once the person has said so
+    create_building: bool = False
     code: str
     display_name: str | None = None
     building_id: int | None = None

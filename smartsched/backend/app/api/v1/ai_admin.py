@@ -35,7 +35,8 @@ from app.api.deps import DB, CurrentUser, require_permission
 from app.core.security import redact_keys, validate_api_key
 from app.models import User
 from app.services import ai_usage as meter
-from app.services import audit
+from app.services import audit, transfer_register
+from app.services.transfer_register import TransferIn
 
 router = APIRouter(tags=["ai-admin"])
 AIAdmin = Annotated[User, Depends(require_permission("planning.admin", "setup.settings"))]
@@ -54,13 +55,7 @@ def _provider(p: str) -> str:
 # ---------------------------------------------------------------------------------------------- schemas
 
 
-class TransferIn(BaseModel):
-    region: str | None = Field(default=None, max_length=64)
-    retention: str | None = Field(default=None, max_length=200)
-    kvkk_mechanism: str | None = None
-    contract_date: str | None = Field(default=None, max_length=20)
-    notification_date: str | None = Field(default=None, max_length=20)
-    note: str | None = Field(default=None, max_length=500)
+class ProviderTransferIn(TransferIn):
     #: voice (VO-04): this provider receives recordings, and what it does with them (from the agreement)
     processes_voice: bool | None = None
     audio_retention: str | None = Field(default=None, max_length=200)
@@ -78,7 +73,7 @@ class ProviderIn(BaseModel):
     enabled: bool | None = None
     #: openai_compatible only: the explicit opt-in for a local server (Ollama, vLLM) on loopback / a private network
     allow_local: bool | None = None
-    transfer: TransferIn | None = None
+    transfer: ProviderTransferIn | None = None
 
 
 class TestIn(BaseModel):
@@ -187,6 +182,7 @@ async def _provider_out(db: DB, p: str) -> dict[str, Any]:
         "last_test": await gw.get_json(db, f"ai.provider.{p}.test", {}),
         "transfer": transfer,
         "transfer_ok": gw.transfer_ok(p, cfg, transfer, local=local),
+        "transfer_missing": gw.transfer_missing(p, cfg, transfer, local=local),
         "local": local,
         "allow_local": allow_local,
         "warnings": ([LOCAL_WARNING] if allow_local else []) + await _context_warnings(db, p),
@@ -308,8 +304,7 @@ async def put_provider(provider: str, body: ProviderIn, db: DB, user: AIAdmin) -
         changed.append("enabled")
     await gw.put_json(db, f"ai.provider.{p}.config", {k: v for k, v in cfg.items() if v is not None})
     if body.transfer is not None:
-        t = body.transfer.model_dump()
-        if t.get("kvkk_mechanism") not in (None, "", "none", *gw.KVKK_MECHANISMS):
+        if not transfer_register.known_mechanism(body.transfer.kvkk_mechanism):
             raise _err(
                 422,
                 "invalid_mechanism",
@@ -317,8 +312,7 @@ async def put_provider(provider: str, body: ProviderIn, db: DB, user: AIAdmin) -
                 "Invalid KVKK transfer mechanism.",
                 field="kvkk_mechanism",
             )
-        t.update(recorded_by=user.id, recorded_at=datetime.now(UTC).isoformat(timespec="seconds"))
-        await gw.put_json(db, f"ai.provider.{p}.transfer", {k: v for k, v in t.items() if v not in (None, "")})
+        await gw.put_json(db, f"ai.provider.{p}.transfer", transfer_register.entry(body.transfer, user.id))
         changed.append("transfer")
     if any(c.startswith("set:") for c in changed):
         # owner 2026-11-02: a saved key switches the AI on for every user (app/ai/activation.py; an existing helper

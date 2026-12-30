@@ -206,7 +206,7 @@ test("1. admin desktop 1440: guided setup to a working test e-mail, then the the
   const frame = page.getByTestId("mail-tpl-frame");
   await expect(frame).toHaveAttribute("sandbox", "");
   await expect.poll(async () => (await frame.boundingBox())?.width).toBeGreaterThan(600);
-  await expect(page.frameLocator('[data-testid="mail-tpl-frame"]').locator("h1")).toHaveText("Oda talebiniz reddedildi");
+  await expect(page.frameLocator('[data-testid="mail-tpl-frame"]').locator("h1")).toHaveText("Derslik talebiniz reddedildi");
   await page.getByRole("radio", { name: "Telefon" }).click();
   await expect.poll(async () => Math.round((await frame.boundingBox())?.width ?? 0)).toBe(390);
   await page.getByTestId("mail-tpl-subject").fill("Talebiniz uygun bulunmadı: {what}");

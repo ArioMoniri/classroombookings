@@ -38,7 +38,7 @@ async function ok(r: Awaited<ReturnType<APIRequestContext["get"]>>, what: string
 export async function setupVoice(admin: APIRequestContext): Promise<string> {
   await ok(
     await admin.put(`${API}/ai/admin/providers/deepgram`, {
-      data: { api_key: "e2e-placeholder-deepgram-key-0001", transfer: { kvkk_mechanism: "standard_contract", region: "eu", retention: "0", processes_voice: true, audio_retention: "Saklanmaz", contract_date: "2026-10-01", notification_date: "2026-10-02" } },
+      data: { api_key: "e2e-placeholder-deepgram-key-0001", transfer: { kvkk_mechanism: "standard_contract", region: "eu", zdr: true, processes_voice: true, audio_retention: "Saklanmaz", contract_date: "2026-10-01", notification_date: "2026-10-02" } },
     }),
     "deepgram key",
   );

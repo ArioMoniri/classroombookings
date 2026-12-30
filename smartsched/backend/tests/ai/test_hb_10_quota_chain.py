@@ -29,6 +29,7 @@ from sqlalchemy import select
 
 from tests.ai.conftest import text
 from tests.api_fixtures import login
+from tests.transfer_support import allow_transfer
 
 
 @pytest.fixture(autouse=True)
@@ -245,6 +246,7 @@ async def test_settle_without_await_is_seen_at_once(session):
 async def test_gateway_refuses_with_a_faculty_message_and_records_the_units(session, fake_sdk):
     ids = await _units(session)
     await ss.set_value(session, "anthropic_api_key", "sk-ant-test-0000")
+    await allow_transfer(session)
     a = await _user(session, "a@uni.edu.tr", department_id=ids["p1"])
     await _limits(session, faculties={str(ids["f1"]): {"monthly_tokens": 5000}})
     fake_sdk.script = [text("Tamam.")]

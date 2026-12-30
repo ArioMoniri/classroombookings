@@ -37,6 +37,7 @@ from app.services.bookings_perms import load_access
 
 from tests.ai.conftest import text
 from tests.ai.test_hb_17_local_fixes import MODEL, Ollama, _adapter, _admin_local
+from tests.transfer_support import allow_transfer
 
 PROBE_KEYS = ("tools", "tool_choice", "strict_tools", "json_schema", "vision")
 
@@ -207,6 +208,7 @@ async def test_the_first_helper_message_lists_the_next_seven_days(session, fake_
     await session.commit()
     await kvkk.grant(session, u, "ai_personal")
     await ss.set_value(session, "anthropic_api_key", "sk-ant-test-0000")
+    await allow_transfer(session)
     await gw.put_json(
         session, gw.ROUTES_KEY, {"features": {"helper": {"provider": "anthropic", "model": "claude-opus-5-5"}}}
     )

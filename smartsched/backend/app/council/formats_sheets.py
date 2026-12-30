@@ -26,7 +26,7 @@ from typing import Any
 from app.core import safe_files
 from app.council import text as tx
 from app.council.formats import ODS_MIME, FormatLimits, FormatSpec, MiB, Probe, register
-from app.council.render import Grid, Rendered, RenderError, _trim
+from app.council.render import Grid, Rendered, RenderError, _trim, note_styled
 
 
 def _too_big(msg: str) -> safe_files.UnsafeFileError:
@@ -127,20 +127,13 @@ def _render_xls(data: bytes, out: Rendered, lim: FormatLimits) -> None:
             nrows, ncols = _xls_used(sh)
             if nrows > lim.max_rows:
                 raise _too_big(f".xls sheet {sh.name} has {nrows} rows (limit {lim.max_rows})")
-            width = 0
-            for r in range(min(nrows, 80)):  # the grid width is what the first rows use
-                row = sh.row(r)
-                for c in range(min(len(row), lim.max_cols) - 1, -1, -1):
-                    if _xls_value(row[c], book.datemode):
-                        width = max(width, c + 1)
-                        break
+            note_styled(out, sh.ncols, ncols)
             merges = [
                 (r1, c1, r2 - 1, c2 - 1)
                 for r1, r2, c1, c2 in getattr(sh, "merged_cells", []) or []
                 if r1 < lim.max_rows and c1 < lim.max_cols
             ]
-            width = max([width] + [m[3] + 1 for m in merges if m[3] < lim.max_cols])
-            width = min(width or min(ncols, lim.max_cols), lim.max_cols)
+            width = min(ncols, lim.max_cols)  # the measured used width, merged areas included (_xls_used)
             cells += nrows * width
             if cells > lim.max_cells:
                 raise _too_big(f"the .xls workbook has more than {lim.max_cells} cells")

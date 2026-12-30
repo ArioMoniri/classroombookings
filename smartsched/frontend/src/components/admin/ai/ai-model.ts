@@ -71,7 +71,7 @@ export function syncedIds(providers: readonly Provider[], providerId: string | n
   return providers.find((p) => p.id === providerId)?.models.map((m) => m.id) ?? [];
 }
 
-export type RouteIssue = "providerUnusable" | "modelNotSynced" | "fallbackSame" | "fallbackIncomplete" | "transferMissing";
+export type RouteIssue = "providerUnusable" | "modelNotSynced" | "fallbackSame" | "fallbackIncomplete" | "transferMissing" | "fallbackTransferMissing";
 
 /** Problems the screen shows before saving (the backend re-checks every one). */
 export function routeIssues(route: Partial<Route> | null | undefined, providers: readonly Provider[], feature?: string): RouteIssue[] {
@@ -85,7 +85,9 @@ export function routeIssues(route: Partial<Route> | null | undefined, providers:
     else if (route.fallback_provider === route.provider && route.fallback_model === route.model) out.push("fallbackSame");
     else if (!syncedIds(providers, route.fallback_provider).includes(route.fallback_model)) out.push("modelNotSynced");
   }
-  if (feature && feature !== "explain" && p && !p.transfer_ok) out.push("transferMissing");
+  if (feature && p && !p.transfer_ok) out.push("transferMissing");
+  const fallback = route.fallback_provider && route.fallback_provider !== route.provider ? providers.find((x) => x.id === route.fallback_provider) : undefined;
+  if (feature && fallback && !fallback.transfer_ok) out.push("fallbackTransferMissing");
   return [...new Set(out)];
 }
 

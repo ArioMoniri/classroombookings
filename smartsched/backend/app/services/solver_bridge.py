@@ -2367,6 +2367,7 @@ RULE_TR = {
     "room_tags": "derslik özelliği",
     "room_pin": "derslik sabitleme",
     "room_forbid": "derslik yasağı",
+    "room_reserved_for": "ayrılmış derslik",
     "fixed_time": "sabit saat",
 }
 
@@ -2451,7 +2452,7 @@ def policy_report(diags: list[dict[str, Any]], labels: dict[int, str], policy: s
         + (
             POLICY_LOSS_TEXT[x["reason"]][0].format(w=_names(x["winners"], labels))
             if x["reason"] in POLICY_LOSS_TEXT and x["winners"]
-            else "uygun oda/saat kalmadı."
+            else "uygun derslik/saat kalmadı."
         )
         for x in losses[:20]
     ]

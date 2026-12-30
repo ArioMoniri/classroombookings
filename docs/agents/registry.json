@@ -6720,8 +6720,8 @@
       "ledger": "Roadmap lane: solver and AI chat",
       "resumed": false,
       "status": "finished",
-      "finished_at": "2026-12-30 02:37",
-      "left_off": "RM-SOLVE follow-up: PR #173 is ready, head 8e43fbc2, base 8ef0b605 merged in, mergeable: https://github.com/ArioMoniri/classroombookings/pull/173 The tests needed no further fix. No migration. Worktree removed, branch kept. **1. Exam dates within the limit: done.** Same instance (612 open exams, 60 s limit, one worker): - Wall time: 402 s and 452 s before; 66.5 s and 59.1 s after on the busy host,…"
+      "finished_at": "2026-12-30 05:52",
+      "left_off": "RM-SOLVE-3 is finished: all eight items are done and none were skipped. The pull request is https://github.com/ArioMoniri/classroombookings/pull/178 (`claude/rm-solver-3`, head `ac5d0082`, label `stream/perf`). It has your current base merged in, GitHub shows it as mergeable, and there is no migration. No CI checks have run on the head commit. The worktree is removed and the branch is kept. **Cloc…"
     },
     {
       "id": "aa32820992981181c",
@@ -6762,8 +6762,8 @@
       "ledger": "Roadmap lane: language, access, small UI",
       "resumed": false,
       "status": "finished",
-      "finished_at": "2026-12-26 09:24",
-      "left_off": "RM-UI is finished: https://github.com/ArioMoniri/classroombookings/pull/165, head 529c0966. GitHub reports it mergeable and clean. It includes the base up to 9ea606fb and claude/followups-6 (#167). Three newer base commits (docs, helper index, pre-push check) are not in it and merge without conflict. Worktree removed, branch kept. No migration. **Done (roadmap lines)** - L197: every backend refusa…"
+      "finished_at": "2026-12-30 05:20",
+      "left_off": "PR #177: https://github.com/ArioMoniri/classroombookings/pull/177 (claude/rm-ui-2, head f5bda6d3, base merged, mergeable, label stream/design). Worktree removed, branch kept. **Finished roadmap lines:** the known gap in 2525, 641, 2519, 181, 491, 581, 2108, 2378, 293, and the \"oda\" texts. 320 is finished except for exams. - **2525:** the day timeline works by keyboard; its sentence is off /accessi…"
     },
     {
       "id": "a93ac14156045b66a",
@@ -6946,8 +6946,8 @@
       "ledger": "Roadmap lane: studio data and room features",
       "resumed": false,
       "status": "finished",
-      "finished_at": "2026-12-30 03:08",
-      "left_off": "RM-DATA: PR #174 https://github.com/ArioMoniri/classroombookings/pull/174, head e37f9102, base merged up to 183cf31f, mergeable. Not merged. DONE (finished ROADMAP lines: 313, 315, 568, 179, 83; issue #162) - L313: readiness and stored fixes expire when any row behind them changes. - L315: one cached solver input for all studio reads. Fastest call before/after: rules 0.52/0.13 s, summary 0.37/0.07…"
+      "finished_at": "2026-12-30 06:24",
+      "left_off": "RM-OPS hand-off. PR https://github.com/ArioMoniri/classroombookings/pull/180 (branch claude/rm-ops, head adb654c2, base merged, mergeable, label stream/design). GitHub shows no check runs on the head commit. DONE 1. Venue text: cells saying no classroom is needed plan no room. 47 rows of the three real lists change; the planner had given none of them a room. Class list (1,512 Bahar classes, 15 cal…"
     },
     {
       "id": "a8074058e6ab84788",
@@ -7172,6 +7172,62 @@
       "status": "finished",
       "finished_at": "2026-12-30 04:18",
       "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (senior Python backend engineer) of the SmartSched project (FastAPI backend, Next.js frontend, OR-Tools solver) in `/home/user/classroombookings`. The first lane RM-DATA (PR #174, branch claude/rm-data, e37f9102) is finished and handed back. **Current lane: RM-OPS** (coordinator's latest message, verbatim): \"Next lane RM-OPS: new branch cl…"
+    },
+    {
+      "id": "ae986bce0a4caa577",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 05:07",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a sub-agent (lane **E2E-LOCAL**, slug `e2e-green`), launched by a coordinator session (\"main\"). Overall job: make the pod's Playwright gates e2e-real-1/2/3 green (they block the deploy); decide per failure: product regression (fix product + unit test), stale expectation (update spec, naming the PR), or environment. **Never skip, weaken or delete a ch…"
+    },
+    {
+      "id": "af1b3accfdb9024a1",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 05:20",
+      "left_off": "i will upload the files myself"
+    },
+    {
+      "id": "a586259ee22bf545f",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 05:21",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (design/UI lane, \"Lane RM-UI\" of SmartSched), launched by a coordinator agent. System role: senior React/Next.js engineer (TypeScript strict, Tailwind 4, motion, TanStack Query, dnd-kit, responsive 360px→4K, dark mode, TR/EN i18n, accessible). **Finished batches:** PR #165 (claude/rm-ui) and **PR #177 (claude/rm-ui-2, head f5bda6d3)**: han…"
+    },
+    {
+      "id": "aa319fd14e613006f",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 05:33",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent (design/UI lane, \"Lane RM-UI\" of SmartSched), launched by a coordinator agent. System role: senior React/Next.js engineer (TypeScript strict, Tailwind 4, motion, TanStack Query, dnd-kit, responsive 360px→4K, dark mode, TR/EN i18n, accessible). **Finished batches:** PR #165 (claude/rm-ui), PR #177 (claude/rm-ui-2, head f5bda6d3): handed bac…"
+    },
+    {
+      "id": "a61dc4b3ba7e45628",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 05:47",
+      "left_off": "<summary> 1. Primary Request and Intent: **Overall goal (unchanged):** SmartSched (FastAPI, Next.js, CP-SAT, Claude API) as a superset of classroombookings: AI scheduler 100/100 on hard rules or explained infeasibility, Liquid Glass UI, import from the current system, one-click AWS pod deploy ($100 budget, alerts to umutk@getvivax.com, closed when unused, CI on the pod), no demo/test/placeholder d…"
+    },
+    {
+      "id": "ad331d6a27c60befc",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 05:53",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a subagent: solver lane of SmartSched (operations-research engineer, CP-SAT). My caller is the coordinator agent; the final report goes ONLY through `SubagentHandback({message: ...})` as the very last step (it ends the run; plain end text is not delivered). Three lanes are finished and merged (PR #164, #173, #178). **Current lane is RM-SOLVE-4**, coo…"
+    },
+    {
+      "id": "af7b875bd4f1446be",
+      "description": "",
+      "subagent_type": "",
+      "status": "finished",
+      "finished_at": "2026-12-30 07:22",
+      "left_off": "<summary> ## 1. Primary Request and Intent I am a sub-agent (lane **E2E-LOCAL**, slug `e2e-green`), launched by a coordinator session (\"main\"). Overall job: make the pod's Playwright gates e2e-real-1/2/3 green (they block the deploy); decide per failure: product regression (fix product + unit test), stale expectation (update spec, naming the PR), or environment. **Never skip, weaken or delete a ch…"
     }
   ]
 }

@@ -147,7 +147,7 @@ def b1_weekly_volume(bahar_grid: Any) -> Result:
     cv = float(np.std(list(series.values())) / np.mean(list(series.values())) * 100.0)
     return Result(
         "B1",
-        "Haftalık ders oda-periyodu: 1-8 → 9-15 / weekly course room-periods: weeks 1-8 → 9-15",
+        "Haftalık derslik-periyodu: 1-8 → 9-15 / weekly course room-periods: weeks 1-8 → 9-15",
         {
             "weeks": list(series),
             "mean_train": round(float(np.mean(train)), 1),
