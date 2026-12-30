@@ -53,6 +53,13 @@ describe("Geçmişim term sections (FLT R4 #103)", () => {
     expect(screen.getAllByRole("button")).toHaveLength(1); // the toggle only (the read-only priority is a label)
   });
 
+  it("says when the request was recorded and when the wish was sent, by the Istanbul day (#226)", () => {
+    const wish = { id: 5, status: "pending", kind: "room_preference", text: { tr: "PSY 213: derslik tercihi A 307", en: "" }, submitted_at: "2026-12-30T11:52:00+00:00", reason: null, instructor_id: 1 };
+    ui(<TermGroup g={term(3, "Bahar 2026", [{ ...item, recorded_at: "2026-10-04T22:10:00Z", teacher_preferences: [wish] } as unknown as HistoryItem])} canEdit={false} />);
+    expect(screen.getByTestId("timeline-row")).toHaveTextContent("Kaydedildi: 5 Eki 2026");
+    expect(screen.getByTestId("timeline-wishes")).toHaveTextContent("PSY 213: derslik tercihi A 307 · Gönderildi: 30 Ara 2026");
+  });
+
   it("with an empty working term the first term that has rows is open on mount; the working term stays first", () => {
     ui(<RequestTimeline terms={[term(1, "Güz 2026", []), term(2, "Yaz 2026", []), term(3, "Bahar 2026", [item])]} canEdit={false} />);
     const toggles = screen.getAllByRole("button", { name: /2026/ });

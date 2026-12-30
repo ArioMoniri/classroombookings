@@ -1382,6 +1382,7 @@ async def history(session: AsyncSession, instructor_id: int, scope: Scope, terms
                 {
                     **m,
                     "role": role,
+                    "recorded_at": mr.created_at.isoformat(timespec="seconds") + "Z",  # stored naive, in UTC
                     "raw": {
                         "room_text": mr.requested_room_text
                         if not mentions_accessibility(mr.requested_room_text)
