@@ -4,6 +4,7 @@
  */
 import type { AuditEvent } from "@/lib/api/wave1";
 import type { MessageKey } from "@/lib/i18n";
+import { systemReasonText } from "@/components/bookings/cancel-reason";
 
 export const ENTITY_TYPES = [
   "booking",
@@ -185,7 +186,47 @@ export function auditReason(reason: string | null | undefined, t: (key: MessageK
   if (id !== null) return t("wave1.audit.reasonUndoOf", { id });
   const series = /^replaced_by_series:(\d+)$/.exec(reason);
   if (series) return t("crbs.cancel.replacedBySeries", { id: Number(series[1]) });
-  return reason;
+  return systemReasonText(reason, t) ?? reason;
+}
+
+/** #317: the state of a booking or request as people read it, never its code (`BOOKED` → "Rezerve"). */
+const STATE_KEYS: Record<string, MessageKey> = {
+  BOOKED: "crbs.status.booked",
+  CANCELLED: "crbs.status.cancelled",
+  PENDING: "wave1.approvals.status.PENDING",
+  APPROVED: "wave1.approvals.status.APPROVED",
+  REJECTED: "wave1.approvals.status.REJECTED",
+  EXPIRED: "wave1.approvals.status.EXPIRED",
+  WITHDRAWN: "wave1.approvals.status.WITHDRAWN",
+};
+const REASON_KEYS: Record<string, MessageKey> = {
+  room_unavailable: "approvals.reasons.room_unavailable",
+  room_closed: "approvals.reasons.room_closed",
+  capacity: "approvals.reasons.capacity",
+  policy: "approvals.reasons.policy",
+  other: "approvals.reasons.other",
+  slot_taken: "approvals.reasons.slot_taken",
+};
+
+/** A coded value of the before/after table in the UI language; null when the field holds no code we know. */
+export function codedValue(field: string, v: unknown, t: (key: MessageKey, vars?: Record<string, string | number>) => string): string | null {
+  if (typeof v !== "string") return null;
+  if (field === "status" && STATE_KEYS[v]) return t(STATE_KEYS[v]);
+  if (field === "reason_code" && REASON_KEYS[v]) return t(REASON_KEYS[v]);
+  if (field === "cancel_reason" || field === "note" || field === "reason") {
+    const text = auditReason(v, t);
+    return text === v ? null : text;
+  }
+  return null;
+}
+
+/** #318: a booking's row names its room, day and period ("A 102 · 19.02.2026 · P1 · #7"); null without them. */
+export function bookingTail(e: Pick<AuditEvent, "after" | "before" | "entity_id" | "entity_type" | "refs">, day: (iso: string) => string): string | null {
+  if (e.entity_type !== "booking") return null;
+  const snap = { ...e.before, ...e.after };
+  const room = e.refs?.room_id?.[String(snap.room_id)];
+  if (!room || typeof snap.date !== "string") return null;
+  return [room, day(snap.date), e.refs?.period_id?.[String(snap.period_id)], e.entity_id ? `#${e.entity_id}` : null].filter(Boolean).join(" · ");
 }
 
 export function auditTail(e: Pick<AuditEvent, "after" | "before" | "entity_id" | "entity_type">): string {
