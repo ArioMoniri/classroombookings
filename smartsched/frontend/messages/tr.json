@@ -4042,6 +4042,7 @@
     "run": "Çalıştırma",
     "chooseRun": "Çalıştırma seçin",
     "chooseRunHint": "Bir çalıştırma seçin ya da yayındaki programa dönün.",
+    "runIgnored": "#{run} numaralı çalıştırma {term} için seçilebilen çalıştırmalar arasında yok. Yayındaki program gösteriliyor.",
     "groupBy": "Gruplama",
     "group": {
       "building": "Bina",

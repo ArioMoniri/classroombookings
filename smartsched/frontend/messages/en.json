@@ -4043,6 +4043,7 @@
     "run": "Run",
     "chooseRun": "Choose a run",
     "chooseRunHint": "Choose a run, or go back to the published board.",
+    "runIgnored": "Run #{run} is not among the runs you can pick for {term}. The published program is shown.",
     "groupBy": "Group by",
     "group": {
       "building": "Building",
