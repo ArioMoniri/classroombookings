@@ -223,10 +223,10 @@ for (const [label, device] of [
       // not linked: Derslerim is closed with its reason
       await expect(page.getByTestId("cal-scope-my_classes")).toHaveAttribute("aria-disabled", "true");
       await expect(page.getByTestId("cal-scope-reason-my_classes")).toContainText("öğretim elemanı kaydına bağlı değil");
-      // no department he may export: the department card is closed with the reason (no department list)
+      // no department at all (#229): the department card is closed and says so (no department list)
       const card = page.getByTestId("cal-scope-department_classes");
       await expect(card).toHaveAttribute("aria-disabled", "true");
-      await expect(card).toContainText("Bu bölümün derslerini dışa aktarma yetkiniz yok.");
+      await expect(card).toContainText("Hesabınız bir bölüme bağlı değil; planlama ofisine başvurun.");
       await expect(page.getByTestId(`cal-scope-department_classes:${ctx.departmentId}`)).toHaveCount(0);
       const forged = await call<{ detail?: { code?: string } }>("POST", "/calendar/subscriptions", { scope_kind: "department_classes", scope_id: ctx.departmentId, channel: "link" }, await token(MEHMET.username, MEHMET.password));
       expect(forged.status).toBe(403);
