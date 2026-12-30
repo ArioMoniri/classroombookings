@@ -565,9 +565,10 @@ def _norm_params(p: dict[str, Any]) -> str:
 
 
 def _rule_items(ctx: _Ctx, rows: dict[int, ConstraintRow]) -> list[dict[str, Any]]:
-    from app.solver.constraints._common import is_targeted, select_events
+    from app.solver.constraints._common import is_targeted, rule_weeks, select_events
 
     inp = ctx.din.inp
+    weeks_of = {e.id: e.weeks for e in inp.events}
     items: list[dict[str, Any]] = []
     selected: dict[int, set[int]] = {}
     in_play = [c for c in inp.constraints if c.id is not None]
@@ -647,6 +648,10 @@ def _rule_items(ctx: _Ctx, rows: dict[int, ConstraintRow]) -> list[dict[str, Any
         for b in bans:
             pid, bid = int(p.id), int(b.id)  # type: ignore[arg-type]
             both = selected.get(pid, set()) & selected.get(bid, set())
+            limits = [w for w in (rule_weeks(p.params), rule_weeks(b.params)) if w]
+            if limits:  # week-limited rules clash only for a class that meets in a week both cover
+                common = frozenset.intersection(*limits)
+                both = {i for i in both if common & weeks_of[i]}
             p_rooms = {int(r) for r in p.params.get("room_ids") or []}
             b_rooms = {int(r) for r in b.params.get("room_ids") or []}
             if both and p_rooms and p_rooms <= b_rooms:

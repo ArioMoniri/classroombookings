@@ -330,7 +330,9 @@ a room change only in the affected weeks:
 Segments get new negative ids, labels `"MAT 112 §1 [w9]"`, inherit every key/tag/group, are named by the
 constraints that named the event (`event_ids`, `groups`), get `previous` re-keyed by weeks, and form one
 soft `same_room_across_weeks` group (marked `week_segments`), so one room for all weeks is still
-preferred.  Every split is reported (`week_split` warning: `reason` = `blocked` / `locked_clash` /
+preferred.  A `room_pin` / `room_forbid` rule with `weeks` holds in those weeks only: a fixed-time class that also
+meets in other weeks is split the same way (`week_rule`); a locked class is never moved by such a rule (the clash is
+reported) and a flexible-time class keeps one room, so the rule then holds in all its weeks.  Every split is reported (`week_split` warning: `reason` = `blocked` / `locked_clash` / `week_rule` /
 `no_common_room` / `no_room_all_weeks` / `previous_room_changes`, `kept_weeks`, `moved_weeks`,
 `uncovered_weeks`).  `split_by_rows(split, rows_by_event)` splits an unlocked fixed-time event along the week
 partition of its *previous* placement (a residual round of the base run changed its room in some weeks): the

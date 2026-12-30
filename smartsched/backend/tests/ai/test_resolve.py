@@ -60,8 +60,18 @@ async def test_course_code_resolves_to_meeting_ids(session, seed):
     assert p.params["room_ids"] == [seed.rooms["A206"]]
     assert p.params["weeks"] == list(range(3, 15))
     assert any(e.type == "date" and e.resolved_id == 3 for e in p.entities)
-    # the solver applies room_pin to every week of the event: a week-limited pin is never silently "ok"
-    assert p.status == "needs_review" and any("week-limited" in i for i in p.issues)
+    # the solver holds a room pin / ban in its weeks only (roadmap: week-scoped room rules), so nothing to review
+    assert p.status == "ok", p.issues
+    # a kind the solver applies to every week of a class still needs a look
+    window = resolve_proposal(
+        ctx,
+        proposal(
+            "day_window",
+            selector=empty_selector(course_codes=["PHAR 240"]),
+            params=empty_params(latest=11, from_date="2026-02-23"),
+        ),
+    )
+    assert window.status == "needs_review" and any("week-limited" in i for i in window.issues)
     whole = resolve_proposal(
         ctx,
         proposal(

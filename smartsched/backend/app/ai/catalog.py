@@ -245,8 +245,10 @@ _SPECS: list[KindSpec] = [
         "room_pin",
         {"tr": "Derslik sabitleme", "en": "Room pin"},
         {
-            "tr": "Seçilen dersler listedeki dersliklerden birini kullanmalı (zorunlu) veya tercih etmeli (esnek).",
-            "en": "Selected events must (hard) or should (soft) use one of the listed rooms.",
+            "tr": "Seçilen dersler listedeki dersliklerden birini kullanmalı (zorunlu) veya tercih etmeli "
+            "(esnek); 'weeks' verilirse yalnızca o haftalarda.",
+            "en": "Selected events must (hard) or should (soft) use one of the listed rooms; with 'weeks' only in "
+            "those weeks.",
         },
         {**_ROOM_IDS, **_WEEKS},
         [{"nl": "PHAR 240 A 206'da olsun", "params": {"room_ids": [12]}, "hardness": "hard"}],
@@ -256,10 +258,10 @@ _SPECS: list[KindSpec] = [
         "room_forbid",
         {"tr": "Derslik yasağı", "en": "Room forbid"},
         {
-            "tr": "Seçilen dersler listedeki derslikleri kullanmamalı.",
-            "en": "Selected events must not use the listed rooms.",
+            "tr": "Seçilen dersler listedeki derslikleri kullanmamalı; 'weeks' verilirse yalnızca o haftalarda.",
+            "en": "Selected events must not use the listed rooms; with 'weeks' only in those weeks.",
         },
-        _ROOM_IDS,
+        {**_ROOM_IDS, **_WEEKS},
         [{"nl": "Psikoloji 1. sınıf A 204'e girmesin", "params": {"room_ids": [3]}, "hardness": "hard"}],
         default_hardness="hard",
     ),
@@ -939,7 +941,7 @@ MODEL_FIELDS_BY_KIND: dict[str, str] = {
     "fixed_time": "days=[day], amount=start period",
     "room_tags": "required_tags / forbidden_tags",
     "room_pin": "room_codes (+ weeks / from_date / to_date / last_n_weeks)",
-    "room_forbid": "room_codes",
+    "room_forbid": "room_codes (+ weeks / from_date / to_date / last_n_weeks)",
     "building_preference": "buildings (+ days)",
     "room_preference": "room_codes in preference order",
     "same_room_across_weeks": "selector.course_codes",

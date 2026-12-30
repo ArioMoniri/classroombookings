@@ -460,6 +460,10 @@ def _resolve_selector(
     return program_canonical
 
 
+#: kinds whose ``weeks`` the solver applies exactly
+WEEK_SCOPED_KINDS = frozenset({"room_closed", "room_pin", "room_forbid"})
+
+
 def _weeks_from(ctx: TermContext, mp: dict[str, Any], entities: list[ResolvedEntity], issues: list[str]) -> list[int]:
     weeks = _ints(mp.get("weeks"), 1, ctx.week_count + 4)
     bounds: dict[str, int | None] = {}
@@ -603,12 +607,12 @@ def resolve_proposal(ctx: TermContext, raw: dict[str, Any]) -> ProposedConstrain
     ):
         issues.append(f"{kind} without a selector applies to every event (review)")
 
-    # --- weeks / dates (only room_closed honours weeks in the solver; every other kind - room_pin and
-    # room_forbid included - applies to all weeks of an event, so a week-limited rule needs review) -----
+    # --- weeks / dates: room_closed, room_pin and room_forbid hold in their weeks only (the solver splits a
+    # class internally, app.solver.weeksplit); every other kind applies to all weeks of a class it touches ---
     weeks = _weeks_from(ctx, mp, entities, issues)
     if weeks:
         params["weeks"] = weeks
-        if kind != "room_closed":
+        if kind not in WEEK_SCOPED_KINDS:
             issues.append(
                 "week-limited rule: the solver applies this rule to all weeks of an event; "
                 "split the meeting by week pattern first (needs review)"
