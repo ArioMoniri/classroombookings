@@ -318,11 +318,13 @@ async def import_planning_list(
     week_count: int = 14,
     on_conflict: str = "keep",
     choices: Mapping[str, str] | None = None,
+    joins: Mapping[str, int] | None = None,
 ) -> ImportReport:
     """Import / re-import a planning list. Re-imports match meetings by their stable identity
     (:mod:`app.importers.identity`), skip unchanged rows, keep planner (studio) edits of fields the file
     also changed (``on_conflict="keep"``, reported in ``extra.conflicts``; ``"take"`` applies the file),
-    and remap draft / rule ids of meetings that were archived and replaced (``extra.remapped_ids``)."""
+    and remap draft / rule ids of meetings that were archived and replaced (``extra.remapped_ids``). ``joins``: the
+    reviewer's "same class" answers (:class:`app.importers.adopt.HandMadeSections`)."""
     if on_conflict not in ("keep", "take"):
         raise ValueError("on_conflict must be keep or take")
     report = ImportReport(kind="planning-list", filename=filename or Path(path).name, term_code=term_code)
@@ -385,7 +387,7 @@ async def import_planning_list(
     with_periods = 0
     with_day_time = 0
     # a hand-made section / meeting that a row of the file names takes the file's identity (app.importers.adopt)
-    hand_made = await HandMadeSections.load(session, term.id)
+    hand_made = await HandMadeSections.load(session, term.id, joins)
     rows_of: dict[str, list[tuple[str, tuple[int, ...], int | None]]] = {}
     for i in kept:
         sk, days, _ = keyed[i]
@@ -393,6 +395,7 @@ async def import_planning_list(
             (meeting_identity(term_code, sk, days, occ[i]), days, parsed.rows[i].periods.start_period)
         )
     adopted: list[dict[str, Any]] = []
+    new_classes: list[PlanningRow] = []
 
     venue_rows = 0
     non_person: Counter[str] = Counter()
@@ -437,13 +440,13 @@ async def import_planning_list(
         section = existing_sections.get(section_key)
         class_year = r.class_years[0] if r.class_years else None
         if section is None:
-            section = hand_made.take(r.course_code, program.id if program else None, r.label)
+            section = hand_made.take(r.course_code, program.id if program else None, r.label, r.program)
             if section is not None:
                 seed_snapshot(session, snaps, "section", section.id, section_values(section))
                 existing_sections.pop(section.source_key, None)
                 existing_sections[section_key] = section
                 section.source_key = section_key
-                section.program_id = program.id if program else None
+                section.program_id = program.id if program else section.program_id
                 section.enrolment_estimated = section.enrolment_estimated and r.enrolment is None
                 adopted.append({"section_id": section.id, "course": r.course_code, "section": r.label, "row": r.row})
         if section is not None and section_key not in seen_section_keys:
@@ -457,6 +460,7 @@ async def import_planning_list(
                 typed_mr.source_key = file_key
                 report.extra["adopted_meetings"] = report.extra.get("adopted_meetings", 0) + 1
         if section is None:
+            new_classes.append(r)
             section = Section(
                 term_id=term.id,
                 course_id=course.id,
@@ -689,6 +693,17 @@ async def import_planning_list(
         report.warn(
             f"{len(adopted)} class(es) typed by hand are in the file too; they were joined with the file's row "
             "(typed values kept unless the file's were asked for)"
+        )
+    alike = [
+        {"section_id": s.id, "course": r.course_code, "section": r.label, "row": r.row}
+        for r in new_classes
+        for s in hand_made.near(r.course_code, r.label)
+    ]
+    if alike:  # after every row: a section another row took is no candidate
+        report.extra["adoption_candidates"] = alike
+        report.warn(
+            f"{len({a['section_id'] for a in alike})} class(es) typed by hand may be in the file too; they were not "
+            "joined (two match, or the section or programme differs)"
         )
     report.extra["non_room_venues"] = venue_rows
     report.extra["non_person_instructors"] = dict(non_person.most_common())
