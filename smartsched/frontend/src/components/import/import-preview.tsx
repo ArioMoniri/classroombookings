@@ -14,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert } from "@/components/ui/alert";
 import { serverMessage } from "@/lib/api/error-text";
-import { diffTotals, importDiff, importPreviewApi, largeArchives, type ImportDiffRow, type OnConflict } from "@/lib/api/rf-admin";
+import { diffTotals, importDiff, importPreviewApi, largeArchives, type ImportDiff, type ImportDiffRow, type OnConflict } from "@/lib/api/rf-admin";
 import type { ImportJob } from "@/lib/api/schemas";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
@@ -23,13 +23,23 @@ import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { ParseWarningsTable, TruncatedWarnings } from "./parse-warnings-table";
 import type { TermMismatch } from "./term-hint";
 
-const ENTITIES = ["exam_requests", "meeting_requests", "sections", "rooms", "programs", "courses", "instructors", "constraints", "weeks", "blocks", "faculties"] as const;
+const ENTITIES = ["exam_requests", "meeting_requests", "sections", "rooms", "programs", "courses", "instructors", "constraints", "weeks", "blocks", "faculties", "buildings", "terms", "schedule_runs", "assignments", "section_instructors", "holidays", "imported_snapshots"] as const;
 const FIELDS = [
   "enrolment", "capacity", "exam_capacity", "archived", "name", "full_name", "title", "email", "label", "kind", "start_date", "date", "duration", "duration_min",
   "instructor_id", "room_id", "tags", "hardness", "params", "nl_text", "code", "weekly_hours", "class_year", "program_id", "course_id", "section_id", "period",
   "start_period", "building_id", "floor", "is_bookable", "enabled", "weight", "faculty_id", "is_evening", "t_hours", "u_hours", "l_hours", "credits", "ects",
   "status", "notes", "day", "week", "group",
 ] as const;
+
+/** One line per record type; the types without a name of their own share one "Other records" line, at the end. */
+export function entityLines(counts: ImportDiff["counts"]): [string, ImportDiff["counts"][string]][] {
+  const named = Object.entries(counts).filter(([e]) => entityLabelKey(e) !== "rf.preview.entity.other");
+  const rest = Object.entries(counts).filter(([e]) => entityLabelKey(e) === "rf.preview.entity.other");
+  if (!rest.length) return named;
+  const sum = { ...rest[0]![1] };
+  for (const [, c] of rest.slice(1)) for (const k of Object.keys(c) as (keyof typeof sum)[]) sum[k] = (sum[k] ?? 0) + (c[k] ?? 0);
+  return [...named, ["other", sum]];
+}
 
 export function entityLabelKey(entity: string): MessageKey {
   return (ENTITIES as readonly string[]).includes(entity) ? (`rf.preview.entity.${entity}` as MessageKey) : "rf.preview.entity.other";
@@ -135,7 +145,7 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
               {sentence("rf.preview.unchanged", totals.unchanged)}
             </ul>
             <ul className="divide-y divide-hairline rounded-xl edge-hairline">
-              {Object.entries(diff.counts).map(([entity, c]) => (
+              {entityLines(diff.counts).map(([entity, c]) => (
                 <li key={entity} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-3 py-2 type-callout" data-testid={`import-preview-entity-${entity}`}>
                   <span className="font-medium text-label-1">{t(entityLabelKey(entity))}</span>
                   <span className="text-label-2 tabular-nums">

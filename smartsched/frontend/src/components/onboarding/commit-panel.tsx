@@ -357,7 +357,7 @@ export function CommitPanel({ job, blocking, busy, result, onCommit, decided = "
           <DialogContent className="sm:max-w-md" data-testid="onboarding-commit-confirm">
             <DialogHeader>
               <DialogTitle>{c.commitConfirmTitle(target)}</DialogTitle>
-              <DialogDescription>{c.commitConfirmLead(target, n(diff?.counts.meeting_requests?.create ?? 0))}</DialogDescription>
+              <DialogDescription>{c.commitConfirmLead(target, n((diff?.counts.meeting_requests?.create ?? 0) + (diff?.counts.exam_requests?.create ?? 0)))}</DialogDescription>
             </DialogHeader>
             <ul className="grid gap-1 type-callout" data-testid="onboarding-commit-confirm-counts">
               {changed(diff?.counts).map(([entity, v]) => (

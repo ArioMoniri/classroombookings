@@ -73,3 +73,15 @@ describe("Fark before Kaydet (ENH R4 #106)", () => {
     expect(write).not.toHaveAttribute("data-primary");
   });
 });
+
+it("the confirm counts exam requests too: an exam file does not say 0", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input instanceof Request ? input.url : input), "http://localhost");
+    return /\/commit$/.test(url.pathname) ? json({ ...DRY, counts: { exam_requests: { create: 922, update: 0, unchanged: 0, conflict: 0 } } }) : json([]);
+  }));
+  wrap(null);
+  const write = screen.getByTestId("onboarding-commit-button");
+  await waitFor(() => expect(write).toBeEnabled());
+  await userEvent.setup().click(write);
+  expect(await screen.findByTestId("onboarding-commit-confirm")).toHaveTextContent("dönemine 922 yeni talep yazılacak");
+});
