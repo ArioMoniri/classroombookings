@@ -38,11 +38,13 @@ export function usePressOnce(): React.MouseEventHandler {
       window.clearTimeout(timer)
       document.removeEventListener("pointerdown", elsewhere, true)
       document.removeEventListener("keydown", elsewhere, true)
+      document.removeEventListener("input", elsewhere, true)
       last.current = null
     }
     const timer = window.setTimeout(free, PRESS_ONCE.ms)
     document.addEventListener("pointerdown", elsewhere, true)
     document.addEventListener("keydown", elsewhere, true)
+    document.addEventListener("input", elsewhere, true) // text pasted with the mouse, dictated or filled in: no key press
     last.current = { el, free }
   }, [])
 }

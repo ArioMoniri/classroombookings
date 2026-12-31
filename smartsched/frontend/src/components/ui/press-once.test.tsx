@@ -48,6 +48,16 @@ describe("a double press on a button that starts work", () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
+  it("text pasted with the mouse or dictated in between makes the next press a new one", () => {
+    const send = vi.fn();
+    render(<><input aria-label="Adres" /><Button busy={false} onClick={send}>Kaydet</Button></>);
+    const button = screen.getByRole("button");
+    fireEvent.click(button);
+    fireEvent.input(screen.getByLabelText("Adres"), { target: { value: "https://example.invalid" } }); // no key, no pointer
+    fireEvent.click(button);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it("leaves buttons that are pressed in a row alone (next week, one more)", () => {
     const next = vi.fn();
     render(<><Button onClick={next}>Sonraki</Button><IconButton label="Bir artır" onClick={next} /></>);
