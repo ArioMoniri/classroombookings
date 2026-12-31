@@ -12,19 +12,25 @@ import { focusAfter } from "./focus-after";
  * step first (`privacy/calendar-consent.tsx`) and continue once it is given. A 409 `consent_required` that arrives
  * anyway shows the backend's sentence with a link to `grant_path` (Profil › Gizlilik).
  *
+ * FL-R20-ACA-001: without a panel address no calendar service can reach a link. As in the "Takvimime ekle" sheet, none is
+ * made then and the server's sentence says why. An earlier link is not shown or reset either: a reset would stop what
+ * still works and give a link that cannot; "Takvimime ekle" has the .ics file and Profil › Takvim removes a link.
+ *
  * The server keeps only a hash of a link's token and shows it once, when the link is made. The panel keeps
  * that token for the browser tab (sessionStorage, per user), so /bookings and /my-bookings show the same
  * links; after the tab is closed the user makes a new link (or resets them all).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, CalendarSync as CalendarSyncIcon, Check, ChevronDown, Copy, ExternalLink, Link2, RefreshCw, Unplug } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { crbs, crbsError, useCrbsMe, useCrbsMutation, type FeedTokenCreated, type SyncStatus } from "@/lib/api/crbs";
 import { useI18n } from "@/lib/i18n/provider";
+import { cn } from "@/lib/utils";
 import { Alert, ConfirmDialog, Loading, SelectField } from "@/components/admin/kit";
 import { CalendarConsentStep, ConsentRefusal, consentRefusal, needsCalendarConsent } from "@/components/privacy/calendar-consent";
 import { bookingErrorMessage } from "./booking-errors";
@@ -126,6 +132,7 @@ export function CalendarSyncPanel({ roomId, departmentId }: { roomId?: number | 
   const deptName = departments.find((d) => d.id === deptPick)?.name ?? "";
   const configured = (s?.connectors ?? []).filter((c) => c.configured);
   const needsConsent = needsCalendarConsent(s);
+  const noAddress = s?.enabled && s.feeds.link?.reason === "no_public_url" ? s.feeds.link : null;
   const doCreate = () => {
     setRefusal(null);
     create.mutate(undefined, {
@@ -159,7 +166,18 @@ export function CalendarSyncPanel({ roomId, departmentId }: { roomId?: number | 
       {status.isError ? <Alert tone="error">{bookingErrorMessage(crbsError(status.error), t)}</Alert> : null}
       {/* T-R2-15 (R2-S-11, R2-M-10): the disabled state is the card's quiet text, not a live region ("toast") */}
       {s && !s.enabled ? <p className="type-callout text-label-2" data-testid="sync-off">{t("reserve.sync.disabled")}</p> : null}
-      {s?.enabled ? (
+      {noAddress ? (
+        <div className="flex flex-col items-start gap-2">
+          <p className="type-callout text-label-2" data-testid="sync-no-address">
+            {locale === "tr" ? noAddress.message_tr : noAddress.message_en}
+          </p>
+          <Link href="/profile?calendar=1#calendar" className={cn(buttonVariants({ variant: "outline" }), "pointer-coarse:min-h-11")} data-testid="sync-export-link">
+            <CalendarPlus aria-hidden />
+            {t("calendarExport.open")}
+          </Link>
+        </div>
+      ) : null}
+      {s?.enabled && !noAddress ? (
         link ? (
           <>
             <FeedRow id="mine" title={t("reserve.sync.mine")} url={absolute(link.urls.mine)} name={t("reserve.sync.mine")} />
@@ -246,7 +264,7 @@ export function CalendarSyncPanel({ roomId, departmentId }: { roomId?: number | 
           </div>
         )
       ) : null}
-      {s?.enabled && ask ? (
+      {s?.enabled && !noAddress && ask ? (
         <CalendarConsentStep
           onGranted={() => {
             const next = ask;

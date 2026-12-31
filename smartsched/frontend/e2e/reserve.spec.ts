@@ -143,9 +143,12 @@ test.beforeAll(async () => {
 
 /** calendar sync as it was before step 7 switched it on (null = untouched) */
 let syncBefore: boolean | null = null;
+/** the panel address was empty before step 7 set it: links are offered only with one (FL-R20-ACA-001) */
+let addressSet = false;
 
 test.afterAll(async () => {
   if (syncBefore === false) await api("PUT", "/calendar/admin/settings", { calendar_sync_enabled: false }).catch(() => undefined);
+  if (addressSet) await api("PUT", "/calendar/admin/settings", { public_url: "" }).catch(() => undefined);
   await ctx.api?.dispose();
 });
 
@@ -279,10 +282,14 @@ test("6. department view: the user's department by default, colour legend, muted
   await page.getByTestId("department-select").selectOption(String(ctx.psychology.id));
 });
 
-test("7. calendar sync: private links for me, a room and a department, copy, Google / Outlook, reset", async ({ page, context }) => {
+test("7. calendar sync: private links for me, a room and a department, copy, Google / Outlook, reset", async ({ page, context, baseURL }) => {
   // calendar sync ships off until an administrator gives the KVKK sign-off (M-40; approval-first 4 covers the
   // screen): this spec's administrator signs off through the API and afterAll puts the setting back
-  const integrations = await api<{ calendar_sync_enabled: boolean }>("GET", "/calendar/admin/settings");
+  const integrations = await api<{ calendar_sync_enabled: boolean; public_url: string | null }>("GET", "/calendar/admin/settings");
+  if (!integrations.public_url) {
+    addressSet = true;
+    await api("PUT", "/calendar/admin/settings", { public_url: new URL(String(baseURL)).origin });
+  }
   if (!integrations.calendar_sync_enabled) {
     syncBefore ??= false;
     await api("PUT", "/calendar/admin/settings", { calendar_sync_enabled: true });

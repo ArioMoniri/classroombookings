@@ -6750,6 +6750,8 @@
       "fileTitle": "File downloaded",
       "fileName": "{name} downloaded.",
       "fileNote": "To stay up to date, use the link or the account option.",
+      "fileNoteLink": "To stay up to date, use the link option.",
+      "fileNoteAccount": "To stay up to date, use the account option.",
       "fileAgain": "Download again",
       "finish": "Done",
       "another": "Add something else",

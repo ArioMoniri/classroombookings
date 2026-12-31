@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
+import pytest
+
 from tests.api_fixtures import client  # noqa: F401
 from tests.crbs_env import env  # noqa: F401
 from tests.crbs_support import role_id
@@ -128,3 +130,28 @@ async def test_cal10_f02_no_panel_address_no_link_channel(env):  # noqa: F811
     )
     link = (await env.client.get("/api/v1/calendar/export/options", headers=ayse)).json()["channels"]["link"]
     assert link["available"] is True and "reason" not in link
+
+
+@pytest.mark.parametrize("address", ["https://rezervasyon.uni.edu.tr", "http://localhost:3000"])
+async def test_calendar_sync_gives_the_same_answer_about_links_as_the_export_sheet(env, address):  # noqa: F811
+    """FL-R20-ACA-001: /my-bookings asks ``GET /calendar/sync``; it says what the calendar sheet says."""
+    from tests.integrations_support import calendar_consent, kvkk_sign_off
+
+    async def both() -> tuple[dict, dict]:
+        sheet = (await env.client.get("/api/v1/calendar/export/options", headers=ayse)).json()["channels"]["link"]
+        return (await env.client.get("/api/v1/calendar/sync", headers=ayse)).json()["feeds"]["link"], sheet
+
+    _, ayse = await env.user("ayni.cevap@uni.edu.tr")
+    await env.client.put("/api/v1/calendar/admin/settings", json={"public_url": ""}, headers=env.admin)
+    link, _sheet = await both()
+    assert link == {"available": False}  # calendar sync off: no word about the address
+    await kvkk_sign_off(env)
+    await calendar_consent(env.client, ayse)
+    link, sheet = await both()
+    assert link["available"] is False and link["reason"] == "no_public_url"
+    assert link == {k: sheet[k] for k in ("available", "reason", "message_tr", "message_en")}
+    # an address the administrator set, a localhost one too (clean_public_url): links as before
+    r = await env.client.put("/api/v1/calendar/admin/settings", json={"public_url": address}, headers=env.admin)
+    assert r.status_code == 200, r.text
+    link, sheet = await both()
+    assert link == {"available": True} and sheet["available"] is True

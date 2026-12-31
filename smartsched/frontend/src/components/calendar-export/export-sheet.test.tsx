@@ -232,6 +232,24 @@ describe("CalendarExportSheet", () => {
     expect(await screen.findByTestId("cal-error")).toHaveTextContent("Bu bölümün derslerini dışa aktarma yetkiniz yok.");
   });
 
+  it.each([
+    ["the link only", true, false, "Güncel kalmasını istiyorsanız bağlantı seçeneğini kullanın."],
+    ["the account only", false, true, "Güncel kalmasını istiyorsanız hesap seçeneğini kullanın."],
+    ["neither", false, false, "Dosya bir kez indirilir; sonraki değişiklikler gelmez."],
+  ])("file: the done screen names only what step 2 offered: %s (FL-R20-ACA-002)", async (_name, link, google, note) => {
+    api.options = baseOptions({ consent: null, channels: { link, file: true, push: [{ provider: "google", configured: google, connected: false }] } });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("BEGIN:VCALENDAR", { status: 200, headers: { "Content-Type": "text/calendar" } })));
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:x") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const user = userEvent.setup();
+    renderSheet();
+    await user.click(await screen.findByTestId("cal-scope-my_classes"));
+    await user.click(await screen.findByTestId("cal-channel-file"));
+    await user.click(screen.getByTestId("cal-submit"));
+    expect(await screen.findByTestId("cal-file-note")).toHaveTextContent(new RegExp(`^${note}$`));
+    vi.unstubAllGlobals();
+  });
+
   it("file: downloads the one-off .ics and says it does not update", async () => {
     api.options = baseOptions({ consent: null });
     const fetchMock = vi.fn(async () => new Response("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n", { status: 200, headers: { "Content-Type": "text/calendar", "Content-Disposition": 'attachment; filename="derslerim-2026-bahar.ics"' } }));

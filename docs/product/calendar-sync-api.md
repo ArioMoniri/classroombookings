@@ -64,7 +64,8 @@ their own switch (decision text). While off, endpoints can be registered and tes
       "room": "https://rezervasyon.example.edu.tr/api/v1/calendar/feeds/{token}/room/{id}.ics",
       "department": "https://rezervasyon.example.edu.tr/api/v1/calendar/feeds/{token}/department/{id}.ics",
       "room_group": "https://rezervasyon.example.edu.tr/api/v1/calendar/feeds/{token}/room-group/{id}.ics"
-    }
+    },
+    "link": {"available": true}
   },
   "connectors": [
     {"provider": "google", "label": "Google Calendar", "configured": false, "connected": false},
@@ -81,6 +82,9 @@ their own switch (decision text). While off, endpoints can be registered and tes
 * `url_templates` are absolute when the public URL is configured (`integrations.public_url`, else the
   `PUBLIC_URL` environment variable); otherwise they are paths starting with `/api/v1/…` and the panel prefixes
   `window.location.origin`.
+* `feeds.link` is the answer of `GET /calendar/export/options` `channels.link`: without a public URL it is
+  `{"available": false, "reason": "no_public_url", "message_tr", "message_en"}`. **UI rule: then offer no link** (no
+  create, no reset, no "Add to Google / Outlook"), show the sentence and the `.ics` download.
 * **UI rule: hide a connector whose `configured` is `false`.** Never show a disabled "Connect" button for it.
 
 ## 2. Subscription feeds

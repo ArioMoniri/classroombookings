@@ -196,3 +196,40 @@ describe("#300: only calendars the person may open", () => {
     api.department = null;
   });
 });
+
+describe("FL-R20-ACA-001: no panel address, no subscription link", () => {
+  const link = { available: false, reason: "no_public_url", message_tr: "Abonelik bağlantısı için yöneticinizin panel adresini girmesi gerekiyor.", message_en: "A subscription link needs the panel address." };
+  const withLink = (state: object, tokens: object[] = [], connectors: object[] = []) => {
+    const s = sync(true);
+    return { ...s, connectors, feeds: { ...s.feeds, tokens, link: state } };
+  };
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    api.options = { rooms: [], room_groups: [], departments: [] };
+  });
+
+  it("says why in the server's words, offers no link and points to the .ics download", async () => {
+    api.sync = withLink(link, [], [{ provider: "google", label: "Google", configured: true, connected: false }]);
+    renderIt(<CalendarSyncPanel />);
+    expect(await screen.findByTestId("sync-no-address")).toHaveTextContent(link.message_tr);
+    expect(screen.queryByTestId("sync-create")).toBeNull();
+    expect(screen.getByTestId("sync-export-link")).toHaveAttribute("href", "/profile?calendar=1#calendar");
+    // the account connection does not need the address
+    expect(screen.getByTestId("sync-connect-google")).toBeInTheDocument();
+  });
+
+  it("a link made earlier, also one this tab still knows, is neither shown nor reset", async () => {
+    window.sessionStorage.setItem("smartsched.calendar-link.5", JSON.stringify({ hint: "abcd", urls: { mine: "/m", room: "/r/{id}", department: "/d/{id}" } }));
+    api.sync = withLink(link, [{ id: 7, label: "SmartSched", hint: "abcd", created_at: "2026-10-18T10:00:00Z" }]);
+    renderIt(<CalendarSyncPanel />);
+    await screen.findByTestId("sync-no-address");
+    for (const id of ["sync-url-mine", "sync-google-mine", "sync-outlook-mine", "sync-reset", "sync-existing"]) expect(screen.queryByTestId(id)).toBeNull();
+  });
+
+  it("with an address nothing changes", async () => {
+    api.sync = withLink({ available: true });
+    renderIt(<CalendarSyncPanel />);
+    expect(await screen.findByTestId("sync-create")).toBeInTheDocument();
+    expect(screen.queryByTestId("sync-no-address")).toBeNull();
+  });
+});
