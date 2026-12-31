@@ -14,7 +14,7 @@ import { assignment, fixtureIndex } from "@/test/fixtures/calendar-index";
 import { checkMove } from "./model/check";
 import { buildModel } from "./model/index-model";
 import { runOptionLabel } from "./model/run-label";
-import { capacityIssue, MoveDialog, moveTargetText } from "./move-dialog";
+import { capacityIssue, MoveDialog, movedRow, moveTargetText } from "./move-dialog";
 
 const t = (k: MessageKey, v?: Record<string, string | number>) => translate("tr", k, v);
 /** 90 students in A 101 (58) + C 202 (72), Monday P3-P4 */
@@ -123,5 +123,19 @@ describe("the words", () => {
     const run = { id: 4, kind: "EXAM", status: "FEASIBLE", horizon: "TERM", horizon_params: { weeks: [] }, label: "Grid import: final.xlsx" };
     expect(runOptionLabel(run, t, false).short).toBe("#4 · Tablo aktarımı: final.xlsx");
     expect(runOptionLabel(run, (k: MessageKey, v) => translate("en", k, v), false).short).toBe("#4 · Imported board: final.xlsx");
+  });
+});
+
+describe("the class panel after a move of one week (FL-R19-ACA-002)", () => {
+  const one = model.eventByAid.get(2)![0]; // ENG 102 §1 in A 101, every week
+  const kept = { ...one.a, weeks: one.a.weeks.filter((w) => w !== 3) };
+  const split = { ...one.a, id: 900, rooms: [5], weeks: [3] };
+  const target = { room: 5, day: one.day, sp: one.sp };
+  it("follows the moved week, not the row that kept the old room", () => {
+    expect(movedRow([kept, split], one, target, { scope: "week", week: 3 })?.id).toBe(900);
+  });
+  it("stays where it is when the row itself moved, and never jumps to another class", () => {
+    expect(movedRow([{ ...one.a, rooms: [5] }], one, target, { scope: "all", week: 3 })).toBeNull();
+    expect(movedRow([kept, { ...split, mr: 1 }], one, target, { scope: "week", week: 3 })).toBeNull();
   });
 });

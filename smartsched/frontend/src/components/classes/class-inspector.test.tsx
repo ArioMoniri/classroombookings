@@ -113,6 +113,21 @@ describe("ClassInspector phone footer (round-2 T-R2-28, R2-M-15)", () => {
   });
 });
 
+describe("a class that clashes in one week only (FL-R19-ACA-002)", () => {
+  const text = { tr: "3. haftada A 102 dolu", en: "A 102 is taken in week 3" };
+  const row = ClassRow.parse({ id: 42, kind: "meeting", course_code: "MAT 101", req: {}, definitive: {}, placement: null, placement_status: "conflict", provenance: { kind: "planning_list" }, issues: [{ code: "room_overlap", severity: "hard", text }] });
+  it("the row of the other weeks does not carry that week's conflict; the clashing row and the class list do", () => {
+    const { unmount } = wrap(<ClassInspector {...base({ row })} />);
+    expect(screen.getByTestId("inspector-status")).toHaveTextContent("Placed");
+    unmount();
+    const clash = wrap(<ClassInspector {...base({ row, assignment: { ...a, reasons: ["room overlap: A102 with X"] } })} />);
+    expect(screen.getByTestId("inspector-status")).toHaveTextContent(text.en);
+    clash.unmount();
+    wrap(<ClassInspector {...base({ row, assignment: undefined, runId: null, surface: "classes" })} />);
+    expect(screen.getByTestId("inspector-status")).toHaveTextContent(text.en);
+  });
+});
+
 describe("ClassInspector notes (A-04)", () => {
   const row = ClassRow.parse({
     id: 42,

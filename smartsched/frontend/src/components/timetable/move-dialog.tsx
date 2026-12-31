@@ -33,6 +33,15 @@ export interface ScopeValue {
 }
 
 /**
+ * The row that holds the moved weeks after a move of one week (or from a week on), which splits the class; null when the
+ * row itself moved (FL-R19-ACA-002: the panel stayed on the row that kept the old room and the other weeks).
+ */
+export function movedRow<R extends Pick<CalEvent["a"], "id" | "mr" | "ex" | "day" | "sp" | "rooms" | "weeks">>(rows: readonly R[], ev: Pick<CalEvent, "a">, target: { room: number; day: number; sp: number }, scope: Pick<ScopeValue, "scope" | "week">): R | null {
+  const same = (r: R) => r.id !== ev.a.id && r.mr === ev.a.mr && r.ex === ev.a.ex && r.day === target.day && r.sp === target.sp && r.rooms.includes(target.room);
+  return rows.find((r) => same(r) && (scope.scope === "all" || r.weeks.includes(scope.week))) ?? null;
+}
+
+/**
  * Where a move goes, for its toast, its undo entry and the drop's popover: the rooms the class ends up in, the new day
  * and time when they change (FL-R19-ADM-002: a move to Saturday said only "ADS 253 → A 109 taşındı") and the weeks the
  * move touched (round-3 #67: "D 105, 3. hafta", "D 105, 3. haftadan itibaren"); desktop and phone say the same.

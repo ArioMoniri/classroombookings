@@ -35,7 +35,7 @@ import { MonthHeat, TermHeat } from "./heat-lenses";
 import { EventMenu, eventIn, useEventMenu } from "./event-menu";
 import { MobileCalendar } from "./mobile-calendar";
 import { TimetableNoAccess } from "./no-access";
-import { MoveDialog, MovePopover, moveTargetText, type PendingMove, type ScopeValue } from "./move-dialog";
+import { MoveDialog, MovePopover, movedRow, moveTargetText, type PendingMove, type ScopeValue } from "./move-dialog";
 import { BrokenRulesBanner } from "@/components/runs/broken-banner";
 import { ConflictBanner } from "@/components/conflicts/conflict-banner";
 import { QuickCreate, type CreateRequest } from "./quick-create";
@@ -370,7 +370,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
         const label = ev.a.label;
         // FL-R19-ACA-002: a move of one week (or from a week on) splits the row; the panel follows the moved weeks,
         // not the row that kept the old room and the other weeks
-        const moved = (res.result?.assignments ?? []).find((a) => a.id !== ev.a.id && a.mr === ev.a.mr && a.ex === ev.a.ex && a.day === target.day && a.sp === target.sp && a.rooms.includes(target.room) && (scope.scope === "all" || a.weeks.includes(scope.week)));
+        const moved = movedRow(res.result?.assignments ?? [], ev, target, scope);
         if (moved && !res.draftRunId) setSelection((s) => (s.has(ev.a.id) ? new Set([...s].map((id) => (id === ev.a.id ? moved.id : id))) : s));
         window.setTimeout(() => {
           const chips = [...document.querySelectorAll<HTMLElement>('[data-testid="calendar-event"]')];
