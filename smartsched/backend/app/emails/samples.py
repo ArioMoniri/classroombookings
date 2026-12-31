@@ -27,8 +27,16 @@ _ITEMS = {
 
 _COMMON: dict[str, Any] = {"name": "{user}", "org": "Örnek Üniversitesi", "base_url": BASE}
 
+_CODE = "Kq7Zp2Lm9Xw4Rt8Vb3Nc"
+
 _BY_KIND: dict[str, dict[str, dict[str, Any] | Any]] = {
-    "password_reset": {"*": {"code": "Kq7Zp2Lm9Xw4Rt8Vb3Nc", "valid_hours": 24, "cta_url": f"{BASE}/reset-password"}},
+    "password_reset": {
+        "*": {
+            "code": _CODE,
+            "valid_hours": 24,
+            "cta_url": f"{BASE}/reset-password#token={_CODE}",
+        }
+    },
     "invitation": {
         "*": {
             "inviter": "{admin}",
@@ -214,7 +222,7 @@ _BY_KIND: dict[str, dict[str, dict[str, Any] | Any]] = {
     },
     "mfa_required": {"*": {"grace_days": 14, "cta_url": f"{BASE}/profile#security"}},
     "password_reset_link_by_admin": {
-        "*": {"actor": "{admin}", "valid_hours": 24, "cta_url": f"{BASE}/reset-password?token=Kq7Zp2Lm9Xw4Rt8Vb3Nc"}
+        "*": {"actor": "{admin}", "valid_hours": 24, "cta_url": f"{BASE}/reset-password#token={_CODE}"}
     },
 }
 

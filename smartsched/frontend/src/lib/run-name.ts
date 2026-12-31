@@ -8,5 +8,9 @@ export function runName<K extends string = MessageKey>(label: string | null | un
   const text = label?.trim() ?? "";
   const file = /^Grid import: (.+)$/.exec(text)?.[1];
   if (file) return t("runs.importedFile" as K, { file });
+  // a copy of the published plan with a forced edit (backend run_copy.draft_label; before #443 it began with "Taslak:",
+  // also after it was published)
+  const edited = /^(?:Taslak: yayındaki plan #(\d+) için|#(\d+) planında) zorunlu düzenleme$/.exec(text);
+  if (edited) return t("runs.forcedEdit" as K, { id: (edited[1] ?? edited[2])! });
   return text === "Baseline: imported schedule" ? t("runs.importedSchedule" as K) : text;
 }

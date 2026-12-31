@@ -57,6 +57,7 @@ class KindSpec:
             "heading": f"{self.kind}.heading",
             "status": f"{self.kind}.status",
             "after": f"{self.kind}.after",
+            "after_no_link": f"{self.kind}.after_no_link",
             "why": f"{self.kind}.why",
             "intro": self.intro_key or f"{self.kind}.intro",
             "cta": f"{self.kind}.cta",

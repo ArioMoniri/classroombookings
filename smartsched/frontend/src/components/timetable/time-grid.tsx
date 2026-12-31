@@ -35,7 +35,7 @@ import { dur, ease, springs, useReduce } from "@/lib/motion";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { EventChip, chipVars } from "./event-chip";
-import { checkMove, slotFree, spanText, whenText, type CheckResult } from "./model/check";
+import { cellState, checkMove, slotFree, spanText, whenText, type CheckResult } from "./model/check";
 import type { GhostPlacement } from "./model/compare";
 import { GUTTER_W, MIN_CHIP_W, layoutLanes, nowOffset, periodAt, rowTable, spanHeight, visibleRange, type RowTable } from "./model/geometry";
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -688,7 +688,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
       const tgt = targetFor(next.ev, next.col, next.sp);
       const c = checkMove(model, next.ev, { ...tgt, mask });
       const room = model.roomById.get(tgt.room)?.name ?? "";
-      props.onAnnounce(t("calendar.drag.over", { label: next.ev.a.label, room, when: whenText(tgt.day, tgt.sp, tgt.ep)[lang], state: c.ok ? t("calendar.drag.fits") : c.hard[0]?.text[lang] ?? "" }));
+      props.onAnnounce(t("calendar.drag.over", { label: next.ev.a.label, room, when: whenText(tgt.day, tgt.sp, tgt.ep)[lang], state: cellState(next.ev, tgt, c, lang, t("calendar.drag.fits")) }));
       return;
     }
     if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {

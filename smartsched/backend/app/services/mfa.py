@@ -1362,7 +1362,7 @@ async def send_reset_link(db: AsyncSession, actor: User, target: User, reason: s
     from app.models.booking import PasswordResetToken
     from app.services import mail
     from app.services.bookings_settings import smtp_configured
-    from app.services.bookings_users import RESET_TTL, _hash, _revoke_open_tokens
+    from app.services.bookings_users import RESET_TTL, _hash, _revoke_open_tokens, reset_link
 
     kind = await account_type(db, target)
     if kind == "sso":
@@ -1414,7 +1414,7 @@ async def send_reset_link(db: AsyncSession, actor: User, target: User, reason: s
         "password_reset_link_by_admin",
         to_email=target.email,
         user=target,
-        link=f"/reset-password?token={token}",
+        link=reset_link(token),
         deliver_now=True,
         actor=_label(actor),
         valid_hours=hours,

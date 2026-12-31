@@ -172,6 +172,24 @@ async def test_password_reset_is_the_themed_code_mail_and_keeps_no_code(env, mon
     assert ok.status_code == 200
 
 
+async def test_444_the_self_service_link_carries_the_code_behind_the_hash_and_works_once(env, monkeypatch):  # noqa: F811
+    await _smtp(env, monkeypatch)
+    await env.user("unutkan@uni.edu.tr", firstname="Ü.", lastname="I.")
+    r = await env.client.post("/api/v1/auth/password-reset/request", json={"email": "unutkan@uni.edu.tr"})
+    assert r.status_code == 202, r.text
+    (msg,) = _sent_to("unutkan@uni.edu.tr")
+    plain, html = _parts(msg)
+    code = next(line for line in plain.splitlines() if line and " " not in line)
+    link = f"https://plan.uni.edu.tr/reset-password#token={code}"  # after the #: in no request, access log or Referer
+    assert link in plain and f'href="{link}"' in html and "?token=" not in plain + html
+    (row,) = await _rows("password_reset")
+    assert row.link == "/reset-password" and code not in f"{row.body}{row.subject}{row.details}"
+    body = {"token": code, "password": "yeni-parola-2026"}
+    assert (await env.client.post("/api/v1/auth/password-reset/confirm", json=body)).status_code == 200
+    again = await env.client.post("/api/v1/auth/password-reset/confirm", json=body)
+    assert again.status_code == 400 and again.json()["detail"]["code"] == "code_expired"
+
+
 async def test_rendering_failure_still_sends_plain_text(env, monkeypatch):  # noqa: F811
     await _smtp(env, monkeypatch)
     from app.services import mail

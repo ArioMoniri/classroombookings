@@ -358,6 +358,13 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+def reset_link(token: str) -> str:
+    """The panel path of an e-mailed reset link (#444). The code stands after the ``#``: a browser never sends that
+    part, so it reaches no access log and no ``Referer``. The page takes it out of the address as soon as it has read
+    it; opening the link spends nothing, only setting the password does."""
+    return f"/reset-password#token={token}"
+
+
 @dataclass
 class IssuedToken:
     token: str
@@ -392,7 +399,7 @@ async def issue_reset_token(
             "code": token,
             "valid_hours": int(RESET_TTL.total_seconds() // 3600),
             "name": mail.display_name(user),
-            "link": "/reset-password",
+            "link": reset_link(token),  # never stored: the outbox row below keeps the plain page
         }
         rendered = await mail.render_for(session, "password_reset", lang, **ctx)
         row = await notify(

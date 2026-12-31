@@ -1,12 +1,13 @@
 "use client";
 /**
  * /reset-password: request a one-time code (never reveals whether the account exists; without SMTP the
- * administrators are notified) and set a new password with the code (`?token=` pre-fills it).
+ * administrators are notified) and set a new password with the code. The links of the e-mails carry the code after
+ * the `#` (#444), which no server, log or referrer sees; it is read once and taken out of the address (and out of the
+ * browser's history) before anything else happens. `?token=` of an older mail works the same way.
  * T-R2-06 (R2-A-06, R2-S-12): no LDAP sentence; the page names the 24-hour code lifetime. AUX12-F07 (fix-h): the new
  * password goes through SetPasswordForm (12 characters, show/hide, one field) and the request field carries the SSO line.
  */
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { BusyLabel } from "@/components/ui/busy-label";
@@ -16,19 +17,35 @@ import { SetPasswordForm } from "@/components/auth/set-password-form";
 import { CREDENTIAL_FORM } from "@/components/auth/credential-form";
 import { useI18n } from "@/lib/i18n/provider";
 import { useHydrated } from "@/lib/use-hydrated";
+import { linkCode, withoutLinkCode } from "@/lib/reset-link";
 import { Alert, Field } from "./kit";
 import { PublicCard } from "./public-card";
 
 export function ResetPassword() {
-  const params = useSearchParams();
-  const [mode, setMode] = useState<"request" | "confirm">(params.get("token") ? "confirm" : "request");
+  const hydrated = useHydrated(); // the server never sees the part after the #, so the code is read in the browser only
+  const [opened, setOpened] = useState(0);
+  useEffect(() => {
+    // the link pasted into a tab that shows this page already: only the part after the # changes, nothing loads
+    const onHash = () => linkCode(window.location) && setOpened((n) => n + 1);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  return <Steps key={hydrated ? opened : "server"} code={hydrated ? linkCode(window.location) : ""} />;
+}
+
+function Steps({ code }: { code: string }) {
+  const [initialToken] = useState(code);
+  useEffect(() => {
+    if (initialToken) window.history.replaceState(null, "", withoutLinkCode(window.location));
+  }, [initialToken]);
+  const [mode, setMode] = useState<"request" | "confirm">(initialToken ? "confirm" : "request");
   // #305: the pressed button goes with its step; the next step's first field takes the focus
   const [moved, setMoved] = useState(false);
   const go = (to: "request" | "confirm") => {
     setMoved(true);
     setMode(to);
   };
-  return mode === "request" ? <RequestForm autoFocus={moved} onHaveCode={() => go("confirm")} /> : <ConfirmForm autoFocus={moved} initialToken={params.get("token") ?? ""} onBack={() => go("request")} />;
+  return mode === "request" ? <RequestForm autoFocus={moved} onHaveCode={() => go("confirm")} /> : <ConfirmForm autoFocus={moved} initialToken={initialToken} onBack={() => go("request")} />;
 }
 
 function RequestForm({ autoFocus, onHaveCode }: { autoFocus: boolean; onHaveCode: () => void }) {

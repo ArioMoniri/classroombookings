@@ -1,16 +1,17 @@
 // Flow-loop round 2, lane A (T-R2-06, R2-A-06 / R2-S-12 / R2-M-22): the reset page has its own password hint (no LDAP
 // sentence), the requested text names the 24 hours, and a wrong or short code reads the coded Turkish refusal.
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("token=12"), useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
 
 import { ResetPassword } from "./reset-password";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { translate } from "@/lib/i18n";
 
 describe("T-R2-06: reset page copy", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/reset-password?token=12"));
   it("the new-password hint is the reset page's own: no LDAP / directory sentence", () => {
     render(
       <QueryClientProvider client={new QueryClient()}>

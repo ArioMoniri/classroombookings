@@ -32,6 +32,12 @@ describe("buildSheet", () => {
     expect(m.cards.map((c) => `${c.audience}:${c.key}`)).toEqual(["approver:approvals_inbox"]);
   });
 
+  it("delta: a card the server left out (the person cannot open its page) does not come back (#445)", () => {
+    const cards = [{ key: "users_roles", audience: "admin" }, { key: "rooms_access", audience: "admin" }];
+    const m = buildSheet(makeState({ audiences: ["admin", "staff"], primary: "admin", show: { kind: "delta", audiences: ["admin"] }, sheet: { cards } }))!;
+    expect(m.cards.map((c) => c.key)).toEqual(["users_roles", "rooms_access"]);
+  });
+
   it("server cards win and carry the admin's overrides", () => {
     const m = buildSheet(makeState({ sheet: { cards: [{ key: "my_bookings", overrides: { title: "Benim salonlarım" } }], updated: true } }))!;
     expect(m.cards).toHaveLength(1);

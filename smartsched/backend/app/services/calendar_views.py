@@ -261,11 +261,9 @@ class RunContext:
         if m is None or not rooms or a.exam_request_id:
             return []
         keys: list[tuple[Any, ...]] = [("course", a.day, rooms, m.course_id, a.start_period, a.end_period)]
-        if self._head_of is None:
-            members = (self.run.stats or {}).get("event_members") or {}
-            self._head_of = {int(x): int(head) for head, ms in members.items() for x in ms or []}
-        if m.id in self._head_of:
-            keys.append(("event", a.day, rooms, self._head_of[m.id]))
+        heads = self._heads()
+        if m.id in heads:
+            keys.append(("event", a.day, rooms, heads[m.id]))
         return keys
 
     def joint_partners(self, a: Assignment) -> list[Assignment]:
@@ -290,6 +288,22 @@ class RunContext:
                 ):
                     out[o.id] = o
         return list(out.values())
+
+    def _heads(self) -> dict[int, int]:
+        """Request id -> the solver's class it belongs to (``stats.event_members``)."""
+        if self._head_of is None:
+            members = (self.run.stats or {}).get("event_members") or {}
+            self._head_of = {int(x): int(head) for head, ms in members.items() for x in ms or []}
+        return self._head_of
+
+    def section_clash(self, mine: MeetingFacts, a: Assignment) -> bool:
+        """#442: ``a`` is another section of ``mine``'s course. One class cannot sit in both (the hard rule of the
+        planner-level check, ``planner_check``), unless they are one joint lecture. A board cell without a request of
+        its own is only guessed to be that section, so it says nothing."""
+        if a.meeting_request_id is None:
+            return False
+        heads = self._heads()
+        return heads.get(mine.id, mine.id) != heads.get(a.meeting_request_id, a.meeting_request_id)
 
     def room_blocks(self, rid: int) -> list[Block]:
         if self._blocks_by_room is None:
@@ -571,6 +585,8 @@ def _compact(ctx: RunContext, rows: list[Assignment], reasons: dict[int, list[st
                 fac=m.faculty_id if m else None,
                 slot=m.slot if m else 8,
                 year=(m.years[0] if m and m.years else (e.class_year if e else None)),
+                years=m.years if m and len(m.years) > 1 else [],
+                own_request=bool(m and a.meeting_request_id),
                 evening=bool(m and m.evening),
                 instr=m.instr_names if m else ([e.instructor_text] if e and e.instructor_text else []),
                 instr_ids=m.instr_ids if m else [],
@@ -909,6 +925,8 @@ class Candidate:
     joint: int | None = None
     #: the day does not change (another room or hour): nothing is moved onto a holiday it already sits on
     same_day: bool = False
+    #: the row has a request of its own (``Assignment.meeting_request_id``): the planner-level check knows its class
+    linked: bool = False
     #: an exam that would leave the day or hour the university set (FL-R14-ADM-001)
     retimed: bool = False
     #: rooms its other board cells keep at this time (``RunContext.rooms_beside``): seats, but nothing moves there
@@ -1125,7 +1143,7 @@ def check_candidate(
             mine.program_id is not None
             and mine.program_id == other.program_id
             and set(mine.years) & set(other.years)
-            and mine.course_id != other.course_id
+            and (mine.course_id != other.course_id or (c.linked and ctx.section_clash(mine, a)))
         ):
             yr = sorted(set(mine.years) & set(other.years))[0]
             hard.append(
@@ -1410,6 +1428,7 @@ def plan_moves(ctx: RunContext, items: list[MoveItemIn]) -> list[PlannedMove]:
             current_rooms=ints(base.room_ids),
             exam_id=base.exam_request_id,
             joint=joint_of.get(base.id),
+            linked=base.meeting_request_id is not None,
             same_day=all(m.day == day for m, _ in parts),
             retimed=any(exam_time.changes(ctx.run, m, day, sp, ep) for m, _ in parts),
         )
@@ -1677,6 +1696,7 @@ def _checks(ctx: RunContext, a: Assignment) -> list[dict[str, Any]]:
         size=size,
         meeting=m,
         current_rooms=rids,
+        linked=a.meeting_request_id is not None,
     )
     hard, _ = check_candidate(ctx, cand)
     instr = [i for i in hard if i.code == "instructor"]

@@ -377,7 +377,7 @@ async def activate_run(
     from sqlalchemy import update
     from sqlalchemy.exc import IntegrityError
 
-    from app.services import publish_guard
+    from app.services import publish_guard, run_copy
 
     run = await _run(db, run_id)
     blockers = await publish_blockers(db, run)
@@ -417,6 +417,7 @@ async def activate_run(
                     "confirm_field": "confirm_forced_breaks",
                 },
             )
+    label = run_copy.published_label(run.label)
     try:
         await db.execute(
             update(ScheduleRun)
@@ -427,7 +428,7 @@ async def activate_run(
         res = await db.execute(
             update(ScheduleRun)
             .where(ScheduleRun.id == run.id, ScheduleRun.status.in_(PUBLISHABLE), ScheduleRun.is_active.is_(False))
-            .values(is_active=True)
+            .values(is_active=True, label=label)
             .execution_options(synchronize_session=False)
         )
         if not getattr(res, "rowcount", 0):  # published by a double press, or cancelled / re-run meanwhile
@@ -442,7 +443,7 @@ async def activate_run(
             "run",
             run.id,
             before={"active_run_id": previous},
-            after={"active_run_id": run.id, "status": run.status, "hard_score": run.hard_score, "label": run.label},
+            after={"active_run_id": run.id, "status": run.status, "hard_score": run.hard_score, "label": label},
             actor=user,
             term_id=run.term_id,
         )

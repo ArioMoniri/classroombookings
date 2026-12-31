@@ -70,6 +70,11 @@ TR: dict[str, str] = {
         "Kod {valid_hours} saat geçerlidir ve bir kez kullanılabilir. Düğme açılmazsa giriş sayfasında "
         '"Parolamı unuttum" adımına bu kodu yazın.'
     ),
+    # #444: the mail has no button, so nothing is said about one
+    "password_reset.after_no_link": (
+        "Kod {valid_hours} saat geçerlidir ve bir kez kullanılabilir. Giriş sayfasında "
+        '"Parolamı unuttum", sonra "Kodum var" adımını seçip bu kodu yazın.'
+    ),
     "password_reset.note": "Bu isteği siz yapmadınız mı? Bir şey yapmanız gerekmez; parolanız değişmez.",
     # --- 8.2 invitation -----------------------------------------------------------------------------
     "invitation.subject": "{inviter} sizi SmartSched'e davet etti",
@@ -603,6 +608,10 @@ EN: dict[str, str] = {
     "password_reset.after": (
         "The code is valid for {valid_hours} hours and works once. If the button does not open, enter this code at "
         '"Forgot password" on the sign-in page.'
+    ),
+    "password_reset.after_no_link": (
+        "The code is valid for {valid_hours} hours and works once. On the sign-in page choose "
+        '"Forgot password?", then "I have a code", and enter this code.'
     ),
     "password_reset.note": "Didn't ask for this? You don't need to do anything; your password stays the same.",
     "invitation.subject": "{inviter} invited you to SmartSched",

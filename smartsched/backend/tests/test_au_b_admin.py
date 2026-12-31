@@ -201,7 +201,7 @@ async def test_reset_link_is_mailed_never_shown_and_works(setup, monkeypatch) ->
     sent = [m for m in FakeSMTP.sent if m["To"] == EMAIL]
     assert len(sent) == 1
     plain = sent[0].get_body(preferencelist=("plain",)).get_content()
-    m = re.search(r"https://plan\.uni\.edu\.tr/reset-password\?token=([A-Za-z0-9_\-]+)", plain)
+    m = re.search(r"https://plan\.uni\.edu\.tr/reset-password#token=([A-Za-z0-9_\-]+)", plain)
     assert m, plain
     token = m.group(1)
     assert token not in r.text

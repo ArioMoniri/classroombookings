@@ -16,7 +16,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import type { IndexRoom } from "@/lib/api/calendar";
 import { chipVars } from "./event-chip";
-import { checkMove, slotFree, spanText, whenText, type CheckResult } from "./model/check";
+import { cellState, checkMove, slotFree, spanText, whenText, type CheckResult } from "./model/check";
 import { dayEndMin, dayStartMin, minuteX, periodEndMin, periodStartMin, visibleRange } from "./model/geometry";
 import { allClosed, meetingMask, type CalBlock, type CalBooking, type CalEvent, type CalendarModel, type WeekMask } from "./model/index-model";
 import { pullFactor } from "./model/magnet";
@@ -295,7 +295,7 @@ function DayTimelineImpl(p: DayTimelineProps) {
       const check = checkMove(p.model, kb.ev, { ...tg, mask: p.mask });
       setKb({ ev: kb.ev, row, sp, check });
       reveal(row, sp, sp + span);
-      p.onAnnounce(t("calendar.drag.over", { label: kb.ev.a.label, room: p.rooms[row]?.name ?? "", when: whenText(tg.day, tg.sp, tg.ep)[lang], state: check.ok ? t("calendar.drag.fits") : (check.hard[0]?.text[lang] ?? "") }));
+      p.onAnnounce(t("calendar.drag.over", { label: kb.ev.a.label, room: p.rooms[row]?.name ?? "", when: whenText(tg.day, tg.sp, tg.ep)[lang], state: cellState(kb.ev, tg, check, lang, t("calendar.drag.fits")) }));
       return;
     }
     // a clicked chip holds the focus: the keys act on it

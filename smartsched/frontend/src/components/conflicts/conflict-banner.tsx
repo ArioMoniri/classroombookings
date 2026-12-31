@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { useConflictSummary } from "@/lib/api/booking-conflicts";
 import { usePermissions } from "@/lib/api/shell-extra";
 import { useI18n } from "@/lib/i18n/provider";
+import { runName } from "@/lib/run-name";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +40,7 @@ export function ConflictBanner({ className }: { className?: string }) {
           }
         >
           {bannerText(locale === "tr" ? r.message_tr : r.message_en) || t("resolver.bannerFallback", { n: r.open })}
-          {r.label ? <span className="block type-footnote opacity-80">{r.label}</span> : null}
+          {r.label ? <span className="block type-footnote opacity-80">{runName(r.label, t)}</span> : null}
         </Alert>
       ))}
     </div>

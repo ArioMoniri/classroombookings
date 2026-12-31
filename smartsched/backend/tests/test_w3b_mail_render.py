@@ -13,7 +13,8 @@ from html.parser import HTMLParser
 
 import pytest
 from app import emails
-from app.emails import KINDS, Rendered, render, sample_context
+from app.emails import KINDS, Brand, Rendered, render, sample_context
+from app.emails.strings import shipped
 
 LOCALES = ("tr", "en")
 VOID = {"br", "img", "meta", "hr", "input", "link", "col", "area", "base", "source", "wbr"}
@@ -199,6 +200,21 @@ def test_password_reset_text_keeps_the_code_on_its_own_line() -> None:
     assert "AbCdEfGh12345678XyZ" in lines
     assert next(line for line in lines if line and " " not in line) == "AbCdEfGh12345678XyZ"
     assert 'data-block="code"' in out.html and "24" in out.text
+
+
+@pytest.mark.parametrize(
+    ("locale", "button", "step"),
+    [("tr", "Düğme", '"Kodum var"'), ("en", "button", '"I have a code"')],
+)
+def test_444_without_a_panel_address_the_reset_mail_speaks_of_no_button(locale: str, button: str, step: str) -> None:
+    ctx = {"code": "AbCdEfGh12345678XyZ", "valid_hours": 24, "link": "/reset-password#token=AbCdEfGh12345678XyZ"}
+    bare = render("password_reset", locale, **ctx)
+    assert shipped(locale)["layout.no_address"] in bare.text and step in bare.text
+    for out in (bare.text, bare.html):
+        assert button not in out and "#token=" not in out
+    linked = render("password_reset", locale, brand=Brand(org_name="X", base_url="https://plan.uni.edu.tr"), **ctx)
+    assert "https://plan.uni.edu.tr/reset-password#token=AbCdEfGh12345678XyZ" in linked.text
+    assert button in linked.text and step not in linked.text
 
 
 def test_unknown_kind_is_a_generic_themed_message() -> None:

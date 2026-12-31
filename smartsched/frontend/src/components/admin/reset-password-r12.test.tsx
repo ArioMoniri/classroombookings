@@ -5,15 +5,15 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 
-const nav = vi.hoisted(() => ({ query: "", router: { replace: vi.fn(), refresh: vi.fn(), push: vi.fn() } }));
-vi.mock("next/navigation", () => ({ useRouter: () => nav.router, useSearchParams: () => new URLSearchParams(nav.query) }));
+const nav = vi.hoisted(() => ({ router: { replace: vi.fn(), refresh: vi.fn(), push: vi.fn() } }));
+vi.mock("next/navigation", () => ({ useRouter: () => nav.router }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 import { ResetPassword } from "./reset-password";
 
 let answer: () => Response | Promise<Response>;
 const res = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 beforeEach(() => {
-  nav.query = "";
+  window.history.replaceState(null, "", "/reset-password");
   answer = () => res(202, { detail: "ok" });
   vi.stubGlobal("fetch", vi.fn(async () => answer()));
 });
@@ -58,7 +58,7 @@ describe("#302: a refused code", () => {
   });
 
   it("the link of the e-mail keeps the link's text; the same link with a changed code is a typed code", async () => {
-    nav.query = "token=abcdefgh1234";
+    window.history.replaceState(null, "", "/reset-password#token=abcdefgh1234");
     view();
     answer = () => res(400, { detail: { code: "code_expired" } });
     await send();
@@ -73,7 +73,7 @@ describe("#302: a refused code", () => {
     ["no connection", () => Promise.reject(new TypeError("offline")), "Sunucuya ulaşılamıyor."],
     ["a server error", () => res(503, {}), "Sunucu"],
   ])("%s is not called an expired link", async (_n, a, text) => {
-    nav.query = "token=abcdefgh1234";
+    window.history.replaceState(null, "", "/reset-password#token=abcdefgh1234");
     view();
     answer = a;
     await send();

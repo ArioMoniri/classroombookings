@@ -53,6 +53,10 @@ export const IndexAssignment = z.object({
   fac: z.number().nullable().optional(),
   slot: z.number().default(8),
   year: z.number().nullable().optional(),
+  /** every class year of a section that several years share (empty: `year` alone) */
+  years: z.array(z.number()).optional(),
+  /** the row has a request of its own: another section of its course at the same hour is a class clash (#442) */
+  own_request: z.boolean().optional(),
   evening: z.boolean().default(false),
   instr: z.array(z.string()).default([]),
   instr_ids: z.array(z.number()).default([]),

@@ -6,7 +6,7 @@
 import { PERIODS, PERIODS_PER_DAY } from "@/lib/time";
 import type { IndexRoom, Text2 } from "@/lib/api/calendar";
 import { isUnnamedHoliday } from "@/lib/holiday";
-import { allClosed, closedDay, roomCap, roomsFor, seriesOf, weeksOfMask, type CalEvent, type CalendarModel, type WeekMask } from "./index-model";
+import { allClosed, closedDay, cohortKeys, roomCap, roomsFor, seriesOf, weeksOfMask, type CalEvent, type CalendarModel, type WeekMask } from "./index-model";
 import { dayEnd, dayStart, transition, transitionPeriod } from "./periods";
 
 export type Severity = "hard" | "soft";
@@ -193,12 +193,15 @@ function checkOne(model: CalendarModel, moving: CalEvent, target: MoveTarget, ig
       culprits.push(o.key);
     }
   });
-  if (moving.cohort) {
-    for (const o of model.byCohortDay.get(`${moving.cohort}:${target.day}`) ?? []) {
+  for (const cohort of cohortKeys(a)) {
+    const year = cohort.split(":")[1];
+    for (const o of model.byCohortDay.get(`${cohort}:${target.day}`) ?? []) {
       if (self.has(o.a.id) || seen.has(o.a.id) || (o.mask & mask) === 0 || !overlap(target.sp, target.ep, o.sp, o.ep)) continue;
-      if (o.a.code && o.a.code === a.code) continue; // parallel sections of one course are different student groups
+      // #442: another section of the course clashes too, as the server's planner-level check says, unless the two are
+      // one joint lecture or one of them is a board cell that is only guessed to be that section
+      if (o.a.code && o.a.code === a.code && (!a.own_request || !o.a.own_request || a.joint?.includes(o.a.id))) continue;
       seen.add(o.a.id);
-      hard.push({ code: "cohort", severity: "hard", withKey: o.key, withAid: o.a.id, text: { tr: `${a.prog ?? ""} ${a.year}. sınıf aynı saatte ${o.a.label} dersinde`, en: `${a.prog ?? ""} year ${a.year} has ${o.a.label} at the same time` } });
+      hard.push({ code: "cohort", severity: "hard", withKey: o.key, withAid: o.a.id, text: { tr: `${a.prog ?? ""} ${year}. sınıf aynı saatte ${o.a.label} dersinde`, en: `${a.prog ?? ""} year ${year} has ${o.a.label} at the same time` } });
       culprits.push(o.key);
     }
   }
@@ -242,6 +245,16 @@ export function checkMove(model: CalendarModel, moving: CalEvent, target: MoveTa
   }
   res.ok = res.hard.length === 0;
   return res;
+}
+
+/** What only an administrator may do and the server refuses, although the grid draws it as a warning (its seats may be
+ * the planner's own choice): a new room that is too small, a medicine room. */
+const REFUSED = new Set(["capacity", "tip"]);
+
+/** One sentence on the cell under a keyboard move: what stands in the way, or `fits` when nothing does (#442). */
+export function cellState(ev: CalEvent, target: MoveTarget, check: CheckResult, lang: "tr" | "en", fits: string): string {
+  const refused = ev.a.rooms.includes(target.room) ? undefined : check.soft.find((s) => REFUSED.has(s.code));
+  return (check.hard[0] ?? refused)?.text[lang] ?? fits;
 }
 
 /** Summary capsule for a multi-move: "6 ders · 5 uygun · 1 çakışma". */
