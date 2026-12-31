@@ -163,7 +163,8 @@ test("T-R2-26 · Sorun = broken + accepted exceptions at 1440 and 390; Veri notl
   // the summary (planner check + data issues) takes ~8 s on a loaded 4-core host: the page shows the stored truth
   // first and settles once the fresh summary is in
   await expect(page.getByTestId("kpi-data-notes")).toHaveText(`Veri notları ${new Intl.NumberFormat("tr-TR").format(summary.data_issues.issues)}`, { timeout: 45_000 });
-  await expect(page.getByTestId("tab-report")).toContainText(String(want));
+  // the tab counts what stands under it: the classes without a place come first in that list (#400)
+  await expect(page.getByTestId("tab-report")).toContainText(String(want + summary.truth.unplaced_count));
   // the headline and the KPI are one number: the exceptions it lists (plus the broken rules, when a forced move left one)
   const hero = await page.getByTestId("run-hero").innerText();
   if (summary.truth.broken_count) expect(hero).toContain(`${summary.truth.broken_count} kesin kural bozuk`);
