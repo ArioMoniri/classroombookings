@@ -112,4 +112,16 @@ describe("RowsPanel (FLT R4 #95)", () => {
     await waitFor(() => expect(within(panel).getAllByTestId("council-row")).toHaveLength(2));
     expect(calls.some((c) => c.url.searchParams.get("q") === "phar")).toBe(true);
   });
+
+  it("names a calendar row by its event and its days (LAST-C-01)", async () => {
+    const day = (i: number, label: string | null, start_date: string, end_date = start_date) => ({ ...row(i, ""), entity: "calendar", values: { type: "calendar", kind: "HOLIDAY", label, start_date, end_date } });
+    const items = [day(1, "Bahar Bayramı", "2027-01-13"), day(2, "Ara tatil", "2027-01-20", "2027-01-21"), { ...day(3, null, ""), values: { type: "calendar" } }];
+    vi.stubGlobal("fetch", async () => json({ total: 3, offset: 0, limit: 50, items, counts: { state: { ready: 3 }, method: { direct: 3 }, total: 3 }, bulk_max: 50 }));
+    mount();
+    const rows = await screen.findAllByTestId("council-row");
+    expect(rows[0]).toHaveTextContent("Bahar Bayramı · 13 Oca 2027");
+    expect(rows[1]).toHaveTextContent("Ara tatil · 20 Oca 2027 - 21 Oca 2027");
+    expect(rows[2]).toHaveTextContent("takvim satırı");
+    expect(rows[2]).not.toHaveTextContent("calendar");
+  });
 });

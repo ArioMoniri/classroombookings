@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { councilApi, ROW_STATES, type CouncilRow, type RowDecisionIn, type RowState } from "@/lib/api/council";
 import { problemText } from "@/lib/api/error-text";
 import { useI18n } from "@/lib/i18n/provider";
+import { formatDate } from "@/lib/time";
 import { useOnboardingCopy } from "./copy";
 import { MethodBadge } from "./method-badge";
 
@@ -35,10 +36,16 @@ function provenance(r: CouncilRow): string {
   const p = r.provenance;
   return [p.file, p.sheet ?? (p.page != null ? `s.${p.page}` : null), p.row != null ? `R${p.row}` : p.line != null ? `L${p.line}` : null].filter((x) => x != null && x !== "").join(" · ");
 }
-function summary(r: CouncilRow): string {
+/** What the row says, in the fields a planner knows it by; a kind without such a field is named in words. */
+function summary(r: CouncilRow, locale: string, kinds: Record<string, string>): string {
   const v = r.values;
+  if (r.entity === "calendar") {
+    const day = (x: unknown) => (typeof x === "string" ? formatDate(x, locale, { year: "numeric" }) : null);
+    const days = [...new Set([day(v.start_date), day(v.end_date)])].filter(Boolean).join(" - ");
+    return [typeof v.label === "string" ? v.label : null, days].filter(Boolean).join(" · ") || kinds.calendar!;
+  }
   const pick = ["course", "course_code", "code", "section", "day", "start", "room", "name", "program"].map((k) => v[k]).filter((x) => typeof x === "string" || typeof x === "number");
-  return pick.slice(0, 4).join(" · ") || String(r.entity ?? "");
+  return pick.slice(0, 4).join(" · ") || kinds[r.entity ?? ""] || String(r.entity ?? "");
 }
 
 /** The filter a job opens on: its pending AI rows when there are any, else every row. */
@@ -165,7 +172,7 @@ export function RowsPanel({ jobId, file = null, onAllFiles, onChanged }: { jobId
                 ) : null}
                 <MethodBadge method={r.method} confidence={r.confidence} />
                 {r.low_confidence ? <span className="type-caption text-status-warning-fg">{c.lowConfidence}</span> : null}
-                <span className="min-w-0 flex-1 truncate type-callout text-label-1">{summary(r)}</span>
+                <span className="min-w-0 flex-1 truncate type-callout text-label-1">{summary(r, locale, c.record)}</span>
                 <span className="max-w-[40%] truncate type-footnote text-label-2" title={`${c.provenance}: ${provenance(r)}`} data-testid="row-provenance">{provenance(r)}</span>
                 {r.state !== "pending" && r.state !== "ready" ? <Badge variant={r.state === "rejected" ? "destructive" : "secondary"}>{c.rowState[r.state] ?? r.state}</Badge> : null}
                 <span className="flex items-center gap-1">
