@@ -272,6 +272,7 @@ test("the program wizard creates the MBG Tezli YL program and runs the pre-check
   await paste.getByTestId("paste-text").fill(MBG_TSV);
   await paste.getByTestId("paste-read").click();
   await expect(paste.getByTestId("paste-count")).toContainText("7 satır eklenecek");
+  await page.waitForTimeout(500); // "Oku" became "ekle" in place: a double press on it adds nothing (ui/press-once.ts)
   await paste.getByTestId("paste-insert").click();
   await expect(page.getByTestId("course-row")).toHaveCount(7);
   await expect(page.getByTestId("courses-grid")).not.toContainText("MBG532");
