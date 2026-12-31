@@ -60,7 +60,7 @@ import { TermNotice } from "./term-notice";
 import { readReserveText, type Ask, type AskOption, type Heard } from "./reserve-text";
 import { ReserveTextBox } from "./reserve-text-box";
 import { TodayStrip } from "./today-strip";
-import { splitUsual, hourChoices, roomKey, wantedSlot, addDay, dayChips, lastSchoolDay, nextTerm, scheduleDay, schoolWeekdays, termForDay, defaultSlot, findQuery, lengthChoices, rankRooms, roomAction, slotOptions, spanFor, type SlotOption } from "./quick-reserve-model";
+import { splitUsual, hourChoices, roomKey, wantedSlot, addDay, dayChips, lastSchoolDay, nextTerm, scheduleDay, schoolWeekdays, termForDay, defaultSlot, findQuery, lengthChoices, rankRooms, allNeedRequest, roomAction, slotOptions, spanFor, type SlotOption } from "./quick-reserve-model";
 import { readChoice, useReserveAddress } from "./reserve-address";
 
 const PEOPLE = [0, 10, 20, 40, 80] as const;
@@ -223,6 +223,8 @@ export function QuickReserveView() {
   const receiptRef = useRef<HTMLHeadingElement>(null);
   const action = room ? roomAction(room) : "book";
   const request_ = action === "request";
+  // before a room is chosen the resting button already says what will happen when every room on the list says the same
+  const asks = room ? request_ : allNeedRequest(rooms);
   const quotaNone = ctx.data?.remaining_bookings === 0;
 
   // a new slot / filter keeps the chosen room only while it is in the list (`room` above; quick-reserve.md §5).
@@ -815,11 +817,11 @@ export function QuickReserveView() {
                   focusableWhenDisabled
                   onClick={() => void submit()}
                   aria-label={room ? t(request_ ? "quickReserve.submit.requestFor" : "quickReserve.submit.bookFor", { room: room.name }) : undefined}
-                  data-action={request_ ? "request" : "book"}
+                  data-action={asks ? "request" : "book"}
                   data-testid="qr-submit"
-                  icon={request_ ? <Stamp aria-hidden /> : <Zap aria-hidden />}
+                  icon={asks ? <Stamp aria-hidden /> : <Zap aria-hidden />}
                 >
-                  {t(request_ ? "quickReserve.submit.request" : "quickReserve.submit.book")}
+                  {t(asks ? "quickReserve.submit.request" : "quickReserve.submit.book")}
                 </BusyButton>
                 {ctx.data?.remaining_bookings != null && ctx.data.remaining_bookings > 0 ? <p className="type-footnote text-label-2">{t("quickReserve.quota.left", { n: ctx.data.remaining_bookings })}</p> : null}
                 <Link href={`/bookings?date=${day ?? ""}`} className="self-start type-footnote font-medium text-tint-text underline-offset-2 hover:underline max-lg:hidden" data-testid="qr-more">

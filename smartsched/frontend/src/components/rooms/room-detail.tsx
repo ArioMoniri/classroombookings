@@ -212,7 +212,7 @@ export function RoomDetail({ id }: { id: number }) {
                         <td className="py-1.5 pr-2 pl-4">{dayName(e.day, locale, "short")}</td>
                         <td className="px-2 tabular-nums">{spanText(e.sp, e.ep)}</td>
                         <td className="px-2">
-                          <Link href={`/timetable?lens=week&subject=room:${id}&week=${week}&day=${e.day}&sel=${e.a.id}${cal.runId ? `&run=${cal.runId}` : ""}`} className="flex items-center gap-2 font-semibold hover:underline">
+                          <Link href={`/timetable?lens=week&subject=room:${id}&week=${week}&day=${e.day}&sel=${e.a.id}${cal.runId ? `&run=${cal.runId}` : ""}`} className="flex items-center gap-2 font-semibold hover:underline pointer-coarse:min-h-11">
                             <span aria-hidden className="h-3.5 w-[3px] rounded-full" style={{ background: `var(--fac-${e.a.slot}-bar)` }} />
                             {e.a.label}
                           </Link>

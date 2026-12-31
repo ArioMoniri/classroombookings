@@ -75,7 +75,7 @@ export function IdentityProvidersPanel({ initialSetup = null, showInvites = true
               <p className="type-callout font-semibold text-label-1">{locale === "en" ? list.ldap.label_en : list.ldap.label}</p>
               <p className="type-footnote text-label-2">{t(list.ldap.enabled ? "identity.status.connected" : list.ldap.configured ? "identity.status.disabled" : "identity.status.not_configured")}</p>
             </div>
-            <Link href={list.ldap.settings_href} className="inline-flex min-h-11 items-center rounded-lg px-3 type-callout text-(--accent) underline sm:min-h-9">
+            <Link href={list.ldap.settings_href} className="inline-flex min-h-11 items-center rounded-lg px-3 type-callout text-(--accent) underline pointer-fine:sm:min-h-9">
               {t("identity.manage")}
             </Link>
           </div>
@@ -225,7 +225,7 @@ function Gallery({ onBack, onCreated, existing }: { onBack: () => void; onCreate
               </div>
               {k.library_required ? <Alert tone="warning">{t("identity.libraryRequired")}</Alert> : null}
               {k.kind === "ldap" ? (
-                <Link href="/admin/authentication#ldap" className="inline-flex min-h-11 items-center self-start rounded-lg px-3 type-callout text-(--accent) underline sm:min-h-9">
+                <Link href="/admin/authentication#ldap" className="inline-flex min-h-11 items-center self-start rounded-lg px-3 type-callout text-(--accent) underline pointer-fine:sm:min-h-9">
                   {t("identity.gallery.ldap")}
                 </Link>
               ) : single ? (

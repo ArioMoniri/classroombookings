@@ -11,6 +11,8 @@ import { usePermissions } from "@/lib/api/shell-extra";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { landOnHref } from "@/components/common/hash-landing";
+import { coarseHitArea } from "@/components/ui/hit-area";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -111,7 +113,7 @@ export function ProfileView() {
       <PrivacySection />
       <p className="type-callout text-label-2">
         {t("crbs.profile.calendar")}{" "}
-        <Link href="/my-bookings" className="font-medium text-tint-text underline-offset-4 hover:underline">
+        <Link href="/my-bookings" className={cn("relative font-medium text-tint-text underline-offset-4 hover:underline", coarseHitArea)}>
           {t("crbs.nav.myBookings")}
         </Link>
       </p>

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DateInfo, Grid, GridPeriod, GridSlot } from "@/lib/api/crbs";
 import type { FindRow } from "@/lib/api/wave1";
 import { DEFAULT_SLOT_DISPLAY, type SlotDisplay } from "@/components/bookings/slot-display";
-import { wantedSlot, hourChoices, dayChips, defaultSlot, findQuery, lengthChoices, rankRooms, roomAction, slotOptions, spanFor } from "./quick-reserve-model";
+import { wantedSlot, hourChoices, dayChips, defaultSlot, findQuery, lengthChoices, rankRooms, roomAction, allNeedRequest, slotOptions, spanFor } from "./quick-reserve-model";
 
 const D = "2026-02-16"; // Monday
 const P = (id: number, start: string, end: string, n = id): GridPeriod => ({ id, name: `P${n}`, time_start: start, time_end: end, start_period: n, end_period: n, days: [1, 2, 3, 4, 5] });
@@ -146,6 +146,11 @@ describe("ranking", () => {
     expect(roomAction(ranked[4]!)).toBe("request");
     expect(roomAction(ranked[5]!)).toBe("mine");
     expect(roomAction(ranked[0]!)).toBe("book");
+    // round 20, NAI-008: the resting button says "Request" only when no room can be booked directly
+    expect(allNeedRequest(ranked)).toBe(false);
+    expect(allNeedRequest(ranked.slice(4))).toBe(true);
+    expect(allNeedRequest(ranked.slice(5))).toBe(false);
+    expect(allNeedRequest([])).toBe(false);
   });
 
   // #12 (PER-F13 reopened): `fit.score` is a penalty (wasted seats + surplus tags; find_room.py sorts it ascending), so

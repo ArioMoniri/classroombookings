@@ -57,14 +57,14 @@ function show(chosen: number[], { locale = "en" as Locale, open = periods.map((p
   const refreshed = vi.spyOn(qc, "invalidateQueries");
   const onStale = vi.fn();
   const onOpenChange = vi.fn();
-  render(
+  const view = render(
     <QueryClientProvider client={qc}>
       <I18nProvider initialLocale={locale}>
         <BookSheet target={{ slot: span[0]!, grid, span }} onOpenChange={onOpenChange} onStale={onStale} fmt={dateFormatter(null, locale)} />
       </I18nProvider>
     </QueryClientProvider>,
   );
-  return { user: userEvent.setup(), refreshed, onStale, onOpenChange };
+  return { user: userEvent.setup(), refreshed, onStale, onOpenChange, close: view.unmount };
 }
 /** the button of the sheet once the approval rule is known */
 const button = async (text: string) => {
@@ -101,7 +101,7 @@ describe("R20 NAI-001 a period of several was taken meanwhile", () => {
 
   it("nothing is left: the button rests, another period of the day can be picked, or one goes back to the list", async () => {
     state.taken = [3, 4];
-    const { user, onOpenChange } = show([3, 4], { open: [1, 3, 4] });
+    const { user, onOpenChange, close } = show([3, 4], { open: [1, 3, 4] });
     await user.click(await button("Request 2 periods"));
     expect(await screen.findByTestId("book-error")).toHaveTextContent("P3 and P4 were just taken, so nothing was booked. The list is refreshed. Choose another period or another room.");
     expect(screen.getByTestId("book-submit")).toBeDisabled();
@@ -111,8 +111,16 @@ describe("R20 NAI-001 a period of several was taken meanwhile", () => {
     expect(screen.queryByTestId("book-error")).toBeNull();
     state.taken.push(1);
     await user.click(screen.getByTestId("book-submit"));
+    // the button that opened the sheet is gone: the line above the list takes the focus, not the page body
+    const count = document.createElement("p");
+    count.tabIndex = -1;
+    count.dataset.focusFallback = "";
+    document.body.append(count);
     await user.click(await screen.findByTestId("book-back-to-list"));
     expect(onOpenChange).toHaveBeenCalledWith(false);
+    close();
+    await waitFor(() => expect(document.activeElement).toBe(count));
+    count.remove();
   });
 
   it("one period alone is named the same way", async () => {

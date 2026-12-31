@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -90,6 +91,16 @@ def _ts(v: datetime | None) -> str:
     return v.strftime("%Y-%m-%d %H:%M:%S") if v else ""
 
 
+#: a building's group as the setup names it ("A Blok"); an English file writes it as the English screens do
+#: (frontend lib/i18n/product-names.ts). A name an administrator typed stays as it is, and so does every name in the
+#: CRBS export (no ``lang``).
+_BLOCK = re.compile(r"^([A-ZÇĞİÖŞÜ]\d?) Blok$")
+
+
+def _group_name(name: str, lang: str | None) -> str:
+    return _BLOCK.sub(r"Block \1", name) if (lang or "").strip().lower().startswith("en") else name
+
+
 def is_turkish(lang: str | None) -> bool:
     return (lang or "").strip().lower().startswith("tr")
 
@@ -169,7 +180,7 @@ async def export_csv(
                 f"{period.time_start:%H:%M}" if period else "",
                 f"{period.time_end:%H:%M}" if period else "",
                 room.display_name if room else "",
-                group.name if group else "",
+                _group_name(group.name, lang) if group else "",
                 b.notes or "",
                 (user.username or user.email or "") if user else "",
                 (user.full_name or user.username or user.email or "") if user else "",

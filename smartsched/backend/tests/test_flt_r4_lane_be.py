@@ -87,6 +87,14 @@ async def test_85_staff_exports_her_own_bookings_without_the_admin_permission(en
     (row,) = _rows(r)
     assert row["Durum"] == "Rezerve" and row["Tür"] == "Tek" and row["Gün"] == "Perşembe"
 
+    # an English reader's own file names a building as the English screens do; the CRBS export keeps the stored name
+    body = {"name": "A Blok", "room_ids": [env.rooms["A102"]]}
+    assert (await c.post(f"{API}/room-admin/groups", json=body, headers=env.admin)).status_code < 300
+    r = await c.get(EXPORT, params={"mine": 1, "lang": "en"}, headers=ayse)
+    assert _rows(r)[0]["Room Group"] == "Block A"
+    r = await c.get(EXPORT, params={"mine": 1, "lang": "tr"}, headers=ayse)
+    assert _rows(r)[0]["Derslik grubu"] == "A Blok"
+
     # the admin export without ``mine`` is unchanged: every booker's rows, English columns
     await c.put(f"{API}/org/settings", json={"export_ungrouped_rooms": True}, headers=env.admin)
     r = await c.get(EXPORT, params={"term_id": env.term_id}, headers=env.admin)

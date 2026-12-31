@@ -95,8 +95,9 @@ export function RunsList() {
         sortValue: (r) => r.id,
         cell: (r) => (
           <span className="flex min-w-0 items-baseline gap-1.5">
-            <Link href={`/runs/${r.id}`} className={cn("relative truncate font-medium text-label-1 hover:underline focus-visible:outline-2 focus-visible:outline-(--focus)", coarseHitArea)} onClick={(e) => e.stopPropagation()}>
-              {isBaselineRun(r) ? t("baseline.listName", { id: r.id }) : isImportBoard(r) ? t("glass.dashboard.importedBoard", { id: r.id }) : `#${r.id}`}
+            <Link href={`/runs/${r.id}`} className={cn("relative min-w-0 font-medium text-label-1 hover:underline focus-visible:outline-2 focus-visible:outline-(--focus)", coarseHitArea)} onClick={(e) => e.stopPropagation()}>
+              {/* the name is cut in a box of its own: overflow hidden on the link also cut its 44 px hit area */}
+              <span className="block truncate">{isBaselineRun(r) ? t("baseline.listName", { id: r.id }) : isImportBoard(r) ? t("glass.dashboard.importedBoard", { id: r.id }) : `#${r.id}`}</span>
             </Link>
             {/* the planner's own name for the run (ScheduleRun.label); an import board already names its file */}
             {!isImportBoard(r) && r.label?.trim() ? <span className="truncate type-callout text-label-2" data-testid="run-label">{runName(r.label, t)}</span> : null}

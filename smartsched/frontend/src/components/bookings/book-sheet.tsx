@@ -539,9 +539,10 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms, onStale }: { ta
                 </Link>
               </>
             ) : null}
-            {/* the grid's sheet has "Other available rooms" in its footer */}
+            {/* the grid's sheet has "Other available rooms" in its footer. The button that opened the sheet is gone with the
+                old list, so the focus goes to the line that says how many rooms there are */}
             {lost.size && !onOtherRooms ? (
-              <Button variant="outline" size="sm" className="mt-2 flex pointer-coarse:h-11" onClick={onDone} data-testid="book-back-to-list">
+              <Button variant="outline" size="sm" className="mt-2 flex pointer-coarse:h-11" onClick={() => (onDone(), focusAfter([]))} data-testid="book-back-to-list">
                 <ArrowLeft aria-hidden />
                 {t("reserve.book.backToList")}
               </Button>

@@ -210,6 +210,12 @@ export function roomAction(r: FindRow): RoomAction {
   return r.action === "request" ? "request" : "book";
 }
 
+/** Every room one could still choose goes through approval: "Request" is true before a room is chosen. */
+export function allNeedRequest(rows: readonly FindRow[]): boolean {
+  const open = rows.map(roomAction).filter((a) => a !== "mine");
+  return open.length > 0 && open.every((a) => a === "request");
+}
+
 const ACTION_RANK: Record<RoomAction, number> = { book: 0, request: 1, mine: 2 };
 
 /**
