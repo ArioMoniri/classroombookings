@@ -44,11 +44,13 @@ export function focusAfter(selectors: (string | null | undefined)[], delay = 320
     window.removeEventListener("pointerdown", stop, true);
     window.removeEventListener("keydown", stop, true);
   };
+  // from now on, not from the first attempt on: a menu opened while the panel was still closing lost the focus to the
+  // target after `delay` and shut under the person's finger
+  window.addEventListener("pointerdown", stop, true);
+  window.addEventListener("keydown", stop, true);
   window.setTimeout(() => {
     if (done || typeof document === "undefined") return;
     focusFirst(all);
-    window.addEventListener("pointerdown", stop, true);
-    window.addEventListener("keydown", stop, true);
     const until = Date.now() + settle;
     const onPreferred = () => preferred.some((sel) => document.activeElement?.matches(sel));
     const onFallback = (a: HTMLElement) => FALLBACKS.some((sel) => a.matches(sel));

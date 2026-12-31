@@ -45,6 +45,17 @@ describe("focusAfter", () => {
     expect(document.activeElement?.getAttribute("data-slot-key")).toBe("2026-02-19|3|7");
   });
 
+  it("a press while the panel is still closing keeps the focus with the person", () => {
+    const menu = document.createElement("button");
+    document.body.append(cell(), menu);
+    focusAfter([cellSelector(slot)]);
+    vi.advanceTimersByTime(100);
+    menu.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    menu.focus();
+    vi.advanceTimersByTime(3000);
+    expect(document.activeElement).toBe(menu);
+  });
+
   it("never takes the focus from a field focused without a key or pointer press (pod CI #161, loop-r1-laneE)", () => {
     const top = document.createElement("section");
     top.id = "org-form-top";
