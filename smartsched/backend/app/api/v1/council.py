@@ -353,7 +353,9 @@ def _redact(item: dict[str, Any]) -> dict[str, Any]:
         if item.get("kind") == "rule":
             out["current"] = {k: v for k, v in (item.get("current") or {}).items() if k != "nl_text"}
     if item.get("kind") == "mapping":
-        out["title"] = f"column {item.get('column')} -> {(item.get('current') or {}).get('field') or '(not used)'}?"
+        field, number = (item.get("current") or {}).get("field"), int(item.get("column") or 0) + 1
+        out["title"] = f"Column {number} → {i18n.field_name(field, 'en')}?"
+        out["title_tr"] = f"{number}. sütun → {i18n.field_name(field, 'tr')}?"
     return out
 
 
@@ -449,9 +451,9 @@ async def post_commit(job_id: int, body: CommitIn, db: DB, user: Planner, access
         on_conflict=body.on_conflict,
         baseline=body.baseline.model_dump(),
         add_holidays=access.can(holidays.PERMISSION),
+        confirm_outside_dates=body.confirm_outside_dates,
     )
     try:
-        confirm_outside_dates=body.confirm_outside_dates,
         if body.dry_run:
             return await dry_run(get_session_factory(), job.id, **kwargs)
         code = await _commit_term_code(db, job, body)

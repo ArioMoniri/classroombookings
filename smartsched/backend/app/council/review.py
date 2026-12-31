@@ -33,9 +33,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import safe_files
 from app.council import critic, holidays, planner, reconcile, storage
+from app.council.i18n import (
+    FIELD_NAMES,
+    SHEET_KINDS,
+    SHEET_QUESTIONS,
+    TERM_KIND_EN,
+    column_titles,
+    option_labels,
+)
 from app.council.lexicon import FIELDS
 from app.council.read_note import READ_NOTES, read_note
-from app.council.structure import KIND_LABELS, KINDS, SheetAnalysis
+from app.council.structure import KINDS, SheetAnalysis
 from app.models import CouncilJob, User
 from app.models.base import utcnow
 from app.services.events import publish_event
@@ -111,12 +119,14 @@ async def build_items(session: AsyncSession, job: CouncilJob) -> list[dict[str, 
                 add(
                     f"cls:{fi}:{a.grid}",
                     "classification",
-                    f"{where}: is this a {KIND_LABELS[a.kind]}?",
+                    f"{where}: {SHEET_QUESTIONS[a.kind][1]}",
+                    title_tr=f"{where}: {SHEET_QUESTIONS[a.kind][0]}",
                     file_index=fi,
                     grid=a.grid,
                     confidence=a.confidence,
                     current={"kind": a.kind},
                     options=list(KINDS),
+                    option_labels=option_labels(SHEET_KINDS),
                     notes=a.notes,
                 )
             if a.kind == "timetable_grid":
@@ -125,10 +135,12 @@ async def build_items(session: AsyncSession, job: CouncilJob) -> list[dict[str, 
                 low = c.field is not None and c.confidence < thr
                 missed = c.field is None and any(float(s) >= 0.5 for _, s in c.alternatives)
                 if low or missed:
+                    titles = column_titles(f"{where}: '{c.header or c.index}'", c.field)
                     add(
                         f"map:{fi}:{a.grid}:{c.index}",
                         "mapping",
-                        f"{where}: column '{c.header or c.index}' -> {c.field or '(not used)'}?",
+                        titles["title"],
+                        title_tr=titles["title_tr"],
                         file_index=fi,
                         grid=a.grid,
                         column=c.index,
@@ -137,6 +149,7 @@ async def build_items(session: AsyncSession, job: CouncilJob) -> list[dict[str, 
                         alternatives=c.alternatives,
                         samples=c.samples,
                         options=["", *FIELDS],
+                        option_labels=option_labels(FIELD_NAMES),
                         source=c.source,
                     )
     dataset = await storage.latest(session, job.id, "dataset")
@@ -198,7 +211,7 @@ async def build_items(session: AsyncSession, job: CouncilJob) -> list[dict[str, 
             add(
                 f"plan:{g_i}",
                 "plan",
-                f"Term {g['code']} ({g['kind']}, {g['week_count']} weeks) from {files}",
+                f"Term {g['code']} ({TERM_KIND_EN.get(g['kind'], g['kind'])}, {g['week_count']} weeks) from {files}",
                 current={k: g[k] for k in ("code", "name", "kind", "week_count", "start_date", "year")},
                 confidence=g["confidence"],
                 files=g["files"],
@@ -230,6 +243,7 @@ async def build_items(session: AsyncSession, job: CouncilJob) -> list[dict[str, 
     for extra in await memory.recall(session, job, items):
         extra["decision"] = decided.get(extra["id"])
         extra["options"] = ["", *FIELDS]
+        extra["option_labels"] = option_labels(FIELD_NAMES)
         items.append(extra)
     return items
 

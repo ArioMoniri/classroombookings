@@ -55,15 +55,6 @@ ENTITY_TR = {
     "records": "kayıt",
     "entity": "kayıt",
 }
-KIND_TR = {
-    "request_list": "talep listesi",
-    "room_list": "derslik listesi",
-    "timetable_grid": "haftalık program tablosu",
-    "exam_list": "sınav listesi",
-    "staff_list": "personel listesi",
-    "calendar": "akademik takvim",
-    "other": "diğer",
-}
 SHAPE_TR = {
     "planning-list": "planlama listesi",
     "weekly-grid": "haftalık program tablosu",
@@ -108,17 +99,96 @@ PRECHECK_TR: dict[str, str] = {
 }
 DAY_TR = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
 TERM_KIND_TR: dict[str, str] = {"REGULAR": "normal dönem", "SUMMER": "yaz okulu", "FINAL": "final", "BUT": "bütünleme"}
-#: app/council/structure.py KIND_LABELS in Turkish
-KIND_LABEL_TR: dict[str, str] = {
-    "room list": "derslik listesi",
-    "course / request list": "ders / talep listesi",
-    "exam list": "sınav listesi",
-    "existing timetable grid": "mevcut program tablosu",
-    "calendar / holidays": "takvim / tatiller",
-    "staff list": "personel listesi",
-    "preferences / rules": "tercih / kural listesi",
-    "other": "başka bir tablo",
+#: the sheet types of the "Sayfa türü" question (app/council/structure.py KINDS): name, Turkish and English; the
+#: question itself is a whole sentence per type, because the Turkish question word follows the vowel of the name (#441)
+SHEET_KINDS: dict[str, tuple[str, str]] = {
+    "room_list": ("Derslik listesi", "Room list"),
+    "request_list": ("Ders / talep listesi", "Course / request list"),
+    "exam_list": ("Sınav listesi", "Exam list"),
+    "timetable_grid": ("Haftalık program tablosu", "Weekly timetable"),
+    "calendar": ("Takvim / tatiller", "Calendar / holidays"),
+    "staff_list": ("Personel listesi", "Staff list"),
+    "rules": ("Tercihler / kurallar", "Preferences / rules"),
+    "other": ("Başka bir tablo", "Another table"),
 }
+SHEET_QUESTIONS: dict[str, tuple[str, str]] = {
+    "room_list": ("bu bir derslik listesi mi?", "is this a room list?"),
+    "request_list": ("bu bir ders / talep listesi mi?", "is this a course / request list?"),
+    "exam_list": ("bu bir sınav listesi mi?", "is this an exam list?"),
+    "timetable_grid": ("bu bir haftalık program tablosu mu?", "is this a weekly timetable?"),
+    "calendar": ("bu bir akademik takvim mi?", "is this an academic calendar?"),
+    "staff_list": ("bu bir personel listesi mi?", "is this a staff list?"),
+    "rules": ("bu sayfa tercih ya da kural mı içeriyor?", "does this sheet hold preferences or rules?"),
+    "other": (
+        "bu sayfanın türü anlaşılamadı. Türünü seçin.",
+        "the type of this sheet was not recognised. Choose its type.",
+    ),
+}
+#: the fields a column can be read as (app/council/lexicon.py FIELDS): name, Turkish and English
+FIELD_NAMES: dict[str, tuple[str, str]] = {
+    "": ("Kullanılmıyor", "Not used"),
+    "course_code": ("Ders kodu", "Course code"),
+    "course_name": ("Ders adı", "Course name"),
+    "section": ("Şube", "Section"),
+    "program": ("Bölüm / program", "Department / programme"),
+    "faculty": ("Fakülte", "Faculty"),
+    "class_year": ("Sınıf", "Year of study"),
+    "semester": ("Yarıyıl", "Semester"),
+    "enrolment": ("Öğrenci sayısı", "Number of students"),
+    "day": ("Gün", "Day"),
+    "start_time": ("Başlangıç saati", "Start time"),
+    "end_time": ("Bitiş saati", "End time"),
+    "time_range": ("Saat aralığı", "Time range"),
+    "room_request": ("Derslik talebi", "Room request"),
+    "room": ("Derslik", "Room"),
+    "instructor": ("Öğretim elemanı", "Instructor"),
+    "instructor2": ("2. öğretim elemanı", "2nd instructor"),
+    "mode": ("Öğretim şekli", "Teaching mode"),
+    "weeks": ("Haftalar", "Weeks"),
+    "notes": ("Açıklama", "Notes"),
+    "date": ("Tarih", "Date"),
+    "duration": ("Süre", "Duration"),
+    "capacity": ("Kapasite", "Capacity"),
+    "exam_capacity": ("Sınav kapasitesi", "Exam capacity"),
+    "building": ("Bina", "Building"),
+    "floor": ("Kat", "Floor"),
+    "room_type": ("Derslik türü", "Room type"),
+    "person_name": ("Ad soyad", "Full name"),
+    "email": ("E-posta", "E-mail"),
+    "title": ("Unvan", "Academic title"),
+    "label": ("Etkinlik / tatil adı", "Event / holiday name"),
+    "start_date": ("Başlangıç tarihi", "Start date"),
+    "end_date": ("Bitiş tarihi", "End date"),
+}
+TERM_KIND_EN: dict[str, str] = {
+    "REGULAR": "regular term",
+    "SUMMER": "summer school",
+    "FINAL": "finals",
+    "BUT": "resits",
+}
+
+_TERM_KINDS = {**TERM_KIND_TR, **{en: TERM_KIND_TR[k] for k, en in TERM_KIND_EN.items()}}
+
+
+def option_labels(names: dict[str, tuple[str, str]]) -> dict[str, dict[str, str]]:
+    """``{code: {tr, en}}`` of a question's answers, for the select on the review screen."""
+    return {code: {"tr": tr, "en": en} for code, (tr, en) in names.items()}
+
+
+def field_name(field: str | None, lang: str) -> str:
+    """A column's field in words (a field of an older version keeps its code)."""
+    tr, en = FIELD_NAMES.get(field or "", (str(field), str(field)))
+    return tr if lang == "tr" else en
+
+
+def column_titles(column: str, field: str | None, remembered: str | None = None) -> dict[str, str]:
+    """The question about one column, ``title`` (English) and ``title_tr``. ``column``: "<file> / <sheet>: '<header>'";
+    ``remembered``: what an earlier review answered ("" = not used)."""
+    tr, en = f"{column} sütunu → {field_name(field, 'tr')}?", f"{column} column → {field_name(field, 'en')}?"
+    if remembered is not None:
+        tr += f" (hatırlanan: {field_name(remembered, 'tr')})"
+        en += f" (remembered: {field_name(remembered, 'en')})"
+    return {"title": en, "title_tr": tr}
 
 
 def _ent(word: str) -> str:
@@ -369,22 +439,12 @@ _r(
 _r(r"Same (?P<k>\w+)\? '(?P<a>.*)' and '(?P<b>.*)'", lambda m: f"Aynı {_ent(m['k'])} mı? '{m['a']}' ve '{m['b']}'")
 _r(r"Same (?P<k>\w+)\?", lambda m: f"Aynı {_ent(m['k'])} mı?")
 _r(
-    r"(?P<w>.+?): is this a (?P<k>.+)\?",
-    lambda m: f"{m['w']}: bu bir {KIND_LABEL_TR.get(m['k'], m['k'])} mı?",
-)
-_r(
-    r"(?P<w>.+): column '(?P<h>.*)' -> (?P<f>[\w()]+(?: used\))?)\? \(remembered: (?P<r>.+)\)",
-    lambda m: f"{m['w']}: '{m['h']}' sütunu → {_field(m['f'])}? (hatırlanan: {_field(m['r'])})",
-)
-_r(r"(?P<w>.+): column '(?P<h>.*)' -> (?P<f>.+)\?", lambda m: f"{m['w']}: '{m['h']}' sütunu → {_field(m['f'])}?")
-_r(r"column (?P<c>\d+) -> (?P<f>.+)\?", lambda m: f"{m['c']}. sütun → {_field(m['f'])}?")
-_r(
     r"(?P<f>.+?): (?P<n>\d+) rule-like text\(s\) need the AI model to become constraints",
     "{f}: {n} kural benzeri metin, kurala dönüşmek için yapay zekâ modeli bekliyor",
 )
 _r(
-    r"Term (?P<code>\S+) \((?P<k>\w+), (?P<w>\d+) weeks\) from (?P<f>.*)",
-    lambda m: f"Dönem {m['code']} ({TERM_KIND_TR.get(m['k'], m['k'])}, {m['w']} hafta): {m['f']}",
+    r"Term (?P<code>\S+) \((?P<k>[\w ]+), (?P<w>\d+) weeks?\) from (?P<f>.*)",
+    lambda m: f"Dönem {m['code']} ({_TERM_KINDS.get(m['k'], m['k'])}, {m['w']} hafta): {m['f']}",
 )
 _r(r"Finding", "Bulgu")
 _r(r"Rule proposal", "Kural önerisi")
@@ -393,11 +453,18 @@ _r(r"File", "Dosya")
 _r(r"Holiday", "Tatil")
 _r(r"holiday:\S+ this holiday cannot be added", "Bu tatil eklenemez.")
 _r(r"holiday:\S+ choose one of the terms that have these days", "Bu tatilin ekleneceği dönemi seçin.")
+_r(
+    re.escape(NOTHING_IN_CALENDAR),
+    "Bu dosyada kullanılabilir bir satır bulunamadı: bir takvim dosyasında her tatil için tam tarih (gün, ay, yıl) ve "
+    "tatilin adı yazmalı, örneğin 29.10.2026 Cumhuriyet Bayramı.",
+)
+_r(re.escape(NOTHING_IN_FILE), "Bu dosyada kullanılabilir bir satır bulunamadı.")
+_r(
+    re.escape(NO_HOLIDAY),
+    "Takvim okundu ama satırlarının hiçbiri tatil değil: metninde örneğin “tatil” ya da “bayram” geçen satır tatil "
+    "sayılır.",
+)
 _r(r"(?P<f>.+?): (?P<msg_m>.+)", "{f}: {msg_m}")  # "<file>: <message>" (file items): only when the message is known
-
-
-def _field(f: str) -> str:
-    return "kullanılmıyor" if f in ("(not used)", "not used") else f
 
 
 def _one(line: str, depth: int = 0) -> str | None:
@@ -435,24 +502,23 @@ def localize_item(item: dict[str, Any], lang: str | None) -> dict[str, Any]:
     """A review item with its title (and an issue's severity) for ``lang``; the English stays in ``title_en``."""
     if (lang or "").lower()[:2] != "tr":
         return item
-    title_tr = (
-        item.get("title_tr") if item.get("kind") in ("person_merge", "class_match", "holiday") else None
-    )  # their own Turkish
+    own = ("person_merge", "class_match", "holiday", "classification", "mapping")
+    title_tr = item.get("title_tr") if item.get("kind") in own else None  # their own Turkish
     out = {**item, "title_en": item.get("title"), "title": title_tr or localize(item.get("title"), lang)}
     if isinstance(item.get("severity"), str):
         out["severity_label"] = SEVERITY_TR.get(item["severity"], item["severity"])
     return out
 
 
-__all__ = ["ENTITY_TR", "SEVERITY_TR", "localize", "localize_item"]
-_r(
-    re.escape(NOTHING_IN_CALENDAR),
-    "Bu dosyada kullanılabilir bir satır bulunamadı: bir takvim dosyasında her tatil için tam tarih (gün, ay, yıl) ve "
-    "tatilin adı yazmalı, örneğin 29.10.2026 Cumhuriyet Bayramı.",
-)
-_r(re.escape(NOTHING_IN_FILE), "Bu dosyada kullanılabilir bir satır bulunamadı.")
-_r(
-    re.escape(NO_HOLIDAY),
-    "Takvim okundu ama satırlarının hiçbiri tatil değil: metninde örneğin “tatil” ya da “bayram” geçen satır tatil "
-    "sayılır.",
-)
+__all__ = [
+    "ENTITY_TR",
+    "FIELD_NAMES",
+    "SEVERITY_TR",
+    "SHEET_KINDS",
+    "SHEET_QUESTIONS",
+    "column_titles",
+    "field_name",
+    "localize",
+    "localize_item",
+    "option_labels",
+]

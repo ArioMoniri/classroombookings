@@ -106,6 +106,8 @@ export const ReviewItem = z
     alternatives: z.array(z.array(z.union([z.string(), z.number(), z.null()]))).optional(),
     samples: z.array(z.string()).optional(),
     options: z.array(z.string()).optional(),
+    /** the options in words (sheet types, column fields); an answer without a name is shown as its code */
+    option_labels: z.record(z.string(), z.object({ tr: z.string(), en: z.string() })).optional(),
     severity: z.string().optional(),
   })
   .passthrough();
@@ -173,8 +175,6 @@ export const HolidayItem = z.object({
   notes: z.array(z.object({ code: z.string(), tr: z.string(), en: z.string() })).default([]),
 });
 
-export const CommitOut = z
-  .object({
 /** What the files change on an existing term itself: its length, dates it did not have (#439). */
 const TermChanges = z.array(z.object({ field: z.string(), from: z.union([z.string(), z.number(), z.null()]), to: z.union([z.string(), z.number(), z.null()]) }));
 export type TermChange = z.infer<typeof TermChanges>[number];
@@ -193,9 +193,11 @@ export const WeeksOutsideTerm = z.object({
 });
 export type WeeksOutsideTerm = z.infer<typeof WeeksOutsideTerm>;
 
+export const CommitOut = z
+  .object({
+    term_changes: TermChanges.nullish(),
     baseline_run: BaselineRunResult.nullish(),
     calendar: CalendarResult.nullish(),
-    term_changes: TermChanges.nullish(),
     term_id: z.number(),
     term_code: z.string(),
     term_created: z.boolean(),
@@ -232,10 +234,10 @@ export interface CommitIn {
   on_conflict?: "keep" | "take";
   /** where the schedule maps go: the term's baseline run (auto, default), nowhere (skip) or another COURSE run */
   baseline?: BaselineTarget;
-}
-export type BaselineTarget = { mode: "auto" } | { mode: "skip" } | { mode: "run"; run_id: number };
   /** a person saw that the files' weeks lie outside the existing term and wants them written (else 409 weeks_outside_term) */
   confirm_outside_dates?: boolean;
+}
+export type BaselineTarget = { mode: "auto" } | { mode: "skip" } | { mode: "run"; run_id: number };
 
 /** One cross-file review row (GET /council/jobs/{id}/rows, P19-A2). */
 export const CouncilRow = z
