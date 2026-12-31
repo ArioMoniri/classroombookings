@@ -136,26 +136,33 @@ test("4. Yeni dönem oluştur… in Hedef dönem creates the term and selects it
   }
 });
 
-type RunRow = { id: number; term_id: number; term_code: string | null; kind: string; status: string; label: string | null; params?: { source?: string } | null };
+type RunRow = { id: number; term_id: number; term_code: string | null; kind: string; status: string; label: string | null; params?: { source?: string } | null; exam_links?: boolean | null };
 const STAFFABLE = new Set(["OPTIMAL", "FEASIBLE", "FEASIBLE_PARTIAL"]);
 
 test("5. an imported board on Gözetmen ataması: switch to a linked exam run, or start Oluştur › Sınav for the term", async ({ page }) => {
   await login(page);
   const runs = await api<RunRow[]>(page, "/runs");
   const exams = runs.filter((r) => r.kind === "EXAM" && STAFFABLE.has(r.status));
-  const isBoard = (r: RunRow) => r.params?.source === "GRID_IMPORT" || /^grid import/i.test(r.label ?? "");
-  const finalBoard = exams.find((r) => r.term_code === "2026-FINAL" && isBoard(r));
+  const imported = (r: RunRow) => r.params?.source === "GRID_IMPORT" || /^grid import/i.test(r.label ?? "");
+  // #329: a board whose rows are linked to the exam list is an exam run like any other
+  const isBoard = (r: RunRow) => imported(r) && !r.exam_links;
+  const finalBoard = exams.find((r) => r.term_code === "2026-FINAL" && imported(r));
   const linked = exams.find((r) => r.term_code === "2026-FINAL" && !isBoard(r));
   test.skip(!finalBoard || !linked, "the Final board and its exam run are seeded by e2e-seed-analytics.py");
 
   await page.goto(`/exams/invigilation?run=${finalBoard!.id}`);
   const notice = page.getByTestId("invig-board-run");
-  await expect(notice).toBeVisible({ timeout: 30_000 });
-  const switchTo = notice.locator(`[data-testid="invig-switch-run"][data-run-id="${linked!.id}"]`);
-  await expect(switchTo).toBeVisible();
-  await switchTo.click();
-  await expect(page).toHaveURL(new RegExp(`run=${linked!.id}`));
-  await expect(page.getByTestId("invig-board-run")).toHaveCount(0);
+  if (isBoard(finalBoard!)) {
+    await expect(notice).toBeVisible({ timeout: 30_000 });
+    const switchTo = notice.locator(`[data-testid="invig-switch-run"][data-run-id="${linked!.id}"]`);
+    await expect(switchTo).toBeVisible();
+    await switchTo.click();
+    await expect(page).toHaveURL(new RegExp(`run=${linked!.id}`));
+    await expect(page.getByTestId("invig-board-run")).toHaveCount(0);
+  } else {
+    await expect(page.getByRole("tab", { name: "Planlar" })).toBeVisible({ timeout: 30_000 });
+    await expect(notice).toHaveCount(0);
+  }
 
   // a term whose only exam run is its board: the notice offers Oluştur › Sınav on that term
   const lonely = exams.find((r) => isBoard(r) && !exams.some((x) => x.term_id === r.term_id && !isBoard(x)));

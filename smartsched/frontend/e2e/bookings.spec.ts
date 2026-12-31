@@ -206,6 +206,7 @@ test("5. a recurring booking skips the 23 Nisan holiday", async ({ page }) => {
   await expect(holidayRow).toContainText("Ulusal Egemenlik ve Çocuk Bayramı");
   await expect(holidayRow).toContainText("Atlanır");
   await expect(sheet.getByTestId("recur-summary")).toContainText("1 tatil");
+  await page.waitForTimeout(500); // "Önizle" became "Rezerve et" in place: a double press on it books nothing (ui/press-once.ts)
   await sheet.getByTestId("book-submit").click();
   await expect(sheet).toBeHidden();
   const mine = await api<{ id: number; date: string; series_id: number | null; room_name: string }[]>("GET", `/bookings/mine?from=${THURSDAY}`, undefined, await loginToken(TEACHER.username, TEACHER.password));
