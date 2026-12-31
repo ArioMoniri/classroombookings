@@ -517,7 +517,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
         ) : null}
       </div>
 
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label={t("studio.classes.quickTitle")}>
+      <div className="-mx-1 -mt-1 flex gap-1.5 overflow-x-auto p-1" role="group" aria-label={t("studio.classes.quickTitle")}>
         {QUICK_FILTERS.map((q) => (
           <BareButton key={q} aria-pressed={filters.quick === q} onClick={() => set({ quick: filters.quick === q ? null : q })} className={cn("shrink-0 rounded-full border px-2.5 py-1 text-xs pointer-coarse:min-h-11", filters.quick === q ? "border-primary bg-tint-soft font-medium text-tint-text" : "hover:bg-fill-2")} data-testid={`quick-${q}`}>
             {t(QUICK_KEY[q])} <span className="tabular-nums text-label-2">{n(counts[q])}</span>

@@ -87,7 +87,7 @@ function GalleryBody({ prefill, onDone }: { prefill?: BuilderPrefill | null; onD
           <Builder template={chosen} eventIds={prefill?.eventIds} prefill={prefill?.templateId === chosen.id ? prefill : null} onBack={() => setChosen(null)} onDone={onDone} />
         ) : (
           <div className="grid gap-4 md:grid-cols-[10rem_1fr]">
-            <div role="tablist" aria-orientation="vertical" aria-label={t("studio.gallery.topics")} className="flex gap-1 overflow-x-auto md:flex-col">
+            <div role="tablist" aria-orientation="vertical" aria-label={t("studio.gallery.topics")} className="-m-1 flex gap-1 overflow-x-auto p-1 md:flex-col">
               {TOPICS.filter((x) => kind === "EXAM" || x !== "exams").map((x) => {
                 const Icon = TOPIC_ICON[x];
                 return (

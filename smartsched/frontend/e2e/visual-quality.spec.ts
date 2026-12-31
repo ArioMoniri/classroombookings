@@ -33,8 +33,9 @@ pinLanguage("tr");
 
 /** Screens the design-system overhaul owns: every check applies. */
 const OWN = ["/dashboard", "/timetable", "/classes", "/runs", "/generate", "/rooms", "/onboarding"];
-/** Other agents' screens: focus and overflow only, until they migrate to the primitives (hand-off list). */
-const OTHERS = ["/bookings", "/my-bookings", "/find-room", "/approvals", "/settings"];
+/** Focus and overflow only. /generate opens on the step of the last visit, so its steps with a scrolling row of chips
+ * are named: there the ring was cut off at the top. */
+const OTHERS = ["/generate?step=rules", "/generate?step=classes", "/bookings", "/my-bookings", "/find-room", "/approvals", "/settings"];
 const FINE_HEIGHTS = [24, 28, 32, 40];
 const COARSE_HEIGHTS = [32, 36, 44, 48];
 const FONT_SCALE = [10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 28, 34];

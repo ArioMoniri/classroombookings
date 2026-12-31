@@ -213,7 +213,7 @@ export function WriteIt({ noKey, onOpenTemplate }: { noKey: boolean; onOpenTempl
           {t("studio.write.hint")}
         </span>
       </div>
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label={t("studio.write.suggestions")}>
+      <div className="-mx-1 -mt-1 flex gap-1.5 overflow-x-auto p-1" role="group" aria-label={t("studio.write.suggestions")}>
         {CHIPS.map((k) => {
           // no key: the chip opens the structured template that says the same, pre-filled from the term's data; the
           // sentence alone would be a dead end ("Kurala çevir" needs AI; round-1 R1-S-08 / R1-M-13)

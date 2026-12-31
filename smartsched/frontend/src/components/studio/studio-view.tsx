@@ -357,7 +357,7 @@ function StudioShell({ onKind, onTerm, keepFocusRef }: { onKind: (k: StudioKind)
       </div>
 
       {/* md–xl: horizontal step tabs */}
-      <nav aria-label={t("studio.nav.label")} className="mb-4 hidden overflow-x-auto md:block xl:hidden">
+      <nav aria-label={t("studio.nav.label")} className="-mx-1 -mt-1 mb-3 hidden overflow-x-auto p-1 md:block xl:hidden">
         <ol className="flex gap-1">
           {STUDIO_STEPS.map((s, i) => (
             <li key={s} className="shrink-0">

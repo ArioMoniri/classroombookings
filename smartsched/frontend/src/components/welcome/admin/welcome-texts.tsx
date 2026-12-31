@@ -206,7 +206,7 @@ export function WelcomeTexts() {
   const empty: WelcomeContent = { audience, version: 0, texts: { tr: {}, en: {} }, updatedBy: null, updatedAt: null, contentVersion: null };
   return (
     <div className="flex flex-col gap-4">
-      <div role="radiogroup" aria-label={t("welcome.admin.texts.audiences")} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 scrollbar-thin">
+      <div role="radiogroup" aria-label={t("welcome.admin.texts.audiences")} className="-mx-1 -mt-1 flex gap-1.5 overflow-x-auto p-1 scrollbar-thin">
         {AUDIENCES.map((a) => (
           <Button
             key={a}

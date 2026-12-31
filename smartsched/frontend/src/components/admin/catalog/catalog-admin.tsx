@@ -155,7 +155,7 @@ export function CatalogAdmin({ tab }: { tab: CatalogTab }) {
           ) : undefined
         }
       />
-      <nav aria-label={t("catalog.tabsLabel")} className="-mx-1 overflow-x-auto px-1 pb-1 scrollbar-thin">
+      <nav aria-label={t("catalog.tabsLabel")} className="-mx-1 -mt-1 overflow-x-auto p-1 scrollbar-thin">
         <ul className="flex w-max gap-1">
           {CATALOG_TABS.map((x) => (
             <li key={x.id}>
