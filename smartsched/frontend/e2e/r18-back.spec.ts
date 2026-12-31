@@ -40,3 +40,34 @@ test("Back from a room's page brings the search and its rooms back (#413)", asyn
   await expect(page.getByTestId("fr-headcount")).toHaveValue("42");
   await expect(room).toBeVisible();
 });
+
+for (const [name, viewport] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1440, height: 900 }]] as const) {
+  test(`Back puts the opened room at the same place on the screen (${name}, FL-R20-RTA-001)`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await login(page);
+    await page.goto("/find-room");
+    await page.getByTestId("fr-headcount").fill("42");
+    await page.getByTestId("fr-search").click();
+    const rooms = page.locator('[data-testid="fr-results"] a[href^="/rooms/"]');
+    await expect(rooms.first()).toBeVisible();
+    // down the list as a person does, so the rows get their real heights
+    await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    for (let i = 0; i < 12; i++) {
+      await page.mouse.wheel(0, 250);
+      await page.waitForTimeout(60);
+    }
+    await page.waitForTimeout(400);
+    const at = await rooms.evaluateAll((els) => {
+      const mid = window.innerHeight / 2;
+      const i = els.findIndex((el) => el.getBoundingClientRect().top > mid - 150);
+      return { i, top: els[i]!.getBoundingClientRect().top };
+    });
+    expect(at.top).toBeLessThan(viewport.height * 0.75);
+    await rooms.nth(at.i).click();
+    await expect(page).toHaveURL(/\/rooms\/\d+/);
+    await page.goBack();
+    await expect.poll(async () => Math.abs((await rooms.nth(at.i).boundingBox())!.y - at.top)).toBeLessThanOrEqual(4);
+    await page.waitForTimeout(700); // and it stays there
+    expect(Math.abs((await rooms.nth(at.i).boundingBox())!.y - at.top)).toBeLessThanOrEqual(4);
+  });
+}
