@@ -521,3 +521,19 @@ describe("FL-R17-ACA-001 a date that cannot be read", () => {
     expect(screen.queryByTestId("fr-room-A105")).toBeNull();
   });
 });
+
+describe("R20 NAI-002 a date in no open term", () => {
+  it("clears the rooms of the previous search: they were for another date", async () => {
+    api.url = "date=2027-02-04&headcount=40";
+    api.search.mockReset();
+    api.search.mockResolvedValueOnce(ok([row("A105", "A 105", 5, 60, "free", "request")]));
+    const user = mount("en");
+    await user.click(await screen.findByTestId("fr-search"));
+    expect(await screen.findByTestId("fr-room-A105")).toBeInTheDocument();
+    const { HttpError } = await import("@/lib/api/client");
+    api.search.mockRejectedValueOnce(new HttpError(409, "x", { detail: { code: "calendar", message: "no open term covers 31/12/2026", message_tr: "31.12.2026 hiçbir açık dönemin içinde değil.", message_en: "31/12/2026 is not inside any open term." } }));
+    await user.click(screen.getByTestId("fr-search"));
+    expect(await screen.findByTestId("fr-date-error")).toHaveTextContent("No open term covers 31/12/2026");
+    expect(screen.queryByTestId("fr-room-A105")).toBeNull();
+  });
+});

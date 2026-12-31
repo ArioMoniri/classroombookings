@@ -37,6 +37,7 @@ import { HelperMemorySection } from "@/components/helper/memory/memory-section";
 import { MyStats } from "@/components/profile/my-stats";
 import { MyLoad } from "@/components/profile/my-load";
 import { ChartPatternsToggle } from "@/components/charts/chart-patterns-toggle";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { mfaErrorCode, mfaErrorText, usePasswordMinLength } from "@/lib/api/auth-security";
 import { refusalBody } from "@/lib/api/error-text";
 
@@ -259,7 +260,7 @@ function PasswordForm({ forced }: { forced: boolean }) {
   const min = refusedMin ?? serverMin;
   const m = useCrbsMutation(() => crbs.auth.changePassword(forced ? current || null : current, next), [["crbs", "me"], ["me"]]);
   return (
-    <section id="password" aria-labelledby="pf-pw" className="scroll-mt-20">
+    <section id="password" tabIndex={-1} aria-labelledby="pf-pw" className="scroll-mt-20 outline-hidden">
       <SectionTitle id="pf-pw">{t("crbs.profile.password")}</SectionTitle>
       <Card variant="glass" className="gap-3 px-4">
         {forced ? <Alert tone="warning">{t("crbs.profile.forced")}</Alert> : null}
@@ -283,6 +284,8 @@ function PasswordForm({ forced }: { forced: boolean }) {
                 setCurrent("");
                 setNext("");
                 setAgain("");
+                // R20 NAI-005: the button rests on the empty form, so the section takes the focus
+                focusWhenDrawn(() => document.getElementById("password"));
               },
               onError: (err) => {
                 if (mfaErrorCode(err) === "password_too_short") {
@@ -312,7 +315,7 @@ function PasswordForm({ forced }: { forced: boolean }) {
           </div>
           {error ? <Alert tone="error">{error}</Alert> : null}
           <div>
-            <Button type="submit" variant="outline" disabled={!next || m.isPending}>
+            <Button type="submit" variant="outline" disabled={!next} busy={m.isPending}>
               {t("crbs.profile.changePassword")}
             </Button>
           </div>

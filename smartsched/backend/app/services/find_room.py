@@ -925,7 +925,7 @@ async def _alternatives(
                             "end_period": s0 + dur - 1,
                             "reason": _reason(
                                 f"{c.room.display_name} {DAY_TR[od.isoweekday()]} {od:%d.%m} aynı saatte boş",
-                                f"{c.room.display_name} free on {DAY_EN[od.isoweekday()]} {od:%d.%m} at the same time",
+                                f"{c.room.display_name} free on {DAY_EN[od.isoweekday()]} {od:%d/%m} at the same time",
                             ),
                         }
                     )

@@ -512,9 +512,11 @@ export function QuickReserveView() {
                 resetAfterChange();
               }}
               items={chips.map((c) => {
-                const word = c.kind === "today" ? t("quickReserve.day.today") : c.kind === "tomorrow" ? t("quickReserve.day.tomorrow") : formatPattern(c.date, "EEE d", locale);
+                const sub = c.kind === "day" && c.date.slice(0, 7) === today?.slice(0, 7) ? undefined : formatPattern(c.date, "d MMM", locale);
+                // R20 NAI-008: the day's number once, in the second line when there is one
+                const word = c.kind === "today" ? t("quickReserve.day.today") : c.kind === "tomorrow" ? t("quickReserve.day.tomorrow") : formatPattern(c.date, sub ? "EEE" : "EEE d", locale);
                 const reason = c.holiday ? holidayLine(c.holiday, t) : c.closed ? (closedLabel({ closed: c.why }, locale) ?? t("quickReserve.day.closed")) : null;
-                return { value: c.date, label: word, sub: c.kind === "day" && c.date.slice(0, 7) === today?.slice(0, 7) ? undefined : formatPattern(c.date, "d MMM", locale), name: reason ? t("quickReserve.day.closedName", { day: `${word} ${formatPattern(c.date, "d MMMM", locale)}`, reason }) : `${word}, ${formatPattern(c.date, "d MMMM EEEE", locale)}`, disabled: c.closed, testId: `qr-day-${c.date}` };
+                return { value: c.date, label: word, sub, name: reason ? t("quickReserve.day.closedName", { day: `${word} ${formatPattern(c.date, "d MMMM", locale)}`, reason }) : `${word}, ${formatPattern(c.date, "d MMMM EEEE", locale)}`, disabled: c.closed, testId: `qr-day-${c.date}` };
               })}
             />
           ) : daysFailed ? (

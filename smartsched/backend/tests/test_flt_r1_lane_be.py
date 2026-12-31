@@ -96,7 +96,7 @@ async def test_10_a_date_no_term_covers_keeps_its_409_in_both_languages(env):  #
     detail = r.json()["detail"]
     assert detail["code"] == "calendar"
     assert detail["message_tr"] == "05.01.2031 hiçbir dönemin içinde değil."
-    assert detail["message_en"] == "No term covers 05.01.2031."
+    assert detail["message_en"] == "No term covers 05/01/2031."
     # an unknown term id is still refused, in both languages
     r = await env.client.get("/api/v1/bookings/dates", params={"term_id": 9999}, headers=teacher)
     assert r.status_code == 409 and r.json()["detail"]["message_tr"] == "Dönem bulunamadı."

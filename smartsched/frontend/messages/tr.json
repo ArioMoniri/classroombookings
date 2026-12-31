@@ -2726,6 +2726,10 @@
       "otherRooms": "Diğer boş derslikler",
       "busyRequest": "Talep gönderiliyor…",
       "busyBook": "Rezerve ediliyor…",
+      "taken": "{periods} az önce doldu, bu yüzden hiçbir saat rezerve edilmedi. Liste yenilendi.",
+      "takenKept": "{periods} hâlâ seçili.",
+      "takenNone": "Başka bir saat ya da başka bir derslik seçin.",
+      "backToList": "Listeye dön",
       "startedAdmin": "Bu ders saati başladı. Yönetici olarak geçmiş kullanımı yine de kaydedebilirsiniz.",
       "addPeriods": "Daha fazla saat ekle"
     },

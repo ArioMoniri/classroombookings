@@ -1491,7 +1491,7 @@ async def _reconcile(
         link = None
     if not wanted or b is None:
         return
-    view = await feeds.event_view(feeds._Cache(session), None, b)
+    view = await feeds.event_view(feeds._Cache(session, conn.user_id), None, b)
     if view is None:
         return
     if link is not None and link.fingerprint == view.fingerprint:

@@ -650,16 +650,16 @@ async def check_window(
     if d < t:
         raise _conflict(
             "past",
-            f"{d:%d.%m.%Y} is in the past; bookings are made for today or later",
-            message_en=f"{d:%d.%m.%Y} is in the past; bookings are made for today or later",
+            f"{d:%d/%m/%Y} is in the past; bookings are made for today or later",
+            message_en=f"{d:%d/%m/%Y} is in the past; bookings are made for today or later",
             message_tr=f"{d:%d.%m.%Y} geçmiş bir tarih; rezervasyon bugün ya da sonrası için yapılır",
             min_date=min_date.isoformat(),
         )
     if d < min_date:
         raise _conflict(
             "range_min",
-            f"bookings must be made at least {lo or 0} day(s) ahead (from {min_date:%d.%m.%Y})",
-            message_en=f"bookings must be made at least {lo or 0} day(s) ahead (from {min_date:%d.%m.%Y})",
+            f"bookings must be made at least {lo or 0} day(s) ahead (from {min_date:%d/%m/%Y})",
+            message_en=f"bookings must be made at least {lo or 0} day(s) ahead (from {min_date:%d/%m/%Y})",
             message_tr=f"rezervasyon en az {lo or 0} gün önceden yapılmalı ({min_date:%d.%m.%Y} tarihinden itibaren)",
             min_date=min_date.isoformat(),
         )
@@ -667,8 +667,8 @@ async def check_window(
     if d > max_date:
         raise _conflict(
             "range_max",
-            f"bookings can be made at most {hi} day(s) ahead (until {max_date:%d.%m.%Y})",
-            message_en=f"bookings can be made at most {hi} day(s) ahead (until {max_date:%d.%m.%Y})",
+            f"bookings can be made at most {hi} day(s) ahead (until {max_date:%d/%m/%Y})",
+            message_en=f"bookings can be made at most {hi} day(s) ahead (until {max_date:%d/%m/%Y})",
             message_tr=f"rezervasyon en çok {hi} gün önceye kadar yapılabilir ({max_date:%d.%m.%Y} tarihine kadar)",
             max_date=max_date.isoformat(),
         )
@@ -698,7 +698,7 @@ async def check_not_started(session: AsyncSession, access: Access, d: date, peri
         "past",
         f"{period.name} on {d:%d.%m.%Y} already started at {period.time_start:%H:%M}; it can no longer be booked",
         period_start=start.isoformat(),
-        message_en=f"{period.name} on {d:%d.%m.%Y} already started at {period.time_start:%H:%M}; "
+        message_en=f"{period.name} on {d:%d/%m/%Y} already started at {period.time_start:%H:%M}; "
         "it can no longer be booked",
         message_tr=f"{d:%d.%m.%Y} {period.name} saat {period.time_start:%H:%M} itibarıyla başladı (geçmiş saat); "
         "artık rezerve edilemez",
@@ -850,11 +850,11 @@ async def _open_date(session: AsyncSession, info: TermInfo, d: date) -> DateInfo
         reason = di.reason or "date_range"
         en, tr = {
             "holiday": (
-                f"{d:%d.%m.%Y} is {closed_days.named(di.holiday, en=True)}",
+                f"{d:%d/%m/%Y} is {closed_days.named(di.holiday, en=True)}",
                 f"{d:%d.%m.%Y} {closed_days.named(di.holiday)}",
             ),
-            "no_week": (f"{d:%d.%m.%Y} has no timetable week", f"{d:%d.%m.%Y} için ders haftası yok"),
-            "date_range": (f"{d:%d.%m.%Y} is outside the term", f"{d:%d.%m.%Y} dönem dışında"),
+            "no_week": (f"{d:%d/%m/%Y} has no timetable week", f"{d:%d.%m.%Y} için ders haftası yok"),
+            "date_range": (f"{d:%d/%m/%Y} is outside the term", f"{d:%d.%m.%Y} dönem dışında"),
         }[reason]
         raise _conflict(reason, en, message_en=en, message_tr=tr)
     return di
@@ -874,7 +874,7 @@ async def _open_day(session: AsyncSession, info: TermInfo, room: Room, d: date) 
     offered = {int(x) for p in schedule.periods if p.bookable for x in (p.days or [])}
     if offered and d.isoweekday() not in offered:
         wd = d.isoweekday()
-        en = f"{d:%d.%m.%Y} is a {DAY_EN[wd]}, closed for bookings"
+        en = f"{d:%d/%m/%Y} is a {DAY_EN[wd]}, closed for bookings"
         tr = f"{d:%d.%m.%Y} {DAY_TR[wd]} rezervasyona kapalı bir gün"
         raise _conflict("closed_day", en, message_en=en, message_tr=tr, weekday=wd)
 
@@ -951,7 +951,7 @@ async def _conflict_error(held: Held, room: Room, d: date) -> BookingError:
     when = slot_labels.span(held.start, held.end, "en").lower()
     return _conflict(
         "conflict",
-        f"{room.display_name} on {d:%d.%m.%Y}, {when}, is held by {what[held.kind]}"
+        f"{room.display_name} on {d:%d/%m/%Y}, {when}, is held by {what[held.kind]}"
         + (f" ({held.label})" if held.kind != "booking" and held.label else ""),
         conflict=held.as_dict(),
         **SLOT_HELD.get(held.kind, SLOT_TAKEN),
@@ -982,10 +982,10 @@ async def _refuse_duplicate_request(
     )
     raise _conflict(
         "duplicate_request",
-        f"you already asked for {room.display_name} on {d:%d.%m.%Y} {slot_en}; the request is waiting for approval",
+        f"you already asked for {room.display_name} on {d:%d/%m/%Y} {slot_en}; the request is waiting for approval",
         booking_id=b.id,
         request_id=req.id if req is not None else None,
-        message_en=f"you already asked for {room.display_name} on {d:%d.%m.%Y} {slot_en}; "
+        message_en=f"you already asked for {room.display_name} on {d:%d/%m/%Y} {slot_en}; "
         "the request is waiting for approval",
         message_tr=f"{room.display_name} için {d:%d.%m.%Y} {slot_tr} talebiniz zaten var ve onay bekliyor",
     )
@@ -1168,7 +1168,7 @@ async def plan_recurring(session: AsyncSession, access: Access, body: RecurIn) -
     start = body.start or dates[0].date
     end = body.end or dates[-1].date
     if end < start:
-        raise BookingError(422, "recurring_dates", f"end {end:%d.%m.%Y} is before start {start:%d.%m.%Y}")
+        raise BookingError(422, "recurring_dates", f"end {end:%d/%m/%Y} is before start {start:%d/%m/%Y}")
     chosen = [d for d in dates if start <= d.date <= end]
     plan = RecurPlan(info, room, period, anchor, need=need)
     plan.skipped = [x for x in await recurring_gaps(session, info, body.date) if start <= x.date <= end]
@@ -1673,9 +1673,9 @@ async def update(
         try:
             if info is None or not (info.start <= new_date <= info.end):
                 raise CalendarError(
-                    f"{new_date:%d.%m.%Y} is outside the booking's term",
+                    f"{new_date:%d/%m/%Y} is outside the booking's term",
                     message_tr=f"{new_date:%d.%m.%Y} tarihi bu rezervasyonun döneminin dışında.",
-                    message_en=f"{new_date:%d.%m.%Y} is outside the booking's term.",
+                    message_en=f"{new_date:%d/%m/%Y} is outside the booking's term.",
                 )
             await _open_date(session, info, new_date)
             await _open_day(session, info, new_room, new_date)
@@ -1687,7 +1687,7 @@ async def update(
             # the past, never beyond range_min / range_max (deliberate security difference)
             t = await today(session)
             if new_date < t:
-                raise _conflict("range_min", f"a booking cannot be moved into the past ({new_date:%d.%m.%Y})")
+                raise _conflict("range_min", f"a booking cannot be moved into the past ({new_date:%d/%m/%Y})")
             await check_window(session, access, info, new_date, new_room)
         if "date" in data or "period_id" in data:
             await check_not_started(session, access, new_date, period)
@@ -1795,7 +1795,7 @@ async def create_selection(session: AsyncSession, access: Access, slots: list[di
             continue
         seen.add(key)
         if not (info.start <= s["date"] <= info.end):
-            raise _conflict("calendar", f"{s['date']:%d.%m.%Y} is outside term {info.term.code}")
+            raise _conflict("calendar", f"{s['date']:%d/%m/%Y} is outside term {info.term.code}")
         room = await visible_room(session, access, s["room_id"])
         await check_room_faculty(session, access, room)
         if await session.get(BookingPeriod, s["period_id"]) is None:
@@ -1889,6 +1889,8 @@ async def create_from_selection(
             )
         problems: list[dict[str, Any]] = []
         bodies: list[SingleIn] = []
+        # R20 NAI-001: a refusal says which period of which room and day it is about
+        where = {s.id: {"room_id": s.room_id, "date": s.date.isoformat(), "period_id": s.period_id} for s in selected}
         for s in selected:
             c = choices.get(s.id, {})
             body = SingleIn(
@@ -1938,6 +1940,7 @@ async def create_from_selection(
                         "policy": refused[0].as_dict(),
                     }
                 )
+        problems = [{**p, **where[p["mbs_id"]]} for p in problems]
         if problems or dry_run:
             if problems and not dry_run:
                 raise _conflict("slots_unavailable", f"{len(problems)} slot(s) cannot be booked", problems=problems)
@@ -1946,8 +1949,11 @@ async def create_from_selection(
         try:
             for body in bodies:
                 created.append(await create_single(session, access, body, commit=False))
-        except BookingError:
+        except BookingError as exc:
             await session.rollback()
+            if exc.code == "conflict":  # taken between the check above and the insert
+                mbs_id, slot = list(where.items())[len(created)]
+                exc.data["problems"] = [{"mbs_id": mbs_id, "code": exc.code, "message": exc.message, **slot}]
             raise
         for b in created:
             b.multi_booking_id = mb.id

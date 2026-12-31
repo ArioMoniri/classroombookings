@@ -300,16 +300,20 @@ def changed_at(b: Booking) -> datetime:
 
 
 class _Cache:
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, reader_id: int | None = None) -> None:
+        """``reader_id``: the one person the calendar is for."""
         self.session = session
+        self.reader_id = reader_id
         self._rows: dict[tuple[type, int], Any] = {}
         self._slots: tuple[slot_labels.SlotNames, str] | None = None
 
     async def slot(self, period: BookingPeriod) -> str:
-        """The period's name as the administrator wants slots named, in the organisation's language (a feed has
-        many readers)."""
+        """The period's name as the administrator wants slots named: in the person's language when the calendar is
+        one person's (R20 NAI-003), else in the organisation's (a department or room feed has many readers)."""
         if self._slots is None:
-            lang = str(await get_value(self.session, "org", "default_language") or "tr")
+            from app.services.bookings_notify import _language
+
+            lang = await _language(self.session, await self.get(User, self.reader_id))
             self._slots = (await slot_labels.load(self.session), lang)
         names, lang = self._slots
         return names.name(period, lang)
@@ -459,9 +463,9 @@ async def _booking_events(session: AsyncSession, views: list[EventView]) -> list
 
 
 async def bookings_file(session: AsyncSession, rows: list[Booking]) -> str:
-    """These bookings as one calendar file with the UIDs of the feeds (a subscriber does not see them twice);
-    room, time and state only, without notes."""
-    cache = _Cache(session)
+    """These bookings of one person as one calendar file with the UIDs of the feeds (a subscriber does not see them
+    twice); room, time and state only, without notes."""
+    cache = _Cache(session, rows[0].user_id if rows else None)
     views = [v for v in [await event_view(cache, None, b) for b in rows] if v is not None]
     bare = [replace(v, note=None, summary=_summary(v.room.display_name, v.slot, None)) for v in views]
     events = await _booking_events(session, [replace(v, description=None) for v in merge_blocks(bare)])
@@ -633,7 +637,7 @@ async def build_feed(
     if scope.kind in BOOKING_KINDS:
         statuses = {BOOKED, CANCELLED} | ({PENDING} | ENDED if include_pending else set())
         q = q.where(Booking.status.in_(sorted(statuses))).order_by(Booking.date, Booking.start_period, Booking.id)
-        cache = _Cache(session)
+        cache = _Cache(session, scope.id if scope.kind == "mine" else None)
         for b in (await session.execute(q)).scalars():
             if b.status != BOOKED and b.status != PENDING and changed_at(b) < grace_cutoff:
                 continue
@@ -1027,7 +1031,7 @@ async def preview(
             .where(Booking.user_id == access.user_id, Booking.status.in_((BOOKED, PENDING)), Booking.date >= since)
             .order_by(Booking.date, Booking.start_period, Booking.id)
         )
-        cache = _Cache(session)
+        cache = _Cache(session, access.user_id)
         kept = list((await session.execute(q)).scalars())
         rows = [b for b in kept if b.date >= today]
         count = len(rows)

@@ -128,6 +128,7 @@ describe("#312: the suggested room", () => {
     state.post = () => ({ status: "PENDING", request_ids: [12, 13], bookings: [] });
     const user = mine();
     const box = await screen.findByTestId("request-suggestions");
+    expect(box).toHaveTextContent(`A 309${dateFormatter(null, "tr").weekday("2027-02-08")} · `); // R20 NAI-007: the card's own date style
     expect(box).toHaveTextContent("A 309");
     expect(box).toHaveTextContent("P3–P4");
     await user.click(within(box).getByRole("button", { name: "A 309 dersliğini iste" }));

@@ -753,7 +753,7 @@ class PolicyIndex:
                 "request",
                 f"{room.display_name} {d:%d.%m.%Y} günü {window_tr} sınavda{buf_tr}; bu saat yalnızca talep ile "
                 "ayrılır, talebiniz onaya gider",
-                f"{room.display_name} holds an exam on {d:%d.%m.%Y}, {window_en}{buf_en}; this time can only be "
+                f"{room.display_name} holds an exam on {d:%d/%m/%Y}, {window_en}{buf_en}; this time can only be "
                 "requested and your request goes to the approvers",
                 data=data,
             )
@@ -761,7 +761,7 @@ class PolicyIndex:
             "exam_period",
             "refuse",
             f"{room.display_name} {d:%d.%m.%Y} günü {window_tr} sınavda{buf_tr}; bu saat rezervasyona kapalıdır",
-            f"{room.display_name} holds an exam on {d:%d.%m.%Y}, {window_en}{buf_en}; this time is closed for bookings",
+            f"{room.display_name} holds an exam on {d:%d/%m/%Y}, {window_en}{buf_en}; this time is closed for bookings",
             data=data,
         )
 
@@ -818,7 +818,7 @@ class PolicyIndex:
                             f"{earliest:%d.%m.%Y} için rezervasyon yapabilirsiniz (hafta sonu ve tatiller "
                             "sayılmaz)",
                             f"This booking must be made at least {p.min_notice_workdays} working day(s) ahead; the "
-                            f"earliest date is {earliest:%d.%m.%Y} (weekends and holidays are not counted)",
+                            f"earliest date is {earliest:%d/%m/%Y} (weekends and holidays are not counted)",
                             p.id,
                             p.name,
                             {"earliest": earliest.isoformat(), "workdays": p.min_notice_workdays},
@@ -833,7 +833,7 @@ class PolicyIndex:
                             p.effect,
                             f"En fazla {p.max_advance_days} gün sonrası için rezervasyon yapılabilir (en geç "
                             f"{latest:%d.%m.%Y})",
-                            f"Bookings can be made at most {p.max_advance_days} day(s) ahead (until {latest:%d.%m.%Y})",
+                            f"Bookings can be made at most {p.max_advance_days} day(s) ahead (until {latest:%d/%m/%Y})",
                             p.id,
                             p.name,
                             {"latest": latest.isoformat(), "days": p.max_advance_days},
@@ -865,7 +865,7 @@ class PolicyIndex:
                             "blackout",
                             p.effect,
                             f"{d:%d.%m.%Y} rezervasyona kapalı" + (f" ({label})" if label else ""),
-                            f"{d:%d.%m.%Y} is closed for bookings" + (f" ({label})" if label else ""),
+                            f"{d:%d/%m/%Y} is closed for bookings" + (f" ({label})" if label else ""),
                             p.id,
                             p.name,
                             {"blackout": b},

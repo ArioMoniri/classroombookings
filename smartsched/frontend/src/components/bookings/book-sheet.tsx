@@ -17,7 +17,8 @@
  * before any press; the one primary acts at once (book or request, its label always names that action) and the
  * request carries `confirm_unpublished`. There is no second "book anyway" step.
  */
-import { CalendarCheck, ChevronDown, DoorOpen, Repeat, Stamp } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, CalendarCheck, ChevronDown, DoorOpen, Repeat, Stamp } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -31,6 +32,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { BOOKING_KEYS, crbs, crbsError, useBookingDates, useBookingUsers, useCrbsMe, useCrbsMutation, useDepartments, type Grid, type GridSlot, type MultiSlotChoice, type RecurringIn } from "@/lib/api/crbs";
 import { bookingCapabilities } from "@/lib/permissions";
 import { useRoomApprovalCheck } from "@/lib/api/wave1";
+import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { Alert, Field, SelectField } from "@/components/admin/kit";
 import { PolicyWhy } from "@/components/policies/policy-why";
@@ -41,9 +43,11 @@ import { ChipToggleGroup } from "./chip-toggle-group";
 import { isSelectable, slotKey, timetableMissing } from "./grid-model";
 import { holidaysOnWeekday, initialPreview, instancesPayload, previewReducer, skippedDays, summarise } from "./recurring-preview";
 import { RecurringPreviewTable } from "./recurring-preview-table";
-import { freeRun, roomDay, toggleRange } from "./reserve-model";
+import { freeRun, periodSpan, roomDay, toggleRange } from "./reserve-model";
+import { isTaken, keptRun, refusedSlots, withoutPeriods, type RefusedSlot } from "./taken-slots";
 import { useIsPhone } from "./use-is-phone";
 import { cellSelector, focusAfter } from "./focus-after";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { dropKept, useKept } from "@/lib/unsent-text";
 import { DateField, stopAtRefusedDate } from "@/components/ui/date-field";
 
@@ -58,7 +62,7 @@ export interface BookTarget {
   span?: GridSlot[];
 }
 
-export function BookSheet({ target, onOpenChange, fmt, onOtherRooms }: { target: BookTarget | null; onOpenChange: (open: boolean) => void; fmt: DateFormatter; onOtherRooms?: (target: BookTarget) => void }) {
+export function BookSheet({ target, onOpenChange, fmt, onOtherRooms, onStale }: { target: BookTarget | null; onOpenChange: (open: boolean) => void; fmt: DateFormatter; onOtherRooms?: (target: BookTarget) => void; /** a period was taken meanwhile: a list that is no booking grid (those refresh by themselves) asks again */ onStale?: () => void }) {
   const phone = useIsPhone();
   const key = target ? `${slotKey(target.slot)}|${(target.span ?? []).map(slotKey).join(",")}` : "";
   const popupRef = useRef<HTMLDivElement>(null);
@@ -73,7 +77,7 @@ export function BookSheet({ target, onOpenChange, fmt, onOtherRooms }: { target:
         initialFocus={() => popupRef.current?.querySelector<HTMLElement>("[data-book-title]") ?? popupRef.current ?? true}
         data-testid="book-sheet"
       >
-        {target ? <BookForm key={key} target={target} fmt={fmt} onDone={() => onOpenChange(false)} onBooked={(s) => focusAfter([cellSelector(s), `[data-room-row="${s.room_id}"] button`])} onOtherRooms={onOtherRooms} /> : null}
+        {target ? <BookForm key={key} target={target} fmt={fmt} onDone={() => onOpenChange(false)} onBooked={(s) => focusAfter([cellSelector(s), `[data-room-row="${s.room_id}"] button`])} onOtherRooms={onOtherRooms} onStale={onStale} /> : null}
       </SheetContent>
     </Sheet>
   );
@@ -87,9 +91,12 @@ function initialRange(run: GridSlot[], target: BookTarget): { lo: number; hi: nu
   return { lo, hi };
 }
 
-function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: BookTarget; fmt: DateFormatter; onDone: () => void; onBooked: (slot: GridSlot) => void; onOtherRooms?: (target: BookTarget) => void }) {
+function BookForm({ target, fmt, onDone, onBooked, onOtherRooms, onStale }: { target: BookTarget; fmt: DateFormatter; onDone: () => void; onBooked: (slot: GridSlot) => void; onOtherRooms?: (target: BookTarget) => void; onStale?: () => void }) {
   const { t, locale } = useI18n();
-  const { grid } = target;
+  const qc = useQueryClient();
+  // R20 NAI-001: the periods the server refused by name are no longer offered
+  const [lost, setLost] = useState<ReadonlySet<number>>(new Set());
+  const grid = useMemo(() => withoutPeriods(target.grid, target.slot, lost), [target, lost]);
   const me = useCrbsMe();
   const caps = bookingCapabilities(me.data?.permissions);
   const room = grid.rooms.find((r) => r.id === target.slot.room_id);
@@ -143,13 +150,42 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
   const ruleSummary = check.data ? (locale === "tr" ? check.data.summary_tr : check.data.summary_en) : "";
 
   const roomName = (id: number) => grid.rooms.find((r) => r.id === id)?.name;
+  const names = (ids: readonly { period_id: number }[]) => ids.map((s) => periods.get(s.period_id)?.name ?? String(s.period_id));
+  /** R20 NAI-001: says which periods went, keeps the longest run of the others selected */
+  const leaveOut = (refused: readonly RefusedSlot[]) => {
+    const gone = new Set([...lost, ...refused.map((r) => r.period_id)]);
+    const kept = keptRun(chosen, gone);
+    const from = kept[0] ?? first;
+    const at = freeRun(withoutPeriods(target.grid, target.slot, gone), from).findIndex((s) => s.period_id === from.period_id);
+    setLost(gone);
+    setAnchor(from);
+    setRange({ lo: at, hi: at + Math.max(kept.length, 1) - 1 });
+    setChipsOpen(true);
+    const taken = names(refused.filter(isTaken));
+    const other = refused.filter((r) => !isTaken(r));
+    setError(
+      [
+        taken.length ? t("reserve.book.taken", { n: taken.length, periods: new Intl.ListFormat(intlLocale(locale)).format(taken) }) : t("crbs.errors.slots_unavailable"),
+        ...other.map((r) => `${names([r])[0]}: ${bookingErrorMessage(r.error, t, { roomName, formatDate: fmt.short, locale }).replace(/[^.!?]$/, "$&.")}`),
+        kept.length ? t("reserve.book.takenKept", { n: kept.length, periods: periodSpan(names(kept)) }) : t("reserve.book.takenNone"),
+      ].join(" "),
+    );
+    // the button now sends something else (or nothing): the focus goes to the sentence that says so
+    focusWhenDrawn(() => document.getElementById("book-refused"));
+  };
   const explain = (e: unknown) => {
     const err = crbsError(e);
+    const refused = kind === "single" ? refusedSlots(err, chosen) : [];
+    if (refused.length || err.code === "conflict") {
+      void qc.invalidateQueries({ queryKey: ["crbs", "grid"] });
+      onStale?.();
+    }
     // U-06: an identical open request exists; link to it instead of a second one
     setDuplicate(err.code === "duplicate_request" ? (Number(err.data.request_id) || null) : null);
     // P8: 409 policy_<rule> carries message_tr / message_en (bookingErrorMessage shows it); "Neden?" next to it
     setPolicyRefused(!!err.code?.startsWith("policy_"));
-    setError(err.code === "duplicate_request" ? t("reserve.book.duplicate") : bookingErrorMessage(err, t, { roomName, formatDate: fmt.short, locale }));
+    if (refused.length) leaveOut(refused);
+    else setError(err.code === "duplicate_request" ? t("reserve.book.duplicate") : bookingErrorMessage(err, t, { roomName, formatDate: fmt.short, locale }));
     shake();
   };
 
@@ -264,6 +300,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
   };
 
   const busy = single.isPending || recur.isPending || spanM.isPending;
+  const noneLeft = lost.has(first.period_id);
   const periodName = isSpan ? `${p0?.name ?? ""}–${p1?.name ?? ""}` : (p0?.name ?? "");
   const title = `${room?.name ?? ""} · ${periodName}`;
   const timeRange = p0 && p1 ? `${fmt.time(p0.time_start)}–${fmt.time(p1.time_end)}` : "";
@@ -309,9 +346,14 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
         ) : null}
         {/* HX12B-F11 (fix-h-2026-10-18): one control for the period. With a run of free periods the chips below are
             it; the select (CRBS single_form) stays only when the chips cannot show, to move a lone period */}
-        {dayChoices.length > 1 && run.length <= 1 ? (
+        {dayChoices.length > (noneLeft ? 0 : 1) && run.length <= 1 ? (
           <Field label={t("reserve.book.period")} htmlFor="book-period">
             <SelectField id="book-period" value={String(first.period_id)} onChange={(e) => pickPeriod(Number(e.target.value))} data-testid="book-period">
+              {noneLeft ? (
+                <option value={first.period_id} disabled>
+                  {`${p0?.name ?? ""} · ${t("crbs.multi.blocked")}`}
+                </option>
+              ) : null}
               {dayChoices.map((s) => {
                 const p = periods.get(s.period_id);
                 return (
@@ -341,7 +383,10 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
             <ChipToggleGroup
               className="flex flex-wrap gap-1.5"
               chipClassName="min-h-11 sm:min-h-0"
-              onToggle={(i) => setRange((r) => toggleRange(r, i))}
+              onToggle={(i) => {
+                setRange((r) => toggleRange(r, i));
+                setError(null); // it may name the selection
+              }}
               items={run.map((s, i) => {
                 const p = periods.get(s.period_id);
                 return {
@@ -477,6 +522,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
           </Alert>
         ) : null}
         {error ? (
+          <div id="book-refused" tabIndex={-1} className="outline-hidden">
           <Alert tone="error" testId="book-error">
             {error}
             {policyRefused ? (
@@ -493,7 +539,15 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
                 </Link>
               </>
             ) : null}
+            {/* the grid's sheet has "Other available rooms" in its footer */}
+            {lost.size && !onOtherRooms ? (
+              <Button variant="outline" size="sm" className="mt-2 flex pointer-coarse:h-11" onClick={onDone} data-testid="book-back-to-list">
+                <ArrowLeft aria-hidden />
+                {t("reserve.book.backToList")}
+              </Button>
+            ) : null}
           </Alert>
+          </div>
         ) : null}
       </div>
       <SheetFooter className="hairline-t flex-row flex-wrap items-center justify-end gap-2 px-5 py-3">
@@ -514,7 +568,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
           </Button>
         ) : (
         /* T-R1-12 (R1-A-16): aria-busy at once, a gerund that names the action while waiting, focus kept */
-        <Button className="pointer-coarse:h-11" onClick={submit} {...busyProps(busy, !kinds.length || (kind === "recurring" && !isSpan && (!preview.plan || summary.willCreate === 0)))} data-testid="book-submit">
+        <Button className="pointer-coarse:h-11" onClick={submit} {...busyProps(busy, !kinds.length || noneLeft || (kind === "recurring" && !isSpan && (!preview.plan || summary.willCreate === 0)))} data-testid="book-submit">
           <BusyLabel busy={busy} label={t(asks ? "reserve.book.busyRequest" : "reserve.book.busyBook")} icon={asks ? <Stamp aria-hidden /> : null}>
           {asks
             ? isSpan

@@ -40,7 +40,7 @@ async def test_a_day_outside_every_term_is_refused_in_the_reader_s_language(env)
         assert r.status_code == 409, r.text
         said = r.json()["detail"]["card"]["message"]
         assert said["tr"].startswith("31.12.2026") and "dönemin" in said["tr"], (action, said)
-        assert "31.12.2026" in said["en"] and "term" in said["en"], (action, said)
+        assert "31/12/2026" in said["en"] and "term" in said["en"], (action, said)
 
 
 async def test_the_helper_says_why_a_day_is_closed(env):  # noqa: F811

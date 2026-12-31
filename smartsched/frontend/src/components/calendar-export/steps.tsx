@@ -386,8 +386,11 @@ export function LinkResult({ urls, name, testId = "cal-link" }: { urls: { https:
   const { t } = useI18n();
   const id = useId();
   const l = subscribeLinks(urls, name);
+  // without a panel address the link has no host: no calendar can open it, so no button offers that (FL-R20-ACA-001)
+  const reachable = /^https?:\/\//i.test(l.https);
   return (
     <div className="grid gap-3" data-testid={testId}>
+      {reachable ? (
       <div className="grid gap-2 sm:grid-cols-3">
         <Button variant="secondary" className="min-h-11" nativeButton={false} render={<a href={l.webcal} data-testid={`${testId}-apple`} />}>
           <CalendarPlus aria-hidden />
@@ -402,11 +405,11 @@ export function LinkResult({ urls, name, testId = "cal-link" }: { urls: { https:
           {t("calendarExport.done.outlook")}
         </Button>
       </div>
-      {!/^https?:\/\//i.test(l.https) ? (
+      ) : (
         <p className="rounded-xl bg-status-warning px-3 py-2 type-footnote text-status-warning-fg" data-testid={`${testId}-no-url`}>
           {t("calendarExport.done.noPublicUrl")}
         </p>
-      ) : null}
+      )}
       <CopyButton value={l.https} testId={`${testId}-copy`} />
       <p className="rounded-xl bg-status-warning px-3 py-2 type-footnote text-status-warning-fg" data-testid={`${testId}-note`}>
         {t("calendarExport.done.linkNote")}

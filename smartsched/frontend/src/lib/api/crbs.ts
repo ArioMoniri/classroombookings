@@ -165,7 +165,8 @@ export const BookingContext = z.object({
     z.object({ id: z.number(), code: z.string(), name: z.string(), start: z.string(), end: z.string(), is_current: z.boolean(), is_selectable: z.boolean() }),
   ),
   current_term_id: z.number().nullish(),
-  room_groups: z.array(z.object({ id: z.number(), name: z.string(), description: z.string().nullish(), room_count: z.number().optional() })),
+  /** `building`: the code of the building the group was made from and is still named after (null: a name of its own) */
+  room_groups: z.array(z.object({ id: z.number(), name: z.string(), description: z.string().nullish(), building: z.string().nullish(), room_count: z.number().optional() })),
   display: z.object({
     type: z.enum(["day", "room"]),
     columns: z.enum(["periods", "rooms", "days"]),

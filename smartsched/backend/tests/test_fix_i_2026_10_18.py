@@ -118,7 +118,7 @@ async def test_a_date_no_term_covers_is_refused_in_turkish(env) -> None:  # type
     d = r.json()["detail"]
     assert d["code"] == "calendar"
     assert d["message_tr"] == "18.10.2031 hiçbir dönemin içinde değil."
-    assert d["message_en"] == "No term covers 18.10.2031."
+    assert d["message_en"] == "No term covers 18/10/2031."
 
 
 async def test_a_single_booking_outside_its_term_names_the_term_in_turkish(env) -> None:  # type: ignore[no-untyped-def]  # noqa: F811

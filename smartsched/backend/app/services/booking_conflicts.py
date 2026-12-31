@@ -535,7 +535,7 @@ async def _options(
                             "score": 0.3 + 0.01 * abs((d - d0).days),
                             "reason": {
                                 "tr": f"{room.display_name} {DAY_TR[d.isoweekday()]} {d:%d.%m} aynı saatte boş",
-                                "en": f"{room.display_name} free on {DAY_EN[d.isoweekday()]} {d:%d.%m} at the "
+                                "en": f"{room.display_name} free on {DAY_EN[d.isoweekday()]} {d:%d/%m} at the "
                                 "same time",
                             },
                         }
@@ -931,7 +931,7 @@ async def apply(
                             c.id,
                             "slot_taken",
                             f"{room.display_name} {new_date:%d.%m.%Y} {_period_text(s, e)} dolu",
-                            f"{room.display_name} on {new_date:%d.%m.%Y} {_period_text(s, e)} is taken",
+                            f"{room.display_name} on {new_date:%d/%m/%Y} {_period_text(s, e)} is taken",
                         )
                     )
                     break

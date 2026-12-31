@@ -1035,7 +1035,7 @@ def check_candidate(
                             room_code=code,
                             text=_t(
                                 f"{code} {bk.date:%d.%m} için rezerve edilmiş ({bk.notes or 'rezervasyon'})",
-                                f"{code} is booked on {bk.date:%d.%m} ({bk.notes or 'booking'})",
+                                f"{code} is booked on {bk.date:%d/%m} ({bk.notes or 'booking'})",
                             ),
                         )
                     )

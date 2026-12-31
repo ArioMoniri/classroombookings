@@ -290,3 +290,22 @@ describe("R18 NAI-003 the choice survives Back", () => {
     window.history.replaceState(null, "", "/");
   });
 });
+
+describe("R20 NAI-008 the day chips", () => {
+  it.each([["en", "Mon", "1 Feb"], ["tr", "Pzt", "1 Şub"]] as const)("%s: a day of another month has its number once", async (locale, word, date) => {
+    today = "2026-12-31";
+    sessions = [{ ...BAHAR, is_current: true }];
+    current = 4;
+    mount(locale);
+    const chip = await screen.findByTestId("qr-day-2027-02-01");
+    expect(chip.textContent).toBe(`${word}${date}`);
+  });
+
+  it("a day of this month keeps its number in the one line it has", async () => {
+    today = "2027-02-01";
+    sessions = [{ ...BAHAR, is_current: true }];
+    current = 4;
+    mount("en");
+    expect((await screen.findByTestId("qr-day-2027-02-04")).textContent).toBe("Thu 4");
+  });
+});
