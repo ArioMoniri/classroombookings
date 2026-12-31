@@ -301,6 +301,94 @@ async def test_someone_elses_passkey_id_is_not_found(setup) -> None:  # type: ig
 
 
 # --------------------------------------------------------------------------------------------------
+# passkeys no longer available (FL-R20-ACA-003): switched off by the institution, or the panel address cleared
+# --------------------------------------------------------------------------------------------------
+
+
+async def _passkeys_off(c, admin) -> None:  # type: ignore[no-untyped-def]
+    await set_policy(c, admin, passkeys_enabled=False)
+
+
+async def _no_address(c, admin) -> None:  # type: ignore[no-untyped-def]
+    r = await c.put(f"{API}/calendar/admin/settings", json={"public_url": ""}, headers=admin)
+    assert r.status_code == 200, r.text
+
+
+@pytest.mark.parametrize("gone", [_passkeys_off, _no_address])
+async def test_an_enrolled_passkey_is_listed_and_removable_while_passkeys_are_unavailable(setup, gone) -> None:  # type: ignore[no-untyped-def]
+    c, admin, _uid, headers = setup
+    assert (await _register(c, headers, SoftAuthenticator(HOST, ORIGIN)))[0].status_code == 201
+    await gone(c, admin)
+    status = (await c.get(f"{API}/auth/mfa", headers=headers)).json()
+    assert status["passkeys_available"] is False and [p["name"] for p in status["passkeys"]] == ["iPhone"]
+    pid = status["passkeys"][0]["id"]
+    r = await c.post(f"{API}/auth/passkeys/{pid}/remove", json={"password": "yanlis"}, headers=headers)
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "reauth_failed"
+    r = await c.post(f"{API}/auth/passkeys/{pid}/remove", json={"password": PASSWORD}, headers=headers)
+    assert r.status_code == 204, r.text
+    assert (await c.get(f"{API}/auth/passkeys", headers=headers)).json() == []
+
+
+async def test_the_last_passkey_of_a_required_role_goes_once_passkeys_are_off(setup) -> None:  # type: ignore[no-untyped-def]
+    """Switched off, the passkey is no second factor any more: "your last second factor" would be untrue."""
+    c, admin, _uid, headers = setup
+    assert (await _register(c, headers, SoftAuthenticator(HOST, ORIGIN)))[0].status_code == 201
+    await set_policy(c, admin, mfa_policy="required_for_roles", mfa_roles=["TEACHER"], mfa_grace_days=14)
+    pid = (await c.get(f"{API}/auth/passkeys", headers=headers)).json()[0]["id"]
+    r = await c.post(f"{API}/auth/passkeys/{pid}/remove", json={"password": PASSWORD}, headers=headers)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "mfa_required_by_policy"
+    await _passkeys_off(c, admin)
+    r = await c.post(f"{API}/auth/passkeys/{pid}/remove", json={"password": PASSWORD}, headers=headers)
+    assert r.status_code == 204, r.text
+
+
+async def test_the_second_step_refuses_a_passkey_switched_off_meanwhile(setup) -> None:  # type: ignore[no-untyped-def]
+    """The challenge was handed out before the switch; the answer comes after it."""
+    c, admin, _uid, headers = setup
+    auth = SoftAuthenticator(HOST, ORIGIN)
+    await _register(c, headers, auth)
+    step = await password_step(c, EMAIL)
+    token = {"challenge_token": step["challenge_token"]}
+    opts = (await c.post(f"{API}/auth/mfa/passkey/options", json=token)).json()
+    await _passkeys_off(c, admin)
+    r = await c.post(f"{API}/auth/mfa/passkey/verify", json={**token, "credential": auth.assert_(opts["options"])})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "passkeys_off"
+    r = await c.post(f"{API}/auth/mfa/passkey/options", json=token)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "passkeys_off"
+    # and it is not offered at the next sign-in
+    assert "passkey" not in ((await password_step(c, EMAIL)).get("mfa_methods") or [])
+
+
+@pytest.mark.parametrize("off", [{"passkeys_enabled": False}, {"passkey_first_factor": False}, {"mfa_policy": "off"}])
+async def test_passkey_only_sign_in_refuses_once_switched_off(setup, off) -> None:  # type: ignore[no-untyped-def]
+    c, admin, _uid, headers = setup
+    await set_policy(c, admin, passkey_first_factor=True)
+    auth = SoftAuthenticator(HOST, ORIGIN, synced=True)
+    await _register(c, headers, auth)
+    opts = (await c.post(f"{API}/auth/passkey/options", json={})).json()
+    await set_policy(c, admin, **off)
+    r = await c.post(
+        f"{API}/auth/passkey/verify",
+        json={"challenge_token": opts["challenge_token"], "credential": auth.assert_(opts["options"])},
+    )
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "passkey_sign_in_off"
+    assert (await c.get(f"{API}/org/public")).json()["passkeys"]["sign_in"] is False
+
+
+async def test_a_registration_started_before_the_switch_is_refused(setup) -> None:  # type: ignore[no-untyped-def]
+    c, admin, _uid, headers = setup
+    auth = SoftAuthenticator(HOST, ORIGIN)
+    opts = (await c.post(f"{API}/auth/passkeys/register/options", json={"password": PASSWORD}, headers=headers)).json()
+    await _passkeys_off(c, admin)
+    r = await c.post(
+        f"{API}/auth/passkeys/register/verify",
+        json={"challenge_token": opts["challenge_token"], "credential": auth.register(opts["options"]), "name": "x"},
+        headers=headers,
+    )
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "passkeys_off"
+
+
+# --------------------------------------------------------------------------------------------------
 # relying party
 # --------------------------------------------------------------------------------------------------
 

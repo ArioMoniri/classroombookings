@@ -6,7 +6,8 @@
  * adlandır" inline, Enter saves, Escape cancels, focus back on the ⋯; "Kaldır" after a dialog). Adding: re-auth (only
  * when the sign-in is older than 10 min) → `create()` → the new row with its name editable at once + toast; the
  * first factor also returns the recovery codes. Errors: NotAllowedError neutral, InvalidStateError "zaten var", limit
- * 10. Rows enter and leave with a short fade + 4 px (pattern 6; reduced motion: fade only).
+ * 10. While none can be added (no panel address, switched off by the institution) the row says why instead of "ekle";
+ * the enrolled ones stay listed and removable (FL-R20-ACA-003). Rows enter and leave with a short fade + 4 px (pattern 6; reduced motion: fade only).
  */
 import { Ellipsis, KeyRound } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
@@ -48,18 +49,16 @@ export function PasskeysRow({ status, org, onChanged }: { status: MfaStatus; org
     setCodes(null);
     focusAfter(['[data-testid="passkey-rename-input"]', '[data-testid="passkey-add"]']);
   };
-  const isLastFactor = list.length === 1 && !status.totp.enabled;
+  // switched off by the institution, a passkey is no second step any more: nothing to say about the last one
+  const switchedOff = !status.policy.passkeys_enabled || status.policy.mfa_policy === "off";
+  const isLastFactor = list.length === 1 && !status.totp.enabled && !switchedOff;
   // the menu that opened the dialog goes with its row: next row's menu, else the one before, else the add button (#230)
   const afterRemoval = (id: number) => {
     const i = list.findIndex((x) => x.id === id);
     const near = list[i + 1] ?? list[i - 1];
-    focusAfter([near ? `[data-passkey-id="${near.id}"] [data-testid="passkey-menu"]` : null, '[data-testid="passkey-add"]']);
+    focusAfter([near ? `[data-passkey-id="${near.id}"] [data-testid="passkey-menu"]` : null, '[data-testid="passkey-add"]', '[data-testid="security-passkeys"] h3']);
     onChanged();
   };
-
-  if (!status.passkeys_available) {
-    return <SecurityRow title={t("auth.security.passkeys")} status={status.policy.passkeys_enabled ? t("auth.passkey.unavailable") : t("auth.security.passkeysOff")} testId="security-passkeys" />;
-  }
 
   const add = async () => {
     if (list.length >= MAX_PASSKEYS) return setError(t("auth.passkey.addLimit"));
@@ -91,7 +90,9 @@ export function PasskeysRow({ status, org, onChanged }: { status: MfaStatus; org
     <SecurityRow
       title={t("auth.security.passkeys")}
       status={
-        list.length ? null : (
+        !status.passkeys_available ? (
+          t(switchedOff ? "auth.security.passkeysOff" : "auth.passkey.unavailable")
+        ) : list.length ? null : (
           <div className="flex flex-col gap-1">
             <p>{t("auth.security.passkeysNone")}</p>
             <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-5 type-footnote">
@@ -102,9 +103,11 @@ export function PasskeysRow({ status, org, onChanged }: { status: MfaStatus; org
         )
       }
       action={
-        <BusyButton type="button" variant="secondary" shape="rect" busy={busy} busyLabel={t("auth.passkey.busy")} icon={<KeyRound aria-hidden />} onClick={() => void add()} data-testid="passkey-add">
-          {t("auth.security.addPasskey")}
-        </BusyButton>
+        status.passkeys_available ? (
+          <BusyButton type="button" variant="secondary" shape="rect" busy={busy} busyLabel={t("auth.passkey.busy")} icon={<KeyRound aria-hidden />} onClick={() => void add()} data-testid="passkey-add">
+            {t("auth.security.addPasskey")}
+          </BusyButton>
+        ) : null
       }
       testId="security-passkeys"
     >

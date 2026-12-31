@@ -67,7 +67,7 @@ export function SecuritySection() {
                   testId="security-password"
                 />
                 <MfaRow status={s} org={org} onChanged={refresh} />
-                {s.reason !== "mfa_off" ? <PasskeysRow status={s} org={org} onChanged={refresh} /> : null}
+                {s.reason !== "mfa_off" || s.passkeys.length ? <PasskeysRow status={s} org={org} onChanged={refresh} /> : null}
                 {/* idp-2026-10-18: link / unlink a Google, OIDC or SAML sign-in (Microsoft has its own section) */}
                 <IdentityLinkRows />
               </>
