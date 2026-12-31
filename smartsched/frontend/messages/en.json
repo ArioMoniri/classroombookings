@@ -242,7 +242,7 @@
     "previousRun": "Base on previous run"
   },
   "runs": {
-    "importedFile": "Imported board: {file}", "importedSchedule": "The imported timetable",
+    "importedFile": "Imported board: {file}", "importedSchedule": "The imported timetable", "forcedEdit": "Forced edit of plan #{id}",
     "partialRingExam": "{placed}/{total} exams placed",
     "title": "Runs", "subtitle": "Every solver run with its scores and diagnosis.", "run": "Run", "kind": "Kind",
     "horizon": "Horizon", "hard": "Hard", "soft": "Preference score (of 100)", "created": "Created", "duration": "Duration", "open": "Open",

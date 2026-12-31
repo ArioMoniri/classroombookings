@@ -130,6 +130,8 @@ _PHRASES: tuple[tuple[str, str], ...] = (
 
 
 DAY_EN_SHORT = {1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat", 7: "Sun"}
+#: #443: ``planner_check`` files a reservation of the room under this internal name. Who booked it is never said here
+_BOOKED = "vs block 'booking'"
 _COHORT = re.compile(r"\bcohort '(?P<program>[^']+):Y(?P<year>\d+)'")
 _INSTRUCTOR_ID = re.compile(r"\binstructor '\d+'")
 
@@ -152,7 +154,7 @@ def _people(message: str, lang: str) -> str:
 
 def message_en(message: str) -> str:
     """The English reading of the same sentence: weeks, days and people in words, no list brackets or keys."""
-    s = _people(message, "en")
+    s = _people(message, "en").replace(_BOOKED, "· the room has a reservation")
     s = re.sub(r"\bweek\(s\) \[([\d, ]+)\]", lambda m: week_list([int(x) for x in m[1].split(",")], "en"), s)
     s = re.sub(r"\bday (\d)\b", lambda m: DAY_EN_SHORT.get(int(m[1]), m[1]), s)
     return re.sub(
@@ -164,7 +166,7 @@ def message_tr(message: str) -> str:
     """The Turkish reading of a planner-level finding's English sentence (R2-M-18: 'A102 week 3 day 1 P1: PHAR 240
     §1, PHAR 474 §1' reached the Turkish banner and report). Word-level: the sentences are built from a handful of
     patterns in ``planner_check``; whatever is not a known phrase (codes, labels, periods) is kept."""
-    s = _people(message, "tr")
+    s = _people(message, "tr").replace(_BOOKED, "· derslikte rezervasyon var")
     cell = re.match(r"^(?P<code>.+?) week (?P<w>\d+) day (?P<d>\d) (?P<rest>P\d+.*)$", s)
     if cell and ": " in cell.group("rest"):
         d = DAY_TR_SHORT.get(int(cell.group("d")), cell.group("d"))

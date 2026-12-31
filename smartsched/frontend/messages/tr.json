@@ -241,7 +241,7 @@
     "previousRun": "Önceki çalıştırmayı temel al"
   },
   "runs": {
-    "importedFile": "Tablo aktarımı: {file}", "importedSchedule": "İçe aktarılan program",
+    "importedFile": "Tablo aktarımı: {file}", "importedSchedule": "İçe aktarılan program", "forcedEdit": "#{id} planında zorunlu düzenleme",
     "partialRingExam": "{placed}/{total} sınav yerleşti",
     "title": "Çalıştırmalar", "subtitle": "Her çözücü çalıştırması, puanları ve teşhisi.", "run": "Çalıştırma", "kind": "Tür",
     "horizon": "Ufuk", "hard": "Katı", "soft": "Tercih puanı (100 üzerinden)", "created": "Oluşturulma", "duration": "Süre", "open": "Aç",

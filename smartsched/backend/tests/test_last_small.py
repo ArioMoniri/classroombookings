@@ -98,3 +98,19 @@ async def test_442_a_board_cell_without_a_request_says_nothing(client):
     a300 = next(r["id"] for r in idx["rooms"] if r["code"] == "A300")
     assert not next(a for a in idx["assignments"] if a["id"] == other)["own_request"]
     assert (await _preview(client, h, ids, room_ids=[a300]))["hard"] == []
+
+
+# --------------------------------------------------------------------------------------------------
+# #443: a booking in the way is a reservation; a published run is no draft
+# --------------------------------------------------------------------------------------------------
+
+
+def test_443_a_booking_in_the_way_is_a_reservation_in_both_languages() -> None:
+    from app.services import run_truth
+
+    found = "HEM 432 in A108 week(s) [1] day 1 P1-P2 vs block 'booking'"
+    assert run_truth.message_tr(found) == "HEM 432, A108 · 1. hafta Pzt P1-P2 · derslikte rezervasyon var"
+    en = run_truth.message_en(found)
+    assert en.startswith("HEM 432 in A108 week") and en.endswith("Mon P1-P2 · the room has a reservation")
+    # a block somebody named keeps its name
+    assert run_truth.message_tr(found.replace("booking", "Bakım")).endswith("· dolu derslik: 'Bakım'")

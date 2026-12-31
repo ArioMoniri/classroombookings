@@ -13,6 +13,7 @@ by id; ``source_key`` only identifies imported rows of their original run).
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from typing import Any
 
@@ -47,7 +48,19 @@ def _copy(value: Any) -> Any:
 
 
 def draft_label(run: ScheduleRun) -> str:
-    return f"Taslak: yayındaki plan #{run.id} için zorunlu düzenleme"[:255]
+    """The copy's name. It says what the copy is, not its state: the name stays when the draft is published (#443).
+    ``frontend/src/lib/run-name.ts`` words it in the reader's language."""
+    return f"#{run.id} planında zorunlu düzenleme"
+
+
+def published_label(label: str | None) -> str | None:
+    """The name of a run that goes live: a copy made before #443 was stored as "Taslak: yayındaki plan #12 …"."""
+    return (
+        re.sub(
+            r"^Taslak: yayındaki plan #(\d+) için zorunlu düzenleme$", r"#\1 planında zorunlu düzenleme", label or ""
+        )
+        or label
+    )
 
 
 async def clone_as_draft(
