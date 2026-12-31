@@ -17,7 +17,7 @@ p{max-width:68ch;margin:10px 0}.soft{color:var(--soft);font-size:14px}
 dl{margin:0;border-top:2px solid var(--teal)}dl div{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:1px solid var(--rule);padding:8px 0}
 dt{color:var(--soft);font-size:14px}dd{margin:0;font:400 26px "Libre Caslon Text",serif}
 #clock{position:relative;height:30px;background:var(--rule);margin-top:24px}#clock i{position:absolute;inset-block:0;background:var(--c)}
-#ticks{position:relative;height:22px;font-size:13px;color:var(--soft)}#ticks span{position:absolute;white-space:nowrap}
+#ticks{position:relative;overflow:hidden;height:22px;font-size:13px;color:var(--soft)}#ticks span{position:absolute;white-space:nowrap}
 .bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:16px 0 10px}
 .bar button,#crumb button{font:inherit;min-height:44px;padding:0 16px;border:1px solid var(--teal);background:none;color:var(--teal);cursor:pointer}
 .bar button[aria-pressed=true]{background:var(--teal);color:var(--on-teal)}
@@ -31,7 +31,7 @@ ol{padding:0;margin:16px 0 0;list-style:none;border-top:2px solid var(--teal)}li
 li b{font:400 26px/1.1 "Libre Caslon Text",serif;color:var(--teal)}li strong{display:block}li p{margin:2px 0 0}
 table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}th,td{text-align:end;padding:7px 8px;border-bottom:1px solid var(--rule);white-space:nowrap}th:first-child,td:first-child{text-align:start;white-space:normal}
 .scroll{overflow-x:auto}.two{display:grid;grid-template-columns:1fr 1fr;gap:0 48px}summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--teal)}
-@media(max-width:760px){.top,.two{grid-template-columns:minmax(0,1fr);gap:20px}li{grid-template-columns:minmax(0,1fr)}table{font-size:13px}}
+@media(max-width:760px){td,th{overflow-wrap:anywhere;padding-inline:4px}.top,.two{grid-template-columns:minmax(0,1fr);gap:20px}li{grid-template-columns:minmax(0,1fr)}table{font-size:13px}}
 @media(prefers-reduced-motion:reduce){#flame button{transition:none}}
 </style></head><body><main>
 <section class="top"><div><h1 id="title"></h1><p id="lead"></p></div><dl id="figs"></dl></section>
@@ -78,7 +78,7 @@ const day=86400;for(let t=Math.ceil(S/day)*day,h=`<span style="left:0">${new Dat
 const suites=D.slowest.filter(r=>r.step=="Background jobs"&&/backend/.test(r.what)&&/suite|shard/.test(r.what)),C=D.commands,wait=sum(r=>r[2]=="Waiting on a job"),bt=sum(r=>r[0]=="Background jobs"&&r[2]=="Builds and test stacks"),tp=D.tree["Testing with personas"]||{},ts=Object.values(D.tokens).reduce((a,b)=>a+b,0),share=s=>Math.round((D.tokens[s]||0)/ts*100);
 $("save").innerHTML=[[idle.toFixed(0)+" h","Restart work when a limit resets","Three limits had reset, and work then stood still for 4 to 18 hours because nothing restarted it. Changed now: an automatic check-in runs every two hours, so an interrupted agent waits two hours at most."],
 [ph("model").toFixed(0)+" h","Switch models when only one model is limited","Work stood still on one model's limit while another was available. Changing the model restarted everything at once."],
-[ph("locked").toFixed(0)+" h","Make each usage window last longer",`Fixing findings used ${share("Fixing findings")}% of the tokens and persona testing ${share("Testing with personas")}%. A lighter model for testers and issue triage is the largest saving left, and it is your call.`],
+[ph("locked").toFixed(0)+" h","Make each usage window last longer",`Fixing findings used ${share("Fixing findings")}% of the tokens and persona testing ${share("Testing with personas")}%. You chose a lighter model for testers and issue triage. Fixing and features are now the largest share, so fewer and larger work packages save the most.`],
 [H(suites.reduce((a,r)=>a+r.min,0)),"Full backend suite on this machine",`It ran ${suites.length} times here, on 4 shared cores. The deployment server runs the same suite in about 35 minutes. Changed now: the full suite runs there, and only failing files run here.`],
 [H(bt),"A fresh test stack for every round","Each one rebuilds the app, imports the workbooks and solves a full term again, about 13 minutes. Reusing the saved database when no migration changed would leave only the app build."],
 [H(C["tsc (type check)"].min+C.eslint.min),"Repeated type and lint checks",`The type check ran ${C["tsc (type check)"].runs} times and the linter ${C.eslint.runs} times. The linter had no cache at all, and each new worktree started the type check cold. Measured with a cache, a repeat type check takes 15 seconds instead of 112, and a repeat lint 2 seconds instead of 202. Changed now: one shared check script keeps that cache for every agent.`],

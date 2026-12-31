@@ -34,8 +34,8 @@ def kind(name, inp):
 
 def step(title):
     t = title.lower()
-    for s, r in [("Design", r"sprint|ia |ia-|glisse|simplif|r05 builder ds"), ("Fixing CI and browser suites", r"ci-fix|e2e"), ("Performance", r"perf"),
-                 ("Testing with personas", r"tester|case bank"), ("Triage into issues", r"suggester"), ("Fixing findings", r"builder|follow-ups|strings"),
+    for s, r in [("Design", r"sprint|ia |ia-|glisse|glass|simplif|r05 builder ds"), ("Fixing CI and browser suites", r"ci-fix|e2e"), ("Performance", r"perf"),
+                 ("Testing with personas", r"tester|case bank|last check|re-test"), ("Triage into issues", r"suggester|audit part|file tickets"), ("Roadmap features", r"roadmap (lane|leftover)|^holidays|merge double|link imported"), ("Private data and names", r"real names|invented names"), ("Fixing findings", r"builder|follow-ups|strings|fix|round|leftover|wording"),
                  ("AI setup and upgrades", r"ai chat|next\.js")]:
         if re.search(r, t): return s
     return "Other"
