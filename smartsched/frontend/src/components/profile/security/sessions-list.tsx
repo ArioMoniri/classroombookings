@@ -94,7 +94,7 @@ export function SessionsRow({ devices, onChanged }: { devices: TrustedDevice[]; 
 
   return (
     <SecurityRow title={t("auth.security.sessions")} status={q.isLoading || list.length ? null : t("auth.security.sessionsNone")} testId="security-sessions">
-      {q.isLoading ? <Skeleton className="h-16 w-full" /> : null}
+      {q.isLoading ? <Skeleton data-settling className="h-16 w-full" /> : null}
       {shown.length ? (
         <ul tabIndex={-1} className="flex flex-col divide-y divide-(--hairline) rounded-xl bg-fill-3 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)" aria-label={t("auth.security.sessions")} data-testid="session-list">
           {shown.map((s) => {

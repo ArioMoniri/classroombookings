@@ -141,7 +141,7 @@ export function NotificationPreferencesPanel({ className }: { className?: string
       <CardContent className="flex flex-col gap-5">
         {q.isLoading ? (
           <div className="flex flex-col gap-2" aria-busy="true" aria-label={t("crbs.common.loading")}>
-            <Skeleton className="h-11 w-full" />
+            <Skeleton data-settling className="h-11 w-full" />
             <Skeleton className="h-11 w-full" />
             <Skeleton className="h-11 w-2/3" />
           </div>

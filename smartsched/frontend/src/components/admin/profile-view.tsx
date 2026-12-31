@@ -6,6 +6,7 @@
  * (Telegram, SMS / WhatsApp, browser push; docs/deploy/notification-channels.md) and the notification
  * preferences panel of the approval UI (components/notifications/preferences-panel.tsx).
  */
+import { SettleStack } from "@/components/common/settle-stack";
 import Link from "next/link";
 import { usePermissions } from "@/lib/api/shell-extra";
 import { useRouter } from "next/navigation";
@@ -75,7 +76,9 @@ export function ProfileView() {
     if (window.location.hash.length > 1) landOnHref(window.location.hash);
   }, []);
   return (
-    <div className="flex max-w-2xl flex-col gap-8">
+    // the long sections (notifications, privacy) took the place of short placeholders and pushed the password field out
+    // of sight while it was being tapped: the page fills from the top (settle-stack)
+    <SettleStack capMs={4000} className="flex max-w-2xl flex-col gap-8">
       <PageTitle title={t("crbs.profile.title")} subtitle={q.data ? [q.data.username ?? q.data.email, q.data.role_name ? roleLabel(t, { code: q.data.role, name: q.data.role_name }) : null].filter(Boolean).join(" · ") : undefined} />
       <ProfileSsoNotice />
       {q.isLoading ? <ProfileFormSkeleton phone={compact} /> : q.data ? <ProfileForm key={q.data.id} data={q.data} phone={compact} /> : <Alert tone="error">{bookingErrorMessage(crbsError(q.error), t)}</Alert>}
@@ -117,7 +120,7 @@ export function ProfileView() {
           {t("crbs.nav.myBookings")}
         </Link>
       </p>
-    </div>
+    </SettleStack>
   );
 }
 
@@ -128,7 +131,7 @@ export function ProfileView() {
 function ProfileFormSkeleton({ phone }: { phone: boolean }) {
   const { t } = useI18n();
   return (
-    <section aria-labelledby="pf-details" aria-busy="true" data-testid="profile-skeleton">
+    <section data-settling aria-labelledby="pf-details" aria-busy="true" data-testid="profile-skeleton">
       <SectionTitle id="pf-details">{t("crbs.profile.details")}</SectionTitle>
       <Card variant="glass" className="gap-3 px-4">
         <span className="sr-only" role="status">{t("crbs.common.loading")}</span>

@@ -5,6 +5,7 @@
  * (chat panel, rules from text, upload): `role="status"` near the threshold, `role="alert"` at the limit. A user
  * without any AI use or limit sees nothing (the section stays hidden instead of a block of zeros).
  */
+import { Settling } from "@/components/common/settle-stack";
 import { Alert } from "@/components/admin/kit";
 import { Card } from "@/components/ui/card";
 import { useMyAiUsage } from "@/lib/api/ai-admin";
@@ -17,7 +18,7 @@ export function MyAiUsage() {
   const labels = useAiLabels();
   const q = useMyAiUsage();
   const d = q.data;
-  if (!d) return null;
+  if (!d) return <Settling when={q.isLoading} />;
   if (!d.month_tokens && !d.daily_limit && !d.monthly_limit && !d.blocked) return null;
   return (
     <Card className="gap-3 px-4 py-4" data-testid="my-ai-usage">

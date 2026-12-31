@@ -43,7 +43,7 @@ export function SecuritySection() {
       <Card variant="glass" className="px-4">
         {q.isLoading ? (
           <div aria-busy="true" aria-label={t("auth.security.loading")} className="flex flex-col gap-3">
-            <Skeleton className="h-12 w-full" />
+            <Skeleton data-settling className="h-12 w-full" />
             <Skeleton className="h-12 w-full" />
           </div>
         ) : !s ? (

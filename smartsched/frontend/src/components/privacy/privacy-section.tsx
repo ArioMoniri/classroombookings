@@ -50,7 +50,7 @@ export function PrivacySection() {
     <section aria-labelledby="pf-privacy" id="privacy" className="scroll-mt-20" data-testid="privacy-section">
       <SectionTitle id="pf-privacy">{t("privacy.title")}</SectionTitle>
       <div className="flex flex-col gap-4">
-        {q.isLoading ? <Skeleton className="h-32 rounded-xl" /> : null}
+        {q.isLoading ? <Skeleton data-settling className="h-32 rounded-xl" /> : null}
         {q.isError ? <Alert tone="error">{errorText(wave1Error(q.error), locale)}</Alert> : null}
         {q.data ? (
           <>
