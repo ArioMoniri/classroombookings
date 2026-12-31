@@ -111,7 +111,7 @@ export function MobileCalendar(p: MobileCalendarProps) {
 
   return (
     <div className="cal-canvas -mx-4 -mt-4 flex min-h-[calc(100dvh-7rem)] flex-col" data-testid="calendar-mobile">
-      <header className="flex items-start justify-between gap-2 px-4 pt-4">
+      <header className="flex items-start justify-between gap-2 px-4 pt-4 max-[18rem]:flex-wrap">
         <div>
           <h1 className="type-title-1 capitalize" data-testid="calendar-title">{big}</h1>
           <p className="type-callout text-label-2">{sub}</p>

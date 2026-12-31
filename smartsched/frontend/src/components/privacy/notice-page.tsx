@@ -24,7 +24,7 @@ export function PrivacyNoticePage() {
   const published = n?.published_at ? new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "long", timeZone: "Europe/Istanbul" }).format(serverDate(n.published_at)) : "";
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12" data-testid="privacy-notice-page">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <Link href="/" className="inline-flex min-h-11 items-center type-callout text-tint-text underline underline-offset-4 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">
           {t("accessibility.back")}
         </Link>

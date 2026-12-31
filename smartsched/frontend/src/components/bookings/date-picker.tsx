@@ -84,12 +84,13 @@ export function DatePicker({ value, onChange, dates, weeks, termStart, termEnd, 
       }}
     >
       <PopoverTrigger render={<Button variant="outline" size={size} className={cn("min-w-0 justify-start", className)} data-testid="date-picker-trigger" />}>
-        <CalendarDays aria-hidden />
+        {/* larger text (a 16rem bar is a phone at 150 % and more): the date gets the glyph's room, the chip cut it to "2…" */}
+        <CalendarDays aria-hidden className={compact ? "max-[18rem]:hidden @max-[16rem]/controls:hidden" : undefined} />
         {compact ? (
           <>
             {/* mobile-a fix 14: below 360 px (22.5rem, so large text too) the chip drops the weekday and the year */}
-            <span className="truncate max-[22.5rem]:hidden">{fmt.weekday(value)}</span>
-            <span className="hidden truncate max-[22.5rem]:inline" data-slot="date-chip-short">{formatPattern(value, "d MMM", locale)}</span>
+            <span className="truncate max-[22.5rem]:hidden @max-[20.5rem]/controls:hidden">{fmt.weekday(value)}</span>
+            <span className="hidden truncate max-[22.5rem]:inline @max-[20.5rem]/controls:inline" data-slot="date-chip-short">{formatPattern(value, "d MMM", locale)}</span>
           </>
         ) : (
           <span className="truncate">{fmt.long(value)}</span>

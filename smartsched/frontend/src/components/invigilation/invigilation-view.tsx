@@ -210,7 +210,7 @@ function BoardRunNotice({ run, exams, canEdit, termName, onSwitch }: { run: Sche
           <ul className="flex flex-col gap-1.5" data-testid="invig-linked-runs">
             {linked.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="min-w-0 type-callout text-label-1">{`${r.term_code ?? ""} · ${runText(r)}`}</span>
+                <span className="min-w-0 type-callout text-label-1 [overflow-wrap:anywhere]">{`${r.term_code ?? ""} · ${runText(r)}`}</span>
                 <Button size="sm" variant="secondary" onClick={() => onSwitch(r.id)} aria-label={t("invigBoard.switchName", { run: `${r.term_code ?? ""} ${runText(r)}`.trim() })} data-testid="invig-switch-run" data-run-id={r.id}>
                   {t("invigBoard.switch")}
                 </Button>

@@ -29,6 +29,9 @@ import { coarseHitArea } from "@/components/ui/hit-area"
    Only scale/translate/opacity/colour transition — never box-shadow. */
 /* Touch: xs/sm stay 32/36 px tall (the coarse control scale) but their hit area is at least 44 × 44 (HIG);
    md/lg are already 44/48 on coarse pointers, so the ::after adds nothing there (ui/hit-area.ts). */
+/* Text at 150 % and more on a phone (18rem of screen): a label longer than its row takes a second line. On one line it
+   widened the whole document and pushed the tab bar off the screen (glisse last pass 2). */
+const WRAP = "max-[18rem]:h-auto max-[18rem]:max-w-full max-[18rem]:py-1 max-[18rem]:whitespace-normal "
 const buttonVariants = cva(
   "group/button relative inline-flex shrink-0 items-center justify-center bg-clip-padding font-medium tracking-[-0.003em] whitespace-nowrap select-none transition-[background-color,color,scale,translate,opacity] duration-(--press-ms,var(--dur-fast)) ease-(--press-ease,var(--spring-snappy)) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) not-data-press:active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 aria-disabled:opacity-45 aria-busy:cursor-progress aria-invalid:outline-2 aria-invalid:outline-(--status-infeasible-border) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:stroke-[1.75] " + coarseHitArea,
   {
@@ -52,12 +55,12 @@ const buttonVariants = cva(
       size: {
         /* mobile audit B/A (2026-10-17): on touch the small sizes are a real 44 px box too; the ::after hit area alone was
            clipped inside overflow-hidden rows and cards (about 25 M-02 offenders) */
-        xs: "h-(--control-h-xs) pointer-coarse:min-h-11 gap-1 px-[calc(var(--control-h-xs)*0.4375)] type-footnote font-medium [&_svg:not([class*='size-'])]:size-3.5",
-        sm: "h-(--control-h-sm) pointer-coarse:min-h-11 gap-1 px-[calc(var(--control-h-sm)*0.4375)] type-footnote font-medium [&_svg:not([class*='size-'])]:size-3.5",
-        md: "h-(--control-h-md) gap-1.5 px-[calc(var(--control-h-md)*0.4375)] type-callout font-medium [&_svg:not([class*='size-'])]:size-4",
-        lg: "h-(--control-h-lg) gap-1.5 px-[calc(var(--control-h-lg)*0.4375)] type-body font-medium [&_svg:not([class*='size-'])]:size-4",
+        xs: WRAP + "h-(--control-h-xs) pointer-coarse:min-h-11 gap-1 px-[calc(var(--control-h-xs)*0.4375)] type-footnote font-medium [&_svg:not([class*='size-'])]:size-3.5",
+        sm: WRAP + "h-(--control-h-sm) pointer-coarse:min-h-11 gap-1 px-[calc(var(--control-h-sm)*0.4375)] type-footnote font-medium [&_svg:not([class*='size-'])]:size-3.5",
+        md: WRAP + "max-[18rem]:min-h-(--control-h-md) h-(--control-h-md) gap-1.5 px-[calc(var(--control-h-md)*0.4375)] type-callout font-medium [&_svg:not([class*='size-'])]:size-4",
+        lg: WRAP + "max-[18rem]:min-h-(--control-h-lg) h-(--control-h-lg) gap-1.5 px-[calc(var(--control-h-lg)*0.4375)] type-body font-medium [&_svg:not([class*='size-'])]:size-4",
         /** @deprecated use size="md" */
-        default: "h-(--control-h-md) gap-1.5 px-[calc(var(--control-h-md)*0.4375)] type-callout font-medium [&_svg:not([class*='size-'])]:size-4",
+        default: WRAP + "max-[18rem]:min-h-(--control-h-md) h-(--control-h-md) gap-1.5 px-[calc(var(--control-h-md)*0.4375)] type-callout font-medium [&_svg:not([class*='size-'])]:size-4",
         /** @deprecated use <IconButton size="md" label=…> */
         icon: "size-(--control-h-md) [&_svg:not([class*='size-'])]:size-4",
         /** @deprecated use <IconButton size="xs" label=…> */

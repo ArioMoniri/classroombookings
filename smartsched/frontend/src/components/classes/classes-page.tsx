@@ -467,7 +467,7 @@ export function ClassesPage() {
     ...saved.map((v) => ({ id: v.id, label: v.name })),
   ];
   const noRun = runId === null;
-  const toolbarCapsule = "glass-chrome flex h-11 min-w-0 items-center gap-1 rounded-full px-1.5";
+  const toolbarCapsule = "glass-chrome flex h-11 min-w-0 items-center gap-1 rounded-full px-1.5 max-[18rem]:h-auto max-[18rem]:flex-wrap max-[18rem]:rounded-3xl"; // 150 % text and more on a phone: the search has its own row
 
   const emptySlot = !listLoading && rows.length === 0 ? (
     <div className="px-4 py-8">
@@ -566,7 +566,7 @@ export function ClassesPage() {
                   setSearch("");
                   setView({ filters: { ...view.filters, text: "" } });
                 } else if (e.key === "Enter") onSearch(`${search} `);
-              }} placeholder={t("classes.search")} aria-label={t("classes.searchLabel")} title={t("classes.tokens.hint")} className="h-8 min-w-0 flex-1 bg-transparent px-1 type-callout outline-hidden placeholder:text-label-3 pointer-coarse:h-11 pointer-coarse:text-base" data-testid="classes-search" />
+              }} placeholder={t("classes.search")} aria-label={t("classes.searchLabel")} title={t("classes.tokens.hint")} className="h-8 min-w-0 flex-1 max-[18rem]:basis-3/5 bg-transparent px-1 type-callout outline-hidden placeholder:text-label-3 pointer-coarse:h-11 pointer-coarse:text-base" data-testid="classes-search" />
               <FilterMenu rows={systemRows} filters={view.filters} onChange={(f) => setView({ filters: f })} shownCount={rows.length} triggerRef={filterRef} />
               <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="ghost" size="sm" aria-label={mobile ? t("classes.display") : undefined} data-testid="display-menu" />}><SlidersHorizontal aria-hidden />{!mobile ? t("classes.display") : null}</DropdownMenuTrigger>

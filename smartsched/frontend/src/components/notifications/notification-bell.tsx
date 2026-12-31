@@ -202,8 +202,9 @@ export function NotificationBell({ className }: { className?: string }) {
                     initial={false}
                     animate={{ scale: 1 }}
                     exit={{ opacity: 0, transition: reduce ? tween.reduced : tween.fadeOut }}
-                    // inside the button's box with a ring, so it never runs over the capsule edge or the glyph's outline
-                    className="absolute top-0.5 right-0.5 min-w-4 rounded-full bg-tint px-1 ring-2 ring-(--mat-chrome-solid) text-center text-[11px] leading-4 font-semibold text-tint-foreground tabular-nums"
+                    // inside the button's box with a ring, so it never runs over the capsule edge or the glyph's outline;
+                    // capped in px like the button's box: at 200 % text a 32 px badge covered the whole bell
+                    className="absolute top-[min(0.125rem,2px)] right-[min(0.125rem,2px)] min-w-[min(1rem,20px)] rounded-full bg-tint px-[min(0.25rem,5px)] ring-2 ring-(--mat-chrome-solid) text-center text-[min(0.6875rem,13px)] leading-[min(1rem,20px)] font-semibold text-tint-foreground tabular-nums"
                   >
                     {label}
                   </motion.span>
