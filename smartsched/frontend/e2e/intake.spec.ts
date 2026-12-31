@@ -79,8 +79,9 @@ async function fillTerm(page: Page) {
   const choice = commit.getByTestId("onboarding-term-choice").getByRole("radio", { name: new RegExp(`^${TERM_CODE} ·`) });
   if (await choice.count()) await choice.check();
   await commit.getByTestId("term-code").fill(TERM_CODE);
-  // the existing term's own name, so the commit changes nothing about the term itself
-  await commit.getByRole("textbox").nth(1).fill(term!.name);
+  // #439: the code says which term it is; its own name is shown and an import cannot change it
+  await expect(commit.getByTestId("term-name")).toHaveValue(term!.name);
+  await expect(commit.getByTestId("term-name")).not.toBeEditable();
   return commit;
 }
 
