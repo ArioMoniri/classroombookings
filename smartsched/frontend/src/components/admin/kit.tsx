@@ -36,7 +36,8 @@ export function PageTitle({ title, subtitle, actions, className }: { title: stri
     <header className={cn("mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="min-w-0">
         <h1 className="type-title-1 text-label-1 lg:type-large-title">{title}</h1>
-        {subtitle ? <p className="mt-1 type-callout text-label-2 [overflow-wrap:anywhere]">{subtitle}</p> : null}
+        {/* a div, like PageHeader: /admin/ops puts a status pill in it, and a div inside a p is invalid */}
+        {subtitle ? <div className="mt-1 type-callout text-label-2 [overflow-wrap:anywhere]">{subtitle}</div> : null}
       </div>
       {actions ? (
         <div data-slot="page-actions" className={pageActionsCapsule}>
