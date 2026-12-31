@@ -189,7 +189,8 @@ export function ClassInspector(p: InspectorProps) {
   const failedCheck = checks.find((c) => c.state === "fail") ?? null;
   const statusLine = (() => {
     if (row?.placement_status === "unplaced") return { tone: "warning", text: t("classes.insp.unplacedReason", { reason: row.issues[0]?.text[lang] ?? "" }), glyph: <Minus className="size-3.5" /> };
-    if (conflictText && (row?.placement_status === "conflict" || (a && a.reasons.some((r) => !r.startsWith("capacity"))))) return { tone: "infeasible", text: `${t("calendar.state.conflict")}: ${conflictText}`, glyph: <AlertTriangle className="size-3.5" /> };
+    // FL-R19-ACA-002: a chosen placement answers for itself; the class may clash in another week, in another room
+    if (conflictText && (a ? a.reasons.some((r) => !r.startsWith("capacity")) : row?.placement_status === "conflict")) return { tone: "infeasible", text: `${t("calendar.state.conflict")}: ${conflictText}`, glyph: <AlertTriangle className="size-3.5" /> };
     if (failedCheck) return { tone: "infeasible", text: `${t("calendar.state.conflict")}: ${failedCheck.text[lang]}`, glyph: <AlertTriangle className="size-3.5" /> };
     if (row?.placement_status === "no_room_needed") return { tone: "neutral", text: t("classes.status.no_room_needed"), glyph: <Minus className="size-3.5" /> };
     if (row?.placement_status === "partial") return { tone: "warning", text: `${t("classes.status.partial")} · ${row.placement?.weeks_placed.length ?? 0}/${row.req.weeks.length}`, glyph: <Minus className="size-3.5" /> };

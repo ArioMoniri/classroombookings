@@ -198,7 +198,9 @@ class RoomBookingUpdate(BaseModel):
 
     @field_validator("capacity", "exam_capacity")
     @classmethod
-    def _capacity(cls, v: int | None) -> int | None:
+    def _capacity(cls, v: int | None, info: ValidationInfo) -> int | None:
+        if info.field_name == "capacity":  # FL-R19-NAI-003: null was a 500 (a null exam_capacity keeps the value)
+            messages.never_empty(v, "capacity")
         if v is not None and v < 0:
             raise messages.coded(
                 "capacity_negative", "Kişi sayısı 0 ya da daha büyük olmalı.", "capacity must be 0 or more"

@@ -66,6 +66,7 @@ describe("a room of a block that is not listed (M-46)", () => {
     const user = userEvent.setup();
     const code = await screen.findByTestId("room-new-code");
     await user.type(code, "Z 10");
+    await user.type(screen.getByTestId("room-new-capacity"), "40");
     await user.click(screen.getByTestId("room-create"));
     expect(await screen.findByTestId("room-new-block")).toHaveTextContent(said);
     expect(screen.getByTestId("room-create")).toHaveTextContent("Bloku ve dersliği ekle");
@@ -87,6 +88,7 @@ describe("round 17: the room's code and name", () => {
       show();
       const user = userEvent.setup();
       await user.type(await screen.findByTestId("room-new-code"), "Z 101");
+      await user.type(screen.getByTestId("room-new-capacity"), "40");
       await user.click(screen.getByTestId("room-create"));
       await screen.findByTestId("room-new-block");
       await user.click(screen.getByTestId("room-create"));
@@ -115,6 +117,7 @@ describe("round 17: the room's code and name", () => {
     show();
     const user = userEvent.setup();
     await user.type(await screen.findByTestId("room-new-code"), "<b>Z 998</b>");
+    await user.type(screen.getByTestId("room-new-capacity"), "40");
     await user.click(screen.getByTestId("room-new-name"));
     await user.paste(long);
     await user.click(screen.getByTestId("room-create"));

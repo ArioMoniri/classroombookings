@@ -13,6 +13,7 @@ import { BareButton } from "@/components/ui/button";
 import type { HistoryItem, HistoryTerm } from "@/lib/api/moderation";
 import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { runName } from "@/lib/run-name";
 import { springs, useReduce } from "@/lib/motion";
 import { serverDate } from "@/lib/server-time";
 import { dayName } from "@/lib/time";
@@ -100,7 +101,7 @@ export function TermGroup({ g, canEdit, defaultOpen = true }: { g: HistoryTerm; 
   const [open, setOpen] = useState(defaultOpen);
   const id = `term-${g.term_id}`;
   const animate = !reduce && g.items.length <= LAYOUT_MAX;
-  const src = g.run ? (g.run.published ? t("moderation.timeline.published", { label: g.run.label ?? `#${g.run.id}` }) : t("moderation.timeline.run", { id: g.run.id })) : t("moderation.timeline.plannerOnly");
+  const src = g.run ? (g.run.published ? t("moderation.timeline.published", { label: runName(g.run.label, t) || `#${g.run.id}` }) : t("moderation.timeline.run", { id: g.run.id })) : t("moderation.timeline.plannerOnly");
   const met = g.counts.satisfied ?? 0;
   const judged = met + (g.counts.partial ?? 0) + (g.counts.not_as_requested ?? 0) + (g.counts.unplaced ?? 0);
   return (

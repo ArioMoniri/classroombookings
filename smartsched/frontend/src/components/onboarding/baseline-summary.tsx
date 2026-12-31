@@ -24,6 +24,7 @@ import { useRuns, useTerms } from "@/lib/api/hooks";
 import type { ScheduleRun } from "@/lib/api/schemas";
 import { isBaselineRun, type BaselineRunResult, type BaselineTarget, type CouncilJob } from "@/lib/api/council";
 import { useI18n } from "@/lib/i18n/provider";
+import { runName } from "@/lib/run-name";
 import { useOnboardingCopy } from "./copy";
 
 export { isBaselineRun };
@@ -98,7 +99,7 @@ export function BaselineTargetPicker({ job, termCode, value, onChange }: { job: 
             <NativeSelect value={String(value.run_id)} onChange={(e) => onChange({ mode: "run", run_id: Number(e.target.value) })} data-testid="baseline-target-run">
               {options.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {t("baseline.target.runOption", { id: r.id, label: r.label ?? t("baseline.target.unnamed"), status: r.status })}
+                  {t("baseline.target.runOption", { id: r.id, label: runName(r.label, t) || t("baseline.target.unnamed"), status: r.status })}
                 </option>
               ))}
             </NativeSelect>

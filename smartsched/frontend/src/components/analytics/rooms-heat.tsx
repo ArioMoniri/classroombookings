@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { csvHref, errorText, pairOf, useRoomHeatmap, type HeatCount, type HeatPeriod, type RoomHeatmap, type RoomHeatQuery } from "@/lib/api/analytics";
 import { useI18n } from "@/lib/i18n/provider";
+import { runName } from "@/lib/run-name";
 import { HeatGrid, type HeatAxisItem } from "./heat-grid";
 import { HeatLegend } from "./heat-legend";
 import { columnHeader, detailCells, indexCells, overviewRows } from "./heat-model";
@@ -83,7 +84,7 @@ function Summary({ data, query }: { data: RoomHeatmap; query: RoomHeatQuery }) {
       {/* run labels carry workbook file names (one unbreakable word): they may break anywhere, or at a 32 px root the
           line is wider than a phone (perf round 1, 2026-12-23) */}
       <p className="type-footnote text-label-2 [overflow-wrap:anywhere]" data-testid="heat-source-note">
-        {data.source === "board" ? t("analytics.fromBoard", { runs: data.runs.map((r) => `#${r.run_id}${r.label ? ` ${r.label}` : ""}`).join(", ") || t("analytics.noPublished") }) : t("analytics.fromRun", { run: data.runs.map((r) => `#${r.run_id}${r.label ? ` ${r.label}` : ""}`).join(", ") })}
+        {data.source === "board" ? t("analytics.fromBoard", { runs: data.runs.map((r) => `#${r.run_id}${r.label ? ` ${runName(r.label, t)}` : ""}`).join(", ") || t("analytics.noPublished") }) : t("analytics.fromRun", { run: data.runs.map((r) => `#${r.run_id}${r.label ? ` ${runName(r.label, t)}` : ""}`).join(", ") })}
         {" · "}
         {data.scope === "week" ? t("analytics.weeksOne", { n: data.weeks.join(", ") }) : t("analytics.weeksMany", { n: n(data.weeks.length) })}
         {" · "}

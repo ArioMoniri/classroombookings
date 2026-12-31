@@ -2138,6 +2138,13 @@ EXAM_TIME_TITLE = (
     "Periyotları kısmen kapsayan sınavlar (bilgi)",
     "Exams that cover periods partly (info)",
 )
+#: FL-R19-ACA-005: the group's text speaks of the exam as its title does
+EXAM_TIME_HINT = (
+    "Sınavın üniversitenin verdiği saati, periyotların başlangıç ve bitişine denk gelmiyor. Sınav, en az yarısını "
+    "kapladığı periyotlarda gösterilir; saati değişmez.",
+    "The time the university gave the exam is not on the period starts and ends. The exam is shown in the periods it "
+    "covers for at least half their length; its time does not change.",
+)
 #: groups that list rows for the planner to check, not errors (``totals.to_review``)
 REVIEW_GROUPS = frozenset({"time_snapped", "preference_review", "unparsed_preference", "holiday_dates"})
 
@@ -2430,15 +2437,17 @@ async def build_data_issues(session: AsyncSession, run: ScheduleRun) -> dict[str
             + list(from_text.get(spec.code, []))
         )
         title_tr, title_en = spec.title_tr, spec.title_en
+        hint_tr, hint_en = spec.hint_tr, spec.hint_en
         if spec.code == "locked_room_blocked" and run.kind == "EXAM":
             title_tr, title_en = EXAM_BLOCKED_TITLE
         if spec.code == "time_snapped" and run.kind == "EXAM":
             title_tr, title_en = EXAM_TIME_TITLE
+            hint_tr, hint_en = EXAM_TIME_HINT
         groups_out.append(
             {
                 "code": spec.code,
                 "title": {"tr": title_tr, "en": title_en},
-                "hint": {"tr": spec.hint_tr, "en": spec.hint_en},
+                "hint": {"tr": hint_tr, "en": hint_en},
                 "count": len(items),
                 "requests": len({r for it in items for r in it["request_ids"]}),
                 "items": items,

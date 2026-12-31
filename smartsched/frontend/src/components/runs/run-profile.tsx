@@ -8,6 +8,7 @@ import { useWeightLabel } from "@/components/seasons/weight-label";
 import { Badge } from "@/components/ui/badge";
 import type { ScheduleRun } from "@/lib/api/schemas";
 import { useI18n } from "@/lib/i18n/provider";
+import { runName } from "@/lib/run-name";
 
 export interface RunProfileInfo {
   profile: { key: string; version: number; name: { tr: string; en: string } } | null;
@@ -85,7 +86,7 @@ export function RunScenarioLine({ r }: { r: Pick<ScheduleRun, "label" | "params"
   return (
     <p className="mt-1 flex flex-wrap items-center gap-2 type-footnote text-label-2" data-testid="run-scenario">
       <Badge tone="tint">{t("adaptive.run.scenario")}</Badge>
-      {r.label ? <span className="text-label-1">{r.label}</span> : null}
+      {r.label ? <span className="text-label-1">{runName(r.label, t)}</span> : null}
     </p>
   );
 }

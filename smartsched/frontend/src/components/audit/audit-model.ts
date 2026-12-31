@@ -232,6 +232,13 @@ export function bookingTail(e: Pick<AuditEvent, "after" | "before" | "entity_id"
   return [room, day(snap.date), e.refs?.period_id?.[String(snap.period_id)], e.entity_id ? `#${e.entity_id}` : null].filter(Boolean).join(" · ");
 }
 
+/** FL-R19-ADM-005: a request's row names its room, day and period ("A 102 · 19.02.2026 · P1 · #17"), not only "#17". */
+export function requestTail(e: Pick<AuditEvent, "entity_id" | "entity_type" | "refs">, day: (iso: string) => string): string | null {
+  const slot = e.entity_type === "approval_request" ? e.refs?.request : undefined;
+  if (!slot?.room) return null;
+  return [slot.room, slot.date ? day(slot.date) : null, slot.period, e.entity_id ? `#${e.entity_id}` : null].filter(Boolean).join(" · ");
+}
+
 export function auditTail(e: Pick<AuditEvent, "after" | "before" | "entity_id" | "entity_type">): string {
   const subject = auditSubject(e);
   const id = e.entity_id ? `#${e.entity_id}` : "";

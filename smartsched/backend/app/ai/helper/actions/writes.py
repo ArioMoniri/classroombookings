@@ -505,6 +505,9 @@ async def preview_cancel(ctx: Ctx, a: CancelArgs) -> Preview | s.CardBase:
             "Tekrarlayan rezervasyonlar Rezervasyonlarım sayfasından iptal edilir.",
             "Recurring bookings are cancelled on the My bookings page.",
         )
+    if b.status == PENDING:
+        wait = bsvc.WAITS_FOR_APPROVAL
+        raise ActionRefused(409, "pending_approval", wait["message_tr"], wait["message_en"])
     if b.status != BOOKED:
         raise ActionRefused(
             409, "already_cancelled", TR_BY_CODE["already_cancelled"], "The booking is already cancelled."

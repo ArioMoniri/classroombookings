@@ -90,7 +90,9 @@ async def build_items(session: AsyncSession, job: CouncilJob) -> list[dict[str, 
 
     names = {f["index"]: f["filename"] for f in job.files}
     for f in job.files:
-        if f.get("status") == "FAILED" or f.get("route") in ("error", "vision", "ai-off"):
+        # FL-R19-ADM-004: the row of a scan or a broken file already says that it was not read, and there is nothing to
+        # decide about it; free text that only the AI model can turn into rows stays a note for the reviewer
+        if f.get("route") == "ai-off":
             add(
                 f"file:{f['index']}",
                 "file",
@@ -584,7 +586,15 @@ async def rerun_deterministic(session: AsyncSession, job: CouncilJob, file_index
     dataset = reconcile.reconcile([(f["index"], f["filename"], records_all.get(f["index"], [])) for f in job.files])
     await storage.add_artifact(session, job.id, "dataset", dataset)
     old_plan = await storage.latest(session, job.id, "plan")
-    meta = [{"index": f["index"], "filename": f["filename"], "sheets": []} for f in job.files]
+    meta = [
+        {
+            "index": f["index"],
+            "filename": f["filename"],
+            "sheets": [],
+            "unread": planner.unread(f, records_all.get(f["index"], [])),
+        }
+        for f in job.files
+    ]
     axes: list[list[list[str]]] = []
     for art in structures.values():
         for a in art.payload.get("analyses", []):

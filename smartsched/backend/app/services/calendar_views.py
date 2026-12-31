@@ -368,6 +368,27 @@ class RunContext:
         """The rooms the students of ``a`` sit in: its own, and for an exam those of its other rows at this time."""
         return list(dict.fromkeys([*ints(a.room_ids), *(r for o in self.exam_rows(a) for r in ints(o.room_ids))]))
 
+    def rooms_beside(
+        self, a: Assignment, moving: set[int], *, day: int, sp: int, ep: int, weeks: list[int]
+    ) -> list[int]:
+        """The rooms the other rows of ``a``'s class or exam hold at this time and that do not move: an imported board
+        has a row per room, so a moved cell seats the students together with the cells that stay (FL-R18-ADM-001). The
+        week with the fewest seats counts."""
+        meeting = self.meeting_of(a)
+        if a.exam_request_id is not None:
+            mates = [o for o in self.rows if o.exam_request_id == a.exam_request_id]
+        elif meeting is not None:
+            mates = [o for o in self.day_rows(day) if (m := self.meeting_of(o)) is not None and m.id == meeting.id]
+        else:
+            return []
+        stay = [
+            (set(self.weeks_of(o)), ints(o.room_ids))
+            for o in mates
+            if o.id not in moving and o.day == day and overlap(sp, ep, o.start_period, o.end_period)
+        ]
+        by_week = [list(dict.fromkeys(r for ws, rs in stay if w in ws for r in rs)) for w in weeks]
+        return min(by_week, key=lambda rs: sum(self.cap(r) for r in rs)) if by_week else []
+
     def size_of(self, a: Assignment) -> int:
         m = self.meeting_of(a)
         if m is not None:
@@ -890,6 +911,8 @@ class Candidate:
     same_day: bool = False
     #: an exam that would leave the day or hour the university set (FL-R14-ADM-001)
     retimed: bool = False
+    #: rooms its other board cells keep at this time (``RunContext.rooms_beside``): seats, but nothing moves there
+    beside: list[int] = field(default_factory=list)
 
 
 def _dates(ctx: RunContext, weeks: list[int], day: int) -> set[date]:
@@ -1018,14 +1041,15 @@ def check_candidate(
                     )
                     break
     # capacity (lecture or exam seats)
-    cap = sum(ctx.cap(r) for r in c.rooms if r in ctx.rooms)
+    seat_rooms = list(dict.fromkeys([*c.rooms, *c.beside]))
+    cap = sum(ctx.cap(r) for r in seat_rooms if r in ctx.rooms)
     unit_en = "exam seats" if ctx.exam else "seats"
     if c.rooms and c.size and cap < c.size:
-        codes = " + ".join(ctx.code(r) for r in c.rooms)
+        codes = " + ".join(ctx.code(r) for r in seat_rooms)
         # admin persona M-09 / Q8: a manual move into rooms that cannot seat the class breaks a hard rule (force +
         # reason, admin). Keeping the rooms the class already has stays a warning: the planner's own room is an
-        # accepted, reported exception (D1).
-        keeps_rooms = set(c.rooms) <= set(c.current_rooms or [])
+        # accepted, reported exception (D1). Giving one of its rooms up is a change like any other.
+        keeps_rooms = set(c.rooms) == set(c.current_rooms or [])
         (soft if keeps_rooms else hard).append(
             Issue(
                 code="capacity",
@@ -1046,8 +1070,8 @@ def check_candidate(
             continue
         aw = set(ctx.weeks_of(a))
         common = sorted(aw & wset)
-        if not common:
-            continue
+        if not common or (c.exam_id is not None and a.exam_request_id == c.exam_id):
+            continue  # the other board cells of the exam itself take no seat from it (``beside``)
         rids = set(ints(a.room_ids))
         shared = rids & set(c.rooms)
         label = ctx.label_of(a)
@@ -1120,7 +1144,7 @@ def check_candidate(
     if ctx.exam:
         for r in c.rooms:
             load = round(seat_load.get(r, 0))
-            own = round(c.size * ctx.cap(r) / cap) if len(c.rooms) > 1 and cap else c.size
+            own = round(c.size * ctx.cap(r) / cap) if len(seat_rooms) > 1 and cap else c.size
             if load and load + own > ctx.cap(r):
                 hard.append(
                     Issue(
@@ -1186,14 +1210,24 @@ def free_rooms(
     exclude: set[int],
     meeting: MeetingFacts | None = None,
     tags: list[str] | None = None,
+    base: Assignment | None = None,
 ) -> FreeRoomsOut:
+    """``base``: the class being moved. Each of its rooms is judged with the others it holds, because it keeps them all
+    (``MoveItemIn.keep_rooms``), and a cell of an imported board with the cells that stay."""
     out: list[FreeRoom] = []
+    held = ints(base.room_ids) if base is not None else []
+    beside = ctx.rooms_beside(base, exclude, day=day, sp=sp, ep=ep, weeks=weeks) if base is not None else []
     want = set(tags or [])
     for r in ctx.rooms.values():
         code = r.display_name
         cap = ctx.cap(r.id)
         bld = (code.split(" ")[0] if " " in code else r.code[:1]).upper()
-        cand = Candidate(moving=exclude, day=day, sp=sp, ep=ep, rooms=[r.id], weeks=weeks, size=size, meeting=meeting)
+        rooms = held if r.id in held else [r.id]
+        seats = sum(ctx.cap(x) for x in {*rooms, *beside})
+        cand = Candidate(
+            moving=exclude, day=day, sp=sp, ep=ep, rooms=rooms, weeks=weeks, size=size, meeting=meeting,
+            current_rooms=held, exam_id=base.exam_request_id if base is not None else None, beside=beside,
+        )  # fmt: skip
         hard, soft = check_candidate(ctx, cand)
         status = "free"
         reason: Text2 | None = None
@@ -1210,7 +1244,7 @@ def free_rooms(
             status, reason, with_label = "busy", hit.text, hit.with_label
         elif any(i.code in ("pc", "tip") for i in hard):
             status, reason = "tag_mismatch", next(i.text for i in hard if i.code in ("pc", "tip"))
-        elif size and cap < size:
+        elif size and seats < size:
             status = "too_small"
             reason = next((i.text for i in [*hard, *soft] if i.code == "capacity"), None)
         out.append(
@@ -1221,7 +1255,7 @@ def free_rooms(
                 capacity=cap,
                 tags=[str(t) for t in r.tags or []],
                 status=status,
-                fit=round(size / cap, 3) if cap and size else None,
+                fit=round(size / seats, 3) if seats and size else None,
                 reason=reason,
                 with_label=with_label,
             )
@@ -1318,10 +1352,19 @@ def with_joint_partners(ctx: RunContext, items: list[MoveItemIn]) -> tuple[list[
     return out, group
 
 
+def with_kept_rooms(base: Assignment | None, it: MoveItemIn) -> MoveItemIn:
+    """``it`` with the rooms the class really holds after the move: whoever picked one of its own rooms in a one-room
+    picker (``keep_rooms``) moves the day, the hour or the weeks, and the class keeps all its rooms."""
+    held = ints(base.room_ids) if base is not None else []
+    if not it.keep_rooms or len(it.room_ids or []) != 1 or (it.room_ids or [0])[0] not in held:
+        return it
+    return it.model_copy(update={"room_ids": held})
+
+
 def plan_moves(ctx: RunContext, items: list[MoveItemIn]) -> list[PlannedMove]:
     by_id = {a.id: a for a in ctx.rows}
     plans: list[PlannedMove] = []
-    items, joint_of = with_joint_partners(ctx, items)
+    items, joint_of = with_joint_partners(ctx, [with_kept_rooms(by_id.get(it.aid), it) for it in items])
     for it in items:
         base = by_id.get(it.aid)
         if base is None:
@@ -1394,6 +1437,9 @@ def plan_moves(ctx: RunContext, items: list[MoveItemIn]) -> list[PlannedMove]:
                 c.size = 0
     for p in plans:
         p.candidate.moving = moving_all
+        p.candidate.beside = ctx.rooms_beside(
+            p.base, moving_all, day=p.target_day, sp=p.target_sp, ep=p.target_ep, weeks=p.weeks
+        )
         p.hard, p.soft = check_candidate(ctx, p.candidate, others=cands)
     return plans
 

@@ -25,6 +25,7 @@ const CODE_KEYS: Record<string, MessageKey> = {
   max_active_bookings: "crbs.errors.max_active_bookings",
   must_select_fewer: "crbs.errors.must_select_fewer",
   already_cancelled: "crbs.errors.already_cancelled",
+  pending_approval: "crbs.errors.pending_approval",
   not_cancelable: "crbs.errors.not_cancelable",
   not_editable: "crbs.errors.not_editable",
   cancelled: "crbs.errors.cancelled",

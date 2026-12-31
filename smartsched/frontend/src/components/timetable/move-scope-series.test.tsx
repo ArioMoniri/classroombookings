@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { assignment, fixtureIndex } from "@/test/fixtures/calendar-index";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { translate, type MessageKey } from "@/lib/i18n";
-import { MoveDialog, MovePopover, scopedRoomName } from "./move-dialog";
+import { MoveDialog, MovePopover, moveTargetText } from "./move-dialog";
 import { buildModel, eventsOf } from "./model/index-model";
 
 const index = fixtureIndex([
@@ -84,9 +84,11 @@ describe("move scope of a weekly series (#67)", () => {
 describe("the toast's room names the weeks of a scoped move (desktop and phone)", () => {
   const t = (k: MessageKey, v?: Record<string, string | number>) => translate("tr", k, v);
   it("one week, from a week on, every week", () => {
-    expect(scopedRoomName(model, 6, { scope: "week", week: 3 }, t, "tr")).toBe("D 106, 3. hafta");
-    expect(scopedRoomName(model, 6, { scope: "from", week: 3 }, t, "tr")).toBe("D 106, 3. haftadan itibaren");
-    expect(scopedRoomName(model, 6, { scope: "all", week: 3 }, t, "tr")).toBe("D 106");
+    const ev = { a: model.events[0].a, day: 1, sp: 1, ep: 3 };
+    const to = { room: 6, day: 1, sp: 1, ep: 3 };
+    expect(moveTargetText(model, ev, to, { scope: "week", week: 3 }, t, "tr")).toBe("D 106, 3. hafta");
+    expect(moveTargetText(model, ev, to, { scope: "from", week: 3 }, t, "tr")).toBe("D 106, 3. haftadan itibaren");
+    expect(moveTargetText(model, ev, to, { scope: "all", week: 3 }, t, "tr")).toBe("D 106");
   });
 });
 

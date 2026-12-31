@@ -202,6 +202,9 @@ export interface MoveItem {
   start_period?: number;
   end_period?: number;
   room_ids?: number[];
+  /** `room_ids` is the one room of a picker, a drop or a key: a room the class already sits in means that it keeps all
+   * its rooms (#396: the server checked, and wrote, the clicked room alone) */
+  keep_rooms?: boolean;
   scope?: MoveScope;
   week?: number | null;
   /** take the other groups of the same joint lecture along (one action, one undo) */

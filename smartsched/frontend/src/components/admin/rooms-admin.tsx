@@ -405,12 +405,12 @@ function RoomsTab() {
 const ROOM_KEYS = [["crbs", "admin-rooms"], ["crbs", "room-groups"], ["crbs", "grid"], ["crbs", "context"], ["crbs", "booking-rooms"], ["rooms"]];
 
 /** CRBS `rooms_add.php` (create): code, display name, group, capacity and bookable; the rest is in the edit sheet. */
-function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]; defaultGroup: string; onClose: () => void }) {
+export function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]; defaultGroup: string; onClose: () => void }) {
   const { t, locale } = useI18n();
   const [f, setF] = useState({ code: "", display_name: "", room_group_id: defaultGroup, capacity: "", exam_capacity: "", is_bookable: true });
   const [error, setError] = useState<string | null>(null);
   // no maxLength on the code and the name: a pasted text that is too long is said, not cut without a word
-  const refused = useFieldRefusals({ code: "rm-new-code", display_name: "rm-new-name" });
+  const refused = useFieldRefusals({ code: "rm-new-code", display_name: "rm-new-name", capacity: "rm-new-cap" });
   // M-46: a code of a block that is not listed also adds the block; the server's sentence says so, the next press does it
   const [newBlock, setNewBlock] = useState<string | null>(null);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
@@ -418,7 +418,7 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
     if (k === "code" || k === "room_group_id") setNewBlock(null);
   };
   const save = useCrbsMutation(async () => {
-    const room = await crbsAdmin.rooms.create({ ...(newBlock ? { create_building: true } : {}), ...(f.room_group_id ? { room_group_id: Number(f.room_group_id) } : {}), code: f.code.trim(), display_name: f.display_name.trim() || null, capacity: f.capacity ? Math.max(0, Number(f.capacity)) : 0, exam_capacity: Math.max(0, Math.round(Number(f.exam_capacity) || 0)), is_bookable: f.is_bookable });
+    const room = await crbsAdmin.rooms.create({ ...(newBlock ? { create_building: true } : {}), ...(f.room_group_id ? { room_group_id: Number(f.room_group_id) } : {}), code: f.code.trim(), display_name: f.display_name.trim() || null, capacity: Math.max(0, Math.round(Number(f.capacity))), exam_capacity: Math.max(0, Math.round(Number(f.exam_capacity) || 0)), is_bookable: f.is_bookable });
     if (f.room_group_id) await crbs.roomAdmin.updateRoom(room.id, { room_group_id: Number(f.room_group_id) });
     return room;
   }, ROOM_KEYS);
@@ -429,6 +429,8 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
       onSubmit={(e) => {
         e.preventDefault();
         setError(null);
+        // FL-R19-ADM-005: an empty field was saved as 0 seats without a word
+        if (!f.capacity.trim()) return refused.say("capacity", t("crbs.rooms.capacityMissing"));
         save.mutate(undefined, {
           onSuccess: (r) => (toast.success(t("admingaps.rooms.created", { name: r.display_name })), onClose()),
           onError: (err) => {
@@ -463,8 +465,8 @@ function RoomCreateForm({ groups, defaultGroup, onClose }: { groups: RoomGroup[]
         </Field>
         {/* a phone shows the two numbers side by side: the form fits without the footer standing on its last switch */}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3 sm:contents">
-          <Field label={t("admingaps.rooms.capacity")} htmlFor="rm-new-cap">
-            <Input id="rm-new-cap" type="number" min={0} inputMode="numeric" value={f.capacity} onChange={(e) => set("capacity", e.target.value)} data-testid="room-new-capacity" />
+          <Field label={t("admingaps.rooms.capacity")} htmlFor="rm-new-cap" error={refused.at.capacity}>
+            <Input {...refused.input("capacity")} type="number" min={0} inputMode="numeric" value={f.capacity} onChange={(e) => set("capacity", e.target.value)} data-testid="room-new-capacity" />
           </Field>
           <Field label={t("crbs.rooms.examCapacity")} htmlFor="rm-new-exam" hint={t("crbs.rooms.examCapacityNewHint")}>
             <Input id="rm-new-exam" type="number" min={0} inputMode="numeric" value={f.exam_capacity} onChange={(e) => set("exam_capacity", e.target.value)} data-testid="room-new-exam-capacity" />
@@ -614,7 +616,7 @@ function RoomForm({ room, onClose }: { room: AdminRoom; onClose: () => void }) {
     notes: room.notes ?? "",
     is_bookable: room.is_bookable,
   });
-  const refused = useFieldRefusals({ display_name: "rm-name" });
+  const refused = useFieldRefusals({ display_name: "rm-name", capacity: "rm-capacity" });
   const [fieldDraft, setFieldDraft] = useState<Record<string, unknown>>({});
   const [error, setError] = useState<string | null>(null);
   const keys = [["crbs", "admin-rooms"], ["crbs", "room-groups"], ["crbs", "grid"], ["crbs", "context"], ["crbs", "room-fields", room.id]];
@@ -657,8 +659,8 @@ function RoomForm({ room, onClose }: { room: AdminRoom; onClose: () => void }) {
         <Field label={t("crbs.rooms.displayName")} htmlFor="rm-name" error={refused.at.display_name}>
           <Input {...refused.input("display_name")} value={f.display_name} onChange={(e) => set("display_name", e.target.value)} />
         </Field>
-        <Field label={t("admingaps.rooms.capacity")} htmlFor="rm-capacity" hint={t("crbs.rooms.capacityHint")}>
-          <Input id="rm-capacity" type="number" min={0} inputMode="numeric" value={f.capacity} onChange={(e) => set("capacity", e.target.value)} data-testid="room-capacity" />
+        <Field label={t("admingaps.rooms.capacity")} htmlFor="rm-capacity" hint={t("crbs.rooms.capacityHint")} error={refused.at.capacity}>
+          <Input {...refused.input("capacity")} type="number" min={0} inputMode="numeric" value={f.capacity} onChange={(e) => set("capacity", e.target.value)} data-testid="room-capacity" />
         </Field>
         <Field label={t("crbs.rooms.examCapacity")} htmlFor="rm-exam-capacity" hint={t("crbs.rooms.examCapacityHint")}>
           <Input id="rm-exam-capacity" type="number" min={0} inputMode="numeric" value={f.exam_capacity} onChange={(e) => set("exam_capacity", e.target.value)} data-testid="room-exam-capacity" />
@@ -779,7 +781,12 @@ function RoomForm({ room, onClose }: { room: AdminRoom; onClose: () => void }) {
         <Button
           busy={save.isPending}
           data-testid="room-save"
-          onClick={() => save.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), onClose()), onError: (e) => setError(refused.take(e) ? null : bookingErrorMessage(crbsError(e), t)) })}>
+          onClick={() =>
+            f.capacity.trim()
+              ? save.mutate(undefined, { onSuccess: () => (toast.success(t("crbs.common.saved")), onClose()), onError: (e) => setError(refused.take(e) ? null : bookingErrorMessage(crbsError(e), t)) })
+              : refused.say("capacity", t("crbs.rooms.capacityMissing"))
+          }
+        >
           <BusyLabel busy={save.isPending} label={t("busy.saving")}>
           {t("crbs.common.save")}</BusyLabel>
         </Button>
