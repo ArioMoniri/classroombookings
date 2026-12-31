@@ -42,6 +42,7 @@ import { KeyboardClearance, isTextField } from "@/components/ui/keyboard-clearan
 import { useFooterLift } from "@/components/ui/footer-lift"
 import { useBackClosesRoot, type BackCloses } from "@/components/ui/use-back-closes"
 import { useFocusTrap } from "@/components/ui/focus-trap"
+import { LastShown, PanelOpenProvider } from "@/components/ui/last-shown"
 import { useSheetErrors } from "@/components/ui/sheet-errors"
 import { XIcon } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
@@ -50,7 +51,11 @@ import "@/components/ui/glisse/transitions.css"
 /** Browser / phone Back closes it like Esc (use-back-closes). `backCloses={false}`: only for one that ignores closing. */
 function Sheet({ open, defaultOpen, onOpenChange, actionsRef, backCloses, ...props }: SheetPrimitive.Root.Props & BackCloses) {
   const root = useBackClosesRoot({ open, defaultOpen, onOpenChange, actionsRef, backCloses })
-  return <SheetPrimitive.Root data-slot="sheet" {...props} {...root} />
+  return (
+    <PanelOpenProvider open={open}>
+      <SheetPrimitive.Root data-slot="sheet" {...props} {...root} />
+    </PanelOpenProvider>
+  )
 }
 
 function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
@@ -183,7 +188,7 @@ function SheetContent({
         {...props}
       >
         {side === "bottom" ? <SheetGrabber popupRef={popupRef} /> : null}
-        {children}
+        <LastShown>{children}</LastShown>
         <KeyboardClearance />
         {showCloseButton && (
           <SheetPrimitive.Close

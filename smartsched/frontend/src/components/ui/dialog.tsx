@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button"
 import { KeyboardClearance } from "@/components/ui/keyboard-clearance"
 import { useFooterLift } from "@/components/ui/footer-lift"
 import { useBackClosesRoot, type BackCloses } from "@/components/ui/use-back-closes"
+import { LastShown, PanelOpenProvider } from "@/components/ui/last-shown"
 import { useFocusTrap } from "@/components/ui/focus-trap"
 import { XIcon } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
@@ -41,7 +42,11 @@ function DialogCloseLabel() {
 /** Browser / phone Back closes it like Esc (use-back-closes). `backCloses={false}`: only for one that ignores closing. */
 function Dialog({ open, defaultOpen, onOpenChange, actionsRef, backCloses, ...props }: DialogPrimitive.Root.Props & BackCloses) {
   const root = useBackClosesRoot({ open, defaultOpen, onOpenChange, actionsRef, backCloses })
-  return <DialogPrimitive.Root data-slot="dialog" {...props} {...root} />
+  return (
+    <PanelOpenProvider open={open}>
+      <DialogPrimitive.Root data-slot="dialog" {...props} {...root} />
+    </PanelOpenProvider>
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
@@ -112,7 +117,7 @@ function DialogContent({
           data-slot="dialog-body"
           className="gl-edges -m-(--dialog-pad) flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain rounded-[inherit] p-(--dialog-pad) scroll-py-6 scroll-pb-24 [&>*]:scroll-pb-24"
         >
-          {children}
+          <LastShown>{children}</LastShown>
           <KeyboardClearance />
         </div>
         {showCloseButton && (
