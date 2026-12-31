@@ -365,4 +365,9 @@ describe("an imported exam board has one row per room (#329)", () => {
     expect(roomsFor(course, course.eventByAid.get(50)![0])).toEqual([2]);
     expect(seatsFor(course, course.eventByAid.get(50)![0])).toBe(58);
   });
+  it("a class in several rooms at once has the seats of them all", () => {
+    const model = buildModel(fixtureIndex([assignment({ id: 60, label: "ING 301", day: 1, sp: 3, ep: 5, rooms: [1, 2], size: 90 })]));
+    const [r1, r2] = [1, 2].map((id) => model.roomById.get(id)!.capacity) as [number, number];
+    expect(model.eventByAid.get(60)!.map((e) => seatsFor(model, e))).toEqual([r1 + r2, r1 + r2]);
+  });
 });

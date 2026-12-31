@@ -106,7 +106,9 @@ export function roomCap(model: Pick<CalendarModel, "exam">, room: IndexRoom | un
  * read "58/30").
  */
 export function seatsFor(model: Pick<CalendarModel, "exam" | "roomById">, e: Pick<CalEvent, "a" | "room">): number {
-  const own = roomCap(model, model.roomById.get(e.room));
+  // a class taught in several rooms at once lists them all on its one row: 90 students in two rooms of 58 are not "90/58"
+  const ids = e.a.rooms.length > 1 && e.a.rooms.includes(e.room) ? e.a.rooms : [e.room];
+  const own = ids.reduce((n, id) => n + roomCap(model, model.roomById.get(id)), 0);
   return model.exam ? Math.max(own, e.a.cap ?? 0) : own;
 }
 
