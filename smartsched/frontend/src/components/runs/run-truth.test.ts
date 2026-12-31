@@ -90,7 +90,7 @@ describe("#70: the headline count is the sum of the listed groups (the real /run
       { cause: "missing_enrolment", classes: 26, findings: 26, rule: false, label: { tr: "öğrenci sayısı verilmemiş", en: "no enrolment given; a fallback size was used" } },
     ],
     unplaced_list: [], unplaced_count: 15,
-    headline: { tr: "515/530 ders yerleşti · kesin kurallar korundu; 271 kabul edilmiş istisna listelendi", en: "515 of 530 classes placed · hard rules held; 271 accepted exception(s) listed" },
+    headline: { tr: "515/530 ders yerleşti · kesin kurallar korundu; 271 kabul edilmiş istisna listelendi", en: "515 of 530 classes placed · hard rules held; 271 accepted exceptions listed" },
   };
 
   it("five groups, one count: 130 + 113 + 15 + 13 + 26 = 297 in the headline and in 'Sorun'", async () => {
@@ -99,7 +99,7 @@ describe("#70: the headline count is the sum of the listed groups (the real /run
     const shown = exceptionsShown(t);
     expect(shown.groups.map((g) => g.classes)).toEqual([130, 113, 15, 13, 26]);
     expect(shown.total).toBe(297);
-    expect(headlineOf(t, "en")).toBe("515 of 530 classes placed · hard rules held; 297 accepted exception(s) listed");
+    expect(headlineOf(t, "en")).toBe("515 of 530 classes placed · hard rules held; 297 accepted exceptions listed");
     expect(headlineOf(t, "tr")).toBe("515/530 ders yerleşti · kesin kurallar korundu; 297 kabul edilmiş istisna listelendi");
     expect(problemCount(t)).toBe(297);
   });
@@ -108,7 +108,7 @@ describe("#70: the headline count is the sum of the listed groups (the real /run
     const { exceptionsShown, headlineOf, problemCount, truthOf } = await import("./run-truth");
     const t = truthOf({ ...run7, exceptions: [] })!;
     expect(exceptionsShown(t)).toEqual({ groups: [], total: 271 });
-    expect(headlineOf(t, "en")).toContain("271 accepted exception(s)");
+    expect(headlineOf(t, "en")).toContain("271 accepted exceptions");
     expect(problemCount(t)).toBe(271);
   });
 });

@@ -240,7 +240,7 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
           ) : null}
           {needsForced ? (
             <div role={forcedRefusal ? "alert" : undefined} className="grid gap-1.5 rounded-xl bg-status-infeasible px-3 py-2 type-callout text-status-infeasible-fg" data-testid="publish-forced-breaks">
-              <p className="font-medium">{tr ? `Bu program ${n(forcedList.length)} kesin kuralı gerekçeli zorunlu taşımalarla bozuyor:` : `This timetable breaks ${n(forcedList.length)} hard rule(s) through forced moves with a reason:`}</p>
+              <p className="font-medium">{tr ? `Bu program ${n(forcedList.length)} kesin kuralı gerekçeli zorunlu taşımalarla bozuyor:` : `This timetable breaks ${n(forcedList.length)} hard ${forcedList.length === 1 ? "rule" : "rules"} through forced moves with a reason:`}</p>
               <ul className="list-disc pl-5 type-footnote text-label-1">
                 {forcedList.slice(0, 10).map((b, i) => (
                   <li key={`${b.rule}-${i}`}>

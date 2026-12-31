@@ -44,3 +44,10 @@ it("no message with a count of one ends up with a broken word", () => {
   const bad = [...nouns].map(singularNoun).filter((w) => /(?:sse|she|che|ie)$/.test(w));
   expect(bad).toEqual([]);
 });
+
+it("no text writes a plural in brackets, and the counts that did read well at one", () => {
+  expect(JSON.stringify(en)).not.toMatch(/[a-z]\((?:s|es)\)/);
+  expect(say("runs.broken.compactHeadline", { n: 1 })).toBe("1 hard rule broken");
+  expect(say("crbs.multi.title", { n: 1 })).toBe("Book 1 slot");
+  expect(say("crbs.limits.remaining", { n: 2 })).toBe("You can make 2 more bookings");
+});

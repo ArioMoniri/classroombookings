@@ -29,7 +29,7 @@ export function BrokenRulesBanner({ runId, className, compact = false }: { runId
     ? t("runs.broken.compactHeadline", { n: n(truth.broken_count) })
     : tr
       ? `${published ? "Yayımdaki program" : `Çalıştırma #${run.data.id}`} ${n(truth.broken_count)} kesin kuralı bozuyor (katı puan ${truth.hard_score ?? "—"})`
-      : `${published ? "The published timetable" : `Run #${run.data.id}`} breaks ${n(truth.broken_count)} hard rule(s) (hard score ${truth.hard_score ?? "—"})`;
+      : `${published ? "The published timetable" : `Run #${run.data.id}`} breaks ${n(truth.broken_count)} hard ${truth.broken_count === 1 ? "rule" : "rules"} (hard score ${truth.hard_score ?? "—"})`;
   const link = (
     <Link href={`/runs/${run.data.id}`} className="inline-flex shrink-0 items-center type-footnote font-medium underline underline-offset-2 pointer-coarse:min-h-11" data-testid="run-broken-report">
       {t(compact ? "runs.broken.seeReport" : "runs.broken.seeAllReport")}

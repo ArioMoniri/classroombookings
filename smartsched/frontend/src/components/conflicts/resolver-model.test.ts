@@ -9,7 +9,7 @@ const plan = ConflictPlan.parse({
   run_id: 3,
   term_id: 1,
   open: 3,
-  banner: { tr: "Yayınlanan programla çakışan 3 rezervasyon (1 seri) · Çöz", en: "3 booking(s) clash with the published timetable (1 series) · Resolve" },
+  banner: { tr: "Yayınlanan programla çakışan 3 rezervasyon (1 seri) · Çöz", en: "3 bookings clash with the published timetable (1 series) · Resolve" },
   groups: [
     {
       key: "series:1",
@@ -137,7 +137,7 @@ describe("resolver model", () => {
 
   it("the banner text drops the backend's trailing call to action", () => {
     expect(bannerText("Yayınlanan programla çakışan 12 rezervasyon (2 seri) · Çöz")).toBe("Yayınlanan programla çakışan 12 rezervasyon (2 seri)");
-    expect(bannerText("12 booking(s) clash with the published timetable (2 series)")).toBe("12 booking(s) clash with the published timetable (2 series)");
+    expect(bannerText("12 bookings clash with the published timetable (2 series)")).toBe("12 bookings clash with the published timetable (2 series)");
   });
 
   it("the owners' digest event sits under Bookings in the notification preferences", () => {

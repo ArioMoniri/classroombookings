@@ -271,7 +271,7 @@ def _headline(truth: dict[str, Any]) -> dict[str, str]:
         tail_tr = f"{_n(b, 'tr')} kesin kural bozuk" + (
             f" ({_n(forced, 'tr')} gerekçeli zorunlu taşıma)" if forced else ""
         )
-        tail_en = f"{_n(b, 'en')} hard rule(s) broken" + (
+        tail_en = f"{_n(b, 'en')} hard rule{'' if b == 1 else 's'} broken" + (
             f" ({_n(forced, 'en')} forced with a reason)" if forced else ""
         )
         return {"tr": f"{lead['tr']} · {tail_tr}", "en": f"{lead['en']} · {tail_en}"}
@@ -279,7 +279,7 @@ def _headline(truth: dict[str, Any]) -> dict[str, str]:
         k = truth["exceptions_total"]
         return {
             "tr": f"{lead['tr']} · kesin kurallar korundu; {_n(k, 'tr')} kabul edilmiş istisna listelendi",
-            "en": f"{lead['en']} · hard rules held; {_n(k, 'en')} accepted exception(s) listed",
+            "en": f"{lead['en']} · hard rules held; {_n(k, 'en')} accepted exception{'' if k == 1 else 's'} listed",
         }
     return {"tr": f"{lead['tr']} · hiçbir kural bozulmadı", "en": f"{lead['en']} · no rule broken"}
 

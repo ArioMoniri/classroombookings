@@ -19,7 +19,7 @@ const truth = truthOf({
     { cause: "missing_enrolment", classes: 26, findings: 26, rule: false, label: { tr: "öğrenci sayısı verilmemiş", en: "no enrolment given; a fallback size was used" } },
   ],
   unplaced_list: [], unplaced_count: 15,
-  headline: { tr: "515/530 ders yerleşti · kesin kurallar korundu; 271 kabul edilmiş istisna listelendi", en: "515 of 530 classes placed · hard rules held; 271 accepted exception(s) listed" },
+  headline: { tr: "515/530 ders yerleşti · kesin kurallar korundu; 271 kabul edilmiş istisna listelendi", en: "515 of 530 classes placed · hard rules held; 271 accepted exceptions listed" },
 })!;
 
 // the fields `Verdict` reads (status, solver stats, diagnosis, prompt): a solver run, not an imported board
@@ -34,7 +34,7 @@ describe("#70: /runs/7 verdict lists the exception groups as li items whose coun
     );
     const verdict = screen.getByTestId("run-verdict");
     expect(verdict).toHaveAttribute("data-state", "exceptions");
-    expect(verdict.querySelector("p")).toHaveTextContent("515 of 530 classes placed · hard rules held; 297 accepted exception(s) listed");
+    expect(verdict.querySelector("p")).toHaveTextContent("515 of 530 classes placed · hard rules held; 297 accepted exceptions listed");
     const items = screen.getAllByTestId("exception-group");
     expect(items).toHaveLength(5);
     expect(screen.getByTestId("verdict-exceptions").querySelectorAll("li")).toHaveLength(5);

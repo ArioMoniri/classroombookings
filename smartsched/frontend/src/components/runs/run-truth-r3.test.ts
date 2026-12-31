@@ -13,14 +13,14 @@ const four = truthOf({
     { cause: "manual", classes: 46, findings: 46, rule: true, label: { tr: "elle taşındı", en: "moved by hand" } },
     { cause: "missing_enrolment", classes: 76, findings: 76, rule: false, label: { tr: "öğrenci sayısı verilmemiş", en: "no enrolment" } },
   ],
-  headline: { tr: "687/719 ders yerleşti · kesin kurallar korundu; 403 kabul edilmiş istisna listelendi", en: "687 of 719 classes placed · hard rules held; 403 accepted exception(s) listed" },
+  headline: { tr: "687/719 ders yerleşti · kesin kurallar korundu; 403 kabul edilmiş istisna listelendi", en: "687 of 719 classes placed · hard rules held; 403 accepted exceptions listed" },
 })!;
 
 describe("one exception count (#70)", () => {
   it("the verdict count is the sum of the listed groups, in the headline and in 'Sorun'", () => {
     expect(exceptionsShown(four).total).toBe(158 + 199 + 46 + 76);
     expect(headlineOf(four, "tr")).toBe("687/719 ders yerleşti · kesin kurallar korundu; 479 kabul edilmiş istisna listelendi");
-    expect(headlineOf(four, "en")).toContain("479 accepted exception(s)");
+    expect(headlineOf(four, "en")).toContain("479 accepted exceptions");
     expect(problemCount(four)).toBe(479);
   });
 });

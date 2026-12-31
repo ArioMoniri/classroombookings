@@ -650,7 +650,7 @@ async def plan(session: AsyncSession, access: Access, run_id: int) -> dict[str, 
         "groups": out_groups,
         "banner": {
             "tr": f"Yayınlanan programla çakışan {n_conf} rezervasyon ({series} seri) · Çöz",
-            "en": f"{n_conf} booking(s) clash with the published timetable ({series} series) · Resolve",
+            "en": f"{n_conf} {'booking clashes' if n_conf == 1 else 'bookings clash'} with the published timetable ({series} series) · Resolve",
         }
         if n_conf
         else None,
@@ -685,7 +685,7 @@ async def summary(session: AsyncSession) -> dict[str, Any]:
         series = len(item.pop("_series"))
         item["series"] = series
         item["message_tr"] = f"Yayınlanan programla çakışan {item['open']} rezervasyon ({series} seri) · Çöz"
-        item["message_en"] = f"{item['open']} booking(s) clash with the published timetable ({series} series)"
+        item["message_en"] = f"{item['open']} {'booking clashes' if item['open'] == 1 else 'bookings clash'} with the published timetable ({series} series)"
         runs.append(item)
     return {"runs": sorted(runs, key=lambda x: x["run_id"])}
 

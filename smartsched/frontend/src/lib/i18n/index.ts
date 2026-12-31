@@ -244,7 +244,7 @@ function formatPlurals(raw: string, vars: Vars, locale: Locale): string {
  * follow. Messages with an explicit `plural` keep what they say.
  */
 const COUNTED =
-  "rooms|classes|bookings|requests|people|periods|days|dates|weeks|files|rows|items|events|sections|changes|exams|courses|records|matches|results|seats|students|places|groups|rules|users|accounts|entries|warnings|conflicts|errors|minutes|hours|programmes|departments|holidays|sessions|terms|times|runs|reasons|wishes|notes|decisions|links|devices|invitations|filters|messages|buildings|permissions|placements|blocks|duties|deliveries|cohorts|instructors|cells|tables|blockers|signatures|meetings|gaps|lines|issues";
+  "rooms|classes|bookings|requests|people|periods|days|dates|weeks|files|rows|items|events|sections|changes|exams|courses|records|matches|results|seats|students|places|groups|rules|users|accounts|entries|warnings|conflicts|errors|minutes|hours|programmes|departments|holidays|sessions|terms|times|runs|reasons|wishes|notes|decisions|links|devices|invitations|filters|messages|buildings|permissions|placements|blocks|duties|deliveries|cohorts|instructors|cells|tables|blockers|signatures|meetings|gaps|lines|issues|slots|attempts";
 const COUNT_ONE = new RegExp(`(?<![/\\w,.}]|\\ball )\\{(\\w+)\\}( (?:(?!(?:of|and|or|in|on|at|by|for|from|to|per|than|with|without|the|a|your|is|are|has|have) )[a-z-]+ ){0,2})(${COUNTED})\\b((?:(?: still| already)? (?:are|have|were|keep|need|stay|ask|get|do|change)\\b)?)`, "g");
 const VERB: Record<string, string> = { are: "is", have: "has", were: "was", do: "does" };
 
