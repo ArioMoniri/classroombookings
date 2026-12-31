@@ -22,22 +22,25 @@ import { Alert, Field } from "./kit";
 import { PublicCard } from "./public-card";
 
 export function ResetPassword() {
-  const hydrated = useHydrated(); // the server never sees the part after the #, so the code is read in the browser only
-  const [opened, setOpened] = useState(0);
+  // the server never sees the part after the #, so the code is read in the browser. The form is built anew only for a
+  // link that carries one: an address typed before the page was ready stays in the field
+  const [link, setLink] = useState({ n: 0, code: "" });
   useEffect(() => {
+    const read = () => {
+      const code = linkCode(window.location);
+      if (!code) return;
+      window.history.replaceState(null, "", withoutLinkCode(window.location));
+      setLink((l) => ({ n: l.n + 1, code }));
+    };
+    read();
     // the link pasted into a tab that shows this page already: only the part after the # changes, nothing loads
-    const onHash = () => linkCode(window.location) && setOpened((n) => n + 1);
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
   }, []);
-  return <Steps key={hydrated ? opened : "server"} code={hydrated ? linkCode(window.location) : ""} />;
+  return <Steps key={link.n} initialToken={link.code} />;
 }
 
-function Steps({ code }: { code: string }) {
-  const [initialToken] = useState(code);
-  useEffect(() => {
-    if (initialToken) window.history.replaceState(null, "", withoutLinkCode(window.location));
-  }, [initialToken]);
+function Steps({ initialToken }: { initialToken: string }) {
   const [mode, setMode] = useState<"request" | "confirm">(initialToken ? "confirm" : "request");
   // #305: the pressed button goes with its step; the next step's first field takes the focus
   const [moved, setMoved] = useState(false);

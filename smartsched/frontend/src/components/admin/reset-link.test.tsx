@@ -58,6 +58,21 @@ describe("the link of the reset mail", () => {
     open(`/reset-password#token=${CODE}`);
     expect(renderToString(page())).not.toContain(CODE);
   });
+
+  it("keeps the field a person already types in when the page becomes ready", async () => {
+    // building the form anew at that moment emptied the address and left "Kod gönder" switched off (e2e T-R2-06)
+    open("/reset-password");
+    const box = document.createElement("div");
+    document.body.append(box);
+    box.innerHTML = renderToString(page());
+    const before = box.querySelector("input");
+    expect(before).not.toBeNull();
+    const ui = render(page(), { container: box, hydrate: true });
+    await act(async () => {});
+    expect(box.querySelector("input")).toBe(before);
+    ui.unmount();
+    box.remove();
+  });
 });
 
 describe("the code in an address", () => {
