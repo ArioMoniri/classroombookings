@@ -205,6 +205,7 @@ export function FindRoomView() {
       const calendar = calendarRefusal(err, locale);
       if (calendar) {
         setDateError(calendar);
+        setFound(null); // R20 NAI-002: the rooms shown were for another date
         focusAfter(["#fr-date"], 0);
       } else if (err.status === 429) setSearchError(t("wave1.find.rateLimited"));
       else setSearchError(errorText(err, locale));
@@ -588,6 +589,7 @@ export function FindRoomView() {
       <BookSheet
         target={target}
         fmt={fmt}
+        onStale={() => void run(f, false)}
         onOpenChange={(o) => {
           if (o) return;
           setTarget(null);

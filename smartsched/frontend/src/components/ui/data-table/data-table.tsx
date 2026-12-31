@@ -208,7 +208,7 @@ export function DataTable<Row>({
                     <button
                       type="button"
                       onClick={col?.getToggleSortingHandler()}
-                      className={cn("inline-flex min-w-0 items-center gap-1 rounded-sm hover:text-label-1 focus-visible:outline-2 focus-visible:outline-(--focus)", c.align === "end" && "flex-row-reverse")}
+                      className={cn("inline-flex min-w-0 items-center gap-1 rounded-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11 hover:text-label-1 focus-visible:outline-2 focus-visible:outline-(--focus)", c.align === "end" && "flex-row-reverse")}
                     >
                       <span className="truncate">{c.headerNode ?? c.header}</span>
                       {sorted === "asc" ? <ArrowUp aria-hidden className="size-3 shrink-0" /> : sorted === "desc" ? <ArrowDown aria-hidden className="size-3 shrink-0" /> : null}

@@ -43,6 +43,7 @@ import { MultiBookDialog } from "./multi-book-dialog";
 import { GridRefused } from "./grid-refused";
 import { beyondTerm, OutsideTermPicker, outsideTerm } from "./outside-term";
 import { RoomInfoSheet, useNow, type RoomContext } from "./room-info-sheet";
+import { buildingLabel } from "@/components/findroom/find-room-model";
 import { todayIso } from "@/components/timetable/model/dates";
 import { CalendarSyncPanel } from "./calendar-sync";
 import { CancelManyDialog } from "./cancel-many-dialog";
@@ -141,8 +142,15 @@ export function BookingsView() {
   const picked = useUiStore((s) => s.termId);
   const shell = useActiveTerm({ enabled: planner && picked !== null });
   const shellSession = planner && picked !== null && shell.term && (ctx.data?.sessions ?? []).some((s) => s.id === shell.term?.id) ? shell.term.id : undefined;
-  const query: GridQuery = { display, date: params.get("date") ?? undefined, term_id: num("term") ?? shellSession, room_group_id: num("group") ?? (display === "day" ? rememberedGroupId : undefined), room_id: num("room") };
-  const grid = useBookingGrid(query, ctx.isSuccess && !me.isPending && !(planner && picked !== null && shell.isLoading));
+  // R20 NAI-006: between two terms today has no grid. With no day in the link the page opens on the first day one can
+  // book of the term it would show, as /reserve and /find-room do; the server's clock decides what today is
+  const homeSession = ctx.data?.sessions.find((s) => s.id === ctx.data?.current_term_id);
+  const clock = todayIso();
+  const mayBeBetween = !!homeSession && !params.get("date") && (num("term") ?? shellSession ?? homeSession.id) === homeSession.id && (!homeSession.is_current || clock < homeSession.start || clock > homeSession.end);
+  const openDates = useBookingDates({ term_id: homeSession?.id }, mayBeBetween);
+  const between = mayBeBetween && openDates.data && (openDates.data.today < homeSession.start || openDates.data.today > homeSession.end) ? (openDates.data.next_open ?? null) : null;
+  const query: GridQuery = { display, date: params.get("date") ?? between ?? undefined, term_id: num("term") ?? shellSession ?? (between ? homeSession?.id : undefined), room_group_id: num("group") ?? (display === "day" ? rememberedGroupId : undefined), room_id: num("room") };
+  const grid = useBookingGrid(query, ctx.isSuccess && !me.isPending && !(planner && picked !== null && shell.isLoading) && !(mayBeBetween && openDates.isLoading));
   const g = useShownGrid(grid.data, slotDisplay, revealHidden);
   const hiddenCount = grid.data ? hiddenPeriodCount(grid.data.periods, slotDisplay) : 0;
   // the administrator made quick reserve the landing view: a bare /bookings opens it (links with parameters stay here)
@@ -360,7 +368,9 @@ export function BookingsView() {
   const day = g?.date ?? params.get("date") ?? "";
   const dayInfo = g?.dates.find((d) => d.date === day) ?? g?.dates[0];
   const week = dayInfo?.timetable_week_id != null ? weekById.get(dayInfo.timetable_week_id) : undefined;
-  const groups = ctx.data?.display.use_room_groups ? (ctx.data?.room_groups ?? []) : [];
+  // R20 NAI-003: a group still named after its building reads in the page's language; a typed name stays
+  const namedGroups = (ctx.data?.room_groups ?? []).map((x) => (x.building ? { ...x, name: buildingLabel(x.name, t) } : x));
+  const groups = ctx.data?.display.use_room_groups ? namedGroups : [];
   const sessions = ctx.data?.sessions ?? [];
   const remaining = g?.remaining_bookings ?? ctx.data?.remaining_bookings;
   const max = g?.limits.max_active_bookings ?? ctx.data?.limits.max_active_bookings;
@@ -499,7 +509,7 @@ export function BookingsView() {
       <span className="sr-only">{t("crbs.toolbar.room")}</span>
       <SelectField value={String(g?.rooms[0]?.id ?? "")} onChange={(e) => setParams({ room: e.target.value })} aria-label={t("crbs.toolbar.room")} className={wide ? "min-w-0 flex-1" : undefined} fieldSize={wide ? "md" : "sm"} data-testid="room-select">
         {/* CRBS filter/room.php: rooms under their room group */}
-        {roomOptions(rooms.data ?? [], g?.rooms ?? [], t("reserve.toolbar.ungrouped")).map((grp) =>
+        {roomOptions((rooms.data ?? []).map((r) => ({ ...r, group: namedGroups.find((x) => x.id !== 0 && x.id === r.room_group_id)?.name ?? r.group })), g?.rooms ?? [], t("reserve.toolbar.ungrouped")).map((grp) =>
           grp.label === null ? (
             grp.rooms.map((r) => (
               <option key={r.id} value={r.id}>
@@ -839,7 +849,7 @@ export function BookingsView() {
             slotDisplay={slotDisplay}
             today={dates.data?.today}
           />
-        ) : grid.isLoading || ctx.isLoading ? (
+        ) : grid.isLoading || ctx.isLoading || (mayBeBetween && openDates.isLoading) ? (
           <Skeleton className="h-[420px] w-full rounded-xl md:h-[calc(100dvh-15rem)]" />
         ) : null}
       </div>

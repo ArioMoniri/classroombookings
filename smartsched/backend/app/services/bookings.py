@@ -1889,6 +1889,8 @@ async def create_from_selection(
             )
         problems: list[dict[str, Any]] = []
         bodies: list[SingleIn] = []
+        # R20 NAI-001: a refusal says which period of which room and day it is about
+        where = {s.id: {"room_id": s.room_id, "date": s.date.isoformat(), "period_id": s.period_id} for s in selected}
         for s in selected:
             c = choices.get(s.id, {})
             body = SingleIn(
@@ -1938,6 +1940,7 @@ async def create_from_selection(
                         "policy": refused[0].as_dict(),
                     }
                 )
+        problems = [{**p, **where[p["mbs_id"]]} for p in problems]
         if problems or dry_run:
             if problems and not dry_run:
                 raise _conflict("slots_unavailable", f"{len(problems)} slot(s) cannot be booked", problems=problems)
@@ -1946,8 +1949,11 @@ async def create_from_selection(
         try:
             for body in bodies:
                 created.append(await create_single(session, access, body, commit=False))
-        except BookingError:
+        except BookingError as exc:
             await session.rollback()
+            if exc.code == "conflict":  # taken between the check above and the insert
+                mbs_id, slot = list(where.items())[len(created)]
+                exc.data["problems"] = [{"mbs_id": mbs_id, "code": exc.code, "message": exc.message, **slot}]
             raise
         for b in created:
             b.multi_booking_id = mb.id

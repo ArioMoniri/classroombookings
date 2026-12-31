@@ -269,6 +269,11 @@ async def context(db: DB, access: Acc) -> dict[str, Any]:
         if gids
         else []
     )
+    # R20 NAI-003: a group named after its building (``room_groups.groups_from_buildings``) says which, so the page can
+    # name it in the reader's language; a name an administrator typed stays as it is
+    of_building = {
+        (n.clean_text(b.name) or b.code)[:32]: b.code for b in (await db.execute(select(Building))).scalars()
+    }
     return {
         "sessions": sessions,
         "current_term_id": default.term.id if default is not None else None,
@@ -278,6 +283,7 @@ async def context(db: DB, access: Acc) -> dict[str, Any]:
                 "id": g.id,
                 "name": g.name,
                 "description": g.description,
+                "building": of_building.get(g.name),
                 "room_count": sum(1 for r in rooms if r.room_group_id == g.id),
             }
             for (g,) in groups

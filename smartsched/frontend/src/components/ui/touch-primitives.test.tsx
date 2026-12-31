@@ -194,6 +194,11 @@ describe("DataTable card mode", () => {
     { id: "seats", header: "Kapasite", priority: 1, align: "end", text: (r) => String(r.seats), sortValue: (r) => r.seats, cell: (r) => String(r.seats), ...extra },
   ];
 
+  it("R20 NAI-004: a sort header is a 44 px target on touch", () => {
+    render(<DataTable tableId="t-sort" label="Tablo" columns={base((r) => r.name)} rows={rows} getRowId={(r) => String(r.id)} />);
+    for (const b of screen.getAllByRole("button", { name: /Ad|Kapasite/ })) expect(b).toHaveClass("pointer-coarse:min-h-11", "pointer-coarse:min-w-11");
+  });
+
   it("hidden header has no sort buttons or resize handles; each card is ONE button target named by its title", async () => {
     narrow();
     const onRow = vi.fn();

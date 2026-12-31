@@ -2727,6 +2727,10 @@
       "otherRooms": "Other available rooms",
       "busyRequest": "Sending the request…",
       "busyBook": "Reserving…",
+      "taken": "{n, plural, one {{periods} was} other {{periods} were}} just taken, so nothing was booked. The list is refreshed.",
+      "takenKept": "{n, plural, one {{periods} is} other {{periods} are}} still selected.",
+      "takenNone": "Choose another period or another room.",
+      "backToList": "Back to the list",
       "startedAdmin": "This period has already started. As an administrator you can still record its use.",
       "addPeriods": "Add more periods"
     },

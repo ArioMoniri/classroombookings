@@ -53,8 +53,8 @@ async def test_32_no_open_term_covers_the_date_names_the_date_and_the_open_terms
     assert r.status_code == 409, r.text
     d = r.json()["detail"]
     assert d["code"] == "calendar"
-    for text in (d["message_tr"], d["message_en"]):
-        assert "01.01.2030" in text and "2026-BAHAR" in text and "2026-GUZ" in text, text
+    for text, day in ((d["message_tr"], "01.01.2030"), (d["message_en"], "01/01/2030")):
+        assert day in text and "2026-BAHAR" in text and "2026-GUZ" in text, text
     assert "hiçbir açık dönemin içinde değil" in d["message_tr"]
     assert "is not inside any open term" in d["message_en"]
     # without a term the answer is the same refusal

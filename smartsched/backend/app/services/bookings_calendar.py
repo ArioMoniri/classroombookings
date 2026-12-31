@@ -25,6 +25,9 @@ from app.models.catalog import Room
 from app.services.calendar import term_monday, week_index_for_date
 from app.services.terms import by_dates
 
+#: an English sentence writes a day as the English screens do (R20 NAI-002); a Turkish one with dots
+EN_DAY = "%d/%m/%Y"
+
 
 class CalendarError(ValueError):
     """A booking request does not fit the calendar (409 with this message). ``message_tr`` / ``message_en`` (E2EB-F07)
@@ -143,15 +146,16 @@ async def open_terms(session: AsyncSession) -> list[TermInfo]:
 async def no_open_term_error(session: AsyncSession, d: date) -> CalendarError:
     """#32: the refusal for a date no open term covers names the date and the open terms, so the reader sees which
     dates they may search: ``01.01.2030 hiçbir açık dönemin içinde değil (açık dönemler: 2026-BAHAR 09.02–29.05.2026,
-    2026-GUZ 21.09.2026–08.01.2027)``."""
-    spans = [f"{i.term.code} {i.start:%d.%m.%Y}–{i.end:%d.%m.%Y}" for i in await open_terms(session)]
-    listed = ", ".join(spans)
-    tr_tail = f" (açık dönemler: {listed})" if spans else " (rezervasyona açık dönem yok)"
-    en_tail = f" (open terms: {listed})" if spans else " (no term is open for bookings)"
+    2026-GUZ 21.09.2026–08.01.2027)``. Each language writes its dates as the screens do (``EN_DAY``)."""
+    terms = await open_terms(session)
+    tr_list = ", ".join(f"{i.term.code} {i.start:%d.%m.%Y}–{i.end:%d.%m.%Y}" for i in terms)
+    en_list = ", ".join(f"{i.term.code} {i.start:{EN_DAY}}–{i.end:{EN_DAY}}" for i in terms)
+    tr_tail = f" (açık dönemler: {tr_list})" if terms else " (rezervasyona açık dönem yok)"
+    en_tail = f" (open terms: {en_list})" if terms else " (no term is open for bookings)"
     return CalendarError(
-        f"no open term covers {d:%d.%m.%Y}",
+        f"no open term covers {d:{EN_DAY}}",
         message_tr=f"{d:%d.%m.%Y} hiçbir açık dönemin içinde değil{tr_tail}.",
-        message_en=f"{d:%d.%m.%Y} is not inside any open term{en_tail}.",
+        message_en=f"{d:{EN_DAY}} is not inside any open term{en_tail}.",
     )
 
 
@@ -211,20 +215,20 @@ async def resolve_term(
                 message_en=f"The term {name} has no dates yet.",
             )
         if not clamp and not (info.start <= d <= info.end):
-            name, span = _term_label(term), f"{info.start:%d.%m.%Y}–{info.end:%d.%m.%Y}"
+            name = _term_label(term)
             raise CalendarError(
-                f"{d:%d.%m.%Y} is outside term {term.code} ({info.start:%d.%m.%Y}-{info.end:%d.%m.%Y})",
-                message_tr=f"{d:%d.%m.%Y} tarihi {name} döneminin dışında ({span}).",
-                message_en=f"{d:%d.%m.%Y} is outside the term {name} ({span}).",
+                f"{d:{EN_DAY}} is outside term {term.code} ({info.start:{EN_DAY}}-{info.end:{EN_DAY}})",
+                message_tr=f"{d:%d.%m.%Y} tarihi {name} döneminin dışında ({info.start:%d.%m.%Y}–{info.end:%d.%m.%Y}).",
+                message_en=f"{d:{EN_DAY}} is outside the term {name} ({info.start:{EN_DAY}}–{info.end:{EN_DAY}}).",
             )
     else:
         cands = await terms_for_date(session, d)
         cands.sort(key=lambda t: (not t.term.is_active, not t.is_selectable, t.term.id))
         if not cands:
             raise CalendarError(
-                f"no term covers {d:%d.%m.%Y}",
+                f"no term covers {d:{EN_DAY}}",
                 message_tr=f"{d:%d.%m.%Y} hiçbir dönemin içinde değil.",
-                message_en=f"No term covers {d:%d.%m.%Y}.",
+                message_en=f"No term covers {d:{EN_DAY}}.",
             )
         info = cands[0]
     if not view_all and not info.is_selectable:

@@ -14,6 +14,7 @@ import { focusAfter } from "./focus-after";
  * words are shown and the next press says "yes" to them (`confirm_unpublished`); nothing was booked in between.
  */
 import { ArrowDownToLine, CalendarCheck, Repeat } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -82,6 +83,7 @@ export function MultiBookDialog({
 
 function MultiBody({ slotKeys, termId, termEnd, fmt, onClose, onBooked }: { slotKeys: string[]; termId: number | undefined; termEnd?: string; fmt: DateFormatter; onClose: () => void; onBooked: () => void }) {
   const { t, locale } = useI18n();
+  const qc = useQueryClient();
   const me = useCrbsMe();
   const caps = bookingCapabilities(me.data?.permissions);
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -212,6 +214,7 @@ function MultiBody({ slotKeys, termId, termEnd, fmt, onClose, onBooked }: { slot
         }
         const p = (err.data.problems as Problem[] | undefined) ?? null;
         if (p) setProblems(p);
+        if (p) void qc.invalidateQueries({ queryKey: ["crbs", "grid"] }); // R20 NAI-001: the grid behind shows what went
         setError(bookingErrorMessage(err, t, { formatDate: fmt.short }));
       },
     });

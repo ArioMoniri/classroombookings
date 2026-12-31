@@ -54,7 +54,7 @@ export function SuggestedRooms({ reqs, mine, fmt, focusTo }: { /** the request, 
       </BusyLabel>
     </Button>
   );
-  const when = (s: RoomSuggestion) => [s.date ? fmt.short(s.date) : null, s.start ? periodCodes(s.start, s.end ?? s.start) : null, s.days.length > 1 ? t("wave1.approvals.moreDates", { n: s.days.length - 1 }) : null].filter(Boolean).join(" · ");
+  const when = (s: RoomSuggestion) => [s.date ? fmt.weekday(s.date) : null, s.start ? periodCodes(s.start, s.end ?? s.start) : null, s.days.length > 1 ? t("wave1.approvals.moreDates", { n: s.days.length - 1 }) : null].filter(Boolean).join(" · ");
   return (
     <div className="flex flex-col gap-1.5" data-testid="request-suggestions">
       <p className="type-footnote font-medium text-label-2">{t("wave1.mine.suggested")}</p>
