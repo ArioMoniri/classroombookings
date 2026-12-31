@@ -35,6 +35,7 @@ import type { SignInStepOut } from "@/lib/api/auth-security";
 import { useI18n } from "@/lib/i18n/provider";
 import { springs, tween, useReduce } from "@/lib/motion";
 import { useHydrated } from "@/lib/use-hydrated";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { CREDENTIAL_FORM } from "./credential-form";
 import { PasskeyDoor, tryConditionalCreate, usePasskeySignIn } from "./passkey-door";
 import { LAST_METHOD_COOKIE, retryMinutes } from "./signin-model";
@@ -135,7 +136,7 @@ export function LocalSignInForm({ next, primary, resetLink, lastMethodLocal, aut
       shakeLabel();
       shakePw();
     }
-    requestAnimationFrame(() => alertRef.current?.focus());
+    focusWhenDrawn(() => alertRef.current);
   };
 
   const identifierState = identifier;

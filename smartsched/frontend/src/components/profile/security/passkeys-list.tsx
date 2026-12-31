@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { authSecurity, mfaErrorCode, mfaErrorText, type MfaStatus, type PasskeyRow } from "@/lib/api/auth-security";
 import { useI18n } from "@/lib/i18n/provider";
 import { behindModal } from "@/lib/behind-modal";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { defaultPasskeyName } from "./aaguid";
 import { relative, shortDate } from "./format";
 import { SecurityRow } from "./mfa-row";
@@ -165,7 +166,7 @@ function PasskeyItem({ p, fresh, onRenamed, onRemove }: { p: PasskeyRow; fresh: 
       await authSecurity.renamePasskey(p.id, v);
       setEditing(false);
       onRenamed();
-      requestAnimationFrame(() => menuRef.current?.focus());
+      focusWhenDrawn(() => menuRef.current);
     } catch (e) {
       toast.error(mfaErrorText(e, locale) ?? t("auth.admin.errGeneric"));
     } finally {

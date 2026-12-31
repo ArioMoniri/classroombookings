@@ -19,6 +19,7 @@ import type { ImportJob } from "@/lib/api/schemas";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { ParseWarningsTable, TruncatedWarnings } from "./parse-warnings-table";
 import type { TermMismatch } from "./term-hint";
 
@@ -87,7 +88,7 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
       onApplied(out);
     } catch (e) {
       setError(serverMessage(e, locale) ?? t("glass.import.failed"));
-      requestAnimationFrame(() => errorRef.current?.focus());
+      focusWhenDrawn(() => errorRef.current);
     } finally {
       setBusy(false);
     }

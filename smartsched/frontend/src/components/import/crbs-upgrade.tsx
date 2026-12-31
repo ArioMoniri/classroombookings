@@ -30,6 +30,7 @@ import { HttpError, pageIsTurkish } from "@/lib/api/client";
 import { SQL_DUMP, changedTables, crbsUpgrade, importerRows, type UpgradeReport, type UpgradeSource } from "@/lib/api/crbs-upgrade";
 import { usePermissions } from "@/lib/api/shell-extra";
 import { useI18n } from "@/lib/i18n/provider";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { MagneticDrop, type UploadState } from "./magnetic-drop";
 import type { FlowStep } from "./room-master-import";
 
@@ -81,7 +82,7 @@ export function CrbsUpgrade({ onStep, onBack }: { onStep: (s: FlowStep) => void;
       const report = await crbsUpgrade.dryRun(source);
       setDry({ report, source });
       onStep("preview");
-      requestAnimationFrame(() => diffRef.current?.focus());
+      focusWhenDrawn(() => diffRef.current);
     } catch (e) {
       setError(errorKey(e));
     } finally {

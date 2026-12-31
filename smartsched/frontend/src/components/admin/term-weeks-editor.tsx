@@ -24,6 +24,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { formatDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { addDays } from "@/components/bookings/date-format";
 import { useClosedDayQuestion } from "./holiday-impact";
 import { Field, Loading } from "./kit";
@@ -188,7 +189,7 @@ function AddWeek({ termId, weeks }: { termId: number; weeks: TermWeek[] }) {
     } catch (e) {
       const atIndex = refusalCode(e) === "week_index_duplicate";
       setError({ message: serverMessage(e, locale) ?? t("glass.import.failed"), atIndex });
-      requestAnimationFrame(() => document.getElementById(atIndex ? `${id}-index` : `${id}-err`)?.focus());
+      focusWhenDrawn(() => document.getElementById(atIndex ? `${id}-index` : `${id}-err`));
     } finally {
       setBusy(false);
     }
