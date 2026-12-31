@@ -81,6 +81,10 @@ class IndexAssignment(BaseModel):
     fac: int | None = None
     slot: int = 8
     year: int | None = None
+    #: every class year of a section that several years share (empty: ``year`` alone)
+    years: list[int] = []
+    #: the row has a request of its own, so another section of its course at the same hour is a class clash (#442)
+    own_request: bool = False
     evening: bool = False
     instr: list[str] = []
     instr_ids: list[int] = []

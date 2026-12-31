@@ -83,6 +83,12 @@ export interface CalendarModel {
   closedByDay: WeekMask[];
 }
 
+/** "programme:year" of every class year the row belongs to (a section can be shared by several years). */
+export function cohortKeys(a: Pick<IndexAssignment, "prog_id" | "year" | "years">): string[] {
+  const years = a.years?.length ? a.years : a.year ? [a.year] : [];
+  return a.prog_id ? [...new Set(years)].map((y) => `${a.prog_id}:${y}`) : [];
+}
+
 function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
   const list = map.get(key);
   if (list) list.push(value);
@@ -160,7 +166,7 @@ export function buildModel(index: CalendarIndex, prev?: CalendarModel | null): C
         push(byRoomDay, `${ev.room}:${a.day}`, ev);
       }
       for (const i of a.instr_ids) push(byInstructorDay, `${i}:${a.day}`, kept[0]);
-      if (kept[0].cohort) push(byCohortDay, `${kept[0].cohort}:${a.day}`, kept[0]);
+      for (const c of cohortKeys(a)) push(byCohortDay, `${c}:${a.day}`, kept[0]);
       continue;
     }
     const mask = a.weeks.length ? maskOf(a.weeks) : allMask;
@@ -176,7 +182,7 @@ export function buildModel(index: CalendarIndex, prev?: CalendarModel | null): C
     const first = eventByAid.get(a.id)?.[0];
     if (!first) continue;
     for (const i of a.instr_ids) push(byInstructorDay, `${i}:${a.day}`, first);
-    if (cohort) push(byCohortDay, `${cohort}:${a.day}`, first);
+    for (const c of cohortKeys(a)) push(byCohortDay, `${c}:${a.day}`, first);
   }
   const blocks: CalBlock[] = index.blocks.map((b) => ({ key: `b${b.id}`, b, room: b.room, day: b.day, sp: b.sp, ep: b.ep, mask: b.weeks.length ? maskOf(b.weeks) : allMask }));
   const blocksByRoomDay = new Map<string, CalBlock[]>();
