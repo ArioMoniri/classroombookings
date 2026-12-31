@@ -112,7 +112,7 @@ TEST_DATA_FILE = "invented_names.json"
 HOW_TO_LOAD = (
     "The timetable workbooks were not loaded: they name staff, and the repository only has test copies with invented "
     "names. Sign in as administrator and upload your own files under Veri > İçe aktar (/import), then publish the "
-    "imported board (Yayınla); or run "
+    "imported board (Yayınla); or run "  # noqa: RUF001 (the button's Turkish name)
     "SEED_FILES_DIR=/path/to/your/files ./deploy.sh --no-build"
 )
 

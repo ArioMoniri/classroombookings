@@ -218,7 +218,9 @@ async def test_one_closed_date_of_several_does_not_refuse_the_room(env):  # noqa
 
 async def _submission(env):  # type: ignore[no-untyped-def]  # noqa: F811
     c = env.client
-    _, cantan = await env.user("cantan.kuzudizen@uni.edu.tr", role="ADMIN", approves_for=[{"type": "tag", "tag": "tip"}])
+    _, cantan = await env.user(
+        "cantan.kuzudizen@uni.edu.tr", role="ADMIN", approves_for=[{"type": "tag", "tag": "tip"}]
+    )
     r = await c.post(
         "/api/v1/approval-rules",
         json={"name": "TIP derslikleri", "entity_type": "tag", "tag": "TIP"},
