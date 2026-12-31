@@ -94,3 +94,9 @@ describe("press feedback", () => {
     expect(snaps).toEqual([]);
   });
 });
+
+it("the studio's step list and summary stay below the floating search bar while the page scrolls", () => {
+  const src = readFileSync(resolve(process.cwd(), "src/components/studio/studio-view.tsx"), "utf8");
+  expect(src).not.toMatch(/sticky top-\d/);
+  expect(src.match(/sticky top-\[calc\(var\(--shell-top-h\)/g)).toHaveLength(3);
+});

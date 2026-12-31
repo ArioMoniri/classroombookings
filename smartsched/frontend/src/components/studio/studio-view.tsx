@@ -381,7 +381,7 @@ function StudioShell({ onKind, onTerm, keepFocusRef }: { onKind: (k: StudioKind)
         )}
       >
         <div className="hidden xl:block">
-          <div className="sticky top-4 space-y-4">
+          <div className="sticky top-[calc(var(--shell-top-h)+0.75rem)] space-y-4">
             <nav aria-label={t("studio.nav.label")}>
               <ol className="space-y-1">
                 {STUDIO_STEPS.map((s, i) => {
@@ -441,12 +441,12 @@ function StudioShell({ onKind, onTerm, keepFocusRef }: { onKind: (k: StudioKind)
 
         <div className="hidden xl:block">
           {collapse ? (
-            <BareButton onClick={() => setSummaryOpen(true)} className="sticky top-4 flex w-full flex-col items-center gap-2 rounded-lg border py-3 text-xs hover:bg-fill-2 min-[1800px]:hidden" aria-label={t("studio.summary.title")} data-testid="summary-collapsed">
+            <BareButton onClick={() => setSummaryOpen(true)} className="sticky top-[calc(var(--shell-top-h)+0.75rem)] flex w-full flex-col items-center gap-2 rounded-lg border py-3 text-xs hover:bg-fill-2 min-[1800px]:hidden" aria-label={t("studio.summary.title")} data-testid="summary-collapsed">
               <ChevronLeft className="size-4" aria-hidden />
               <span className="[writing-mode:vertical-rl]">{t("studio.summary.title")}</span>
             </BareButton>
           ) : null}
-          <div className={cn("sticky top-4", collapse && "hidden min-[1800px]:block")}>
+          <div className={cn("sticky top-[calc(var(--shell-top-h)+0.75rem)]", collapse && "hidden min-[1800px]:block")}>
             <SummaryPanel />
           </div>
         </div>
