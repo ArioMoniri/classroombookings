@@ -15,7 +15,7 @@ const truth = truthOf({ verdict: "exceptions", placed: 515, total: 609, unplaced
 const show = (locale: Locale, node: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}><I18nProvider initialLocale={locale}>{node}</I18nProvider></QueryClientProvider>);
 
 describe("an exam run", () => {
-  it.each([["tr", /\bders(?!lik)/i, "94 sınavın dersliği yok"], ["en", /\bclass/i, "94 exams have no room"]] as const)("the publish dialog in %s", async (locale, word, says) => {
+  it.each([["tr", /\bders(?!li[kğ])/i, "94 sınavın dersliği yok"], ["en", /\bclass/i, "94 exams have no room"]] as const)("the publish dialog in %s", async (locale, word, says) => {
     show(locale, <PublishRunButton run={run} published={null} truth={truth} />);
     await userEvent.click(screen.getByTestId("run-publish"));
     const dialog = await screen.findByRole("dialog");
