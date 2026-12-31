@@ -51,6 +51,8 @@ describe("LearningVersions", () => {
     fireEvent.click(within(rows[1]!).getByTestId("version-revert"));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("2. sürüme dönülsün mü?");
+    // the dialog takes the focus one frame after it opens; nobody presses its button before that
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Bu sürüme dön" })); });
     await waitFor(() => expect(revert).toHaveBeenCalledWith(11));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("learning-refresh")));

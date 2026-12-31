@@ -101,6 +101,8 @@
     "filterSeverity": "Filter by severity", "error": "Error", "warning": "Warning", "info": "Info"
   },
   "importFlows": {
+    "jobGone": "This import was not found. Choose the file again.",
+    "jobUndone": "The import of {name} was undone. Choose the file to import it again.",
     "wrongFile": "This file looks like a {kind}, not the kind you chose.",
     "importAs": "Import it as {kind}",
     "locked": "Another import is writing this term right now. Try again when it has finished.",
@@ -7842,6 +7844,7 @@
     "sectionLead": "{n, plural, one {The day of # booking was closed later. It is} other {The days of # bookings were closed later. They are}} not cancelled automatically; open a booking to move or cancel it.",
     "termEnded": "The term ended on {date} ({term}).",
     "termNotStarted": "The term starts on {date} ({term}).",
+    "termUnpublished": "The {term} timetable is not published yet. Start of the term: {date}.",
     "dayOff": "No classes"
   }
 }

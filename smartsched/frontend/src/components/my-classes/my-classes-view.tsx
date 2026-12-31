@@ -54,8 +54,9 @@ export const MyClassesWeek = z.object({
   /** ACA-002: the first and the last Monday to page to (one week past either end of the published terms) */
   min_week: z.string().nullable().default(null),
   max_week: z.string().nullable().default(null),
-  /** the week lies outside every published term: the one that ended last, or the one still to come */
-  outside: z.object({ state: z.enum(["ended", "not_started"]), term: z.string(), date: z.string() }).nullable().default(null),
+  /** the week lies outside every published term: the term of that week without a timetable yet, the one that ended
+   * last, or the one still to come */
+  outside: z.object({ state: z.enum(["ended", "not_started", "unpublished"]), term: z.string(), date: z.string() }).nullable().default(null),
 });
 export type MyClassesWeek = z.infer<typeof MyClassesWeek>;
 
@@ -83,6 +84,7 @@ export function stepFrom(asked: string | null, shown: MyClassesWeek, stale: bool
   return stale ? addDays(asked ?? shown.today, 7 * weeks) : weeks < 0 ? shown.prev : shown.next;
 }
 
+const OUTSIDE = { ended: "closedDays.termEnded", not_started: "closedDays.termNotStarted", unpublished: "closedDays.termUnpublished" } as const;
 const asDate = (iso: string) => new Date(`${iso}T12:00:00`);
 const mondayOf = (iso: string) => addDays(iso, -((asDate(iso).getDay() + 6) % 7));
 
@@ -139,7 +141,7 @@ export function MyClassesView() {
   const holidays = new Map((w?.holidays ?? []).map((h) => [h.date, h.name]));
   // the weekend of a holiday week is no news
   const days = w ? byDay(w.classes, isThisWeek ? w.today : null, [...holidays.keys()].filter((d) => (asDate(d).getDay() + 6) % 7 < 5)) : [];
-  const emptyText = w?.outside ? t(w.outside.state === "ended" ? "closedDays.termEnded" : "closedDays.termNotStarted", { term: w.outside.term, date: longFmt.format(asDate(w.outside.date)) }) : t("myClasses.empty");
+  const emptyText = w?.outside ? t(OUTSIDE[w.outside.state], { term: w.outside.term, date: longFmt.format(asDate(w.outside.date)) }) : t("myClasses.empty");
   const todayNoClasses = t("myClasses.todayNoClasses");
   const weekNav = w ? (
     <>

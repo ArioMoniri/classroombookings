@@ -151,6 +151,31 @@ async def test_aca_002_derslerim_knows_where_the_term_ends(env):  # noqa: F811
     assert last["outside"] is None and last["week_start"] <= past["outside"]["date"] <= last["week_end"]
 
 
+async def test_r18_aca_005_a_week_of_a_term_without_a_timetable_names_that_term(env):  # noqa: F811
+    """The published term is over, the next one exists: its weeks name it instead of the old one, and Next goes there."""
+    _, h = await _teacher(env)
+    before = await _week(env, h, date(2026, 2, 16))
+    async with dbmod.get_session_factory()() as s:
+        old = await s.get(Term, env.term_id)
+        assert old is not None
+        s.add(Term(code="2027-GUZ", name="Güz 2026-27", start_date=date(2026, 9, 21), end_date=date(2026, 12, 27)))
+        # an exam period is no term classes are published for
+        s.add(
+            Term(code="2027-FIN", name="Final", kind="FINAL", start_date=date(2027, 1, 4), end_date=date(2027, 1, 15))
+        )
+        old_name = old.name
+        await s.commit()
+    inside = await _week(env, h, date(2026, 10, 14))
+    assert inside["outside"] == {"state": "unpublished", "term": "Güz 2026-27", "date": "2026-09-21"}
+    assert inside["max_week"] == "2026-12-21" and inside["min_week"] == before["min_week"]
+    # between the two terms the old one is over
+    summer = await _week(env, h, date(2026, 8, 12))
+    assert summer["outside"]["state"] == "ended" and summer["outside"]["term"] == old_name
+    # a week of the published term stays as it was, although another term lies ahead
+    assert (await _week(env, h, date(2026, 2, 16)))["outside"] is None
+    assert (await _week(env, h, date(2027, 1, 6)))["outside"]["state"] == "ended"
+
+
 # --------------------------------------------------------------------------------------------------- ADM-001
 
 

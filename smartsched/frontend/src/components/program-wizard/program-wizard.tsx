@@ -380,7 +380,7 @@ function WizardBody({ initial }: { initial: DraftOut }) {
   const idx = STEPS.indexOf(step);
 
   return (
-    <div className="flex flex-col gap-4" data-testid="program-wizard" data-draft-id={draft.id}>
+    <div className="flex flex-col gap-4 max-lg:min-h-[calc(100dvh-4.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]" data-testid="program-wizard" data-draft-id={draft.id}>
       <PageHeader title={p.program.name || t("programWizard.title")} subtitle={t("programWizard.draftLine", { term: termCode })} />
       {/* phones and tablets: the compact stepper (R9); the step list opens as a bottom sheet */}
       <div className="flex flex-col gap-2 lg:hidden" data-testid="wizard-stepper">
@@ -400,7 +400,7 @@ function WizardBody({ initial }: { initial: DraftOut }) {
           <nav aria-label={t("programWizard.rail.label")}><StepList p={p} v={v} step={step} go={go} /></nav>
         </SheetContent>
       </Sheet>
-      <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)_18rem]">
+      <div className="grid gap-6 max-lg:flex-1 lg:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)_18rem]">
         <nav aria-label={t("programWizard.rail.label")} className="hidden flex-col gap-3 lg:sticky lg:top-4 lg:flex lg:self-start" data-testid="wizard-rail">
           <StepList p={p} v={v} step={step} go={go} />
           <div className="border-t border-hairline pt-2">
@@ -409,7 +409,7 @@ function WizardBody({ initial }: { initial: DraftOut }) {
           </div>
         </nav>
         {/* R2-M-20 / T-R2-22: the shell renders the page's one <main>; the step body is a labelled section */}
-        <section className="flex min-w-0 flex-col gap-4 max-lg:pb-24" aria-labelledby="wizard-step-title" data-testid="wizard-step">
+        <section className="flex min-w-0 flex-col gap-4" aria-labelledby="wizard-step-title" data-testid="wizard-step">
           <details className="rounded-xl border border-hairline px-3 py-2 xl:hidden" data-testid="preview-disclosure">
             <summary className="min-h-11 cursor-pointer content-center type-callout font-semibold md:min-h-8">{t("programWizard.preview.label")}</summary>
             <Preview p={p} v={v} termCode={termCode} />
@@ -439,8 +439,9 @@ function WizardBody({ initial }: { initial: DraftOut }) {
           <motion.div key={step} initial={reduce ? { opacity: 0 } : { opacity: 0, x: 8 * dir }} animate={{ opacity: 1, x: 0 }} transition={reduce ? tween.reduced : springs.smooth}>
             {body}
           </motion.div>
-          {/* footer: inline on desktop; a floating capsule at the bottom edge on phones, where the tab bar is not drawn (M-05, M-06) */}
-          <div className="flex justify-between gap-2 border-t border-hairline pt-3 max-lg:sticky max-lg:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] max-lg:z-20 max-lg:rounded-full max-lg:border-0 max-lg:glass-chrome max-lg:[--mat-chrome-filter:none] max-lg:[--mat-chrome:var(--mat-chrome-solid)] max-lg:p-1.5" data-testid="wizard-footer">
+          {/* footer: inline on desktop; a floating capsule at the bottom edge on phones, where the tab bar is not drawn (M-05, M-06),
+              also on a short step: the page is as tall as the screen under the top bar (R18 ADM-007) */}
+          <div className="flex justify-between gap-2 border-t border-hairline pt-3 max-lg:sticky max-lg:mt-auto max-lg:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] max-lg:z-20 max-lg:rounded-full max-lg:border-0 max-lg:glass-chrome max-lg:[--mat-chrome-filter:none] max-lg:[--mat-chrome:var(--mat-chrome-solid)] max-lg:p-1.5" data-testid="wizard-footer">
             <Button variant="ghost" onClick={back} disabled={step === "program"} data-testid="wizard-back"><ChevronLeft aria-hidden />{t("common.back")}</Button>
             {step !== "generate" ? <Button onClick={() => void next()} data-testid="wizard-next">{t("common.next")}<ChevronRight aria-hidden /></Button> : null}
           </div>

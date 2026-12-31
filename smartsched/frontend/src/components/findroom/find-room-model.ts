@@ -195,6 +195,35 @@ export function buildQuery(f: FindForm, termId?: number, kinds: Readonly<Record<
   return { query: q };
 }
 
+/** what the address leaves out: the same in every search, or decided again by the date */
+const NOT_IN_ADDRESS = new Set(["term_id", "limit"]);
+/** never read as a number or a list */
+const PLAIN = new Set(["date", "date_from", "date_to", "text", "purpose"]);
+
+/** R18 NAI-002: a search as address parameters, so Back and a reload bring it back (`/find-room?date=…&start=…`). */
+export function searchToParams(query: FindQuery): string {
+  const p = new URLSearchParams();
+  const shown = { ...query, include_busy: query.include_busy || undefined, flex: query.flex?.other_days ? query.flex : undefined };
+  for (const [k, v] of Object.entries(shown)) if (v !== undefined && v !== null && !NOT_IN_ADDRESS.has(k)) p.set(k, typeof v === "string" ? v : JSON.stringify(v));
+  return p.toString();
+}
+
+/** The search in the address, or `null`: a link that only fills in the form (a date, a head count) has no `start`. */
+export function searchFromParams(params: Pick<URLSearchParams, "get"> & Iterable<[string, string]>): Record<string, unknown> | null {
+  if (!params.get("start")) return null;
+  const body: Record<string, unknown> = {};
+  for (const [k, v] of params) {
+    body[k] = v;
+    if (PLAIN.has(k)) continue;
+    try {
+      body[k] = JSON.parse(v) as unknown;
+    } catch {
+      /* a clock time: "10:10" */
+    }
+  }
+  return body;
+}
+
 /** A recent search body (GET /rooms/find/recent) back into the form, so one click re-runs it. */
 export function formFromRecent(body: Record<string, unknown>, base: FindForm): FindForm {
   const f: FindForm = { ...base, features: {}, buildings: [], text: "", headcount: "" };

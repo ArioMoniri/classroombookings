@@ -86,6 +86,80 @@ async function uploadFile() {
   return screen.findByTestId("import-preview");
 }
 
+describe("R18 ADM-005: a reload keeps the import", () => {
+  const RUNNING = { ...PREVIEW, status: "RUNNING", summary: { dry_run: true, applied_job_id: null } };
+  const reload = (job: number) => {
+    nav.search = `kind=exam-list&term=3&job=${job}`;
+    wrap();
+  };
+
+  it("the job is in the address as soon as the server has it, and goes with Vazgeç", async () => {
+    let during = "";
+    up.fn.mockImplementation(async (...a: unknown[]) => {
+      (a[3] as { onJob: (j: unknown) => void }).onJob(adaptJob(RUNNING));
+      during = nav.search;
+      return adaptJob(PREVIEW);
+    });
+    const card = await uploadFile();
+    expect(during).toBe("kind=exam-list&job=41&term=3");
+    fireEvent.click(within(card).getByRole("button", { name: "Vazgeç" }));
+    expect(nav.search).toBe("kind=exam-list&term=3");
+  });
+
+  it("an answer that comes after the person left the page does not bring them back", async () => {
+    let answer: (j: unknown) => void = () => undefined;
+    up.fn.mockImplementation((...a: unknown[]) => {
+      answer = (a[3] as { onJob: (j: unknown) => void }).onJob;
+      return new Promise(() => undefined);
+    });
+    const { unmount } = wrap();
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "final.xlsx")] } });
+    fireEvent.click(screen.getByTestId("import-start"));
+    await waitFor(() => expect(up.fn).toHaveBeenCalled());
+    unmount();
+    answer(adaptJob(RUNNING));
+    expect(nav.search).toBe("kind=exam-list");
+  });
+
+  it("a finished preview is shown again, without a second upload", async () => {
+    routes["GET /api/v1/imports/41"] = () => res(200, PREVIEW);
+    reload(41);
+    expect(await screen.findByTestId("import-preview")).toHaveTextContent("final.xlsx");
+    expect(up.fn).not.toHaveBeenCalled();
+  });
+
+  it("a running one says that the file is being read, then shows the preview", async () => {
+    let n = 0;
+    routes["GET /api/v1/imports/41"] = () => res(200, n++ ? PREVIEW : RUNNING);
+    reload(41);
+    await waitFor(() => expect(screen.getByTestId("import-start")).toHaveTextContent("Dosya okunuyor"));
+    expect(await screen.findByTestId("import-preview")).toBeInTheDocument();
+  });
+
+  it("an applied preview shows the report of its import", async () => {
+    routes["GET /api/v1/imports/41"] = () => res(200, { ...PREVIEW, summary: { ...PREVIEW.summary, applied_job_id: 42 } });
+    routes["GET /api/v1/imports/42"] = () => res(200, APPLIED);
+    reload(41);
+    expect(await screen.findByTestId("import-report")).toHaveTextContent("final.xlsx");
+    expect(nav.search).toContain("job=42");
+  });
+
+  it("an unknown job says so and leaves the upload form usable", async () => {
+    routes["GET /api/v1/imports/99"] = () => res(404, { detail: "import job not found" });
+    reload(99);
+    expect(await screen.findByText("Bu içe aktarma bulunamadı. Dosyayı yeniden seçin.")).toBeInTheDocument();
+    expect(nav.search).not.toContain("job");
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "final.xlsx")] } });
+    await waitFor(() => expect(screen.getByTestId("import-start")).toBeEnabled());
+  });
+
+  it("an undone import says why there is nothing to go on with", async () => {
+    routes["GET /api/v1/imports/42"] = () => res(200, { ...APPLIED, summary: { ...APPLIED.summary, undone_at: "2026-10-18T10:00:00" } });
+    reload(42);
+    expect(await screen.findByText(/final\.xlsx içe aktarması geri alındı/)).toBeInTheDocument();
+  });
+});
+
 describe("preview first (RF-06)", () => {
   it("E2EA2-F03 (FIX-K): Vazgeç returns focus to the file drop zone, not <body>", async () => {
     const card = await uploadFile();

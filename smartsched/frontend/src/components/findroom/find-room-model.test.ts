@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Grid } from "@/lib/api/crbs";
 import { DEFAULT_SLOT_DISPLAY } from "@/components/bookings/slot-display";
-import { altWhyQuery, asRequestable, buildingLabel, buildQuery, calendarRefusal, compactWeeks, emptyForm, formFromRecent, isFeatureMiss, isoDate, largestTooSmall, normaliseClock, ownRequestFor, parseWeeks, periodOptions, recentParts, reserveSpan, roomHref, slotsFor, spanRefusal, whyQuery, wholeSpan } from "./find-room-model";
+import { altWhyQuery, asRequestable, buildingLabel, buildQuery, calendarRefusal, compactWeeks, emptyForm, formFromRecent, isFeatureMiss, isoDate, largestTooSmall, normaliseClock, ownRequestFor, parseWeeks, periodOptions, recentParts, reserveSpan, roomHref, searchFromParams, searchToParams, slotsFor, spanRefusal, whyQuery, wholeSpan, type FindForm } from "./find-room-model";
 
 describe("T-R1-14 find-room results", () => {
   it("folds the near misses that lack the asked feature (find_room.py's 'free; missing:' reason)", () => {
@@ -190,5 +190,26 @@ describe("ENH R2 #49: a recent-search chip names the feature, building and text 
   it("nothing extra without filters; the old shape stays", () => {
     const p = recentParts({ date: "2027-02-04", start: "10:10", end: "12:30" });
     expect(p).toEqual({ date: "2027-02-04", time: "10:10–12:30" });
+  });
+});
+
+describe("R18 NAI-002 the search in the address", () => {
+  const base = emptyForm("2027-02-08");
+  const back = (form: FindForm) => {
+    const built = buildQuery(form, 2, { "1": "BOOLEAN", "2": "SELECT", "3": "INTEGER" });
+    if ("error" in built) throw new Error(built.error);
+    return formFromRecent(searchFromParams(new URLSearchParams(searchToParams(built.query)))!, base);
+  };
+  it.each<[string, Partial<FindForm>]>([
+    ["a date and clock times", { headcount: "42", text: "606", start: "10:10", end: "12:30" }],
+    ["periods, an exam, buildings and the switches", { time: "periods", startPeriod: 7, endPeriod: 8, purpose: "exam", buildings: ["A", "C"], showBusy: true, otherDays: true }],
+    ["a weekday in some weeks", { when: "weekday", weekday: 3, weeks: "3-5, 7" }],
+    ["a range and a sliding time", { when: "range", dateFrom: "2027-02-08", dateTo: "2027-02-19", weekdays: [1, 3], time: "duration", durationPeriods: 3, windowStart: "09:00", windowEnd: "16:00" }],
+    ["features", { features: { "1": true, "2": [4, 5], "3": 20 } }],
+  ])("%s come back as they were", (_, change) => {
+    expect(back({ ...base, ...change })).toEqual({ ...base, ...change });
+  });
+  it("a link that only fills in the form is no search", () => {
+    expect(searchFromParams(new URLSearchParams("date=2027-02-08&headcount=40"))).toBeNull();
   });
 });
