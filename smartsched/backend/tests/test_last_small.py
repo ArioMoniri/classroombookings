@@ -101,6 +101,60 @@ async def test_442_a_board_cell_without_a_request_says_nothing(client):
 
 
 # --------------------------------------------------------------------------------------------------
+# #445: the welcome of a role with few rights
+# --------------------------------------------------------------------------------------------------
+
+TWO_RIGHTS = {"setup.departments", "audit.view", "room.view", "book_single.create"}
+
+
+def test_445_two_setup_rights_are_no_administrator() -> None:
+    from app.services import welcome as wsvc
+    from app.services.bookings_perms import ROLE_DEFAULTS
+
+    assert wsvc.audiences_for(TWO_RIGHTS, instructor_linked=False) == ["staff"]
+    assert wsvc.audiences_for(TWO_RIGHTS, instructor_linked=True) == ["academician"]
+    assert wsvc.audiences_for({"setup.departments", "audit.view"}, instructor_linked=False) == []
+    # the person who sets the institution up keeps the administrator's welcome, with every card
+    admin = ROLE_DEFAULTS["ADMIN"]["permissions"]
+    auds = wsvc.audiences_for(admin, instructor_linked=False)
+    assert auds[0] == "admin"
+    assert wsvc._cards(["admin"], delta=False, perms=admin) == wsvc._cards(["admin"], delta=False)
+    assert wsvc._steps(["admin"], admin) == wsvc._steps(["admin"])
+
+
+def test_445_no_card_step_or_item_leads_to_a_closed_page() -> None:
+    from itertools import combinations
+
+    from app.ai.helper.index import get_index, visible
+    from app.services import welcome as wsvc
+    from app.services.bookings_perms import ROLE_DEFAULTS
+
+    pages = {e.route: e for e in reversed(get_index().entries) if e.kind == "page"}
+    hrefs = {h for cards in wsvc.CARDS.values() for _, h in cards} | set(wsvc.ITEM_HREF.values())
+    hrefs |= {s.page for steps in wsvc.TOURS.values() for s in steps if s.page}
+    # the guide's list of who may open a page is the menu's list
+    for path in {h.split("#")[0] for h in hrefs}:
+        assert wsvc.PAGE_PERMS.get(path, frozenset()) == frozenset(pages[path].permission), path
+
+    rights = ("setup.users", "setup.rooms", "setup.sessions", "setup.settings", "planning.admin", "planning.view")
+    rights += ("planning.edit", "approvals.decide", "book_recur.set_user", "book_single.request", "book_single.create")
+    held_sets = [set(c) for n in range(1, 5) for c in combinations(rights, n)]
+    held_sets += [set(r["permissions"]) for r in ROLE_DEFAULTS.values()]
+    for held in held_sets:
+        for linked in (False, True):
+            auds = wsvc.audiences_for(held, instructor_linked=linked)
+            for delta in (False, True):
+                cards = wsvc._cards(auds, delta=delta, perms=held)
+                assert bool(cards) == bool(auds), held  # an audience always has something to show
+                for c in cards:
+                    assert visible(pages[c["href"].split("#")[0]].model_copy(update={"hide_with": None}), held)
+            assert all(wsvc.may_open(wsvc.ITEM_HREF[k], held) for k, _ in wsvc._item_keys(auds, held))
+            shown = {s["anchor"] for s in wsvc._steps(auds, held)}
+            closed = {s.anchor for a in auds for s in wsvc.TOURS[a] if s.page and not wsvc.may_open(s.page, held)}
+            assert not shown & closed, held
+
+
+# --------------------------------------------------------------------------------------------------
 # #443: a booking in the way is a reservation; a published run is no draft
 # --------------------------------------------------------------------------------------------------
 
