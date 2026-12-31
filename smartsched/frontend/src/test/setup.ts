@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, configure } from "@testing-library/react";
-import { afterAll, afterEach } from "vitest";
+import { cleanup, configure, waitFor } from "@testing-library/react";
+import { afterAll, afterEach, vi } from "vitest";
 
 // waitFor / findBy give up after 1 s by default, which a busy machine exceeds while the page is still working.
 // A passing assertion still returns at once; only a real failure waits longer.
@@ -8,6 +8,34 @@ configure({ asyncUtilTimeout: 3_000 });
 
 afterEach(() => {
   cleanup();
+});
+
+// A menu or a dialog is in the page a few milliseconds before it takes clicks (Radix gives it `pointer-events` one
+// render later). On a busy machine a test clicked in between and failed (pod run #288). A click waits for that moment,
+// as a person's does; on something that never takes clicks it still throws user-event's own error.
+vi.mock("@testing-library/user-event", async (original) => {
+  const real = await original<typeof import("@testing-library/user-event")>();
+  const takesClicks = (el: Element) => {
+    for (let at: Element | null = el; at; at = at.parentElement) {
+      const v = getComputedStyle(at).pointerEvents;
+      if (v && v !== "inherit" && v !== "unset") return v !== "none";
+    }
+    return true;
+  };
+  const setup: typeof real.userEvent.setup = (...options) => {
+    const user = real.userEvent.setup(...options);
+    const click: typeof user.click = async (el) => {
+      if (!takesClicks(el) && options[0]?.pointerEventsCheck !== 0) {
+        await waitFor(() => {
+          if (!takesClicks(el)) throw new Error("not clickable yet");
+        }).catch(() => undefined);
+      }
+      return user.click(el);
+    };
+    return { ...user, click };
+  };
+  const userEvent = { ...real.userEvent, setup };
+  return { ...real, userEvent, default: userEvent };
 });
 
 // A timer that outlives its test file fires after jsdom is gone ("window is not defined") and fails the whole run,
