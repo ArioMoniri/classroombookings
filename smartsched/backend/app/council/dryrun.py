@@ -21,7 +21,8 @@ same counts (``result.changes``), so a dry-run and the commit that follows can b
 
 ``result`` keeps the commit's term, files and counts, and ``baseline_run`` (app/council/baseline.py): the run the
 schedule maps would go to (``run_id``; ``null`` with ``run_created`` when a new baseline run would be made), its
-create / update / unchanged / linked counts, or ``skipped`` with ``baseline.mode = skip``; and ``calendar``: the
+create / update / unchanged / linked counts, or ``skipped`` with ``baseline.mode = skip``; ``term_changes``: what the
+files change on an existing term itself (its length, dates it did not have); and ``calendar``: the
 holidays the commit would add, those already there, those it would leave out and why, and the rows it only counts
 (:mod:`app.council.holidays`).
 """
@@ -258,6 +259,7 @@ async def dry_run(session_factory: Any, job_id: int, **kwargs: Any) -> dict[str,
     keep = (
         "term_code",
         "term_created",
+        "term_changes",
         "files",
         "fast_path",
         "general",

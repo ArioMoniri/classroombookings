@@ -48,7 +48,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import safe_files
-from app.council import airows, critic, fastpath, formats, holidays, storage
+from app.council import airows, critic, fastpath, formats, holidays, storage, term_dates
 from app.council import text as tx
 from app.council.baseline import as_baseline_run, target_run
 from app.council.dryrun import ChangeRecorder, summarize
@@ -62,6 +62,7 @@ from app.importers.identity import meeting_identity, meeting_snapshot_fp, occurr
 from app.importers.normalize import PERIODS, non_person_reason, parse_section_label, parse_weeks
 from app.importers.planning_list import _META, _merge, _program_key, keep_imported_values
 from app.importers.report import ImportReport
+from app.importers.weekly_grid import ParsedGrid
 from app.models import (
     Block,
     Building,
@@ -852,9 +853,11 @@ async def _import_fast(
     week_count: int,
     on_conflict: str,
     joins: dict[str, int],
+    board: ParsedGrid | None = None,
 ) -> ImportReport:
     """One fast-path file through its university importer. A csv / tsv / ods / xls / json / xml export of a
-    known shape is read from its workbook transcoding (:func:`app.council.formats.workbook_for`)."""
+    known shape is read from its workbook transcoding (:func:`app.council.formats.workbook_for`). ``board``: a weekly
+    grid that was already parsed."""
     if shape == "room-master":
         from app.importers.room_master import import_room_master
 
@@ -864,7 +867,7 @@ async def _import_fast(
     if shape == "weekly-grid":
         from app.importers.weekly_grid import import_weekly_grid
 
-        return await import_weekly_grid(session, path, term_code, year=year, filename=name)
+        return await import_weekly_grid(session, path, term_code, year=year, filename=name, parsed=board)
     if shape == "planning-list":
         from app.importers.planning_list import import_planning_list
 
@@ -874,6 +877,51 @@ async def _import_fast(
     from app.importers.exam_list import import_exam_list
 
     return await import_exam_list(session, path, term_code, filename=name, on_conflict=on_conflict)
+
+
+def _term_values(term: Term) -> dict[str, Any]:
+    return {k: plain(getattr(term, k)) for k in ("name", "week_count", "start_date", "end_date")}
+
+
+def _changes(before: dict[str, Any], after: dict[str, Any]) -> list[dict[str, Any]]:
+    return [{"field": k, "from": v, "to": after[k]} for k, v in before.items() if after[k] != v]
+
+
+async def _dated_boards(
+    session: AsyncSession, job: CouncilJob, term: Term, year: int, files: list[int]
+) -> dict[int, ParsedGrid]:
+    """The weekly boards among ``files``, parsed as the importer will write them into ``term`` (which has dates to
+    compare them with; else empty and the importer parses them itself)."""
+    from app.importers.weekly_grid import parse_weekly_grid
+
+    if not files or await term_dates.term_span(session, term) is None:
+        return {}
+    kind = "EXAM" if term.kind in {"FINAL", "BUT"} else "LECTURE"
+    out: dict[int, ParsedGrid] = {}
+    for f in job.files:
+        if f["index"] in files:
+            path = await safe_files.run_isolated(formats.workbook_for, storage.file_path(job.id, f), f["filename"])
+            out[f["index"]] = await safe_files.run_isolated(parse_weekly_grid, path, year, default_kind=kind)
+    return out
+
+
+async def _refuse_outside_dates(
+    session: AsyncSession,
+    job: CouncilJob,
+    term: Term,
+    year: int,
+    boards: dict[int, ParsedGrid],
+    group_weeks: list[dict[str, Any]],
+) -> None:
+    """Refuse a commit that would date the existing ``term``'s weeks outside its own dates (#439)."""
+    sheets = [term_dates.FileWeek(s.week_index, s.start_date, s.kind) for b in boards.values() for s in b.sheets]
+    weeks = await term_dates.written_weeks(session, term, sheets, group_weeks)
+    names = [str(f["filename"]) for f in job.files if f["index"] in boards]
+    names += [s.name for b in boards.values() for s in b.sheets] + [str(w.get("label") or "") for w in group_weeks]
+    says_year = bool(job.year_hint) or any(tx.years_in(x) for x in names)
+    why = await term_dates.refusal(session, term, weeks, assumed_year=None if says_year else year)
+    if why is not None:
+        raise CommitError(**why)
 
 
 async def commit(
@@ -892,6 +940,7 @@ async def commit(
     recorder: ChangeRecorder | None = None,
     baseline: dict[str, Any] | None = None,
     add_holidays: bool = False,
+    confirm_outside_dates: bool = False,
 ) -> dict[str, Any]:
     """Write the chosen files into a term (see the module notes). ``on_conflict``: ``keep`` a planner's studio
     edit when the file changed the same field (default) or ``take`` the file's value; both are reported.
@@ -899,7 +948,10 @@ async def commit(
     ``baseline``: where the schedule maps' course entries go: ``{"mode": "auto"}`` (default, the term's one
     baseline run), ``{"mode": "skip"}`` (not written; ``baseline_run.skipped``) or ``{"mode": "run", "run_id": n}``
     (another COURSE run of the term, :func:`app.council.baseline.target_run`). ``add_holidays``: the person who
-    writes may add holidays (the Holidays page's permission); without it the accepted ones are reported, not added."""
+    writes may add holidays (the Holidays page's permission); without it the accepted ones are reported, not added.
+    ``confirm_outside_dates``: a person saw that the files' weeks lie outside the existing term and wants them written
+    (:mod:`app.council.term_dates`); without it such a commit, and its dry run, is refused before anything is
+    written."""
     if on_conflict not in ("keep", "take"):
         raise CommitError("on_conflict must be keep or take")
     base_mode = str((baseline or {}).get("mode") or "auto")
@@ -970,6 +1022,15 @@ async def commit(
         term_created = False
     else:
         term, term_created = await _term(session, {**g, **(term_spec or {})}, match=not (term_spec or {}).get("code"))
+    year = int(g.get("year") or job.year_hint or utcnow().year)
+    routes = {f["index"]: f.get("route") or "" for f in job.files}
+    entries = {f["index"]: f for f in job.files}
+    boards: dict[int, ParsedGrid] = {}
+    if not term_created:
+        boards = await _dated_boards(session, job, term, year, [i for i in chosen if routes[i] == "fast:weekly-grid"])
+        if not confirm_outside_dates:
+            await _refuse_outside_dates(session, job, term, year, boards, g.get("weeks") or [])
+    before = _term_values(term)
     periods = plan.get("period_grid", {}).get("periods") or []
     if term.periods_json:
         periods = [
@@ -987,7 +1048,6 @@ async def commit(
     await session.commit()
     term_code, tid = term.code, term.id
 
-    year = int(g.get("year") or job.year_hint or utcnow().year)
     # one term, one length (T-R2-19, R3-S-04): the importers read "Tüm dönem" as the TERM's weeks, never as this
     # job's guess. A new term took its length from the request (or the planner group) when _term made it; an existing
     # term keeps its own, whatever a later file guesses (the workbook + English CSV group guessed 16 weeks, the cp1254
@@ -995,12 +1055,10 @@ async def commit(
     week_count = int(term.week_count or 14)
     reports: list[dict[str, Any]] = []
     records = await storage.records_by_file(session, job)
-    routes = {f["index"]: f.get("route") or "" for f in job.files}
     fast = sorted(
         (i for i in chosen if routes[i].startswith("fast:") and routes[i][5:] in fastpath.IMPORTER_SHAPES),
         key=lambda i: fastpath.COMMIT_ORDER.get(routes[i][5:], 9),
     )
-    entries = {f["index"]: f for f in job.files}
     dataset_art = await storage.latest(session, job.id, "dataset")
     dataset = dataset_art.payload if dataset_art is not None else {}
     # near-duplicate rooms and people the reviewer said are one: both the importers and the writer below use them
@@ -1025,6 +1083,7 @@ async def commit(
                 week_count=week_count,
                 on_conflict=on_conflict,
                 joins=joins,
+                board=boards.pop(i, None),
             )
         d = rep.to_dict()
         reports.append(
@@ -1200,6 +1259,8 @@ async def commit(
         "term_id": tid,
         "term_code": term_code,
         "term_created": term_created,
+        # what the files changed on the existing term itself (a board one week longer): the screens name it (#439)
+        "term_changes": [] if term_created else _changes(before, _term_values(term)),
         "files": chosen,
         "fast_path": reports,
         "general": dict(writer.counts),

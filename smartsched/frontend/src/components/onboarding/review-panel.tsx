@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { HolidayItem, isReviewKind, REVIEW_KINDS, type DecisionIn, type ReviewItem, type ReviewKind, type ReviewOut } from "@/lib/api/council";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { cn } from "@/lib/utils";
 import { VIRTUAL_MIN, VirtualRuleList } from "@/components/studio/virtual-rule-list";
 import { useOnboardingCopy } from "./copy";
 
@@ -266,22 +267,27 @@ export function ReviewPanel({ review, busy, onDecide }: { review: ReviewOut; bus
   );
 }
 
-export function PlanTermFields({ value, onChange }: { value: { code: string; name: string; weekCount: number }; onChange: (v: { code: string; name: string; weekCount: number }) => void }) {
+export type TermFields = { code: string; name: string; weekCount: number };
+
+/** The term's fields. `existing`: the code is a term's own, whose name and length are shown and not edited here (#439:
+ * the fields kept another term's name while the files went into this one). `onChange` gives only the field typed in. */
+export function PlanTermFields({ value, existing, onChange }: { value: TermFields; existing: boolean; onChange: (v: Partial<TermFields>) => void }) {
   const { t } = useI18n();
   return (
     <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))]">
       <label className="grid gap-1 type-footnote font-medium text-label-2">
         {t("onboarding.termCode")}
         {/* FLT R4 #98 (M-02): 44 px on touch like the page's other controls; the 16 px text comes from Input */}
-        <Input className="pointer-coarse:h-11" value={value.code} onChange={(e) => onChange({ ...value, code: e.target.value })} data-testid="term-code" />
+        <Input className="pointer-coarse:h-11" value={value.code} onChange={(e) => onChange({ code: e.target.value })} data-testid="term-code" />
+  const own = cn("pointer-coarse:h-11", existing && "bg-fill-3 text-label-2");
       </label>
       <label className="grid gap-1 type-footnote font-medium text-label-2">
         {t("onboarding.termName")}
-        <Input className="pointer-coarse:h-11" value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} data-testid="term-name" />
+        <Input className={own} readOnly={existing} value={value.name} onChange={(e) => onChange({ name: e.target.value })} data-testid="term-name" />
       </label>
       <label className="grid gap-1 type-footnote font-medium text-label-2">
         {t("onboarding.weekCount")}
-        <Input className="pointer-coarse:h-11" type="number" min={1} max={60} value={value.weekCount} onChange={(e) => onChange({ ...value, weekCount: Number(e.target.value) || 1 })} data-testid="term-weeks" />
+        <Input className={own} readOnly={existing} type="number" min={1} max={60} value={value.weekCount} onChange={(e) => onChange({ weekCount: Number(e.target.value) || 1 })} data-testid="term-weeks" />
       </label>
     </div>
   );

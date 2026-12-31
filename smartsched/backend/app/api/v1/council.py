@@ -451,6 +451,7 @@ async def post_commit(job_id: int, body: CommitIn, db: DB, user: Planner, access
         add_holidays=access.can(holidays.PERMISSION),
     )
     try:
+        confirm_outside_dates=body.confirm_outside_dates,
         if body.dry_run:
             return await dry_run(get_session_factory(), job.id, **kwargs)
         code = await _commit_term_code(db, job, body)

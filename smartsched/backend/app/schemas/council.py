@@ -153,6 +153,10 @@ class CommitIn(BaseModel):
         default="keep", description="a planner's studio edit vs a changed file value: keep the edit or take the file"
     )
     baseline: BaselineIn = Field(default_factory=BaselineIn, description="the schedule maps' target run")
+    confirm_outside_dates: bool = Field(
+        default=False,
+        description="write weeks the files date outside the existing term (else 409 weeks_outside_term)",
+    )
 
 
 class RerunIn(BaseModel):

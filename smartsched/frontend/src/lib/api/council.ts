@@ -175,8 +175,27 @@ export const HolidayItem = z.object({
 
 export const CommitOut = z
   .object({
+/** What the files change on an existing term itself: its length, dates it did not have (#439). */
+const TermChanges = z.array(z.object({ field: z.string(), from: z.union([z.string(), z.number(), z.null()]), to: z.union([z.string(), z.number(), z.null()]) }));
+export type TermChange = z.infer<typeof TermChanges>[number];
+
+/** 409 `weeks_outside_term` (app/council/term_dates.py): the files date weeks outside the existing term. */
+export const WeeksOutsideTerm = z.object({
+  code: z.literal("weeks_outside_term"),
+  term_code: z.string(),
+  weeks: z.number(),
+  file_start: z.string(),
+  file_end: z.string(),
+  term_start: z.string(),
+  term_end: z.string(),
+  /** the files name no year: the one that was taken */
+  assumed_year: z.number().nullish(),
+});
+export type WeeksOutsideTerm = z.infer<typeof WeeksOutsideTerm>;
+
     baseline_run: BaselineRunResult.nullish(),
     calendar: CalendarResult.nullish(),
+    term_changes: TermChanges.nullish(),
     term_id: z.number(),
     term_code: z.string(),
     term_created: z.boolean(),
@@ -215,6 +234,8 @@ export interface CommitIn {
   baseline?: BaselineTarget;
 }
 export type BaselineTarget = { mode: "auto" } | { mode: "skip" } | { mode: "run"; run_id: number };
+  /** a person saw that the files' weeks lie outside the existing term and wants them written (else 409 weeks_outside_term) */
+  confirm_outside_dates?: boolean;
 
 /** One cross-file review row (GET /council/jobs/{id}/rows, P19-A2). */
 export const CouncilRow = z
@@ -261,7 +282,7 @@ export const CommitDryRun = z
     conflicts_total: z.number().default(0),
     /** the commit's term, files and the schedule map's baseline run, as the real commit would answer them */
     result: z
-      .object({ term_code: z.string().nullish(), term_created: z.boolean().nullish(), baseline_run: BaselineRunResult.nullish(), calendar: CalendarResult.nullish() })
+      .object({ term_code: z.string().nullish(), term_created: z.boolean().nullish(), term_changes: TermChanges.nullish(), baseline_run: BaselineRunResult.nullish(), calendar: CalendarResult.nullish() })
       .passthrough()
       .default({}),
   })
