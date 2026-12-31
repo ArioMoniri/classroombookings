@@ -161,6 +161,7 @@ test("program wizard: a server draft from scratch, resume, validate, paste, coho
   await expect(paste.getByTestId("paste-preview")).toContainText("MBG 532");
   await expect(paste.getByText("Ders kodu 'mbg532' → MBG 532 olarak düzeltildi.")).toBeVisible();
   await expect(paste.getByTestId("paste-count")).toContainText("3 satır eklenecek");
+  await page.waitForTimeout(500); // "Oku" became "3 satırı ekle" in place: a double press on the first is no press on the second (ui/press-once.ts)
   await edit(page, () => paste.getByTestId("paste-insert").click());
   await expect(page.getByTestId("course-row")).toHaveCount(3);
   // the seminar is 0+0+0: a warning from the server, never a blocker
