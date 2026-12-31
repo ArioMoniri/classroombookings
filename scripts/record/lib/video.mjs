@@ -102,7 +102,10 @@ export function trimAndMap(cfr, tl, out) {
   const select = cuts.length
     ? `,select='not(${cuts.map((c) => `between(t,${sec(c.start)},${sec(c.end)})`).join("+")})',setpts=N/${FPS}/TB`
     : "";
-  ff(["-ss", sec(begin), "-i", cfr, "-t", sec(end - begin), ...codec(`setpts=PTS-STARTPTS${select}`), "-r", String(FPS), out], "trim");
+  // Chrome sends no frames while the page is still, so the take ends at the last change: the last picture is held to `end`
+  const kept = end - begin - cuts.reduce((a, c) => a + (Math.min(c.end, end - begin) - Math.max(0, c.start)), 0);
+  const hold = `,tpad=stop_mode=clone:stop_duration=${sec(kept)}`;
+  ff(["-ss", sec(begin), "-i", cfr, "-t", sec(kept), ...codec(`setpts=PTS-STARTPTS${select}${hold}`), "-r", String(FPS), out], "trim");
   const removedBefore = (t) => {
     let removed = 0;
     for (const c of cuts) {
@@ -123,7 +126,6 @@ export function trimAndMap(cfr, tl, out) {
     targets: s.targets.map((g) => ({ ...g, t: shift(g.t) })),
   }));
   const pointer = tl.pointer.map((p) => ({ ...p, t: shift(p.t) })).filter((p) => p.t >= -2000);
-  const cutMs = cuts.reduce((a, c) => a + (Math.min(c.end, end - begin) - Math.max(0, c.start)), 0);
   return {
     ...tl,
     clock: "video",
@@ -131,6 +133,6 @@ export function trimAndMap(cfr, tl, out) {
     cuts: cuts.map((c) => ({ ...c, removedMs: Math.round(c.end - c.start) })),
     steps,
     pointer,
-    durationMs: Math.round(end - begin - cutMs),
+    durationMs: Math.round(kept),
   };
 }

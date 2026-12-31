@@ -3,7 +3,7 @@
 // free-room finder, undo restores the backend" (smartsched/frontend/e2e/calendar.spec.ts), on the published
 // full-term solver run of the current term. The README GIF is the move itself (the "calendar-move" clip); the MP4
 // has the whole take with the confirm and the undo.
-import { api, termId, tr } from "./_shared.mjs";
+import { api, roomsToShow, termId, tr } from "./_shared.mjs";
 
 const WEEK = 3;
 
@@ -19,10 +19,7 @@ export default {
     const run = runs.find((r) => r.is_active && r.kind === "COURSE") ?? runs.find((r) => r.kind === "COURSE" && r.horizon === "TERM");
     if (!run) throw new Error("no published COURSE run: scripts/record/stack.sh runs");
     const idx = (await api(page, `/runs/${run.id}/calendar-index`)).data;
-    // the busiest room of the run
-    const count = new Map();
-    for (const a of idx.assignments) for (const r of a.rooms ?? []) count.set(r, (count.get(r) ?? 0) + 1);
-    const ranked = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([r]) => r);
+    const ranked = roomsToShow(idx.assignments);
     const dialog = page.getByTestId("move-dialog");
     const insp = page.getByTestId("class-inspector");
     // find a class whose move to a free room the server accepts (some keep real clashes and need "force")

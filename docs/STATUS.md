@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `f55cb94` (committed 2026-12-31 02:33 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `8dac28d` (committed 2026-12-31 09:35 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -151,7 +151,7 @@ Done 84 · Backend only 0 · In progress 0 · Planned 0 (from [`docs/features.ym
 
 <!-- AUTO:parity -->
 
-**CRBS superset gate: PASS**: PASS 179 · GAP 13 · FAIL 0 · MISSING 0 of 192 rows, measured on commit `5d0e6c2` (2026-10-15 22:10 UTC) by `scripts/parity_check.py`. Full table: [`crbs-parity-report.md`](testing/crbs-parity-report.md).
+**CRBS superset gate: PASS**: PASS 133 · DIFF 57 · GAP 2 · FAIL 0 · MISSING 0 of 192 rows, measured on commit `91174802` (2026-12-31 09:31 UTC) by `scripts/parity_check.py`. Full table: [`crbs-parity-report.md`](testing/crbs-parity-report.md).
 
 <!-- /AUTO:parity -->
 

@@ -1,18 +1,10 @@
 // Bookings (the classroombookings side): pick a free period in a room on the day grid, add a note, book
 // it, and find it in My bookings. Booked as the seeded administrator on the next teaching day of the
 // current term (Güz 2026-27). Same selectors as smartsched/frontend/e2e/bookings.spec.ts.
-import { api, tr } from "./_shared.mjs";
+import { api, nextTeachingDay, tr } from "./_shared.mjs";
 
 const ROOM = process.env.REC_BOOK_ROOM ?? "A203";
 const NOTES = "ING 301 make-up lecture";
-
-/** next Monday-Friday after today (Europe/Istanbul), as YYYY-MM-DD */
-function nextTeachingDay() {
-  const d = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Istanbul" }));
-  do d.setDate(d.getDate() + 1);
-  while (d.getDay() === 0 || d.getDay() === 6);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 export default {
   id: "room-booking",
@@ -27,7 +19,7 @@ export default {
     // idempotent: cancel this journey's booking from an earlier take
     const mine = (await api(page, "/bookings/mine")).data ?? [];
     for (const b of mine) if (b.notes === NOTES) await api(page, `/bookings/${b.id}/cancel`, { method: "POST", body: { scope: "one", reason: "recording retake" } });
-    const date = nextTeachingDay();
+    const date = await nextTeachingDay(page);
     await page.goto(`/bookings?date=${date}&group=${room.room_group_id}`);
     await page.getByTestId("booking-grid").waitFor({ timeout: 30_000 });
     const free = page.locator(`button[data-slot-key^="${date}|"][data-slot-key$="|${room.id}"][data-tone="available"]`);
@@ -57,7 +49,7 @@ export default {
       await rec.frame(page.locator(`button[data-slot-key="${this.key}"]`), { dwell: 1300 });
     }, { clip: "room-booking" });
     await rec.step(tr(ctx, "It is listed under My bookings, with a calendar feed and CSV export", "Rezervasyonlarım altında listelenir; takvim aboneliği ve CSV dışa aktarma ile"), async () => {
-      await rec.click(page.getByTestId("nav-my-bookings"));
+      await rec.click(page.getByTestId("nav-child-my-bookings"));
       await page.getByTestId("booking-list").waitFor({ timeout: 20_000 });
       await rec.frame(page.getByTestId("booking-list"), { dwell: 1600 });
     }, { clip: "room-booking", hold: 1200, poster: true });

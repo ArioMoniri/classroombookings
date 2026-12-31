@@ -33,7 +33,7 @@ export default {
       await rec.wait(500);
       const ai = drop.locator('input[type="checkbox"]').first();
       // a styled checkbox: the label takes the click
-      if (await ai.isChecked()) await rec.click(drop.getByText(/Use the AI model|yapay zek/i).first(), { after: 300 });
+      if ((await ai.count()) && (await ai.isEnabled()) && (await ai.isChecked())) await rec.click(drop.getByText(/Use the AI model|yapay zek/i).first(), { after: 300 });
       await rec.frame(drop, { dwell: 700 });
     }, { zoom: false });
     await rec.step(tr(ctx, "It is read and classified, and a term is proposed (waiting skipped)", "Okunur, sınıflanır ve bir dönem önerilir (bekleme atlandı)"), async () => {
@@ -55,6 +55,10 @@ export default {
       const commit = page.getByTestId("onboarding-commit-button");
       await commit.scrollIntoViewIfNeeded();
       await rec.click(commit);
+      const confirm = page.getByTestId("onboarding-commit-confirm");
+      await confirm.waitFor({ timeout: 120_000 });
+      await rec.frame(confirm, { dwell: 1500 });
+      await rec.click(page.getByTestId("onboarding-commit-confirm-button"));
       await rec.cut(() => page.getByTestId("onboarding-result").waitFor({ timeout: 300_000 }));
       await rec.frame(page.getByTestId("onboarding-result"), { dwell: 1600 });
     }, { clip: "onboarding", zoom: false, hold: 900 });

@@ -53,6 +53,11 @@ stack.sh keeps them in $REC_WORKDIR/fixtures, the only workbooks a test stack ac
 audit snapshots, council artifacts) for two consecutive words of a known name, and with --uploads DIR every stored
 .xlsx / .csv upload; it reports `table.column: N cells` / `upload: N files`, never a value.
 
+    python3 scripts/record/kvkk_mask.py DB --plain --names FILE
+
+--plain is the last step before pictures are taken: every person key becomes plain initials ("Ad. K." -> "A. K."), in
+the names and in every text and JSON column. Two people may then look the same; nothing is imported after it.
+
 --check changes nothing and only reports. The last lines count the cells that still hold a whole word equal to
 an original surname: these are ordinary words that happen to be surnames ("Bulut", "Bellek" in course names);
 read the samples before publishing media.
@@ -534,12 +539,56 @@ def _audit_updates(con: sqlite3.Connection, col: str, updates: list[tuple[str, i
         con.executemany("delete from audit_purge_windows where id = ?", [(i,) for i in ids])
 
 
+class Plain(Masker):
+    """Person keys -> plain initials, over the same cells (``Masker.cell``/``value``)."""
+
+    def __init__(self, full_names: list[str]) -> None:
+        keys = {k for k in person_keys(full_names).values() if initials(k) != k}
+        self.rx = re.compile(r"(?<!\w)(?:" + "|".join(sorted(map(re.escape, keys), key=len, reverse=True)) + ")") if keys else None
+        self.hits = Counter()
+
+    def text(self, s: str) -> str:
+        if self.rx is None:
+            return s
+        s, n = self.rx.subn(lambda m: initials(m.group(0)), s)
+        self.hits["names"] += n
+        return s
+
+
+def plain(db: str, names_file: str) -> int:
+    with open(names_file, encoding="utf-8") as fh:
+        reduce = Plain(json.load(fh))
+    con = sqlite3.connect(db, timeout=60)
+    cells = 0
+    for t, c in text_columns(con):
+        # canonical names and aliases are import keys, never shown
+        if t == "catalog_aliases" or (t == "instructors" and c != "full_name"):
+            continue
+        updates = []
+        for rowid, val in con.execute(f'select rowid, "{c}" from "{t}" where "{c}" is not null'):
+            if isinstance(val, str):
+                new = reduce.cell(val)
+                if new != val:
+                    updates.append((new, rowid))
+        cells += len(updates)
+        if updates and t == "audit_events":
+            _audit_updates(con, c, updates)
+        elif updates:
+            con.executemany(f'update "{t}" set "{c}" = ? where rowid = ?', updates)
+    con.commit()
+    con.close()
+    print(f"plain initials in {cells} cells ({reduce.hits['names']} names)")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if not argv:
         print(__doc__)
         return 1
     if "--workbooks" in argv or "--files" in argv:
         return mask_files(argv)
+    if "--plain" in argv:
+        return plain(argv[0], argv[argv.index("--names") + 1])
     if "--verify" in argv:
         names = argv[argv.index("--names") + 1] if "--names" in argv else None
         uploads = argv[argv.index("--uploads") + 1] if "--uploads" in argv else None

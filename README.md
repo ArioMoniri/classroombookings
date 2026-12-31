@@ -23,15 +23,13 @@
 <a href="docs/launch/media/smartsched-launch.mp4">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/launch/media/smartsched-hero-poster.png">
-    <img alt="SmartSched on the desktop: a full-term solver run that keeps every hard rule is published, a room is found and booked, a class is moved in the timetable" src="docs/launch/media/smartsched-hero.webp" width="100%">
+    <img alt="SmartSched on the desktop: a full-term solver run is checked and published, a room is found and booked, a class is moved in the timetable" src="docs/launch/media/smartsched-hero.webp" width="100%">
   </picture>
 </a>
 <sub>▶ <a href="docs/launch/media/smartsched-launch.mp4">Launch video (1080p60, MP4)</a> ·
 <a href="docs/launch/media/smartsched-launch-av1.webm">AV1</a> ·
 <a href="docs/launch/media/smartsched-launch-vertical.mp4">vertical, for phones</a> ·
 <a href="docs/launch/media/smartsched-loop.webp">booking on a phone (loop)</a></sub>
-
-https://github.com/user-attachments/assets/ef9a1d4a-ab84-43d8-abc6-15e5bd7fd8b4
 
 SmartSched reads the Excel workbooks a planning office already keeps, places every class it can with a
 CP-SAT solver, explains the ones it cannot place, and runs the
@@ -66,7 +64,7 @@ Recorded on the real backend with the real 2026 workbooks, rendered offline at 6
   </tr>
 </table>
 
-[More clips](docs/launch/README.md#more-clips) (7 more clips, 11 full takes) are in the launch notes.
+[More clips](docs/launch/README.md#more-clips) (7 more clips, 12 full takes) are in the launch notes.
 
 <!-- /AUTO:recordings -->
 
@@ -80,14 +78,14 @@ Recorded on the real backend with the real 2026 workbooks, rendered offline at 6
 are read as they are. Each import ends with a report of what was read and what was skipped.
 
 **Never relaxes a hard rule quietly.** A room must seat its class; one class per room, one place per instructor
-and cohort; fixed times and labs. A class that cannot be placed is listed with the reason and the fixes that
-would place it.
+and cohort; fixed times and labs. Where the planning list itself fixes a clash, it is kept, named and counted. A
+class that cannot be placed is listed with the reason and the fixes that would place it.
 
 **Booking stays as simple as classroombookings.** Look at the week, click a free period, book. The published
 timetable holds its slots, so a booking never collides with a class.
 
 **Runs on your own server.** One command on a Docker host. AI features are off until an administrator turns
-them on, and everything else works without a key.
+them on; planning, booking and the helper work without a key.
 
   </td>
     <td width="280" valign="top"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/launch/media/smartsched-loop-poster.png"><img alt="Booking on a phone: Quick reserve picks tomorrow, a free period and a room, then Reserve" src="docs/launch/media/smartsched-loop.webp" width="260"></picture></td>
@@ -96,7 +94,7 @@ them on, and everything else works without a key.
 
 <!-- AUTO:parity -->
 
-**CRBS superset gate: PASS**: PASS 179 · GAP 13 · FAIL 0 · MISSING 0 of 192 rows, measured on commit `5d0e6c2` (2026-10-15 22:10 UTC) by `scripts/parity_check.py`. Full table: [`crbs-parity-report.md`](docs/testing/crbs-parity-report.md).
+**CRBS superset gate: PASS**: PASS 133 · DIFF 57 · GAP 2 · FAIL 0 · MISSING 0 of 192 rows, measured on commit `91174802` (2026-12-31 09:31 UTC) by `scripts/parity_check.py`. Full table: [`crbs-parity-report.md`](docs/testing/crbs-parity-report.md).
 
 <!-- /AUTO:parity -->
 
@@ -115,7 +113,7 @@ them on, and everything else works without a key.
   </tr>
   <tr>
     <td valign="top"><b>Notifications</b><br><sub>In-app bell, themed e-mails in Turkish and English with guided SMTP setup, channels through Apprise (Telegram, Teams, Slack and more) and signed webhooks for n8n or Zapier.</sub></td>
-    <td valign="top"><b>AI on request</b><br><sub>Off by default. A sentence or an uploaded file becomes a rule that a person reviews. Admins pick the provider (Anthropic, OpenAI, Azure, Gemini, Bedrock, a local OpenAI-compatible server) and set budgets.</sub></td>
+    <td valign="top"><b>Helper, and AI on request</b><br><sub>The helper finds pages, rooms, courses and people without any key. AI is off by default: a sentence or an uploaded file becomes a rule that a person reviews. Admins pick the provider (Anthropic, OpenAI, Azure, Gemini, Bedrock, a local OpenAI-compatible server) and set budgets.</sub></td>
     <td valign="top"><b>Operations</b><br><sub>One-command Docker deploy, optional HTTPS through Caddy, nightly backups, Prometheus, Loki and Grafana with Turkish dashboards, an operations panel and grouped error tracking.</sub></td>
   </tr>
 </table>
@@ -210,20 +208,21 @@ Detailed diagrams (C4 context and containers, backend components, key flows, dat
 ## Screenshots
 
 <details>
-<summary><b>31 screens by role.</b> Real 2026 data with instructors as initials; light or dark follows your GitHub theme.</summary>
+<summary><b>36 screens by role.</b> Real 2026 data with instructors as initials; light or dark follows your GitHub theme.</summary>
 
 **Staff who book rooms**
 
 <table>
-<tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/bookings-day-dark.webp"><img alt="Booking grid for A Blok on the next teaching day: rooms as rows, periods as columns, timetable classes holding their slots and free cells marked Free" src="docs/images/screens/bookings-day-light.webp" width="320"></picture><br><sub>Booking grid by day</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/bookings-room-dark.webp"><img alt="Booking grid for room A 101 across the week, with its timetable classes and free periods" src="docs/images/screens/bookings-room-light.webp" width="320"></picture><br><sub>Booking grid by room</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/reserve-sheet-dark.webp"><img alt="The booking sheet open on a free period: room, date, period, an optional note and the Reserve button" src="docs/images/screens/reserve-sheet-light.webp" width="320"></picture><br><sub>Reservation panel</sub></td></tr>
-<tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/free-slots-dark.webp"><img alt="Free slots view: the free periods of the day grouped by room, each a button that books it" src="docs/images/screens/free-slots-light.webp" width="320"></picture><br><sub>Free slots list</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/room-details-dark.webp"><img alt="Room details for A 101: seats, building and features, its day, the next free slot and other rooms free at the same time" src="docs/images/screens/room-details-light.webp" width="320"></picture><br><sub>Room details</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/find-room-dark.webp"><img alt="Find a room: date, time, head count and the computer lab feature, with ranked free rooms and their reasons" src="docs/images/screens/find-room-light.webp" width="320"></picture><br><sub>Find a room</sub></td></tr>
-<tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/calendar-sync-dark.webp"><img alt="Sync to calendar, switched on by the administrator: private feed links for my bookings, a room and a department with copy, Google, Outlook and Apple buttons; the link addresses are blurred because they carry a private token" src="docs/images/screens/calendar-sync-light.webp" width="320"></picture><br><sub>Calendar sync</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/my-bookings-dark.webp"><img alt="My bookings: upcoming bookings with totals, CSV export and the calendar feed" src="docs/images/screens/my-bookings-light.webp" width="320"></picture><br><sub>My bookings</sub></td></tr>
+<tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/login-dark.webp"><img alt="Sign-in page: the account's e-mail and password, and the other ways to sign in that the administrator switched on" src="docs/images/screens/login-light.webp" width="320"></picture><br><sub>Sign in</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/bookings-day-dark.webp"><img alt="Booking grid for A Blok on the next teaching day: rooms as rows, periods as columns, timetable classes holding their slots and free cells marked Free" src="docs/images/screens/bookings-day-light.webp" width="320"></picture><br><sub>Booking grid by day</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/bookings-room-dark.webp"><img alt="Booking grid for room A 101 across the week, with its timetable classes and free periods" src="docs/images/screens/bookings-room-light.webp" width="320"></picture><br><sub>Booking grid by room</sub></td></tr>
+<tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/reserve-sheet-dark.webp"><img alt="The booking sheet open on a free period: room, date, period, an optional note and the Reserve button" src="docs/images/screens/reserve-sheet-light.webp" width="320"></picture><br><sub>Reservation panel</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/free-slots-dark.webp"><img alt="Free slots view: the free periods of the day grouped by room, each a button that books it" src="docs/images/screens/free-slots-light.webp" width="320"></picture><br><sub>Free slots list</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/room-details-dark.webp"><img alt="Room details for A 101: seats, building and features, its day, the next free slot and other rooms free at the same time" src="docs/images/screens/room-details-light.webp" width="320"></picture><br><sub>Room details</sub></td></tr>
+<tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/find-room-dark.webp"><img alt="Find a room: date, time, head count and the computer lab feature, with free rooms ranked, each with its reason" src="docs/images/screens/find-room-light.webp" width="320"></picture><br><sub>Find a room</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/calendar-sync-dark.webp"><img alt="Sync to calendar, switched on by the administrator: private feed links for my bookings, a room and a department with copy, Google, Outlook and Apple buttons; the link addresses are blurred because they carry a private token" src="docs/images/screens/calendar-sync-light.webp" width="320"></picture><br><sub>Calendar sync</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/my-bookings-dark.webp"><img alt="My bookings: upcoming bookings with totals, CSV export and the calendar feed" src="docs/images/screens/my-bookings-light.webp" width="320"></picture><br><sub>My bookings</sub></td></tr>
+<tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/notifications-dark.webp"><img alt="The notification list open over the booking grid: a room request was received, then approved" src="docs/images/screens/notifications-light.webp" width="320"></picture><br><sub>Notifications</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/my-requests-dark.webp"><img alt="My requests: each request with its state and the note of the person who decided" src="docs/images/screens/my-requests-light.webp" width="320"></picture><br><sub>My requests</sub></td></tr>
 </table>
 
 **Academic staff**
 
 <table>
-<tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/calendar-week-dark.webp"><img alt="Calendar Week view of the busiest room in week 3 of the published Güz timetable" src="docs/images/screens/calendar-week-light.webp" width="320"></picture><br><sub>A room's week</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/calendar-inspector-dark.webp"><img alt="The class inspector next to the week: when and where, seats, instructor as initials, and why the class is in this room" src="docs/images/screens/calendar-inspector-light.webp" width="320"></picture><br><sub>Class inspector</sub></td></tr>
+<tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/calendar-week-dark.webp"><img alt="Calendar Week view of one room in week 3 of the published Güz timetable" src="docs/images/screens/calendar-week-light.webp" width="320"></picture><br><sub>A room's week</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/calendar-inspector-dark.webp"><img alt="The class inspector next to the week: when and where, seats, instructor as initials, and why the class is in this room" src="docs/images/screens/calendar-inspector-light.webp" width="320"></picture><br><sub>Class inspector</sub></td></tr>
 </table>
 
 **Coordinators and administrators**
@@ -231,11 +230,11 @@ Detailed diagrams (C4 context and containers, backend components, key flows, dat
 <table>
 <tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/dashboard-dark.webp"><img alt="Dashboard for Güz 2026-27: room use this week, classes that still need a room, requests waiting for review, use through the day and by building" src="docs/images/screens/dashboard-light.webp" width="320"></picture><br><sub>Dashboard</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/onboarding-review-dark.webp"><img alt="Onboarding review of the Final 2026 exam planning list: the proposed term and the items that need a decision" src="docs/images/screens/onboarding-review-light.webp" width="320"></picture><br><sub>Onboarding review</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/import-dark.webp"><img alt="Import page: the kinds of workbook it reads, a drop zone and the import history" src="docs/images/screens/import-light.webp" width="320"></picture><br><sub>Imports</sub></td></tr>
 <tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/studio-scope-dark.webp"><img alt="Generator Studio scope step: term, classes or exams, a week, a month or the whole term" src="docs/images/screens/studio-scope-light.webp" width="320"></picture><br><sub>Studio: scope</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/studio-rules-dark.webp"><img alt="Generator Studio rules step: rules as sentences grouped into Must and Try to" src="docs/images/screens/studio-rules-light.webp" width="320"></picture><br><sub>Studio: rules</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/studio-precheck-dark.webp"><img alt="Generator Studio pre-check: problems in the data grouped by kind, each with fixes" src="docs/images/screens/studio-precheck-light.webp" width="320"></picture><br><sub>Studio: pre-check</sub></td></tr>
-<tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/run-report-dark.webp"><img alt="Run report for Güz week 3: classes placed with every hard rule kept, the soft score and what could not be placed" src="docs/images/screens/run-report-light.webp" width="320"></picture><br><sub>Run report</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/run-diagnoses-dark.webp"><img alt="Classes without a room, each with the reason, the rooms that would fit and what holds them, and fixes" src="docs/images/screens/run-diagnoses-light.webp" width="320"></picture><br><sub>Unplaced classes</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/run-data-issues-dark.webp"><img alt="Problems found in the workbooks themselves, grouped, with an Excel export" src="docs/images/screens/run-data-issues-light.webp" width="320"></picture><br><sub>Problems in the data</sub></td></tr>
+<tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/run-report-dark.webp"><img alt="Run report for Güz week 3: classes placed, hard rules held with each exception named, the soft score and what could not be placed" src="docs/images/screens/run-report-light.webp" width="320"></picture><br><sub>Run report</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/run-diagnoses-dark.webp"><img alt="Classes without a room, each with the reason, the rooms that would fit and what holds them, and fixes" src="docs/images/screens/run-diagnoses-light.webp" width="320"></picture><br><sub>Unplaced classes</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/run-data-issues-dark.webp"><img alt="Problems found in the workbooks themselves, grouped, with an Excel export" src="docs/images/screens/run-data-issues-light.webp" width="320"></picture><br><sub>Problems in the data</sub></td></tr>
 <tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/calendar-board-dark.webp"><img alt="Calendar Board view for week 3: rooms as columns, periods as rows, classes as blocks" src="docs/images/screens/calendar-board-light.webp" width="320"></picture><br><sub>Calendar: board</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/calendar-term-dark.webp"><img alt="Calendar Term view of the Bahar 2026 board: room use for each day of the term" src="docs/images/screens/calendar-term-light.webp" width="320"></picture><br><sub>Calendar: term</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/classes-dark.webp"><img alt="All classes of the term grouped by faculty with status, programme, instructor initials, size and room" src="docs/images/screens/classes-light.webp" width="320"></picture><br><sub>All classes</sub></td></tr>
 <tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/classes-inspector-dark.webp"><img alt="All classes with one class open in the inspector" src="docs/images/screens/classes-inspector-light.webp" width="320"></picture><br><sub>All classes: inspector</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/rooms-dark.webp"><img alt="Rooms as cards with seats, exam seats, features and use per weekday" src="docs/images/screens/rooms-light.webp" width="320"></picture><br><sub>Rooms</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/audit-dark.webp"><img alt="Audit log filtered to bookings with one change expanded to its before and after values" src="docs/images/screens/audit-light.webp" width="320"></picture><br><sub>Audit log</sub></td></tr>
 <tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/room-features-dark.webp"><img alt="Setup, Rooms, Features: typed features adopted from the room master's tags, with the values per room" src="docs/images/screens/room-features-light.webp" width="320"></picture><br><sub>Room features</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/admin-users-dark.webp"><img alt="Setup, Users: accounts with role and last sign-in" src="docs/images/screens/admin-users-light.webp" width="320"></picture><br><sub>Users</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/admin-roles-dark.webp"><img alt="Setup, Roles: roles with booking limits and permissions" src="docs/images/screens/admin-roles-light.webp" width="320"></picture><br><sub>Roles</sub></td></tr>
-<tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/settings-ai-dark.webp"><img alt="Settings, AI: the AI intake and vision switches, off by default, with the KVKK notice" src="docs/images/screens/settings-ai-light.webp" width="320"></picture><br><sub>AI policy</sub></td></tr>
+<tr><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/settings-ai-dark.webp"><img alt="AI administration: what is on, the provider and the limits; everything is off until an administrator turns it on" src="docs/images/screens/settings-ai-light.webp" width="320"></picture><br><sub>AI administration</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/approvals-dark.webp"><img alt="An open request for a room: who asks, the room's day around it, the timeline, and Approve, Reject or Another room" src="docs/images/screens/approvals-light.webp" width="320"></picture><br><sub>Approvals</sub></td><td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/approval-rules-dark.webp"><img alt="Approval rules: which rooms need an approver, who that is and when a request expires" src="docs/images/screens/approval-rules-light.webp" width="320"></picture><br><sub>Approval rules</sub></td></tr>
 </table>
 
 **On a phone**
@@ -289,9 +288,9 @@ through [SUPPORT.md](.github/SUPPORT.md). Much of SmartSched is built by Claude 
 
 ## Türkçe
 
-SmartSched, planlama ofisinin hâlihazırda kullandığı Excel dosyalarını olduğu gibi okur, yerleştirebildiği
-her dersi CP-SAT çözücüsüyle derslere ve sınavlara yerleştirir, yerleştiremediklerini nedeni ve çözüm
-önerileriyle listeler ve yayımlanan programın üzerinde classroombookings rezervasyon tablosunu çalıştırır.
+SmartSched, planlama ofisinin hâlihazırda kullandığı Excel dosyalarını olduğu gibi okur. Dersleri ve sınavları
+CP-SAT çözücüsüyle dersliklere yerleştirir, yerleştiremediklerini nedeni ve çözüm önerileriyle listeler.
+Yayımlanan programın üzerinde classroombookings rezervasyon tablosunu çalıştırır.
 Arayüz Türkçe ve İngilizcedir.
 
 - **Kurulum:** Docker yüklü bir sunucuda `cd smartsched/deploy && ./deploy.sh --admin-email siz@uni.edu.tr`.
@@ -309,6 +308,6 @@ To cite SmartSched, use [CITATION.cff](CITATION.cff) or GitHub's "Cite this repo
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `f55cb94` (committed 2026-12-31 02:33 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `8dac28d` (committed 2026-12-31 09:35 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->

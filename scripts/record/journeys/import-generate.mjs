@@ -39,6 +39,11 @@ export default {
         await page.getByTestId("file-input").setInputFiles(`${FIXTURES}/${f.file}`);
         await rec.frame(drop, { dwell: 900 });
         await rec.click(page.getByTestId("import-start"));
+        await rec.cut(() => page.getByTestId("import-preview-summary").waitFor({ timeout: 300_000 }));
+      }, { clip: i === 0 ? "import-workbook" : null });
+      await rec.step(tr(ctx, "Nothing is saved yet: the preview counts what is new", "Henüz hiçbir şey kaydedilmedi: önizleme nelerin yeni olduğunu sayar"), async () => {
+        await rec.frame(page.getByTestId("import-preview"), { dwell: 1500 });
+        await rec.click(page.getByTestId("import-apply"));
         await rec.cut(() => page.getByTestId("import-report").waitFor({ timeout: 300_000 }));
       }, { clip: i === 0 ? "import-workbook" : null });
       await rec.step(tr(ctx, "The import report: rows read, rows skipped and why", "İçe aktarma raporu: okunan, atlanan satırlar ve nedenleri"), async () => {
@@ -46,7 +51,7 @@ export default {
       }, { zoom: false, hold: 600, clip: i === 0 ? "import-workbook" : null });
     }
     await rec.step(tr(ctx, "Generator Studio: plan week 3 of the term", "Oluşturma Stüdyosu: dönemin 3. haftasını planlayın"), async () => {
-      await rec.click(page.getByTestId("nav-generate"));
+      await rec.click(page.getByTestId("nav-hub-generate"));
       await page.getByTestId("scope-step").waitFor({ timeout: 30_000 });
       await rec.click(page.getByTestId("horizon-WEEK"));
       const week = page.getByTestId(`week-${WEEK}`);
@@ -65,7 +70,7 @@ export default {
       await rec.cut(() => page.getByTestId("run-open-report").first().waitFor({ timeout: 300_000 }));
       await rec.frame(page.getByTestId("run-result").first(), { dwell: 1500 });
     }, { clip: "generate-report" });
-    await rec.step(tr(ctx, "The run report: every placed class keeps every hard rule", "Çalıştırma raporu: yerleşen her ders tüm zorunlu kurallara uyar"), async () => {
+    await rec.step(tr(ctx, "The run report: hard rules held, and each exception the planning list asked for is named and counted", "Çalıştırma raporu: katı kurallar korunur, planlama listesinin istediği her istisna adıyla ve sayısıyla yazılır"), async () => {
       await rec.click(page.getByTestId("run-open-report").first());
       await page.getByTestId("run-hero").waitFor({ timeout: 30_000 });
       await rec.frame(page.getByTestId("run-hero"), { dwell: 2000 });

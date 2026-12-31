@@ -8,35 +8,34 @@ and not Remotion, Recordly or a screen recorder: [RESEARCH.md](RESEARCH.md).
 
 <!-- launch:deliverables (rewritten by hand from dist/REPORT.txt and dist/QUALITY.json after each render) -->
 
-Render of 2026-10-18 evening (LV-02: no magenta sync frame at the two off-camera cuts, a 300 ms dissolve across them,
-the end card without the repository address; UI in English, captions English, light theme), 75.0 s, every take
-captured deterministically (§3):
+Render of 2026-12-31 from the simplified UI with the glisse surfaces (UI in English, captions English, light theme),
+77.8 s, every take captured deterministically (§3):
 
 | File (`media/`) | Size | What, measured |
 |---|---|---|
-| [`smartsched-launch.mp4`](media/smartsched-launch.mp4) | 31.21 MB | the hero cut: 1920x1080, 60 fps, H.264 High crf 15 (`-preset slow -tune animation`), yuv420p BT.709, `+faststart`, 3.3 Mbit/s; [poster](media/smartsched-launch-poster.png), [English captions](media/smartsched-launch.en.vtt) (also burned in) |
-| [`smartsched-launch-av1.webm`](media/smartsched-launch-av1.webm) | 18.16 MB | the same cut in AV1: SVT-AV1 preset 5, crf 28, 10-bit, 1.9 Mbit/s |
-| [`smartsched-launch-vertical.mp4`](media/smartsched-launch-vertical.mp4) | 26.35 MB | phones and social: 1080x1920, 60 fps, H.264 High crf 15, 2.8 Mbit/s; [poster](media/smartsched-launch-vertical-poster.png) |
-| [`smartsched-launch-attach.mp4`](media/smartsched-launch-attach.mp4) | 9.52 MB | for GitHub's 10 MB attachment limit (§4): 1920x1080, 30 fps (every other frame of the master, all real), crf 25 |
-| [`smartsched-hero.webp`](media/smartsched-hero.webp) | 2.85 MB | **the README hero**: the desktop product in 22 s (a full-term run held to every hard rule, publish, find a room, reserve, move a class), 1280x720, 30 fps; [poster](media/smartsched-hero-poster.png) |
+| [`smartsched-launch.mp4`](media/smartsched-launch.mp4) | 29.41 MB | the hero cut: 1920x1080, 60 fps, H.264 High crf 15 (`-preset slow -tune animation`), yuv420p BT.709, `+faststart`, 3.0 Mbit/s; [poster](media/smartsched-launch-poster.png), [English captions](media/smartsched-launch.en.vtt) (also burned in) |
+| [`smartsched-launch-av1.webm`](media/smartsched-launch-av1.webm) | 16.69 MB | the same cut in AV1: SVT-AV1 preset 5, crf 28, 10-bit, 1.7 Mbit/s |
+| [`smartsched-launch-vertical.mp4`](media/smartsched-launch-vertical.mp4) | 27.61 MB | phones and social: 1080x1920, 60 fps, H.264 High crf 15, 2.8 Mbit/s; [poster](media/smartsched-launch-vertical-poster.png) |
+| [`smartsched-launch-attach.mp4`](media/smartsched-launch-attach.mp4) | 9.30 MB | for GitHub's 10 MB attachment limit (§4): 1920x1080, 30 fps (every other frame of the master, all real), crf 25 |
+| [`smartsched-hero.webp`](media/smartsched-hero.webp) | 2.74 MB | **the README hero**: the desktop product in 21 s (a full-term run with each exception named, publish, find a room, reserve, move a class), 1280x720, 30 fps; [poster](media/smartsched-hero-poster.png) |
 | [`smartsched-loop.webp`](media/smartsched-loop.webp) | 0.37 MB | the phone booking scene as a loop, 1280x720, 30 fps (linked under the hero); [poster](media/smartsched-loop-poster.png), [AVIF](media/smartsched-loop.avif) 0.17 MB |
 
-Quality gate (`launch.sh check`, `launch/quality.py`), before (the 2026-10-18 morning render, screencast capture)
-and after:
+Quality gate (`launch.sh check`, `launch/quality.py`):
 
-| | Before | After |
+| | 2026-10-18 | 2026-12-31 |
 |---|---|---|
-| Unique frames (mpdecimate), whole video | 2405 of 4738 (50.8 %) | 2319 of 4499 (51.5 %): the rest are still screens and holds, not repeats |
-| Frames identical to the one before **inside visible motion** (the judder signature) | 41 | **0** (master and MP4) |
-| Unique frames inside motion segments | 96.0 % | 96.8 % master, 96.2 % MP4 (the remainder: frames that change below mpdecimate's threshold, e.g. ease-out tails) |
-| freezedetect freezes ≥ 50 ms | 227 | 104, of which 103 are slow motion below freezedetect's noise floor or holds; 1 is the camera at rest for 83 ms between two moves (all real frames) |
-| VMAF v0.6.1 of the MP4 against the lossless master | (no master kept) | **97.26** mean, 94.36 1st percentile; PSNR-Y 50.1 dB |
-| Bitrate | 1.7 Mbit/s (crf 18) | 3.3 Mbit/s (crf 15): most of the picture is still UI, so crf 15 needs fewer bits than the 6-10 Mbit/s budgeted |
+| Unique frames (mpdecimate), whole video | 2319 of 4499 (51.5 %) | 2266 of 4671 (48.5 %): the rest are still screens and holds, not repeats |
+| Frames identical to the one before **inside visible motion** (the judder signature) | 0 | **0** |
+| Unique frames inside motion segments | 96.8 % master, 96.2 % MP4 | 96.5 % master, 95.8 % MP4 |
+| freezedetect freezes ≥ 50 ms | 104 in the MP4, 1 of them a camera rest of 83 ms between two moves | 104 in the MP4, 1 of them a camera rest of 100 ms between two moves (at 29 s). `check` reports this one as a failure; it was looked at and kept |
+| PSNR-Y of the MP4 against the lossless master | 50.1 dB (VMAF 97.26) | 48.4 dB (VMAF not measured: this ffmpeg has no libvmaf) |
+| Bitrate | 3.3 Mbit/s (crf 15) | 3.0 Mbit/s (crf 15) |
 
-The README clips (`docs/images/recordings`, names unchanged) come from the same takes and pipeline: MP4 1600x960 60 fps
+The README clips (`docs/images/recordings`, names unchanged) come from the same pipeline: MP4 1600x960 60 fps
 crf 16 (phone 720x1280), WebP 1280 px 30 fps in `media/clips/`, and a GIF fallback (25 fps) only for the three clips
-the README shows. reserve-panel 6.59 MB, find-room 1.01, audit-undo 2.84, calendar-move 7.51, studio-rule-fix 7.70,
-approval-flow 4.79 (re-rendered 2026-10-18 evening without the sync frame), launch-reserve-phone 0.63. `onboarding` (needs an empty instance) keeps its 2026-10-16 GIF and MP4.
+the README shows. reserve-panel 5.50 MB, find-room 1.11, audit-undo 1.95, calendar-move 7.00, studio-rule-fix 7.69,
+approval-flow 3.81, launch-reserve-phone 0.56. The other takes (`onboarding-intake`, `room-booking`, `admin-user`,
+`run-report-fix`, `login-dashboard` and the Turkish ones) come from `record-all.sh` and `publish.sh`.
 
 ## 2. The story (scripts/record/launch/story.mjs)
 
@@ -44,9 +43,9 @@ approval-flow 4.79 (re-rendered 2026-10-18 evening without the sync frame), laun
 |---|---|---|
 | 0 | Intro: the SmartSched lockup, the `hero-solver` Lottie (vector, drawn at 1056 px), the tagline | Lottie |
 | 1 | "Start from the planning office's own workbooks" (`file-to-rules` Lottie) → the import page: the workbook kinds, then an edited room master whose two changes are listed before anything is saved | `launch-import` |
-| 2 | Solve: a real solver run on Güz 2026-27 (the journey takes the newest finished run with every hard rule held that is not the published one, preferring a full-term run). On 2026-10-18 `stack.sh runs` was given 900 s for the full-term run instead of 240 s (`REC_RUNS="2026-GUZ:WEEK:3:120 2026-GUZ:TERM:-:900"`); it finished in 4 min 51 s with hard score 100, so the take shows **run #8, the whole term: 517/530 placed, hard rules held, 283 accepted exceptions** (the 240 s run of `a39559b` had ended at hard 99, and the take showed the week-3 run #7) | `launch-run` steps 0-1 |
+| 2 | Solve: a real solver run on Güz 2026-27 (the journey takes the newest finished run that broke no hard rule and is not the published one, preferring a full-term run; `REC_RUNS="… 2026-GUZ:TERM:-:600:nopub"` leaves one unpublished). The take shows **run #9, the whole term: 513 of 528 classes placed, hard rules held, 290 accepted exceptions listed by cause** | `launch-run` steps 0-1 |
 | 3 | "Nothing is dropped silently" (`precheck-fix` Lottie) → the run report: each unplaced class, why, and what would fix it | `launch-run` steps 2-3 |
-| 4 | Publish, with the dialog that names the 13 classes left out; run #8 covers fewer weeks than the published week-3 run, so the server asks once more (`scope_reduction`) and the dialog names the week that leaves the published timetable | `launch-run` steps 4-5 |
+| 4 | Publish, with the dialog that names the 15 classes left out and asks to confirm publishing without them | `launch-run` steps 4-5 |
 | 5 | A member of staff books a room on a phone with quick reserve (`/reserve`), touch taps shown as finger dots | `launch-reserve` (390x844, `isMobile`, `hasTouch`) |
 | 6 | The approver opens the request and approves it | `approval-flow` steps 2-4 |
 | 7 | The admin views of wave 3: AI console (providers/models, usage, limits, guardrails) and the operations panel | `launch-admin` |
@@ -125,7 +124,7 @@ The top of the README (the desktop hero since the evening of 2026-10-18; owner: 
 <a href="docs/launch/media/smartsched-loop.webp">booking on a phone (loop)</a></sub>
 ```
 
-**Inline player (owner, by hand).** `docs/launch/media/smartsched-launch-attach.mp4` (9.5 MB, 1920x1080, 30 fps,
+**Inline player (owner, by hand).** `docs/launch/media/smartsched-launch-attach.mp4` (9.3 MB, 1920x1080, 30 fps,
 H.264 crf 25) is the file to drag into GitHub's README editor; it fits the 10 MB attachment limit of a free plan.
 Open README.md on github.com → edit (pencil) → drag the file into the editor where the player should be → keep the
 `https://github.com/user-attachments/assets/…` line GitHub inserts, on its own line → commit. GitHub renders that
@@ -142,11 +141,12 @@ curl -sS -H "Accept: application/vnd.github.html+json" \
 
 <!-- launch:weight (filled from dist/REPORT.txt) -->
 
-| | 2026-10-18 morning | 2026-10-18 evening |
+| | 2026-10-18 | 2026-12-31 |
 |---|---|---|
-| README top | phone loop, WebP 0.50 MB | desktop hero, WebP 2.85 MB (the phone loop is a link) |
-| README clips | 8 inline (GIF + WebP), 11 takes in a table | 3 inline (WebP, GIF fallback), the rest under [More clips](#more-clips) |
-| Launch video | 1080p60, 17.1 MB, 1.7 Mbit/s, screencast capture | 1080p60, 31.2 MB, 3.3 Mbit/s, deterministic capture (+ AV1 18.2 MB, vertical 26.4 MB) |
+| README top | desktop hero, WebP 2.85 MB | desktop hero, WebP 2.74 MB (the phone loop is 0.37 MB) |
+| README clips | 3 inline (WebP, GIF fallback) | 3 inline, the rest under [More clips](#more-clips) |
+| README screens | 31 screens, light and dark | 36 screens, light and dark, 3.6 MB together |
+| Launch video | 1080p60, 31.2 MB (+ AV1 18.2 MB, vertical 26.4 MB) | 1080p60, 29.4 MB (+ AV1 16.7 MB, vertical 27.6 MB) |
 
 `python3 -I scripts/record/check_readme.py` reports the referenced media and fails on orphans (it checks this file
 too since 2026-10-18).
@@ -208,7 +208,7 @@ take. Each clip opens its take.
   </tr>
 </table>
 
-Every full take (11, MP4):
+Every full take (12, MP4):
 
 <table>
   <tr>
@@ -258,7 +258,11 @@ Every full take (11, MP4):
     </td>
     <td width="25%" valign="top">
       <a href="../images/recordings/approval-flow.mp4"><img alt="Still from the recording: A request that needs approval, approved" src="../images/recordings/approval-flow-poster.png" width="100%"></a>
-      <br><sub><a href="../images/recordings/approval-flow.mp4">A request that needs approval, approved</a></sub>
+      <br><sub><a href="../images/recordings/approval-flow.mp4">A request that needs approval, approved</a> · <a href="../images/recordings/approval-flow-tr.mp4">Turkish</a></sub>
+    </td>
+    <td width="25%" valign="top">
+      <a href="../images/recordings/login-dashboard.mp4"><img alt="Still from the recording: Sign in and the dashboard" src="../images/recordings/login-dashboard-poster.png" width="100%"></a>
+      <br><sub><a href="../images/recordings/login-dashboard.mp4">Sign in and the dashboard</a></sub>
     </td>
   </tr>
 </table>

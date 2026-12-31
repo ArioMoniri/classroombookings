@@ -114,7 +114,17 @@
     },
     {
       "id": "approval-flow",
-      "title": "A request that needs approval, approved"
+      "title": "A request that needs approval, approved",
+      "variants": [
+        {
+          "file": "approval-flow-tr.mp4",
+          "label": "Turkish"
+        }
+      ]
+    },
+    {
+      "id": "login-dashboard",
+      "title": "Sign in and the dashboard"
     }
   ]
 }
