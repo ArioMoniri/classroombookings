@@ -190,6 +190,7 @@ export function scrubClient(text: string | undefined | null): string {
     .replace(/eyJ[\w-]{6,}\.[\w-]{6,}\.[\w-]{6,}/g, "[token]")
     .replace(/(bearer|basic)\s+[\w.~+/=-]{8,}/gi, "$1 [token]")
     .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[email]")
+    .replace(/#token=[^\s&"')]*/g, "#token=[token]") // #444: the code of a password reset link
     .replace(/(https?:\/\/[^\s?#"']+|\/[\w./%-]*)\?[^\s"')]*/g, "$1?[query]");
 }
 

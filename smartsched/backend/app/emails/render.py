@@ -330,7 +330,12 @@ def render(
         body = clean(shipped_part("intro") or "").strip("\n")
         status = one_line(shipped_part("status") or "")
     subject = subject[:255]
-    after = clean(shipped_part("after") or "").strip()
+    # #286: without the panel's public address no mail has a button; every one says where the address is set
+    cta_label = one_line(ctx.get("cta_label") or shipped_part("cta") or "")
+    target = one_line(ctx.get("cta_url") or ctx.get("link") or k.path or "")
+    unaddressed = bool(cta_label) and not base_url and target[:1] == "/"
+    no_address = S["layout.no_address"] if unaddressed else ""
+    after = clean((shipped_part("after_no_link") if unaddressed else None) or shipped_part("after") or "").strip()
     note_text = clean(ctx.get("note") or shipped_part("note") or "").strip()
     if composed:
         # a template-mode message queued through the outbox (app.services.mail.send_kind, notify_dispatch) stores
@@ -342,12 +347,8 @@ def render(
     cta_url = safe_url(ctx.get("cta_url") or ctx.get("link") or "", base_url)
     if cta_url is None and not ctx.get("cta_url") and not ctx.get("link") and k.path and base_url:
         cta_url = safe_url(k.path, base_url)
-    cta_label = one_line(ctx.get("cta_label") or shipped_part("cta") or "")
     if not cta_label:
         cta_url = None
-    # #286: without the panel's public address no mail has a button; every one says where the address is set
-    target = one_line(ctx.get("cta_url") or ctx.get("link") or k.path or "")
-    no_address = S["layout.no_address"] if cta_label and not cta_url and not base_url and target[:1] == "/" else ""
     link_url = safe_url(k.link_path, base_url) if k.link_path and base_url else None
     link_label = one_line(shipped_part("link") or "") if link_url else ""
     calendar_url = safe_url(ctx.get("calendar_url") or "", base_url)
