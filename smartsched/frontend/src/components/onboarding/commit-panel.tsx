@@ -10,7 +10,7 @@
  * result is a Turkish summary (no raw keys) whose rule count is every constraint the commit wrote.
  */
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { BusyButton, BusyGlyph } from "@/components/ui/busy-label";
@@ -21,6 +21,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { request } from "@/lib/api/client";
 import { councilApi, type BaselineTarget, type CalendarResult, type CommitDryRun, type CommitIn, type CommitOut, type CouncilJob } from "@/lib/api/council";
 import { problemText } from "@/lib/api/error-text";
+import { seasonOf } from "@/components/import/term-hint";
 import { useI18n } from "@/lib/i18n/provider";
 import { BaselinePreview, BaselineResult, BaselineTargetPicker, hasScheduleMap, targetReady } from "./baseline-summary";
 import { useOnboardingCopy } from "./copy";
@@ -36,13 +37,24 @@ export function CommitPanel({ job, blocking, busy, result, onCommit, decided = "
   const g = groups[group];
   // R3-M-04: the planner's group names a season ("BAHAR"); the term the files belong to may exist already
   // ("2026-BAHAR", an empty term made for them): it is offered first, with its own length, and the commit writes
-  // into it instead of creating a second Bahar term. Typed fields win.
+  // into it instead of creating a second Bahar term. Typed fields win. R20 ADM-008: several terms of that season
+  // ("2026-BAHAR", "2027-BAHAR") are listed and none is taken before a person chose.
   const terms = useQuery({ queryKey: ["onboarding-terms"], queryFn: () => request("/terms", { schema: TermsBrief, silent: true }), staleTime: 60_000 });
-  const matched = g ? matchTerm(terms.data ?? [], g.code, g.year ?? job.year_hint ?? null) : termHint ? matchTerm(terms.data ?? [], termHint, null) : null;
+  const wanted = g?.code ?? termHint ?? "";
+  const matches = matchTerms(terms.data ?? [], wanted, g ? (g.year ?? job.year_hint ?? null) : null);
+  const matched = matches.length === 1 ? matches[0]! : null;
   const [termEdit, setTermEdit] = useState<TermFields | null>(null);
-  const term: TermFields = termEdit ?? (matched ? { code: matched.code, name: matched.name, weekCount: matched.week_count } : { code: g?.code ?? "", name: g?.name ?? "", weekCount: g?.week_count ?? 14 });
-  const setTerm = (v: TermFields) => setTermEdit(v);
-  const existing = (terms.data ?? []).find((x) => x.code.trim().toLocaleUpperCase("tr") === term.code.trim().toLocaleUpperCase("tr"));
+  const planned: TermFields = { code: g?.code ?? "", name: g?.name ?? "", weekCount: g?.week_count ?? 14 };
+  const term: TermFields = termEdit ?? (matched ? { code: matched.code, name: matched.name, weekCount: matched.week_count } : planned);
+  const undecided = matches.length > 1 && !termEdit;
+  const setTerm = (v: TermFields) => {
+    if (v.code !== term.code && baseline.mode === "run") setBaseline({ mode: "auto" }); // a run of another term
+    setTermEdit(v);
+    setDiff(null);
+  };
+  const existing = (terms.data ?? []).find((x) => sameCode(x.code, term.code));
+  // the same code needs no question; anything else that fits is offered, with a new term as the other answer
+  const asks = matches.length > 0 && !sameCode(matches[0]!.code, wanted);
   const [includeRules, setIncludeRules] = useState(true);
   const [onConflict, setOnConflict] = useState<"keep" | "take">("keep");
   const [baseline, setBaseline] = useState<BaselineTarget>({ mode: "auto" });
@@ -98,7 +110,7 @@ export function CommitPanel({ job, blocking, busy, result, onCommit, decided = "
   const label = (entity: string) => c.entity[entity] ?? c.entityOther;
   const changed = (counts: Record<string, { create: number; update: number }> | null | undefined) =>
     Object.entries(counts ?? {}).filter(([, v]) => v.create || v.update);
-  const disabled = busy || blocking > 0 || !term.code.trim() || !targetReady(baseline);
+  const disabled = busy || blocking > 0 || terms.isLoading || undecided || !term.code.trim() || !targetReady(baseline);
   // ENH R4 #106 (F-08 order, Fark before Kaydet): "Farkı göster" is the primary action until a diff for the current
   // inputs exists; then "Yaz" leads. Yaz stays enabled either way (its gate is the blocking count); the phone capsule
   // carries the primary of the moment.
@@ -168,12 +180,24 @@ export function CommitPanel({ job, blocking, busy, result, onCommit, decided = "
         ) : (
           <p className="type-footnote text-label-2">{t("onboarding.noGroups")}</p>
         )}
-        {term.code.trim() && terms.data ? (
+        {asks ? (
+          <fieldset className="grid min-w-0 gap-1.5" data-testid="onboarding-term-choice">
+            <legend className="mb-1 type-footnote font-semibold text-label-2">{c.termChoice(wanted)}</legend>
+            <p className="type-footnote text-label-2">{matches.length > 1 ? c.termChoiceMany : c.termChoiceOne}</p>
+            {matches.map((x) => (
+              <TermRadio key={x.id} checked={!undecided && sameCode(term.code, x.code)} onChange={() => setTerm({ code: x.code, name: x.name, weekCount: x.week_count })}>
+                <span className="font-medium text-label-1">{x.code}</span> · {x.name} · {t("onboarding.weeks", { count: x.week_count })}
+              </TermRadio>
+            ))}
+            <TermRadio checked={!undecided && !matches.some((x) => sameCode(term.code, x.code))} onChange={() => setTerm(planned)}>{c.termChoiceNew}</TermRadio>
+          </fieldset>
+        ) : null}
+        {!undecided && term.code.trim() && terms.data ? (
           <p className="type-footnote text-label-2" data-testid="onboarding-term-match" data-existing={existing ? existing.id : undefined}>
             {existing ? c.existingTerm(existing.code, existing.week_count) : c.newTerm(term.code.trim())}
           </p>
         ) : null}
-        <PlanTermFields value={term} onChange={(v) => { if (v.code !== term.code && baseline.mode === "run") setBaseline({ mode: "auto" }); setTerm(v); setDiff(null); }} />
+        {undecided ? null : <PlanTermFields value={term} onChange={setTerm} />}
         <label className="flex items-center gap-2 text-label-1">
           <Checkbox checked={includeRules} onCheckedChange={(v) => { setIncludeRules(Boolean(v)); setDiff(null); }} />
           {t("onboarding.includeRules")}
@@ -190,10 +214,10 @@ export function CommitPanel({ job, blocking, busy, result, onCommit, decided = "
           />
         </div>
         {/* where the schedule map goes (P19-I5): the term's baseline run, another run of the term, or nowhere */}
-        {!result ? <BaselineTargetPicker job={job} termCode={term.code} value={baseline} onChange={(v) => { setBaseline(v); setDiff(null); }} /> : null}
+        {!result && !undecided ? <BaselineTargetPicker job={job} termCode={term.code} value={baseline} onChange={(v) => { setBaseline(v); setDiff(null); }} /> : null}
         {blocking ? <p className="type-footnote text-status-infeasible-fg">{t("onboarding.blockingBeforeCommit", { count: blocking })}</p> : null}
         {/* Fark: the dry run says which run the map goes to and what it would write */}
-        {!result ? <BaselinePreview job={job} termCode={term.code} baseline={diff?.result.baseline_run} diffDone={!!diff} /> : null}
+        {!result && !undecided ? <BaselinePreview job={job} termCode={term.code} baseline={diff?.result.baseline_run} diffDone={!!diff} /> : null}
 
         {/* ④ Fark */}
         <div className="flex flex-wrap items-center gap-2">
@@ -281,7 +305,7 @@ export function CommitPanel({ job, blocking, busy, result, onCommit, decided = "
             with the number of decisions still open, and opens the same confirm as the button in the card */}
         {!result ? (
           <div className="fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-full p-1.5 pl-4 glass-chrome [--mat-chrome-filter:none] [--mat-chrome:var(--mat-chrome-solid)] lg:hidden" data-testid="onboarding-commit-capsule">
-            <span className="min-w-0 truncate type-callout text-label-1" aria-live="polite">{blocking ? c.capsulePending(blocking) : c.capsuleReady}</span>
+            <span className="min-w-0 truncate type-callout text-label-1" aria-live="polite">{blocking ? c.capsulePending(blocking) : undecided ? c.capsuleChooseTerm : c.capsuleReady}</span>
             <BusyButton busy={busy || diffBusy} busyLabel={diffBusy ? c.commitPreparing : t("busy.writing")} className="min-h-11" data-testid="onboarding-commit-capsule-button" data-action={diffLeads ? "diff" : "write"} disabled={disabled || diffBusy} onClick={() => void (diffLeads ? runDiff() : askWrite())}>
               {diffLeads ? diffLabel : t("onboarding.commitButton")}
             </BusyButton>
@@ -345,19 +369,33 @@ export function commitSummary(parts: (string | null | undefined)[]): string {
 }
 
 type TermFields = { code: string; name: string; weekCount: number };
+
+/** One answer to "which term": the label is the 44 px target on touch, like the term groups above. */
+function TermRadio({ checked, onChange, children }: { checked: boolean; onChange: () => void; children: ReactNode }) {
+  return (
+    <label className="flex min-h-11 items-start gap-2 sm:min-h-0 pointer-coarse:min-h-11">
+      <input type="radio" name="term-choice" className="mt-1 size-5 shrink-0 accent-(--accent) sm:size-4" checked={checked} onChange={onChange} />
+      <span className="min-w-0">{children}</span>
+    </label>
+  );
+}
+
 const TermsBrief = z.array(z.object({ id: z.number(), code: z.string(), name: z.string(), week_count: z.number() }).passthrough());
 type TermBrief = z.infer<typeof TermsBrief>[number];
 
-/** The existing term a planner group means (R3-M-04): the same code, else the one term whose code carries the
- * group's season word ("BAHAR" in "2026-BAHAR") and, when the files name one, the year. */
-export function matchTerm(terms: TermBrief[], code: string, year: number | null): TermBrief | null {
-  const up = (v: string) => v.trim().toLocaleUpperCase("tr");
-  const want = up(code);
-  if (!want) return null;
-  const same = terms.find((x) => up(x.code) === want);
-  if (same) return same;
-  const season = want.replace(/\d{4}[-–/]?\d{0,4}/g, "").replace(/[-–_ ]+/g, " ").trim();
-  if (!season) return null;
-  const hits = terms.filter((x) => up(x.code).split(/[-–_ ]+/).includes(season) && (year == null || up(x.code).includes(String(year))));
-  return hits.length === 1 ? hits[0] : null;
+const upCode = (v: string) => v.trim().toLocaleUpperCase("tr");
+const sameCode = (a: string, b: string) => upCode(a) === upCode(b);
+
+/** The existing terms a planner group may mean (R3-M-04): the one with the same code, else every term whose code carries
+ * the group's season ("BAHAR" in "2026-BAHAR"; any spelling the grid import reads, import/term-hint) and, when the files
+ * name one, the year. */
+export function matchTerms(terms: TermBrief[], code: string, year: number | null): TermBrief[] {
+  const want = upCode(code);
+  if (!want) return [];
+  const same = terms.find((x) => upCode(x.code) === want);
+  if (same) return [same];
+  const word = want.replace(/\d{4}[-–/]?\d{0,4}/g, "").replace(/[-–_ ]+/g, " ").trim();
+  if (!word) return [];
+  const season = seasonOf(word);
+  return terms.filter((x) => (upCode(x.code).split(/[-–_ ]+/).includes(word) || (season !== null && seasonOf(x.code) === season)) && (year == null || upCode(x.code).includes(String(year))));
 }

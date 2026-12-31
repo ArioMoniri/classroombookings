@@ -315,12 +315,13 @@ function cellClass(c: RoomCell): string {
   return "";
 }
 
-/** 7 × 18 occupancy grid: one merged mark per class/block/booking span, free cells pickable for booking. */
-function WeekGrid({ grid, days, picked, onPick, now }: { grid: RoomCell[][]; days: number[]; picked: FreeRun | null; onPick?: (f: FreeRun) => void; now: { day: number; period: number | null } | null }) {
+/** 7 × 18 occupancy grid: one merged mark per class/block/booking span, free cells pickable for booking. On touch every
+ * cell is 44 × 44 px (R20 ADM-004); the grid scrolls inside its card, as it already did below 720 px. */
+export function WeekGrid({ grid, days, picked, onPick, now }: { grid: RoomCell[][]; days: number[]; picked: FreeRun | null; onPick?: (f: FreeRun) => void; now: { day: number; period: number | null } | null }) {
   const { t, locale } = useI18n();
   return (
     <div className="overflow-x-auto" data-testid="room-week-grid">
-      <div role="grid" aria-label={t("roomsV2.weekly")} className="grid min-w-[720px] gap-[2px] type-caption" style={{ gridTemplateColumns: `44px repeat(${PERIODS_PER_DAY}, minmax(30px, 1fr))` }}>
+      <div role="grid" aria-label={t("roomsV2.weekly")} className="grid min-w-[720px] gap-[2px] type-caption pointer-coarse:[--cell-min:44px]" style={{ gridTemplateColumns: `44px repeat(${PERIODS_PER_DAY}, minmax(var(--cell-min,30px), 1fr))` }}>
         <div role="row" className="contents">
           <span role="columnheader" style={{ gridRow: 1, gridColumn: 1 }} />
           {PERIODS.map((p) => (
@@ -352,11 +353,11 @@ function WeekGrid({ grid, days, picked, onPick, now }: { grid: RoomCell[][]; day
                     const ep = p < PERIODS_PER_DAY && row[p].kind === "free" ? p + 1 : p;
                     onPick({ day, sp: p, ep, length: ep - p + 1 });
                   }}
-                  className={cn("h-7 rounded-xs bg-fill-3 hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)", isPicked && "bg-tint-soft edge-tint", isNow && "border-b-2 border-(--now)")}
+                  className={cn("h-7 pointer-coarse:h-11 rounded-xs bg-fill-3 hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)", isPicked && "bg-tint-soft edge-tint", isNow && "border-b-2 border-(--now)")}
                   style={{ gridRow, gridColumn: p + 1 }}
                 />
               ) : (
-                <span key={p} role="gridcell" aria-label={label} className={cn("h-7 rounded-xs bg-fill-3", isNow && "border-b-2 border-(--now)")} style={{ gridRow, gridColumn: p + 1 }} />
+                <span key={p} role="gridcell" aria-label={label} className={cn("h-7 pointer-coarse:h-11 rounded-xs bg-fill-3", isNow && "border-b-2 border-(--now)")} style={{ gridRow, gridColumn: p + 1 }} />
               );
             }
             const { cell: c, sp, ep } = seg;
@@ -368,7 +369,7 @@ function WeekGrid({ grid, days, picked, onPick, now }: { grid: RoomCell[][]; day
                 aria-label={label}
                 title={label}
                 data-conflict={c.kind === "class" && c.conflict ? "true" : undefined}
-                className={cn("!relative h-7 min-w-0 overflow-hidden rounded-xs font-semibold whitespace-nowrap", cellClass(c), c.kind === "class" ? "justify-center" : "flex items-center px-1.5")}
+                className={cn("!relative h-7 pointer-coarse:h-11 min-w-0 overflow-hidden rounded-xs font-semibold whitespace-nowrap", cellClass(c), c.kind === "class" ? "justify-center" : "flex items-center px-1.5")}
                 style={{ gridRow, gridColumn: `${sp + 1} / ${ep + 2}`, ...(c.kind === "class" ? chipVars(c.fac) : {}) }}
               >
                 <span className="truncate">{c.label}</span>

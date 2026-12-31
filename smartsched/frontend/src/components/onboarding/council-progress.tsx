@@ -90,7 +90,8 @@ export function CouncilProgress({ job, onRows }: { job: CouncilJob; /** show one
         <table className="w-full type-callout">
           <thead>
             <tr className="text-left type-footnote text-label-2 edge-hairline-b">
-              <th scope="col" className="py-2 pr-2 font-semibold">{c.colName}</th>
+              {/* R20 ADM-007: the cells are max-w-0, so without a width the column shrank to its heading */}
+              <th scope="col" className="w-[55%] py-2 pr-2 font-semibold">{c.colName}</th>
               <th scope="col" className="px-2 py-2 font-semibold">{c.colRoute}</th>
               <th scope="col" className="px-2 py-2 font-semibold">{c.colStatus}</th>
             </tr>
@@ -107,15 +108,15 @@ export function CouncilProgress({ job, onRows }: { job: CouncilJob; /** show one
                 <td className="max-w-0 py-2 pr-2" style={{ paddingLeft: depth * 20 }}>
                   <span className="flex min-w-0 items-baseline gap-1.5">
                     {depth ? <span aria-hidden className="text-label-3">↳</span> : null}
-                    <span className="truncate text-label-1">{f.filename}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere] text-label-1">{f.filename}</span>
                     {depth ? <span className="shrink-0 type-caption text-label-2">{c.attachment}</span> : null}
                   </span>
                   {counts && onRows ? (
-                    <BareButton onClick={() => onRows(f)} aria-label={c.rowsOf(f.filename, counts)} className="block max-w-full truncate text-left type-footnote text-tint-text tnum underline-offset-2 hover:underline pointer-coarse:min-h-11" data-testid="file-rows">
+                    <BareButton onClick={() => onRows(f)} aria-label={c.rowsOf(f.filename, counts)} className="block max-w-full text-left type-footnote text-tint-text tnum underline-offset-2 hover:underline pointer-coarse:min-h-11" data-testid="file-rows">
                       {counts}
                     </BareButton>
                   ) : counts ? (
-                    <span className="block truncate type-footnote text-label-2 tnum">{counts}</span>
+                    <span className="block type-footnote text-label-2 tnum">{counts}</span>
                   ) : null}
                   {f.message ? <span className="block type-footnote text-label-2">{f.message}</span> : null}
                   {notes.map((line) => (

@@ -85,14 +85,15 @@ function useMedia(query: string): boolean {
   return m;
 }
 
-/** Fill the viewport below the element's top edge (the shell owns the page chrome). */
-function useFillHeight(ref: React.RefObject<HTMLElement | null>, enabled: boolean): number | undefined {
-  const [h, setH] = useState<number | undefined>(undefined);
+/** Fill the viewport between the element's top edge and the shell's tab bar (--shell-bottom-h: bar + safe area, 0 from
+ * lg up), so the week scrubber, the filters and the inspector at the bottom are never under it (R20 ADM-002). */
+function useFillHeight(ref: React.RefObject<HTMLElement | null>, enabled: boolean): string | undefined {
+  const [h, setH] = useState<string | undefined>(undefined);
   useLayoutEffect(() => {
     if (!enabled) return;
     const el = ref.current;
     if (!el) return;
-    const measure = () => setH(Math.max(420, window.innerHeight - el.getBoundingClientRect().top - 12));
+    const measure = () => setH(`max(420px, calc(${Math.round(window.innerHeight - el.getBoundingClientRect().top - 12)}px - var(--shell-bottom-h)))`);
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);

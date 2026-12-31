@@ -270,7 +270,7 @@ export function CalendarConnectionsSection() {
       {s?.enabled && needsConsent ? (
         <Alert tone="info" testId="calendar-connections-consent">
           {t("calendarPush.me.needsConsent")}{" "}
-          <Link href="/profile#privacy" className={cn("relative font-medium text-tint-text underline-offset-4 hover:underline", coarseHitArea)}>
+          <Link href="/profile#privacy" className={cn("relative font-medium text-tint-text underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center", coarseHitArea)}>
             {t("calendarPush.me.consentLink")}
           </Link>
         </Alert>

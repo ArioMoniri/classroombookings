@@ -9,6 +9,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), warning: vi.fn(), error: vi.fn() }) }));
 vi.mock("@/components/bookings/use-booking-format", async (orig) => ({ ...(await orig<object>()), applySessionLanguage: vi.fn(async () => undefined) }));
 
+import { toast } from "sonner";
+import { applySessionLanguage } from "@/components/bookings/use-booking-format";
+import { translate } from "@/lib/i18n";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { useFinishSignIn } from "./use-finish-sign-in";
 
@@ -39,5 +42,20 @@ describe("useFinishSignIn: focus after signing in", () => {
     document.body.appendChild(main);
     await vi.advanceTimersByTimeAsync(400);
     expect(document.activeElement).toBe(main);
+  });
+});
+
+describe("useFinishSignIn: the welcome toast (R20 ADM-001)", () => {
+  it("speaks the signed-in person's language, not the sign-in page's", async () => {
+    vi.mocked(applySessionLanguage).mockResolvedValueOnce("en");
+    const { result } = renderHook(() => useFinishSignIn("/my-bookings"), { wrapper });
+    await result.current({ status: "signed_in", user: { id: 5, full_name: "R. A.", permissions: [] } } as never, "local");
+    expect(toast.success).toHaveBeenLastCalledWith("Welcome, R.", { duration: 3000 });
+  });
+  it("speaks it for a used recovery code too", async () => {
+    vi.mocked(applySessionLanguage).mockResolvedValueOnce("en");
+    const { result } = renderHook(() => useFinishSignIn("/my-bookings"), { wrapper });
+    await result.current({ status: "signed_in", recovery_codes_remaining: 2, user: { id: 5, full_name: "R. A.", permissions: [] } } as never, "local");
+    expect(vi.mocked(toast.warning).mock.lastCall![0]).toBe(translate("en", "auth.mfa.recoveryUsed", { n: 2 }));
   });
 });

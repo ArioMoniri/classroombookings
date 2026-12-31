@@ -171,7 +171,7 @@ export function InvitesPanel({ providers }: { providers: Provider[] }) {
               accept=".csv,text/csv,text/plain"
               data-testid="inv-bulk-file"
               aria-label={t("identity.invites.bulkFile")}
-              className="type-callout"
+              className="type-callout pointer-coarse:min-h-11 pointer-coarse:w-full pointer-coarse:py-3"
               onChange={async (e) => {
                 const f = e.target.files?.[0];
                 if (f) setCsv(await f.text());

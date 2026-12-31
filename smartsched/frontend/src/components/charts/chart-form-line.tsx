@@ -5,6 +5,7 @@
 import { useRef } from "react";
 import { useChartApi } from "./chart-api";
 import type { LineFormProps } from "./chart-form-types";
+import { valueTicks } from "./chart-tokens";
 import { EChartsLineChart } from "./evil/charts/echarts-line-chart";
 
 export function LineForm(p: LineFormProps) {
@@ -28,7 +29,7 @@ export function LineForm(p: LineFormProps) {
           </EChartsLineChart.Line>
         ))}
         <EChartsLineChart.XAxis dataKey={p.xKey} tickFormatter={p.xTickFormatter} />
-        <EChartsLineChart.YAxis tickFormatter={(v) => p.tickFormatter(Number(v))} />
+        <EChartsLineChart.YAxis splitNumber={valueTicks(p.height)} tickFormatter={(v) => p.tickFormatter(Number(v))} />
         <EChartsLineChart.Grid />
         <EChartsLineChart.Tooltip
           variant="default"

@@ -14,6 +14,7 @@ import { applySessionLanguage } from "@/components/bookings/use-booking-format";
 import { BusyGlyph } from "@/components/ui/busy-label";
 import { exchangeTicket } from "@/lib/api/identity";
 import { MeFull } from "@/lib/api/shell-extra";
+import { translate } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { rememberMethod } from "./local-sign-in";
 import { homeFor, safeNext, WELCOME_KEY, welcomePath, type WelcomeFlag } from "./signin-model";
@@ -50,9 +51,10 @@ export function SsoExchange({ logoUrl, kvkkUrl }: { logoUrl: string | null; kvkk
           router.replace(welcomePath(out.welcome));
           return;
         }
-        if (me) await applySessionLanguage(me.id, locale, setLocale);
+        const lang = me ? await applySessionLanguage(me.id, locale, setLocale) : null;
+        const say: typeof t = (key, vars) => (lang && lang !== locale ? translate(lang, key, vars) : t(key, vars));
         const name = me?.full_name?.split(" ")[0];
-        toast.success(name ? t("glass.auth.welcome", { name }) : t("signin.title"));
+        toast.success(name ? say("glass.auth.welcome", { name }) : say("signin.title"));
         router.replace(next ?? homeFor(me?.permissions));
         router.refresh();
       } catch {

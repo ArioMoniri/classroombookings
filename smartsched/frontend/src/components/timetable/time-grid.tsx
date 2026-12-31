@@ -1013,7 +1013,8 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
           // "+3 çakışma": says what the stack is (the bare red "+3" box meant nothing, review §3 Timetable)
           const label = locale === "tr" ? `+${st.aids.length} çakışma` : `+${st.aids.length} ${st.aids.length === 1 ? "conflict" : "conflicts"}`;
           const style = st.corner
-            ? // bottom-right corner: the top line holds the course code, which must stay readable
+            ? // bottom-right corner: the top line holds the course code, which must stay readable. On touch the 20 px chip
+              // takes the tap up to 44 px high, upwards inside its own class (--hit-up), never over the class below
               { left: full.left + full.width - Math.min(full.width - 8, 88) - 2, top: full.top + Math.max(2, full.height - 22), width: Math.min(full.width - 8, 88), height: 20, zIndex: 4 }
             : { left: lane.left, top: lane.top, width: lane.width, height: lane.height, zIndex: 2 };
           return (
@@ -1022,10 +1023,10 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
                 <PopoverTrigger
                   render={
                     <BareButton
-                      className={cn("cal-chip items-center justify-center", st.corner && "!flex-row !p-0 !px-1.5 shadow-elev-1")}
+                      className={cn("cal-chip items-center justify-center", st.corner && "!flex-row !p-0 !px-1.5 shadow-elev-1 pointer-coarse:!overflow-visible pointer-coarse:after:top-(--hit-up) pointer-coarse:after:bottom-0")}
                       data-conflict="true"
                       data-testid="conflict-stack"
-                      style={{ ...chipVars(8), ...style }}
+                      style={{ ...chipVars(8), ...style, ...(st.corner ? { "--hit-up": `-${Math.min(24, Math.max(0, full.height - 22))}px` } : {}) }}
                       aria-label={t("calendar.issues.conflicts", { n: st.aids.length + 1 })}
                       onPointerDown={(e) => e.stopPropagation()}
                     />
@@ -1038,13 +1039,13 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
                   <ul className="grid">
                     {st.items.map((it) => (
                       <li key={it.aid}>
-                        <BareButton className="flex h-8 w-full items-center rounded-md px-1.5 text-left type-callout hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany([it.aid], false)}>
+                        <BareButton className="flex h-8 pointer-coarse:h-11 w-full items-center rounded-md px-1.5 text-left type-callout hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany([it.aid], false)}>
                           {it.code}
                         </BareButton>
                       </li>
                     ))}
                     <li>
-                      <BareButton className="flex h-8 w-full items-center rounded-md px-1.5 text-left type-footnote font-medium text-tint-text hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany(st.aids, false)}>
+                      <BareButton className="flex h-8 pointer-coarse:h-11 w-full items-center rounded-md px-1.5 text-left type-footnote font-medium text-tint-text hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany(st.aids, false)}>
                         {locale === "tr" ? "Hepsini seç" : "Select all"}
                       </BareButton>
                     </li>

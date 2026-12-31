@@ -5,6 +5,7 @@
 import { useRef } from "react";
 import { useChartApi } from "./chart-api";
 import type { AreaFormProps } from "./chart-form-types";
+import { valueTicks } from "./chart-tokens";
 import { EChartsAreaChart } from "./evil/charts/echarts-area-chart";
 
 export function AreaForm(p: AreaFormProps) {
@@ -26,7 +27,7 @@ export function AreaForm(p: AreaFormProps) {
           <EChartsAreaChart.Area key={key} dataKey={key} enableBufferLine={p.partialLast} />
         ))}
         <EChartsAreaChart.XAxis dataKey={p.xKey} tickFormatter={p.xTickFormatter} />
-        <EChartsAreaChart.YAxis tickFormatter={(v) => p.tickFormatter(Number(v))} />
+        <EChartsAreaChart.YAxis splitNumber={valueTicks(p.height)} tickFormatter={(v) => p.tickFormatter(Number(v))} />
         <EChartsAreaChart.Grid />
         <EChartsAreaChart.Tooltip
           variant="default"

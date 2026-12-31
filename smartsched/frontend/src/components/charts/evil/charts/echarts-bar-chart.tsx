@@ -2,7 +2,7 @@
 // Source: https://evilcharts.com (src/registry/charts/echarts-bar-chart.tsx) via shadcn registry @evilcharts/echarts-bar-chart (https://evilcharts.com/r/echarts-bar-chart.json) — https://github.com/legions-developer/evilcharts
 // Licence: MIT, Copyright (c) 2026 Gurbinder (full text: src/components/ui/LICENSES/evilcharts-MIT.txt)
 // Added: 2026-10-17 (CH-01, `npx shadcn@4.22.0 add @evilcharts/echarts-{bar,line,area}-chart`), moved from src/components/evilcharts/** to src/components/charts/evil/**
-// Modified: import paths (code + comments); <Tooltip valueFormatter labelFormatter className> injected formatters and tooltip class (tooltip values used a bare `toLocaleString()`, so the browser picked the locale; the shell passes tr-TR `Intl` formatters); `useReducedMotion` → `useReduce` from @/lib/motion; axis label and axis name text 10 px → `AXIS_FONT_PX` (12 px, type-footnote; F-CH-3)
+// Modified: import paths (code + comments); <Tooltip valueFormatter labelFormatter className> injected formatters and tooltip class (tooltip values used a bare `toLocaleString()`, so the browser picked the locale; the shell passes tr-TR `Intl` formatters); `useReducedMotion` → `useReduce` from @/lib/motion; axis label and axis name text 10 px → `AXIS_FONT_PX` (12 px, type-footnote; F-CH-3); <YAxis splitNumber> (R20 ADM-006)
 /* eslint-disable react-hooks/refs -- vendored as is: the ECharts instance and its per-frame state live in refs by design; rewriting them would fork the upstream file */
 
 import { AXIS_FONT_PX } from "@/components/charts/chart-tokens";
@@ -272,6 +272,7 @@ export interface YAxisProps {
   tickFormatter?: (value: string, index: number) => string; // formats y tick labels
   label?: string; // axis title, rotated alongside the y-position tick labels
   hideDots?: boolean; // hides the tick dots beside this axis's labels
+  splitNumber?: number; // how many value steps to ask for (a low chart has room for fewer)
 }
 
 /**
@@ -329,6 +330,7 @@ type AxisSlot = {
   tickFormatter?: (value: string, index: number) => string;
   label?: string;
   hideDots: boolean;
+  splitNumber?: number;
 };
 type TooltipSlot = {
   present: boolean;
@@ -417,6 +419,7 @@ function collectConfig(children: ReactNode): CollectedConfig {
         tickFormatter: props.tickFormatter,
         label: props.label,
         hideDots: props.hideDots ?? false,
+        splitNumber: props.splitNumber,
       };
     } else if (type === Grid) {
       showGrid = true;
@@ -937,6 +940,7 @@ function buildMainAxes(ctx: OptionBuildContext): { xAxis: XAxisOption; yAxis: YA
   const valueAxis = {
     type: "value" as const,
     show: valueSlot.present || showGrid,
+    splitNumber: valueSlot.splitNumber,
     max: isPercent ? 1 : undefined,
     // Axis title — same styling as the category axis; the value axis carries the
     // label of the other of the two <XAxis>/<YAxis> children.

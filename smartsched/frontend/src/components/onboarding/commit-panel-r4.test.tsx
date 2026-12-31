@@ -57,7 +57,7 @@ describe("Fark before Kaydet (ENH R4 #106)", () => {
     const capsule = screen.getByTestId("onboarding-commit-capsule-button");
     expect(diff).toHaveAttribute("data-primary", "true");
     expect(write).not.toHaveAttribute("data-primary");
-    expect(write).toBeEnabled(); // the gate is the blocking count, not the diff
+    await waitFor(() => expect(write).toBeEnabled()); // once the terms are read (R20 ADM-008); the gate is the blocking count, not the diff
     expect(capsule).toHaveAttribute("data-action", "diff");
     expect(capsule).toHaveTextContent("Farkı göster");
     const user = userEvent.setup();
