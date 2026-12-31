@@ -812,8 +812,7 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
             "free": free_count,
             "dates": len(dates),
             "open_dates": len(open_dates),
-            "text_tr": f"{free_count} boş derslik · {len(open_dates)}/{len(dates)} tarih açık",
-            "text_en": f"{free_count} free rooms · {len(open_dates)}/{len(dates)} dates open",
+            **headline(free_count, len(open_dates), len(dates)),
             #: rooms left out because another faculty owns them (room_faculty)
             "faculty_hidden": len(faculty_hidden),
             #: exam search: rooms with too few exam seats / with no exam capacity on record (null for teaching)
@@ -826,6 +825,16 @@ async def find_rooms(session: AsyncSession, access: Access, q: FindQuery, *, led
         #: W3E-15: up to three of the caller's usual rooms that are free now, most used first (only when asked for)
         "usual": usual,
         "timing_ms": round((_time.perf_counter() - t0) * 1000, 1),
+    }
+
+
+def headline(free: int, open_dates: int, dates: int) -> dict[str, str]:
+    """The result's first line; the dates only where they say something: several of them, or the one is closed."""
+    tell = dates > 1 or not open_dates
+    return {
+        "text_tr": f"{free} boş derslik" + (f" · {open_dates}/{dates} tarih açık" if tell else ""),
+        "text_en": f"{free} free room{'' if free == 1 else 's'}"
+        + (f" · {open_dates}/{dates} dates open" if tell else ""),
     }
 
 
