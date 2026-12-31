@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { homeHref } from "@/components/shell/nav-config";
 import { buttonVariants } from "@/components/ui/button";
+import { focusNextPageHeading } from "@/components/welcome/welcome-store";
 import { useT } from "@/lib/i18n/provider";
 import { usePermissions } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -18,7 +19,7 @@ export function NoAccess({ title, body }: { title: string; body: string }) {
         {title}
       </h1>
       <p className="mt-2 type-body text-label-2">{body}</p>
-      <Link href={home} className={cn(buttonVariants({ variant: "default" }), "mt-5")} data-testid="no-access-home">
+      <Link href={home} onClick={focusNextPageHeading} className={cn(buttonVariants({ variant: "default" }), "mt-5")} data-testid="no-access-home">
         {t(home === "/dashboard" ? "crbs.admin.toDashboard" : "crbs.admin.toHome")}
       </Link>
     </section>
