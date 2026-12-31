@@ -378,7 +378,8 @@ test("wave1 4. approvals: approves-for in the user form, a rule, the request (20
   await drawer.getByTestId("approval-other-room").click();
   const others = drawer.getByTestId("approval-other-rooms");
   await expect(others.locator("li").first()).toBeVisible({ timeout: 20_000 });
-  await others.locator("li").first().getByRole("button", { name: /Reddet, öner|Reject, suggest/ }).click();
+  // a room the requester may not ask for (A 203: Tıp Fakültesi) can be approved here but not suggested
+  await others.getByRole("button", { name: /Reddet, öner|Reject, suggest/ }).first().click();
   // approval-first: a rejection needs a reason code and a written reason (the drawer's note is carried over)
   const reject = approver.getByTestId("reject-dialog");
   await expect(reject.getByTestId("reject-text")).toHaveValue("Bu saatte bakım var");
