@@ -174,13 +174,13 @@ export function AuditView() {
   );
 
   return (
-    <div className="flex flex-col gap-5" data-testid="audit">
+    <div className="flex flex-col gap-5 max-sm:gap-3" data-testid="audit">
       {/* phones (T-R1-32, R1-M-30): the filter trigger ("Filtreler · n") and the export sit beside the title, the lead
           is left out, so the first event starts above 200 px */}
       {/* mobile-b phase 2 (CLS 1.32 at 390 with filters): the phone / desktop split is CSS (max-sm), not useIsPhone,
           which reads false until hydration and painted the six-field desktop form first on every phone */}
       <PageTitle
-        className="max-sm:mb-1 max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:[&_[data-slot=page-lead]]:hidden"
+        className="max-sm:mb-0 max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:[&_[data-slot=page-lead]]:hidden"
         title={t("wave1.audit.title")}
         subtitle={t("wave1.audit.lead")}
         actions={

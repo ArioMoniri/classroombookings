@@ -48,6 +48,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { NoBookingTerm } from "@/components/bookings/no-booking-term";
 import { useIsCompact, useIsPhone } from "@/components/bookings/use-is-phone";
 import { PERIODS, usePeriodGridVersion } from "@/lib/time";
+import { rememberRow, restoreRow } from "@/lib/row-place";
 
 const STATUS: Record<string, { icon: LucideIcon; cls: string; key: MessageKey }> = {
   free: { icon: CheckCircle2, cls: "bg-status-feasible text-status-feasible-fg", key: "wave1.find.status.free" },
@@ -894,8 +895,10 @@ function FitBar({ capacity, headcount }: { capacity: number; headcount: number }
 export const ROOM_LINK_CLASS = "inline-flex items-center rounded-sm outline-hidden hover:text-tint-text hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 function RoomLink({ href, name, code }: { href: string; name: string; code: string }) {
   const { t } = useI18n();
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => (ref.current ? restoreRow(code, ref.current) : undefined), [code]);
   return (
-    <Link href={href} className={ROOM_LINK_CLASS} aria-label={t("wave1.find.openRoom", { room: name })} data-testid={`fr-room-link-${code}`}>
+    <Link ref={ref} href={href} onClick={(e) => rememberRow(code, e.currentTarget)} className={ROOM_LINK_CLASS} aria-label={t("wave1.find.openRoom", { room: name })} data-testid={`fr-room-link-${code}`}>
       {name}
     </Link>
   );

@@ -569,23 +569,44 @@ export function BookingsView() {
       </Chip>
     ) : null;
 
-  const subtitle = g ? (
+  // the dot ends a part, so a part that wraps to its own line on a phone does not start with it (R20 FL-R20-RTA-002)
+  const subtitleParts = g
+    ? [
+        { key: "term", node: g.term.name },
+        dayInfo?.term_week ? { key: "termWeek", node: t("crbs.grid.termWeek", { n: dayInfo.term_week }) } : null,
+        week
+          ? {
+              key: "week",
+              node: (
+                <>
+                  <span aria-hidden className="inline-block size-2.5 rounded-full" style={{ background: week.bgcol }} />
+                  <EntityIcon name={week.icon} />
+                  {week.name}
+                </>
+              ),
+            }
+          : null,
+        dayInfo?.holiday ? { key: "holiday", node: <span className="font-medium text-label-1">{holidayName(dayInfo.holiday, t)}</span> } : null,
+        max != null
+          ? {
+              key: "limits",
+              node: (
+                <span data-testid="limits" aria-live="polite">
+                  {t("crbs.limits.pill", { remaining: remaining ?? 0, max })}
+                </span>
+              ),
+            }
+          : null,
+      ].filter((x) => x !== null)
+    : [];
+  const subtitle = subtitleParts.length ? (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span>{g.term.name}</span>
-      {dayInfo?.term_week ? <span>· {t("crbs.grid.termWeek", { n: dayInfo.term_week })}</span> : null}
-      {week ? (
-        <span className="inline-flex items-center gap-1.5">
-          · <span aria-hidden className="inline-block size-2.5 rounded-full" style={{ background: week.bgcol }} />
-          <EntityIcon name={week.icon} />
-          {week.name}
+      {subtitleParts.map((x, i) => (
+        <span key={x.key} className="inline-flex items-center gap-1.5">
+          {x.node}
+          {i < subtitleParts.length - 1 ? <span>·</span> : null}
         </span>
-      ) : null}
-      {dayInfo?.holiday ? <span className="font-medium text-label-1">· {holidayName(dayInfo.holiday, t)}</span> : null}
-      {max != null ? (
-        <span data-testid="limits" aria-live="polite">
-          · {t("crbs.limits.pill", { remaining: remaining ?? 0, max })}
-        </span>
-      ) : null}
+      ))}
     </span>
   ) : null;
 
