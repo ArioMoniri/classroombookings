@@ -1,4 +1,9 @@
-"""iCalendar (.ics) in the registry: VEVENTs become a schedule map (booking records), never people.
+"""iCalendar (.ics) in the registry: VEVENTs become a schedule map (booking records) or, when they are days of an
+academic calendar, calendar records; never people.
+
+* An event without a room that lasts whole days ("Cumhuriyet Bayramı"), and a holiday that starts at an hour, is a
+  calendar row like one of a calendar sheet (:func:`app.council.extract.calendar_kind`): the review asks about the
+  holidays, nothing is added by itself (#440).
 
 * Parsed with :mod:`icalendar` (pinned main dependency). ``ORGANIZER`` and ``ATTENDEE`` are never read
   (KVKK: they are names and e-mail addresses); e-mail addresses in ``DESCRIPTION`` are masked.
@@ -41,6 +46,8 @@ class Instance:
     location: str
     description: str
     recurring: bool
+    last: date | None = None  #: the last day (``None``: ``when``)
+    whole_days: bool = False  #: a date without an hour, or midnight to midnight
 
 
 def _local(v: Any, tz: ZoneInfo) -> tuple[date, time | None]:
@@ -84,6 +91,7 @@ def instances(
         ds = ev.get("DTSTART")
         if ds is not None:
             starts.append(_local(ds.dt, tz)[0])
+    whole_file = window is None
     if window is None:
         first = min(starts) if starts else date.today()
         window = (first, first + timedelta(days=366))
@@ -150,16 +158,25 @@ def instances(
                 occurrences = [o.replace(tzinfo=start_dt.tzinfo) for o in occurrences]
         else:
             occurrences = [start_dt]
+        # one year from the first event is the limit of a recurrence; a calendar that lists the holidays of several
+        # years names each day itself
+        listed = whole_file and rrule is None and not isinstance(start_dt, datetime)
         for occ in occurrences:
             d, t0 = _local(occ, tz)
-            if not lo <= d <= hi:
+            if not (lo <= d and (d <= hi or listed)):
                 continue
             t1 = None
+            last = None
+            whole = t0 is None
+            if whole and length is not None and length.days > 1:  # DTEND is the day after the last one
+                last = d + timedelta(days=length.days - 1)
             if t0 is not None and length is not None:
                 d1, t1 = _local(occ + length, tz)
                 if d1 != d:
+                    whole = t0 == t1 == time()
+                    last = d1 - timedelta(days=1) if t1 == time() else d1
                     t1 = time(23, 59)
-            out.append(Instance(uid, d, t0, t1, summary, location, description, rrule is not None))
+            out.append(Instance(uid, d, t0, t1, summary, location, description, rrule is not None, last, whole))
             if len(out) >= lim.max_instances:
                 stopped = True
                 break
@@ -197,17 +214,46 @@ def _precheck_ics(data: bytes, lim: FormatLimits) -> None:
     instances(data, lim)
 
 
+def _calendar_record(i: Instance, filename: str, kind: str) -> dict[str, Any]:
+    """The same record a row of a calendar sheet gives (:func:`app.council.extract._calendar`)."""
+    from app.council.extract import says_half_day
+
+    half = not i.whole_days or says_half_day(i.summary)
+    return {
+        "type": "calendar",
+        "label": i.summary or None,
+        "start_date": i.when.isoformat(),
+        "end_date": (i.last or i.when).isoformat(),
+        "kind": kind,
+        "flags": ["half_day"] if half else [],
+        "warnings": [],
+        "confidence": 1.0,
+        "source": {"file": filename, "uid": i.uid, "date": i.when.isoformat()},
+    }
+
+
 def ics_records(
     data: bytes, filename: str, lim: FormatLimits | None = None, window: tuple[date, date] | None = None
 ) -> tuple[list[dict[str, Any]], list[str]]:
-    """Booking records of the instances (one per room named in ``LOCATION``; no person data)."""
+    """Booking records of the instances (one per room named in ``LOCATION``; no person data), and the calendar records
+    of the days of an academic calendar."""
+    from app.council.extract import calendar_kind
     from app.importers import normalize as n
 
     found, warnings = instances(data, lim or FormatLimits(max_bytes=10 * MiB), window)
     out: list[dict[str, Any]] = []
     for i in found:
         rooms = [c for part in re.split(r"\s*(?:/|;|\+|&|,)\s*", i.location) for c in n.parse_room_codes(part)]
-        rooms = list(dict.fromkeys(rooms)) or ([i.location] if i.location else [])
+        rooms = list(dict.fromkeys(rooms))
+        kind = calendar_kind(i.summary)
+        if i.whole_days:  # a holiday calendar may name a country or a town as the place
+            of_calendar = kind == "HOLIDAY" or not i.location
+        else:  # "Arife 13:00"; not the "lunch break" of every day
+            of_calendar = kind == "HOLIDAY" and not i.location and not i.recurring
+        if not rooms and of_calendar:
+            out.append(_calendar_record(i, filename, kind))
+            continue
+        rooms = rooms or ([i.location] if i.location else [])
         if not rooms:
             warnings.append(f"{i.when} {i.summary!r}: no LOCATION; not placed in a room")
             continue

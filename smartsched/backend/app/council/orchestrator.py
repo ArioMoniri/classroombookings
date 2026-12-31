@@ -35,6 +35,7 @@ from app.core.config import get_settings
 from app.core.db import get_session_factory
 from app.council import critic, fastpath, llm, planner, reconcile, rules, storage, term_match
 from app.council.extract import extract, rule_texts
+from app.council.read_note import read_note
 from app.council.render import NO_TEXT_LAYER, Rendered, RenderError, render_file
 from app.council.review import build_items
 from app.council.structure import SheetAnalysis, analyze
@@ -386,6 +387,7 @@ async def process_file(ctx: Ctx, entry: dict[str, Any]) -> None:
         # an AI-route file (PDF / DOCX / TXT / EML) with no table the server can read, and no model to read the
         # prose: a file-level warning in review, never AI rows (T-R1-21)
         route, message = "ai-off", AI_OFF_UNREAD
+    message = message or read_note(records, kinds, rendered.format, len(texts))
     await _update_file(
         ctx.job_id, i, status="DONE", route=route, counts=counts, kinds=kinds, rule_texts=len(texts), message=message
     )

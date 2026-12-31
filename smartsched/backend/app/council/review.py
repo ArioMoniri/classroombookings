@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import safe_files
 from app.council import critic, holidays, planner, reconcile, storage
 from app.council.lexicon import FIELDS
+from app.council.read_note import READ_NOTES, read_note
 from app.council.structure import KIND_LABELS, KINDS, SheetAnalysis
 from app.models import CouncilJob, User
 from app.models.base import utcnow
@@ -581,6 +582,9 @@ async def rerun_deterministic(session: AsyncSession, job: CouncilJob, file_index
         for f in files:
             if f["index"] == fi:
                 f["counts"] = counts
+                f["kinds"], f["rule_texts"] = sorted({a.kind for a in analyses}), len(texts)
+                if f.get("message") in (None, *READ_NOTES):  # said again for the sheet as it is read now
+                    f["message"] = read_note(records, f["kinds"], rendered.format, len(texts))
         job.files = files
     records_all = await storage.records_by_file(session, job)
     dataset = reconcile.reconcile([(f["index"], f["filename"], records_all.get(f["index"], [])) for f in job.files])

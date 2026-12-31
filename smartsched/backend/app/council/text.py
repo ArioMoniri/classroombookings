@@ -166,6 +166,7 @@ def parse_days(value: Any, *, allow_abbrev: bool = True) -> list[int]:
 
 _AMPM_RX = re.compile(r"(\d{1,2})(?:\s*[.:h]\s*(\d{2}))?\s*([ap])\.?\s*m\.?\b", re.I)
 _CLOCK_RX = re.compile(r"(?<!\d)(\d{1,2})\s*[.:hH]\s*(\d{2})(?!\d)")
+_FULL_DATE_RX = re.compile(r"\d{1,2}\s*[./-]\s*\d{1,2}\s*[./-]\s*\d{4}|\d{4}[./-]\d{1,2}[./-]\d{1,2}")
 _RANGE_SEP = r"\s*(?:-|–|—|~|to|bis|a|à|ile|until)\s*"
 _RANGE_RX = re.compile(
     r"(?<!\d)(\d{1,2}\s*[.:hH]\s*\d{2}(?:\s*[ap]\.?m\.?)?|\d{1,2}\s*[ap]\.?m\.?)"
@@ -194,8 +195,11 @@ def _ampm(text: str) -> time | None:
 
 
 def parse_clock(value: Any) -> time | None:
-    """One clock time: ``13:30``, ``09.00``, ``9h30``, ``1:30 PM``, Excel time/fraction values."""
+    """One clock time: ``13:30``, ``09.00``, ``9h30``, ``1:30 PM``, Excel time/fraction values. ``13.01.2027`` is a
+    day, not the clock time 13:01 (#440)."""
     if isinstance(value, str):
+        if _FULL_DATE_RX.fullmatch(value.strip()):
+            return None
         t = _ampm(value)
         if t is not None:
             return t

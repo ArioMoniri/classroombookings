@@ -16,6 +16,8 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from app.council.read_note import NO_HOLIDAY, NOTHING_IN_CALENDAR, NOTHING_IN_FILE
+
 #: the registry's format labels (app/council/formats_*.py) for a Turkish reader
 LABEL_TR: dict[str, str] = {
     "Excel workbook": "Excel çalışma kitabı",
@@ -443,3 +445,14 @@ def localize_item(item: dict[str, Any], lang: str | None) -> dict[str, Any]:
 
 
 __all__ = ["ENTITY_TR", "SEVERITY_TR", "localize", "localize_item"]
+_r(
+    re.escape(NOTHING_IN_CALENDAR),
+    "Bu dosyada kullanılabilir bir satır bulunamadı: bir takvim dosyasında her tatil için tam tarih (gün, ay, yıl) ve "
+    "tatilin adı yazmalı, örneğin 29.10.2026 Cumhuriyet Bayramı.",
+)
+_r(re.escape(NOTHING_IN_FILE), "Bu dosyada kullanılabilir bir satır bulunamadı.")
+_r(
+    re.escape(NO_HOLIDAY),
+    "Takvim okundu ama satırlarının hiçbiri tatil değil: metninde örneğin “tatil” ya da “bayram” geçen satır tatil "
+    "sayılır.",
+)
