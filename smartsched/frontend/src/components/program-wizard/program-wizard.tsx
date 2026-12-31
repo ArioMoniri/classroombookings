@@ -35,6 +35,7 @@ import { CohortsStep, ConstraintsStep, CoursesStep, InstructorsStep, ProgramStep
 import { errorText, useWizard, type SaveState } from "./use-wizard";
 import { STEPS, afterTry, newPayload, parseStep, stepState, type Payload, type Step } from "./wizard-model";
 import { serverDate } from "@/lib/server-time";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 
 function relTime(at: string, locale: string): string {
   const s = Math.round((Date.now() - serverDate(at).getTime()) / 1000);
@@ -342,7 +343,7 @@ function WizardBody({ initial }: { initial: DraftOut }) {
       if (errs.length) {
         setTried((x) => new Set([...x, step]));
         setSummary(errs.map((i) => i.path));
-        window.requestAnimationFrame(() => summaryRef.current?.focus());
+        focusWhenDrawn(() => summaryRef.current);
         return;
       }
     }

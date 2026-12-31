@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { stopAtRefusedDate } from "@/components/ui/date-field";
 import { api } from "@/lib/api/endpoints";
 import { useI18n } from "@/lib/i18n/provider";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { ConfirmDialog } from "./confirm-dialog";
 import { useStudio } from "./studio-context";
 
@@ -57,7 +58,7 @@ export function GenerateProvider({ children }: { children: ReactNode }) {
       void qc.invalidateQueries({ queryKey: ["runs"] });
       goStep("run");
       toast.success(t("studio.run.started", { id: res.run_id }), { action: { label: t("studio.run.viewRun"), onClick: () => router.push(`/runs/${res.run_id}`) } });
-      window.requestAnimationFrame(() => document.getElementById("run-status-title")?.focus());
+      focusWhenDrawn(() => document.getElementById("run-status-title"));
     } catch (e) {
       toast.error(t("studio.run.startFailed", { reason: e instanceof Error ? e.message : String(e) }));
     } finally {

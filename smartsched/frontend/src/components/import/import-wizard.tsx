@@ -35,6 +35,7 @@ import { BareButton } from "@/components/shell/bare-button";
 import { ImportHistory } from "./import-history";
 import { ImportPreview } from "./import-preview";
 import { parseServerTime } from "@/lib/server-time";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 
 const KINDS: { kind: ImportKind; icon: LucideIcon; label: MessageKey; desc: MessageKey }[] = [
   { kind: "planning-list", icon: FileSpreadsheet, label: "import.planning", desc: "import.planningDesc" },
@@ -504,7 +505,7 @@ export function ImportWizard() {
             setJob(j);
             jobAddress(j.id);
             void imports.refetch();
-            requestAnimationFrame(() => reportRef.current?.focus());
+            focusWhenDrawn(() => reportRef.current);
           }}
         />
       ) : null}

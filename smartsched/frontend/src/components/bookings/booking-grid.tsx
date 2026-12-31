@@ -490,7 +490,8 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
               const rowH = periodHeight(row.kind === "period" && row.period ? row.period : STANDARD_PERIOD, row.kind === "period" ? slotDisplay : { ...slotDisplay, unit: "periods" });
               return (
                 <tr key={row.key} data-r={r}>
-                  <th scope="row" className="sticky left-0 z-10 bg-(--mat-thick-solid) px-2 py-1 text-left align-middle font-semibold whitespace-nowrap text-label-1 border-r border-b border-hairline">
+                  {/* compact: the room's two lines fit the 32 px row, or the header made every row 36 px */}
+                  <th scope="row" className={cn("sticky left-0 z-10 bg-(--mat-thick-solid) px-2 text-left align-middle font-semibold whitespace-nowrap text-label-1 border-r border-b border-hairline", slotDisplay.density === "compact" ? "py-0.5" : "py-1")}>
                     <HeaderLabel item={row} title={h.title} sub={h.sub} icon={row.room ? roomIcons?.get(row.room.id) : undefined} onRoomInfo={onRoomInfo} note={restrictionOf(row.room)} />
                   </th>
                   {layout.cols.map((col, c) => {

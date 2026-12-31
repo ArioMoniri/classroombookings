@@ -23,6 +23,7 @@ import { uploadImportWithProgress } from "@/lib/api/shell-extra";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { MagneticDrop, type UploadState } from "./magnetic-drop";
 import { ParseWarningsTable, TruncatedWarnings } from "./parse-warnings-table";
 import { diffCounts, diffRoomMaster, parseRoomMaster, type DiffRow, type DiffStatus, type MasterParse } from "./room-master-model";
@@ -108,7 +109,7 @@ export function RoomMasterImport({ term, onStep, onBack }: { term: Pick<Term, "i
     // after this commit (not inside the effect body): read the file, then the focus goes to the apply button
     void Promise.resolve()
       .then(() => (f ? choose([f], true) : onStep("preview")))
-      .then(() => requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="room-master-apply"]:not([disabled])')?.focus()));
+      .then(() => focusWhenDrawn(() => document.querySelector<HTMLElement>('[data-testid="room-master-apply"]:not([disabled])')));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the hand-over is first seen
   }, [handedItem?.token]);
 
@@ -133,7 +134,7 @@ export function RoomMasterImport({ term, onStep, onBack }: { term: Pick<Term, "i
       onStep("done");
       void qc.invalidateQueries({ queryKey: ["rooms"] });
       void qc.invalidateQueries({ queryKey: ["imports"] });
-      requestAnimationFrame(() => resultRef.current?.focus());
+      focusWhenDrawn(() => resultRef.current);
     } catch (e) {
       if (token && isStageGone(e)) {
         // the 10 minutes ran out: the bytes go if the browser still has them, else the zone comes back

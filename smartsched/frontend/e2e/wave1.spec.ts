@@ -191,6 +191,7 @@ test("wave1 1. room features: a typed feature, a value in the grid, the bulk CSV
   await dialog.getByTestId("feature-save").click();
   await expect(dialog.getByTestId("feature-impact")).toBeVisible();
   await expect(dialog.getByTestId("feature-impact")).toContainText(TAG);
+  await page.waitForTimeout(500); // a double press on "Kaydet" must not confirm the impact unread (ui/press-once.ts)
   await dialog.getByTestId("feature-save").click();
   await expect(dialog).toBeHidden();
   await expect.poll(async () => (await api<{ tags: string[] }>("GET", `/room-admin/rooms/${ctx.room.id}/features`)).tags).not.toContain(TAG);

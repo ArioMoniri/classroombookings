@@ -48,6 +48,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import rls
 from app.core.config import get_settings
+from app.core.db import pause
 from app.core.export_safety import safe_writer
 from app.core.security import decrypt_secret, hash_password, revoke_tokens
 from app.importers import normalize as tr_norm
@@ -2340,6 +2341,9 @@ async def export_zip(session: AsyncSession, user: User, request_id: int) -> byte
     if r.status != "DONE" or r.download_expires_at is None or r.download_expires_at <= now:
         raise KvkkError(410, "expired", "the download expired; make a new request", "indirme süresi doldu; yeni talep")
     data = await export_data(session, user)
+    # The reads above take a second or two and end here: SQLite refuses the audit row below ("database is locked") when
+    # anything else was written since they began (browser test loop-r1-laneD 2).
+    await pause(session)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("data.json", json.dumps(data, ensure_ascii=False, indent=2, default=_iso))

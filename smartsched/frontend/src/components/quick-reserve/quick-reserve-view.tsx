@@ -52,6 +52,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { useHydrated } from "@/lib/use-hydrated";
 import { holidayLine } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { NoBookingTerm } from "@/components/bookings/no-booking-term";
 import { ChipRadioGroup } from "./chip-radio-group";
 import { TermNotice } from "./term-notice";
@@ -343,7 +344,7 @@ export function QuickReserveView() {
       }
       const text = err.status === 0 ? t("quickReserve.error.network") : conflict ? t("quickReserve.conflict.body") : bookingErrorMessage(err, t, { formatDate: fmt.short, locale });
       setError({ kind: conflict ? "conflict" : "other", text, wait: conflict ? { date: day, start_period: span[0]!.start_period, end_period: span[span.length - 1]!.end_period, term_id: termId, room_id: room.room_id } : undefined });
-      window.requestAnimationFrame(() => document.getElementById("qr-error")?.focus());
+      focusWhenDrawn(() => document.getElementById("qr-error"));
     } finally {
       setBusy(false);
     }
