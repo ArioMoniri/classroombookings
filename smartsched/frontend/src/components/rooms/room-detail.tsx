@@ -152,7 +152,8 @@ export function RoomDetail({ id }: { id: number }) {
 
       {panels.noRun ? <p className="type-callout text-label-2">{t("roomsV2.noRun")}</p> : null}
 
-      <SettleStack below="xl" className={cn("grid gap-4", (r.photo_url || panels.timetable || freeCard) && "xl:grid-cols-[minmax(0,1fr)_340px]")}>
+      {/* the second column is made of the same run as the week: shown before it, it is empty and then pushed down */}
+      <SettleStack below="xl" capMs={10_000} className={cn("grid gap-4", (r.photo_url || panels.timetable || freeCard) && "xl:grid-cols-[minmax(0,1fr)_340px]")}>
         <SettleStack className="flex min-w-0 flex-col gap-4">
           {/* until the permissions are here it is not known whether the week stands on this page */}
           <Settling when={permsLoading} />
