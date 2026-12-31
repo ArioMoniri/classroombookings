@@ -143,7 +143,11 @@ describe("/bookings · round 6", () => {
     Object.assign(state, { perms: ["book_single.create"], search: "", compact: false, replaced: [], pushed: [], grid: dayGrid(1) });
     vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes("/bookings/rooms") ? ROOMS : {}), { status: String(url).includes("/bookings/rooms") ? 200 : 404, headers: { "content-type": "application/json" } })));
   });
-  afterEach(() => {
+  afterEach(async () => {
+    // "go to the next open day" moves the focus 50 ms later and then watches it (focus-after.ts); a fast next test had its
+    // focus taken away in between, and its key press went elsewhere (pod run #284). A key press ends the watch.
+    await new Promise((r) => setTimeout(r, 60));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift" }));
     state.grid = null;
     state.search = "";
     state.compact = false;

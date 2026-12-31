@@ -44,7 +44,7 @@
   --now: #ff453a;
   --now-strong: #ff453a;
   --now-strong-fg: #0b1220;
-  --cal-canvas: #0b1220;
+  --cal-canvas: var(--mat-regular-solid); /* the card's own grey: the navy canvas read as a second surface inside its grey header and footer */
   --cal-line: rgba(255, 255, 255, 0.08);
   --cal-line-strong: rgba(255, 255, 255, 0.14);
   --cal-past: rgba(255, 255, 255, 0.035);
@@ -61,6 +61,11 @@
 .cal-canvas {
   background: var(--cal-canvas);
   color: var(--label-1);
+}
+
+/* a pinned cell is opaque, so it covers its row's hairline (an inset shadow of the row) and draws its own */
+.hairline-b > :is(.cal-canvas, .cal-sticky).sticky {
+  box-shadow: var(--edge-hairline-b);
 }
 
 /* ---------------------------------------------------------------- event chip (Apple Calendar anatomy, §7.2) */

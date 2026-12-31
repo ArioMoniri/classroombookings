@@ -12,6 +12,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { DashboardSummary } from "@/lib/api/schemas";
 import { useI18n } from "@/lib/i18n/provider";
+import { pct as percent } from "@/lib/i18n/turkish";
 import { PERIODS, dayName } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -61,7 +62,7 @@ export function UtilisationHeatmap({ data, week }: { data: DashboardSummary; wee
   const caption = `${t("dashboard.utilisation")}, ${t("common.week")} ${week}`;
   const rows = mode === "day" || realPeriod.length ? buildingRows : [{ building: t("common.all"), utilisation: data.utilisation, rooms: data.rooms_bookable }];
   const valueAt = (row: { building: string; utilisation: number }, c: number) => (mode === "day" ? dayValue(row.building, row.utilisation, c) : periodValue(row.building, c));
-  const labelAt = (building: string, c: number, pct: number) => (mode === "day" ? `${building} · ${dayName(c, locale)} · ${pct}%` : `${building} · ${PERIODS[c - 1]?.start ?? c} · ${pct}%`);
+  const labelAt = (building: string, c: number, pct: number) => (mode === "day" ? `${building} · ${dayName(c, locale)} · ${percent(pct, { locale })}` : `${building} · ${PERIODS[c - 1]?.start ?? c} · ${percent(pct, { locale })}`);
   const hrefAt = (building: string, c: number) => (mode === "day" ? `/timetable?day=${c}&building=${building}` : `/timetable?period=${c}`);
 
   if (phone) {
@@ -108,7 +109,7 @@ export function UtilisationHeatmap({ data, week }: { data: DashboardSummary; wee
           linkAs={Link}
           items={ranked.map(({ row, value }) => {
             const pct = Math.round(value * 100);
-            return { key: row.building, label: row.building, value: pct, display: `${pct}%`, href: hrefAt(row.building, col), linkLabel: labelAt(row.building, col, pct) };
+            return { key: row.building, label: row.building, value: pct, display: percent(pct, { locale }), href: hrefAt(row.building, col), linkLabel: labelAt(row.building, col, pct) };
           })}
         />
       </div>

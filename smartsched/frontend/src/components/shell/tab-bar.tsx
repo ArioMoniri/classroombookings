@@ -83,8 +83,24 @@ const ITEM = "relative isolate flex min-h-12 w-full min-w-[min(2.75rem,44px)] fl
  *  off either (MOBILE.md M-09: no ellipsis at 320 or 390): a two-word label takes two centred lines, a long word breaks
  *  (hyphenated where the browser can) instead of ending in "…"; the tab-only words are ≤ 8 letters.
  *  GLISSE-6: "Rezervasyon" broke into "Rezervasy / on" at 390 px. From a 18 rem bar up (a phone at the default text size) a
- *  column is at least as wide as its label, so no word breaks; larger text keeps the breaking rule above. */
-const LABEL = "type-caption min-w-0 max-w-full text-center line-clamp-2 [overflow-wrap:anywhere] hyphens-auto @min-[18rem]:[overflow-wrap:normal] @min-[18rem]:hyphens-none";
+ *  column is at least as wide as its label, so no word breaks; larger text keeps the breaking rule above.
+ *  Glisse last pass (2026-12): at 200 % text it still read "Rezer / vas…", cut in three with no hyphen. The label grows
+ *  only as far as its half fits the column (4.2 % of the bar, about 140 % of the default), and it breaks at a syllable. */
+const LABEL = "type-caption @max-[18rem]:text-[min(0.6875rem,4.2cqi)] @max-[18rem]:leading-[1.15] min-w-0 max-w-full text-center line-clamp-2 [overflow-wrap:anywhere] hyphens-auto @min-[18rem]:[overflow-wrap:normal] @min-[18rem]:hyphens-none";
+/** Where a long tab word may break: few browsers hyphenate Turkish by themselves. */
+const SYLLABLE: Record<string, number> = { Rezervasyon: 5, Talepler: 5 };
+function TabLabel({ children }: { children: string }) {
+  const at = SYLLABLE[children];
+  if (!at) return children;
+  return (
+    <>
+      {children.slice(0, at)}
+      {/* a soft hyphen that only exists as style: the label's text stays the plain word */}
+      <span className="@max-[18rem]:before:content-['\00AD']" />
+      {children.slice(at)}
+    </>
+  );
+}
 /** the glyph box: 20 px icons (tokens §A3) on one line for every tab, the detached search included */
 const ICON = "relative flex [&_svg]:size-5 [&_svg]:stroke-[1.75]";
 /** routes whose screen carries its own bottom bar (studio-bottom-bar, the wizard's step capsule) */
@@ -124,7 +140,7 @@ export function TabBar() {
           {icon}
         </span>
         <span aria-hidden data-slot="tab-label" className={cn(LABEL, active ? "font-semibold text-tint-text" : "text-label-2")}>
-          {label}
+          <TabLabel>{label}</TabLabel>
         </span>
         {extra.count ? (
           // after the label in the DOM (innerText starts with the label), drawn from the glyph's right edge outwards: its

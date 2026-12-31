@@ -10,6 +10,7 @@ import { singleConfig } from "@/components/charts/chart-tokens";
 import { BarList } from "@/components/ui/bar-list";
 import type { DashboardSummary } from "@/lib/api/schemas";
 import { useI18n } from "@/lib/i18n/provider";
+import { pct as percent } from "@/lib/i18n/turkish";
 import { PERIODS } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
@@ -68,7 +69,7 @@ export function PeriodArea({ data }: { data: DashboardSummary | undefined }) {
 const SERIES = ["util"] as const;
 
 export function BuildingBars({ data, className }: { data: DashboardSummary; className?: string }) {
-  const { t, n } = useI18n();
+  const { t, locale } = useI18n();
   const rows = useMemo(() => data.utilisation_by_building.map((b) => ({ building: b.building, util: Math.round(b.utilisation * 100), rooms: b.rooms })), [data]);
   if (!rows.length) return <p className={cn("type-callout text-label-2", className)}>{t("common.noData")}</p>;
   // values at the bar end, no axes (review 2026-10-15 §3 Dashboard: "building bars have no value labels")
@@ -79,7 +80,7 @@ export function BuildingBars({ data, className }: { data: DashboardSummary; clas
       labelWidth="3rem"
       max={100}
       tone="var(--seq-4)"
-      items={rows.map((r) => ({ key: r.building, label: <span title={t("glass.dashboard.buildingRow", { pct: r.util, rooms: r.rooms })}>{r.building}</span>, value: r.util, display: `${n(r.util)}%` }))}
+      items={rows.map((r) => ({ key: r.building, label: <span title={t("glass.dashboard.buildingRow", { pct: r.util, rooms: r.rooms })}>{r.building}</span>, value: r.util, display: percent(r.util, { locale }) }))}
     />
   )
 }

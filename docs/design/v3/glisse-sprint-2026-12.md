@@ -100,3 +100,22 @@ content is the bright one. Glisse's `--lg-sidebar-glass` (a grey, not a white) s
 |---|---|---|---|---|
 | Content scrolls under the breadcrumbs | capsule fades in over the first 48 px | scroll-linked opacity | on / off at 8 px | always on, solid |
 | Content scrolls under the action capsule | tint thickens .35 → 1 (as before) | scroll-linked opacity | on / off at 8 px | always solid |
+
+## 8. Last pass (2026-12-30)
+
+References for dense admin tools: [Bonsai](https://mobbin.com/screens/63dcfe72-1526-4727-bbe3-62eccf69ff97) (one accent, one toolbar row,
+a table on one plane), [Dropbox admin](https://mobbin.com/screens/92217a2d-19ab-4ca6-ade2-baa2968f1041) (one right edge for search, filters
+and table) and [Zoom](https://mobbin.com/screens/063e34e3-554b-47b0-a3d2-da899d29157a) (four numbers, one row). Only what broke a rule
+above was changed:
+
+| Screen | Was | Is |
+|---|---|---|
+| Dialogs, side sheets | blurred on every frame of the opening | solid while they move, glass at rest (motion.md §3.24) |
+| Özet | four numbers as three and one; `28%` beside `%24` | one row, or two and two; `%28` |
+| Talepler (All classes) | not marked in the sidebar or the tab bar; on the phone the chosen view was off the right edge, and the document scrolled behind its own scrolling list | marked; in sight; one scroller |
+| Talepler and Çizelge, dark | navy rows inside a grey header and footer | one grey, the card's (`--cal-canvas`) |
+| Talepler | row lines stopped at the pinned column | they run through |
+| Oluştur, phone | the step's name twice | once |
+| Kurulum | search and checklist 960 px wide, the groups below wider | one right edge |
+| Hızlı rezervasyon | "Tarih seç…" and "Tümünü göster" stood 12 px in from their column | on the column's edge |
+| 200 % text, phone | "Rezer / vas…" in the tab bar, a title cut at the edge | "Rezer- / vasyon"; the title fits |

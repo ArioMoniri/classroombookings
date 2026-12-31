@@ -84,6 +84,8 @@ export function isActive(pathname: string, search: string, href: string): boolea
   const [path, query] = href.split("?");
   if (query) return pathname === path && search.includes(query);
   if (path === "/settings") return pathname.startsWith(path);
+  // Talepler opens All classes (app/(app)/requests redirects there), so that page is this row's page
+  if (path === "/requests" && isActive(pathname, search, "/classes")) return true;
   return pathname === path || pathname.startsWith(`${path}/`);
 }
 
