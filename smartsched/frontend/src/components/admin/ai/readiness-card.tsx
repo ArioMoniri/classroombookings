@@ -11,7 +11,8 @@ import { CheckCircle2, ChevronDown, CircleAlert, Info, TriangleAlert } from "luc
 import Link from "next/link";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { Alert, Loading } from "@/components/admin/kit";
+import { Alert } from "@/components/admin/kit";
+import { SettlingCard } from "@/components/common/settle-stack";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BusyLabel, busyProps } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
@@ -44,11 +45,7 @@ export function ReadinessCard({ go, canEdit = true }: { go: (tab: string) => voi
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const headId = useId();
-  if (q.isLoading) return (
-      <Card className="px-4 py-4" data-testid="ai-readiness-loading">
-        <Loading />
-      </Card>
-    );
+  if (q.isLoading) return <SettlingCard title={t("aiAdmin.readiness.title")} description={t("aiAdmin.readiness.lead")} rows={3} data-testid="ai-readiness-loading" />;
   if (!q.data) return <Alert tone="error" testId="ai-readiness-error">{errorMessage(q.error, locale, t("aiAdmin.error.load"))}</Alert>;
   const data = q.data;
   const open = data.gates.filter((g) => g.state !== "ok");

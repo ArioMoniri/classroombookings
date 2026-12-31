@@ -111,10 +111,11 @@ export function Alert({ testId, ...props }: ComponentProps<typeof UiAlert> & { t
   return <UiAlert data-testid={testId} {...props} />;
 }
 
+/** `data-settling`: in a SettleStack nothing is painted below it until its content is there (FL-R20-ADM-003). */
 export function Loading({ label, className }: { label?: string; className?: string }) {
   const t = useT();
   return (
-    <p className={cn("flex items-center gap-2 py-6 type-callout text-label-2", className)} role="status">
+    <p data-settling className={cn("flex items-center gap-2 py-6 type-callout text-label-2", className)} role="status">
       <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
       {label ?? t("crbs.common.loading")}
     </p>

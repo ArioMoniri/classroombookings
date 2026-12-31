@@ -13,7 +13,8 @@
 import { Copy, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Field, FieldRow, Loading, SelectField } from "@/components/admin/kit";
+import { Field, FieldRow, SelectField } from "@/components/admin/kit";
+import { SettleStack, SettlingCard } from "@/components/common/settle-stack";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { BusyButton } from "@/components/ui/busy-label";
@@ -39,17 +40,17 @@ const KEYS = [identityKeys.config, identityKeys.providers, identityKeys.mappings
  */
 export function SsoSettings() {
   return (
-    <div className="flex flex-col gap-8">
+    <SettleStack className="flex flex-col gap-8">
       <IdentityProvidersPanel />
       <MicrosoftSettings />
-    </div>
+    </SettleStack>
   );
 }
 
 function MicrosoftSettings() {
   const { t, locale } = useI18n();
   const q = useSsoConfig();
-  if (q.isLoading) return <Loading />;
+  if (q.isLoading) return <SettlingCard title={t("sso.admin.title")} description={t("sso.admin.lead")} rows={1} data-testid="sso-loading" />;
   if (q.isError || !q.data) return <Alert tone="error">{problemText(q.error, locale) ?? apiProblem(q.error, locale).text ?? t("sso.admin.loadError")}</Alert>;
   return <SsoForm key={q.data.updated_at ?? "new"} cfg={q.data} />;
 }

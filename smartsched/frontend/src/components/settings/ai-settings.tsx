@@ -12,6 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { pageActionsCapsule } from "@/components/admin/kit";
+import { SettleStack, SettlingCard } from "@/components/common/settle-stack";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -100,6 +101,14 @@ export function AiCard() {
   const saveModel = (
     <Button size="sm" className={cn("pointer-coarse:h-11", typing && "mt-3")} onClick={() => void saveModelChoice()} disabled={!s || model === s.anthropic_model || update.isPending} data-testid="save-model">{t("common.save")}</Button>
   );
+  // before the answer it is not known whether a key is stored: no key form that a masked key then replaces
+  if (settings.isLoading)
+    return (
+      <>
+        <SettlingCard id="ai-key" className="scroll-mt-16" title={t("settings.apiKey")} description={t("settings.apiKeyHint")} rows={2} data-testid="ai-key-loading" />
+        <SettlingCard id="ai-model" className="scroll-mt-16" title={t("settings.model")} description={t("glass.settings.modelHint")} rows={3} />
+      </>
+    );
   return (
     <>
       <Card id="ai-key" className="scroll-mt-16">
@@ -177,12 +186,12 @@ export function AiSettingsCards() {
   const { can } = usePermissions();
   if (!can(["planning.admin", "setup.settings"])) return null;
   return (
-    <div className="space-y-5" data-testid="ai-settings">
+    <SettleStack className="flex flex-col gap-5" data-testid="ai-settings">
       <AiCard />
       {/* the one AI-policy control: the council's council_ai_enabled setting is an alias of it (app/ai/policy.py) */}
       <div id="ai-policy" className="scroll-mt-16">
         <AiPolicyCard />
       </div>
-    </div>
+    </SettleStack>
   );
 }

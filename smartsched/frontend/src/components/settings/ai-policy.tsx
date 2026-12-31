@@ -104,7 +104,7 @@ export function AiPolicyCard() {
   };
 
   return (
-    <Card data-testid="ai-policy">
+    <Card data-settling={q.isLoading || undefined} data-testid="ai-policy">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>{t("settings.aiPolicy.title")}</CardTitle>

@@ -8,6 +8,7 @@
 import { PlugZap } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { SettleStack, SettlingCard } from "@/components/common/settle-stack";
 import { Button } from "@/components/ui/button";
 import { BusyLabel } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
@@ -23,13 +24,13 @@ import { SsoSettings } from "@/components/identity/sso-settings";
 import { SecurityContactCard } from "@/components/settings/security-contact";
 import { SigninSecuritySettings } from "@/components/settings/signin-security";
 import { ldapTestText } from "./ldap-test-text";
-import { Alert, Field, FieldRow, Loading, PageTitle, SectionTitle, SelectField } from "./kit";
+import { Alert, Field, FieldRow, PageTitle, SectionTitle, SelectField } from "./kit";
 
 export function LdapSettingsView() {
   const { t } = useI18n();
   const { can } = usePermissions();
   return (
-    <div className="flex max-w-[960px] flex-col gap-8" data-testid="authentication-settings">
+    <SettleStack className="flex max-w-[960px] flex-col gap-8" data-testid="authentication-settings">
       <PageTitle title={t("admin.authentication.title")} subtitle={t("admin.authentication.lead")} className="mb-0" />
       <section id="ldap" aria-labelledby="ldap-h" className="flex scroll-mt-16 flex-col gap-3">
         <SectionTitle id="ldap-h">{t("admin.authentication.ldap")}</SectionTitle>
@@ -51,14 +52,20 @@ export function LdapSettingsView() {
       <section id="security-contact" aria-label={t("settings.securityContact.title")} className="scroll-mt-16 empty:hidden">
         <SecurityContactCard />
       </section>
-    </div>
+    </SettleStack>
   );
 }
 
 function LdapSection() {
   const { t } = useI18n();
   const q = useLdapSettings();
-  if (q.isLoading) return <Loading />;
+  if (q.isLoading)
+    return (
+      <div className="flex flex-col gap-6">
+        <p className="type-callout text-label-2">{t("crbs.ldap.lead")}</p>
+        <SettlingCard rows={8} data-testid="ldap-loading" />
+      </div>
+    );
   if (!q.data) return <Alert tone="error">{bookingErrorMessage(crbsError(q.error), t)}</Alert>;
   return <LdapForm key={JSON.stringify(q.data)} data={q.data} />;
 }

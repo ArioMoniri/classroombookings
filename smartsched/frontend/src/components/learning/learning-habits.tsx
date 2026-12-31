@@ -61,7 +61,7 @@ export function LearningHabits({ termId }: { termId: number | null }) {
       <h3 id="mem-habits" className="type-headline">{t("adaptive.habit.title")}</h3>
       <p className="type-footnote text-label-2">{t("adaptive.habit.hint")}</p>
       {q.isLoading ? (
-        <Skeleton className="h-16 w-full" />
+        <Skeleton data-settling className="h-16 w-full" />
       ) : q.isError ? (
         <p role="alert" className="type-footnote text-label-2">{t("learning.list.error")}</p>
       ) : (q.data ?? []).length === 0 ? (

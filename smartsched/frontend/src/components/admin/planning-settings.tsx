@@ -9,6 +9,7 @@
 import { ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PageTitle } from "@/components/admin/kit";
+import { SettleStack } from "@/components/common/settle-stack";
 import { LearningMemoryPanel } from "@/components/learning/learning-memory-panel";
 import { RelaxationTermCard } from "@/components/runs/relaxation-term-card";
 import { ImportCard } from "@/components/settings/import-hosts-card";
@@ -23,7 +24,7 @@ export function PlanningSettings() {
   const settingsAdmin = can(["planning.admin", "setup.settings"]);
   const planningAdmin = can("planning.admin");
   return (
-    <div className="flex max-w-[960px] flex-col gap-5" data-testid="planning-settings">
+    <SettleStack className="flex max-w-[960px] flex-col gap-5" data-testid="planning-settings">
       <PageTitle title={t("admin.planning.title")} subtitle={t("admin.planning.lead")} className="mb-0" />
       {settingsAdmin ? (
         <section id="solver" aria-label={t("settings.solver")} className="scroll-mt-16" data-testid="planning-solver">
@@ -51,7 +52,7 @@ export function PlanningSettings() {
           <ImportCard />
         </AdvancedFold>
       ) : null}
-    </div>
+    </SettleStack>
   );
 }
 

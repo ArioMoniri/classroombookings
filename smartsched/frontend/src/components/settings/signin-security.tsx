@@ -81,7 +81,7 @@ export function SigninSecuritySettings() {
   }, [q.dataUpdatedAt]);
   if (q.isLoading)
     return (
-      <Card variant="glass">
+      <Card data-settling variant="glass">
         <CardContent className="flex flex-col gap-3 py-5">
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-24 w-full" />

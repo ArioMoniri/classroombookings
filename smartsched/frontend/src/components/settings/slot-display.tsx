@@ -26,6 +26,7 @@ import { BusyButton } from "@/components/ui/busy-label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { useBookingContext, useBookingDates, useBookingGrid, type Grid, type GridPeriod, type GridSlot } from "@/lib/api/crbs";
@@ -137,7 +138,8 @@ export function SlotDisplaySettings({ onSaved, className }: { onSaved?: () => vo
 
   return (
     <div className={cn("grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]", className)} data-testid="slot-display-settings">
-      <Card>
+      {/* its values, one line and the preview card come with the periods: what stands below the settings waits for them */}
+      <Card data-settling={loading || !saved.ready || undefined}>
         <CardHeader>
           <CardTitle>{t("slotDisplay.title")}</CardTitle>
           <CardDescription>
@@ -265,7 +267,9 @@ export function SlotDisplaySettings({ onSaved, className }: { onSaved?: () => vo
               </div>
             ) : !loading ? (
               <p className="type-footnote text-label-2">{t("slotDisplay.empty")}</p>
-            ) : null}
+            ) : (
+              <Skeleton className="h-[1lh] w-48 type-footnote" />
+            )}
           </Group>
 
           <Group legend={t("slotDisplay.defaultView.legend")}>

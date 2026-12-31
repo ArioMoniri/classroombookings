@@ -134,7 +134,7 @@ export function RoomFreeTimes({ free, phone }: { free: RoomFree; phone: boolean 
       <h2 id="free-finder" tabIndex={-1} className="type-headline outline-hidden" data-focus-fallback>{t("roomsV2.freeFinder")}</h2>
       {free.noTerm ? <p className="type-callout text-label-2">{t("roomsV2.noWeek")}</p> : null}
       {free.error && !grid ? <Alert tone="error">{bookingErrorMessage(crbsError(free.error), t, { formatDate: fmt.short, locale })}</Alert> : null}
-      {free.loading ? <Skeleton className="h-40 rounded-xl" /> : null}
+      {free.loading ? <Skeleton data-settling className="h-40 rounded-xl" /> : null}
       {grid ? (
         <>
           <div className="flex items-center gap-1" role="group" aria-label={t("roomsV2.week")}>

@@ -84,7 +84,7 @@ function SecurityContactForm() {
   };
 
   return (
-    <Card data-testid="settings-security-contact">
+    <Card data-settling={q.isLoading || undefined} data-testid="settings-security-contact">
       <CardHeader>
         <CardTitle>{t("settings.securityContact.title")}</CardTitle>
         <CardDescription>{t("settings.securityContact.lead")}</CardDescription>
