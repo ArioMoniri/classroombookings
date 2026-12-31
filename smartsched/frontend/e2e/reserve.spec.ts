@@ -433,6 +433,7 @@ test("12. multi-booking: include per row and details per slot with copy-down", a
   await expect(dialog.getByTestId(`multi-notes-${secondId}`)).toHaveValue("Satır notu");
   await dialog.getByTestId(`multi-include-${secondId}`).click();
   await dialog.getByTestId("multi-check").click();
+  await page.waitForTimeout(500); // the check became the confirm button in place: a double press books nothing (ui/press-once.ts)
   await dialog.getByTestId("multi-confirm").click();
   await expect(dialog).toBeHidden();
   await expect(cell(page, span[0]!)).toHaveAttribute("data-tone", "booked-mine");
