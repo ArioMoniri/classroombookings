@@ -275,7 +275,7 @@ describe("CH12-F05 · 44 px hit areas around the charts on phones", () => {
   it("the dashboard KPI numbers, the runs table links and the profile's inline links grow on touch", () => {
     const cases: [string, string][] = [
       ["components/dashboard/dashboard-view.tsx", 'className={cn("relative rounded-md type-kpi'],
-      ["components/runs/runs-list.tsx", 'className={cn("relative truncate font-medium text-label-1'],
+      ["components/runs/runs-list.tsx", 'className={cn("relative min-w-0 font-medium text-label-1'],
       ["components/notifications/preferences-panel.tsx", 'href="/profile#channels" className={cn("relative'],
       ["components/settings/calendar-connections.tsx", 'href="/profile#privacy" className={cn("relative'],
       ["components/privacy/calendar-consent.tsx", 'href={refusal.href} className={cn("relative'],
@@ -285,6 +285,8 @@ describe("CH12-F05 · 44 px hit areas around the charts on phones", () => {
       const line = src(file).split("\n").find((l) => l.includes(needle));
       expect(line, `${file}: ${needle}`).toBeDefined();
       expect(line).toContain("coarseHitArea");
+      // "truncate" hides what overflows the link, its larger touch area too: the cut belongs on a box inside it
+      expect(line, `${file}: ${needle}`).not.toMatch(/\btruncate\b/);
     }
   });
 });
