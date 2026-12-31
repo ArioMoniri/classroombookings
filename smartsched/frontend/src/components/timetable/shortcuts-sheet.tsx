@@ -1,6 +1,7 @@
 "use client";
 /** Calendar keyboard map (calendar.md §12), opened with "?". Browser-safe keys only (no ⌘1–6). */
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SingleKeySwitch } from "@/components/shell/single-key-switch";
 import { useI18n } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n";
 
@@ -21,6 +22,7 @@ export function ShortcutsSheet({ open, onOpenChange }: { open: boolean; onOpenCh
           <SheetDescription>{t("calendar.lassoHint")}</SheetDescription>
         </SheetHeader>
         <div className="flex flex-col gap-5 overflow-y-auto px-4 pb-6">
+          <SingleKeySwitch />
           {GROUPS.map((g) => (
             <section key={g.title}>
               <h3 className="mb-1.5 type-caption font-semibold text-label-3">{t(g.title)}</h3>

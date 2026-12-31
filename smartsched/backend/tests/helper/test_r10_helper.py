@@ -84,16 +84,27 @@ async def test_r10_recent_actions_say_what_became_of_a_request(env) -> None:  # 
     r = await env.client.post(f"/api/v1/approvals/{asked}/decide", json={"decision": "approve"}, headers=a.headers)
     assert r.status_code == 200, r.text
     row = (await _recent(env, t))[0]
-    assert row["label"]["tr"].startswith("Talebiniz onaylandı") and "state" not in row
+    assert row["label"]["tr"].startswith("Talep gönderildi: A 102") and row["state"]["tr"] == "Onaylandı"
     # a second one, withdrawn: both rows are true
     await _confirmed(env, t, "create_booking", room="A102", date=FAR.isoformat(), period_id=env.periods["P1"])
     asked = (await card(env, t, "cancel_my_booking")).json()["rows"][0]["actions"][0]["args"]["request_id"]
     await _confirmed(env, t, "withdraw_my_request", request_id=asked)
-    assert [x["label"]["en"].split(":")[0] for x in await _recent(env, t)] == [
-        "Request withdrawn",
-        "Request withdrawn",
-        "Request approved",
+    # FL-R18-NAI-006: one withdrawal reads as one, and both rows name the day and the time
+    rows = await _recent(env, t)
+    assert [(x["label"]["en"].split(":")[0], x.get("state", {}).get("en")) for x in rows] == [
+        ("Request withdrawn", None),
+        ("Request sent", "Withdrawn"),
+        ("Request sent", "Approved"),
     ]
+    assert rows[0]["label"]["tr"].split(": ")[1] == rows[1]["label"]["tr"].split(": ")[1]
+    # a rejected one says so where the others say "Done"
+    await _confirmed(env, t, "create_booking", room="A102", date=FAR.isoformat(), period_id=env.periods["P1"])
+    asked = (await card(env, t, "cancel_my_booking")).json()["rows"][0]["actions"][0]["args"]["request_id"]
+    body = {"decision": "reject", "reason": "x"}
+    r = await env.client.post(f"/api/v1/approvals/{asked}/decide", json=body, headers=a.headers)
+    assert r.status_code == 200, r.text
+    row = (await _recent(env, t))[0]
+    assert row["label"]["tr"].startswith("Talep gönderildi") and row["state"]["tr"] == "Reddedildi"
 
 
 async def _own_course(uid: int) -> tuple[Course, Course]:

@@ -17,7 +17,7 @@ export function stopLanding(): void {
   stopCurrent?.();
 }
 
-function headingOf(section: HTMLElement): HTMLElement {
+export function headingOf(section: HTMLElement): HTMLElement {
   const labelled = section.getAttribute("aria-labelledby")?.split(/\s+/)[0];
   const named = labelled ? document.getElementById(labelled) : null;
   return named ?? (section.matches("h1,h2,h3") ? section : section.querySelector<HTMLElement>("h1,h2,h3")) ?? section;

@@ -20,7 +20,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.helper import cards, schema
 from app.models.base import utcnow
-from app.models.booking import PENDING
 from app.models.helper import HelperActionInvocation, HelperNote
 from app.services.bookings_perms import Access
 
@@ -34,16 +33,17 @@ DONE_LABELS: dict[str, tuple[str, str]] = {
     "undo_last_helper_action": ("Geri alındı", "Undone"),
     "remember_note": ("Not kaydedildi", "Note saved"),
 }
-#: a booking made as a request (#263): what became of it, by the request's status
-REQUEST_LABELS: dict[str, tuple[str, str]] = {
-    "PENDING": ("Talep gönderildi", "Request sent"),
-    "APPROVED": ("Talebiniz onaylandı", "Request approved"),
-    "REJECTED": ("Talebiniz reddedildi", "Request declined"),
-    "WITHDRAWN": ("Talep geri çekildi", "Request withdrawn"),
-    "EXPIRED": ("Talebin süresi doldu", "Request expired"),
-    "CANCELLED": ("Talep iptal edildi", "Request cancelled"),
+#: a booking made as a request (#263): the row says what the person did; what became of it stands where the other rows
+#: say "Yapıldı" (FL-R18-NAI-006: "Talebiniz reddedildi · Yapıldı", and a withdrawal read as two of them)
+REQUEST_SENT = ("Talep gönderildi", "Request sent")
+REQUEST_STATES: dict[str, tuple[str, str]] = {
+    "PENDING": ("Onay bekliyor", "Waiting for approval"),
+    "APPROVED": ("Onaylandı", "Approved"),
+    "REJECTED": ("Reddedildi", "Declined"),
+    "WITHDRAWN": ("Geri çekildi", "Withdrawn"),
+    "EXPIRED": ("Süresi doldu", "Expired"),
+    "CANCELLED": ("İptal edildi", "Cancelled"),
 }
-WAITING = ("Onay bekliyor", "Waiting for approval")
 FEATURES = {"booking": "my_bookings", "approval_request": "requests", "note": "profile.helper_memory"}
 #: the booking status a click leaves (undo is offered only while it still holds)
 _LEFT = {"create_booking": ("BOOKED", "PENDING"), "cancel_my_booking": ("CANCELLED",)}
@@ -87,6 +87,8 @@ async def _request(session: AsyncSession, request_id: int) -> Pair | None:
     from app.models.catalog import Room
 
     req = await session.get(ApprovalRequest, request_id)
+    if req is not None and req.booking_id is not None and (label := (await _booking(session, req.booking_id))[0]):
+        return label  # with the day and the time, like the row of the request itself
     room = await session.get(Room, req.room_id) if req is not None else None
     return (room.display_name, room.display_name) if room is not None else None
 
@@ -122,9 +124,9 @@ async def recent(session: AsyncSession, access: Access, limit: int = 5) -> list[
         if inv.entity_type == "booking" and inv.entity_id is not None:
             detail, start, status = await _booking(session, inv.entity_id)
             asked = await _asked(session, inv.entity_id, access.user_id) if inv.action == "create_booking" else None
-            if asked is not None and inv.status == "done":
-                tr, en = REQUEST_LABELS.get(asked, (tr, en))
-                state = WAITING if asked == PENDING else None
+            if asked is not None:
+                tr, en = REQUEST_SENT
+                state = REQUEST_STATES.get(asked) if inv.status == "done" else None
             possible = possible and inv.undo_event_id is not None and status in _LEFT.get(inv.action, ())
             if possible and inv.done_at is not None and start is not None:
                 until = min(inv.done_at + cf.UNDO_TTL, start)

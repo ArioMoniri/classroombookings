@@ -173,7 +173,7 @@ export function RoomMasterImport({ term, onStep, onBack }: { term: Pick<Term, "i
   return (
     <Card className="max-w-4xl" data-testid="room-master-import">
       <CardHeader>
-        <CardTitle>{t("importFlows.roomMaster.title")}</CardTitle>
+        <CardTitle><h2 id="import-kind-title" tabIndex={-1} className="outline-hidden">{t("importFlows.roomMaster.title")}</h2></CardTitle>
         <p className="type-callout text-label-2">{t("importFlows.roomMaster.lead")}</p>
       </CardHeader>
       <CardContent className="space-y-4">

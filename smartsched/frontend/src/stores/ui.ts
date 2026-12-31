@@ -14,6 +14,8 @@ interface UiState {
   shortcutsOpen: boolean;
   termId: number | null;
   density: Density;
+  /** single-key shortcuts act (lib/single-keys.ts); kept in this browser */
+  singleKeys: boolean;
   /** cross-component contract (generate-and-chat.md §7.6) */
   highlightAssignmentIds: number[];
   changedAssignmentIds: number[];
@@ -26,6 +28,7 @@ interface UiState {
   setShortcutsOpen: (v: boolean) => void;
   setTermId: (id: number | null) => void;
   setDensity: (d: Density) => void;
+  setSingleKeys: (v: boolean) => void;
   setHighlightAssignmentIds: (ids: number[]) => void;
   setChangedAssignmentIds: (ids: number[]) => void;
   setSelectedAssignmentId: (id: number | null) => void;
@@ -41,6 +44,7 @@ export const useUiStore = create<UiState>()(
       shortcutsOpen: false,
       termId: null,
       density: "comfortable",
+      singleKeys: true,
       highlightAssignmentIds: [],
       changedAssignmentIds: [],
       selectedAssignmentId: null,
@@ -52,13 +56,14 @@ export const useUiStore = create<UiState>()(
       setShortcutsOpen: (v) => set({ shortcutsOpen: v }),
       setTermId: (id) => set({ termId: id }),
       setDensity: (d) => set({ density: d }),
+      setSingleKeys: (v) => set({ singleKeys: v }),
       setHighlightAssignmentIds: (ids) => set({ highlightAssignmentIds: ids }),
       setChangedAssignmentIds: (ids) => set({ changedAssignmentIds: ids }),
       setSelectedAssignmentId: (id) => set({ selectedAssignmentId: id }),
     }),
     {
       name: "smartsched.ui",
-      partialize: (s) => ({ sidebarCollapsed: s.sidebarCollapsed, termId: s.termId, density: s.density }),
+      partialize: (s) => ({ sidebarCollapsed: s.sidebarCollapsed, termId: s.termId, density: s.density, singleKeys: s.singleKeys }),
     },
   ),
 );

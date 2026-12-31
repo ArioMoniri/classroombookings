@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n/provider";
@@ -18,6 +18,7 @@ export function ConfirmDialog({
   destructive,
   children,
   testId,
+  safeConfirm = false,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -30,11 +31,14 @@ export function ConfirmDialog({
   destructive?: boolean;
   children?: ReactNode;
   testId?: string;
+  /** the confirm button is the safe answer ("Önce düzelt"): it holds the focus, not the one before it (FL-R19-ADM-003) */
+  safeConfirm?: boolean;
 }) {
+  const confirm = useRef<HTMLButtonElement>(null);
   const { t } = useI18n();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md" data-testid={testId}>
+      <DialogContent className="sm:max-w-md" data-testid={testId} initialFocus={safeConfirm ? confirm : undefined}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
@@ -52,6 +56,7 @@ export function ConfirmDialog({
             {cancelLabel ?? t("common.cancel")}
           </Button>
           <Button
+            ref={confirm}
             variant={destructive ? "destructive" : "default"}
             onClick={() => {
               onConfirm();

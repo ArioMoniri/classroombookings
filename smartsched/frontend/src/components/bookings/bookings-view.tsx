@@ -35,13 +35,13 @@ import { useMyRequests } from "@/lib/api/wave1";
 import { useHydrated } from "@/lib/use-hydrated";
 import { BookingDetailSheet } from "./booking-detail-sheet";
 import { useDeepLinkedBooking } from "./deep-link";
-import { BookingGrid, pickKind, reasonKey, TONE_CLASS, TONE_ICON } from "./booking-grid";
+import { BookingGrid, pickKind, reasonKey, SlotGlyph, TONE_CLASS, TONE_ICON } from "./booking-grid";
 import { bookingErrorMessage } from "./booking-errors";
 import { DatePicker } from "./date-picker";
 import { groupStorageKey, isPastDay, isSelectable, mayBookStarted, rememberedGroup, restrictedRooms, slotKey, timetableMissing, type SlotTone } from "./grid-model";
 import { MultiBookDialog } from "./multi-book-dialog";
 import { GridRefused } from "./grid-refused";
-import { OutsideTermPicker, outsideTerm } from "./outside-term";
+import { beyondTerm, OutsideTermPicker, outsideTerm } from "./outside-term";
 import { RoomInfoSheet, useNow, type RoomContext } from "./room-info-sheet";
 import { todayIso } from "@/components/timetable/model/dates";
 import { CalendarSyncPanel } from "./calendar-sync";
@@ -282,13 +282,14 @@ export function BookingsView() {
   // #280: the week's closed days (a holiday, a blackout) stay in the list with their reason; a weekday the schedule has
   // no periods on is no day of this week
   const closedWeekDays = useMemo(() => {
-    if (!weekMonday) return [];
-    return (dates.data?.dates ?? [])
-      .filter((d) => d.date >= weekMonday && d.date <= addDays(weekMonday, 6) && (!d.open || !!d.holiday))
+    // #276: the room's week brings its own days
+    const days = weekMonday ? (dates.data?.dates ?? []).filter((d) => d.date >= weekMonday && d.date <= addDays(weekMonday, 6)) : g?.display === "room" && lens === "free" ? g.dates : [];
+    return days
+      .filter((d) => !d.open || !!d.holiday || (!!d.closed && d.closed.reason !== "no_week"))
       .filter((d) => !!d.holiday || (!!d.closed && !NOT_A_DAY.has(d.closed.reason)))
       .filter((d) => revealHidden || !(slotDisplay.hide_weekend && d.weekday > 5))
       .map((d) => ({ date: d.date, reason: d.holiday ? holidayLine(d.holiday, t) : (closedLabel(d, locale) ?? "") }));
-  }, [dates.data?.dates, weekMonday, revealHidden, slotDisplay.hide_weekend, t, locale]);
+  }, [dates.data?.dates, weekMonday, g, lens, revealHidden, slotDisplay.hide_weekend, t, locale]);
   const weekGrids = useQueries({
     queries: weekDates.map((d) => {
       const q: GridQuery = { display: "day", date: d, term_id: g?.term.id, room_group_id: g?.room_group_id ?? undefined };
@@ -416,15 +417,17 @@ export function BookingsView() {
   };
   // a day outside every term has no grid and no neighbours of its own: the bar leads to the terms around it
   const refusedDay = query.date ?? dates.data?.today ?? todayIso();
-  const outside = !g && grid.isError ? outsideTerm(sessions, refusedDay) : null;
+  const around = g ? beyondTerm(sessions, g.term) : grid.isError ? outsideTerm(sessions, refusedDay) : null;
+  const outside = { prev: g?.nav.prev ? null : (around?.prev ?? null), next: g?.nav.next ? null : (around?.next ?? null) };
   const refusedPicker = { day: refusedDay, sessions, today: dates.data?.today, fmt, onGo: (to: { date: string; term: number }) => setParams(to, "push") };
+  // FL-R19-NAI-004: while the next day loads (or at the term's edge) an arrow rests but keeps the focus
   const navPrev = (
-    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.prevDay") : t("crbs.toolbar.prevWeek")} disabled={!g?.nav.prev && !outside?.prev} onClick={() => (outside?.prev ? setParams({ ...outside.prev }, "push") : goDate(g?.nav.prev))} data-testid="nav-prev">
+    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.prevDay") : t("crbs.toolbar.prevWeek")} disabled={!g?.nav.prev && !outside.prev} focusableWhenDisabled onClick={() => (outside.prev ? setParams({ ...outside.prev }, "push") : goDate(g?.nav.prev))} data-testid="nav-prev">
       <ChevronLeft />
     </ToolbarButton>
   );
   const navNext = (
-    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.nextDay") : t("crbs.toolbar.nextWeek")} disabled={!g?.nav.next && !outside?.next} onClick={() => (outside?.next ? setParams({ ...outside.next }, "push") : goDate(g?.nav.next))} data-testid="nav-next">
+    <ToolbarButton size={compact ? "icon" : "icon-sm"} className="shrink-0" aria-label={display === "day" ? t("crbs.toolbar.nextDay") : t("crbs.toolbar.nextWeek")} disabled={!g?.nav.next && !outside.next} focusableWhenDisabled onClick={() => (outside.next ? setParams({ ...outside.next }, "push") : goDate(g?.nav.next))} data-testid="nav-next">
       <ChevronRight />
     </ToolbarButton>
   );
@@ -840,7 +843,7 @@ export function BookingsView() {
       </div>
 
       {/* ADM-006: a closed day has nothing to click; its legend stays only for a grid that still shows entries */}
-      {lens === "grid" && !grid.isError && (!closedDay || closedWithEntries) ? <Legend approvalFirst={approvalFirst} hint={!closedDay} /> : null}
+      {lens === "grid" && !grid.isError && (!closedDay || closedWithEntries) ? <Legend approvalFirst={approvalFirst} hint={!closedDay} rules={!!g?.slots.some((s) => s.reason === "policy")} /> : null}
 
       {/* below lg it stands above the tab bar, in the place of the page actions */}
       {multi && (compact || selected.size > 0) ? (
@@ -1023,7 +1026,7 @@ const LEGEND: { tone: SlotTone; key: Parameters<ReturnType<typeof useI18n>["t"]>
   { tone: "unavailable", key: "crbs.legend.unavailable" },
 ];
 
-function Legend({ approvalFirst = false, hint = true }: { approvalFirst?: boolean; hint?: boolean }) {
+function Legend({ approvalFirst = false, hint = true, rules = false }: { approvalFirst?: boolean; hint?: boolean; /** some hours shown are closed by a booking rule (the shield) */ rules?: boolean }) {
   const { t } = useI18n();
   return (
     <div className="flex flex-col gap-2">
@@ -1042,6 +1045,14 @@ function Legend({ approvalFirst = false, hint = true }: { approvalFirst?: boolea
           </li>
         );
       })}
+      {rules ? (
+        <li className="flex items-center gap-1.5" data-testid="legend-rule">
+          <span aria-hidden className={`flex size-5 items-center justify-center rounded-[5px] edge-hairline ${TONE_CLASS.unavailable}`}>
+            <SlotGlyph slot={{ date: "", period_id: 0, room_id: 0, status: "unavailable", reason: "policy" }} className="size-3" />
+          </span>
+          {t("crbs.legend.rule")}
+        </li>
+      ) : null}
     </ul>
     </div>
   );

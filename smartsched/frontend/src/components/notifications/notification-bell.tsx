@@ -17,7 +17,7 @@ import { Bell, CheckCheck, Inbox } from "lucide-react";
 import { animate, AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { StatusBadge } from "@/components/common/status-badge";
 import { runStatusBadge } from "@/components/runs/run-status";
@@ -40,6 +40,18 @@ import { notificationHref, relativeTime, unreadLabel } from "./notification-mode
 import { serverDate } from "@/lib/server-time";
 
 const UNREAD_KEY = ["w1", "notifications", "unread"] as const;
+
+/** FL-R19-ACA-003: the arrows, Home and End walk the rows (from the "read all" button too); Tab goes on as before. */
+function walkRows(e: KeyboardEvent<HTMLElement>): void {
+  const target = e.target as HTMLElement;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !e.currentTarget.contains(target)) return;
+  const rows = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-bell-row]")];
+  const at = rows.findIndex((r) => r.parentElement?.contains(target));
+  const next = { ArrowDown: Math.min(at + 1, rows.length - 1), ArrowUp: Math.max(at - 1, 0), Home: 0, End: rows.length - 1 }[e.key];
+  if (next === undefined || !rows[next]) return;
+  e.preventDefault();
+  rows[next].focus();
+}
 
 export function NotificationBell({ className }: { className?: string }) {
   const { t, locale } = useI18n();
@@ -135,7 +147,7 @@ export function NotificationBell({ className }: { className?: string }) {
             const when = n.created_at ? parseTimestamp(n.created_at) : null;
             return (
               <li key={n.id}>
-                <button type="button" onClick={() => openItem(n)} data-testid={`notification-${n.id}`} data-unread={!n.read_at} className={ROW}>
+                <button type="button" onClick={() => openItem(n)} data-testid={`notification-${n.id}`} data-unread={!n.read_at} data-bell-row className={ROW}>
                   <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read_at ? "bg-transparent" : "bg-(--accent)")} />
                   <span className="min-w-0 flex-1">
                     <span className={cn("block type-callout text-label-1", !n.read_at && "font-semibold")}>{n.title}</span>
@@ -158,7 +170,7 @@ export function NotificationBell({ className }: { className?: string }) {
           <ul>
             {recentRuns.map((r) => (
               <li key={r.id}>
-                <Link href={`/runs/${r.id}`} onClick={() => setOpen(false)} className={cn(ROW, "items-center gap-3")}>
+                <Link href={`/runs/${r.id}`} data-bell-row onClick={() => setOpen(false)} className={cn(ROW, "items-center gap-3")}>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-medium text-label-1">{t("glass.shell.runTitle", { id: r.id, term: r.term_code })}</span>
                     <span className="block text-[12px] text-label-3">{new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short" }).format(serverDate(r.created_at))}</span>
@@ -204,7 +216,7 @@ export function NotificationBell({ className }: { className?: string }) {
           {announce}
         </span>
         {compact ? null : (
-          <PopoverContent align="end" keepMounted={mounted} className="w-[min(24rem,calc(100vw-1rem))] p-1.5" data-testid="notification-panel">
+          <PopoverContent align="end" keepMounted={mounted} className="w-[min(24rem,calc(100vw-1rem))] p-1.5" data-testid="notification-panel" onKeyDown={walkRows}>
             <div className="flex items-center justify-between gap-2 px-2.5 pt-1 pb-1.5">
               <p className="type-headline text-label-1">{t("nav.notifications")}</p>
               {readAll}
@@ -215,7 +227,7 @@ export function NotificationBell({ className }: { className?: string }) {
       </Popover>
       {compact ? (
         <Sheet open={open} onOpenChange={setOpen}>
-          <SheetContent side="bottom" className="gap-0 p-1.5 pb-2" data-testid="notification-panel" data-variant="sheet" finalFocus={bellRef}>
+          <SheetContent side="bottom" className="gap-0 p-1.5 pb-2" data-testid="notification-panel" data-variant="sheet" finalFocus={bellRef} onKeyDown={walkRows}>
             <SheetHeader className="flex-row items-center justify-between gap-2 px-2.5 pt-1 pr-12 pb-1.5">
               <SheetTitle className="type-headline">{t("nav.notifications")}</SheetTitle>
               <SheetDescription className="sr-only">{accessible}</SheetDescription>

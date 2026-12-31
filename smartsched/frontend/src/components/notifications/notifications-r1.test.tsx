@@ -153,3 +153,24 @@ describe("the bell below md (T-R1-04)", () => {
     expect(within(panel).getByTestId("notification-1")).toHaveClass("min-h-11");
   });
 });
+
+describe("the panel by keyboard (FL-R19-ACA-003)", () => {
+  it("the arrows, Home and End walk the rows", async () => {
+    mockMedia([]);
+    stubFetch(TEACHER);
+    wrap(<NotificationBell />);
+    (await screen.findByTestId("notification-bell")).focus();
+    await userEvent.keyboard("{Enter}");
+    const first = await screen.findByTestId("notification-1");
+    const second = screen.getByTestId("notification-2");
+    (await screen.findByTestId("notifications-read-all")).focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(first).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    expect(second).toHaveFocus();
+    await userEvent.keyboard("{Home}");
+    expect(first).toHaveFocus();
+    await userEvent.keyboard("{End}{ArrowUp}");
+    expect(first).toHaveFocus();
+  });
+});

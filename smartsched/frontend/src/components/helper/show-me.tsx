@@ -8,12 +8,15 @@
  * bu sayfada görünmüyor." Esc or "Anladım" ends it with the focus on the target; reduced motion: the ring jumps.
  * Yayınla and Dışa aktar live on a run's page only: "Göster" goes to the run first (the address's, else the published
  * one, else the newest finished one; handover-links.ts).
+ * #265: an address that names a section ("/profile#calendar") lands like every other link to it (common/hash-landing.ts):
+ * the section under the top bar at once, held there while the page grows, the focus on its heading. The ring and the card
+ * then only point at the control; the card does not take the focus.
  * HB18-F04: the scroll waits until the page stops growing (sections that load in parts), and a re-mounted anchor is
  * followed and ringed again.
  */
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { stopLanding } from "@/components/common/hash-landing";
+import { headingOf, landOnSection, sectionOf, stopLanding } from "@/components/common/hash-landing";
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/components/ui/use-media-query";
 import { SpotlightRing } from "@/components/welcome/tour/spotlight-ring";
@@ -64,7 +67,7 @@ export function waitForStableLayout(maxMs = 1500, signal?: AbortSignal): Promise
   });
 }
 
-type Found = { state: "waiting" } | { state: "found"; el: HTMLElement } | { state: "missing" };
+type Found = { state: "waiting" } | { state: "found"; el: HTMLElement; /** the section the address names, when it holds the control */ section?: HTMLElement } | { state: "missing" };
 
 const FOCUSABLE = "summary, a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
@@ -119,6 +122,13 @@ function ShowMe({ featureId }: { featureId: string }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const margin = useRef<{ el: HTMLElement; before: string } | null>(null);
   const target = found.state === "found" ? found.el : null;
+  const heading = found.state === "found" && found.section ? headingOf(found.section) : null;
+  const sectionId = entry?.anchor ? sectionOf(entry.route) : null;
+  /** the section of the address, if the control is in it (or is the section itself) */
+  const sectionWith = (el: HTMLElement) => {
+    const section = sectionId ? document.getElementById(sectionId) : null;
+    return section?.contains(el) ? section : undefined;
+  };
 
   /** Scroll the target into view: centred on desktop; on a phone the docked step card takes the bottom, so the
    *  upper half (HX-18 m12). */
@@ -140,14 +150,15 @@ function ShowMe({ featureId }: { featureId: string }) {
       if (target.isConnected) return;
       const next = findAnchor(anchor);
       if (next && next !== target) {
-        reveal(next);
-        setFound({ state: "found", el: next });
+        const section = sectionWith(next);
+        if (!section) reveal(next); // a section is followed by its landing
+        setFound({ state: "found", el: next, section });
       }
     };
     const observer = new MutationObserver(check);
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
-    // reveal reads refs only
+    // reveal reads refs only, sectionWith the document
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, entry?.anchor]);
 
@@ -161,6 +172,7 @@ function ShowMe({ featureId }: { featureId: string }) {
       if (ctrl.signal.aborted) return;
       const [path] = route.split("#");
       if (path && path !== pathname) router.push(route);
+      if (sectionId) landOnSection(sectionId);
       return anchor ? waitForAnchor(anchor, 3000, ctrl.signal) : undefined;
     })().then((found): Promise<HTMLElement | null | undefined> | undefined => {
       if (ctrl.signal.aborted || found === undefined) return undefined;
@@ -171,6 +183,7 @@ function ShowMe({ featureId }: { featureId: string }) {
         setFound({ state: "missing" });
         return undefined;
       }
+      if (sectionWith(el)) return Promise.resolve(el);
       // HB18-F04: scroll once the page stops growing, to the anchor as it is then (it may have been re-mounted)
       return waitForStableLayout(1500, ctrl.signal).then(() => (anchor ? findAnchor(anchor) : null) ?? (el.isConnected ? el : found ? null : document.querySelector<HTMLElement>("main h1")));
     }).then((el) => {
@@ -182,10 +195,14 @@ function ShowMe({ featureId }: { featureId: string }) {
         useHelperStore.getState().closeSheet();
         useHelperStore.setState((s) => (s.showMe ? { showMe: { ...s.showMe, reopen: true } } : {}));
       }
-      // the address may name a section ("/profile#calendar"): the ring's scroll wins over landing on its heading
-      stopLanding();
-      reveal(el);
-      setFound({ state: "found", el });
+      // the address may name a section ("/profile#calendar"): the ring's scroll wins only when the
+      // control is not in that section
+      const section = sectionWith(el);
+      if (!section) {
+        stopLanding();
+        reveal(el);
+      }
+      setFound({ state: "found", el, section });
     });
     return () => {
       ctrl.abort();
@@ -200,17 +217,19 @@ function ShowMe({ featureId }: { featureId: string }) {
     if (!target) return;
     const before = target.getAttribute("aria-describedby");
     target.setAttribute("aria-describedby", [before, textId].filter(Boolean).join(" "));
+    heading?.setAttribute("aria-describedby", textId);
     return () => {
+      heading?.removeAttribute("aria-describedby");
       if (before) target.setAttribute("aria-describedby", before);
       else target.removeAttribute("aria-describedby");
     };
-  }, [target, textId]);
+  }, [target, heading, textId]);
 
   // at commit, not in a passive effect: a deferred focus could land after an early Esc and leave <body> focused
   useLayoutEffect(() => {
-    if (found.state === "waiting") return;
+    if (found.state === "waiting" || (found.state === "found" && found.section)) return;
     cardRef.current?.querySelector<HTMLElement>("[data-step-primary]")?.focus();
-  }, [found.state]);
+  }, [found]);
 
   const end = (back: boolean) => {
     useHelperStore.getState().endShowMe();
@@ -218,7 +237,7 @@ function ShowMe({ featureId }: { featureId: string }) {
       useHelperStore.getState().openSheet({ opener: target && isFocusable(target) ? target : null });
       return;
     }
-    focusAfterShowMe(target);
+    if (!heading || !focusHere(heading)) focusAfterShowMe(target);
   };
 
   // the Esc listener always calls this render's `end` (with this render's target): it is swapped at commit, so an Esc

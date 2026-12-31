@@ -80,6 +80,34 @@ describe("Göster", () => {
     stop.mockRestore();
   });
 
+  it("#265: a control in the section the address names: the page lands on the section, its heading has the focus", async () => {
+    const land = vi.spyOn(landing, "landOnSection");
+    const stop = vi.spyOn(landing, "stopLanding");
+    renderHelper(
+      <>
+        <section id="calendar" aria-labelledby="cal-h">
+          <h2 id="cal-h">Takvim</h2>
+          <button type="button" data-tour="profile-calendar">Takvime ekle</button>
+        </section>
+        <ShowMeHost />
+      </>,
+    );
+    act(() => useHelperStore.getState().startShowMe("profile.calendar", false));
+    expect(land).toHaveBeenCalledWith("calendar");
+    stop.mockClear();
+    await screen.findByTestId("tour-ring");
+    expect(stop).not.toHaveBeenCalled();
+    const heading = screen.getByRole("heading", { name: "Takvim" });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(heading.getAttribute("aria-describedby")).toBeTruthy();
+    fireEvent.click(await screen.findByTestId("helper-step-done"));
+    await waitFor(() => expect(useHelperStore.getState().showMe).toBeNull());
+    expect(document.activeElement).toBe(heading);
+    land.mockRestore();
+    stop.mockRestore();
+    landing.stopLanding();
+  });
+
   it("E2EB-F06: an anchor that is a container ends with the focus on its first control", async () => {
     renderHelper(
       <>

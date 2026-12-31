@@ -14,7 +14,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
 import {
@@ -56,10 +55,6 @@ function CommandDialog({
 }) {
   return (
     <Dialog {...props}>
-      <DialogHeader className="sr-only">
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
-      </DialogHeader>
       <DialogContent
         className={cn(
           "gl-palette top-[16%] translate-y-0 overflow-hidden rounded-3xl! p-0 sm:max-w-xl",
@@ -71,6 +66,12 @@ function CommandDialog({
         )}
         showCloseButton={showCloseButton}
       >
+        {/* inside the popup: beside it, the header stayed on the page after the palette closed, and on a phone (sticky,
+            not sr-only) it took 56 px of the shell's row from every page (FL-R18-ACA-003) */}
+        <div className="sr-only">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </div>
         {children}
       </DialogContent>
     </Dialog>

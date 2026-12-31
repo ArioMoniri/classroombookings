@@ -141,3 +141,24 @@ describe("round 17: the room's code and name", () => {
     expect(sub).not.toHaveClass("truncate"); // cut from sm up only
   });
 });
+
+describe("deleting a room (FL-R19-ADM-001)", () => {
+  it("the next room's edit button has the focus, not <body>", async () => {
+    nav.query = "tab=rooms";
+    const rooms = [room(1, "B", null), room(2, "A", null), room(3, "A", null)];
+    vi.spyOn(crbs.roomAdmin, "rooms").mockImplementation(async () => [...rooms]);
+    vi.spyOn(crbsAdmin.rooms, "remove").mockImplementation(async (id) => void rooms.splice(rooms.findIndex((r) => r.id === id), 1) as never);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <I18nProvider initialLocale="tr">
+          <RoomsAdmin />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("room-delete-R2"));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Sil" }));
+    await waitFor(() => expect(screen.queryByTestId("room-delete-R2")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("room-edit-R3")));
+  });
+});

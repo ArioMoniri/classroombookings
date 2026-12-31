@@ -407,3 +407,21 @@ describe("setup wizard: the router's kind label and the import hint (§8.4)", ()
     expect(screen.queryByTestId("onboarding-import-hint")).toBeNull();
   });
 });
+
+describe("choosing a kind (FL-R19-ADM-001)", () => {
+  it.each(["crbs", "room-master", "planning-list"])("%s: the heading of the step has the focus", async (kind) => {
+    nav.search = "";
+    const ui = () => (
+      <QueryClientProvider client={client}>
+        <I18nProvider initialLocale="tr">
+          <ImportWizard />
+        </I18nProvider>
+      </QueryClientProvider>
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(ui());
+    fireEvent.click(await screen.findByTestId(`import-kind-${kind}`));
+    rerender(ui());
+    await waitFor(() => expect(document.activeElement?.id).toBe("import-kind-title"));
+  });
+});

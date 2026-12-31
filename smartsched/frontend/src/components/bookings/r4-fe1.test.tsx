@@ -13,8 +13,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 import type { Grid } from "@/lib/api/crbs";
 import { ClosedDayNotice, holidayOf, isClosedDay } from "./closed-day";
+import { beyondTerm } from "./outside-term";
 
-const state = vi.hoisted(() => ({ rows: [] as unknown[], perms: ["book_single.create"], toasts: { ok: [] as string[], err: [] as string[] }, fetches: [] as string[], status: 200, search: "", compact: false, grid: null as unknown, dates: null as unknown, nextOpen: null as string | null, replaced: [] as string[], pushed: [] as string[] }));
+const state = vi.hoisted(() => ({ rows: [] as unknown[], perms: ["book_single.create"], toasts: { ok: [] as string[], err: [] as string[] }, fetches: [] as string[], status: 200, search: "", compact: false, grid: null as unknown, ctx: null as unknown, dates: null as unknown, nextOpen: null as string | null, replaced: [] as string[], pushed: [] as string[] }));
 vi.mock("sonner", () => ({ toast: { success: (s: string) => state.toasts.ok.push(s), error: (s: string) => state.toasts.err.push(s), message: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.search), useRouter: () => ({ push: (u: string) => state.pushed.push(u), replace: (u: string) => state.replaced.push(u) }), usePathname: () => "/my-bookings" }));
 vi.mock("./use-is-phone", () => ({ useIsPhone: () => state.compact, useIsCompact: () => state.compact }));
@@ -31,9 +32,9 @@ vi.mock("@/lib/api/crbs", async (orig) => ({
   useCrbsMe: () => ({ data: { id: 2, permissions: state.perms, department_id: null } }),
   useOrgI18n: () => ({ data: undefined }),
   useProfile: () => ({ data: undefined }),
-  useBookingContext: () => (state.grid ? { data: CONTEXT, isSuccess: true } : { data: undefined }),
+  useBookingContext: () => (state.grid || state.ctx ? { data: state.ctx ?? CONTEXT, isSuccess: true } : { data: undefined }),
   useBookingDates: () => ({ data: { today: "2026-12-23", dates: state.dates ?? DATES, weeks: [], next_open: state.nextOpen } }),
-  useBookingGrid: () => ({ data: state.grid, isSuccess: true }),
+  useBookingGrid: () => ({ data: state.grid, isSuccess: !!state.grid }),
   useOrgPublic: () => ({ data: undefined }),
   useMyBookings: () => ({ data: state.rows, isLoading: false, isFetching: false }),
   useOwnedRooms: () => ({ data: [] }),
@@ -413,5 +414,82 @@ describe("Rezervasyonlarım · round 4", () => {
   it("#92: the page reserves room for the fixed phone capsule under lg", () => {
     const { container } = tr(<MyBookingsView />);
     expect(container.firstElementChild!.className).toContain("max-lg:pb-28");
+  });
+});
+
+describe("round 19: the room's week and the date arrows", () => {
+  const MAINT = { reason: "blackout", tr: "Kapalı: Bakım", en: "Closed: Maintenance", name: "Bakım" };
+  const roomWeek = () =>
+    ({
+      ...holidayGrid(),
+      display: "room",
+      date: "2027-04-21",
+      term: { id: 4, start: "2027-02-01", end: "2027-06-11" },
+      rooms: [{ id: 1, name: "A 101", code: "A101" }],
+      dates: [
+        { date: "2027-04-21", weekday: 3, open: true, closed: null },
+        { date: "2027-04-22", weekday: 4, open: true, closed: MAINT },
+        { date: "2027-04-23", weekday: 5, open: false, holiday: HOLIDAY, reason: "holiday" },
+      ],
+      slots: [1, 2, 3].flatMap((period_id) => [
+        { date: "2027-04-21", period_id, room_id: 1, status: "available" as const },
+        { date: "2027-04-22", period_id, room_id: 1, status: "unavailable" as const, reason: "policy", label: "Kapalı: Bakım" },
+        { date: "2027-04-23", period_id, room_id: 1, status: "unavailable" as const, reason: "holiday", label: `Tatil: ${HOLIDAY}` },
+      ]),
+    }) as unknown as Grid;
+  const SESSIONS = [
+    { id: 3, code: "G", name: "Güz", start: "2026-09-21", end: "2027-01-10", is_current: false, is_selectable: true },
+    { id: 4, code: "B", name: "Bahar", start: "2027-02-01", end: "2027-06-11", is_current: true, is_selectable: true },
+  ];
+  afterEach(() => void (state.ctx = null));
+
+  it("#276: the day's header names the reason, the legend explains the shield", async () => {
+    state.grid = roomWeek();
+    state.search = "display=room&room=1&lens=grid";
+    tr(<BookingsView />);
+    const grid = await screen.findByTestId("booking-grid");
+    const head = [...grid.querySelectorAll("th")].map((x) => x.textContent ?? "");
+    expect(head.filter((x) => x.includes("Kapalı: Bakım"))).toHaveLength(1);
+    expect(head.find((x) => x.includes("Kapalı: Bakım"))).toContain("22");
+    expect(screen.getByTestId("legend-rule")).toHaveTextContent("Kural gereği kapalı");
+  });
+
+  it("#276: the phone's list of the room's week names the closed days", async () => {
+    state.grid = roomWeek();
+    state.search = "display=room&room=1&lens=free";
+    state.compact = true;
+    tr(<BookingsView />);
+    const rows = within(await screen.findByTestId("free-week-closed")).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringMatching(/22.*Kapalı: Bakım$/), expect.stringMatching(/23.*Tatil/)]);
+  });
+
+  it("NAI-004: while the next day loads the arrows rest without losing the focus", async () => {
+    state.grid = null;
+    state.ctx = CONTEXT;
+    state.search = "date=2027-01-20";
+    tr(<BookingsView />);
+    const next = await screen.findByTestId("nav-next");
+    expect(next).not.toHaveAttribute("disabled");
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    next.focus();
+    expect(document.activeElement).toBe(next);
+  });
+
+  it("R18 NAI-007: from the term's first day the arrow leads to the last school day of the term before", async () => {
+    state.ctx = { ...CONTEXT, sessions: SESSIONS };
+    state.grid = { ...dayGrid(1, "2027-02-01"), term: { id: 4, start: "2027-02-01", end: "2027-06-11" }, nav: { prev: null, next: "2027-02-02" } } as unknown as Grid;
+    state.search = "date=2027-02-01";
+    tr(<BookingsView />);
+    await userEvent.click(await screen.findByTestId("nav-prev"));
+    expect(state.pushed.at(-1)).toContain("date=2027-01-08");
+    expect(state.pushed.at(-1)).toContain("term=3");
+  });
+
+  it("beyondTerm: over the break both ways, straight into a neighbour, nothing at the far ends", () => {
+    const [guz, bahar] = SESSIONS as [never, never];
+    expect(beyondTerm(SESSIONS as never, guz)).toEqual({ prev: null, next: { date: "2027-02-01", term: 4 } });
+    expect(beyondTerm(SESSIONS as never, bahar)).toEqual({ prev: { date: "2027-01-08", term: 3 }, next: null });
+    const final = { ...SESSIONS[0]!, id: 9, start: "2027-01-11", end: "2027-01-22" };
+    expect(beyondTerm([...SESSIONS, final] as never, final).prev).toEqual({ date: "2027-01-08", term: 3 });
   });
 });

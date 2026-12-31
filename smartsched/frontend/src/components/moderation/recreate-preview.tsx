@@ -20,6 +20,7 @@ import { Progress } from "@/components/ui/progress";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useRun } from "@/lib/api/hooks";
 import { isResponseShapeError } from "@/lib/api/error-text";
+import { singleKeysBlocked } from "@/lib/single-keys";
 import { moderationApi, refusal, useDiff, usePeople, useRunRules, type DiffOut } from "@/lib/api/moderation";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
@@ -100,7 +101,7 @@ export function RecreatePreview({ runId }: { runId: number }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.altKey) return;
       if (!e.metaKey && !e.ctrlKey && /^[1-4]$/.test(e.key)) {
-        setGroup(DIFF_GROUPS[Number(e.key) - 1]!);
+        if (!singleKeysBlocked(e)) setGroup(DIFF_GROUPS[Number(e.key) - 1]!);
       } else if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && canPublish(d) && canEdit) {
         e.preventDefault();
         setConfirm(true);

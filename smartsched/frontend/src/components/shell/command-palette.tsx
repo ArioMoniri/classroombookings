@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, CalendarSearch, FileUp, GraduationCap, Languages, ListChecks, Monitor, PlayCircle, SlidersHorizontal, UserRound, Warehouse } from "lucide-react";
+import { BookOpen, CalendarSearch, FileUp, GraduationCap, Keyboard, Languages, ListChecks, Monitor, PlayCircle, SlidersHorizontal, UserRound, Warehouse } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -10,6 +10,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { runStatusBadge } from "@/components/runs/run-status";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { KbdHint } from "@/components/ui/kbd-hint";
+import { COARSE_POINTER, useMediaQuery } from "@/components/ui/use-media-query";
 import { ADMIN_SECTION_NAV_ITEMS } from "@/components/admin/nav-items";
 import { searchSettingsCards, settingsHref } from "@/components/settings/settings-index";
 import { requestLanding } from "@/components/settings/settings-landing";
@@ -20,9 +21,11 @@ import { useI18n } from "@/lib/i18n/provider";
 import { springs, useReduce } from "@/lib/motion";
 import { useUiStore } from "@/stores/ui";
 import { visibleNavGroups, type NavItem } from "./nav-config";
+import { useNextLanguage } from "./account-locale-toggle";
 import { useActiveTerm } from "./term-switcher";
 import { useCycleTheme } from "./theme-toggle";
 import { useWelcomeCommands } from "@/components/welcome";
+import { focusPageHeading } from "@/components/welcome/welcome-store";
 import { HelperPaletteBottom, HelperPaletteEmpty, HelperPaletteTop, useHelperPaletteSearch } from "@/components/helper/palette-groups";
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -68,7 +71,9 @@ export function CommandPalette() {
   const listReady = useDeferredValue(open);
   const setOpen = useUiStore((s) => s.setPaletteOpen);
   const router = useRouter();
-  const { t, locale, setLocale, languages } = useI18n();
+  const { t } = useI18n();
+  const language = useNextLanguage();
+  const touch = useMediaQuery(COARSE_POINTER);
   const cycleTheme = useCycleTheme();
   const { can } = usePermissions();
   const planner = can("planning.view");
@@ -93,10 +98,11 @@ export function CommandPalette() {
     if (!open) setQuery("");
   }
 
+  // FL-R19-ACA-004: the page's heading takes the focus, or the section the address names
   const go = (href: string) => {
     setOpen(false);
     router.push(href);
-    landOnHref(href);
+    if (!landOnHref(href)) focusPageHeading(8000, { afterNavigation: true });
   };
   const welcomeCommands = useWelcomeCommands();
 
@@ -121,8 +127,10 @@ export function CommandPalette() {
   // only with a query (the "Git" group already names the pages)
   const settingsCards = actionsOnly ? [] : searchSettingsCards(text, can, t).slice(0, 8);
   const prefs = [
-    { value: "pref-theme", icon: Monitor, label: t("palette.toggleTheme"), keys: ["T"], run: () => { cycleTheme(); setOpen(false); }, words: "theme tema dark light koyu açık" },
-    { value: "pref-lang", icon: Languages, label: t("palette.toggleLang"), keys: ["L"], run: () => { setLocale(languages[(languages.indexOf(locale) + 1) % languages.length]!); router.refresh(); setOpen(false); }, words: "language dil türkçe english" },
+    { value: "pref-theme", icon: Monitor, label: t("palette.toggleTheme"), run: () => { cycleTheme(); setOpen(false); }, words: "theme tema dark light koyu açık" },
+    { value: "pref-lang", icon: Languages, label: t("palette.toggleLang"), run: () => { language.change(); setOpen(false); }, words: "language dil türkçe english" },
+    // reachable without "?", which the person may have switched off
+    ...(touch ? [] : [{ value: "pref-shortcuts", icon: Keyboard, label: t("shortcuts.title"), run: () => { setOpen(false); useUiStore.getState().setShortcutsOpen(true); }, words: "klavye kısayol tuş keyboard shortcut key" }]),
   ].filter((p) => matches(text, p.label, p.words));
 
   const results = live ? search.data : undefined;
@@ -316,7 +324,6 @@ export function CommandPalette() {
                     <>
                       <p.icon aria-hidden /> {p.label}
                     </>,
-                    <KbdHint keys={p.keys} />,
                   ),
                 )}
               </CommandGroup>
