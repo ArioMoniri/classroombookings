@@ -97,6 +97,17 @@ describe("book sheet · flow-loop round 1", () => {
     expect(state.posts[0]).toMatchObject({ confirm_unpublished: true });
   });
 
+  it("HX12B-F11: one control for the period: chips for a run of free periods, the list only for a lone one", async () => {
+    const all = renderSheet(grid());
+    await screen.findByTestId("book-period-summary");
+    expect(screen.queryByTestId("book-period")).toBeNull();
+    all.unmount();
+    // P5 is free, P4 and P6 are not: no run to choose from, but the period can still be moved
+    renderSheet(grid({ slots: periods.map((p) => free(p.id, [2, 5, 8].includes(p.id) ? {} : { status: "booked", allow_single: false })) }));
+    expect(await screen.findByTestId("book-period")).toHaveValue("5");
+    expect(screen.queryByTestId("book-period-summary")).toBeNull();
+  });
+
   it("#23: the sheet opens on its heading; the 8 chips wait behind 'Daha fazla saat ekle', the note is right under the summary", async () => {
     const user = userEvent.setup();
     renderSheet(grid({ timetable_state: "published" }));

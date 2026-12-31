@@ -28,7 +28,7 @@ async def test_helper_booking_on_a_closed_day_is_refused_as_closed_day(env) -> N
         d = r.json()["detail"]
         assert d["code"] == "closed_day", d
         assert d["message_tr"] == "22.02.2026 Pazar rezervasyona kapalı bir gün"
-        assert d["message_en"] == "22.02.2026 is a Sunday, closed for bookings"
+        assert d["message_en"] == "22/02/2026 is a Sunday, closed for bookings"
         assert d["card"]["type"] in ("refusal", "error")
 
 

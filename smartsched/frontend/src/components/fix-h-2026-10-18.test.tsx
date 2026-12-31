@@ -35,11 +35,7 @@ describe("HX12B-F10: 'Başlarken' comes after the page, desktop only", () => {
   });
 });
 
-describe("HX12B-F11: one control for the period in the book sheet", () => {
-  it("the select shows only when the chips cannot (a lone free period)", () => {
-    expect(read("bookings/book-sheet.tsx")).toContain("{dayChoices.length > 1 && run.length <= 1 ? (");
-  });
-});
+// HX12B-F11 (one control for the period) is tested on the sheet itself: bookings/book-sheet-r1.test.tsx
 
 describe("HX12B-F13 / PER-F15: chips are 44 px boxes on touch", () => {
   it("Chip carries pointer-coarse:min-h-11 for both sizes and its remove button", async () => {

@@ -346,4 +346,4 @@ async def test_adm_004_a_booking_on_an_unnamed_closed_week_is_refused_in_plain_w
     r = await env.book(env.planner, "A102", date(2026, 3, 12), "P1")
     assert r.status_code == 409, r.text
     d = r.json()["detail"]
-    assert d["message_tr"] == "12.03.2026 tatil" and d["message_en"] == "12.03.2026 is a holiday"
+    assert d["message_tr"] == "12.03.2026 tatil" and d["message_en"] == "12/03/2026 is a holiday"
