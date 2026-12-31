@@ -75,7 +75,7 @@ export function MailNoticesCard() {
   const dirty = hours !== null || newDevice !== null;
   const capsule = useDirtyCapsule(dirty);
   return (
-    <Card data-testid="settings-mail-notices">
+    <Card data-settling={q.isLoading || undefined} data-testid="settings-mail-notices">
       <CardHeader>
         <CardTitle>{t("settings.mailNotices.title")}</CardTitle>
         <CardDescription>{t("settings.mailNotices.lead")}</CardDescription>

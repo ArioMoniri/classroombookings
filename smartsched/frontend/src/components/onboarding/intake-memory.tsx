@@ -103,7 +103,7 @@ export function IntakeMemoryPanel({ compact = false }: { compact?: boolean }) {
         {memory.isError ? (
           <p role="alert" className="type-footnote text-status-infeasible-fg">{t("intakeMemory.error")}</p>
         ) : !data ? (
-          <Skeleton className="h-24 w-full" />
+          <Skeleton data-settling className="h-24 w-full" />
         ) : data.total === 0 ? (
           <p className="type-callout text-label-2" data-testid="intake-memory-empty">{t("intakeMemory.empty")}</p>
         ) : (

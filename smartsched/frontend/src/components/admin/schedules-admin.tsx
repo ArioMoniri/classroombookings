@@ -7,6 +7,7 @@
 import { Grid3x3, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { SettleStack, SettlingCard } from "@/components/common/settle-stack";
 import { Button } from "@/components/ui/button";
 import { BusyLabel } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
@@ -62,8 +63,8 @@ export function SchedulesAdmin() {
   return (
     <div className="flex flex-col gap-5">
       <PageTitle title={t("crbs.admin.schedules.title")} subtitle={t("crbs.admin.schedules.lead")} />
-      <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
-        <div className="flex flex-col gap-3">
+      <SettleStack below="lg" className="grid gap-5 lg:grid-cols-[260px_1fr]">
+        <SettleStack className="flex flex-col gap-3">
           <Card className="py-1">
             {schedules.isLoading ? <Loading className="px-4" /> : null}
             <ul>
@@ -93,9 +94,9 @@ export function SchedulesAdmin() {
               <Plus />
             </Button>
           </form>
-        </div>
-        {current ? <ScheduleEditor key={current.id} schedule={current} onDeleted={() => setPick(null)} /> : <p className="type-callout text-label-2">{t("crbs.schedules.none")}</p>}
-      </div>
+        </SettleStack>
+        {current ? <ScheduleEditor key={current.id} schedule={current} onDeleted={() => setPick(null)} /> : schedules.isLoading ? <SettlingCard rows={6} data-testid="schedule-loading" /> : <p className="type-callout text-label-2">{t("crbs.schedules.none")}</p>}
+      </SettleStack>
     </div>
   );
 }

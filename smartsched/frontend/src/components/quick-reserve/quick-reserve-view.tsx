@@ -11,6 +11,7 @@
  * POST /bookings (+ /bookings/multi for a span), /audit/{id}/undo, /approvals/mine + withdraw, /bookings/mine.
  * Motion: none on chips and lists (frequent actions); the receipt replaces the card in place.
  */
+import { SettleStack, Settling } from "@/components/common/settle-stack";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Check, Hourglass, Loader2, RotateCcw, Stamp, Undo2, Zap } from "lucide-react";
 import Link from "next/link";
@@ -455,13 +456,11 @@ export function QuickReserveView() {
     );
 
   return (
-    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 pb-[calc(15rem+env(safe-area-inset-bottom))] lg:pb-10" onKeyDown={onPageKeyDown} data-testid="quick-reserve">
+    <SettleStack className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 pb-[calc(15rem+env(safe-area-inset-bottom))] lg:pb-10" onKeyDown={onPageKeyDown} data-testid="quick-reserve">
       <PageTitle title={t("quickReserve.title")} subtitle={<span className="max-sm:sr-only">{t("quickReserve.lead")}</span>} className="mb-0" />
       <p className="sr-only" role="status" aria-live="polite" data-testid="qr-live">
         {liveText}
       </p>
-
-      {timetableMissing(g) ? <Alert tone="warning" testId="qr-unpublished">{t("quickReserve.unpublished")}</Alert> : null}
 
       <ReserveTextBox
         value={line}
@@ -476,6 +475,8 @@ export function QuickReserveView() {
         className="lg:max-w-[720px]"
       />
 
+      {/* FL-R20-ADM-003: the strip, the notice and the steps appear in this order, each once its answer is in */}
+      <Settling when={ctx.isLoading || dates.isLoading || mine.isLoading || todayGrid.isLoading} />
       {/* Bugün: today's own classes and bookings, the next free slot; one tap prefills step 1 and moves to the rooms */}
       {today && !receipt ? (
         <TodayStrip
@@ -495,9 +496,12 @@ export function QuickReserveView() {
         />
       ) : null}
 
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[320px_minmax(0,1fr)_340px] lg:items-start">
+      <Settling when={grid.isLoading || firstGrid.isLoading} />
+      {timetableMissing(g) ? <Alert tone="warning" testId="qr-unpublished">{t("quickReserve.unpublished")}</Alert> : null}
+
+      <SettleStack below="lg" className="grid min-w-0 gap-6 lg:grid-cols-[320px_minmax(0,1fr)_340px] lg:items-start">
         {/* 1 · Ne zaman? */}
-        <section aria-labelledby="qr-when" data-tour="reserve-when" className="flex min-w-0 flex-col gap-3">
+        <section aria-labelledby="qr-when" data-settling={(!daysReady && !daysFailed) || undefined} data-tour="reserve-when" className="flex min-w-0 flex-col gap-3">
           <h2 id="qr-when" className="type-title-3 text-label-1">
             {step(1, "when")}
           </h2>
@@ -669,7 +673,7 @@ export function QuickReserveView() {
         </section>
 
         {/* 2 · Nerede? */}
-        <section aria-labelledby="qr-where" data-tour="reserve-room-list" aria-busy={find.isFetching} className="flex min-w-0 flex-col gap-3">
+        <section aria-labelledby="qr-where" data-settling={facets.isLoading || undefined} data-tour="reserve-room-list" aria-busy={find.isFetching} className="flex min-w-0 flex-col gap-3">
           <h2 id="qr-where" className="type-title-3 text-label-1">
             {step(2, "where")}
           </h2>
@@ -825,8 +829,8 @@ export function QuickReserveView() {
             )}
           </div>
         </section>
-      </div>
-    </div>
+      </SettleStack>
+    </SettleStack>
   );
 }
 

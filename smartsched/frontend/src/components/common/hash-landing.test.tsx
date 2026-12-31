@@ -46,6 +46,20 @@ describe("landOnSection", () => {
     expect(top).toBe(80);
   });
 
+  it("a section a SettleStack still holds back is not landed on; it is once it shows", async () => {
+    const s = section();
+    let shown = false;
+    s.checkVisibility = () => shown;
+    landOnSection("calendar");
+    await wait(1700); // longer than the time the focus is taken again
+    expect(scrolled).not.toHaveBeenCalled();
+    document.getElementById("opener")?.focus();
+    shown = true;
+    await wait(150);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(document.activeElement?.id).toBe("pf-calendar");
+  });
+
   it("the person's first scroll ends it", async () => {
     section();
     landOnSection("calendar");

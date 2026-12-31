@@ -9,6 +9,7 @@
  */
 import { RotateCw } from "lucide-react";
 import { useId, useState } from "react";
+import { SettleStack } from "@/components/common/settle-stack";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -36,7 +37,7 @@ export function EmailSettingsView() {
   const { can } = usePermissions();
   const settings = can("setup.settings");
   return (
-    <div className="flex max-w-[960px] flex-col gap-8" data-testid="email-settings">
+    <SettleStack className="flex max-w-[960px] flex-col gap-8" data-testid="email-settings">
       <PageTitle title={t("admin.email.title")} subtitle={t("admin.email.lead")} className="mb-0" />
       <section id="smtp" aria-label={t("admin.email.smtp")} className="scroll-mt-16">
         <EmailSettingsPanel />
@@ -52,7 +53,7 @@ export function EmailSettingsView() {
           <ChannelsAdmin />
         </section>
       ) : null}
-    </div>
+    </SettleStack>
   );
 }
 

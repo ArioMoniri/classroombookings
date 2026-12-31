@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
+import { SettlingCard } from "@/components/common/settle-stack";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,7 +21,10 @@ export const WEIGHT_KINDS = ["room_preference", "building_preference", "min_capa
 export const SOLVER_DEFAULT_WEIGHTS: Record<(typeof WEIGHT_KINDS)[number], number> = { room_preference: 10, building_preference: 5, min_capacity_waste: 1, same_room_across_weeks: 8, stability: 1, exam_gap: 10 };
 
 export function SolverCard() {
+  const { t } = useI18n();
   const settings = useSettings();
+  // 9 rows: the three numbers and the six weights
+  if (settings.isLoading) return <SettlingCard title={t("settings.solver")} rows={9} data-testid="solver-loading" />;
   if (!settings.data) return null;
   return <SolverForm key={settings.dataUpdatedAt} initial={settings.data} />;
 }

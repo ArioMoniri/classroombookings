@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { SettleStack, Settling, SettlingCard } from "@/components/common/settle-stack";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -151,14 +152,18 @@ export function RoomDetail({ id }: { id: number }) {
 
       {panels.noRun ? <p className="type-callout text-label-2">{t("roomsV2.noRun")}</p> : null}
 
-      <div className={cn("grid gap-4", (r.photo_url || panels.timetable || freeCard) && "xl:grid-cols-[minmax(0,1fr)_340px]")}>
-        <div className="flex min-w-0 flex-col gap-4">
+      <SettleStack below="xl" className={cn("grid gap-4", (r.photo_url || panels.timetable || freeCard) && "xl:grid-cols-[minmax(0,1fr)_340px]")}>
+        <SettleStack className="flex min-w-0 flex-col gap-4">
+          {/* until the permissions are here it is not known whether the week stands on this page */}
+          <Settling when={permsLoading} />
           {r.photo_url ? <RoomVisual room={r} variant="hero" className="max-h-[360px]" /> : null}
           {/* round 16: without the run's week the free times are the page's content, so they take the wide column */}
           {fromGrid ? <RoomFreeTimes free={free} phone={phone} /> : null}
 
           {/* a room.view-only user has no run access: the timetable panels stay out quietly (roomPanels) */}
-          {panels.timetable ? (
+          {panels.timetable && cal.loading ? (
+            <SettlingCard title={t("roomsV2.weekly")} rows={8} data-testid="room-week-loading" />
+          ) : panels.timetable ? (
             <>
           <Card className="gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2">
@@ -178,7 +183,7 @@ export function RoomDetail({ id }: { id: number }) {
               ) : (
                 <WeekGrid grid={grid} days={days} picked={picked} onPick={bookingsOn ? setPicked : undefined} now={now && now.week === week ? now : null} />
               )
-            ) : cal.loading ? <Skeleton className="h-48 rounded-xl" /> : null}
+            ) : null}
             <Legend />
           </Card>
 
@@ -222,11 +227,11 @@ export function RoomDetail({ id }: { id: number }) {
           </Card>
             </>
           ) : null}
-        </div>
+        </SettleStack>
 
-        <div className="flex min-w-0 flex-col gap-4">
+        <SettleStack className="flex min-w-0 flex-col gap-4">
           {permsLoading || fromGrid ? null : (
-          <Card className="gap-3 p-4">
+          <Card data-settling={cal.loading || undefined} className="gap-3 p-4">
             <h2 id="free-finder" tabIndex={-1} className="type-headline outline-hidden">{t("roomsV2.freeFinder")}</h2>
             <SegmentedControl
               size="sm"
@@ -266,8 +271,10 @@ export function RoomDetail({ id }: { id: number }) {
               ) : (
                 <p className="type-callout text-label-2">{t("roomsV2.noFree", { w: week ?? "" })}</p>
               )
+            ) : cal.loading ? (
+              <Skeleton className="h-40 rounded-xl" />
             ) : null}
-            {!bookingsOn ? <p className="type-footnote text-label-2">{t("roomsV2.bookingsOff")}</p> : picked ? null : <p className="type-footnote text-label-2">{t("roomsV2.pickSlot")}</p>}
+            {cal.loading ? null : !bookingsOn ? <p className="type-footnote text-label-2">{t("roomsV2.bookingsOff")}</p> : picked ? null : <p className="type-footnote text-label-2">{t("roomsV2.pickSlot")}</p>}
             {picked && cal.model && week !== null ? (
               <BookingForm
                 roomId={id}
@@ -286,7 +293,7 @@ export function RoomDetail({ id }: { id: number }) {
           )}
 
           {panels.heat ? (
-            <Card className="gap-3 p-4">
+            <Card data-settling={heat.isLoading || undefined} className="gap-3 p-4">
               <h2 className="type-headline">{t("roomsV2.termHeat")}</h2>
               <TermStrip cells={heat.data?.cells ?? []} week={week} onWeek={setWeek} />
             </Card>
@@ -302,8 +309,8 @@ export function RoomDetail({ id }: { id: number }) {
               {r.notes ? <><dt className="text-label-2">{t("roomsV2.notes")}</dt><dd>{r.notes}</dd></> : null}
             </dl>
           </Card>
-        </div>
-      </div>
+        </SettleStack>
+      </SettleStack>
     </div>
   );
 }

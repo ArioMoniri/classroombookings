@@ -10,7 +10,8 @@ import { CheckCircle2, ExternalLink, Send } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CopyField } from "@/components/admin/integrations/copy-field";
-import { Alert, Field, Loading, SelectField } from "@/components/admin/kit";
+import { Alert, Field, SelectField } from "@/components/admin/kit";
+import { SettlingCard } from "@/components/common/settle-stack";
 import { useBookingFormat } from "@/components/bookings/use-booking-format";
 import { Badge } from "@/components/ui/badge";
 import { BusyLabel } from "@/components/ui/busy-label";
@@ -55,7 +56,7 @@ export function SmtpWizard() {
   const q = useMailSettings();
   const presets = usePresets();
   const { t, locale } = useI18n();
-  if (q.isLoading || presets.isLoading) return <Loading />;
+  if (q.isLoading || presets.isLoading) return <SettlingCard rows={4} data-testid="mail-loading" />;
   if (!q.data) return <Alert tone="error">{mailError(q.error, locale)}</Alert>;
   return (
     <div className="flex flex-col gap-4">

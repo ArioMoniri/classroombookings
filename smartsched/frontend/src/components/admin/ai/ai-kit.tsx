@@ -97,7 +97,8 @@ function usePlaceText() {
 export function AiNotice({ className, feature = "other" }: { className?: string; feature?: string }) {
   const { t } = useI18n();
   const place = usePlaceText();
-  const d = useAiDestination(feature).data;
+  const q = useAiDestination(feature);
+  const d = q.data;
   const main = d?.primary ?? d?.fallback;
   return (
     <p className={cn("flex items-start gap-2 type-footnote text-label-2", className)} data-testid="ai-notice">
@@ -110,6 +111,9 @@ export function AiNotice({ className, feature = "other" }: { className?: string;
             {main ? t("aiAdmin.destination.line", { place: place(main) }) : t("aiAdmin.destination.none")}
             {d.primary && d.fallback ? ` ${t("aiAdmin.destination.fallback", { place: place(d.fallback) })}` : null}
           </span>
+        ) : q.isLoading ? (
+          // the sentence is one more line on a phone: its room is kept, so the tabs below do not move
+          <span aria-hidden className="ml-1 inline-block h-[1lh] w-[36ch] max-w-full rounded-sm bg-fill-2 align-bottom" data-testid="ai-destination-loading" />
         ) : null}
       </span>
     </p>

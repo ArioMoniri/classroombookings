@@ -11,6 +11,7 @@ import { Search } from "lucide-react";
 import { motion } from "motion/react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { SettleStack } from "@/components/common/settle-stack";
 import { busyProps } from "@/components/ui/busy-label";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -138,19 +139,19 @@ export function LearningMemoryPanel({ heading = "h2" }: { heading?: "h1" | "h2" 
   const dropToast = (id: number) => void toast.dismiss(resetToastId(id));
   const termNames = new Map((terms.data ?? []).map((x) => [x.id, x.code]));
 
-  if (loading) return <Skeleton className="h-64 w-full" />;
+  if (loading) return <Skeleton data-settling className="h-64 w-full" />;
   if (!admin) return <EmptyState title={t("learning.memory.forbiddenTitle")} description={t("learning.memory.forbidden")} />;
 
   const s = summary.data;
   const sugg = s?.suggestions ?? {};
   return (
-    <div className="flex max-w-3xl flex-col gap-6" data-testid="learning-memory">
+    <SettleStack className="flex max-w-3xl flex-col gap-6" data-testid="learning-memory">
       <header className="flex flex-col gap-1">
         {heading === "h1" ? <h1 className="type-title-2">{t("learning.memory.title")}</h1> : <h2 className="type-title-2">{t("learning.memory.title")}</h2>}
         <p className="type-callout text-label-2">{t("learning.memory.intro")}</p>
       </header>
 
-      <section aria-labelledby="mem-summary" className="flex flex-col gap-2">
+      <section aria-labelledby="mem-summary" data-settling={summary.isLoading || terms.isLoading || undefined} className="flex flex-col gap-2">
         <h3 id="mem-summary" className="type-headline">{t("learning.memory.summary")}</h3>
         {summary.isError ? (
           <p role="alert" className="type-footnote text-label-2">{t("learning.list.error")}</p>
@@ -204,7 +205,7 @@ export function LearningMemoryPanel({ heading = "h2" }: { heading?: "h1" | "h2" 
         {resets.isError ? (
           <p role="alert" className="type-footnote text-label-2">{t("learning.list.error")}</p>
         ) : !resets.data ? (
-          <Skeleton className="h-12 w-full" />
+          <Skeleton data-settling className="h-12 w-full" />
         ) : resets.data.length === 0 ? (
           <p className="type-footnote text-label-2">{t("learning.memory.noResets")}</p>
         ) : (
@@ -222,6 +223,6 @@ export function LearningMemoryPanel({ heading = "h2" }: { heading?: "h1" | "h2" 
       </section>
 
       {dialog ? <ResetDialog open onOpenChange={(o) => !o && setDialog(null)} scope={dialog.scope} subject={dialog.subject} /> : null}
-    </div>
+    </SettleStack>
   );
 }

@@ -47,9 +47,11 @@ export function landOnSection(id: string, opts: { onMissing?: () => void } = {})
     if (typeof document === "undefined") return; // a test's jsdom is gone
     const now = performance.now();
     const section = document.getElementById(id);
+    // a SettleStack keeps it back (display: none) until the cards above have their height: it cannot take the focus yet
+    const held = section?.checkVisibility?.() === false;
     // an open modal owns the focus and the page behind it is locked: wait until it has left
     const covered = !!document.querySelector('[aria-modal="true"]');
-    if (section && !covered) {
+    if (section && !covered && !held) {
       const heading = headingOf(section);
       const active = document.activeElement;
       const lost = !active || active === document.body;

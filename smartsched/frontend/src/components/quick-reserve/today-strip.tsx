@@ -48,7 +48,7 @@ export function TodayStrip({
   const linked = week.data?.linked ?? false;
   const nextFree = nextFreeSlot(options, rows);
 
-  if (week.isPending && !rows.length) return <Skeleton className={cn("h-11 w-full rounded-xl", className)} data-testid="today-strip-loading" />;
+  if (week.isPending && !rows.length) return <Skeleton data-settling className={cn("h-11 w-full rounded-xl", className)} data-testid="today-strip-loading" />;
   // a staff account (never linked) with nothing booked today: nothing to say, the steps start at the top
   if (!linked && !rows.length) return null;
 
