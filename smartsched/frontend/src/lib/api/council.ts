@@ -106,6 +106,8 @@ export const ReviewItem = z
     alternatives: z.array(z.array(z.union([z.string(), z.number(), z.null()]))).optional(),
     samples: z.array(z.string()).optional(),
     options: z.array(z.string()).optional(),
+    /** the options in words (sheet types, column fields); an answer without a name is shown as its code */
+    option_labels: z.record(z.string(), z.object({ tr: z.string(), en: z.string() })).optional(),
     severity: z.string().optional(),
   })
   .passthrough();
@@ -173,8 +175,27 @@ export const HolidayItem = z.object({
   notes: z.array(z.object({ code: z.string(), tr: z.string(), en: z.string() })).default([]),
 });
 
+/** What the files change on an existing term itself: its length, dates it did not have (#439). */
+const TermChanges = z.array(z.object({ field: z.string(), from: z.union([z.string(), z.number(), z.null()]), to: z.union([z.string(), z.number(), z.null()]) }));
+export type TermChange = z.infer<typeof TermChanges>[number];
+
+/** 409 `weeks_outside_term` (app/council/term_dates.py): the files date weeks outside the existing term. */
+export const WeeksOutsideTerm = z.object({
+  code: z.literal("weeks_outside_term"),
+  term_code: z.string(),
+  weeks: z.number(),
+  file_start: z.string(),
+  file_end: z.string(),
+  term_start: z.string(),
+  term_end: z.string(),
+  /** the files name no year: the one that was taken */
+  assumed_year: z.number().nullish(),
+});
+export type WeeksOutsideTerm = z.infer<typeof WeeksOutsideTerm>;
+
 export const CommitOut = z
   .object({
+    term_changes: TermChanges.nullish(),
     baseline_run: BaselineRunResult.nullish(),
     calendar: CalendarResult.nullish(),
     term_id: z.number(),
@@ -213,6 +234,8 @@ export interface CommitIn {
   on_conflict?: "keep" | "take";
   /** where the schedule maps go: the term's baseline run (auto, default), nowhere (skip) or another COURSE run */
   baseline?: BaselineTarget;
+  /** a person saw that the files' weeks lie outside the existing term and wants them written (else 409 weeks_outside_term) */
+  confirm_outside_dates?: boolean;
 }
 export type BaselineTarget = { mode: "auto" } | { mode: "skip" } | { mode: "run"; run_id: number };
 
@@ -261,7 +284,7 @@ export const CommitDryRun = z
     conflicts_total: z.number().default(0),
     /** the commit's term, files and the schedule map's baseline run, as the real commit would answer them */
     result: z
-      .object({ term_code: z.string().nullish(), term_created: z.boolean().nullish(), baseline_run: BaselineRunResult.nullish(), calendar: CalendarResult.nullish() })
+      .object({ term_code: z.string().nullish(), term_created: z.boolean().nullish(), term_changes: TermChanges.nullish(), baseline_run: BaselineRunResult.nullish(), calendar: CalendarResult.nullish() })
       .passthrough()
       .default({}),
   })

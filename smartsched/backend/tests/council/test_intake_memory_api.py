@@ -5,6 +5,7 @@ signature with a TR / EN description, and forget one decision or a whole signatu
 from __future__ import annotations
 
 from app.core.db import get_session_factory
+from app.council.i18n import field_name
 from app.models import AuditEvent, LearnedObservation, User
 from app.workers import queue as qmod
 from sqlalchemy import select
@@ -67,7 +68,10 @@ async def test_memory_list_describes_each_decision_grouped_by_signature(client):
     assert edited["context"]["file"] == BAHAR_LIST.name and edited["context"]["sheet"]
     assert edited["context"]["header"]  # file content: planners see the header text
     assert edited["description"]["en"].startswith(f"{BAHAR_LIST.name} › ")
-    assert f"column {col + 1} '" in edited["description"]["en"] and edited["description"]["en"].endswith(new_field)
+    # the field in words, never its code (#441)
+    said = edited["description"]
+    assert f"column {col + 1} '" in said["en"] and said["en"].endswith(field_name(new_field, "en"))
+    assert said["tr"].endswith(field_name(new_field, "tr")) and new_field not in said["en"] + said["tr"]
     assert f"{col + 1}. sütun '" in edited["description"]["tr"]
     lex = next(it for it in body["items"] if it["kind"] == "intake_lexicon")
     assert lex["description"]["tr"].startswith("'") and lex["description"]["en"].startswith("Header '")

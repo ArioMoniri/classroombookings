@@ -130,6 +130,16 @@ const tr = {
   calReason: { reversed: "Bitiş tarihi başlangıçtan önce.", outside: "Tarihler hiçbir dönemin içinde değil.", partly: "Bir bölümü dönemin dışında.", several_terms: "Hangi döneme ekleneceği seçilmedi.", permission: "Tatil ekleme izniniz yok." } as Record<string, string>,
   calExams: (n: string) => `Takvimdeki ${n} sınav haftası satırı yalnız okundu: sınav eklenmez, sınav tarihi değişmez`,
   calOther: (n: string) => `Takvimdeki öteki ${n} satır yalnız okundu, bir şey eklenmez`,
+  // #439: what the files change on an existing term, and weeks dated outside it
+  termChange: (term: string, field: string, from: string, to: string) => `${term} · ${field}: ${from} → ${to}`,
+  termChangeField: { name: "dönem adı", week_count: "hafta sayısı", start_date: "başlangıç tarihi", end_date: "bitiş tarihi" } as Record<string, string>,
+  termChangeNone: "yok",
+  outsideTitle: (term: string) => `Dosyadaki haftalar ${term} döneminin dışında`,
+  outsideFile: "Dosyanın haftaları",
+  outsideTerm: (term: string) => `${term} dönemi`,
+  outsideWhat: (n: number) => `Yazarsanız dönemin ${n} haftası dosyadaki tarihleri alır ve bu geri alınamaz. Dosyalar başka bir dönemin ise yukarıdan o dönemi seçin.`,
+  outsideYear: (y: number) => `Dosyada yıl yazmıyor, ${y} sayıldı. Yanlışsa yılı dosya adına yazıp dosyayı yeniden yükleyin.`,
+  outsideConfirm: (term: string) => `Yine de ${term} dönemine yaz`,
 }
 type Copy = { [K in keyof typeof tr]: (typeof tr)[K] extends (...a: infer A) => string ? (...a: A) => string : (typeof tr)[K] }
 
@@ -249,6 +259,15 @@ const en: Copy = {
   calReason: { reversed: "The end is before the start.", outside: "The dates are not inside any term.", partly: "Part of it is outside the term.", several_terms: "No term was chosen for it.", permission: "You may not add holidays." },
   calExams: (n: string) => `Exam weeks in the calendar (rows: ${n}) were only read: no exam is added and no exam date changes`,
   calOther: (n: string) => `Other calendar rows (${n}) were only read, nothing is added`,
+  termChange: (term: string, field: string, from: string, to: string) => `${term} · ${field}: ${from} → ${to}`,
+  termChangeField: { name: "term name", week_count: "number of weeks", start_date: "start date", end_date: "end date" },
+  termChangeNone: "none",
+  outsideTitle: (term: string) => `The file's weeks are outside the term ${term}`,
+  outsideFile: "The file's weeks",
+  outsideTerm: (term: string) => `Term ${term}`,
+  outsideWhat: (n: number) => `If you write, ${n} ${n === 1 ? "week" : "weeks"} of the term take the file's dates, and this cannot be undone. If the files belong to another term, choose that term above.`,
+  outsideYear: (y: number) => `The file names no year, so ${y} was assumed. If that is wrong, put the year in the file's name and upload it again.`,
+  outsideConfirm: (term: string) => `Write into ${term} all the same`,
 }
 
 export function useOnboardingCopy(): Copy {

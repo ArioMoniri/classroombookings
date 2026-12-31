@@ -297,6 +297,16 @@ def _year_of(texts: Iterable[str], year_hint: int | None) -> Callable[[int], int
     return lambda month: year_hint
 
 
+def _dates_in(grid: Grid, first: int, cols: Iterable[int] | None) -> list[int]:
+    """The columns of ``cols`` whose values are mostly dates."""
+    out = []
+    for c in cols or ():
+        values = [v for v in (grid.cell(r, c) for r in range(first, grid.n_rows)) if v]
+        if values and 2 * sum(tx.parse_date(v, 2000) is not None for v in values) >= len(values):
+            out.append(c)
+    return out
+
+
 def _calendar(rendered: Rendered, grid: Grid, a: SheetAnalysis, year_hint: int | None) -> list[Record]:
     """Calendar rows. ``flags`` says what a person has to look at before a row closes a day: ``half_day``,
     ``year_assumed`` (no year in the cell), ``several_dates`` (only the first was read), ``day_count`` (the row names
@@ -304,14 +314,22 @@ def _calendar(rendered: Rendered, grid: Grid, a: SheetAnalysis, year_hint: int |
     m = a.mapping()
     out: list[Record] = []
     first = (max(a.header_rows) + 1) if a.header_rows else 0
+    # a person may have said that the sheet is a calendar: its days and its text are then read from the columns that
+    # hold them, whatever the headings made of them (#440)
+    starts = m.get("start_date") or m.get("date") or _dates_in(grid, first, m.get("start_time"))
+    starts = starts or _dates_in(grid, first, range(grid.n_cols))[:1]
+    ends = m.get("end_date") or _dates_in(grid, first, m.get("end_time"))
+    texts = m.get("label") or m.get("notes") or m.get("course_name")
+    if not texts:
+        texts = [c.index for c in a.columns if c.field is None and c.index not in {*starts, *ends}][:1]
     above = " ".join(v for r in range(first) for v in dict.fromkeys(grid.cells[r]))
     year_of = _year_of((above, grid.name, rendered.filename), year_hint)
     for r in range(first, grid.n_rows):
-        label = _get(grid, r, m.get("label") or m.get("notes"))
-        d1 = tx.date_range(_get(grid, r, m.get("start_date") or m.get("date")), year_of)
+        label = _get(grid, r, texts)
+        d1 = tx.date_range(_get(grid, r, starts), year_of)
         if d1 is None:
             continue
-        d2 = tx.date_range(_get(grid, r, m.get("end_date")), year_of) if m.get("end_date") else None
+        d2 = tx.date_range(_get(grid, r, ends), year_of) if ends else None
         end = d2.end if d2 else d1.end
         row = tx.fold(" | ".join(dict.fromkeys(grid.cells[r])))
         said = {int(x or y) for x, y in _DAYS.findall(row)}

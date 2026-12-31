@@ -159,8 +159,10 @@ UNREAD_ROUTES = frozenset({"error", "vision", "ai-off"})
 
 
 def unread(f: dict[str, Any], recs: list[Record]) -> bool:
-    """FL-R19-ADM-004: a file that was not read and has no record; its row says why, no term is proposed from it."""
-    return not recs and (f.get("status") == "FAILED" or f.get("route") in UNREAD_ROUTES)
+    """FL-R19-ADM-004: a file that was not read and has no record; its row says why, no term is proposed from it. The
+    same for a file that was read and holds nothing to write (#440): a term "TERM" was offered for it."""
+    nothing = f.get("status") == "DONE" and not f.get("rule_texts")
+    return not recs and (nothing or f.get("status") == "FAILED" or f.get("route") in UNREAD_ROUTES)
 
 
 def plan(

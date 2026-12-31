@@ -329,6 +329,10 @@ def parse_sheet(ws: Any, index: int, year: int, default_kind: str = "LECTURE") -
     )
 
 
+#: a sheet this much before the one in front of it is of the next year (the sheets carry no year)
+_NEW_YEAR = timedelta(days=180)
+
+
 def parse_weekly_grid(
     path: str | Path, year: int, sheets: list[str] | None = None, default_kind: str = "LECTURE"
 ) -> ParsedGrid:
@@ -337,10 +341,15 @@ def parse_weekly_grid(
     out: list[GridSheet] = []
     rooms: dict[str, n.RoomHeader] = {}
     warnings: list[str] = []
+    last: date | None = None
     for idx, ws in enumerate(wb.worksheets, start=1):
         if (sheets and ws.title not in sheets) or ws.title in (LEGEND_SHEET, UNPLACED_SHEET):
             continue
         gs = parse_sheet(ws, idx, year, default_kind)
+        if gs.start_date and last and last - gs.start_date > _NEW_YEAR:  # an autumn board goes on in January
+            year += 1
+            gs = parse_sheet(ws, idx, year, default_kind)
+        last = gs.start_date or last
         out.append(gs)
         warnings.extend(f"[{ws.title}] {w}" for w in gs.warnings)
         for code, h in gs.rooms.items():
@@ -419,16 +428,19 @@ async def import_weekly_grid(
     term_name: str | None = None,
     link_requests: bool = True,
     term_kind: str | None = None,
+    parsed: ParsedGrid | None = None,
 ) -> ImportReport:
     """``term_kind`` FINAL/BUT marks a dedicated exam workbook (sheets without a Final/BÜT keyword are exam
-    weeks and header capacities are exam seating); default: inferred from the term code/kind."""
+    weeks and header capacities are exam seating); default: inferred from the term code/kind. ``parsed``: the board as
+    the caller already parsed it (the council looks at its dates before anything is written)."""
     filename = filename or Path(path).name
     report = ImportReport(kind="weekly-grid", filename=filename, term_code=term_code)
     cat = Catalog(session, report)
     inferred_kind = term_kind or ("FINAL" if re.search(r"FINAL|BUT|BÜT", term_code.upper()) else "REGULAR")
     term = await cat.term(term_code, name=term_name, kind=inferred_kind)
     exam_term = (term_kind or term.kind) in {"FINAL", "BUT"}
-    parsed = await run_isolated(parse_weekly_grid, path, year, default_kind="EXAM" if exam_term else "LECTURE")
+    if parsed is None:
+        parsed = await run_isolated(parse_weekly_grid, path, year, default_kind="EXAM" if exam_term else "LECTURE")
     # owner report 2026-11-02 item 5: a header copy that repeats a room with another number ("A 103 (47)" on Monday,
     # "(33)" later) is expected in these workbooks and resolved by the first-copy rule (and the room master): info,
     # with one summary line, so the real problems stand out among the warnings

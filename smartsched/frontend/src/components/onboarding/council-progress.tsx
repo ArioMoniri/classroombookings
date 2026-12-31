@@ -118,7 +118,7 @@ export function CouncilProgress({ job, onRows }: { job: CouncilJob; /** show one
                   ) : counts ? (
                     <span className="block type-footnote text-label-2 tnum">{counts}</span>
                   ) : null}
-                  {f.message ? <span className="block type-footnote text-label-2">{f.message}</span> : null}
+                  {f.message ? <span className={cn("block type-footnote", counts ? "text-label-2" : "text-label-1")} data-testid="file-message">{f.message}</span> : null}
                   {notes.map((line) => (
                     <span key={line} className="block type-footnote text-label-2" data-testid="file-read-note">{line}</span>
                   ))}

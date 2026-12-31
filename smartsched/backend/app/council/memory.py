@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.council import storage
 from app.council import text as tx
+from app.council.i18n import column_titles
 from app.models import CouncilJob, LearnedObservation, User
 from app.models.base import utcnow
 
@@ -346,8 +347,11 @@ async def recall(session: AsyncSession, job: CouncilJob, items: list[dict[str, A
                     {
                         "id": f"map:{fi}:{a['grid']}:{c['index']}",
                         "kind": "mapping",
-                        "title": f"{names.get(fi, fi)} / {a.get('name')}: column '{c.get('header') or c['index']}' "
-                        f"-> {c.get('field') or '(not used)'}? (remembered: {field or '(not used)'})",
+                        **column_titles(
+                            f"{names.get(fi, fi)} / {a.get('name')}: '{c.get('header') or c['index']}'",
+                            c.get("field"),
+                            field or "",
+                        ),
                         "blocking": True,
                         "decision": None,
                         "file_index": fi,

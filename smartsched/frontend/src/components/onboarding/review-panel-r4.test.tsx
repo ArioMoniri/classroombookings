@@ -89,7 +89,7 @@ describe("PlanTermFields (FLT R4 #98, MOBILE M-02)", () => {
   it("gives the three inputs the 44 px coarse-pointer height", () => {
     render(
       <I18nProvider initialLocale="tr">
-        <PlanTermFields value={{ code: "2026-BAHAR", name: "Bahar 2026", weekCount: 14 }} onChange={() => undefined} />
+        <PlanTermFields value={{ code: "2026-BAHAR", name: "Bahar 2026", weekCount: 14 }} existing={false} onChange={() => undefined} />
       </I18nProvider>,
     );
     for (const id of ["term-code", "term-name", "term-weeks"]) expect(screen.getByTestId(id).className).toContain("pointer-coarse:h-11");

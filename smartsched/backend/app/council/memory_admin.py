@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.council import memory, storage
 from app.council import text as tx
+from app.council.i18n import SHEET_KINDS, field_name
 from app.importers.normalize import canon_person_name
 from app.models import CouncilJob, Instructor, LearnedObservation, LearningReset, User
 from app.models.base import utcnow
@@ -127,19 +128,20 @@ def describe(
                 ctx["header"] = header
             n = (col or 0) + 1
             head = f" '{header}'" if content and header else ""
-            tr = f"{where_tr}{n}. sütun{head} → " + (value or "kullanılmıyor")
-            en = f"{where_en}column {n}{head} → " + (value or "not used")
+            tr = f"{where_tr}{n}. sütun{head} → " + field_name(value, "tr")
+            en = f"{where_en}column {n}{head} → " + field_name(value, "en")
         else:
             ctx["sheet_kind"] = value
-            tr = f"{where_tr}sayfa türü {value}"
-            en = f"{where_en}sheet kind {value}"
+            k_tr, k_en = SHEET_KINDS.get(str(value), (str(value), str(value)))
+            tr, en = f"{where_tr}sayfa türü: {k_tr}", f"{where_en}sheet type: {k_en}"
     elif r.kind == "intake_lexicon":
         header = (info or {}).get("headers", {}).get(r.subject_key)
         if content and header:
             ctx["header"] = header
-            tr, en = f"'{header}' başlığı → {value}", f"Header '{header}' → {value}"
+            tr, en = f"'{header}' başlığı → {field_name(value, 'tr')}", f"Header '{header}' → {field_name(value, 'en')}"
         else:
-            tr, en = f"Bir başlık yazımı → {value}", f"A header spelling → {value}"
+            tr = f"Bir başlık yazımı → {field_name(value, 'tr')}"
+            en = f"A header spelling → {field_name(value, 'en')}"
     elif r.kind == "intake_term":
         files = (info or {}).get("files", {}).get(r.subject_key) or []
         ctx["files"] = files

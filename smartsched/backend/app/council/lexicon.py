@@ -524,7 +524,7 @@ def guess_column(header: str, values: list[str]) -> ColumnGuess:
     scored: list[tuple[str, float, float, float]] = []
     for field, hs, _len in cands[:6]:
         vf = value_fit(field, values)
-        if field in _AS_DATE and vf < 0.5 and (dates := value_fit("date", values)) >= 0.8:
+        if field in _AS_DATE and (dates := value_fit("date", values)) >= 0.8 and dates > vf:
             field, vf = _AS_DATE[field], dates
         kind = VALUE_KIND.get(field, "any")
         weight = 0.25 if kind in ("any", "short", "text") else 0.45
