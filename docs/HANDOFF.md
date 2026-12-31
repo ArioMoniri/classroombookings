@@ -1,4 +1,23 @@
-# Cross-session hand-off (gracious-cerf ⇄ focused-wright)
+# Hand-off
+
+## State on 2026-12-31 (read this first)
+
+- **Ready to use.** The panel at `https://98-86-98-164.sslip.io` runs the main branch `claude/gracious-cerf-w1598m`. The
+  server tests every push and deploys only when all blocking gates are green (`smartsched/deploy/pod-ci/README.md`).
+- **No open issues or pull requests.** Twenty persona rounds are done (`docs/testing/flows/rounds/`), and their findings
+  are fixed or listed as limits.
+- **Measured:** 190 of 192 classroombookings behaviours proven (`docs/testing/crbs-parity-report.md`); main content of
+  ten pages within 2.1 s (`docs/testing/perf/2026-12-31-perf-round-2.md`).
+- **First day on an empty server:** an administrator uploads the planning office's workbooks on the import page and
+  publishes the board. No staff file is loaded from the repository.
+- **`claude/smartsched-universal`** is the same code with `SEED_PROFILE=empty`: a merge of the main branch that keeps its
+  own `smartsched/deploy/profile.env` and `infra/aws/POD_ACTION`.
+- **What is left** in `docs/ROADMAP.md` needs something only the owner has: values from university IT (Entra ID, Google),
+  an AI key, decisions of the KVKK officer and the planning office, a legal review, or it is marked "later".
+
+Everything below is the history of the October hand-off between two sessions.
+
+## Cross-session hand-off, October (gracious-cerf ⇄ focused-wright)
 
 This file is written for the orchestrator session that ran `claude/gracious-cerf-w1598m` and hit the
 weekly usage limit on **2026-10-16 ~15:20 UTC**, and for whoever resumes after that. A second session

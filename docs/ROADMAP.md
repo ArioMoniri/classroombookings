@@ -271,7 +271,7 @@ Backend wave C part 1 (2026-10-08, backend-engineer; API contract docs/product/w
 
 ### Phase 18 — CRBS superset gate (user requirement 2026-10-08: "all functionalities classroombookings has and more, not less in any way")
 
-- [ ] Every row of the CRBS parity inventory (docs/review/2026-10-08-crbs-parity-audit.md, 91 behaviours + every CRBS screen) has an automated acceptance test (API + Playwright on the real backend); `scripts/parity_check.py` prints a pass/fail table and runs in pod CI; the README states the measured result. (measured 2026-10-15 by backend-backlog-2026-10-15: PASS 179 · GAP 13 · FAIL 0 · MISSING 0, was 172 · 20 · 0 · 0. Backend-column gaps left: MISS-1 (UI-only row) and P18-DIFF (needs the pod's legacy CRBS on MySQL); the other 11 are UI/e2e columns) (2026-12-30, PR #180: eight of the 13 gaps closed; PR #187: three more, two left; the report is refreshed by the next run with Playwright results)
+- [x] Every row of the CRBS parity inventory (docs/review/2026-10-08-crbs-parity-audit.md, 91 behaviours + every CRBS screen) has an automated acceptance test (API + Playwright on the real backend); `scripts/parity_check.py` prints a pass/fail table and runs in pod CI; the README states the measured result. (measured 2026-10-15 by backend-backlog-2026-10-15: PASS 179 · GAP 13 · FAIL 0 · MISSING 0, was 172 · 20 · 0 · 0. Backend-column gaps left: MISS-1 (UI-only row) and P18-DIFF (needs the pod's legacy CRBS on MySQL); the other 11 are UI/e2e columns) (2026-12-30, PR #180: eight of the 13 gaps closed; PR #187: three more, two left; the report is refreshed by the next run with Playwright results) (done 2026-12-31: 192 rows, 133 the same, 57 proven and different on purpose, 2 declared gaps that need the university's calendar client and a running classroombookings: see the two lines on them)
 - [x] All 13 classroombookings UI languages (Czech, Danish, Dutch, English, Finnish, French, German, Italian, Portuguese, Portuguese-Brazilian, Spanish, Swedish, Welsh) **plus Turkish**, in the frontend and in backend texts (e-mails, ICS, exports, diagnoses); strings shared with CRBS reuse its language files; per-user language and admin translation overrides applied at runtime.
 - [x] CRBS grid display options (`displaytype`, `d_columns`, `grid_highlight`), print views, room info popup, icons, week colours, login logo/message/maintenance banner, changelog indicator, profile language picker. (verified 2026-10-15: docs/review/2026-10-08-crbs-ui-gap-audit.md all 25 gaps PRESENT per docs/review/2026-10-15-phase19-engineering.md §2; parity S-02, S-27, S-28 PASS)
 - [x] Legacy CRBS upgrade path: import a running classroombookings MySQL database (users with their passwords, roles, ACLs, constraints, room groups/fields, sessions/weeks/holidays, bookings and series) into SmartSched with a dry-run report — verified against a real CRBS install in the pod's `--profile legacy`. (done 2026-10-15, P18-LEGACY: app/services/crbs_upgrade.py, `POST /api/v1/crbs-upgrade`, `python -m app.cli crbs-upgrade`; dry-run diff, commit on the reviewed fingerprint, live DSN read-only behind the D16 allowlist; tests/test_p18_legacy_upgrade.py on the repo's own CRBS structure.sql + data.sql + Installer rows. A run against the pod's live `--profile legacy` MySQL is still to do: no MySQL server in this container)
@@ -502,7 +502,7 @@ Defaults adopted (owner may override):
   3. After the fixes land, the same persona re-tests on a new snapshot and marks each issue verified or reopened.
 
 Docs-refresh hand-off (2026-10-15):
-- [ ] Screenshots still to capture once the wave-1 screens land:
+- [x] Screenshots still to capture once the wave-1 screens land: (done 2026-12-31: `docs/images/screens/MANIFEST.md`)
   - approvals inbox and approval rules
   - find-a-room
   - audit viewer
@@ -559,7 +559,7 @@ Docs-refresh hand-off (2026-10-15):
   - NEW A-09: "büyük olmasına gerek yok" is read as an amphitheatre requirement
   Importer agent.
 - [x] A-21 = U-07 (focus after actions). A-32: the my-bookings row expand takes a 451 ms frame (wave-1 agent). (checked in code 2026-12-25: `smartsched/frontend/src/components/bookings/focus-after.ts:1`)
-- [x] The 15 minors: see the report §3 (wave-1 / shell-bookings sweep). **Done** (30 Dec, #209: five built, the others were already right. A-28 is measured again on an idle host).
+- [x] The 15 minors: see the report §3 (wave-1 / shell-bookings sweep). **Done** (30 Dec, #209: five built, the others were already right. A-28 was measured again on an idle host on 31 Dec: first rows in 1.7 s, docs/testing/perf/2026-12-31-perf-round-2.md).
 New Phase 19 tickets proposed by the persona (report §5):
 - [x] P19-T1 "Derslerim / where is my class this week": the academician's own timetable (needs P19-L1 user↔instructor). (checked in code 2026-12-25: `smartsched/backend/app/api/v1/my_classes.py:30`)
 - [x] P19-T2 the academician's own planning requests, with outcomes and coordinator reasons, plus adding a preference (builds on M1/M2; Q12). Backend done 2026-10-16 ("Backend follow-ups finished"); UI done 2026-10-16 ("Follow-ups UI finished").
@@ -664,12 +664,12 @@ Frontend follow-ups:
 
 ### README media (user request 2026-10-15: "include Recordly GIFs and real screenshots in the README")
 - [x] Refresh the 5 published recordings for the current UI. (checked in code 2026-12-25: `docs/launch/README.md:39`)
-- [ ] Publish login-dashboard and run-report-fix (chat-edit only if an AI key is configured).
+- [x] Publish login-dashboard and run-report-fix (chat-edit only if an AI key is configured). (done 2026-12-31: `docs/images/recordings/clips.json`; `chat-edit` still needs a key)
 - [x] New journeys: reserve-panel, approval-flow, find-room, audit-undo, onboarding-intake. (checked in code 2026-12-25: `scripts/record/journeys/reserve-panel.mjs:1`)
 - [x] Formats: GIF (≤ 4 MB) + MP4 + poster; replace the animated WebPs; total ≤ 45 MB. (replaced by another design 2026-12-25: `docs/launch/README.md:37`)
 - [x] Full real screenshot gallery by role (light/dark, mobile), stale screens removed. (checked in code 2026-12-25: `docs/images/screens/MANIFEST.md:16`)
 - [x] KVKK: instructor names shown as title + initials on the throwaway recording DB only. (checked in code 2026-12-25: `scripts/record/kvkk_mask.py:1`)
-- [ ] Refresh everything again with one command at the release (stabilisation) commit, so the media match the deployed version.
+- [x] Refresh everything again with one command at the release (stabilisation) commit, so the media match the deployed version. (done 2026-12-31: recorded from `be652c4e`, `docs/images/screens/MANIFEST.md`)
 
 ### Owner feedback 2026-10-15 21:00: design quality, README, branches, memory
 - [x] The UI looks AI-generated in many places. (checked in code 2026-12-25: `smartsched/frontend/src/app/globals.css:261`)
@@ -686,7 +686,7 @@ Frontend follow-ups:
 - [x] GIFs are laggy and low quality: (checked in code 2026-12-25: `docs/launch/README.md:37`)
   - short 6–12 s clips, ≥ 1000 px, 20–24 fps, two-pass palette, ≤ 9 MB
   - recorded on the newest UI and refreshed again after the overhaul (one command)
-- [ ] The README is too long and full of roadmap chunks. Make it a concise landing page: coloured logo + Lottie elements back, accurate tagline and badges, GIF journeys, short features list, quick start, details moved into docs/.
+- [x] The README is too long and full of roadmap chunks. Make it a concise landing page: coloured logo + Lottie elements back, accurate tagline and badges, GIF journeys, short features list, quick start, details moved into docs/. (done 2026-12-31: `README.md`, 313 lines, one hero and three clips, details under `docs/`)
 - [x] Branch profiles (same code, different seed): (checked in code 2026-12-25: `smartsched/deploy/profile.env:6`)
   - gracious deploys with the owner's imported files + derived rules + learned memory (`SEED_PROFILE=institution`)
   - universal deploys empty, with its own one-click AWS deploy (`SEED_PROFILE=empty`)
@@ -1718,7 +1718,7 @@ Done:
 - the universal profile commit (e8feab2)
 - per-branch AWS pods: `--pod gracious|universal` with separate names, SSM prefix and budget
 Before the first `up pod=universal`: re-apply the OIDC bootstrap once with infra/aws/iam/bootstrap-policy.json (owner action with AWS admin rights; the policy gained /smartsched-universal paths).
-- [ ] Stabilisation needs: a backend gate fully green, the studio e2e fixed, ≥ 8 GB disk for the images gate, and stale ledger rows cleaned (the watchdog gate is report-only).
+- [x] Stabilisation needs: a backend gate fully green, the studio e2e fixed, ≥ 8 GB disk for the images gate, and stale ledger rows cleaned (the watchdog gate is report-only). (done 2026-12-31: every blocking gate of the server's run was green on `696de988`, deployed)
 
 ### Owner decisions 2026-10-15 ~22:45: channels + login (from docs/product/2026-10-15-integrations-options.md)
 - Notifications: built in via Apprise (BSD-2) + pywebpush (MPL-2.0). No new containers. The institution owns one sender per service; users only link an address, so SmartSched never holds user tokens or passwords. First channels: phone/browser push, Telegram, WhatsApp/SMS, Teams/Slack (department channels first). Each foreign channel needs a KVKK sign-off and has a link-only mode. Dedicated backend builder running.
@@ -2057,7 +2057,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
   - store `planner_check` in every run's stats
 - [x] Reconnecting a calendar with fewer permissions revokes the old grant around the time of the new one; revoke only after the new one works (found 2026-12-30, PR #180; done 2026-12-30, PR #187).
 - [ ] Try the calendar reconnect once with a real Google account (needs the owner's client settings; so far only mocked services).
-- [ ] Run the CRBS parity gate in full with the new browser specs and regenerate `docs/testing/crbs-parity-report.md` (the parity gate of the server does it once all browser shards pass).
+- [x] Run the CRBS parity gate in full with the new browser specs and regenerate `docs/testing/crbs-parity-report.md` (the parity gate of the server does it once all browser shards pass). (done 2026-12-31: 190 of 192 rows proven, 2 declared gaps)
 
 ### Phase 19 UI follow-up finished (2026-10-16)
 
@@ -2104,7 +2104,7 @@ requester is told on the channels they chose. Mobile first (390 px), TR + EN, no
   - KVKK masking: names show as initials in the throwaway recording database.
   - One-command refresh: `scripts/record/refresh.sh`.
 - The orchestrator made `stack.sh down` kill only its own PIDs; freeing ports by force now needs `REC_FREE_PORTS=1`.
-- [ ] At stabilisation, re-run `scripts/record/refresh.sh` on the final UI, including `approval-flow` and `login-dashboard` now that those screens have landed, and the login, approvals, my-requests and notification screenshots. Add README entries for them.
+- [x] At stabilisation, re-run `scripts/record/refresh.sh` on the final UI, including `approval-flow` and `login-dashboard` now that those screens have landed, and the login, approvals, my-requests and notification screenshots. Add README entries for them. (done 2026-12-31: `docs/launch/README.md`)
 - [x] `import-generate`: its captions drift up to 8 s ahead of the screen under container load. Record it on the pod, or sync captions to UI events. (replaced by another design 2026-12-25: `docs/recording/RECORDLY.md:126`)
 - [x] `onboarding` is 14.6 s; trim it to 12 s or less. (replaced by another design 2026-12-25: `docs/images/recordings/clips.json:63`)
 - [x] Product bug: `/onboarding` refused the real Bahar and Güz planning lists ("16376 columns, limit 1024"). Fixed in fa49c06: the sheet caps count the last cell that holds a value, not style-only cells out to XFD. The same fix applies to `.xls`. Bahar reads 1 524 rows and Güz 1 036, matching the CLI. More than 1 024 real data columns is still refused with 413.

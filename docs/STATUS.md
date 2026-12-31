@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `8dac28d` (committed 2026-12-31 09:35 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `3526cec` (committed 2026-12-31 09:56 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -276,7 +276,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 
 <!-- AUTO:roadmap -->
 
-[`docs/ROADMAP.md`](ROADMAP.md): **812 ticked · 81 open** checkboxes in 105 sections (45 with open items).
+[`docs/ROADMAP.md`](ROADMAP.md): **820 ticked · 73 open** checkboxes in 105 sections (40 with open items).
 
 <details><summary>Per section</summary>
 
@@ -299,7 +299,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Test-stack follow-ups (2026-10-08) | 3 | 0 |
 | Calendar sync follow-ups (2026-10-08) | 2 | 3 |
 | Phase 17 — Booking enhancements wave 1 (from docs/product/booking-enhancements.md) | 6 | 0 |
-| Phase 18 — CRBS superset gate (user requirement 2026-10-08: "all functionalities… | 3 | 2 |
+| Phase 18 — CRBS superset gate (user requirement 2026-10-08: "all functionalities… | 4 | 1 |
 | Shell follow-ups (from the CRBS screens hand-off, 2026-10-08) | 4 | 0 |
 | Calendar follow-ups (from the calendar/classes/rooms hand-off, 2026-10-08) | 4 | 1 |
 | Planner comparison follow-ups (docs/testing/2026-10-08-schedule-vs-planner.md) | 9 | 1 |
@@ -308,15 +308,15 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Phase 18 part 1 — done 2026-10-08 (backend-engineer, CRBS superset gate) | 9 | 1 |
 | Phase 19 tickets (from docs/review/2026-10-15-phase19-engineering.md §5; full acceptance… | 24 | 0 |
 | Motion audit tickets (docs/review/2026-10-15-motion-audit.md; 35 findings, 0 blocker /… | 9 | 0 |
-| Persona test loop (user request 2026-10-15: "user, academician and admin subagents test… | 7 | 1 |
+| Persona test loop (user request 2026-10-15: "user, academician and admin subagents test… | 8 | 0 |
 | Persona test: staff user (docs/testing/2026-10-15-persona-user.md: 0 blocker / 7 major /… | 9 | 0 |
 | Persona test: academician (docs/testing/2026-10-15-persona-academician.md: 0 blocker /… | 15 | 0 |
 | Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal… | 6 | 3 |
 | Universal merge landed (2026-10-15, d714c5b; both branches at 102eda5) | 2 | 0 |
 | Persona test: admin/coordinator (docs/testing/2026-10-15-persona-admin.md on snapshot… | 25 | 0 |
 | AI backlog finished (2026-10-15) | 2 | 1 |
-| README media (user request 2026-10-15: "include Recordly GIFs and real screenshots in… | 5 | 2 |
-| Owner feedback 2026-10-15 21:00: design quality, README, branches, memory | 5 | 1 |
+| README media (user request 2026-10-15: "include Recordly GIFs and real screenshots in… | 7 | 0 |
+| Owner feedback 2026-10-15 21:00: design quality, README, branches, memory | 6 | 0 |
 | Hand-offs 2026-10-15 ~21:30 | 11 | 1 |
 | Security-fix agent finished (71d9f1b + checkpoints) | 5 | 0 |
 | Moderation backend finished (M1–M3, 0024_moderation_indexes; ledger 00eebaf) | 5 | 0 |
@@ -326,7 +326,7 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Standing flow loop: test → suggest → build → re-test (owner request 2026-10-15 22:20) | 2 | 0 |
 | Flow loop tickets — round 1 (suggester, 2026-10-16) | 53 | 0 |
 | Flow loop tickets — round 2 (suggester, 2026-10-17) | 35 | 0 |
-| Devops agent finished: first full gate table (5d0e6c2) + seed profiles + per-branch pods | 0 | 1 |
+| Devops agent finished: first full gate table (5d0e6c2) + seed profiles + per-branch pods | 1 | 0 |
 | Owner decisions 2026-10-15 ~22:45: channels + login (from… | 5 | 1 |
 | Owner decisions 2026-10-15 ~22:50: identity and sign-up | 1 | 0 |
 | Docs update automatically (owner request 2026-10-15 ~22:55) | 2 | 0 |
@@ -340,10 +340,10 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 | Shell / admin sweep finished (2026-10-16); dedicated UI agents launched | 5 | 0 |
 | Phase 19 backend gaps finished (2026-10-16); Phase 19 UI follow-up launched | 1 | 2 |
 | Design-system overhaul finished (2026-10-16) | 5 | 1 |
-| Importer and comparison follow-ups finished (2026-10-16) | 4 | 3 |
+| Importer and comparison follow-ups finished (2026-10-16) | 5 | 2 |
 | Phase 19 UI follow-up finished (2026-10-16) | 4 | 0 |
 | Identity frontend finished (2026-10-16) | 5 | 2 |
-| README media finished (2026-10-16) | 4 | 1 |
+| README media finished (2026-10-16) | 5 | 0 |
 | Remaining features: builders launched (2026-10-16 03:35) | 2 | 0 |
 | Follow-ups UI finished (2026-10-16) | 4 | 0 |
 | Backend follow-ups finished (2026-10-16) | 5 | 2 |
