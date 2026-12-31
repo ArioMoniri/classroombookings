@@ -131,8 +131,9 @@ _EXAM_TR = {
     "lere": "lara",
     "lerin": "ların",
 }
-#: "ders" as a class: never a period ("ders saati", "3.-4. ders"), a timetable ("ders programı") or a room ("derslik")
-_CLASS_TR = re.compile(r"(?<!\d\. )\b([Dd])ers(lerin|leri|lere|ler|inde|in|i|e|)\b(?! (?:saat|program))")
+#: "ders" as a class: never a period ("ders saati", "3.-4. ders"), a timetable ("ders programı"), a course's code
+#: ("ders kodu"), a column of the planning list ("Derse Özel Açıklama") or a room ("derslik")
+_CLASS_TR = re.compile(r"(?<!\d\. )\b([Dd])ers(lerin|leri|lere|ler|inde|in|i|e|)\b(?! (?:saat|program|kod|Özel))")
 _CLASS_EN = re.compile(r"\b(?:([Aa]) )?([Cc])lass(es)?\b")
 
 

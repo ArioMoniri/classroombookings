@@ -293,3 +293,44 @@ async def test_the_note_on_an_exams_hour_speaks_of_the_exam(client):
     out = (await client.get(f"/api/v1/runs/{run}/data-issues", headers=h)).json()
     (g,) = [g for g in out["groups"] if g["code"] == "time_snapped"]
     assert "ınav" in g["hint"]["tr"] and not re.search(r"\bders", g["hint"]["tr"]) and "class" not in g["hint"]["en"]
+
+
+# ---- round 20 re-test: #398 and #400 for exams -----------------------------------------------------------------------
+
+
+async def test_an_exam_that_keeps_its_small_room_on_another_day_hears_about_the_seats_once(client):
+    """FL-R20-RTB-001: the planner's hard rule and the cell check's warning both named the room's seats."""
+    h = await login(client)
+    ids = await _seed()
+    run, aid = await _exam(ids, [(["A101"], 3, 4)], size=58, origin="SOLVER")  # 30 exam seats
+    to = {"day": 2, "start_period": 3, "end_period": 4, "room_ids": [ids["A101"]], "keep_rooms": True}
+    pre, out = await _both(client, h, run, aid, to)
+    for answer in (pre, out):
+        said = [i["code"] for it in answer["items"] for i in [*it["hard"], *it["soft"]] if "capacity" in i["code"]]
+        assert said == ["planner:capacity"]
+
+
+def test_the_groups_of_an_exam_run_speak_of_exams():
+    """FL-R20-RTB-002: seven groups said "ders"; a course's code, the period words and a file's column stay."""
+    from app.services.data_issues import GROUPS
+    from app.services.tr_grammar import exam_words
+
+    left = {}
+    for g in GROUPS:
+        said = exam_words({"tr": f"{g.title_tr} {g.hint_tr}", "en": f"{g.title_en} {g.hint_en}"})
+        assert not re.search(r"\bclass(es)?\b", said["en"], re.I), g.code
+        for m in re.finditer(r"\b[Dd]ers(?!li[kğ])\w* \w+", said["tr"]):
+            left.setdefault(m[0].lower(), g.code)
+    assert set(left) <= {"ders kodu", "ders kodları", "derse özel"}, left
+
+
+async def test_the_data_notes_of_an_exam_run_say_exam(client):
+    h = await login(client)
+    ids = await _seed()
+    run, _ = await _exam(ids, [(["A101"], 3, 4)], size=20, origin="SOLVER")
+    groups = (await client.get(f"/api/v1/runs/{run}/data-issues", headers=h)).json()["groups"]
+    by = {g["code"]: g for g in groups}
+    assert by["missing_enrolment"]["title"] == {
+        "tr": "Öğrenci sayısı girilmemiş sınavlar",
+        "en": "Exams without an enrolment",
+    }

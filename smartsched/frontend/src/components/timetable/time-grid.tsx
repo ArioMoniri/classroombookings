@@ -38,7 +38,7 @@ import { EventChip, chipVars } from "./event-chip";
 import { checkMove, slotFree, spanText, whenText, type CheckResult } from "./model/check";
 import type { GhostPlacement } from "./model/compare";
 import { GUTTER_W, MIN_CHIP_W, layoutLanes, nowOffset, periodAt, rowTable, spanHeight, visibleRange, type RowTable } from "./model/geometry";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { CalBlock, CalBooking, CalEvent, CalendarModel, WeekMask } from "./model/index-model";
 import { meetingMask, roomCap } from "./model/index-model";
 import { nearestValidStart, snapGhost } from "./model/magnet";
@@ -406,8 +406,12 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
   }, [readOnly, colOf]);
 
   // ------------------------------------------------------------------ pointer: empty canvas
+  /** React hands the events of a list opened from the grid (a portal) to the grid as well: a press in it was taken as a
+   * press on the cell behind and never became a click, and Enter opened the class under the grid's cursor (FL-R20-RTB-003) */
+  const fromGrid = (e: { target: EventTarget; currentTarget: Element }) => e.currentTarget.contains(e.target as Node);
+
   const onCanvasPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || pointer.current) return;
+    if (e.button !== 0 || pointer.current || !fromGrid(e)) return;
     const el = scroller.current;
     if (!el) return;
     const p = toContent(e.clientX, e.clientY);
@@ -651,6 +655,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
   };
 
   const onGridKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!fromGrid(e)) return;
     const meta = e.metaKey || e.ctrlKey;
     const focused = kbMove ? null : chipEventOf(e.target);
     if (focused && (colOf(focused) !== cursor.col || cursor.p < focused.sp || cursor.p > focused.ep)) setCursor({ col: colOf(focused), p: focused.sp });
@@ -1038,15 +1043,15 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
                   <ul className="grid">
                     {st.items.map((it) => (
                       <li key={it.aid}>
-                        <BareButton className="flex h-8 w-full items-center rounded-md px-1.5 text-left type-callout hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany([it.aid], false)}>
+                        <PopoverClose render={<BareButton className="flex h-8 pointer-coarse:h-11 w-full items-center rounded-md px-1.5 text-left type-callout hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany([it.aid], false)} />}>
                           {it.code}
-                        </BareButton>
+                        </PopoverClose>
                       </li>
                     ))}
                     <li>
-                      <BareButton className="flex h-8 w-full items-center rounded-md px-1.5 text-left type-footnote font-medium text-tint-text hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany(st.aids, false)}>
+                      <PopoverClose render={<BareButton className="flex h-8 pointer-coarse:h-11 w-full items-center rounded-md px-1.5 text-left type-footnote font-medium text-tint-text hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany(st.aids, false)} />}>
                         {locale === "tr" ? "Hepsini seç" : "Select all"}
-                      </BareButton>
+                      </PopoverClose>
                     </li>
                   </ul>
                 </PopoverContent>

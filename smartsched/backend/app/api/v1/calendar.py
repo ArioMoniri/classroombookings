@@ -272,6 +272,7 @@ async def _bulk(db: DB, user: object, run: ScheduleRun, body: BulkMoveIn) -> Bul
     )
     for p in plans:
         p.hard = [*p.hard, *verdict.for_base(p.base.id)]
+        p.soft = move_guard.without_repeats(p.soft, p.hard)
     bad = [p for p in plans if p.hard]
     if body.force and bad and not body.dry_run and not publish_guard.valid_reason(body.reason):
         rules = sorted({i.code for p in bad for i in p.hard})

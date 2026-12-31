@@ -2438,6 +2438,11 @@ async def build_data_issues(session: AsyncSession, run: ScheduleRun) -> dict[str
         )
         title_tr, title_en = spec.title_tr, spec.title_en
         hint_tr, hint_en = spec.hint_tr, spec.hint_en
+        if (
+            run.kind == "EXAM" and spec.code != "exam_overlap"
+        ):  # #400: a run of exams speaks of exams in every group, not only in the ones below
+            title_tr, title_en = exam_words({"tr": title_tr, "en": title_en}).values()
+            hint_tr, hint_en = exam_words({"tr": hint_tr, "en": hint_en}).values()
         if spec.code == "locked_room_blocked" and run.kind == "EXAM":
             title_tr, title_en = EXAM_BLOCKED_TITLE
         if spec.code == "time_snapped" and run.kind == "EXAM":

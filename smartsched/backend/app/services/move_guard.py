@@ -186,4 +186,12 @@ async def planner_issues(
     return verdict
 
 
-__all__ = ["COVERED", "PlannerVerdict", "TrialMove", "planner_issues"]
+def without_repeats(soft: Iterable[Issue], hard: Iterable[Issue]) -> list[Issue]:
+    """The warnings that say something the refusal does not: an exam that keeps its too small room on another day got
+    the room's seats twice, once as the planner's hard rule and once as the cell check's warning (#398)."""
+    if not any(i.code == "planner:capacity" for i in hard):
+        return list(soft)
+    return [i for i in soft if i.code != "capacity"]
+
+
+__all__ = ["COVERED", "PlannerVerdict", "TrialMove", "planner_issues", "without_repeats"]

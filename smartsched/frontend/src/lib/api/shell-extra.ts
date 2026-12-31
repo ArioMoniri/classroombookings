@@ -144,15 +144,18 @@ export const DataIssueGroup = z.object({
   items: z.array(DataIssueItem).default([]),
 });
 
+/** a run without a solver's totals (an imported board) sends null: no number, never a refused answer (FL-R20-RTB-004) */
+const count = z.number().nullish().transform((v) => v ?? 0);
+
 export const DataIssues = z.object({
   run_id: z.number(),
   status: z.string().optional(),
   totals: z
     .object({
-      issues: z.number().default(0),
-      events_total: z.number().default(0),
-      placed: z.number().default(0),
-      unplaced: z.number().default(0),
+      issues: count,
+      events_total: count,
+      placed: count,
+      unplaced: count,
       by_group: z.record(z.string(), z.number()).default({}),
     })
     .partial()

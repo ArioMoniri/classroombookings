@@ -87,8 +87,12 @@ function PopoverDescription({
   )
 }
 
+/** A choice in the popover that also closes it: `<PopoverClose render={<BareButton onClick={…} />}>…</PopoverClose>` */
+const PopoverClose = PopoverPrimitive.Close
+
 export {
   Popover,
+  PopoverClose,
   PopoverContent,
   PopoverDescription,
   PopoverHeader,
